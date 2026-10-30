@@ -28,12 +28,6 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
-        create("debugConfig") {
-            storeFile = file("${rootDir}/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
     }
 
     buildTypes {
@@ -46,7 +40,7 @@ android {
             )
         }
         debug {
-            signingConfig = signingConfigs.getByName("debugConfig")
+            // Standard AGP debug signing automatically applies (~/.android/debug.keystore)
         }
     }
     compileOptions {
