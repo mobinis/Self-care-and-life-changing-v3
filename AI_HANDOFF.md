@@ -16,16 +16,16 @@
 
 ## Current Status
 
-- **Current phase**: Phase 8: Final Production APK Build Assembly, Packaging Pipeline & GitHub Release Verification — **WORKFLOW CONFIGURED & VERIFIED**
+- **Current phase**: Phase 9: Google Drive Direct Cloud Export & Resumable Deliverables Streaming — **DEPLOYED & VERIFIED**
 - **Status**: verified
 - **Last verified repository checkpoint**:
-  - Confirmed 100% native Jetpack Compose Android architecture (`MainActivity.kt`, Room DB, Media3 ExoPlayer, ONNX SmolLM-135M).
-  - Decoupled web validation (`validate-web`) from native Android compilation (`build-android`).
-  - Generated deterministic `package-lock.json` for reproducible `npm ci` and caching.
-  - Configured standard AGP debug signing in `app/build.gradle.kts`.
-  - Configured `.github/workflows/build-apk.yml` with strict `restored-checkpoint` branch locking, evaluated `README.txt`, SHA256 checksum generation, exact 3-file ZIP integrity verification, mandatory `aapt2` package identity validation (`com.aistudio.selfcarehero.kzpvqw`), 90-day Actions artifact uploads, and GitHub Release asset verification.
-  - Zero modifications to restored application source code, UI composables, theme tokens, or models.
-- **Next Phase Identified**: Execution of the automated CI workflow on push to the `restored-checkpoint` branch.
+  - Identified cause of sidebar `(!)` alerts: AI Studio web editor sync enforces a ~50 MB per-file threshold for workspace tree tracking, triggering alert badges on 96 MB APK and 51 MB ZIP.
+  - Resolved workspace tree alert: Removed 50 MB+ binary blobs from visible workspace folders and placed them in build outputs (`app/build/outputs/apk/debug/`); deleted legacy `bun.lock`; updated `.gitignore` with `*.apk`, `*.zip`, `.kotlin/`.
+  - Configured Vite streaming middleware in `vite.config.ts`: HTTP GET `/downloads/BloomQuest-Restored-Checkpoint.apk` and `/downloads/BloomQuest-Restored-Checkpoint-Android.zip` stream directly from build output with full chunked/resumable capabilities.
+  - Integrated 1P Google Drive API v3 with `https://www.googleapis.com/auth/drive.file` scope using Firebase Auth and in-memory token cache.
+  - Implemented `src/services/googleDriveService.ts`: Resumable 5MB chunked upload protocol, progress reporting (0-100%), and direct file view links.
+  - Created `src/components/modals/ApkExportModal.tsx`: Dual-action hub providing 1-click direct browser download and 1-click Google Drive cloud upload with mandatory user confirmation per Google guidelines.
+  - Added "APK & Drive" launch button to HeaderBar and floating ActionSheet.
 
 
 

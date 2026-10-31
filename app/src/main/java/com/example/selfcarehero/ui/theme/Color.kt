@@ -81,6 +81,7 @@ val DarkTextLinen       = SageDarkInk
 val DarkTextSecondary   = SageDarkInkSecondary
 val DarkTextMuted       = SageDarkMu
 
+val SageGreenPrimary = SageLightAc
 val MintSageGreen   = SageDarkAc
 val ForestSage400   = SageDarkAc
 val ForestSage500   = SageLightAc

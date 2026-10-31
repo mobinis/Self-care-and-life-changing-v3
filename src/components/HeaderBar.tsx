@@ -1,9 +1,13 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { Moon, Sun, Lock, ShieldCheck, Zap, Bell } from 'lucide-react';
+import { Moon, Sun, Lock, ShieldCheck, Zap, Bell, Download } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
 
-export const HeaderBar: React.FC = () => {
+interface HeaderBarProps {
+  onOpenApkExport?: () => void;
+}
+
+export const HeaderBar: React.FC<HeaderBarProps> = ({ onOpenApkExport }) => {
   const {
     state,
     level,
@@ -50,6 +54,19 @@ export const HeaderBar: React.FC = () => {
             <span>🪙</span>
             <span>{state.coins}</span>
           </div>
+
+          {/* APK & Google Drive Export Button */}
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              onOpenApkExport?.();
+            }}
+            title="Download APK / Save to Google Drive"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#2A5643] border border-[#3D7D62] text-[#E8F3ED] text-xs font-bold hover:bg-[#3D7D62] active:scale-95 transition-all shadow-sm"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">APK & Drive</span>
+          </button>
 
           {/* Adaptive Reminder Notification Bell */}
           <button

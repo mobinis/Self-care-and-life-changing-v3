@@ -40,11 +40,14 @@ class SoundHapticsManager(private val context: Context) {
         LEVEL_UP,         // Grand multi-tone fanfare
         FOCUS_BELL,       // Calming meditative bowl tone (440Hz with long decay)
         COIN_REWARD,      // Bright double chime
-        URGE_CALM         // Low grounding resonance (174Hz)
+        URGE_CALM,        // Low grounding resonance (174Hz)
+        CLICK,            // UI click tone
+        DECREMENT_COUNT   // Decrement tick
     }
 
     enum class HapticType {
         LIGHT_CLICK,
+        LIGHT_TICK,
         MEDIUM_PULSE,
         CELEBRATION_BURST,
         CALM_WAVE
@@ -67,7 +70,7 @@ class SoundHapticsManager(private val context: Context) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 when (type) {
-                    HapticType.LIGHT_CLICK -> {
+                    HapticType.LIGHT_CLICK, HapticType.LIGHT_TICK -> {
                         vibrator.vibrate(VibrationEffect.createOneShot(18, 70))
                     }
                     HapticType.MEDIUM_PULSE -> {
@@ -86,7 +89,7 @@ class SoundHapticsManager(private val context: Context) {
             } else {
                 @Suppress("DEPRECATION")
                 when (type) {
-                    HapticType.LIGHT_CLICK -> vibrator.vibrate(18)
+                    HapticType.LIGHT_CLICK, HapticType.LIGHT_TICK -> vibrator.vibrate(18)
                     HapticType.MEDIUM_PULSE -> vibrator.vibrate(32)
                     HapticType.CELEBRATION_BURST -> vibrator.vibrate(longArrayOf(0, 30, 50, 35, 50, 60), -1)
                     HapticType.CALM_WAVE -> vibrator.vibrate(45)
@@ -102,7 +105,8 @@ class SoundHapticsManager(private val context: Context) {
         val frequencies: List<Pair<Double, Double>> = when (type) {
             // Pairs of (Frequency in Hz, Duration in seconds)
             SoundType.CHECK_HABIT -> listOf(523.25 to 0.08, 659.25 to 0.16) // C5 -> E5
-            SoundType.INCREMENT_COUNT -> listOf(783.99 to 0.09) // G5
+            SoundType.INCREMENT_COUNT, SoundType.CLICK -> listOf(783.99 to 0.09) // G5
+            SoundType.DECREMENT_COUNT -> listOf(587.33 to 0.08, 523.25 to 0.10) // D5 -> C5
             SoundType.DAILY_THREE_WIN -> listOf(523.25 to 0.09, 659.25 to 0.09, 783.99 to 0.11, 1046.50 to 0.28) // C5-E5-G5-C6
             SoundType.LEVEL_UP -> listOf(440.0 to 0.08, 554.37 to 0.08, 659.25 to 0.10, 880.0 to 0.35) // A4-C#5-E5-A5
             SoundType.FOCUS_BELL -> listOf(329.63 to 0.45) // E4 mellow gong

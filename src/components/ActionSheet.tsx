@@ -1,14 +1,15 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { CheckCircle2, Heart, Waves, Wind, Timer, X } from 'lucide-react';
+import { CheckCircle2, Heart, Waves, Wind, Timer, X, Download } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
 
 interface ActionSheetProps {
   onOpenBreathPacer: () => void;
   onOpenFocusTimer: () => void;
+  onOpenApkExport?: () => void;
 }
 
-export const ActionSheet: React.FC<ActionSheetProps> = ({ onOpenBreathPacer, onOpenFocusTimer }) => {
+export const ActionSheet: React.FC<ActionSheetProps> = ({ onOpenBreathPacer, onOpenFocusTimer, onOpenApkExport }) => {
   const { isActionSheetOpen, setIsActionSheetOpen, setActiveTab } = useApp();
 
   if (!isActionSheetOpen) return null;
@@ -111,6 +112,22 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({ onOpenBreathPacer, onO
               <div className="text-[11px] text-[#859A90] light:text-[#5C655E]">Single-task deep work with ambient soundscape</div>
             </div>
           </button>
+
+          {/* Action 6: Export APK & Google Drive Backup */}
+          {onOpenApkExport && (
+            <button
+              onClick={() => handleAction(() => onOpenApkExport())}
+              className="flex items-center gap-3.5 p-3 rounded-2xl bg-[#2A5643]/30 border border-[#3D7D62] hover:bg-[#2A5643]/50 text-left transition-all active:scale-98"
+            >
+              <div className="w-10 h-10 rounded-xl bg-[#2D6A4F] text-[#E8F3ED] flex items-center justify-center shrink-0">
+                <Download className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">Export Android APK & Drive</div>
+                <div className="text-[11px] text-[#859A90] light:text-[#5C655E]">Download 96 MB APK or save directly to Google Drive</div>
+              </div>
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -10,6 +10,7 @@ import { StatsScreen } from './screens/StatsScreen';
 import { UrgeSurfingScreen } from './screens/UrgeSurfingScreen';
 import { BreathPacerModal } from './components/modals/BreathPacerModal';
 import { AdaptiveReminderCenterModal } from './components/reminders/AdaptiveReminderCenterModal';
+import { ApkExportModal } from './components/modals/ApkExportModal';
 import { Lock } from 'lucide-react';
 import { soundManager } from './utils/soundHaptics';
 
@@ -100,6 +101,7 @@ const AppContent: React.FC = () => {
     setIsReminderModalOpen
   } = useApp();
   const [isBreathPacerOpen, setIsBreathPacerOpen] = useState(false);
+  const [isApkExportOpen, setIsApkExportOpen] = useState(false);
 
   if (state.pinLockEnabled && state.lockAppLaunch && !isUnlocked) {
     return <FullAppPinLock />;
@@ -109,7 +111,7 @@ const AppContent: React.FC = () => {
     <div className="min-h-screen bg-[#121413] text-[#F4F7F4] pb-24 light:bg-[#F7F6F2] light:text-[#1C221E] transition-colors">
       <div className="max-w-2xl mx-auto p-4 flex flex-col gap-4">
         {/* Header Bar */}
-        <HeaderBar />
+        <HeaderBar onOpenApkExport={() => setIsApkExportOpen(true)} />
 
         {/* Active Screen (Supporting 4 Primary Hubs with backward compatibility) */}
         <main>
@@ -135,6 +137,7 @@ const AppContent: React.FC = () => {
       <ActionSheet
         onOpenBreathPacer={() => setIsBreathPacerOpen(true)}
         onOpenFocusTimer={() => setActiveTab('growth')}
+        onOpenApkExport={() => setIsApkExportOpen(true)}
       />
 
       {/* Global Breath Pacer Modal */}
@@ -148,6 +151,12 @@ const AppContent: React.FC = () => {
         onClose={() => setIsReminderModalOpen(false)}
         onNavigateToTab={(tab) => setActiveTab(tab)}
         onOpenBreathPacer={() => setIsBreathPacerOpen(true)}
+      />
+
+      {/* APK & Google Drive Export Modal */}
+      <ApkExportModal
+        isOpen={isApkExportOpen}
+        onClose={() => setIsApkExportOpen(false)}
       />
 
       {/* Persistent Bottom Navigation */}
