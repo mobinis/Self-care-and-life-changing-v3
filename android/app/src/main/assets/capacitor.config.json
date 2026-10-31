@@ -1,0 +1,14 @@
+{
+	"appId": "com.selfcare.hero.core",
+	"appName": "SelfCare Hero - Core",
+	"webDir": "dist",
+	"bundledWebRuntime": false,
+	"server": {
+		"androidScheme": "https"
+	},
+	"plugins": {
+		"Preferences": {
+			"group": "core"
+		}
+	}
+}

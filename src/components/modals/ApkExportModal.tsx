@@ -49,6 +49,42 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
     fileSizeMb: number;
   } | null>(null);
 
+  // Deliverable status state
+  const [apkStatus, setApkStatus] = useState<{
+    apkAvailable: boolean;
+    apkSize: number;
+    zipAvailable: boolean;
+    zipSize: number;
+    repoUrl: string;
+    actionsUrl: string;
+    releasesUrl: string;
+  } | null>(null);
+  const [isLoadingStatus, setIsLoadingStatus] = useState<boolean>(true);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setIsLoadingStatus(true);
+    fetch('/api/apk-status')
+      .then(res => res.json())
+      .then(data => {
+        setApkStatus(data);
+      })
+      .catch(() => {
+        setApkStatus({
+          apkAvailable: false,
+          apkSize: 0,
+          zipAvailable: false,
+          zipSize: 0,
+          repoUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3',
+          actionsUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/build-apk.yml',
+          releasesUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3/releases'
+        });
+      })
+      .finally(() => {
+        setIsLoadingStatus(false);
+      });
+  }, [isOpen]);
+
   useEffect(() => {
     const unsubscribe = initDriveAuth(
       (user) => {
@@ -183,57 +219,104 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
           <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] text-xs text-[#859A90] flex items-start gap-3">
             <Info className="w-5 h-5 text-[#E5A93C] shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <span className="font-bold text-[#F4F7F4]">Why did the sidebar file tree show an alert badge?</span>
+              <span className="font-bold text-[#F4F7F4]">How BloomQuest APK Delivery Works</span>
               <p>
-                The AI Studio code editor sync caps single-file workspace uploads at 50 MB, causing the 96 MB APK and 51 MB ZIP to show a sync badge in the sidebar tree.
-                Both files are completely compiled, verified, and ready right here!
+                BloomQuest is a full native Android app (Jetpack Compose, Room DB, ONNX). Large compiled APK binaries (96 MB) are built and distributed directly via your repository's automated GitHub Actions pipeline.
               </p>
             </div>
           </div>
 
-          {/* Section 1: Direct Browser Download */}
+          {/* Section 1: Android APK Download */}
           <div className="p-4 rounded-2xl bg-[#121413] border border-[#384A41]/80 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Download className="w-4 h-4 text-[#3D7D62]" />
-                <h3 className="text-xs font-black uppercase tracking-wider text-[#859A90]">Option 1: Direct Browser Download</h3>
+                <h3 className="text-xs font-black uppercase tracking-wider text-[#859A90]">
+                  Option 1: Download Genuine 96 MB APK
+                </h3>
               </div>
-              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#2A5643]/60 text-[#E8F3ED]">Instant</span>
+              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#2A5643]/60 text-[#E8F3ED]">
+                Official Build
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {/* APK Button */}
-              <a
-                href="/downloads/BloomQuest-Restored-Checkpoint.apk"
-                download="BloomQuest-Restored-Checkpoint.apk"
-                className="flex items-center justify-between p-3 rounded-xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] text-[#F4F7F4] hover:bg-[#242D29] transition-all group"
-              >
-                <div className="flex items-center gap-2.5">
-                  <Smartphone className="w-5 h-5 text-[#3D7D62] group-hover:scale-110 transition-transform" />
-                  <div className="text-left">
-                    <p className="text-xs font-bold">Android APK</p>
-                    <p className="text-[10px] text-[#859A90]">96 MB • Ready to Install</p>
+            {apkStatus?.apkAvailable ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <a
+                  href="/downloads/BloomQuest-Restored-Checkpoint.apk"
+                  download="BloomQuest-Restored-Checkpoint.apk"
+                  className="flex items-center justify-between p-3 rounded-xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] text-[#F4F7F4] hover:bg-[#242D29] transition-all group"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Smartphone className="w-5 h-5 text-[#3D7D62] group-hover:scale-110 transition-transform" />
+                    <div className="text-left">
+                      <p className="text-xs font-bold">Android APK</p>
+                      <p className="text-[10px] text-[#859A90]">96 MB • Ready to Install</p>
+                    </div>
                   </div>
-                </div>
-                <Download className="w-4 h-4 text-[#859A90] group-hover:text-[#F4F7F4]" />
-              </a>
+                  <Download className="w-4 h-4 text-[#859A90] group-hover:text-[#F4F7F4]" />
+                </a>
 
-              {/* ZIP Archive Button */}
-              <a
-                href="/downloads/BloomQuest-Restored-Checkpoint-Android.zip"
-                download="BloomQuest-Restored-Checkpoint-Android.zip"
-                className="flex items-center justify-between p-3 rounded-xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] text-[#F4F7F4] hover:bg-[#242D29] transition-all group"
-              >
-                <div className="flex items-center gap-2.5">
-                  <FileArchive className="w-5 h-5 text-[#E5A93C] group-hover:scale-110 transition-transform" />
-                  <div className="text-left">
-                    <p className="text-xs font-bold">Release ZIP</p>
-                    <p className="text-[10px] text-[#859A90]">51 MB • APK + SHA256</p>
+                <a
+                  href="/downloads/BloomQuest-Restored-Checkpoint-Android.zip"
+                  download="BloomQuest-Restored-Checkpoint-Android.zip"
+                  className="flex items-center justify-between p-3 rounded-xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] text-[#F4F7F4] hover:bg-[#242D29] transition-all group"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <FileArchive className="w-5 h-5 text-[#E5A93C] group-hover:scale-110 transition-transform" />
+                    <div className="text-left">
+                      <p className="text-xs font-bold">Release ZIP</p>
+                      <p className="text-[10px] text-[#859A90]">51 MB • APK + SHA256</p>
+                    </div>
+                  </div>
+                  <Download className="w-4 h-4 text-[#859A90] group-hover:text-[#F4F7F4]" />
+                </a>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="p-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs space-y-2">
+                  <div className="flex items-center gap-2 text-[#E5A93C] font-bold">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>Download from GitHub Actions Pipeline</span>
+                  </div>
+                  <p className="text-[11px] text-[#859A90] leading-relaxed">
+                    The 96 MB compiled binary is produced by the automated CI build runner in your GitHub repository.
+                  </p>
+                  
+                  <div className="pt-1 flex flex-col sm:flex-row gap-2">
+                    <a
+                      href="https://github.com/mobinis/Self-care-and-life-changing-v3/actions"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 py-2.5 px-3 rounded-xl bg-[#2D6A4F] hover:bg-[#22533E] text-white text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-sm"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>Download from GitHub Actions</span>
+                      <ExternalLink className="w-3 h-3 opacity-70" />
+                    </a>
+
+                    <a
+                      href="https://github.com/mobinis/Self-care-and-life-changing-v3/releases"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="py-2.5 px-3 rounded-xl bg-[#1B211E] hover:bg-[#242D29] border border-[#384A41] text-[#F4F7F4] text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+                    >
+                      <span>Releases</span>
+                      <ExternalLink className="w-3 h-3 opacity-70" />
+                    </a>
                   </div>
                 </div>
-                <Download className="w-4 h-4 text-[#859A90] group-hover:text-[#F4F7F4]" />
-              </a>
-            </div>
+
+                <div className="p-2.5 rounded-xl bg-[#1B211E] border border-[#384A41]/60 text-[11px] text-[#859A90] space-y-1">
+                  <span className="font-bold text-[#F4F7F4] block">How to download on GitHub:</span>
+                  <ol className="list-decimal list-inside space-y-0.5 text-[10px]">
+                    <li>Open the GitHub Actions tab above.</li>
+                    <li>Click the latest run: <span className="text-[#F4F7F4] font-mono">Build Android APK & Publish Release</span>.</li>
+                    <li>Scroll down to <span className="text-[#E5A93C] font-bold">Artifacts</span> and click <span className="text-[#F4F7F4] font-mono font-bold">BloomQuest-Restored-Checkpoint-APK</span>.</li>
+                  </ol>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Section 2: Google Drive Cloud Backup */}

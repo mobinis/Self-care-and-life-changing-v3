@@ -39,11 +39,26 @@ import {
   DEFAULT_ADAPTIVE_REMINDER_SETTINGS,
   generateAdaptiveReminders
 } from '../utils/adaptiveReminderEngine';
+import {
+  AppVariantId,
+  AppVariantConfig,
+  APP_VARIANTS,
+  getActiveVariantId,
+  setActiveVariantId
+} from '../config';
+import { storagePersistence } from '../services/storagePersistence';
+import { SM2Algorithm } from '../utils/sm2Algorithm';
 
 export type NavigationTab = 'today' | 'growth' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books';
 
 interface AppContextType {
   state: AppState;
+  setState: React.Dispatch<React.SetStateAction<AppState>>;
+  currentVariant: AppVariantId;
+  variantConfig: AppVariantConfig;
+  switchVariant: (variantId: AppVariantId) => Promise<void>;
+  isVariantModalOpen: boolean;
+  setIsVariantModalOpen: (open: boolean) => void;
   activeTab: NavigationTab;
   setActiveTab: (tab: NavigationTab) => void;
   level: number;
@@ -221,28 +236,34 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 const STORAGE_KEY = 'bloomquest_state_v19';
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const [currentVariant, setCurrentVariant] = useState<AppVariantId>(() => getActiveVariantId());
+  const [isVariantModalOpen, setIsVariantModalOpen] = useState<boolean>(false);
+
   const [state, setState] = useState<AppState>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const activeVar = getActiveVariantId();
+      const variantKey = `selfcare_hero_${activeVar}_hardware_state`;
+      const saved = localStorage.getItem(variantKey) || localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed && parsed.v) {
-          if (!parsed.roadmapGoals) parsed.roadmapGoals = SeedData.getInitialRoadmapGoals();
-          if (!parsed.roadmapSteps) parsed.roadmapSteps = SeedData.getInitialRoadmapSteps();
-          if (!parsed.roadmapTags) parsed.roadmapTags = SeedData.getInitialRoadmapTags();
-          if (!parsed.measurableTargets) parsed.measurableTargets = SeedData.getInitialMeasurableTargets();
-          if (!parsed.activityRecords) parsed.activityRecords = SeedData.getInitialActivityRecords();
-          if (!parsed.sharedTags) parsed.sharedTags = SeedData.getInitialSharedTags();
-          if (!parsed.exerciseLibrary) parsed.exerciseLibrary = SeedData.getInitialExerciseLibrary();
-          if (!parsed.workoutTemplates) parsed.workoutTemplates = SeedData.getInitialWorkoutTemplates();
-          if (!parsed.workoutSessions) parsed.workoutSessions = SeedData.getInitialWorkoutSessions();
-          if (!parsed.readingSessions) parsed.readingSessions = SeedData.getInitialReadingSessions();
-          if (!parsed.screenTimeApps) parsed.screenTimeApps = SeedData.getInitialScreenTimeApps();
-          if (!parsed.screenTimeSessions) parsed.screenTimeSessions = SeedData.getInitialScreenTimeSessions();
-          if (!parsed.impactDeeds) parsed.impactDeeds = SeedData.getInitialImpactDeeds();
-          if (!parsed.relationshipContacts) parsed.relationshipContacts = SeedData.getInitialRelationshipContacts();
-          if (!parsed.adaptiveReminderSettings) parsed.adaptiveReminderSettings = { ...DEFAULT_ADAPTIVE_REMINDER_SETTINGS };
-          return parsed;
+        const candidate = parsed.data || parsed;
+        if (candidate && candidate.v) {
+          if (!candidate.roadmapGoals) candidate.roadmapGoals = SeedData.getInitialRoadmapGoals();
+          if (!candidate.roadmapSteps) candidate.roadmapSteps = SeedData.getInitialRoadmapSteps();
+          if (!candidate.roadmapTags) candidate.roadmapTags = SeedData.getInitialRoadmapTags();
+          if (!candidate.measurableTargets) candidate.measurableTargets = SeedData.getInitialMeasurableTargets();
+          if (!candidate.activityRecords) candidate.activityRecords = SeedData.getInitialActivityRecords();
+          if (!candidate.sharedTags) candidate.sharedTags = SeedData.getInitialSharedTags();
+          if (!candidate.exerciseLibrary) candidate.exerciseLibrary = SeedData.getInitialExerciseLibrary();
+          if (!candidate.workoutTemplates) candidate.workoutTemplates = SeedData.getInitialWorkoutTemplates();
+          if (!candidate.workoutSessions) candidate.workoutSessions = SeedData.getInitialWorkoutSessions();
+          if (!candidate.readingSessions) candidate.readingSessions = SeedData.getInitialReadingSessions();
+          if (!candidate.screenTimeApps) candidate.screenTimeApps = SeedData.getInitialScreenTimeApps();
+          if (!candidate.screenTimeSessions) candidate.screenTimeSessions = SeedData.getInitialScreenTimeSessions();
+          if (!candidate.impactDeeds) candidate.impactDeeds = SeedData.getInitialImpactDeeds();
+          if (!candidate.relationshipContacts) candidate.relationshipContacts = SeedData.getInitialRelationshipContacts();
+          if (!candidate.adaptiveReminderSettings) candidate.adaptiveReminderSettings = { ...DEFAULT_ADAPTIVE_REMINDER_SETTINGS };
+          return candidate;
         }
       }
     } catch {
@@ -256,14 +277,32 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isUnlocked, setIsUnlocked] = useState<boolean>(!state.pinLockEnabled || !state.lockAppLaunch);
 
-  // Sync state to localStorage
+  // Reconcile and load hardware persistence (IndexedDB + SharedPreferences) on mount or variant change
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // ignore
-    }
-  }, [state]);
+    let isMounted = true;
+    storagePersistence.loadState(currentVariant).then(loadedState => {
+      if (isMounted && loadedState) {
+        setState(loadedState);
+      }
+    });
+    return () => { isMounted = false; };
+  }, [currentVariant]);
+
+  // Dual-Layer Hardware Persistence on state mutations
+  useEffect(() => {
+    storagePersistence.persistState(currentVariant, state);
+  }, [currentVariant, state]);
+
+  const switchVariant = async (newVariant: AppVariantId) => {
+    setCurrentVariant(newVariant);
+    setActiveVariantId(newVariant);
+    const variantState = await storagePersistence.loadState(newVariant);
+    setState(variantState);
+  };
+
+  const variantConfig = useMemo(() => {
+    return APP_VARIANTS[currentVariant] || APP_VARIANTS.core;
+  }, [currentVariant]);
 
   // Sync HTML theme class
   useEffect(() => {
@@ -690,27 +729,39 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const teachBackLearnItem = (id: string, explanation: string, masteryRating: number) => {
     const today = DateUtils.todayStr();
-    const daysToAdd = masteryRating === 3 ? 14 : masteryRating === 2 ? 4 : 1;
-    const nextDue = DateUtils.daysFromNowStr(daysToAdd);
 
-    setState(prev => ({
-      ...prev,
-      learnStack: prev.learnStack.map(item => item.id === id ? {
-        ...item,
-        userExplanation: explanation,
-        masteryRating,
-        teachBackCount: (item.teachBackCount || 0) + 1,
-        lastTeachBackDate: today,
-        nextReviewDue: nextDue
-      } : item),
-      weeklyQuests: prev.weeklyQuests.map(q => {
-        if (q.questType === 'wisdom') {
-          const nextP = q.currentProgress + 1;
-          return { ...q, currentProgress: nextP, isCompleted: nextP >= q.targetCount };
-        }
-        return q;
-      })
-    }));
+    setState(prev => {
+      const targetItem = prev.learnStack.find(item => item.id === id);
+      // Map mastery rating to SM-2 quality grade (3 -> 5 perfect, 2 -> 4 good, 1 -> 2 fail)
+      const sm2Grade = masteryRating === 3 ? 5 : masteryRating === 2 ? 4 : 2;
+      const sm2Result = SM2Algorithm.calculate(
+        {
+          repetitions: targetItem?.teachBackCount || 0,
+          intervalDays: 1,
+          easeFactor: 2.5
+        },
+        sm2Grade
+      );
+
+      return {
+        ...prev,
+        learnStack: prev.learnStack.map(item => item.id === id ? {
+          ...item,
+          userExplanation: explanation,
+          masteryRating,
+          teachBackCount: sm2Result.repetitions,
+          lastTeachBackDate: today,
+          nextReviewDue: sm2Result.nextReviewDate
+        } : item),
+        weeklyQuests: prev.weeklyQuests.map(q => {
+          if (q.questType === 'wisdom') {
+            const nextP = q.currentProgress + 1;
+            return { ...q, currentProgress: nextP, isCompleted: nextP >= q.targetCount };
+          }
+          return q;
+        })
+      };
+    });
 
     awardXp(25, 'Teach-back mastery recorded');
     awardCoins(3);
@@ -2366,7 +2417,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         isActionSheetOpen,
         setIsActionSheetOpen,
         showToast,
-        toastMessage
+        toastMessage,
+        currentVariant,
+        variantConfig,
+        switchVariant,
+        isVariantModalOpen,
+        setIsVariantModalOpen,
+        setState
       }}
     >
       {children}

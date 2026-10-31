@@ -1,7 +1,8 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { Moon, Sun, Lock, ShieldCheck, Zap, Bell, Download } from 'lucide-react';
+import { Moon, Sun, Lock, ShieldCheck, Zap, Bell, Download, Layers } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
+import { PWAInstallButton } from './pwa/PWAInstallButton';
 
 interface HeaderBarProps {
   onOpenApkExport?: () => void;
@@ -18,29 +19,42 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({ onOpenApkExport }) => {
     toggleLowEnergy,
     lockNow,
     activeReminders,
-    setIsReminderModalOpen
+    setIsReminderModalOpen,
+    variantConfig,
+    setIsVariantModalOpen
   } = useApp();
 
   const progressPercent = Math.min(100, Math.round((currentXp / neededXp) * 100));
 
   return (
-    <header className="flex flex-col gap-3 p-4 rounded-2xl bg-[#1B211E] border border-[#384A41] shadow-md transition-colors light:bg-white light:border-[#E5E3DA]">
+    <header className="flex flex-col gap-3 p-4 rounded-3xl bg-[#1E241B] border border-[#33402E] shadow-xl transition-colors light:bg-[#F4F7F2] light:border-[#E5E3DA]">
       {/* Profile & Controls */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-full bg-[#2A5643] text-[#E8F3ED] border-2 border-[#3D7D62] flex items-center justify-center text-xl font-bold light:bg-[#E8F3ED] light:text-[#1C3026] light:border-[#2D6A4F]">
+          <div className="w-11 h-11 rounded-2xl bg-[#252D22] text-[#87A96B] border border-[#87A96B] flex items-center justify-center text-xl font-bold shadow-md light:bg-white light:border-[#4A6B35]">
             🌱
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-base font-extrabold tracking-tight text-[#F4F7F4] light:text-[#1C221E]">
-                BloomQuest
+              <h1 className="text-base font-extrabold tracking-tight text-[#F4F7F2] light:text-[#1C221E]">
+                {variantConfig.appName}
               </h1>
+              <button
+                onClick={() => {
+                  soundManager.playChime('click');
+                  setIsVariantModalOpen(true);
+                }}
+                className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#252D22] text-[#87A96B] border border-[#87A96B]/50 hover:bg-[#87A96B] hover:text-[#1E241B] flex items-center gap-1 transition-all"
+                title="Switch Variant / View Hardware Storage"
+              >
+                <Layers className="w-3 h-3" />
+                <span>{variantConfig.variantId.toUpperCase()}</span>
+              </button>
               <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[#2E2308] text-[#E5A93C] border border-[#E5A93C]/40 light:bg-[#FEF3C7] light:text-[#D97706]">
                 Lv.{level}
               </span>
             </div>
-            <p className="text-xs font-medium text-[#859A90] light:text-[#5C655E] flex items-center gap-1.5">
+            <p className="text-xs font-medium text-[#859A90] light:text-[#5C655E] flex items-center gap-1.5 mt-0.5">
               <span>{rankTitle}</span>
               <span>•</span>
               <span className="text-[#E5A93C] font-semibold">🔥 {state.dailyThreeStreak.cur} Day Streak</span>
@@ -49,8 +63,11 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({ onOpenApkExport }) => {
         </div>
 
         <div className="flex items-center gap-2">
+          {/* In-App PWA Install Button */}
+          <PWAInstallButton compact={true} />
+
           {/* Carrot-Coins */}
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#2E2308] border border-[#E5A93C] text-[#E5A93C] text-xs font-extrabold light:bg-[#FEF3C7] light:text-[#D97706]">
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#2E2308] border border-[#E5A93C] text-[#E5A93C] text-xs font-extrabold light:bg-[#FEF3C7] light:text-[#D97706]">
             <span>🪙</span>
             <span>{state.coins}</span>
           </div>

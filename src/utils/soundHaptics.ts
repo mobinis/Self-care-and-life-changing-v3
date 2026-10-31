@@ -1,4 +1,5 @@
-// Audio & Ambient Soundscape Synthesizer via Web Audio API
+// Audio & Ambient Soundscape Synthesizer via Web Audio API + Capacitor Haptics
+import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 
 class SoundHapticsManager {
   private ctx: AudioContext | null = null;
@@ -15,8 +16,23 @@ class SoundHapticsManager {
     }
   }
 
-  // Soft tactile haptic feedback
-  vibrate(pattern: number | number[] = 25) {
+  // Soft tactile haptic feedback via Capacitor native bridge with fallback
+  async vibrate(pattern: number | number[] = 25) {
+    try {
+      if (typeof pattern === 'number' && pattern <= 30) {
+        await Haptics.impact({ style: ImpactStyle.Light });
+        return;
+      } else if (typeof pattern === 'number' && pattern <= 60) {
+        await Haptics.impact({ style: ImpactStyle.Medium });
+        return;
+      } else if (Array.isArray(pattern) && pattern.length >= 3) {
+        await Haptics.notification({ type: NotificationType.Success });
+        return;
+      }
+    } catch {
+      // Not on native device, use browser navigator.vibrate
+    }
+
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       try {
         navigator.vibrate(pattern);
@@ -100,7 +116,7 @@ class SoundHapticsManager {
         osc.connect(gain);
         gain.connect(this.ctx.destination);
         osc.start(now);
-        osc.stop(now + 0.06);
+        osc.stop(now + 0.055);
         this.vibrate(15);
         return;
       }
@@ -108,45 +124,46 @@ class SoundHapticsManager {
       if (type === 'step') {
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(523.25, now); // C5
-        osc.frequency.exponentialRampToValueAtTime(659.25, now + 0.15); // E5
-        gain.gain.setValueAtTime(0.12, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(330, now); // E4
+        osc.frequency.exponentialRampToValueAtTime(659.25, now + 0.25); // E5
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
         osc.connect(gain);
         gain.connect(this.ctx.destination);
         osc.start(now);
-        osc.stop(now + 0.36);
-        this.vibrate([20, 40, 20]);
+        osc.stop(now + 0.35);
+        this.vibrate(30);
         return;
       }
 
       if (type === 'levelUp') {
+        // Pentatonic joyful arpeggio
         const notes = [440, 554.37, 659.25, 880];
         notes.forEach((freq, idx) => {
           if (!this.ctx) return;
           const osc = this.ctx.createOscillator();
           const gain = this.ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, now + idx * 0.09);
-          gain.gain.setValueAtTime(0.15, now + idx * 0.09);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.4);
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+          gain.gain.setValueAtTime(0.2, now + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.4);
           osc.connect(gain);
           gain.connect(this.ctx.destination);
-          osc.start(now + idx * 0.09);
-          osc.stop(now + idx * 0.09 + 0.45);
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + 0.45);
         });
         this.vibrate([40, 60, 40, 60, 80]);
         return;
       }
 
-      // Success chime (Singing Bowl / Warm Harmonic Chime)
+      // Default: Pure high meditative singing bowl ping
       const osc1 = this.ctx.createOscillator();
       const osc2 = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc1.type = 'sine';
       osc2.type = 'sine';
-      osc1.frequency.setValueAtTime(528, now); // 528 Hz Solfeggio Love/Repair tone
+      osc1.frequency.setValueAtTime(528, now); // Solfeggio frequency (Miracle/Transformation)
       osc2.frequency.setValueAtTime(532, now); // Gentle binaural beating
       gain.gain.setValueAtTime(0.2, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
