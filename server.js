@@ -51,6 +51,34 @@ const server = http.createServer((req, res) => {
     reqPath = '/index.html';
   }
 
+  // Handle /downloads route specifically: do NOT fall back to index.html if missing
+  if (reqPath.startsWith('/downloads/')) {
+    const publicDownload = path.join(__dirname, 'public', reqPath);
+    const debugApkPath = reqPath.endsWith('.apk')
+      ? path.join(__dirname, 'app/build/outputs/apk/debug/app-debug.apk')
+      : path.join(__dirname, 'app/build/outputs/apk/debug/BloomQuest-Restored-Checkpoint-Android.zip');
+
+    if (fs.existsSync(publicDownload)) {
+      reqPath = path.join('public', reqPath);
+    } else if (fs.existsSync(debugApkPath)) {
+      const stat = fs.statSync(debugApkPath);
+      const isApk = reqPath.endsWith('.apk');
+      res.writeHead(200, {
+        'Content-Type': isApk ? 'application/vnd.android.package-archive' : 'application/zip',
+        'Content-Length': stat.size,
+        'Content-Disposition': `attachment; filename="${path.basename(reqPath)}"`
+      });
+      fs.createReadStream(debugApkPath).pipe(res);
+      return;
+    } else {
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        error: 'Deliverable not found on disk. Build via GitHub Actions (.github/workflows/build-apk.yml) or download from GitHub Releases.'
+      }));
+      return;
+    }
+  }
+
   // Sanitize path to prevent directory traversal
   const safePath = path.normalize(reqPath).replace(/^(\.\.[\/\\])+/, '');
   let filePath = path.join(__dirname, safePath);

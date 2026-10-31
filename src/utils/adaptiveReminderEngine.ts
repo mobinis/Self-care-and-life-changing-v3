@@ -46,16 +46,11 @@ export function isWithinQuietHours(settings: AdaptiveReminderSettings, now: Date
 }
 
 /**
- * Computes difference in days between two ISO YYYY-MM-DD date strings
+ * Safely computes difference in days between two ISO YYYY-MM-DD date strings
  */
-function daysDiff(fromDateStr: string, toDateStr: string): number {
-  try {
-    const from = new Date(fromDateStr).getTime();
-    const to = new Date(toDateStr).getTime();
-    return Math.floor((to - from) / 86400000);
-  } catch {
-    return 0;
-  }
+function safeDaysDiff(fromDateStr?: string | null, toDateStr?: string | null): number {
+  if (!fromDateStr || !toDateStr) return 0;
+  return DateUtils.daysBetween(fromDateStr, toDateStr);
 }
 
 /**
@@ -180,7 +175,9 @@ export function generateAdaptiveReminders(
       const id = `contact_cadence_${contact.id}`;
       if (isSnoozedOrDismissed(id)) return;
 
-      const daysElapsed = daysDiff(contact.lastCheckInDate, today);
+      const daysElapsed = contact.lastCheckInDate
+        ? safeDaysDiff(contact.lastCheckInDate, today)
+        : contact.targetCadenceDays; // If no previous check-in, prompt for initial touchpoint
       if (daysElapsed >= contact.targetCadenceDays) {
         const daysOverdue = daysElapsed - contact.targetCadenceDays;
         const isSevere = daysOverdue >= 5;
@@ -242,7 +239,7 @@ export function generateAdaptiveReminders(
           const mId = `target_ms_${target.id}_${m.id}`;
           if (isSnoozedOrDismissed(mId)) return;
 
-          const daysLeft = daysDiff(today, m.targetDate);
+          const daysLeft = safeDaysDiff(today, m.targetDate);
           if (daysLeft <= 1) {
             const isOverdue = daysLeft < 0;
             reminders.push({

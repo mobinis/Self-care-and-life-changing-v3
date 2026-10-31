@@ -42,13 +42,33 @@ export const StatsScreen: React.FC = () => {
     setSnapshotLabel('');
   };
 
-  const handleRestore = (id: string, label: string) => {
-    const confirmation = window.prompt(`Type CONFIRM to restore backup '${label}'. This will replace your current state.`);
-    if (confirmation === 'CONFIRM') {
-      restoreBackupSnapshot(id);
+  // In-app restore confirmation modal state
+  const [restoreModalSnapshot, setRestoreModalSnapshot] = useState<{ id: string; label: string } | null>(null);
+  const [confirmInput, setConfirmInput] = useState<string>('');
+
+  const handleOpenRestoreModal = (id: string, label: string) => {
+    soundManager.playChime('click');
+    setConfirmInput('');
+    setRestoreModalSnapshot({ id, label });
+  };
+
+  const handleConfirmRestore = () => {
+    if (!restoreModalSnapshot) return;
+    if (confirmInput.trim().toUpperCase() === 'CONFIRM') {
+      const ok = restoreBackupSnapshot(restoreModalSnapshot.id);
+      if (ok) {
+        setRestoreModalSnapshot(null);
+        setConfirmInput('');
+      }
     } else {
-      showToast('Restore cancelled');
+      showToast('⚠️ Type CONFIRM to restore backup');
     }
+  };
+
+  const handleCancelRestore = () => {
+    setRestoreModalSnapshot(null);
+    setConfirmInput('');
+    showToast('Restore cancelled');
   };
 
   const handleCopyExport = () => {
@@ -321,7 +341,7 @@ export const StatsScreen: React.FC = () => {
                 </div>
 
                 <button
-                  onClick={() => handleRestore(snap.id, snap.label)}
+                  onClick={() => handleOpenRestoreModal(snap.id, snap.label)}
                   className="px-3 py-1.5 rounded-xl bg-[#2E2308] border border-[#E5A93C] text-[#E5A93C] text-xs font-bold hover:bg-[#3D2E0A] transition-colors"
                 >
                   Restore
@@ -416,6 +436,58 @@ export const StatsScreen: React.FC = () => {
           </div>
         )}
       </form>
+        </div>
+      )}
+
+      {/* In-App Backup Restore Confirmation Modal */}
+      {restoreModalSnapshot && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs animate-fade-in">
+          <div className="relative w-full max-w-sm rounded-3xl bg-[#1B211E] border border-[#E5A93C] text-[#F4F7F4] p-5 shadow-2xl flex flex-col gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="text-xl">⚠️</span>
+              <div>
+                <h3 className="text-sm font-extrabold text-[#F4F7F4]">Restore Snapshot Guard</h3>
+                <p className="text-[11px] text-[#859A90]">This replaces current state with snapshot</p>
+              </div>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-[#242D29] border border-[#384A41] text-xs">
+              <span className="text-[#859A90] block text-[10px] font-bold uppercase">Target Snapshot</span>
+              <span className="font-bold text-[#E5A93C] text-sm">{restoreModalSnapshot.label}</span>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="text-[11px] font-semibold text-[#859A90]">
+                Type <span className="text-[#E5A93C] font-mono font-bold">CONFIRM</span> to proceed:
+              </label>
+              <input
+                type="text"
+                value={confirmInput}
+                onChange={e => setConfirmInput(e.target.value)}
+                placeholder="CONFIRM"
+                className="w-full px-3 py-2 rounded-xl bg-[#121413] border border-[#384A41] text-xs font-mono font-bold text-center tracking-wider text-[#F4F7F4] focus:border-[#E5A93C] focus:outline-none"
+                autoFocus
+              />
+            </div>
+
+            <div className="flex items-center gap-2 mt-2">
+              <button
+                type="button"
+                onClick={handleCancelRestore}
+                className="flex-1 py-2 px-3 rounded-xl bg-[#242D29] hover:bg-[#384A41] text-xs font-bold text-[#859A90] hover:text-[#F4F7F4] transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmRestore}
+                disabled={confirmInput.trim().toUpperCase() !== 'CONFIRM'}
+                className="flex-1 py-2 px-3 rounded-xl bg-[#E5A93C] hover:bg-[#D4982B] disabled:opacity-40 disabled:cursor-not-allowed text-xs font-black text-[#121413] transition-all shadow-sm"
+              >
+                Restore
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

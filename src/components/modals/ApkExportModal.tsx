@@ -121,7 +121,19 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
 
       const fetchRes = await fetch(downloadPath);
       if (!fetchRes.ok) {
+        if (fetchRes.status === 404) {
+          throw new Error(
+            `Deliverable (${fileName}) is not found on local disk. Please compile the Android APK via the GitHub Actions workflow (.github/workflows/build-apk.yml) or download it from GitHub Releases.`
+          );
+        }
         throw new Error(`Failed to load ${fileName} from application server: ${fetchRes.statusText}`);
+      }
+
+      const contentType = fetchRes.headers.get('content-type') || '';
+      if (contentType.includes('text/html') || contentType.includes('application/json')) {
+        throw new Error(
+          `Deliverable (${fileName}) has not been assembled into build outputs yet. Trigger the build-apk.yml GitHub Actions workflow to compile the APK artifact.`
+        );
       }
 
       const blob = await fetchRes.blob();

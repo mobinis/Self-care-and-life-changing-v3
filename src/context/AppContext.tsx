@@ -298,23 +298,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   ];
   const rankTitle = rankTitles[Math.min(level - 1, rankTitles.length - 1)];
 
-  const awardXp = (amount: number, reason?: string) => {
+  const triggerXpFeedback = (amount: number, reason?: string) => {
     const prevLevel = level;
     const nextTotal = totalXp + amount;
     const nextLevel = Math.floor(nextTotal / 100) + 1;
-
-    const newEvent = {
-      t: Date.now(),
-      d: DateUtils.todayStr(),
-      n: 'xp_award',
-      c: 1,
-      x: amount
-    };
-
-    setState(prev => ({
-      ...prev,
-      ev: [...prev.ev, newEvent]
-    }));
 
     if (nextLevel > prevLevel) {
       soundManager.playChime('levelUp');
@@ -332,6 +319,23 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       soundManager.playChime('success');
       if (reason) showToast(`+${amount} XP: ${reason}`);
     }
+  };
+
+  const awardXp = (amount: number, reason?: string) => {
+    const newEvent = {
+      t: Date.now(),
+      d: DateUtils.todayStr(),
+      n: 'xp_award',
+      c: 1,
+      x: amount
+    };
+
+    setState(prev => ({
+      ...prev,
+      ev: [...prev.ev, newEvent]
+    }));
+
+    triggerXpFeedback(amount, reason);
   };
 
   const awardCoins = (amount: number) => {
@@ -359,14 +363,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const existingIndex = state.ev.findIndex(e => e.n === habitId && e.d === today);
 
     if (existingIndex >= 0) {
-      // Uncheck
+      // Uncheck habit cleanly: remove this specific habit event so totalXp decreases symmetrically
       setState(prev => ({
         ...prev,
         ev: prev.ev.filter((_, idx) => idx !== existingIndex)
       }));
       soundManager.playChime('click');
     } else {
-      // Check
+      // Check habit: event stores customXp directly in ev (no duplicate 'xp_award' entry)
       const newEvent = {
         t: Date.now(),
         d: today,
@@ -374,7 +378,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         c: 1,
         x: customXp
       };
-      awardXp(customXp, 'Habit completed');
+      triggerXpFeedback(customXp, 'Habit completed');
       awardCoins(2);
 
       // Check habit stack link
@@ -413,8 +417,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const nextCount = Math.max(0, curCount + delta);
 
     if (nextCount > curCount) {
-      awardXp(5, 'Count logged');
+      triggerXpFeedback(5, 'Count logged');
       awardCoins(1);
+    } else if (nextCount < curCount) {
+      soundManager.playChime('click');
     }
 
     setState(prev => {
@@ -425,7 +431,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           d: today,
           n: habitId,
           c: nextCount,
-          x: 5
+          x: nextCount * 5
         });
       }
       return { ...prev, ev: filtered };
@@ -451,7 +457,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }));
       soundManager.playChime('click');
     } else {
-      awardXp(15, `${pillarId.toUpperCase()} pillar secured`);
+      triggerXpFeedback(15, `${pillarId.toUpperCase()} pillar secured`);
       awardCoins(1);
       const newEvent = {
         t: Date.now(),
@@ -1294,6 +1300,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         } else {
           updatedEv = [...prev.ev, { t: now, d: today, n: effectiveSkillId, c: 1, x: baseXp }];
         }
+      } else {
+        // Record domain-level activity event in ev so XP is recorded exactly once
+        updatedEv = [...prev.ev, { t: now, d: today, n: `act_${data.domain}`, c: 1, x: baseXp }];
       }
 
       return {
@@ -1305,25 +1314,71 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       };
     });
 
-    awardXp(baseXp, `Logged: ${data.title}`);
+    triggerXpFeedback(baseXp, `Logged: ${data.title}`);
     awardCoins(coinsEarned);
 
     if (targetCelebration) {
       soundManager.playChime('levelUp');
       confetti({ particleCount: 60, spread: 80, origin: { y: 0.7 } });
       showToast(`🏆 Target Achieved: ${data.title}! (+${baseXp} XP, +${coinsEarned} 🪙)`);
-    } else {
-      soundManager.playChime('success');
-      showToast(`Logged: ${data.title} (+${baseXp} XP, +${coinsEarned} 🪙)`);
     }
   };
 
   const deleteActivityRecord = (id: string) => {
-    setState(prev => ({
-      ...prev,
-      activityRecords: prev.activityRecords.filter(a => a.id !== id)
-    }));
-    showToast('Activity record removed');
+    setState(prev => {
+      const recordToDelete = prev.activityRecords.find(a => a.id === id);
+      if (!recordToDelete) return prev;
+
+      // 1. Revert target progress if linked to measurable target
+      let updatedTargets = prev.measurableTargets;
+      if (recordToDelete.targetId) {
+        updatedTargets = prev.measurableTargets.map(t => {
+          if (t.id === recordToDelete.targetId) {
+            const nextProgress = Math.max(0, t.currentProgress - recordToDelete.value);
+            return {
+              ...t,
+              currentProgress: nextProgress,
+              updatedAt: Date.now()
+            };
+          }
+          return t;
+        });
+      }
+
+      // 2. Decrement corresponding skill or act event in ev if present
+      const effectiveSkillId = recordToDelete.skillId || (recordToDelete.targetId ? prev.measurableTargets.find(t => t.id === recordToDelete.targetId)?.linkedSkillId : null);
+      const eventKey = effectiveSkillId || `act_${recordToDelete.domain}`;
+      const recordXp = recordToDelete.xpEarned || 15;
+      const updatedEv = prev.ev.map(e => {
+        if (e.n === eventKey && e.d === recordToDelete.date) {
+          return {
+            ...e,
+            c: Math.max(0, e.c - 1),
+            x: Math.max(0, e.x - recordXp)
+          };
+        }
+        return e;
+      }).filter(e => e.c > 0 || e.x > 0);
+
+      // 3. Remove corresponding session records across domains
+      const updatedWorkouts = prev.workoutSessions.filter(w => w.activityRecordId !== id);
+      const updatedReading = prev.readingSessions.filter(r => r.activityRecordId !== id);
+      const updatedScreenTime = (prev.screenTimeSessions || []).filter(s => s.activityRecordId !== id);
+      const updatedImpact = (prev.impactDeeds || []).filter(d => d.activityRecordId !== id);
+
+      return {
+        ...prev,
+        activityRecords: prev.activityRecords.filter(a => a.id !== id),
+        measurableTargets: updatedTargets,
+        ev: updatedEv,
+        workoutSessions: updatedWorkouts,
+        readingSessions: updatedReading,
+        screenTimeSessions: updatedScreenTime,
+        impactDeeds: updatedImpact
+      };
+    });
+    soundManager.playChime('click');
+    showToast('Activity record removed and targets synchronized');
   };
 
   const addSharedTag = (tag: Omit<SharedTag, 'id'>) => {
@@ -1526,11 +1581,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const deleteWorkoutSession = (id: string) => {
-    setState(prev => ({
-      ...prev,
-      workoutSessions: prev.workoutSessions.filter(w => w.id !== id),
-      activityRecords: prev.activityRecords.filter(a => a.id !== prev.workoutSessions.find(w => w.id === id)?.activityRecordId)
-    }));
+    setState(prev => {
+      const targetActId = prev.workoutSessions.find(w => w.id === id)?.activityRecordId;
+      return {
+        ...prev,
+        workoutSessions: prev.workoutSessions.filter(w => w.id !== id),
+        activityRecords: targetActId ? prev.activityRecords.filter(a => a.id !== targetActId) : prev.activityRecords
+      };
+    });
+    soundManager.playChime('click');
     showToast('Workout session removed');
   };
 
@@ -1722,11 +1781,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const deleteReadingSession = (id: string) => {
-    setState(prev => ({
-      ...prev,
-      readingSessions: prev.readingSessions.filter(r => r.id !== id),
-      activityRecords: prev.activityRecords.filter(a => a.id !== prev.readingSessions.find(r => r.id === id)?.activityRecordId)
-    }));
+    setState(prev => {
+      const targetActId = prev.readingSessions.find(r => r.id === id)?.activityRecordId;
+      return {
+        ...prev,
+        readingSessions: prev.readingSessions.filter(r => r.id !== id),
+        activityRecords: targetActId ? prev.activityRecords.filter(a => a.id !== targetActId) : prev.activityRecords
+      };
+    });
+    soundManager.playChime('click');
     showToast('Reading session removed');
   };
 
@@ -1863,11 +1926,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const deleteScreenTimeSession = (id: string) => {
-    setState(prev => ({
-      ...prev,
-      screenTimeSessions: prev.screenTimeSessions.filter(s => s.id !== id),
-      activityRecords: prev.activityRecords.filter(a => a.id !== prev.screenTimeSessions.find(s => s.id === id)?.activityRecordId)
-    }));
+    setState(prev => {
+      const targetActId = prev.screenTimeSessions.find(s => s.id === id)?.activityRecordId;
+      return {
+        ...prev,
+        screenTimeSessions: prev.screenTimeSessions.filter(s => s.id !== id),
+        activityRecords: targetActId ? prev.activityRecords.filter(a => a.id !== targetActId) : prev.activityRecords
+      };
+    });
+    soundManager.playChime('click');
     showToast('Screen time record removed');
   };
 
@@ -1987,11 +2054,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const deleteImpactDeed = (id: string) => {
-    setState(prev => ({
-      ...prev,
-      impactDeeds: prev.impactDeeds.filter(d => d.id !== id),
-      activityRecords: prev.activityRecords.filter(a => a.id !== prev.impactDeeds.find(d => d.id === id)?.activityRecordId)
-    }));
+    setState(prev => {
+      const targetActId = prev.impactDeeds.find(d => d.id === id)?.activityRecordId;
+      return {
+        ...prev,
+        impactDeeds: prev.impactDeeds.filter(d => d.id !== id),
+        activityRecords: targetActId ? prev.activityRecords.filter(a => a.id !== targetActId) : prev.activityRecords
+      };
+    });
+    soundManager.playChime('click');
     showToast('Impact deed removed');
   };
 

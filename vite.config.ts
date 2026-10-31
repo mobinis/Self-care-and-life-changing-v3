@@ -27,6 +27,12 @@ export default defineConfig({
               });
               fs.createReadStream(filePath).pipe(res);
               return;
+            } else {
+              res.writeHead(404, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({
+                error: 'APK deliverable not found on disk. Build with GitHub Actions (.github/workflows/build-apk.yml) or download from Releases.'
+              }));
+              return;
             }
           }
 
@@ -40,6 +46,12 @@ export default defineConfig({
                 'Content-Disposition': 'attachment; filename="BloomQuest-Restored-Checkpoint-Android.zip"'
               });
               fs.createReadStream(filePath).pipe(res);
+              return;
+            } else {
+              res.writeHead(404, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({
+                error: 'ZIP deliverable not found on disk. Build with GitHub Actions (.github/workflows/build-apk.yml) or download from Releases.'
+              }));
               return;
             }
           }
