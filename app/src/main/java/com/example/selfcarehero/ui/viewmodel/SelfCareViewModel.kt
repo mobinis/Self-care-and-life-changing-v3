@@ -90,8 +90,6 @@ class SelfCareViewModel(
     var activeRoutine = MutableStateFlow<RoutineFlow?>(null)
     var showRoutinePlayerDialog = MutableStateFlow(false)
     var showBreathPacerDialog = MutableStateFlow(false)
-    var showLocalAiDialog = MutableStateFlow(false)
-    var initialAiPrompt = MutableStateFlow<String?>(null)
     var showMonthlyRecapDialog = MutableStateFlow(false)
 
     // Anti-Goals & Dopamine Shield
@@ -370,12 +368,6 @@ class SelfCareViewModel(
         soundHaptics?.play(SoundHapticsManager.SoundType.CHECK_HABIT, SoundHapticsManager.HapticType.LIGHT_CLICK)
     }
 
-    fun openLocalAi(prompt: String? = null) {
-        initialAiPrompt.value = prompt
-        showLocalAiDialog.value = true
-        soundHaptics?.play(SoundHapticsManager.SoundType.CHECK_HABIT, SoundHapticsManager.HapticType.LIGHT_CLICK)
-    }
-
     fun openMonthlyRecap() {
         showMonthlyRecapDialog.value = true
         soundHaptics?.play(SoundHapticsManager.SoundType.CHECK_HABIT, SoundHapticsManager.HapticType.LIGHT_CLICK)
@@ -405,9 +397,7 @@ class SelfCareViewModel(
         val slipped = repository.logAntiGoalSlip(id)
         soundHaptics?.play(SoundHapticsManager.SoundType.CHECK_HABIT, SoundHapticsManager.HapticType.LIGHT_CLICK)
         if (slipped != null) {
-            initialAiPrompt.value = "I slipped on my anti-goal '${slipped.name}'. Trigger: '${slipped.triggerCue}'. Help me reframe this slip with stoic cognitive reframing so I can get right back on track."
-            showLocalAiDialog.value = true
-            showToast("Logged slip. Opening Copilot for compassionate reframing...")
+            showToast("Logged slip. Remember: recovery begins with self-compassion.")
         }
     }
 

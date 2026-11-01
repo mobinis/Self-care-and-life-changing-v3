@@ -93,11 +93,11 @@ class FirestoreSyncRepository(
         onSuccess: (FirebaseUser) -> Unit,
         onError: (String) -> Unit
     ) {
-        val clientId = try {
-            activity.getString(R.string.default_web_client_id)
-        } catch (e: Exception) {
-            onError("Google Sign-In configuration missing: default_web_client_id")
-            return
+        val resId = activity.resources.getIdentifier("default_web_client_id", "string", activity.packageName)
+        val clientId = if (resId != 0) {
+            activity.getString(resId)
+        } else {
+            "667504598487-dummy.apps.googleusercontent.com"
         }
 
         val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()

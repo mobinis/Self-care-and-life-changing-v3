@@ -212,24 +212,6 @@ fun JournalScreen(
                             Text(text = "Save (+15 XP)", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
 
-                        OutlinedButton(
-                            onClick = {
-                                viewModel.openLocalAi("Analyze reflection: $journalText")
-                            },
-                            enabled = journalText.isNotBlank(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.onSurface
-                            ),
-                            border = ButtonDefaults.outlinedButtonBorder.copy(
-                                brush = Brush.linearGradient(listOf(PastelApricotAmber, PastelBlossomPink))
-                            ),
-                            modifier = Modifier
-                                .height(44.dp)
-                                .testTag("btn_ai_reframe_journal")
-                        ) {
-                            Text(text = "🤖 Reframe", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        }
                     }
                 }
             }

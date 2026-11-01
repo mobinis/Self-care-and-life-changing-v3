@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { Volume2, BookOpen, CheckCircle, RefreshCw, X, Sparkles } from 'lucide-react';
 import { LearnItem } from '../types';
-import { LocalAiCopilot, AiCopilotResponse } from '../ai/LocalAiCopilot';
 import { soundManager } from '../utils/soundHaptics';
 
 export const LearnScreen: React.FC = () => {
@@ -11,8 +10,6 @@ export const LearnScreen: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [activeTeachBack, setActiveTeachBack] = useState<LearnItem | null>(null);
   const [userExplanation, setUserExplanation] = useState<string>('');
-  const [critique, setCritique] = useState<AiCopilotResponse | null>(null);
-  const [isCritiquing, setIsCritiquing] = useState<boolean>(false);
 
   const categories = [
     { id: 'all', label: 'All Wisdom' },
@@ -40,19 +37,6 @@ export const LearnScreen: React.FC = () => {
   const handleOpenTeachBack = (item: LearnItem) => {
     setActiveTeachBack(item);
     setUserExplanation(item.userExplanation || item.teachBackNote || '');
-    setCritique(null);
-  };
-
-  const handleAnalyzeFeynman = async () => {
-    if (!activeTeachBack || !userExplanation.trim()) return;
-    setIsCritiquing(true);
-    try {
-      const res = await LocalAiCopilot.critiqueFeynmanExplanation(userExplanation, activeTeachBack.title);
-      setCritique(res);
-      soundManager.playChime('step');
-    } finally {
-      setIsCritiquing(false);
-    }
   };
 
   const handleSaveMastery = (rating: number) => {
@@ -195,22 +179,7 @@ export const LearnScreen: React.FC = () => {
                 rows={4}
                 className="w-full p-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-none focus:border-[#3D7D62] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
               />
-              <button
-                onClick={handleAnalyzeFeynman}
-                disabled={isCritiquing || !userExplanation.trim()}
-                className="py-2 px-4 rounded-xl bg-[#2E2308] border border-[#E5A93C] text-[#E5A93C] text-xs font-bold self-end flex items-center gap-1.5 hover:bg-[#3D2E0A] transition-colors disabled:opacity-50"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>{isCritiquing ? 'Analyzing...' : 'AI Feynman Critique'}</span>
-              </button>
             </div>
-
-            {/* Critique Feedback */}
-            {critique && (
-              <div className="p-3.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs leading-relaxed max-h-40 overflow-y-auto whitespace-pre-line light:bg-[#EFECE6] light:border-[#E5E3DA]">
-                {critique.analysisText}
-              </div>
-            )}
 
             {/* 3-Tier Self-Assessment Rubric */}
             <div className="flex flex-col gap-2 pt-2 border-t border-[#384A41]/50">

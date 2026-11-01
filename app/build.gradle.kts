@@ -47,11 +47,11 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions {
-        jvmTarget = "21"
+        jvmTarget = "17"
     }
     buildFeatures {
         compose = true
@@ -78,9 +78,8 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.auth)
     implementation(libs.androidx.credentials)
-    implementation(libs.androidx.credentials.play.services)
     implementation(libs.googleid)
-    implementation(libs.onnxruntime.android)
+    implementation("androidx.webkit:webkit:1.12.1")
 
     // Room Database
     implementation(libs.androidx.room.runtime)

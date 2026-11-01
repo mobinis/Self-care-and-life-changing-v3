@@ -423,16 +423,6 @@ fun LearnCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    IconButton(
-                        onClick = {
-                            viewModel.openLocalAi("Critique this mental model and my recall: '${item.title}' - ${item.summary}")
-                        },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(36.dp)
-                    ) {
-                        Text("🤖", fontSize = 15.sp)
-                    }
 
                     // Teach-Back / Active Recall Button
                     Button(

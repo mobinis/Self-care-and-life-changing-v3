@@ -183,14 +183,7 @@ fun TodayScreen(
                         onClick = { viewModel.showFocusTimerDialog.value = true }
                     )
                 }
-                item {
-                    QuickActionPill(
-                        emoji = "🤖",
-                        label = "AI Copilot",
-                        accentColor = MaterialTheme.colorScheme.primary,
-                        onClick = { viewModel.openLocalAi() }
-                    )
-                }
+
                 item {
                     QuickActionPill(
                         emoji = "🫁",

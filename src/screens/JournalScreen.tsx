@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { Sparkles, Save, Heart, Lock, Tag, Smile, Meh, Frown } from 'lucide-react';
 import { PinVerificationModal } from '../components/modals/PinVerificationModal';
-import { AiCopilotModal } from '../components/modals/AiCopilotModal';
 
 export const JournalScreen: React.FC = () => {
   const {
@@ -14,7 +13,6 @@ export const JournalScreen: React.FC = () => {
   } = useApp();
 
   const [isPinModalOpen, setIsPinModalOpen] = useState<boolean>(false);
-  const [isCopilotOpen, setIsCopilotOpen] = useState<boolean>(false);
 
   // Journal form state
   const [entryText, setEntryText] = useState<string>('');
@@ -104,14 +102,6 @@ export const JournalScreen: React.FC = () => {
             Emotional granularity, daily wins & unburdening friction
           </p>
         </div>
-
-        <button
-          onClick={() => setIsCopilotOpen(true)}
-          className="px-3 py-1.5 rounded-xl bg-[#2E2308] border border-[#E5A93C] text-[#E5A93C] text-xs font-bold flex items-center gap-1.5 hover:bg-[#3D2E0A] transition-colors light:bg-[#FEF3C7] light:text-[#D97706]"
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>Socratic Coach</span>
-        </button>
       </div>
 
       {/* Write New Reflection Card */}
@@ -266,14 +256,6 @@ export const JournalScreen: React.FC = () => {
         })}
       </div>
 
-      {/* Copilot Modal */}
-      {isCopilotOpen && (
-        <AiCopilotModal
-          isOpen={true}
-          onClose={() => setIsCopilotOpen(false)}
-          initialMode="reflection"
-        />
-      )}
     </div>
   );
 };

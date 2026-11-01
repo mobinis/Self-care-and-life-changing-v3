@@ -11,6 +11,7 @@ local.properties
 *.apk
 *.keystore
 debug.keystore*
+.github/
 
 # Explicitly ensure Google Services configuration is included for CI builds
 !app/google-services.json

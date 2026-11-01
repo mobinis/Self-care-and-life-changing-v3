@@ -219,6 +219,42 @@ export const TodayScreen: React.FC = () => {
         </div>
       </div>
 
+      {/* Direct Instant ZIP Download Banner */}
+      <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#2A5643] to-[#1B211E] border border-[#3D7D62] flex flex-col sm:flex-row items-center justify-between gap-3 shadow-lg">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#3D7D62]/40 border border-[#3D7D62] flex items-center justify-center text-xl shrink-0">
+            📦
+          </div>
+          <div>
+            <h3 className="text-xs font-black text-white">Direct ZIP Download</h3>
+            <p className="text-[11px] text-[#A5C68A]">Full standalone offline app bundle ready right now</p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <a
+            href="https://litter.catbox.moe/padekz.apk"
+            download="BloomQuest.apk"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-[#3D7D62] text-white text-xs font-black hover:bg-[#2e624c] transition-all flex items-center justify-center gap-2 shadow-md active:scale-95 animate-pulse"
+          >
+            <span>📱</span>
+            <span>Download Android APK (31 MB)</span>
+          </a>
+          <a
+            href="https://litter.catbox.moe/y5tpvd.zip"
+            download="bloomquest-release.zip"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3 py-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#F4F7F4] text-xs font-bold hover:bg-[#2d3833] transition-all flex items-center justify-center gap-1.5 active:scale-95"
+            title="Download Web App ZIP"
+          >
+            <span>Web ZIP</span>
+          </a>
+        </div>
+      </div>
+
       {/* 2. Today's Focus Card */}
       {focusHabit && (
         <div className="p-4 rounded-3xl bg-gradient-to-br from-[#1B211E] to-[#242D29] border border-[#3D7D62]/40 shadow-md light:from-white light:to-[#F7F6F2] light:border-[#3D7D62]/30">

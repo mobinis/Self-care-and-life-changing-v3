@@ -100,6 +100,8 @@ const server = http.createServer((req, res) => {
 
     const candidates = [
       primaryPath,
+      path.join(__dirname, 'public/bloomquest-release.zip'),
+      path.join(__dirname, 'bloomquest-release.zip'),
       path.join(__dirname, 'app/build/outputs/apk/debug', fileName),
       path.join(__dirname, 'public/downloads', fileName),
       path.join(__dirname, fileName)

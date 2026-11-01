@@ -413,19 +413,6 @@ fun MainApp(
         )
     }
 
-    // Offline Local AI Copilot Dialog
-    val showLocalAi by viewModel.showLocalAiDialog.collectAsState()
-    val initialAiPrompt by viewModel.initialAiPrompt.collectAsState()
-    if (showLocalAi) {
-        LocalAiDialog(
-            viewModel = viewModel,
-            initialPrompt = initialAiPrompt,
-            onDismiss = {
-                viewModel.showLocalAiDialog.value = false
-                viewModel.initialAiPrompt.value = null
-            }
-        )
-    }
 
     // Executive Monthly Recap Dialog
     val showMonthlyRecap by viewModel.showMonthlyRecapDialog.collectAsState()

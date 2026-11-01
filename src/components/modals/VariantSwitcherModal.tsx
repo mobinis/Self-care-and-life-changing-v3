@@ -158,7 +158,6 @@ export const VariantSwitcherModal: React.FC<VariantSwitcherModalProps> = ({ isOp
                   </div>
 
                   <div className="mt-2.5 pt-2 border-t border-[#33402E]/60 flex flex-wrap gap-1.5 text-[10px]">
-                    {v.enableAiCopilot && <span className="px-1.5 py-0.5 rounded bg-[#121711] text-[#859A90]">🤖 AI Copilot</span>}
                     {v.enableSomaticBreathing && <span className="px-1.5 py-0.5 rounded bg-[#121711] text-[#859A90]">🫁 Somatic Pacer</span>}
                     {v.enableAntiGoals && <span className="px-1.5 py-0.5 rounded bg-[#121711] text-[#859A90]">🛡️ Anti-Goals</span>}
                     {v.enableRoadmap && <span className="px-1.5 py-0.5 rounded bg-[#121711] text-[#859A90]">🗺️ Future Roadmap</span>}

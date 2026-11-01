@@ -157,58 +157,5 @@ class HeroLogicTest {
         assertTrue(defaultState.lockUrges)
         assertFalse(defaultState.lockAppLaunch)
     }
-
-    @Test
-    fun testCognitiveDistortionRulesCoverage() {
-        val rules = com.example.selfcarehero.ai.LocalAiCopilot.getDistortionRules()
-        assertEquals(8, rules.size)
-        val names = rules.map { it.name }.toSet()
-        assertTrue(names.contains("All-or-Nothing Thinking"))
-        assertTrue(names.contains("Catastrophizing"))
-        assertTrue(names.contains("Emotional Reasoning"))
-        assertTrue(names.contains("'Should' / Obligation Tyranny"))
-        assertTrue(names.contains("Mental Filtering"))
-        assertTrue(names.contains("Overgeneralization"))
-        assertTrue(names.contains("Fortune Telling"))
-        assertTrue(names.contains("Personalization"))
-    }
-
-    @Test
-    fun testDistortionRuleMatchingFortuneTellingAndPersonalization() {
-        val rules = com.example.selfcarehero.ai.LocalAiCopilot.getDistortionRules()
-        val ftRule = rules.first { it.name == "Fortune Telling" }
-        assertTrue(ftRule.matchedPhrases.any { "everything is going to fail tomorrow".contains(it) })
-        assertTrue(ftRule.matchedPhrases.any { "this won't work out".contains(it) })
-
-        val persRule = rules.first { it.name == "Personalization" }
-        assertTrue(persRule.matchedPhrases.any { "it's all my fault and i ruined it".contains(it) })
-        assertTrue(persRule.matchedPhrases.any { "i blame myself completely".contains(it) })
-    }
-
-    @Test
-    fun testGuidedReflectionCoachSocraticInquiries() = kotlinx.coroutines.runBlocking {
-        val state = AppState()
-        val response = com.example.selfcarehero.ai.LocalAiCopilot.startGuidedReflectionCoach(state)
-
-        assertTrue(response.title.contains("Reflection"))
-        assertTrue(response.analysisText.contains("The Win"))
-        assertTrue(response.analysisText.contains("The Friction"))
-        assertTrue(response.analysisText.contains("Tomorrow's Keystone"))
-
-        val saveTool = response.interactiveTools.firstOrNull { it.type == "SAVE_REFLECTION" }
-        assertTrue(saveTool != null)
-        assertTrue(saveTool?.payload?.contains("Evening Reflection") == true)
-    }
-
-    @Test
-    fun testCritiqueFeynmanExplanationAnalogyAndAction() = kotlinx.coroutines.runBlocking {
-        val state = AppState()
-        val explanation = "Habits are automatic loops like a train on tracks. So when I pour morning tea, I will read 5 pages."
-        val response = com.example.selfcarehero.ai.LocalAiCopilot.critiqueFeynmanExplanation(state, explanation)
-
-        assertTrue(response.title.contains("Critique"))
-        assertTrue(response.analysisText.contains("Strong Analogy Present"))
-        assertTrue(response.analysisText.contains("Action-Oriented"))
-    }
 }
 

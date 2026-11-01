@@ -82,7 +82,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({ onOpenApkExport }) => {
             className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#2A5643] border border-[#3D7D62] text-[#E8F3ED] text-xs font-bold hover:bg-[#3D7D62] active:scale-95 transition-all shadow-sm"
           >
             <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">APK & Drive</span>
+            <span className="hidden sm:inline">Download ZIP</span>
           </button>
 
           {/* Adaptive Reminder Notification Bell */}
