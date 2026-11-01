@@ -553,7 +553,50 @@ export interface RelationshipContact {
   isFavorite?: boolean;
 }
 
+// === ENERGY-AWARE TIME-BLOCKING & INTEGRATED TASK ENGINE TYPES ===
+export interface TimeBlockTask {
+  id: string;
+  title: string;
+  category: string; // e.g. "deep-work", "admin", "recovery", "personal", "urgent", "creative", "fitness", "social", "buffer", or custom tag id
+  estimatedDurationMinutes: number;
+  actualDurationMinutes: number; // Dynamically adjustable on timeline
+  scheduledTime: string; // e.g. "09:00", "09:30" or "" for unscheduled
+  date: string; // "YYYY-MM-DD"
+  completed: boolean;
+  completedAt?: string | null;
+  inTimeline: boolean; // true if placed on hourly timeline, false if in unscheduled task pool
+  notes?: string;
+  isBuffer?: boolean;
+}
 
+export interface CategoryTag {
+  id: string;
+  name: string;
+  colorClass: string;
+  icon: string;
+  isCustom?: boolean;
+  hexColor?: string;
+}
+
+export interface DayShutdownReport {
+  date: string;
+  completedHours: number;
+  estimatedHours: number;
+  focusScore: number; // 0..100
+  completedTaskCount: number;
+  totalTaskCount: number;
+  rolledOverCount: number;
+  notes?: string;
+  completedAt: string;
+}
+
+export interface TimeBlockingState {
+  tasks: TimeBlockTask[];
+  categories: CategoryTag[];
+  shutdownReports: DayShutdownReport[];
+  autoBufferEnabled: boolean;
+  checkpointAlertsEnabled: boolean;
+}
 // === DIGITAL WELLBEING & SCREEN-TIME TYPES ===
 export type ScreenTimeCategory = 'social_media' | 'short_video' | 'gaming' | 'news' | 'entertainment' | 'productive';
 

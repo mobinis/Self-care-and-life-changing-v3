@@ -45,7 +45,18 @@ Please inspect HANDOFF.md and continue building the next feature ONE AT A TIME.
 ## 2. STATUS REPORT
 
 ### A. DONE
-0. **Pre-Warming & APK Build Workflow Resolution**:
+0. **Energy-Aware Time-Blocking & Integrated Task Engine Implementation**:
+   - Built dual-view responsive layout with **Hourly Timeline Grid** (6:00 AM to 11:00 PM in 1-hour/30-minute rows) and unscheduled **Task Pool / Brain Dump** drawer.
+   - **Unified Task Engine & Two-Way Sync**: Tasks created in To-Do sync automatically with Task Pool and vice versa. Completing any unscheduled task auto-registers it into the active timeline slot (`currentHour`).
+   - **Dynamic Time & Duration Adjustments**: Real-time `-15m` / `+15m` duration buttons, dynamic end timestamp calculation, and total daily active hours recalculation.
+   - **Hourly Multi-Task Stacking**: Independent completion checkboxes and duration tags for multiple sub-tasks sharing an hourly block.
+   - **Color-Coded Category Registry (A3)**: 9 default categories (Emerald Deep Work, Slate Admin, Purple Recovery, Amber Personal, Rose Urgent, Indigo Creative, Teal Fitness, Pink Social, Sky Buffer) + dynamic custom category creator with hex/picker and emoji.
+   - **Automatic Buffer Zones (B1)**: Automatically inserts 15-minute Active Recovery buffer after intensive deep work blocks (>= 45m).
+   - **Visual Activity Heatmap & Analytics (C1)**: 28-day intensity matrix, completed vs scheduled hours, and daily focus score.
+   - **Daily Shutdown Workflow (C2)**: End-of-day modal scorecard with 1-tap guilt-free rollover of unfinished tasks to tomorrow's Task Pool.
+   - **Offline Persistence & JSON Backup (C3)**: 100% offline `localStorage` persistence, JSON export, and JSON import.
+   - **Standalone Architecture**: Provided standalone offline page `/timeblocking.html` along with full React integration in `TodayScreen.tsx`.
+0.1. **Pre-Warming & APK Build Workflow Resolution**:
    - Fixed `package.json` dev script: removed duplicated `--host 0.0.0.0 --port 3000` CLI arguments which were triggering pre-warming crash on dev server startup.
    - Generated native `debug.keystore` and `debug.keystore.base64` in root directory for Android signing.
    - Hardened `app/build.gradle.kts` with dynamic signing fallback (`findByName("customSigning") ?: getByName("debug")`) to guarantee `./gradlew assembleDebug` never fails if keystore file is absent.

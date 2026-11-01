@@ -7,6 +7,7 @@ import { BreathPacerModal } from '../components/modals/BreathPacerModal';
 import { RoutinePlayerModal } from '../components/modals/RoutinePlayerModal';
 import { TodayProgressCard } from '../components/progression/TodayProgressCard';
 import { EditDailyChecklistModal } from '../components/habits/EditDailyChecklistModal';
+import { TimeBlockingView } from '../components/timeblocking/TimeBlockingView';
 import { RoutineFlow } from '../types';
 
 export const TodayScreen: React.FC = () => {
@@ -31,6 +32,7 @@ export const TodayScreen: React.FC = () => {
   const [activeRoutine, setActiveRoutine] = useState<RoutineFlow | null>(null);
   const [isBreathOpen, setIsBreathOpen] = useState<boolean>(false);
   const [isEditChecklistOpen, setIsEditChecklistOpen] = useState<boolean>(false);
+  const [todaySubView, setTodaySubView] = useState<'habits' | 'timeblocking'>('habits');
 
   const today = DateUtils.todayStr();
 
@@ -219,6 +221,41 @@ export const TodayScreen: React.FC = () => {
         </div>
       </div>
 
+      {/* Mode Switcher: Habit Sanctuary vs. Energy-Aware Time Blocking */}
+      <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-[#1B211E] border border-[#384A41] shadow-xs light:bg-white light:border-[#E5E3DA]">
+        <button
+          onClick={() => {
+            soundManager.playChime('click');
+            setTodaySubView('habits');
+          }}
+          className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
+            todaySubView === 'habits'
+              ? 'bg-[#3D7D62] text-white shadow-xs'
+              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+          }`}
+        >
+          <span>🌿 Habit Sanctuary</span>
+        </button>
+
+        <button
+          onClick={() => {
+            soundManager.playChime('click');
+            setTodaySubView('timeblocking');
+          }}
+          className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
+            todaySubView === 'timeblocking'
+              ? 'bg-[#3D7D62] text-white shadow-xs'
+              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+          }`}
+        >
+          <span>⏱️ Energy Time-Blocking</span>
+        </button>
+      </div>
+
+      {todaySubView === 'timeblocking' ? (
+        <TimeBlockingView />
+      ) : (
+        <>
       {/* Direct Instant ZIP Download Banner */}
       <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#2A5643] to-[#1B211E] border border-[#3D7D62] flex flex-col sm:flex-row items-center justify-between gap-3 shadow-lg">
         <div className="flex items-center gap-3">
@@ -494,6 +531,8 @@ export const TodayScreen: React.FC = () => {
         <span>Launch Mindful Routine Ritual (+30 XP)</span>
         <ArrowRight className="w-4 h-4" />
       </button>
+      </>
+      )}
 
       {/* Modals mounted conditionally */}
       {activeRoutine && (
