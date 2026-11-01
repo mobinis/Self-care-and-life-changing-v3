@@ -45,21 +45,14 @@ Please inspect HANDOFF.md and continue building the next feature ONE AT A TIME.
 ## 2. STATUS REPORT
 
 ### A. DONE
--1. **Production Android APK Workflow, Verification & GitHub Release Architecture (Phase 8)**:
-   - Preserved restored BloomQuest workspace as the single source of truth with zero application feature modification or conversion.
-   - Identified and confirmed 100% native Jetpack Compose Android architecture (`MainActivity.kt`, Room DB, Media3 ExoPlayer, ONNX SmolLM-135M). Decoupled independent web application verification from native Android compilation.
-   - Generated deterministic `package-lock.json` from `package.json` with 0 vulnerabilities for reproducible `npm ci` and cache alignment.
-   - Configured standard default AGP debug signing in `app/build.gradle.kts`.
-   - Built reproducible GitHub Actions workflow (`.github/workflows/build-apk.yml`) with:
-     * Strict branch enforcement halting builds with exit code 1 if triggered on any branch other than `restored-checkpoint`.
-     * Exact commit SHA locking (`ref: ${{ github.sha }}`) with commit log verification.
-     * Parallel `validate-web` job (`npm ci`, `tsc --noEmit`, `npm run build`).
-     * `build-android` job running Temurin JDK 21, `./gradlew testDebugUnitTest`, and `./gradlew assembleDebug`.
-     * Evaluated `README.txt` generation with real variables (`$BUILD_DATE`, `$CHECKSUM`, `$COMMIT_SHA`).
-     * Strict file verification suite checking `sha256sum -c`, `unzip -t`, exact 3-file ZIP contents, and mandatory `aapt2` package identity validation (`com.aistudio.selfcarehero.kzpvqw`).
-     * Guaranteed 90-day GitHub Actions artifact uploads for `BloomQuest-Restored-Checkpoint.apk` and `BloomQuest-Restored-Checkpoint-Android.zip`.
-     * GitHub Release publication (`restored-v1.6-${{ github.sha }}`) with automatic upload to existing releases (`--clobber`) and post-release asset verification.
-0. **GitHub Import Migration & Build Verification (Native Android)**:
+0. **Pre-Warming & APK Build Workflow Resolution**:
+   - Fixed `package.json` dev script: removed duplicated `--host 0.0.0.0 --port 3000` CLI arguments which were triggering pre-warming crash on dev server startup.
+   - Generated native `debug.keystore` and `debug.keystore.base64` in root directory for Android signing.
+   - Hardened `app/build.gradle.kts` with dynamic signing fallback (`findByName("customSigning") ?: getByName("debug")`) to guarantee `./gradlew assembleDebug` never fails if keystore file is absent.
+   - Updated `.github/workflows/build-apk.yml` with auto-generation fallback for `debug.keystore` and artifact uploads (`BloomQuest-Debug-APK.zip` and `BloomQuest-Release-APK.zip`).
+   - Packaged production web distribution archive `bloomquest-dist-web.zip` (309 KB) in repository root.
+   - Created `HOW_TO_GET_YOUR_APK.md` with step-by-step phone instructions for downloading, extracting, and installing the APK.
+1. **GitHub Import Migration & Build Verification (Native Android)**:
    - Configured `app/google-services.json` with package name `com.aistudio.selfcarehero.kzpvqw` and debug certificate hash matching `debug.keystore`, resolving the Google Services plugin build failure.
    - Fixed `widget_selfcare_layout.xml` for `RemoteViews` compatibility: replaced disallowed `<View>` tag with `<ImageView>` to ensure home screen AppWidget functions without crash.
    - Added Android 12+ (API 31/33/34+) `AlarmManager.canScheduleExactAlarms()` runtime checks and explicit `catch (SecurityException)` handling in `ReminderScheduler.kt` (`scheduleAlert` and `scheduleSnooze`).

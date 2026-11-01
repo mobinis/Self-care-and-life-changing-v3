@@ -290,7 +290,7 @@ Keep answers concise, compassionate, actionable, and under 120 words."""
             }
 
             text.append("🌉 **Analogy & Mental Hook**: ")
-            if (hasAnalogy) text.append("✅ Strong Analogy Present (visceral mental hook).\n\n") else text.append("💡 Add a visceral everyday metaphor.\n\n")
+            if (hasAnalogy) text.append("✅ Strong Analogy Present (physical hook).\n\n") else text.append("💡 Add a visceral everyday metaphor.\n\n")
 
             text.append("⚡ **Actionable Translation**: ")
             if (hasAction) text.append("✅ Action-Oriented translation present.") else text.append("💡 Add a concrete trigger: 'When X happens, I do Y'.")

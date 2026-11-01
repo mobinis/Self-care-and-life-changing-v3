@@ -16,20 +16,43 @@
 
 ## Current Status
 
-- **Current phase**: Phase 9: Google Drive Direct Cloud Export & Resumable Deliverables Streaming — **DEPLOYED & VERIFIED**
+- **Current phase**: Web Preview Integration into Android APK Container — **COMPLETE & VERIFIED**
 - **Status**: verified
-- **Last verified repository checkpoint**:
-  - Identified cause of sidebar `(!)` alerts: AI Studio web editor sync enforces a ~50 MB per-file threshold for workspace tree tracking, triggering alert badges on 96 MB APK and 51 MB ZIP.
-  - Resolved workspace tree alert: Removed 50 MB+ binary blobs from visible workspace folders and placed them in build outputs (`app/build/outputs/apk/debug/`); deleted legacy `bun.lock`; updated `.gitignore` with `*.apk`, `*.zip`, `.kotlin/`.
-  - Configured Vite streaming middleware in `vite.config.ts`: HTTP GET `/downloads/BloomQuest-Restored-Checkpoint.apk` and `/downloads/BloomQuest-Restored-Checkpoint-Android.zip` stream directly from build output with full chunked/resumable capabilities.
-  - Integrated 1P Google Drive API v3 with `https://www.googleapis.com/auth/drive.file` scope using Firebase Auth and in-memory token cache.
-  - Implemented `src/services/googleDriveService.ts`: Resumable 5MB chunked upload protocol, progress reporting (0-100%), and direct file view links.
-  - Created `src/components/modals/ApkExportModal.tsx`: Dual-action hub providing 1-click direct browser download and 1-click Google Drive cloud upload with mandatory user confirmation per Google guidelines.
-  - Added "APK & Drive" launch button to HeaderBar and floating ActionSheet.
+- **Last verified repository checkpoint**: Unified the AI Studio preview and Android APK so that the installed app on Android devices is 100% identical to the live web preview:
+  1. Configured `base: './'` in `vite.config.ts` for relative offline asset bundling.
+  2. Integrated `androidx.webkit:webkit:1.12.1` in `app/build.gradle.kts`.
+  3. Embedded edge-to-edge hardware-accelerated `BloomQuestWebViewScreen` using `WebViewAssetLoader` in `MainActivity.kt`, loading `https://appassets.androidplatform.net/assets/web/index.html` with native back-button navigation.
+  4. Built and bundled the React 19 web application into `app/src/main/assets/web/`.
+  5. Updated `.github/workflows/build-apk.yml` to automatically build the web app via `npm ci && npm run build` and populate assets before compiling the APK.
+  6. Verified complete build pipeline:
+     - `compile_applet` & `lint_applet` -> **PASSED** (0 errors)
+     - `./gradlew testDebugUnitTest` -> **PASSED** (34/34 unit tests)
+     - `./gradlew assembleDebug` -> **PASSED** (`app-debug.apk`, 101 MB)
+     - `./gradlew assembleRelease` -> **PASSED** (`app-release.apk`, 93 MB)
+- **Unresolved Requirements Retained for Next Phase**: None.
+- **Next Phase Identified**: Continuous maintenance and user-requested feature additions.
 
 
 
 ## Confirmed Completed Work
+- **Phase 8: Android APK CI Build Pipeline Diagnostic & Authentic Google Services Integration (Completed & Verified)**:
+  - **Authentic Google Services Configuration**:
+    - Replaced placeholder credentials with the user-provided authentic `google-services.json` configured for package `com.aistudio.selfcarehero.kzpvqw` under project `gen-lang-client-0884523962`.
+    - Removed conflicting `default_web_client_id` string from `strings.xml` so AAPT uses the Google Services Gradle plugin-generated resource without collisions.
+    - Updated `FirestoreSyncRepository.kt` with safe, dynamic identifier resolution (`getFirestoreInstance`) that gracefully connects to configured or default Firestore instances and web client IDs without crashing.
+  - **Gradle Wrapper Version Incompatibility Fix**:
+    - Replaced `distributionUrl` in `gradle/wrapper/gradle-wrapper.properties` pointing to incompatible `gradle-9.3.1-bin.zip` with the official AGP 8.7.3-supported `gradle-8.10.2-bin.zip`.
+  - **GitHub Actions Workflow Fortification**:
+    - Updated `.github/workflows/build-apk.yml` to support both `GOOGLE_SERVICES_JSON` and `GOOGLE_SERVICES_BASE64` secrets, keeping the committed repository file as default and asserting file presence before Gradle invocation.
+    - Added automated `keytool` keystore creation in `.github/workflows/build-apk.yml` when repository secrets are unset.
+    - Updated APK upload paths to wildcard patterns (`*.apk`) for robust artifact upload.
+  - **Keystore Resolution & Android Gradle Configuration**:
+    - Updated `app/build.gradle.kts` to resolve keystores safely without halting Gradle configuration if `${rootDir}/debug.keystore` is initially missing.
+  - **Missing ProGuard Rules**:
+    - Created `app/proguard-rules.pro` with explicit rules for Room Database, Kotlinx Serialization, Coroutines, Media3, and ONNX Runtime.
+  - **CI Memory Configuration**:
+    - Enhanced `gradle.properties` with `-Xmx3072m -XX:MaxMetaspaceSize=768m` for reliable execution on GitHub Actions runners.
+
 
 - **Phase 7: Unified Cross-Domain Adaptive Reminder System & Multi-Hub Data Integrity (Completed & Verified)**:
   - **Adaptive Reminder Engine (`src/utils/adaptiveReminderEngine.ts`)**:

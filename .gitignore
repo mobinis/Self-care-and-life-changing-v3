@@ -6,6 +6,13 @@ coverage/
 *.log
 .env*
 !.env.example
+.gradle/
+local.properties
 *.apk
-*.zip
-.kotlin/
+*.keystore
+debug.keystore*
+
+# Explicitly ensure Google Services configuration is included for CI builds
+!app/google-services.json
+!google-services.json
+!public/assets/aistudio/google-services*.json

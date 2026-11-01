@@ -89,6 +89,8 @@ val ForestSage600   = Color(0xFF23543E)
 val ForestSage700   = SageDarkAcs
 val ForestSage800   = Color(0xFF16271F)
 val ForestSage900   = SageDarkBg
+val SageGreenPrimary = SageLightAc
+val SageGreenDark    = SageDarkAc
 val WarmTerracotta  = SageLightDanger
 
 val WarmCharcoal950 = DarkEspressoBase

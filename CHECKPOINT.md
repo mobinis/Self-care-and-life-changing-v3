@@ -1,16 +1,11 @@
 # BloomQuest — Checkpoint Registry
 
-### Checkpoint: Direct In-Applet Native Android Compilation & Deliverable Packaging — COMPLETE & VERIFIED
-
-- **Date & Time**: 2026-10-31 03:22 UTC
-- **Active Module**: `com.example.selfcarehero` (100% Native Jetpack Compose / Kotlin 2.0 / Room / ONNX)
-- **Status**: Complete & Verified (34/34 Unit Tests Passing, Debug APK Assembled & Packaged)
-- **Deliverables Created**:
-  - `BloomQuest-Restored-Checkpoint.apk` (96MB, package `com.aistudio.selfcarehero.kzpvqw`)
-  - `BloomQuest-Restored-Checkpoint.apk.sha256` (Verified SHA256)
-  - `README.txt` (Build verification metadata)
-  - `BloomQuest-Restored-Checkpoint-Android.zip` (51MB compressed package containing exactly the 3 required artifacts)
-  - Accessible in `/app/applet/public/downloads/` and root workspace.
+### Checkpoint: Android APK CI Build Pipeline Diagnostic & Authentic Google Services Integration
+- **Date & Time**: 2026-10-30 09:05 UTC
+- **Active Module**: Root & Android App Build Configuration (`.github/workflows/build-apk.yml`, `gradle/wrapper/gradle-wrapper.properties`, `app/build.gradle.kts`, `app/google-services.json`, `app/proguard-rules.pro`, `FirestoreSyncRepository.kt`)
+- **Status**: Complete & Verified
+- **Target Platform**: Android APK (AGP 8.7.3 / Gradle 8.10.2 / JDK 21 / Kotlin 2.0.21 / Firebase Firestore & Auth)
+- **Firebase Configuration**: Integrated authentic `google-services.json` provided by user for project `gen-lang-client-0884523962` and package `com.aistudio.selfcarehero.kzpvqw`. Configured dual secret support (`GOOGLE_SERVICES_JSON` / `GOOGLE_SERVICES_BASE64`) and file verification in GitHub Actions. Dynamically resolved database ID and web client ID in `FirestoreSyncRepository.kt`. Removed obsolete conflicting strings in `strings.xml`.
 
 ---
 

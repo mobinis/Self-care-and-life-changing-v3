@@ -29,16 +29,28 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
+private fun getFirestoreInstance(context: Context): FirebaseFirestore {
+    return try {
+        val resId = context.resources.getIdentifier("firestore_database_id", "string", context.packageName)
+        val dbId = if (resId != 0) context.getString(resId) else null
+        if (!dbId.isNullOrBlank() && dbId != "(default)") {
+            FirebaseFirestore.getInstance(dbId)
+        } else {
+            FirebaseFirestore.getInstance()
+        }
+    } catch (_: Exception) {
+        FirebaseFirestore.getInstance()
+    }
+}
+
 /**
  * Cloud Sync Repository using Firebase Firestore and Google Sign-In via Credential Manager.
  * Syncs user progression, habits, reflections, and streak records to /users/{userId}/
- * using the custom provisioned database ID.
+ * using the custom provisioned database ID or default instance.
  */
 class FirestoreSyncRepository(
     private val context: Context,
-    private val db: FirebaseFirestore = FirebaseFirestore.getInstance(
-        context.applicationContext.getString(R.string.firestore_database_id)
-    )
+    private val db: FirebaseFirestore = getFirestoreInstance(context)
 ) {
     private val auth: FirebaseAuth = Firebase.auth
     private val credentialManager = CredentialManager.create(context)

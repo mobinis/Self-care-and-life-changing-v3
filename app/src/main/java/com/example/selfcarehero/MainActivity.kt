@@ -31,25 +31,82 @@ import com.example.selfcarehero.data.UrgeSurfRepository
 import com.example.selfcarehero.ui.viewmodel.UrgeSurfViewModel
 import kotlinx.coroutines.delay
 
+import android.annotation.SuppressLint
+import android.graphics.Color
+import android.view.ViewGroup
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewClientCompat
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val repository = SelfCareRepository(applicationContext)
-        val soundHaptics = SoundHapticsManager(applicationContext)
-        val firestoreSync = FirestoreSyncRepository(applicationContext)
-        val viewModel = SelfCareViewModel(repository, soundHaptics, firestoreSync)
-        val urgeRepository = UrgeSurfRepository(applicationContext, repository)
-        val urgeSurfViewModel = UrgeSurfViewModel(urgeRepository, soundHaptics)
-
         setContent {
-            val state by viewModel.state.collectAsState()
-            SelfCareHeroTheme(isDarkMode = state.isDarkMode) {
-                MainApp(viewModel, urgeSurfViewModel)
+            SelfCareHeroTheme(isDarkMode = true) {
+                BloomQuestWebViewScreen()
             }
         }
     }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun BloomQuestWebViewScreen() {
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+
+    BackHandler(enabled = webViewRef?.canGoBack() == true) {
+        webViewRef?.goBack()
+    }
+
+    AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { context ->
+            val assetLoader = WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
+                .build()
+
+            WebView(context).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                setBackgroundColor(Color.parseColor("#121413"))
+
+                settings.apply {
+                    javaScriptEnabled = true
+                    domStorageEnabled = true
+                    databaseEnabled = true
+                    allowFileAccess = false
+                    allowContentAccess = false
+                    mediaPlaybackRequiresUserGesture = false
+                    cacheMode = WebSettings.LOAD_DEFAULT
+                    useWideViewPort = true
+                    loadWithOverviewMode = true
+                }
+
+                webViewClient = object : WebViewClientCompat() {
+                    override fun shouldInterceptRequest(
+                        view: WebView,
+                        request: WebResourceRequest
+                    ): WebResourceResponse? {
+                        return assetLoader.shouldInterceptRequest(request.url)
+                    }
+                }
+
+                loadUrl("https://appassets.androidplatform.net/assets/web/index.html")
+                webViewRef = this
+            }
+        },
+        update = { webView ->
+            webViewRef = webView
+        }
+    )
 }
 
 @Composable

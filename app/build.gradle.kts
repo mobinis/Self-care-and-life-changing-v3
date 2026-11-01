@@ -22,25 +22,28 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            storeFile = file("${rootDir}/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        val keystoreFile = file("${rootDir}/debug.keystore")
+        if (keystoreFile.exists()) {
+            create("customSigning") {
+                storeFile = keystoreFile
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("customSigning") ?: signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
         }
         debug {
-            // Standard AGP debug signing automatically applies (~/.android/debug.keystore)
+            signingConfig = signingConfigs.findByName("customSigning") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {
