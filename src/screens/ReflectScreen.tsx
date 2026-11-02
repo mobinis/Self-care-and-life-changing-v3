@@ -18,6 +18,8 @@ import { soundManager } from '../utils/soundHaptics';
 import { PinVerificationModal } from '../components/modals/PinVerificationModal';
 import { BreathPacerModal } from '../components/modals/BreathPacerModal';
 import { ImpactDeedModal } from '../components/impact/ImpactDeedModal';
+import { VirtueLedgerCard } from '../components/habits/VirtueLedgerCard';
+import { ActiveRecallDeck } from '../components/reading/ActiveRecallDeck';
 import { DateUtils } from '../utils/dateUtils';
 
 export const ReflectScreen: React.FC = () => {
@@ -31,6 +33,7 @@ export const ReflectScreen: React.FC = () => {
     showToast
   } = useApp();
 
+  const [reflectSubTab, setReflectSubTab] = useState<'journal' | 'virtues' | 'recall' | 'kindness'>('journal');
   const [isPinModalOpen, setIsPinModalOpen] = useState(false);
   const [isBreathModalOpen, setIsBreathModalOpen] = useState(false);
   const [isImpactModalOpen, setIsImpactModalOpen] = useState(false);
@@ -155,149 +158,87 @@ export const ReflectScreen: React.FC = () => {
         </p>
       </div>
 
-      {/* 2. One Daily Mood Check-In */}
-      <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-sm light:bg-white light:border-[#E5E3DA]">
-        <div className="flex items-center justify-between mb-3">
-          <span className="text-xs font-black text-[#859A90] light:text-[#5C655E] uppercase tracking-wider">
-            Daily Mood Check-In
-          </span>
-          {moodSaved && (
-            <span className="text-[10px] text-[#3D7D62] font-bold flex items-center gap-1">
-              <Check className="w-3 h-3" /> Recorded
-            </span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-5 gap-2">
-          {moodLevels.map(m => {
-            const isSelected = selectedMood === m.level;
-            return (
-              <button
-                key={m.level}
-                onClick={() => handleMoodSelect(m.level)}
-                className={`flex flex-col items-center gap-1 py-3 px-1 rounded-2xl border transition-all active:scale-95 ${
-                  isSelected
-                    ? 'bg-[#2A5643]/30 border-[#3D7D62] text-[#F4F7F4] shadow-sm scale-102 light:bg-[#E8F3ED] light:text-[#1C221E]'
-                    : 'bg-[#242D29] border-[#384A41]/70 text-[#859A90] hover:border-[#3D7D62]/50 light:bg-[#F7F6F2] light:border-[#E5E3DA]'
-                }`}
-              >
-                <span className="text-2xl">{m.emoji}</span>
-                <span className="text-[10px] font-bold tracking-tight">{m.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 3. Accessible Breathing & Urge Surfing Exercises */}
-      <div>
-        <div className="px-1 mb-2">
-          <span className="text-xs font-black text-[#859A90] light:text-[#5C655E] uppercase tracking-wider">
-            Somatic & Distress Tolerance Exercises
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2.5">
-          {/* Box Breathing Card */}
-          <div
-            onClick={() => {
-              soundManager.playChime('click');
-              setIsBreathModalOpen(true);
-            }}
-            className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] cursor-pointer transition-all active:scale-98 light:bg-white light:border-[#E5E3DA]"
-          >
-            <div className="w-9 h-9 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center mb-2">
-              <Wind className="w-5 h-5" />
-            </div>
-            <h4 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">Box Breathing</h4>
-            <p className="text-[10px] text-[#859A90] light:text-[#5C655E] mt-0.5">
-              4-4-4-4 Navy SEAL calm pacer
-            </p>
-          </div>
-
-          {/* Urge Surfing Card */}
-          <div
-            onClick={() => {
-              soundManager.playChime('click');
-              setActiveTab('urge');
-            }}
-            className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] cursor-pointer transition-all active:scale-98 light:bg-white light:border-[#E5E3DA]"
-          >
-            <div className="w-9 h-9 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center mb-2">
-              <Waves className="w-5 h-5" />
-            </div>
-            <h4 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">Urge Surfing</h4>
-            <p className="text-[10px] text-[#859A90] light:text-[#5C655E] mt-0.5">
-              10-minute wave craving timer
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* 4. One Optional Journal Entry */}
-      <form
-        onSubmit={handleSaveJournal}
-        className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-sm light:bg-white light:border-[#E5E3DA] flex flex-col gap-3"
-      >
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-black text-[#859A90] light:text-[#5C655E] uppercase tracking-wider">
-            Optional Journal Reflection
-          </span>
-          <span className="text-[10px] text-[#859A90] light:text-[#5C655E]">Private & Offline</span>
-        </div>
-
-        <textarea
-          value={entryText}
-          onChange={e => setEntryText(e.target.value)}
-          rows={4}
-          placeholder="What felt challenging today? Where was there a small unexpected win or moment of quiet peace? Write freely..."
-          className="w-full p-3 rounded-2xl bg-[#121413] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90] focus:border-[#3D7D62] focus:outline-none light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
-        />
-
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 flex-1 max-w-xs">
-            <Tag className="w-3.5 h-3.5 text-[#859A90]" />
-            <input
-              type="text"
-              value={tagInput}
-              onChange={e => setTagInput(e.target.value)}
-              placeholder="#tags..."
-              className="w-full py-1 px-2 rounded-lg bg-[#121413] border border-[#384A41] text-[11px] text-[#F4F7F4] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={!entryText.trim()}
-            className="py-2.5 px-4 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed shadow-md transition-all flex items-center gap-1.5 light:bg-[#2D6A4F]"
-          >
-            <Send className="w-3.5 h-3.5" />
-            <span>Save Reflection (+20 XP)</span>
-          </button>
-        </div>
-      </form>
-
-      {/* 5. Secondary Kindness & Self-Compassion Prompts (Collapsible) */}
-      <div className="rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-sm light:bg-white light:border-[#E5E3DA] overflow-hidden">
+      {/* 2. Sub-Navigation Tabs */}
+      <div className="flex items-center gap-1 p-1 rounded-2xl bg-[#1B211E] border border-[#384A41] overflow-x-auto light:bg-white light:border-[#E5E3DA] scrollbar-none">
         <button
-          onClick={() => setIsKindnessExpanded(!isKindnessExpanded)}
-          className="w-full p-4 flex items-center justify-between text-left hover:bg-[#242D29]/40 transition-colors light:hover:bg-[#F7F6F2]"
+          onClick={() => {
+            soundManager.playChime('click');
+            setReflectSubTab('journal');
+          }}
+          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+            reflectSubTab === 'journal'
+              ? 'bg-[#3D7D62] text-white shadow-xs'
+              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+          }`}
         >
-          <div className="flex items-center gap-2">
-            <Heart className="w-4 h-4 text-[#E5A93C]" />
-            <span className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
-              Kindness & Self-Compassion Prompts
-            </span>
-          </div>
-          {isKindnessExpanded ? <ChevronDown className="w-4 h-4 text-[#859A90]" /> : <ChevronRight className="w-4 h-4 text-[#859A90]" />}
+          ✍️ Journal & Mood
         </button>
 
-        {isKindnessExpanded && (
-          <form onSubmit={handleSaveDeed} className="p-4 pt-0 border-t border-[#384A41]/50 flex flex-col gap-3">
-            <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
-              Track one small compassionate deed performed today for yourself or another person.
-            </p>
+        <button
+          onClick={() => {
+            soundManager.playChime('click');
+            setReflectSubTab('virtues');
+          }}
+          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+            reflectSubTab === 'virtues'
+              ? 'bg-[#3D7D62] text-white shadow-xs'
+              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+          }`}
+        >
+          ⚖️ Franklin Virtues
+        </button>
 
+        <button
+          onClick={() => {
+            soundManager.playChime('click');
+            setReflectSubTab('recall');
+          }}
+          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+            reflectSubTab === 'recall'
+              ? 'bg-[#3D7D62] text-white shadow-xs'
+              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+          }`}
+        >
+          🧠 Active Recall Deck
+        </button>
+
+        <button
+          onClick={() => {
+            soundManager.playChime('click');
+            setReflectSubTab('kindness');
+          }}
+          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+            reflectSubTab === 'kindness'
+              ? 'bg-[#3D7D62] text-white shadow-xs'
+              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+          }`}
+        >
+          🤝 Kindness & Deeds
+        </button>
+      </div>
+
+      {/* 3. SUB-TAB: FRANKLIN VIRTUES LEDGER */}
+      {reflectSubTab === 'virtues' && <VirtueLedgerCard />}
+
+      {/* 4. SUB-TAB: ACTIVE RECALL DECK */}
+      {reflectSubTab === 'recall' && <ActiveRecallDeck />}
+
+      {/* 5. SUB-TAB: KINDNESS & SELF-COMPASSION */}
+      {reflectSubTab === 'kindness' && (
+        <div className="rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-sm light:bg-white light:border-[#E5E3DA] p-4 flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <Heart className="w-5 h-5 text-[#E5A93C]" />
+            <div>
+              <h3 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                Kindness & Meaningful Impact
+              </h3>
+              <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+                Record compassionate actions to cultivate pro-social connection and inner peace.
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleSaveDeed} className="pt-2 border-t border-[#384A41]/50 flex flex-col gap-3">
             <div className="flex gap-2">
               <button
                 type="button"
@@ -326,9 +267,9 @@ export const ReflectScreen: React.FC = () => {
             <textarea
               value={deedText}
               onChange={e => setDeedText(e.target.value)}
-              rows={2}
+              rows={3}
               placeholder="e.g. Listened attentively without interrupting; allowed myself a 15-minute rest..."
-              className="w-full p-2.5 rounded-xl bg-[#121413] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="w-full p-3 rounded-xl bg-[#121413] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90] outline-hidden focus:border-[#3D7D62] focus:ring-1 focus:ring-[#3D7D62]/40 leading-[1.6] resize-none light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
             />
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-[#384A41]/40">
@@ -353,8 +294,135 @@ export const ReflectScreen: React.FC = () => {
               </button>
             </div>
           </form>
-        )}
-      </div>
+        </div>
+      )}
+
+      {/* 6. SUB-TAB: JOURNAL & MOOD */}
+      {reflectSubTab === 'journal' && (
+        <div className="flex flex-col gap-4">
+          {/* Daily Mood Check-In */}
+          <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-sm light:bg-white light:border-[#E5E3DA]">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-black text-[#859A90] light:text-[#5C655E] uppercase tracking-wider">
+                Daily Mood Check-In
+              </span>
+              {moodSaved && (
+                <span className="text-[10px] text-[#3D7D62] font-bold flex items-center gap-1">
+                  <Check className="w-3 h-3" /> Recorded
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-5 gap-2">
+              {moodLevels.map(m => {
+                const isSelected = selectedMood === m.level;
+                return (
+                  <button
+                    key={m.level}
+                    onClick={() => handleMoodSelect(m.level)}
+                    className={`flex flex-col items-center gap-1 py-3 px-1 rounded-2xl border transition-all active:scale-95 ${
+                      isSelected
+                        ? 'bg-[#2A5643]/30 border-[#3D7D62] text-[#F4F7F4] shadow-sm scale-102 light:bg-[#E8F3ED] light:text-[#1C221E]'
+                        : 'bg-[#242D29] border-[#384A41]/70 text-[#859A90] hover:border-[#3D7D62]/50 light:bg-[#F7F6F2] light:border-[#E5E3DA]'
+                    }`}
+                  >
+                    <span className="text-2xl">{m.emoji}</span>
+                    <span className="text-[10px] font-bold tracking-tight">{m.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Polished Journal Editor */}
+          <form
+            onSubmit={handleSaveJournal}
+            className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-sm light:bg-white light:border-[#E5E3DA] flex flex-col gap-3"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-black text-[#859A90] light:text-[#5C655E] uppercase tracking-wider">
+                Polished Journal Editor
+              </span>
+              <span className="text-[10px] text-[#859A90] light:text-[#5C655E]">Private & Local Storage</span>
+            </div>
+
+            <textarea
+              value={entryText}
+              onChange={e => setEntryText(e.target.value)}
+              rows={4}
+              placeholder="What felt challenging today? Where was there a small unexpected win or moment of quiet peace? Write freely..."
+              className="w-full p-3.5 rounded-2xl bg-[#121413] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90]/60 outline-hidden focus:border-[#3D7D62] focus:ring-2 focus:ring-[#3D7D62]/40 transition-all leading-[1.6] resize-none light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+            />
+
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 flex-1 max-w-xs">
+                <Tag className="w-3.5 h-3.5 text-[#859A90]" />
+                <input
+                  type="text"
+                  value={tagInput}
+                  onChange={e => setTagInput(e.target.value)}
+                  placeholder="#tags..."
+                  className="w-full py-1.5 px-2.5 rounded-xl bg-[#121413] border border-[#384A41] text-[11px] text-[#F4F7F4] outline-hidden focus:border-[#3D7D62] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={!entryText.trim()}
+                className="py-2.5 px-4 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed shadow-md transition-all flex items-center gap-1.5 light:bg-[#2D6A4F]"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Save Reflection (+20 XP)</span>
+              </button>
+            </div>
+          </form>
+
+          {/* Somatic & Distress Tolerance Exercises */}
+          <div>
+            <div className="px-1 mb-2">
+              <span className="text-xs font-black text-[#859A90] light:text-[#5C655E] uppercase tracking-wider">
+                Somatic & Distress Tolerance Exercises
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              {/* Box Breathing Card */}
+              <div
+                onClick={() => {
+                  soundManager.playChime('click');
+                  setIsBreathModalOpen(true);
+                }}
+                className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] cursor-pointer transition-all active:scale-98 light:bg-white light:border-[#E5E3DA]"
+              >
+                <div className="w-9 h-9 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center mb-2">
+                  <Wind className="w-5 h-5" />
+                </div>
+                <h4 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">Box Breathing</h4>
+                <p className="text-[10px] text-[#859A90] light:text-[#5C655E] mt-0.5">
+                  4-4-4-4 Navy SEAL calm pacer
+                </p>
+              </div>
+
+              {/* Urge Surfing Card */}
+              <div
+                onClick={() => {
+                  soundManager.playChime('click');
+                  setActiveTab('urge');
+                }}
+                className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] cursor-pointer transition-all active:scale-98 light:bg-white light:border-[#E5E3DA]"
+              >
+                <div className="w-9 h-9 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center mb-2">
+                  <Waves className="w-5 h-5" />
+                </div>
+                <h4 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">Urge Surfing</h4>
+                <p className="text-[10px] text-[#859A90] light:text-[#5C655E] mt-0.5">
+                  10-minute wave craving timer
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 6. Recent Past Reflections */}
       {state.jr.length > 0 && (

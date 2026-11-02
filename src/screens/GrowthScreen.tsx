@@ -9,6 +9,8 @@ import { VideoLibraryScreen } from './VideoLibraryScreen';
 import { AllPillarsOverview } from '../components/pillars/AllPillarsOverview';
 import { PillarEditorModal } from '../components/pillars/PillarEditorModal';
 import { SkillEditorModal } from '../components/pillars/SkillEditorModal';
+import { GlobalMindMapTree } from '../components/pillars/GlobalMindMapTree';
+import { WorkoutHubView } from '../components/workout/WorkoutHubView';
 import {
   Sparkles,
   GitBranch,
@@ -26,15 +28,18 @@ import {
   Trash2,
   Flame,
   ArrowRight,
-  Layers
+  Layers,
+  Dumbbell
 } from 'lucide-react';
 import { NodeItem, LearnItem } from '../types';
 import { soundManager } from '../utils/soundHaptics';
 
 export const GrowthScreen: React.FC = () => {
-  const { state, addSkillNode, deleteSkillNode, toggleHabit, awardXp, showToast } = useApp();
+  const { state, activeTab, addSkillNode, deleteSkillNode, toggleHabit, awardXp, showToast } = useApp();
 
-  const [activeSection, setActiveSection] = useState<'roadmap' | 'lab' | 'skills' | 'recall' | 'library'>('lab');
+  const [activeSection, setActiveSection] = useState<'skills' | 'body' | 'roadmap' | 'lab' | 'recall' | 'library'>(
+    activeTab === 'body' || activeTab === 'workout' ? 'body' : 'skills'
+  );
   const [skillsViewMode, setSkillsViewMode] = useState<'all' | 'outline' | 'mindmap'>('all');
   const [libraryFilter, setLibraryFilter] = useState<'all' | 'books' | 'videos'>('all');
 
@@ -98,21 +103,36 @@ export const GrowthScreen: React.FC = () => {
           </div>
         </div>
 
-        {/* Secondary Navigation Segmented Tabs */}
-        <div className="grid grid-cols-5 gap-1 p-1 rounded-2xl bg-[#242D29] border border-[#384A41]/60 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+        {/* Secondary Navigation Segmented Tabs (Organized Growth & Learning Modules) */}
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 p-1 rounded-2xl bg-[#242D29] border border-[#384A41]/60 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
           <button
             onClick={() => {
               soundManager.playChime('click');
-              setActiveSection('lab');
+              setActiveSection('skills');
             }}
             className={`py-2 px-1 rounded-xl text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1 transition-all ${
-              activeSection === 'lab'
+              activeSection === 'skills'
                 ? 'bg-[#3D7D62] text-white shadow-xs'
                 : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
             }`}
           >
-            <Target className="w-3.5 h-3.5" />
-            <span className="text-[11px]">Lab</span>
+            <GitBranch className="w-3.5 h-3.5" />
+            <span className="text-[11px]">Skills Tree</span>
+          </button>
+
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              setActiveSection('body');
+            }}
+            className={`py-2 px-1 rounded-xl text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1 transition-all ${
+              activeSection === 'body'
+                ? 'bg-[#06B6D4] text-[#121413] shadow-xs'
+                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+            }`}
+          >
+            <Dumbbell className="w-3.5 h-3.5" />
+            <span className="text-[11px]">Body & Calisthenics</span>
           </button>
 
           <button
@@ -133,16 +153,16 @@ export const GrowthScreen: React.FC = () => {
           <button
             onClick={() => {
               soundManager.playChime('click');
-              setActiveSection('skills');
+              setActiveSection('lab');
             }}
             className={`py-2 px-1 rounded-xl text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1 transition-all ${
-              activeSection === 'skills'
+              activeSection === 'lab'
                 ? 'bg-[#3D7D62] text-white shadow-xs'
                 : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
             }`}
           >
-            <GitBranch className="w-3.5 h-3.5" />
-            <span className="text-[11px]">Skills</span>
+            <Target className="w-3.5 h-3.5" />
+            <span className="text-[11px]">Lab</span>
           </button>
 
           <button
@@ -177,8 +197,8 @@ export const GrowthScreen: React.FC = () => {
         </div>
       </div>
 
-      {/* Prominent Quick-Switch Banner to Lab or Roadmap if not currently viewing them */}
-      {activeSection !== 'lab' && activeSection !== 'roadmap' && (
+      {/* Prominent Quick-Switch Banner to Lab or Roadmap if viewing other sections */}
+      {activeSection !== 'lab' && activeSection !== 'roadmap' && activeSection !== 'body' && (
         <div
           onClick={() => setActiveSection('lab')}
           className="flex items-center justify-between p-3 rounded-2xl bg-gradient-to-r from-[#242D29] to-[#1B211E] border border-[#3D7D62]/40 hover:border-[#3D7D62] cursor-pointer transition-all active:scale-99 light:from-[#E8F3ED] light:to-white light:border-[#3D7D62]/30"
@@ -190,7 +210,7 @@ export const GrowthScreen: React.FC = () => {
                 Progression Lab Active
               </div>
               <div className="text-[10px] text-[#859A90] light:text-[#5C655E]">
-                {state.measurableTargets.length} measurable targets • {state.activityRecords.length} activity records logged
+                {state.measurableTargets.length} targets • {state.activityRecords.length} records logged
               </div>
             </div>
           </div>
@@ -200,10 +220,13 @@ export const GrowthScreen: React.FC = () => {
         </div>
       )}
 
-      {/* 1. SECTION: PROGRESSION LAB */}
+      {/* 1. SECTION: BODY & CALISTHENICS HUB (Moved to Growth & Learning Hub) */}
+      {activeSection === 'body' && <WorkoutHubView />}
+
+      {/* 2. SECTION: PROGRESSION LAB */}
       {activeSection === 'lab' && <ProgressionLabView />}
 
-      {/* 2. SECTION: FUTURE LEARNING ROADMAP */}
+      {/* 3. SECTION: FUTURE LEARNING ROADMAP */}
       {activeSection === 'roadmap' && <FutureLearningView />}
 
       {/* 3. SECTION: SKILLS (Mind Map & Outline views with Contextual Actions) */}
@@ -447,100 +470,13 @@ export const GrowthScreen: React.FC = () => {
                 </button>
               </div>
 
-              {/* Pillar Selector Tabs */}
-              <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
-                {rootPillars.map(p => (
-                  <button
-                    key={p.id}
-                    onClick={() => {
-                      soundManager.playChime('click');
-                      setSelectedPillarId(p.id);
-                    }}
-                    className={`py-1.5 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 transition-all ${
-                      selectedPillarId === p.id
-                        ? 'bg-[#3D7D62] text-white shadow-xs'
-                        : 'bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F7F6F2] light:border-[#E5E3DA]'
-                    }`}
-                  >
-                    <span>{p.e}</span>
-                    <span>{p.n}</span>
-                    {p.isCustom && <span className="text-[9px] text-[#E5A93C]">★</span>}
-                  </button>
-                ))}
-              </div>
-
-              {/* Interactive Visual Graph representation */}
-              <div className="p-4 rounded-2xl bg-[#121413] border border-[#384A41]/70 light:bg-[#FAF9F5] light:border-[#E5E3DA]">
-                {(() => {
-                  const activePillar = rootPillars.find(p => p.id === selectedPillarId) || rootPillars[0];
-                  if (!activePillar) return null;
-                  const childNodes = state.nodes.filter(n => n.p === activePillar.id);
-                  const pillarColor = activePillar.color || '#3D7D62';
-
-                  return (
-                    <div className="flex flex-col items-center gap-4">
-                      {/* Central Pillar Node */}
-                      <div
-                        className="py-2.5 px-5 rounded-2xl text-white font-black text-sm shadow-md flex items-center gap-2"
-                        style={{ backgroundColor: pillarColor }}
-                      >
-                        <span className="text-xl">{activePillar.e}</span>
-                        <span>{activePillar.n} Pillar</span>
-                      </div>
-
-                      {/* Branching SVG Visual Connectors */}
-                      <div className="w-full h-8 flex justify-center">
-                        <svg className="w-full h-full" viewBox="0 0 300 32" preserveAspectRatio="none">
-                          <line x1="150" y1="0" x2="150" y2="16" stroke="#384A41" strokeWidth="2" />
-                          <line x1="30" y1="16" x2="270" y2="16" stroke="#384A41" strokeWidth="2" />
-                        </svg>
-                      </div>
-
-                      {/* Child Skill Nodes Grid */}
-                      {childNodes.length === 0 ? (
-                        <div className="p-4 rounded-2xl bg-[#1B211E] border border-dashed border-[#384A41] text-center text-xs text-[#859A90] w-full">
-                          No skills connected to this pillar yet.
-                          <div className="mt-2">
-                            <button
-                              onClick={() => {
-                                setSkillToEdit(null);
-                                setDefaultParentForSkill(activePillar.id);
-                                setIsSkillModalOpen(true);
-                              }}
-                              className="px-3 py-1.5 rounded-xl bg-[#3D7D62] text-white font-bold text-xs"
-                            >
-                              + Add First Skill
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full">
-                          {childNodes.map(child => (
-                            <div
-                              key={child.id}
-                              onClick={() => setSelectedSkillForAction(child)}
-                              className="p-3 rounded-2xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] cursor-pointer transition-all flex items-center justify-between light:bg-white light:border-[#E5E3DA]"
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span className="text-lg">{child.e}</span>
-                                <div className="min-w-0">
-                                  <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] truncate">
-                                    {child.n}
-                                  </div>
-                                  <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-[#242D29] text-[#859A90] uppercase font-bold light:bg-[#F7F6F2]">
-                                    {child.nature}
-                                  </span>
-                                </div>
-                              </div>
-                              <MoreVertical className="w-4 h-4 text-[#859A90]" />
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-              </div>
+              {/* Global Interconnected SVG Mind Map Tree */}
+              <GlobalMindMapTree
+                onOpenAddSkill={(pillarId) => {
+                  setDefaultParentForSkill(pillarId);
+                  setIsSkillModalOpen(true);
+                }}
+              />
             </div>
           )}
         </div>

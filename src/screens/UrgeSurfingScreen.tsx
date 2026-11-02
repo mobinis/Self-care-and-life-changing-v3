@@ -27,6 +27,10 @@ export const UrgeSurfingScreen: React.FC = () => {
   ]);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const secondsRef = useRef(secondsRemaining);
+  useEffect(() => {
+    secondsRef.current = secondsRemaining;
+  }, [secondsRemaining]);
 
   const somaticOptions = [
     'Facial Heat / Flush',
@@ -66,7 +70,7 @@ export const UrgeSurfingScreen: React.FC = () => {
     return () => clearInterval(timer);
   }, [isRunning]);
 
-  // Sine Wave Canvas Animation
+  // Sine Wave Canvas Animation - Smooth 60fps loop decoupled from 1-second state ticks
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -77,7 +81,7 @@ export const UrgeSurfingScreen: React.FC = () => {
     let step = 0;
 
     const render = () => {
-      step += 0.04;
+      step += 0.035;
       const width = canvas.width;
       const height = canvas.height;
 
@@ -93,10 +97,11 @@ export const UrgeSurfingScreen: React.FC = () => {
       ctx.lineWidth = 3;
       ctx.strokeStyle = gradient;
 
+      const progress = (600 - secondsRef.current) / 600;
+      const amplitude = 22 * (1 + Math.sin(progress * Math.PI));
+
       for (let x = 0; x < width; x++) {
-        const progress = (600 - secondsRemaining) / 600;
-        const amplitude = 25 * (1 + Math.sin(progress * Math.PI));
-        const y = height / 2 + Math.sin(x * 0.03 + step) * amplitude * Math.cos(step * 0.5);
+        const y = height / 2 + Math.sin(x * 0.03 + step) * amplitude * Math.cos(step * 0.4);
         if (x === 0) {
           ctx.moveTo(x, y);
         } else {
@@ -111,7 +116,7 @@ export const UrgeSurfingScreen: React.FC = () => {
     render();
 
     return () => cancelAnimationFrame(animId);
-  }, [secondsRemaining]);
+  }, []);
 
   const toggleSensation = (s: string) => {
     setSelectedSensations(prev =>

@@ -48,8 +48,9 @@ import {
 } from '../config';
 import { storagePersistence } from '../services/storagePersistence';
 import { SM2Algorithm } from '../utils/sm2Algorithm';
+import { syncWorkoutToTimeline } from '../utils/timeBlockingEngine';
 
-export type NavigationTab = 'today' | 'growth' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books';
+export type NavigationTab = 'today' | 'body' | 'workout' | 'growth' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books';
 
 interface AppContextType {
   state: AppState;
@@ -1619,6 +1620,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         }
       ]
     }));
+
+    // Auto-sync Teal Health & Fitness block to daily timeline
+    syncWorkoutToTimeline({
+      routineName: session.routineName,
+      durationMinutes: session.durationMinutes,
+      date: sessionDate,
+      notes: session.notes
+    });
 
     // Audio & celebratory feedback
     if (newPersonalBests.length > 0) {

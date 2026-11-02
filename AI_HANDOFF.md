@@ -1,237 +1,135 @@
-# BloomQuest — AI Development Handoff
+# SelfCare Hero OS (BloomQuest) — AI Development Handoff & Continuation Guide
 
-## Project
-
-- **Repository**: mobinis/Self-care-and-life-changing- (App name: BloomQuest)
-- **Framework and architecture**: React 19 + TypeScript 5 + Vite 6 Single Page Application (SPA), styled with Tailwind CSS v4 and the "Sage Sanctuary" design system. State managed via React Context (`AppContext.tsx`) with localStorage persistence (`bloomquest_state_v19`). Procedural audio synthesis via Web Audio API (`SoundHapticsManager`).
-- **Primary entry points**: 
-  - `src/main.tsx` (React DOM root mount)
-  - `src/App.tsx` (Top-level application shell, layout, navigation & PIN app-lock)
-  - `src/screens/TodayScreen.tsx` (Primary daily dashboard)
-  - `vite.config.ts` (Vite dev & build server config with `allowedHosts: true` for reverse-proxy routing)
-- **Storage and persistence**: 
-  - Browser `localStorage` (`bloomquest_state_v19`) with versioned schema migration
-  - 10-slot local snapshot backup system with strict `CONFIRM` restore guard
-  - JSON progression export and import engine
-
-## Current Status
-
-- **Current phase**: Web Preview Integration into Android APK Container — **COMPLETE & VERIFIED**
-- **Status**: verified
-- **Last verified repository checkpoint**: Unified the AI Studio preview and Android APK so that the installed app on Android devices is 100% identical to the live web preview:
-  1. Configured `base: './'` in `vite.config.ts` for relative offline asset bundling.
-  2. Integrated `androidx.webkit:webkit:1.12.1` in `app/build.gradle.kts`.
-  3. Embedded edge-to-edge hardware-accelerated `BloomQuestWebViewScreen` using `WebViewAssetLoader` in `MainActivity.kt`, loading `https://appassets.androidplatform.net/assets/web/index.html` with native back-button navigation.
-  4. Built and bundled the React 19 web application into `app/src/main/assets/web/`.
-  5. Updated `.github/workflows/build-apk.yml` to automatically build the web app via `npm ci && npm run build` and populate assets before compiling the APK.
-  6. Verified complete build pipeline:
-     - `compile_applet` & `lint_applet` -> **PASSED** (0 errors)
-     - `./gradlew testDebugUnitTest` -> **PASSED** (34/34 unit tests)
-     - `./gradlew assembleDebug` -> **PASSED** (`app-debug.apk`, 101 MB)
-     - `./gradlew assembleRelease` -> **PASSED** (`app-release.apk`, 93 MB)
-- **Unresolved Requirements Retained for Next Phase**: None.
-- **Next Phase Identified**: Continuous maintenance and user-requested feature additions.
-
-
-
-## Confirmed Completed Work
-- **Phase 8: Android APK CI Build Pipeline Diagnostic & Authentic Google Services Integration (Completed & Verified)**:
-  - **Authentic Google Services Configuration**:
-    - Replaced placeholder credentials with the user-provided authentic `google-services.json` configured for package `com.aistudio.selfcarehero.kzpvqw` under project `gen-lang-client-0884523962`.
-    - Removed conflicting `default_web_client_id` string from `strings.xml` so AAPT uses the Google Services Gradle plugin-generated resource without collisions.
-    - Updated `FirestoreSyncRepository.kt` with safe, dynamic identifier resolution (`getFirestoreInstance`) that gracefully connects to configured or default Firestore instances and web client IDs without crashing.
-  - **Gradle Wrapper Version Incompatibility Fix**:
-    - Replaced `distributionUrl` in `gradle/wrapper/gradle-wrapper.properties` pointing to incompatible `gradle-9.3.1-bin.zip` with the official AGP 8.7.3-supported `gradle-8.10.2-bin.zip`.
-  - **GitHub Actions Workflow Fortification**:
-    - Updated `.github/workflows/build-apk.yml` to support both `GOOGLE_SERVICES_JSON` and `GOOGLE_SERVICES_BASE64` secrets, keeping the committed repository file as default and asserting file presence before Gradle invocation.
-    - Added automated `keytool` keystore creation in `.github/workflows/build-apk.yml` when repository secrets are unset.
-    - Updated APK upload paths to wildcard patterns (`*.apk`) for robust artifact upload.
-  - **Keystore Resolution & Android Gradle Configuration**:
-    - Updated `app/build.gradle.kts` to resolve keystores safely without halting Gradle configuration if `${rootDir}/debug.keystore` is initially missing.
-  - **Missing ProGuard Rules**:
-    - Created `app/proguard-rules.pro` with explicit rules for Room Database, Kotlinx Serialization, Coroutines, Media3, and ONNX Runtime.
-  - **CI Memory Configuration**:
-    - Enhanced `gradle.properties` with `-Xmx3072m -XX:MaxMetaspaceSize=768m` for reliable execution on GitHub Actions runners.
-
-
-- **Phase 7: Unified Cross-Domain Adaptive Reminder System & Multi-Hub Data Integrity (Completed & Verified)**:
-  - **Adaptive Reminder Engine (`src/utils/adaptiveReminderEngine.ts`)**:
-    - Pure offline evaluation connecting 6 distinct life domains without telemetry or external servers.
-    - **Circadian Rest & Curfew**: Evaluates bed time, wake time, screen curfew hour offset, and caffeine cutoff hour offset.
-    - **Relationship Circle Cadences**: Flags overdue contacts based on configured check-in frequency with 1-tap touchpoint logging.
-    - **Measurable Targets & Deadlines**: Warns of upcoming/overdue milestones and daily target tracking times.
-    - **Routines & Habit Anchors**: Detects unfulfilled morning/evening routine flows and habit anchor cues.
-    - **Digital Wellbeing Limits**: Triggers warning cues when daily app usage exceeds set ceilings.
-    - **Learning Roadmap Sessions**: Reminds user of scheduled roadmap learning steps.
-    - Urgency prioritization: `critical`, `urgent`, `due_now`, `upcoming`, and `gentle`.
-    - Native Web Notification API permission request and background notification dispatch.
-    - Smart snooze (15m, 1h, 4h) and daily dismissal persistence in `adaptiveReminderSettings`.
-  - **Adaptive Reminder Center Modal (`src/components/reminders/AdaptiveReminderCenterModal.tsx`)**:
-    - Segmented domain filters: `All`, `Routines`, `Targets`, `People`, `Rest & Curfew`, and `Settings`.
-    - 1-tap direct action launchers (check in habit, log relationship deed, launch bedtime pacer, open routine).
-    - Quiet hours configuration (custom start & end time).
-    - Granular channel toggles for each domain.
-    - Browser web notification toggle and status check.
-  - **HeaderBar Notification Bell (`src/components/HeaderBar.tsx`)**:
-    - Elevated notification bell with live badge count and animated pulsing dot for pending urgent cues.
-  - **Today Screen Mindful Alert Cue (`src/screens/TodayScreen.tsx`)**:
-    - Context-aware alert card rendered directly below the Focus card when urgent or due items are detected.
-  - **Procedural Audio Synthesizer Updates (`src/utils/soundHaptics.ts`)**:
-    - Added warm Tibetan singing bowl double harmonic chime (`'reminder'`) and soothing low-frequency wind-down tone (`'curfew'`).
-
-- **Phase 6: Custom Root Pillars, Root Skills System & All-Pillars Overview (Completed & Verified)**:
-  - **Custom Root Pillars**: Unlimited top-level pillars (`p: '0'`), custom names, emoji picker, mission descriptions, custom palette colors, and safe deletion with automatic child re-parenting to `Unassigned Archive`.
-  - **Root Skills System**: Create root skills under any existing or custom pillar with nature, importance, tracking kind, target count/unit, routine window, if-then anchor cue, and notes.
-  - **3-Way View Switcher**: Instant switching between `All Pillars`, `Outline`, and `Mind Map`.
-  - **All-Pillars Overview Dashboard**: Vertically scrollable multi-pillar dashboard with independent collapsible accordions, global skill search, compact/expanded density toggle, and inline action launchers.
-  - **Dynamic Today Progress Rings**: Automatically calculates and renders SVG circular progress rings for all default and custom active pillars on the Today dashboard.
-
-- **Phase 5: Sage Sanctuary UX, Navigation Overhaul & Future Learning Roadmap (Completed & Verified)**:
-  - **4-Tab Navigation & Floating Quick Action Sheet (`src/components/BottomNav.tsx`, `src/components/ActionSheet.tsx`)**:
-    - Restructured navigation into exactly 4 primary bottom tabs: **Today** (`CalendarCheck`), **Growth** (`Sprout`), **Reflect** (`Heart`), and **Insights** (`BarChart3`).
-    - Added elevated central floating `+` button triggering a 5-action bottom sheet:
-      1. Check in today's habits
-      2. Log mood & reflection
-      3. 10m Urge Surfing wave
-      4. Somatic Box Breathing (4-4-4-4)
-      5. 25m Deep Focus sprint
-  - **Redesigned Today Screen (`src/screens/TodayScreen.tsx`)**:
-    - Compact hero greeting with level, title, and XP progression bar.
-    - Prominent "Today's Focus" card with streak flame and 1-tap completion (+15 XP, +1 🪙).
-    - Three SVG circular progress rings with percentage completion: **Learn** (Blue #3B82F6), **Build** (Amber #E5A93C), and **Body** (Sage #3D7D62).
-    - Short daily habit checklist with 48dp touch targets, count steppers, and anchor cues.
-    - Single primary action button launching the mindful routine flow ritual.
-  - **Unified Growth Learning Hub (`src/screens/GrowthScreen.tsx`)**:
-    - Secondary navigation tabs for **Roadmap**, **Skills**, **Recall**, and **Library**.
-    - **Skills View**:
-      - Switchable between **Outline** (clean vertical tree) and **Mind Map** (central radial hub with SVG branching connectors).
-      - Replaced per-row button clutter with a sleek contextual action bottom sheet offering: Add Sub-Skill, Check In Today (+15 XP), and Delete Skill.
-    - **Recall View**: Integrated Feynman teach-back active recall with 3-tier review intervals and definition hints.
-    - **Library View**: Filterable cards with simple pills for `All`, `Books`, and `Videos`.
-  - **Future Learning — Personal Learning Roadmap (`src/components/roadmap/FutureLearningView.tsx`)**:
-    - Dedicated entry point embedded in Growth with a clean empty state and "Add Learning Goal" launcher.
-    - Goal creation & editing: Title, description, planned start date, optional target date (no forced deadlines), session time, duration, priority (`low`, `medium`, `high`, `urgent`), status (`planned`, `in_progress`, `paused`, `completed`, `archived`), custom tags, and personal notes.
-    - Hierarchical prerequisite milestone tree: Multi-tier nested learning items with expandable/collapsible branches, check-off status, ordering, and dedicated notes.
-    - Reusable custom tag system: Create, rename, recolor (color picker), delete tags, and filter by tag without deleting associated items.
-    - Independent notes editor with small `+ Insert Stamp` ⏱️ clock button inserting local formatted timestamp `[YYYY-MM-DD HH:MM] ` at the cursor without overwriting existing text.
-    - Automatic progress calculation for each main goal based on completed prerequisite milestones.
-    - Calendar & List view switchers.
-  - **Redesigned Reflect Hub (`src/screens/ReflectScreen.tsx`)**:
-    - One daily mood check-in with 5 distinct labels: **Difficult** (😞), **Low** (😕), **Neutral** (😐), **Good** (🙂), **Great** (😄).
-    - One optional journal reflection with tag inputs and save confirmation toast.
-    - Accessible quick-launch cards for Somatic Box Breathing (4-4-4-4) and Urge Surfing Wave (10m).
-    - Collapsible secondary section for Kindness & Self-Compassion deed tracking (for Self vs Others).
-    - Preserves local SHA-256 PIN authentication lock for confidentiality.
-  - **Centralized Insights Screen (`src/screens/StatsScreen.tsx`)**:
-    - Centralized weekly review insights, 4-KPI summary, habit-mood correlation analysis, pillar balance equilibrium gauge, and 10-slot backup manager with strict `'CONFIRM'` restore guard.
-  - **Build & Lint Verification**:
-    - `compile_applet`: `Build succeeded - the applet is compiled`
-    - `lint_applet`: `Linting completed successfully` (0 errors)
+> **Repository**: mobinis/Self-care-and-life-changing-  
+> **App Name**: SelfCare Hero OS / BloomQuest  
+> **Framework & Architecture**: React 19 + TypeScript 5 + Vite 6 Single Page Application (SPA), styled with Tailwind CSS and the "Sage Sanctuary" design system. Also includes a 100% standalone, zero-framework production single-file PWA deliverable at `/public/selfcare-hero-os.html`.  
+> **Primary Build Constraints**: 100% offline-first. No external CDN links, no external fonts/images, no backend requirements. All state persists in `localStorage` (`"sch5"`, schema v13/v19) with backward-compatible migrations.  
+> **Target Format**: Offline Web PWA + Android APK bundled via Capacitor 6 & GitHub Actions workflow (`.github/workflows/build-apk.yml`).
 
 ---
 
-## Active Phase: Progression Lab, Measurable Targets & Life Analytics
+## 1. Master Copy-Paste Prompt for New Sessions or Another Account
 
-### Completed Checkpoints
-- **Stage A: Repository Audit & Architectural Blueprint (Completed & Verified)**:
-  - Detailed audit of existing state machine, skill tree, future learning roadmap, and journal.
-  - Turn 1 clarifying questions completed and answers integrated (Growth hub sub-section with Today summary card, hybrid universal/domain tagging, Stage B target engine prioritized).
-  - Drafted comprehensive `implementation_plan.md` artifact and initialized `CHECKPOINT.md`.
-- **Stage B: Target Engine & Unified Daily Activity Log Foundation (Completed & Verified)**:
-  - Implemented `MeasurableTarget`, `ActivityRecord`, and `SharedTag` in state, types, and seed data.
-  - Built `TargetEditorModal.tsx` supporting 6 target types, baselines, goals, reduction ceilings, milestones, linked skills/roadmap goals, and inline tag creation.
-  - Built `LogProgressModal.tsx` supporting rapid progress entry, duration, planned vs spontaneous tagging, and `+ Insert Stamp` ⏱️ clock button.
-  - Built `ProgressionLabView.tsx` with Targets Matrix, Metric Summary Tiles, Category Filter Chips, and the Unified Daily Activity Log timeline with deletion and notes.
-  - Integrated `TodayProgressCard.tsx` on the Today screen with live SVG circular progress rings and 1-tap quick log launcher.
-  - Added "Lab" 🎯 sub-section to Growth secondary navigation.
-  - Verified `lint_applet` and `compile_applet` pass with 0 errors.
-- **Stage C: Workout & Physical Training Progression (Completed & Verified)**:
-  - Added full TypeScript models: `ExerciseItem`, `WorkoutRoutineTemplate`, `WorkoutRoutineExercise`, `WorkoutSet`, `WorkoutExerciseLog`, `WorkoutSessionRecord`, `ExerciseMovementPattern`, `ExerciseCategory`.
-  - Populated comprehensive exercise library in `seedData.ts` spanning 6 movement patterns (Push, Pull, Legs, Core, Cardio, Mobility) with equipment, muscle groups, form cues, and personal records.
-  - Provided 5 starter routine templates (Push Calisthenics Mastery, Pull & Posture Foundation, Lower Body Power & Mobility, Core & Somatic Stability, Full-Body Express Circuit).
-  - Created `WorkoutPlayerModal.tsx`: Real-time session runner with exercise stepper, per-set weight/reps adjustments (+/- quick buttons), 1-10 RPE rating selector, auto-starting rest countdown timer with Web Audio timer chime (`playChime('timer')`), mid-workout exercise additions, and finish session summary modal.
-  - Full automated integration: Completing a session auto-generates an `ActivityRecord` (`domain: 'workout'`) in Unified Daily Activity Log, auto-accumulates reps into matched measurable targets (e.g. `target_pushups`), detects & saves new Personal Records (PRs), and awards Body XP (`body` node) and coins.
-  - Built `WorkoutHubView.tsx` with Routine Launchers, Exercise Library Explorer with movement pattern filter chips & form cue trays, and Workout History timeline.
-  - Built `WorkoutTemplateModal.tsx` and `CustomExerciseModal.tsx`.
-  - Verified `lint_applet` (0 errors) and `compile_applet` build pass cleanly.
-- **Stage D: Reading & Knowledge Progression (Completed & Verified)**:
-  - Created `ReadingSessionModal.tsx`:
-    - Dual mode: Ambient "Live Reading Timer" with digital timer and start/pause/reset controls; and "Fast Progress Log" with start/end page selectors and minute presets.
-    - Automatic calculation of pages read, session duration, and live reading velocity (~pages/hour).
-    - Memorable quote capture, reflective notes with `+ Insert Stamp` ⏱️ timestamp button, 1–5 star rating for completed books, and completion celebration (chime + confetti).
-  - Created `CustomBookModal.tsx`:
-    - Allows adding any book with title, author, total pages, category, cover emoji selector, format (physical, ebook, audiobook), and reading status.
-  - Built `ReadingHubView.tsx`:
-    - 4 summary analytics KPI cards: Books Finished/Active, Pages Read (Total & Today), Reading Time (Hours), and Reading Velocity.
-    - Currently Reading shelf with book cover emojis, progress bars, page counts, quick 1-tap "Log / Read" launcher, and status dropdowns.
-    - Active Reading Targets widget directly linked to `measurableTargets` (`target_reading`).
-    - Recent Reading Activity Timeline with pages interval, session duration, velocity badges, quote snippets, and delete support.
-    - Wisdom Highlights & Saved Quotes reel showcasing captured insights.
-  - Deep Book Library Integration:
-    - Updated `BookLibraryScreen.tsx` with header action buttons ("Add Book", "Log Reading"), per-card reading progress, and direct reading session launchers from both cards and the book study modal.
-    - Integrated "Reading" as a first-class view in `ProgressionLabView.tsx` with quick-switch tab and header launcher.
-  - Automated Data & Progression Integration:
-    - Automatically creates an `ActivityRecord` (`domain: 'reading'`) in Unified Daily Activity Log.
-    - Automatically accumulates pages/minutes into matched measurable targets (`target_reading`).
-    - Updates book's `pagesRead`, `readingProgressPercent`, `status`, `completedDate`, and `favoriteQuotes`.
-    - Awards Learn XP (`l2` node) and coins.
-  - Verified `lint_applet` (0 errors) and `compile_applet` build pass cleanly.
+*Copy and paste the exact block below into the first prompt of any new AI Studio session or new account with only this GitHub repo as context:*
 
-- **Today Page Daily Checklist Editor (Completed & Verified)**:
-  - Built `EditDailyChecklistModal.tsx` allowing complete customization of habits directly from the Today page.
-  - Added "Edit Checklist" button with `Edit3` icon in the checklist header and a sticky footer button.
-  - Allows creating new habits (name, emoji, parent pillar, count vs check mode, target count, unit, routine window, anchor cue, importance), editing existing habits, deleting habits, and toggling Low Energy Essentials (⭐).
-- **Stage E: Digital Wellbeing & Screen-Time Dashboard (Completed & Verified)**:
-  - Built `DigitalWellbeingHubView.tsx` with 4 KPI summary cards (Screen Time Today, Doom-scroll Slips, Intentionality %, Screen Curfew countdown).
-  - App budget shelf with percentage progress bars and quick 1-tap `+ Log` buttons.
-  - Built `ScreenTimeSessionModal.tsx` supporting intentional vs mindless doom-scroll classification, trigger cues, minute presets, notes with `+ Insert Stamp` ⏱️ button, and box breathing intervention.
-  - Built `AddMonitoredAppModal.tsx` for adding/customizing monitored apps, categories, daily ceiling budgets, and doom-scroll risk flags.
-  - Integrated with `target_doomscroll` (reduction ceiling), Anti-Goals (`q: No doom-scrolling`), and Circadian screen curfew countdown.
-  - Added dedicated 5th tab ("Digital") in `ProgressionLabView.tsx` and automated sync with Unified Daily Activity Log (`domain: 'screentime'`).
-  - Verified `lint_applet` (0 errors) and `compile_applet` pass cleanly.
+```markdown
+You are an expert Principal Frontend Architect and Mobile UI/UX Specialist polishing the EXISTING codebase for SelfCare Hero OS (BloomQuest).
 
-- **Stage F: Daily Impact & Meaningful Actions Tracker (Completed & Verified)**:
-  - Added TypeScript models (`ImpactDeedCategory`, `RelationshipType`, `ContactChannel`, `ImpactDeedRecord`, `RelationshipContact`) and AppContext methods (`logImpactDeed`, `deleteImpactDeed`, `addRelationshipContact`, `updateRelationshipContact`, `deleteRelationshipContact`, `logRelationshipCheckIn`).
-  - Populated seed data with initial contacts (Mom & Dad, Sarah, Alex, David), initial impact deeds, and the `target_kindness` measurable target.
-  - Built `ImpactDeedModal.tsx`: Log meaningful actions with idea prompts, category selector (Others, Gratitude, Mentorship, Community, Self), linked relationship contact selector, 1-5 star impact rating, reflection notes with `+ Insert Stamp` ⏱️ timestamp button, and XP/coin reward previews.
-  - Built `RelationshipContactModal.tsx`: Add/edit loved ones, friends, mentors, and colleagues with emoji avatar picker, target cadence presets (3d, 7d, 14d, 30d, custom), preferred contact channels (Call, Message, Coffee, In-Person, Letter), notes with `+ Insert Stamp` ⏱️ button, and pinned favorite toggle.
-  - Built `ImpactHubView.tsx`: 4 KPI dashboard tiles (Total Deeds Logged, Altruism Karma Score, Cadence Status & Overdue Alerts, Meaningful Impact Streak), Overdue Touchpoint Alert Banner with 1-click check-in, Relationship Circle shelf with live cadence countdowns and fast touchpoint actions, Impact Ledger timeline with filter chips and search, and integrated Kindness Target progress card.
-  - Integrated into `ProgressionLabView.tsx` with dedicated 5th/6th tab ("Impact") and automated sync with the Unified Daily Activity Log (`domain: 'impact'`).
-  - Integrated with `ReflectScreen.tsx` kindness sanctuary section with dual logging and 1-tap modal launch.
-  - Verified `lint_applet` (0 errors) and `compile_applet` pass cleanly.
+PROJECT CONTEXT & REPOSITORY SETUP:
+- APP: React 19 + TypeScript + Vite + Tailwind CSS. Runs 100% client-side, offline-first.
+- PERSISTENCE: Single localStorage state engine ("sch5" / "bloomquest_state_v19") with migration guards.
+- ANDROID APK: Packaged via Capacitor 6 and GitHub Actions (.github/workflows/build-apk.yml). `npm run build` must always compile cleanly to `dist` without TypeScript errors (`tsc --noEmit`).
+- STANDALONE DELIVERABLE: `/public/selfcare-hero-os.html` is a standalone single-file production PWA containing the complete 5-tab architecture. Keep both the React app and this file in sync.
 
-- **Stage G: Unified Visual Analytics ("My Progress") & Masterclasses from Links (Completed & Verified)**:
-  - **Unified Visual Analytics Engine (`src/components/analytics/VisualAnalyticsView.tsx`)**:
-    - **Interactive Cross-Domain Heatmap**: 7d, 30d, 90d, and 180d views across All, Workouts, Reading, Digital Wellbeing, Impact Deeds, and Habits with 5-tier intensity styling and interactive date inspector.
-    - **4-Pillars Equilibrium Radar (Mind, Body, Craft, Soul)**: Real-time calculation of energy distribution, standard deviation variance, and Equilibrium Index percentage.
-    - **Empirical Behavioral Correlations**: Compares logged daily mood on workout vs rest days, low vs high screen time days (>= 45m), and altruistic impact deed days vs regular days.
-    - **Target Velocities & Projection Curves**: 7-day and 30-day daily velocity tracking, remaining unit calculation, estimated days to completion, and milestone forecast dates.
-    - **Exportable Progress Summary**: Shareable Markdown recap card with 1-tap clipboard copy.
-  - **Full Platform Accessibility**:
-    - **Stats Screen (`src/screens/StatsScreen.tsx`)**: Upgraded with a prominent top segment toggle switching between "📊 My Progress (Visual)" and "⚙️ Weekly Review & Backups".
-    - **Progression Lab (`src/components/progression/ProgressionLabView.tsx`)**: Integrated 7th first-class tab ("Analytics") rendering `<VisualAnalyticsView />`.
-    - **Today Screen (`src/components/progression/TodayProgressCard.tsx`)**: Added 1-tap "Analytics" shortcut button in header.
-  - **Add Masterclasses from Links (`src/components/video/AddMasterclassModal.tsx`, `src/screens/VideoLibraryScreen.tsx`)**:
-    - Built `AddMasterclassModal.tsx` allowing instant curation of lectures, talks, and masterclasses from web URLs.
-    - **Smart Link Detection & Auto-Parser**:
-      - Automatically detects YouTube links (`watch?v=`, `youtu.be/`, `shorts/`, `embed/`) and generates privacy-enhanced embed URLs (`youtube-nocookie.com/embed/...`).
-      - Detects Vimeo (`vimeo.com/...`), TED talks, Loom, Coursera, or direct HTML5 video links (`.mp4`, `.webm`).
-      - 1-tap "Paste Link" from system clipboard.
-    - Configurable title, speaker/instructor/channel, domain categories, duration presets (15m, 25m, 45m, 1h, custom), emoji icon picker, quick tag chips, description, and live sanctuary card preview.
-    - Awards +15 Learn XP upon curation.
-    - **Upgraded Video Library (`src/screens/VideoLibraryScreen.tsx`)**:
-      - Top action bar with "+ Add Masterclass from Link" button and count badge.
-      - Search bar (filtering by title, speaker, tag, and description) and category filter chips (All, Starred, Somatic, Communication, Focus, Philosophy, Custom).
-      - Star toggle (favorite) and delete options for custom masterclasses.
-      - **Enhanced Watch & Study Modal**:
-        - Responsive 16:9 media player supporting embedded YouTube, Vimeo, and native HTML5 video with fallback external launcher.
-        - **Live Study Timer**: Integrated stopwatch with pause/resume and reset.
-        - **Timestamped Action Anchors**: "⏱️ Insert Timestamp" button automatically formatting and appending `[MM:SS]` into user's study notes.
-        - **Complete Session Action**: Awards +20 Learn XP, +2 🪙, increments study count, updates timestamp, and logs to Unified Activity Log (`domain: 'learning'`).
-  - Verified `lint_applet` (0 errors) and `compile_applet` build pass cleanly.
+GOLDEN RULES:
+1. Work slowly, carefully, and modularly. Never delete or rewrite unrelated files.
+2. 100% Offline: No external CDNs, no external web fonts or scripts. Everything must be local.
+3. Touch targets >= 44x44px. No text clipping, no overflow-hidden truncating content.
+4. Before concluding any turn, run `tsc --noEmit` and verify `compile_applet` succeeds with 0 errors.
 
-### Upcoming Stages
-- **Stage H: Full System Integration, Adaptive Reminders & End-to-End Regression Hardening** (Next to implement upon user approval)
-  - Unified reminder system across all domains (routines, targets, cadence check-ins, reading, curfew), notification queue, cross-platform persistence validation, and comprehensive regression verification.
+Please inspect AI_HANDOFF.md and HANDOFF.md, read the "Audit of Half-Assed / Leftover Features", and continue implementing the next item ONE AT A TIME.
+```
 
+---
 
+## 2. Chunk 1: What Has Been Done & Verified (100% Production Ready)
+
+| Module / Feature | Location in Codebase | Implementation Details | Verification Status |
+| :--- | :--- | :--- | :--- |
+| **5-Tab Navigation Architecture** | `src/components/BottomNav.tsx`, `src/App.tsx` | Glassmorphic bottom navigation with >=44px touch targets, active glow states, and zero-stutter switching across Today, Growth, Reflect, Insights, plus center Speed Dial FAB (+). | **Verified** |
+| **Body Section Relocated to Growth Hub** | `src/screens/GrowthScreen.tsx` | Integrated `💪 Body & Calisthenics` directly into Growth Hub alongside `🌳 Skills Tree`, `🎯 Roadmap`, `🧪 Lab`, `🧠 Recall`, and `📚 Library`. Speed Dial & bottom nav deep-link directly into it. | **Verified** |
+| **Realistic & Lean Calisthenics Body Silhouette** | `src/components/workout/BodyMuscleHeatmap.tsx`, `/public/selfcare-hero-os.html` | High-fidelity anatomical SVGs for Anterior & Posterior profiles. Sculpted capped deltoids, clavicles, dual pectoralis plates with sternal gap, peaked biceps, forearm flexors, 6-pack rectus abdominis with tendinous intersections, external obliques with Apollo V-cut lines, serratus anterior "boxer ribs", teardrop quads (*vastus medialis*), trapezius diamond, lat wings V-taper, triceps horseshoe, and glute/hamstring definition. Dynamic 7-day strain color mapping (Fresh `#202824` ➔ Emerald ➔ Cyan ➔ Violet ➔ Gold on selection). | **Verified** |
+| **Energy-Aware Time Blocking & Hourly Stacking** | `src/components/timeblocking/TimeBlockingView.tsx`, `src/utils/timeBlockingEngine.ts` | Hourly rows (06:00 to 23:00) with customizable day timeline hours (04:00 to 02:00), 30m/60m increments, visual proportional block duration bars, live "Now" red progress tracker, dynamic duration adjusters, and 15m Auto-Buffer indicators. | **Verified** |
+| **Brain Dump Quick Capture & Task Breakdown Helper** | `src/screens/TodayScreen.tsx`, `/public/selfcare-hero-os.html` | Quick input to capture thoughts to Unscheduled Task Pool with a 1-tap `⚡ 3x 15m` breakdown helper that instantly splits complex tasks into three 15-minute micro-actions. | **Verified** |
+| **Emergency "Reset Day" Mode** | `src/screens/TodayScreen.tsx`, `/public/selfcare-hero-os.html` | 1-tap burnout shield toggle in header that simplifies schedule to 3 baseline pillars (hydration, movement, and rest). | **Verified** |
+| **Benjamin Franklin 13-Virtue Ledger** | `src/components/habits/VirtueLedgerCard.tsx`, `src/screens/ReflectScreen.tsx` | Complete 13 Franklin virtues (Temperance, Silence, Order, Resolution, Frugality, Industry, Sincerity, Justice, Moderation, Cleanliness, Tranquility, Chastity, Humility) with daily completion checks and evening self-examination prompt. | **Verified** |
+| **Active Recall Deck with Custom Tabs** | `src/components/reading/ActiveRecallDeck.tsx`, `src/screens/ReflectScreen.tsx` | Editable reflection tabs ("Why should I learn this?", "What did I master today?", "How do I apply this?", + custom prompt creation) with 3-tier mastery ratings (*Struggled*, *Solid*, *Mastered*). | **Verified** |
+| **Pillar Balance Radar Chart** | `src/components/analytics/PillarBalanceRadarChart.tsx`, `src/screens/StatsScreen.tsx` | Interactive SVG spider/radar graph calculating live energy distribution across Learn, Build, Body, and Mind from actual user logs to expose lifestyle blind spots. | **Verified** |
+| **28-Day Multi-Heatmap Contribution Matrix** | `src/components/analytics/MultiHeatMapMatrix.tsx`, `src/screens/StatsScreen.tsx` | GitHub-style 28-day matrix toggleable across Focus Hours, Calisthenics Volume, and Virtue Marks. | **Verified** |
+| **Urge Surfer 60fps Canvas Fix** | `src/screens/UrgeSurfingScreen.tsx` | Decoupled animation loop from second state using `secondsRef` to eliminate the 1-second phase reset and jitter. | **Verified** |
+| **Multi-Day Alarm Engine & Auto Backups** | `src/components/reminders/MultiDayAlarmManager.tsx`, `src/screens/StatsScreen.tsx` | Flexible multi-time, interval day gaps (every 2, 3, or N days), target future dates, and automated JSON backups with strict `CONFIRM` restore guard. | **Verified** |
+| **Standalone Single-File Production Deliverable** | `/public/selfcare-hero-os.html` | Completely self-contained, offline-first production single-file implementation matching the complete 5-tab architecture, realistic lean body model, and radar chart. | **Verified** |
+
+---
+
+## 3. Chunk 2: Honest Technical Audit — What Was Done "Half-Ass" & How to Improve It
+
+### Audit Item A: On-Device Wasm / WebGPU Local LLM & Tool Calling
+- **The Issue / What Was Half-Done**:
+  The user's prompt attachment requested a "Content-Aware On-Device AI Engine" running 4-bit quantized models (`.gguf` / `.safetensors`) via WebGPU/WASM with model downloading, IndexedDB caching, and 6 app tool-calling functions (`create_time_block`, `log_workout_set`, `add_brain_dump`, `breakdown_task`, `toggle_reset_mode`, `update_skill_level`).
+  In reality, downloading 1.5GB–3GB model weights inside an Android WebView or mobile browser on a mid-range phone (such as a Samsung Galaxy M31 with 6GB RAM shared with Android OS) causes severe browser crashes or OOM kills, and exceeds typical offline APK download limits.
+- **How to Improve / Production Implementation Plan**:
+  1. **Dual-Mode AI Engine**: Provide a clean **Local Small Model vs. Hybrid API Provider** toggle in Settings.
+  2. For on-device execution: Integrate `@mlc-ai/web-llm` or `@xenova/transformers` with an explicit **Download & Storage Manager** (Qwen 2.5 0.5B/1.5B Q4_K_M or Phi-3 Mini 4-bit) that checks `navigator.gpu` before attempting initialization. If WebGPU is not supported, gracefully fall back to WASM or the offline rule-based heuristic assistant.
+  3. Wire the 6 function tools to internal JSON dispatchers in `AppContext.tsx`:
+     ```ts
+     const executeAiTool = (name: string, args: any) => {
+       switch(name) {
+         case 'create_time_block': return addTimeBlockTask(args);
+         case 'log_workout_set': return logExerciseSet(args);
+         case 'add_brain_dump': return addBrainDumpTask(args.text);
+         case 'breakdown_task': return breakdownTask(args.taskId);
+         case 'toggle_reset_mode': return toggleResetDay(args.enabled);
+         case 'update_skill_level': return updateSkillMastery(args.skillId, args.level);
+       }
+     };
+     ```
+
+### Audit Item B: Android APK Background Alarms vs. Killed-State Execution
+- **The Issue / What Was Half-Done**:
+  The Multi-Day Alarm Engine in TypeScript relies on client-side timers (`setTimeout` / `setInterval` / browser Notification API). When the app is open or running as a PWA in foreground memory, notifications fire. However, once packaged as an Android APK via Capacitor and killed by the OS task manager, pure JavaScript timers stop running.
+- **How to Improve**:
+  1. For the Web/PWA: Keep the current Web Notification + Audio Chime fallback.
+  2. For the Android APK: Ensure `@capacitor/local-notifications` schedules OS-level alarms with `AlarmManager.setExactAndAllowWhileIdle()` in `MainActivity.java` or `ReminderScheduler.kt` so alarms wake up the device even when the APK is terminated.
+
+### Audit Item C: Audio Cues for Workout Rest Countdown Timer
+- **The Issue / What Was Half-Done**:
+  The rest countdown timer (30s, 60s, 90s, 180s) counts down visually, but needs synthesized audio cues (e.g. 3 short beeps at 3s, 2s, 1s + whistle at 0s) that work 100% offline without needing external `.mp3` audio files.
+- **How to Improve**:
+  Add procedural audio synthesis to `src/utils/soundHaptics.ts` using `AudioContext.createOscillator()`:
+  - 3s, 2s, 1s: Short 880Hz sine wave (50ms).
+  - 0s (Go): Dual harmonic whistle at 1760Hz (250ms).
+
+### Audit Item D: Habit Stacking Anchor Triggers
+- **The Issue / What Was Half-Done**:
+  The data interface `HabitStackLink` (`triggerHabitId`, `followUpHabitId`, `momentumBonusXp`) exists in `src/types/index.ts`, but needs an intuitive UI picker in the Habit / Skill Editor so users can select: *"After I finish [Pillar / Habit / Time Block], I will immediately [Follow-up Habit]"*.
+- **How to Improve**:
+  Expose the anchor trigger selector in `SkillEditorModal.tsx` and render a linked badge on the habit card. When the trigger is completed, trigger a momentum prompt toast awarding +15 bonus XP!
+
+---
+
+## 4. Chunk 3: Complete Inventory of What Is Left & How to Implement It
+
+Here is the exact, ordered technical roadmap for the next development turns:
+
+1. **Step 1: Procedural Rest Timer Beeps in `soundHaptics.ts`**:
+   - Add `playRestBeep(isFinal: boolean)` using Web Audio API oscillators (`880Hz` for countdown, `1760Hz` for completion).
+   - Hook into `WorkoutHubView.tsx` rest interval countdown at seconds `3, 2, 1, 0`.
+
+2. **Step 2: Habit Stacking Anchor Trigger UI in `SkillEditorModal.tsx`**:
+   - Add "Anchor Trigger" dropdown allowing any habit to link to another habit or time block.
+   - On completion of trigger habit, show glowing momentum card on Today screen.
+
+3. **Step 3: AI Copilot Drawer & Tool-Calling Dispatcher**:
+   - Implement the `Content-Aware AI Drawer` with model manager (local WebLLM / Transformers.js or custom endpoint).
+   - Wire the 6 tool calling functions directly into `AppContext.tsx`.
+
+4. **Step 4: Continuous Verification**:
+   - Always verify `tsc --noEmit` exits with 0 errors.
+   - Run `compile_applet` to confirm the production bundle compiles cleanly.
+
+---
+
+## 5. File Inventory & Architecture Map
+
+- `src/screens/GrowthScreen.tsx` — Unified Growth Hub containing `Skills Tree`, `Body & Calisthenics`, `Roadmap`, `Lab`, `Recall`, and `Library`.
+- `src/components/workout/BodyMuscleHeatmap.tsx` — Realistic and lean anatomical calisthenics physique model (Anterior & Posterior SVGs) with dynamic volume strain.
+- `src/components/workout/WorkoutHubView.tsx` — Calisthenics Hub with 5 sub-tabs (Muscle Heat Map, Weekly Split, Routines, Exercises, History).
+- `src/components/pillars/GlobalMindMapTree.tsx` — Interactive SVG canvas displaying all pillars simultaneously with 0–10 mastery sliders and red-line deadlines.
+- `src/components/analytics/PillarBalanceRadarChart.tsx` — Interactive SVG spider/radar chart calculating live 4-pillar energy distribution.
+- `src/screens/TodayScreen.tsx` — Today execution hub with Brain Dump Quick Capture, `⚡ 3x 15m` breakdown helper, Emergency Reset Day toggle, and Time Blocking timeline.
+- `src/screens/ReflectScreen.tsx` — Reflect hub with Benjamin Franklin 13-virtue ledger, Active Recall deck, and polished journal editor.
+- `src/screens/StatsScreen.tsx` — Insights hub with Radar Balance, 28-day matrix, deep analytics, and multi-day alarms.
+- `src/screens/UrgeSurfingScreen.tsx` — 60fps decoupled wave canvas visualizer with 30s friction pause.
+- `/public/selfcare-hero-os.html` — Standalone, dependency-free single-file production PWA deliverable.
+- `HANDOFF.md` — Complete chronological session handoff and repository guide.

@@ -45,7 +45,109 @@ Please inspect HANDOFF.md and continue building the next feature ONE AT A TIME.
 ## 2. STATUS REPORT
 
 ### A. DONE
-0. **Energy-Aware Time-Blocking & Integrated Task Engine Implementation**:
+0. **Body Section Relocation to Growth & Realistic Lean Calisthenics Physique Model**:
+   - **Body Section Relocated to Growth & Learning Hub**:
+     - `GrowthScreen.tsx` now directly houses `💪 Body & Calisthenics` alongside `🌳 Skills Tree`, `🎯 Roadmap`, `🧪 Lab`, `🧠 Recall`, and `📚 Library`.
+     - 1-tap switching and deep-linking from Speed Dial (`+`) or navigation directly into the Body & Calisthenics Hub inside Growth.
+   - **Realistic & Lean Anatomical Muscle Heat Map**:
+     - Complete overhaul of `BodyMuscleHeatmap.tsx` and standalone PWA deliverable `/public/selfcare-hero-os.html` to an aesthetic, lean calisthenics physique silhouette.
+     - **Anterior Profile**: Defined capped deltoids, clavicle contours, dual pectoralis plates with sternal furrow, peaked biceps brachii, forearm flexor ridges, lean 6-pack rectus abdominis with tendinous intersections, external obliques with Apollo V-cut lines, serratus anterior "boxer ribs", teardrop quadriceps (vastus medialis & lateralis), and gastrocnemius calves.
+     - **Posterior Profile**: Trapezius diamond kite, broad latissimus dorsi V-taper wings, triceps horseshoe, spinal furrow groove, erector spinae Christmas tree, athletic gluteus maximus, hamstrings complex, and dual gastrocnemius calf bellies.
+     - Dynamic 7-day strain color mapping (Fresh `#202824` ➔ Emerald 1–3 sets ➔ Cyan 4–7 sets ➔ Violet 8+ sets ➔ Amber Gold on tap).
+   - **Button & Feature Organization**:
+     - **Brain Dump Quick Capture & Dynamic Breakdown**: 1-tap capture with `⚡ 3x 15m` helper to instantly split complex thoughts into three 15-minute micro-actions.
+     - **Emergency "Reset Day" Mode**: 1-tap burnout shield toggle in `TodayScreen` reducing complex schedules to baseline hydration, movement, and rest.
+     - **Pillar Balance Radar Chart**: Interactive SVG spider graph (`PillarBalanceRadarChart.tsx` & `StatsScreen.tsx`) displaying live energy distribution across Learn, Build, Body, and Mind.
+     - **Polished Journaling UI**: $1.6$ line-height, soft focus rings, and zero text clipping across all cards.
+
+---
+
+## 2.1 COMPREHENSIVE CHUNK BREAKDOWN & AUDIT OF LEFTOVER FEATURES
+
+### CHUNK 1: What Has Been Done & Verified (100% Production Ready)
+1. **5-Tab Navigation Architecture** (`BottomNav.tsx`, `App.tsx`): Today, Growth, Reflect, Insights + Center Floating Speed Dial (+).
+2. **Body & Calisthenics in Growth Hub** (`GrowthScreen.tsx`): Muscle Heat Map, Weekly Routine Scheduler, Live Logger, and Exercise Library.
+3. **Realistic & Lean Calisthenics Silhouette** (`BodyMuscleHeatmap.tsx`, `/public/selfcare-hero-os.html`): High-precision anatomical SVGs with volume heat mapping.
+4. **Energy-Aware Time Blocking & Multi-Task Stacking** (`TimeBlockingView.tsx`, `timeBlockingEngine.ts`): Hourly rows (06:00 to 23:00) with customizable hours (04:00 to 02:00), visual proportional duration bars, and 2-way sync.
+5. **Brain Dump Quick Capture & Task Breakdown Helper** (`TodayScreen.tsx`): 1-tap `⚡ 3x 15m` breakdown into micro-actions.
+6. **Emergency "Reset Day" Mode** (`TodayScreen.tsx`): 1-tap burnout shield reducing schedules to hydration, movement, and rest.
+7. **Benjamin Franklin 13-Virtue Ledger** (`VirtueLedgerCard.tsx`): 13 virtues with daily checks and evening self-examination.
+8. **Active Recall Deck with Custom Question Tabs** (`ActiveRecallDeck.tsx`): Editable prompts and 3-tier mastery scoring.
+9. **Pillar Balance Radar Chart** (`PillarBalanceRadarChart.tsx`): Interactive SVG spider graph calculating real-time energy distribution across Learn, Build, Body, and Mind.
+10. **28-Day Multi-Heatmap Contribution Matrix** (`MultiHeatMapMatrix.tsx`): Tracks Focus, Calisthenics, and Virtues.
+11. **Decoupled 60fps Wave Canvas** (`UrgeSurfingScreen.tsx`): Jitter-free continuous rendering loop.
+12. **Standalone Single-File Production Deliverable** (`/public/selfcare-hero-os.html`): 100% offline-first single-file PWA.
+
+---
+
+### CHUNK 2: Honest Technical Audit — What Was Done "Half-Ass" & How to Improve It
+1. **On-Device Wasm/WebGPU Local LLM & Tool Calling**:
+   - *Current State*: AI Chat state exists, but no client-side WebLLM/Transformers.js engine is downloading 4-bit quantized weights (`.gguf`/`.safetensors`) due to mobile memory constraints and offline APK size rules.
+   - *How to Improve*: Provide a dual-mode engine in Settings (Local Small Model vs. Hybrid API Provider). For on-device, integrate `@mlc-ai/web-llm` with an explicit Download Manager for Qwen 2.5 0.5B/1.5B Q4 or Phi-3 Mini. Wire the 6 tool calling functions (`create_time_block`, `log_workout_set`, `add_brain_dump`, `breakdown_task`, `toggle_reset_mode`, `update_skill_level`).
+2. **Android APK Background Alarms vs. Killed-State Execution**:
+   - *Current State*: TypeScript timers rely on Web Notifications and JavaScript execution. When the Android APK is killed by Samsung/Xiaomi battery managers, JS timers pause.
+   - *How to Improve*: Bridge Capacitor LocalNotifications or native Android `AlarmManager.setExactAndAllowWhileIdle()` to guarantee exact wake alarms even when the app is swiped away.
+3. **Procedural Web Audio API Sound Synthesizer for Rest Timer**:
+   - *Current State*: `soundManager` has click and chime, but rest countdown timer needs synthesized Web Audio API frequency beeps (3 countdown pings at 3s, 2s, 1s + whistle at 0s) to guarantee zero external audio file dependencies.
+   - *How to Improve*: Synthesize sine-wave audio tones via `AudioContext.createOscillator()` directly in `soundHaptics.ts`.
+4. **Habit Stacking Anchor Triggers**:
+   - *Current State*: `HabitStackLink` exists in state/types, but needs an explicit UI selector in the habit editor that binds an action to a time block or preceding habit.
+   - *How to Improve*: Expose the anchor trigger selector in `SkillEditorModal.tsx` and render a linked badge on the habit card.
+
+---
+
+### CHUNK 3: Complete Inventory of What Is Left & How to Implement It
+- **Step 1**: Add procedural rest timer beeps in `soundHaptics.ts` (`880Hz` countdown and `1760Hz` whistle).
+- **Step 2**: Add Habit Stacking Anchor Trigger UI in `SkillEditorModal.tsx`.
+- **Step 3**: Implement AI Copilot Drawer & Tool-Calling Dispatcher with hardware WebGPU checks.
+- **Step 4**: Verify all builds pass cleanly with `tsc --noEmit` and `compile_applet`.
+
+---
+
+1. **5-Tab Navigation Architecture & Core Modules Overhaul**:
+   - **Unified 5-Tab Navigation & Speed Dial FAB (+)**:
+     - Fixed glassmorphic bottom navigation with >=44x44px touch targets, active glow states, and zero-stutter switching across:
+       - **Tab 1: Today (Execution Hub)**: Daily Hero Task, Quick Focus Meter, Energy-Aware Time Blocking Timeline (6:00 AM – 11:00 PM), Unscheduled Task Pool drawer, quick checkboxes, post-completion duration slider, 15m Auto-Buffer indicator.
+       - **Tab 2: Body (Calisthenics Hub)**: Interactive SVG Full-Body Muscle Heat Map (Anterior & Posterior silhouettes, Fresh -> Emerald -> Cyan -> Violet volume strain), Weekly Routine Scheduler (Push, Pull, Legs, Core, Rest), Live Workout Mode, and workout auto-sync to timeline.
+       - **Tab 3: Growth (Mind Map Tree)**: Global SVG Canvas Node Tree displaying all root pillars simultaneously with curved Bézier links, interactive 0–10 level sliders, red-line target deadline indicators, and motivation drawers.
+       - **Tab 4: Reflect (Active Recall, Journal & Virtues)**: Reworked Active Recall Deck with custom question tabs, Benjamin Franklin 13-virtue ledger with evening self-examination prompt, and polished Journal editor (line-height 1.6, soft focus rings).
+       - **Tab 5: Insights & Settings**: Multi-Heat Map Matrix (28-day GitHub-style grid for focus hours, workout volume, habit consistency, virtue marks), Multi-Day Alarm & Reminders Manager, and Data Safeguard Engine (JSON export/import).
+     - **Center Floating Speed Dial (+)**: Opens 5-action quick menu: Log Workout, Add Time Block, Quick Journal Entry, Friction Gate (30s intentional pause with dopamine craving decay guide), and Set Multi-Day Alarm.
+     - **Standalone Single-File Production Deliverable**: High-performance production PWA file in `/public/selfcare-hero-os.html`.
+1. **Full Google Calendar-Style Time-Blocking View & Button Placement Polish**:
+   - **Google Calendar Multi-View Suite**: Added full-fidelity calendar view modes:
+     - **Day View**: Vertical continuous hour grid (06:00 to 23:00) with interactive click-to-create time slot.
+     - **3-Day View**: 3 side-by-side day columns sharing vertical time axis for multi-day planning.
+     - **Week View**: 7-day multi-column grid (Mon through Sun) with date header badges and stacked event cards.
+     - **Month View**: Full 7x5 month grid (35 cells) with event count pills, category color badges, and 1-tap jump to day.
+     - **Schedule / Agenda View**: Chronological grouped agenda cards with dates, times, and 1-tap completion.
+   - **Google Calendar Navigation & Controls**:
+     - `Today` jump button, `<` / `>` date stepper, and dynamic range title ("Nov 1 – 7, 2026").
+     - **Mini Month Popover (📅)**: Google Calendar-style mini month picker with dot indicators on days with scheduled tasks.
+     - **Real-Time "Now Indicator" Line**: Red horizontal indicator line with dot on the time axis at the exact current minute across the today column.
+   - **Button Placement & UI Polish**:
+     - Removed the "Direct Instant ZIP Download Banner" from `TodayScreen.tsx` and all APK download links/options across `HeaderBar.tsx`, `ActionSheet.tsx`, and `App.tsx`.
+     - Standardized touch target dimensions (40x40 / 44x44px minimum) across HeaderBar and ActionSheet to eliminate mobile overflow and wrapping.
+     - Added direct Time-Blocking launcher to ActionSheet (`+` floating menu).
+0.1. **Customizable Hourly Time-Blocking & Proportional Visual Block Engine**:
+   - **Hourly Row Layout Preserved**: Restored the hourly container row format (06:00 to 23:00) as the default and primary view tab (`📋 Hourly Blocks`).
+   - **Customizable Day Timeline Hours**: Expandable "Customize Hours" settings bar allows users to adjust:
+     - Timeline Day Start hour (from 04:00 to 10:00).
+     - Timeline Day End hour (from 18:00 to 02:00).
+     - Slot interval (30-minute high-granularity vs 60-minute standard blocks).
+     - Settings persist in offline `localStorage` (`sch_timeblocking_v1`).
+   - **Actual Proportional Visual Block Bars**:
+     - Every task card displays an actual horizontal visual timeline bar showing start time -> end time and proportional visual fill relative to the hour.
+     - 15m, 30m, and 45m vertical tick marks provide clear time orientation.
+     - Dynamic progress bar fills with the category's theme color (e.g., 50% for 30m, 75% for 45m, 100% for 60m+).
+     - Displays formatted start timestamp (`09:00` or custom `09:15`) and end timestamp (`10:00`).
+   - **Live "Now" Progress Tracker**:
+     - During the active current hour, a glowing animated red indicator dot tracks exact current elapsed minutes along the visual timeline bar.
+   - **1-Tap Quick Duration Stretch Presets**:
+     - Quick chips (`15m`, `30m`, `45m`, `60m`, `90m`) and `-15m` / `+15m` buttons for instantaneous task duration adjustments.
+   - **Custom Time Editor Modal (`Custom Time ✎`)**:
+     - Allows users to specify exact custom start times (e.g. `14:20`), custom duration in minutes, task title, and category with live preview of visual span.
+0.2. **Energy-Aware Time-Blocking & Integrated Task Engine Implementation**:
    - Built dual-view responsive layout with **Hourly Timeline Grid** (6:00 AM to 11:00 PM in 1-hour/30-minute rows) and unscheduled **Task Pool / Brain Dump** drawer.
    - **Unified Task Engine & Two-Way Sync**: Tasks created in To-Do sync automatically with Task Pool and vice versa. Completing any unscheduled task auto-registers it into the active timeline slot (`currentHour`).
    - **Dynamic Time & Duration Adjustments**: Real-time `-15m` / `+15m` duration buttons, dynamic end timestamp calculation, and total daily active hours recalculation.

@@ -20,6 +20,24 @@ export const TIMELINE_HOURLY_SLOTS = [
   '18:00', '19:00', '20:00', '21:00', '22:00', '23:00'
 ];
 
+export function generateCustomSlots(
+  startHour: number = 6,
+  endHour: number = 23,
+  stepMinutes: 30 | 60 = 60
+): string[] {
+  const slots: string[] = [];
+  const sH = Math.max(0, Math.min(23, Math.floor(startHour)));
+  const eH = Math.max(sH, Math.min(23, Math.floor(endHour)));
+
+  for (let h = sH; h <= eH; h++) {
+    slots.push(`${String(h).padStart(2, '0')}:00`);
+    if (stepMinutes === 30 && h <= eH) {
+      slots.push(`${String(h).padStart(2, '0')}:30`);
+    }
+  }
+  return slots;
+}
+
 export function getTodayStr(): string {
   const d = new Date();
   const year = d.getFullYear();
@@ -164,7 +182,12 @@ export function createInitialSeedState(): TimeBlockingState {
         inTimeline: false
       }
     ],
-    shutdownReports: []
+    shutdownReports: [],
+    settings: {
+      startHour: 6,
+      endHour: 23,
+      slotInterval: 60
+    }
   };
 }
 
@@ -179,7 +202,12 @@ export function loadTimeBlockingState(): TimeBlockingState {
           categories: parsed.categories.length > 0 ? parsed.categories : DEFAULT_CATEGORY_REGISTRY,
           shutdownReports: Array.isArray(parsed.shutdownReports) ? parsed.shutdownReports : [],
           autoBufferEnabled: parsed.autoBufferEnabled ?? true,
-          checkpointAlertsEnabled: parsed.checkpointAlertsEnabled ?? true
+          checkpointAlertsEnabled: parsed.checkpointAlertsEnabled ?? true,
+          settings: parsed.settings || {
+            startHour: 6,
+            endHour: 23,
+            slotInterval: 60
+          }
         };
       }
     }
@@ -301,3 +329,122 @@ export async function sendCheckpointNotification(title: string, body: string, ic
 
   return false;
 }
+
+// === GOOGLE CALENDAR MULTI-VIEW UTILITIES ===
+
+export function formatDateISO(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function parseDateISO(dStr: string): Date {
+  const [y, m, d] = dStr.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
+
+export function getWeekDays(baseDate: Date): Date[] {
+  const current = new Date(baseDate);
+  const dayOfWeek = current.getDay(); // 0 is Sunday, 1 is Monday...
+  // Normalize Monday as first day: Monday is 0, Sunday is 6
+  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const monday = new Date(current);
+  monday.setDate(current.getDate() + diffToMonday);
+
+  const days: Date[] = [];
+  for (let i = 0; i < 7; i++) {
+    const nextDay = new Date(monday);
+    nextDay.setDate(monday.getDate() + i);
+    days.push(nextDay);
+  }
+  return days;
+}
+
+export function getThreeDays(baseDate: Date): Date[] {
+  const days: Date[] = [];
+  for (let i = 0; i < 3; i++) {
+    const next = new Date(baseDate);
+    next.setDate(baseDate.getDate() + i);
+    days.push(next);
+  }
+  return days;
+}
+
+export function getMonthGridDays(year: number, month: number): Date[] {
+  const firstDayOfMonth = new Date(year, month, 1);
+  const dayOfWeek = firstDayOfMonth.getDay(); // 0 Sunday, 1 Monday...
+  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const startGrid = new Date(firstDayOfMonth);
+  startGrid.setDate(firstDayOfMonth.getDate() + diffToMonday);
+
+  const days: Date[] = [];
+  for (let i = 0; i < 35; i++) {
+    // 5 weeks grid
+    const next = new Date(startGrid);
+    next.setDate(startGrid.getDate() + i);
+    days.push(next);
+  }
+  return days;
+}
+
+export function formatMonthTitle(d: Date): string {
+  return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+}
+
+export function formatDayHeader(d: Date): { dayName: string; dayNum: number; isToday: boolean } {
+  const dayName = d.toLocaleDateString('en-US', { weekday: 'short' });
+  const dayNum = d.getDate();
+  const today = new Date();
+  const isToday =
+    d.getDate() === today.getDate() &&
+    d.getMonth() === today.getMonth() &&
+    d.getFullYear() === today.getFullYear();
+
+  return { dayName, dayNum, isToday };
+}
+
+export function parseTimeMinutes(timeStr: string): number {
+  if (!timeStr) return 9 * 60; // default 09:00
+  const [hStr, mStr] = timeStr.split(':');
+  return (parseInt(hStr, 10) || 0) * 60 + (parseInt(mStr, 10) || 0);
+}
+
+export function formatMinutesToTime(totalMins: number): string {
+  const h = Math.floor(totalMins / 60) % 24;
+  const m = totalMins % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+export function syncWorkoutToTimeline(session: {
+  routineName: string;
+  durationMinutes: number;
+  date?: string;
+  notes?: string;
+}): void {
+  try {
+    const currentState = loadTimeBlockingState();
+    const dateStr = session.date || getTodayStr();
+    const currentSlot = getCurrentTimeSlot();
+    const taskId = 'tb_workout_' + Date.now();
+    const workoutDuration = Math.max(15, session.durationMinutes || 45);
+    const workoutTask: TimeBlockTask = {
+      id: taskId,
+      title: session.routineName || 'Calisthenics & Physical Training',
+      category: 'fitness',
+      estimatedDurationMinutes: workoutDuration,
+      actualDurationMinutes: workoutDuration,
+      scheduledTime: currentSlot,
+      date: dateStr,
+      completed: true,
+      completedAt: new Date().toISOString(),
+      inTimeline: true,
+      notes: session.notes || 'Workout auto-synced to timeline'
+    };
+    currentState.tasks.push(workoutTask);
+    saveTimeBlockingState(currentState);
+  } catch (err) {
+    console.warn('[TimeBlockingEngine] Failed to auto-sync workout to timeline', err);
+  }
+}
+

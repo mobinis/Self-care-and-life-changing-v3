@@ -27,12 +27,69 @@ import {
 import { WorkoutPlayerModal } from './WorkoutPlayerModal';
 import { WorkoutTemplateModal } from './WorkoutTemplateModal';
 import { CustomExerciseModal } from './CustomExerciseModal';
+import { BodyMuscleHeatmap } from './BodyMuscleHeatmap';
 import { soundManager } from '../../utils/soundHaptics';
+
+export interface DayScheduleItem {
+  day: string;
+  short: string;
+  pattern: ExerciseMovementPattern | 'rest';
+  label: string;
+}
+
+const DEFAULT_WEEKLY_SPLIT: DayScheduleItem[] = [
+  { day: 'Monday', short: 'Mon', pattern: 'push', label: 'Push (Chest & Shoulders)' },
+  { day: 'Tuesday', short: 'Tue', pattern: 'pull', label: 'Pull (Lats & Biceps)' },
+  { day: 'Wednesday', short: 'Wed', pattern: 'core', label: 'Core & Mobility' },
+  { day: 'Thursday', short: 'Thu', pattern: 'push', label: 'Push Hypertrophy' },
+  { day: 'Friday', short: 'Fri', pattern: 'pull', label: 'Pull Strength' },
+  { day: 'Saturday', short: 'Sat', pattern: 'legs', label: 'Legs & Posterior' },
+  { day: 'Sunday', short: 'Sun', pattern: 'rest', label: 'Active Rest & Recovery' }
+];
 
 export const WorkoutHubView: React.FC = () => {
   const { state, deleteWorkoutSession, deleteWorkoutTemplate, showToast } = useApp();
 
-  const [workoutTab, setWorkoutTab] = useState<'routines' | 'exercises' | 'history'>('routines');
+  const [workoutTab, setWorkoutTab] = useState<'heatmap' | 'scheduler' | 'routines' | 'exercises' | 'history'>('heatmap');
+
+  // Weekly Split Schedule with local persistence
+  const [weeklySplit, setWeeklySplit] = useState<DayScheduleItem[]>(() => {
+    try {
+      const saved = localStorage.getItem('sch_weekly_split_v1');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      // fallback
+    }
+    return DEFAULT_WEEKLY_SPLIT;
+  });
+
+  const handleUpdateDayPattern = (dayIdx: number, newPattern: ExerciseMovementPattern | 'rest') => {
+    const updated = [...weeklySplit];
+    const patternLabels: Record<string, string> = {
+      push: 'Push (Chest/Triceps)',
+      pull: 'Pull (Lats/Biceps)',
+      legs: 'Legs & Glutes',
+      core: 'Core & Midline',
+      cardio: 'High Energy Cardio',
+      mobility: 'Joint Mobility',
+      rest: 'Active Recovery'
+    };
+    updated[dayIdx] = {
+      ...updated[dayIdx],
+      pattern: newPattern,
+      label: patternLabels[newPattern] || newPattern
+    };
+    setWeeklySplit(updated);
+    try {
+      localStorage.setItem('sch_weekly_split_v1', JSON.stringify(updated));
+    } catch (e) {}
+    soundManager.playChime('click');
+    showToast(`Updated ${updated[dayIdx].day} to ${updated[dayIdx].label}`);
+  };
+
+  // Today's day of week
+  const todayDayIdx = (new Date().getDay() + 6) % 7; // 0 = Mon, 6 = Sun
+  const todayScheduled = weeklySplit[todayDayIdx] || weeklySplit[0];
 
   // Modals
   const [selectedTemplateForRun, setSelectedTemplateForRun] = useState<WorkoutRoutineTemplate | null>(null);
@@ -190,14 +247,43 @@ export const WorkoutHubView: React.FC = () => {
         </div>
       </div>
 
-      {/* 3. Section Navigation (Routines vs Exercise Library vs History) */}
-      <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[#1B211E] border border-[#384A41] light:bg-white light:border-[#E5E3DA]">
+      {/* 3. Section Navigation (Heatmap vs Split vs Routines vs Exercise Library vs History) */}
+      <div className="flex items-center gap-1 p-1 rounded-2xl bg-[#1B211E] border border-[#384A41] overflow-x-auto light:bg-white light:border-[#E5E3DA] scrollbar-none">
+        <button
+          onClick={() => {
+            soundManager.playChime('click');
+            setWorkoutTab('heatmap');
+          }}
+          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
+            workoutTab === 'heatmap'
+              ? 'bg-[#3D7D62] text-white shadow-xs'
+              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+          }`}
+        >
+          <span>🧬 Muscle Heat Map</span>
+        </button>
+
+        <button
+          onClick={() => {
+            soundManager.playChime('click');
+            setWorkoutTab('scheduler');
+          }}
+          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
+            workoutTab === 'scheduler'
+              ? 'bg-[#3D7D62] text-white shadow-xs'
+              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+          }`}
+        >
+          <Calendar className="w-3.5 h-3.5" />
+          <span>Weekly Split</span>
+        </button>
+
         <button
           onClick={() => {
             soundManager.playChime('click');
             setWorkoutTab('routines');
           }}
-          className={`py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
             workoutTab === 'routines'
               ? 'bg-[#3D7D62] text-white shadow-xs'
               : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
@@ -212,14 +298,14 @@ export const WorkoutHubView: React.FC = () => {
             soundManager.playChime('click');
             setWorkoutTab('exercises');
           }}
-          className={`py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
             workoutTab === 'exercises'
               ? 'bg-[#3D7D62] text-white shadow-xs'
               : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
           }`}
         >
           <Award className="w-3.5 h-3.5" />
-          <span>Exercise Library ({state.exerciseLibrary.length})</span>
+          <span>Exercises ({state.exerciseLibrary.length})</span>
         </button>
 
         <button
@@ -227,7 +313,7 @@ export const WorkoutHubView: React.FC = () => {
             soundManager.playChime('click');
             setWorkoutTab('history');
           }}
-          className={`py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
             workoutTab === 'history'
               ? 'bg-[#3D7D62] text-white shadow-xs'
               : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
@@ -237,6 +323,112 @@ export const WorkoutHubView: React.FC = () => {
           <span>History ({state.workoutSessions.length})</span>
         </button>
       </div>
+
+      {/* 4. TAB CONTENT */}
+
+      {/* TAB: MUSCLE HEATMAP */}
+      {workoutTab === 'heatmap' && (
+        <BodyMuscleHeatmap
+          onSelectRoutinePattern={(pattern) => {
+            setSelectedPattern(pattern);
+            setWorkoutTab('exercises');
+          }}
+        />
+      )}
+
+      {/* TAB: WEEKLY SPLIT SCHEDULER */}
+      {workoutTab === 'scheduler' && (
+        <div className="flex flex-col gap-3 p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-xs light:bg-white light:border-[#E5E3DA]">
+          <div className="flex items-center justify-between pb-2 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
+            <div className="flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-[#3D7D62]" />
+              <h4 className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E] uppercase tracking-wider">
+                Weekly Calisthenics Routine Scheduler
+              </h4>
+            </div>
+            <span className="text-[10px] text-[#859A90]">Tap day to reassign focus</span>
+          </div>
+
+          {/* Today's Target Highlight */}
+          <div className="p-3 rounded-2xl bg-[#242D29] border border-[#3D7D62]/40 flex items-center justify-between light:bg-[#F7F6F2]">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-[#3D7D62]/20 text-[#3D7D62] flex items-center justify-center font-bold text-sm">
+                🎯
+              </div>
+              <div>
+                <div className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider">Today ({todayScheduled.day})</div>
+                <div className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">{todayScheduled.label}</div>
+              </div>
+            </div>
+            {todayScheduled.pattern !== 'rest' && (
+              <button
+                onClick={() => {
+                  const matchingTpl = state.workoutTemplates.find(t => t.movementPatterns.includes(todayScheduled.pattern as ExerciseMovementPattern));
+                  handleStartWorkout(matchingTpl);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-[#3D7D62] text-white text-xs font-bold shadow-xs hover:bg-[#326750] flex items-center gap-1.5 transition-all"
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span>Start Routine</span>
+              </button>
+            )}
+          </div>
+
+          {/* 7-Day Matrix */}
+          <div className="grid grid-cols-1 sm:grid-cols-7 gap-2">
+            {weeklySplit.map((dayItem, idx) => {
+              const isToday = idx === todayDayIdx;
+              const patternColors: Record<string, string> = {
+                push: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
+                pull: 'text-blue-400 bg-blue-500/10 border-blue-500/20',
+                legs: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
+                core: 'text-purple-400 bg-purple-500/10 border-purple-500/20',
+                rest: 'text-slate-400 bg-slate-500/10 border-slate-500/20'
+              };
+              return (
+                <div
+                  key={dayItem.day}
+                  className={`p-2.5 rounded-2xl border flex flex-col justify-between transition-all ${
+                    isToday
+                      ? 'bg-[#242D29] border-[#3D7D62] ring-1 ring-[#3D7D62]/50 shadow-md light:bg-[#F7F6F2]'
+                      : 'bg-[#181E1B] border-[#2D3833] light:bg-[#FAFAF8] light:border-[#E5E3DA]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className={`text-[11px] font-black uppercase tracking-wider ${isToday ? 'text-[#3D7D62]' : 'text-[#859A90]'}`}>
+                      {dayItem.short}
+                    </span>
+                    {isToday && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#3D7D62] animate-ping" />
+                    )}
+                  </div>
+
+                  <div className="my-2">
+                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border inline-block ${patternColors[dayItem.pattern] || 'text-slate-300'}`}>
+                      {dayItem.pattern.toUpperCase()}
+                    </span>
+                    <div className="text-[10px] text-[#F4F7F4] light:text-[#1C221E] font-medium mt-1 truncate">
+                      {dayItem.label}
+                    </div>
+                  </div>
+
+                  <select
+                    value={dayItem.pattern}
+                    onChange={(e) => handleUpdateDayPattern(idx, e.target.value as any)}
+                    className="w-full text-[10px] py-1 px-1.5 rounded-lg bg-[#242D29] border border-[#384A41] text-[#859A90] outline-hidden light:bg-white light:border-[#E5E3DA]"
+                  >
+                    <option value="push">💪 Push</option>
+                    <option value="pull">🧗 Pull</option>
+                    <option value="legs">🦵 Legs</option>
+                    <option value="core">🛡️ Core</option>
+                    <option value="rest">🧘 Rest</option>
+                  </select>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* 4. TAB CONTENT */}
 

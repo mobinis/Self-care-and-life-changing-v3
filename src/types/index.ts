@@ -31,6 +31,11 @@ export interface NodeItem {
   isArchived?: boolean;
   order?: number;
   priority?: 'low' | 'medium' | 'high' | 'critical';
+  masteryLevel?: number; // 0 to 10 interactive level slider
+  targetDeadline?: string; // YYYY-MM-DD for red-line deadline tracking
+  whyLearn?: string; // "Why I Want to Learn This"
+  lifeBenefits?: string; // "Key Life Benefits & Core Value"
+  linkedTimeBlockId?: string; // Habit Stacking Anchor to time block
 }
 
 export interface EventRecord {
@@ -510,6 +515,46 @@ export interface AppState {
   impactDeeds: ImpactDeedRecord[];
   relationshipContacts: RelationshipContact[];
   adaptiveReminderSettings?: AdaptiveReminderSettings;
+  virtueRecords?: VirtueRecord[];
+  multiDayAlarms?: MultiDayAlarm[];
+  activeRecallPrompts?: ActiveRecallPrompt[];
+  autoBackupLogs?: AutoBackupLogEntry[];
+}
+
+export interface VirtueRecord {
+  date: string; // YYYY-MM-DD
+  virtues: Record<string, boolean>; // virtueKey -> true
+  eveningReflection?: string;
+  timestamp: number;
+}
+
+export interface MultiDayAlarm {
+  id: string;
+  label: string;
+  times: string[]; // e.g. ["07:30", "14:00", "20:00"]
+  intervalDays: number; // 1 = daily, 2 = every 2 days, 3 = every 3 days, etc.
+  startDate: string; // YYYY-MM-DD
+  targetDate?: string; // targeted future date
+  enabled: boolean;
+  soundChime?: boolean;
+  vibrate?: boolean;
+  customMessage?: string;
+  category?: 'health' | 'focus' | 'virtue' | 'fitness' | 'general';
+}
+
+export interface ActiveRecallPrompt {
+  id: string;
+  question: string;
+  category?: string;
+  isPreset?: boolean;
+}
+
+export interface AutoBackupLogEntry {
+  id: string;
+  date: string;
+  timestamp: number;
+  sizeBytes: number;
+  status: 'success' | 'failed';
 }
 
 // === DAILY IMPACT & MEANINGFUL ACTIONS TYPES ===
@@ -590,12 +635,19 @@ export interface DayShutdownReport {
   completedAt: string;
 }
 
+export interface TimeBlockingSettings {
+  startHour: number; // e.g. 6 (6 AM)
+  endHour: number;   // e.g. 23 (11 PM)
+  slotInterval: 30 | 60; // 30 or 60 minute increments
+}
+
 export interface TimeBlockingState {
   tasks: TimeBlockTask[];
   categories: CategoryTag[];
   shutdownReports: DayShutdownReport[];
   autoBufferEnabled: boolean;
   checkpointAlertsEnabled: boolean;
+  settings?: TimeBlockingSettings;
 }
 // === DIGITAL WELLBEING & SCREEN-TIME TYPES ===
 export type ScreenTimeCategory = 'social_media' | 'short_video' | 'gaming' | 'news' | 'entertainment' | 'productive';

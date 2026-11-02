@@ -180,6 +180,28 @@ class SoundHapticsManager {
     }
   }
 
+  // Procedural workout countdown rest beep (3, 2, 1 -> 880Hz short ping, 0 -> 1760Hz whistle)
+  playRestBeep(isFinal: boolean = false) {
+    try {
+      this.initCtx();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = isFinal ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(isFinal ? 1760 : 880, now);
+      gain.gain.setValueAtTime(isFinal ? 0.3 : 0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + (isFinal ? 0.45 : 0.09));
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + (isFinal ? 0.5 : 0.1));
+      this.vibrate(isFinal ? [60, 40, 80] : 35);
+    } catch {
+      // Audio policy safe
+    }
+  }
+
   // Ambient sound generator (Brown Noise / Gentle Waves for deep focus or urge surfing)
   toggleAmbient(enable: boolean) {
     try {

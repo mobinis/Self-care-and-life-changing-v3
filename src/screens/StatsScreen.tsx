@@ -5,6 +5,9 @@ import { hashPin } from '../utils/pinSecurity';
 import { HabitMoodCorrelation } from '../types';
 import { BarChart3, Shield, Download, Upload, Lock, RefreshCw, CheckCircle, Database, Sparkles, Activity } from 'lucide-react';
 import { VisualAnalyticsView } from '../components/analytics/VisualAnalyticsView';
+import { MultiHeatMapMatrix } from '../components/analytics/MultiHeatMapMatrix';
+import { PillarBalanceRadarChart } from '../components/analytics/PillarBalanceRadarChart';
+import { MultiDayAlarmManager } from '../components/reminders/MultiDayAlarmManager';
 import { soundManager } from '../utils/soundHaptics';
 
 export const StatsScreen: React.FC = () => {
@@ -18,7 +21,7 @@ export const StatsScreen: React.FC = () => {
     showToast
   } = useApp();
 
-  const [statsSubTab, setStatsSubTab] = useState<'analytics' | 'insights_backups'>('analytics');
+  const [statsSubTab, setStatsSubTab] = useState<'radar' | 'matrix' | 'analytics' | 'alarms' | 'backups'>('radar');
 
   const analytics = computeAnalytics(state);
   const insights = computeWeeklyInsights(state);
@@ -94,43 +97,94 @@ export const StatsScreen: React.FC = () => {
   return (
     <div className="flex flex-col gap-4">
       {/* Sub-Tab Navigation Bar */}
-      <div className="grid grid-cols-2 p-1.5 rounded-2xl bg-[#1B211E] border border-[#384A41] shadow-xs light:bg-white light:border-[#E5E3DA]">
+      <div className="flex items-center gap-1 p-1 rounded-2xl bg-[#1B211E] border border-[#384A41] overflow-x-auto shadow-xs light:bg-white light:border-[#E5E3DA] scrollbar-none">
+        <button
+          onClick={() => {
+            soundManager.playChime('click');
+            setStatsSubTab('radar');
+          }}
+          className={`py-2 px-3 rounded-xl text-xs font-black shrink-0 transition-all flex items-center justify-center gap-1.5 ${
+            statsSubTab === 'radar'
+              ? 'bg-[#3D7D62] text-white shadow-sm'
+              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+          }`}
+        >
+          <span>🕸️ Radar Balance</span>
+        </button>
+
+        <button
+          onClick={() => {
+            soundManager.playChime('click');
+            setStatsSubTab('matrix');
+          }}
+          className={`py-2 px-3 rounded-xl text-xs font-black shrink-0 transition-all flex items-center justify-center gap-1.5 ${
+            statsSubTab === 'matrix'
+              ? 'bg-[#3D7D62] text-white shadow-sm'
+              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+          }`}
+        >
+          <span>📊 28-Day Matrix</span>
+        </button>
+
         <button
           onClick={() => {
             soundManager.playChime('click');
             setStatsSubTab('analytics');
           }}
-          className={`py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
+          className={`py-2 px-3 rounded-xl text-xs font-black shrink-0 transition-all flex items-center justify-center gap-1.5 ${
             statsSubTab === 'analytics'
               ? 'bg-[#3D7D62] text-white shadow-sm'
               : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
           }`}
         >
           <BarChart3 className="w-3.5 h-3.5" />
-          <span>My Progress (Visual)</span>
+          <span>Deep Analytics</span>
         </button>
 
         <button
           onClick={() => {
             soundManager.playChime('click');
-            setStatsSubTab('insights_backups');
+            setStatsSubTab('alarms');
           }}
-          className={`py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
-            statsSubTab === 'insights_backups'
+          className={`py-2 px-3 rounded-xl text-xs font-black shrink-0 transition-all flex items-center justify-center gap-1.5 ${
+            statsSubTab === 'alarms'
+              ? 'bg-[#3D7D62] text-white shadow-sm'
+              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+          }`}
+        >
+          <span>⏰ Multi-Day Alarms</span>
+        </button>
+
+        <button
+          onClick={() => {
+            soundManager.playChime('click');
+            setStatsSubTab('backups');
+          }}
+          className={`py-2 px-3 rounded-xl text-xs font-black shrink-0 transition-all flex items-center justify-center gap-1.5 ${
+            statsSubTab === 'backups'
               ? 'bg-[#3D7D62] text-white shadow-sm'
               : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
           }`}
         >
           <Database className="w-3.5 h-3.5" />
-          <span>Weekly Review & Backups</span>
+          <span>Safeguards & Backups</span>
         </button>
       </div>
 
-      {/* Visual Analytics View */}
+      {/* 0. Pillar Balance Radar Chart View */}
+      {statsSubTab === 'radar' && <PillarBalanceRadarChart />}
+
+      {/* 1. Multi-Heatmap Matrix View */}
+      {statsSubTab === 'matrix' && <MultiHeatMapMatrix />}
+
+      {/* 2. Visual Analytics View */}
       {statsSubTab === 'analytics' && <VisualAnalyticsView />}
 
-      {/* Weekly Review, Correlations & Backups View */}
-      {statsSubTab === 'insights_backups' && (
+      {/* 3. Multi-Day Alarms View */}
+      {statsSubTab === 'alarms' && <MultiDayAlarmManager />}
+
+      {/* 4. Weekly Review, Safeguards & Backups View */}
+      {statsSubTab === 'backups' && (
         <div className="flex flex-col gap-4">
           {/* Weekly Insights Summary Card */}
           <div className="rounded-2xl bg-[#1B211E] border border-[#384A41] p-4 flex flex-col gap-4 shadow-md light:bg-white light:border-[#E5E3DA]">

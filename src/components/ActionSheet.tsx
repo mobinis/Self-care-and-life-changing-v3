@@ -1,15 +1,14 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { CheckCircle2, Heart, Waves, Wind, Timer, X, Download } from 'lucide-react';
+import { CheckCircle2, Heart, Waves, Wind, Timer, X } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
 
 interface ActionSheetProps {
   onOpenBreathPacer: () => void;
   onOpenFocusTimer: () => void;
-  onOpenApkExport?: () => void;
 }
 
-export const ActionSheet: React.FC<ActionSheetProps> = ({ onOpenBreathPacer, onOpenFocusTimer, onOpenApkExport }) => {
+export const ActionSheet: React.FC<ActionSheetProps> = ({ onOpenBreathPacer, onOpenFocusTimer }) => {
   const { isActionSheetOpen, setIsActionSheetOpen, setActiveTab } = useApp();
 
   if (!isActionSheetOpen) return null;
@@ -43,52 +42,80 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({ onOpenBreathPacer, onO
         </div>
 
         <div className="grid grid-cols-1 gap-2.5 mt-4">
-          {/* Action 1: Quick Habit Check-in */}
+          {/* Action 1: Log Workout */}
+          <button
+            onClick={() => handleAction(() => setActiveTab('body'))}
+            className="flex items-center gap-3.5 p-3 rounded-2xl bg-[#242D29] border border-[#384A41] hover:border-[#38BDF8] text-left transition-all active:scale-98 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+          >
+            <div className="w-10 h-10 rounded-xl bg-sky-500/20 text-[#38BDF8] flex items-center justify-center shrink-0">
+              <span className="text-xl">🏋️</span>
+            </div>
+            <div>
+              <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">Log Calisthenics Workout</div>
+              <div className="text-[11px] text-[#859A90] light:text-[#5C655E]">Rep/set logger, muscle heatmap & rest timers</div>
+            </div>
+          </button>
+
+          {/* Action 2: Add Time Block */}
           <button
             onClick={() => handleAction(() => setActiveTab('today'))}
             className="flex items-center gap-3.5 p-3 rounded-2xl bg-[#242D29] border border-[#384A41] hover:border-[#3D7D62] text-left transition-all active:scale-98 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
           >
             <div className="w-10 h-10 rounded-xl bg-[#2D6A4F]/20 text-[#3D7D62] flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-5 h-5" />
+              <span className="text-xl">⏱️</span>
             </div>
             <div>
-              <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">Check In Today's Habits</div>
-              <div className="text-[11px] text-[#859A90] light:text-[#5C655E]">Review and check off daily anchors</div>
+              <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">Add Energy Time Block</div>
+              <div className="text-[11px] text-[#859A90] light:text-[#5C655E]">Hourly blocks, proportional timeline & task engine</div>
             </div>
           </button>
 
-          {/* Action 2: Log Mood & Reflection */}
+          {/* Action 3: Quick Journal Entry */}
           <button
             onClick={() => handleAction(() => setActiveTab('reflect'))}
-            className="flex items-center gap-3.5 p-3 rounded-2xl bg-[#242D29] border border-[#384A41] hover:border-[#3D7D62] text-left transition-all active:scale-98 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+            className="flex items-center gap-3.5 p-3 rounded-2xl bg-[#242D29] border border-[#384A41] hover:border-[#E5A93C] text-left transition-all active:scale-98 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
           >
             <div className="w-10 h-10 rounded-xl bg-[#E5A93C]/20 text-[#E5A93C] flex items-center justify-center shrink-0">
-              <Heart className="w-5 h-5" />
+              <span className="text-xl">✍️</span>
             </div>
             <div>
-              <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">Log Mood & Reflection</div>
-              <div className="text-[11px] text-[#859A90] light:text-[#5C655E]">1-tap mood check-in & journal (+15 XP)</div>
+              <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">Quick Journal & Reflection</div>
+              <div className="text-[11px] text-[#859A90] light:text-[#5C655E]">Daily mood check-in & line-height 1.6 journal</div>
             </div>
           </button>
 
-          {/* Action 3: Urge Surfing Wave */}
+          {/* Action 4: Log Distraction / Friction Gate */}
           <button
             onClick={() => handleAction(() => setActiveTab('urge'))}
-            className="flex items-center gap-3.5 p-3 rounded-2xl bg-[#242D29] border border-[#384A41] hover:border-[#3D7D62] text-left transition-all active:scale-98 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+            className="flex items-center gap-3.5 p-3 rounded-2xl bg-[#242D29] border border-[#384A41] hover:border-rose-400 text-left transition-all active:scale-98 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
           >
-            <div className="w-10 h-10 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0">
-              <Waves className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0">
+              <span className="text-xl">🛑</span>
             </div>
             <div>
-              <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">10m Urge Surfing Wave</div>
-              <div className="text-[11px] text-[#859A90] light:text-[#5C655E]">Neurochemical urge decay timer & somatic reset</div>
+              <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">Log Distraction / Friction Gate</div>
+              <div className="text-[11px] text-[#859A90] light:text-[#5C655E]">30-second pause gate & steady urge surfer wave</div>
             </div>
           </button>
 
-          {/* Action 4: Somatic Box Breathing */}
+          {/* Action 5: Set Multi-Day Alarm */}
+          <button
+            onClick={() => handleAction(() => setActiveTab('insights'))}
+            className="flex items-center gap-3.5 p-3 rounded-2xl bg-[#242D29] border border-[#384A41] hover:border-purple-400 text-left transition-all active:scale-98 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+          >
+            <div className="w-10 h-10 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center shrink-0">
+              <span className="text-xl">⏰</span>
+            </div>
+            <div>
+              <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">Set Multi-Day Alarm Schedule</div>
+              <div className="text-[11px] text-[#859A90] light:text-[#5C655E]">Multi-alert times, interval gaps & target deadlines</div>
+            </div>
+          </button>
+
+          {/* Somatic Box Breathing Option */}
           <button
             onClick={() => handleAction(() => onOpenBreathPacer())}
-            className="flex items-center gap-3.5 p-3 rounded-2xl bg-[#242D29] border border-[#384A41] hover:border-[#3D7D62] text-left transition-all active:scale-98 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+            className="flex items-center gap-3.5 p-3 rounded-2xl bg-[#242D29] border border-[#384A41] hover:border-teal-400 text-left transition-all active:scale-98 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
           >
             <div className="w-10 h-10 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center shrink-0">
               <Wind className="w-5 h-5" />
@@ -98,36 +125,6 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({ onOpenBreathPacer, onO
               <div className="text-[11px] text-[#859A90] light:text-[#5C655E]">Visual 4-4-4-4 autonomic vagal calming</div>
             </div>
           </button>
-
-          {/* Action 5: Deep Focus Sprint */}
-          <button
-            onClick={() => handleAction(() => onOpenFocusTimer())}
-            className="flex items-center gap-3.5 p-3 rounded-2xl bg-[#242D29] border border-[#384A41] hover:border-[#3D7D62] text-left transition-all active:scale-98 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
-          >
-            <div className="w-10 h-10 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center shrink-0">
-              <Timer className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">25m Deep Focus Sprint</div>
-              <div className="text-[11px] text-[#859A90] light:text-[#5C655E]">Single-task deep work with ambient soundscape</div>
-            </div>
-          </button>
-
-          {/* Action 6: Export APK & Google Drive Backup */}
-          {onOpenApkExport && (
-            <button
-              onClick={() => handleAction(() => onOpenApkExport())}
-              className="flex items-center gap-3.5 p-3 rounded-2xl bg-[#2A5643]/30 border border-[#3D7D62] hover:bg-[#2A5643]/50 text-left transition-all active:scale-98"
-            >
-              <div className="w-10 h-10 rounded-xl bg-[#2D6A4F] text-[#E8F3ED] flex items-center justify-center shrink-0">
-                <Download className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">Export Android APK & Drive</div>
-                <div className="text-[11px] text-[#859A90] light:text-[#5C655E]">Download 96 MB APK or save directly to Google Drive</div>
-              </div>
-            </button>
-          )}
         </div>
       </div>
     </div>

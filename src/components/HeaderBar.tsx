@@ -1,14 +1,13 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { Moon, Sun, Lock, ShieldCheck, Zap, Bell, Download, Layers } from 'lucide-react';
+import { Moon, Sun, Lock, Zap, Bell, Layers } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
-import { PWAInstallButton } from './pwa/PWAInstallButton';
 
 interface HeaderBarProps {
-  onOpenApkExport?: () => void;
+  // Optional extension props
 }
 
-export const HeaderBar: React.FC<HeaderBarProps> = ({ onOpenApkExport }) => {
+export const HeaderBar: React.FC<HeaderBarProps> = () => {
   const {
     state,
     level,
@@ -62,28 +61,12 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({ onOpenApkExport }) => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {/* In-App PWA Install Button */}
-          <PWAInstallButton compact={true} />
-
+        <div className="flex items-center gap-1.5 flex-wrap justify-end">
           {/* Carrot-Coins */}
-          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#2E2308] border border-[#E5A93C] text-[#E5A93C] text-xs font-extrabold light:bg-[#FEF3C7] light:text-[#D97706]">
+          <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#2E2308] border border-[#E5A93C] text-[#E5A93C] text-xs font-extrabold light:bg-[#FEF3C7] light:text-[#D97706]">
             <span>🪙</span>
             <span>{state.coins}</span>
           </div>
-
-          {/* APK & Google Drive Export Button */}
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              onOpenApkExport?.();
-            }}
-            title="Download APK / Save to Google Drive"
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#2A5643] border border-[#3D7D62] text-[#E8F3ED] text-xs font-bold hover:bg-[#3D7D62] active:scale-95 transition-all shadow-sm"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Download ZIP</span>
-          </button>
 
           {/* Adaptive Reminder Notification Bell */}
           <button
@@ -92,7 +75,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({ onOpenApkExport }) => {
               setIsReminderModalOpen(true);
             }}
             title="Adaptive Reminders & Mindful Cues"
-            className="relative p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#F4F7F4] hover:border-[#3D7D62] transition-colors light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
+            className="relative p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#F4F7F4] hover:border-[#3D7D62] transition-colors light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E] active:scale-95"
           >
             <Bell className="w-4 h-4 text-[#859A90] hover:text-[#F4F7F4]" />
             {activeReminders.length > 0 && (
@@ -106,7 +89,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({ onOpenApkExport }) => {
           <button
             onClick={toggleLowEnergy}
             title={state.lowEnergyMode ? 'Low-Energy Mode Active' : 'Switch to Low-Energy Mode'}
-            className={`p-2 rounded-xl border text-sm transition-all flex items-center justify-center ${
+            className={`p-2 rounded-xl border text-sm transition-all flex items-center justify-center active:scale-95 ${
               state.lowEnergyMode
                 ? 'bg-[#2A5643] border-[#3D7D62] text-[#E8F3ED]'
                 : 'bg-[#242D29] border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#5C655E]'
@@ -119,7 +102,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({ onOpenApkExport }) => {
           <button
             onClick={toggleTheme}
             title="Toggle Dark/Light Mode"
-            className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#F4F7F4] hover:border-[#3D7D62] transition-colors light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
+            className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#F4F7F4] hover:border-[#3D7D62] transition-colors light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E] active:scale-95"
           >
             {state.isDarkMode ? <Sun className="w-4 h-4 text-[#E5A93C]" /> : <Moon className="w-4 h-4 text-[#2D6A4F]" />}
           </button>
@@ -129,7 +112,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({ onOpenApkExport }) => {
             <button
               onClick={lockNow}
               title="Lock with PIN"
-              className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#E5A93C] hover:border-[#E5A93C] transition-colors light:bg-[#EFECE6] light:border-[#E5E3DA]"
+              className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#E5A93C] hover:border-[#E5A93C] transition-colors light:bg-[#EFECE6] light:border-[#E5E3DA] active:scale-95"
             >
               <Lock className="w-4 h-4" />
             </button>

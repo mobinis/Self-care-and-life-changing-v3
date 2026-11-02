@@ -7,10 +7,10 @@ import { TodayScreen } from './screens/TodayScreen';
 import { GrowthScreen } from './screens/GrowthScreen';
 import { ReflectScreen } from './screens/ReflectScreen';
 import { StatsScreen } from './screens/StatsScreen';
+import { WorkoutHubView } from './components/workout/WorkoutHubView';
 import { UrgeSurfingScreen } from './screens/UrgeSurfingScreen';
 import { BreathPacerModal } from './components/modals/BreathPacerModal';
 import { AdaptiveReminderCenterModal } from './components/reminders/AdaptiveReminderCenterModal';
-import { ApkExportModal } from './components/modals/ApkExportModal';
 import { VariantSwitcherModal } from './components/modals/VariantSwitcherModal';
 import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 import { Lock } from 'lucide-react';
@@ -105,7 +105,6 @@ const AppContent: React.FC = () => {
     setIsVariantModalOpen
   } = useApp();
   const [isBreathPacerOpen, setIsBreathPacerOpen] = useState(false);
-  const [isApkExportOpen, setIsApkExportOpen] = useState(false);
 
   if (state.pinLockEnabled && state.lockAppLaunch && !isUnlocked) {
     return <FullAppPinLock />;
@@ -115,12 +114,12 @@ const AppContent: React.FC = () => {
     <div className="min-h-screen bg-[#1E241B] text-[#F4F7F2] pb-24 light:bg-[#F4F7F2] light:text-[#1C221E] transition-colors">
       <div className="max-w-2xl mx-auto p-4 flex flex-col gap-4">
         {/* Header Bar */}
-        <HeaderBar onOpenApkExport={() => setIsApkExportOpen(true)} />
+        <HeaderBar />
 
-        {/* Active Screen (Supporting 4 Primary Hubs with backward compatibility) */}
+        {/* Active Screen (5-Tab Navigation Architecture) */}
         <main>
           {activeTab === 'today' && <TodayScreen />}
-          {(activeTab === 'growth' || activeTab === 'skills' || activeTab === 'learn' || activeTab === 'books' || activeTab === 'videos') && (
+          {(activeTab === 'growth' || activeTab === 'body' || activeTab === 'workout' || activeTab === 'skills' || activeTab === 'learn' || activeTab === 'books' || activeTab === 'videos') && (
             <GrowthScreen />
           )}
           {(activeTab === 'reflect' || activeTab === 'journal') && <ReflectScreen />}
@@ -144,7 +143,6 @@ const AppContent: React.FC = () => {
       <ActionSheet
         onOpenBreathPacer={() => setIsBreathPacerOpen(true)}
         onOpenFocusTimer={() => setActiveTab('growth')}
-        onOpenApkExport={() => setIsApkExportOpen(true)}
       />
 
       {/* Global Breath Pacer Modal */}
@@ -158,12 +156,6 @@ const AppContent: React.FC = () => {
         onClose={() => setIsReminderModalOpen(false)}
         onNavigateToTab={(tab) => setActiveTab(tab)}
         onOpenBreathPacer={() => setIsBreathPacerOpen(true)}
-      />
-
-      {/* APK & Google Drive Export Modal */}
-      <ApkExportModal
-        isOpen={isApkExportOpen}
-        onClose={() => setIsApkExportOpen(false)}
       />
 
       {/* Multi-Variant & Hardware Persistence Modal */}

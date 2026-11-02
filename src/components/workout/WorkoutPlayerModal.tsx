@@ -138,17 +138,21 @@ export const WorkoutPlayerModal: React.FC<WorkoutPlayerModalProps> = ({
     return () => clearInterval(interval);
   }, [isOpen, isWorkoutPaused, isFinishing]);
 
-  // Rest countdown ticker
+  // Rest countdown ticker with procedural Web Audio cues
   useEffect(() => {
     if (!isRestTimerActive || restSecondsRemaining === null) return;
     if (restSecondsRemaining <= 0) {
       if (soundEnabled) {
-        soundManager.playChime('timer');
+        soundManager.playRestBeep(true);
       }
       setIsRestTimerActive(false);
       setRestSecondsRemaining(0);
-      showToast('⏰ Rest period complete! Get ready for next set.');
+      showToast('⏰ Rest complete! Start your set.');
       return;
+    }
+
+    if (soundEnabled && (restSecondsRemaining === 3 || restSecondsRemaining === 2 || restSecondsRemaining === 1)) {
+      soundManager.playRestBeep(false);
     }
 
     const interval = setInterval(() => {
