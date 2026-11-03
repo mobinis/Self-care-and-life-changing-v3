@@ -27,8 +27,11 @@ import {
   formatMonthTitle,
   formatDayHeader,
   parseTimeMinutes,
-  DEFAULT_CATEGORY_REGISTRY
+  DEFAULT_CATEGORY_REGISTRY,
+  syncTimeBlockingToAppState,
+  syncTimeBlockingFromAppState
 } from '../../utils/timeBlockingEngine';
+import { useApp } from '../../context/AppContext';
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -57,7 +60,15 @@ type MainViewTab = 'hourly' | 'calendar' | 'heatmap' | 'categories';
 type CalendarSubView = 'day' | '3day' | 'week' | 'month' | 'schedule';
 
 export const TimeBlockingView: React.FC = () => {
-  const [state, setState] = useState<TimeBlockingState>(loadTimeBlockingState);
+  const {
+    state: appState,
+    setState: setAppState,
+    awardXp,
+    awardCoins,
+    showToast
+  } = useApp();
+
+  const [state, setState] = useState<TimeBlockingState>(() => loadTimeBlockingState(appState));
   const [selectedDate, setSelectedDate] = useState<string>(getTodayStr());
   const [activeTab, setActiveTab] = useState<MainViewTab>('hourly');
   const [calendarSubView, setCalendarSubView] = useState<CalendarSubView>('week');
@@ -113,10 +124,11 @@ export const TimeBlockingView: React.FC = () => {
     return () => clearInterval(timer);
   }, []);
 
-  // Auto-save on state change
+  // Auto-save on state change to both legacy localStorage and AppContext state
   useEffect(() => {
     saveTimeBlockingState(state);
-  }, [state]);
+    setAppState(prev => syncTimeBlockingToAppState(state.tasks, prev));
+  }, [state, setAppState]);
 
   const categoriesMap = useMemo(() => {
     const map = new Map<string, CategoryTag>();
@@ -267,6 +279,14 @@ export const TimeBlockingView: React.FC = () => {
 
       return { ...prev, tasks: updatedTasks };
     });
+
+    if (willBeCompleted) {
+      awardXp(15, `Completed time block: ${task.title}`);
+      awardCoins(5);
+      showToast(`⏱️ Completed "${task.title}" (+15 XP, +5 coins)!`);
+    } else {
+      showToast(`Reopened "${task.title}"`);
+    }
   };
 
   // Duration adjustments
@@ -343,6 +363,12 @@ export const TimeBlockingView: React.FC = () => {
       ...prev,
       tasks: prev.tasks.filter(t => t.id !== taskId)
     }));
+    setAppState(prev => ({
+      ...prev,
+      connectedTimeBlocks: (prev.connectedTimeBlocks || []).filter(b => b.id !== taskId),
+      connectedTasks: (prev.connectedTasks || []).filter(t => t.id !== taskId)
+    }));
+    showToast('Task removed from schedule and pool');
   };
 
   // Open custom time editor modal

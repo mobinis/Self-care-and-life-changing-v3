@@ -1,4 +1,10 @@
-import { TimeBlockTask, CategoryTag, DayShutdownReport, TimeBlockingState } from '../types';
+import { TimeBlockTask, CategoryTag, DayShutdownReport, TimeBlockingState, AppState } from '../types';
+import {
+  connectedTimeBlockToTimeBlockTask,
+  timeBlockTaskToConnectedTimeBlock,
+  connectedTaskToTimeBlockTask,
+  timeBlockTaskToConnectedTask
+} from '../services/relationshipEngine';
 
 export const TIMEBLOCKING_STORAGE_KEY = 'sch_timeblocking_v1';
 
@@ -191,9 +197,105 @@ export function createInitialSeedState(): TimeBlockingState {
   };
 }
 
-export function loadTimeBlockingState(): TimeBlockingState {
+export function syncTimeBlockingFromAppState(appState: AppState): TimeBlockingState {
+  const taskMap = new Map<string, TimeBlockTask>();
+
+  // 1. Convert connectedTimeBlocks (scheduled timeline items)
+  if (Array.isArray(appState.connectedTimeBlocks)) {
+    for (const block of appState.connectedTimeBlocks) {
+      const tb = connectedTimeBlockToTimeBlockTask(block);
+      taskMap.set(tb.id, tb);
+    }
+  }
+
+  // 2. Convert connectedTasks (backlog or unscheduled pool items)
+  if (Array.isArray(appState.connectedTasks)) {
+    for (const task of appState.connectedTasks) {
+      if (!taskMap.has(task.id)) {
+        const linkedBlock = appState.connectedTimeBlocks?.find(b => b.id === task.timeBlockId || b.id === task.id);
+        const tb = connectedTaskToTimeBlockTask(task, linkedBlock);
+        taskMap.set(tb.id, tb);
+      }
+    }
+  }
+
+  const tasks: TimeBlockTask[] = Array.from(taskMap.values());
+
+  // Also read stored settings/categories from localStorage mirror if present
+  let categories = [...DEFAULT_CATEGORY_REGISTRY];
+  let settings: { startHour: number; endHour: number; slotInterval: 30 | 60 } = { startHour: 6, endHour: 23, slotInterval: 60 };
+  let autoBufferEnabled = true;
+  let checkpointAlertsEnabled = true;
+  let shutdownReports: DayShutdownReport[] = [];
+
   try {
-    const raw = localStorage.getItem(TIMEBLOCKING_STORAGE_KEY);
+    const raw = typeof window !== 'undefined' ? localStorage.getItem(TIMEBLOCKING_STORAGE_KEY) : null;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed.categories) && parsed.categories.length > 0) {
+        categories = parsed.categories;
+      }
+      if (parsed.settings) settings = parsed.settings;
+      if (parsed.autoBufferEnabled !== undefined) autoBufferEnabled = parsed.autoBufferEnabled;
+      if (parsed.checkpointAlertsEnabled !== undefined) checkpointAlertsEnabled = parsed.checkpointAlertsEnabled;
+      if (Array.isArray(parsed.shutdownReports)) shutdownReports = parsed.shutdownReports;
+    }
+  } catch {
+    // fallback
+  }
+
+  return {
+    tasks,
+    categories,
+    shutdownReports,
+    autoBufferEnabled,
+    checkpointAlertsEnabled,
+    settings
+  };
+}
+
+export function syncTimeBlockingToAppState(tbTasks: TimeBlockTask[], currentAppState: AppState): AppState {
+  const updatedBlocks = [...(currentAppState.connectedTimeBlocks || [])];
+  const updatedTasks = [...(currentAppState.connectedTasks || [])];
+
+  for (const tb of tbTasks) {
+    if (tb.inTimeline) {
+      const blockIdx = updatedBlocks.findIndex(b => b.id === tb.id);
+      const convertedBlock = timeBlockTaskToConnectedTimeBlock(tb);
+      if (blockIdx >= 0) {
+        updatedBlocks[blockIdx] = { ...updatedBlocks[blockIdx], ...convertedBlock, updatedAt: Date.now() };
+      } else {
+        updatedBlocks.push(convertedBlock);
+      }
+    }
+
+    const taskIdx = updatedTasks.findIndex(t => t.id === tb.id);
+    const convertedTask = timeBlockTaskToConnectedTask(tb);
+    if (taskIdx >= 0) {
+      updatedTasks[taskIdx] = { ...updatedTasks[taskIdx], ...convertedTask, updatedAt: Date.now() };
+    } else {
+      updatedTasks.push(convertedTask);
+    }
+  }
+
+  return {
+    ...currentAppState,
+    connectedTimeBlocks: updatedBlocks,
+    connectedTasks: updatedTasks
+  };
+}
+
+export function loadTimeBlockingState(appState?: AppState): TimeBlockingState {
+  if (
+    appState &&
+    ((Array.isArray(appState.connectedTimeBlocks) && appState.connectedTimeBlocks.length > 0) ||
+      (Array.isArray(appState.connectedTasks) && appState.connectedTasks.length > 0))
+  ) {
+    return syncTimeBlockingFromAppState(appState);
+  }
+
+  try {
+    const raw = typeof window !== 'undefined' ? localStorage.getItem(TIMEBLOCKING_STORAGE_KEY) : null;
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.tasks) && Array.isArray(parsed.categories)) {

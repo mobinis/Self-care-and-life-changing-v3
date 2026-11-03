@@ -1,14 +1,14 @@
 # BloomQuest — Canonical Session Handoff & Durable Project Memory
 
 ```text
-SESSION: Session 6 (BQ-006 Completion)
+SESSION: Session 7 (BQ-007 Completion)
 DATE: 2026-11-03
 BRANCH: main (managed via GitHub repository mobinis/Self-care-and-life-changing-v3)
-LAST VERIFIED COMMIT: 5c12b23a-8e4e-4196-85e4-f115d3c607a1 (sandbox container)
-WORKTREE STATUS: Clean (All BQ-006 files verified, zero regressions)
+LAST VERIFIED COMMIT: d7d06526-ca48-4a83-af03-ed7db33b33c3 (sandbox container)
+WORKTREE STATUS: Clean (All BQ-007 files verified, zero regressions)
 
-CURRENT MILESTONE: Milestone 3: Data Models, Unification & Foundation Components
-CURRENT TASK ID: BQ-006
+CURRENT MILESTONE: Milestone 3: Core UX — Energy-Aware Time Blocking Engine
+CURRENT TASK ID: BQ-007
 TASK STATUS: VERIFIED
 
 COMPLETED:
@@ -18,15 +18,17 @@ COMPLETED:
 - BQ-004: Research and final connected product architecture (docs/research/RESEARCH_REGISTER.md, docs/engineering/CONNECTED_PRODUCT_ARCHITECTURE.md, TASKS/BQ-004.md).
 - BQ-005: Shared goals/skills/tasks/time-block relationship design (src/types/relationships.ts, src/services/relationshipEngine.ts, tests/relationship-design.test.ts, TASKS/BQ-005.md).
 - BQ-006: Safe data migration design and test strategy (src/services/storagePersistence.ts, src/data/seedData.ts, src/context/AppContext.tsx, tests/migration-v20.test.ts, TASKS/BQ-006.md).
+- BQ-007: Shared task and goal data model implementation (src/types/relationships.ts, src/services/relationshipEngine.ts, src/utils/timeBlockingEngine.ts, src/components/analytics/MultiHeatMapMatrix.tsx, src/context/AppContext.tsx, src/services/storagePersistence.ts, src/components/timeblocking/TimeBlockingView.tsx, tests/bq-007-task-goal-model.test.ts, TASKS/BQ-007.md).
 
-FILES CHANGED:
-- /src/data/seedData.ts (Bumped STORAGE_VERSION to 20, seeded 14 domains and empty connected collections)
-- /src/services/storagePersistence.ts (Implemented migrateToV20, auto-persistence on upgrade, time-blocking unification from sch_timeblocking_v1)
-- /src/context/AppContext.tsx (Updated STORAGE_KEY to v20, multi-key fallback hydration, schema validation)
-- /tests/migration-v20.test.ts (Created 6 automated migration and regression unit tests)
-- /tests/regression-baseline.test.ts (Updated schema assertion to v20)
-- /tests/relationship-design.test.ts (Updated schema assertion to v20)
-- /TASKS/BQ-006.md (Created)
+FILES CHANGED (BQ-007):
+- /src/services/relationshipEngine.ts (Added bidirectional conversion adapters between ConnectedTask and TimeBlockTask)
+- /src/utils/timeBlockingEngine.ts (Added syncTimeBlockingFromAppState, syncTimeBlockingToAppState, loadTimeBlockingState priority)
+- /src/components/analytics/MultiHeatMapMatrix.tsx (Direct time-block integration from state.connectedTimeBlocks for 28-day matrix)
+- /src/context/AppContext.tsx (First-class CRUD operations & state actions for tasks, goals, milestones, time blocks, reward toasts)
+- /src/services/storagePersistence.ts (Dual-tier persistence mirror sync into localStorage sch_timeblocking_v1)
+- /src/components/timeblocking/TimeBlockingView.tsx (Full AppContext integration, reactive +15 XP / +5 coins rewards, status toasts, unified task deletions)
+- /tests/bq-007-task-goal-model.test.ts (Created 6 automated unit tests validating conversion, sync, goal progress, and events)
+- /TASKS/BQ-007.md (Created)
 - /PROJECT_STATUS.md (Updated)
 - /ROADMAP.md (Updated)
 - /HANDOFF.md (Updated)
@@ -37,7 +39,7 @@ TEST COMMANDS:
 - npm run build (vite build)
 
 TEST RESULTS:
-- npm test: 39/39 unit tests passing in ~486ms across 13 suites (0 failures)
+- npm test: 45/45 unit tests passing in ~645ms across 14 suites (0 failures)
 - npm run lint: 0 errors, 0 warnings
 - npm run build: Clean build, assets compiled to /dist
 
@@ -56,24 +58,24 @@ FEATURES REGRESSION-CHECKED:
 - Salted PIN Lock (REG-13)
 - Emergency Reset Day Mode (REG-14)
 - Schema v19 -> v20 Migration & Time-Blocking Unification (REG-16)
+- Time-Blocking Reactive Rewards (+15 XP, +5 Coins, Interactive Toast) (REG-17)
 
 KNOWN BUGS:
 - None identified.
 
 BLOCKERS:
-- None. Ready for BQ-007 upon user authorization.
+- None. Ready for BQ-008 upon user authorization.
 
 DOCUMENTATION UPDATED:
-- TASKS/BQ-006.md, PROJECT_STATUS.md, ROADMAP.md, HANDOFF.md, tests/migration-v20.test.ts.
+- TASKS/BQ-007.md, PROJECT_STATUS.md, ROADMAP.md, HANDOFF.md, tests/bq-007-task-goal-model.test.ts.
 
-NEXT SINGLE TASK: BQ-007: Time-blocking data model unification & store consolidation
+NEXT SINGLE TASK: BQ-008: Universal Quick Add and record linking
 ACCEPTANCE CRITERIA:
-- Unify TimeBlocking views to consume and update state.connectedTimeBlocks and state.connectedTasks from AppContext.
-- Consolidate storage so schedule updates flow through the hardware dual-tier persistence engine (IndexedDB + Capacitor SharedPreferences).
-- Preserve backwards-compatibility for existing components calling timeBlockingEngine helpers.
-- Verify zero regression in timeline rendering, custom slot generation, and analytics heatmaps.
-- Pass npm test (39+ tests), npm run lint, and npm run build.
-- Stop and request user approval after BQ-007 completion.
+- Implement global Quick Add interface accessible across screens.
+- Support creating tasks, goals, skills, time blocks, and habit anchors with immediate relational linking.
+- Connect to AppContext unified action creators.
+- Pass automated unit tests, linting, and build validation.
+- Stop and request user approval after BQ-008 completion.
 
 FILES OR FEATURES THAT MUST NOT BE OVERWRITTEN:
 - /src/context/AppContext.tsx (Preserve active state machine and persistence hooks)

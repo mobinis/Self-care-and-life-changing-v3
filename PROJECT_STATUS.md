@@ -4,9 +4,9 @@
 **Current Version:** v1.6.0  
 **Data Schema Version:** v20 (`STORAGE_VERSION = 20`)  
 **Active Milestone:** Milestone 3 — Data Models, Unification & Foundation Components  
-**Current Active Task:** `BQ-006` — Safe data migration design and test strategy  
+**Current Active Task:** `BQ-007` — Shared task and goal data model implementation  
 **Task Status:** `VERIFIED`  
-**Next Single Task:** `BQ-007` — Time-blocking data model unification & store consolidation  
+**Next Single Task:** `BQ-008` — Universal Quick Add and record linking  
 **Date of Record:** 2026-11-03  
 **Target Formats:** Offline-First Web Application (PWA) / Android APK (via Capacitor 6 & GitHub Actions)  
 **Package Name / App ID:** `com.selfcarehero.app` (Android native: `com.selfcare.hero.core`)  
@@ -40,11 +40,13 @@ Following the **Canonical Product, Design & Engineering Specification**, develop
 - [x] **BQ-006: Safe data migration design and test strategy** — `VERIFIED`  
   *Delivered:* `src/services/storagePersistence.ts` (`migrateToV20`, safe defaults, non-destructive legacy preservation, automated time-blocking unification from `sch_timeblocking_v1`), `src/data/seedData.ts` (schema v20), `tests/migration-v20.test.ts` (6 automated migration tests, 39 tests passing total).
 
-### Milestone 3: Data Models, Unification & Foundation Components (CURRENT)
-- [ ] **BQ-007: Time-blocking data model unification & store consolidation** — `READY TO START`
+### Milestone 3: Core UX — Energy-Aware Time Blocking Engine (CURRENT)
+- [x] **BQ-007: Shared task and goal data model implementation** — `VERIFIED`  
+  *Delivered:* Unified `ConnectedTask`, `ConnectedGoal`, and `ConnectedTimeBlock` data structures in `AppState`, bidirectional conversion adapters in `src/services/relationshipEngine.ts`, first-class CRUD operations and actions in `src/context/AppContext.tsx`, AppState sync in `src/utils/timeBlockingEngine.ts`, live reward feedback (+15 XP, +5 coins, toast notification) and stats update in `src/components/timeblocking/TimeBlockingView.tsx`, direct time-block integration in `src/components/analytics/MultiHeatMapMatrix.tsx`, and `tests/bq-007-task-goal-model.test.ts` (6 automated unit tests, 45 total passing).
+- [ ] **BQ-008: Universal Quick Add and record linking** — `READY TO START`
 
 ### Milestones 3–8: Full Feature Interconnection & Release
-*(See `ROADMAP.md` for complete task tracking of BQ-007 through BQ-023)*
+*(See `ROADMAP.md` for complete task tracking of BQ-008 through BQ-023)*
 
 ---
 
@@ -52,7 +54,7 @@ Following the **Canonical Product, Design & Engineering Specification**, develop
 
 | Metric | Measured Value | Standard / Requirement | Status |
 |---|---|---|---|
-| **Automated Unit Tests** | 39 passing / 0 failing (13 suites) | `npm test` (`npx tsx --test tests/*.test.ts`) | 🟢 PASS |
+| **Automated Unit Tests** | 45 passing / 0 failing (14 suites) | `npm test` (`npx tsx --test tests/*.test.ts`) | 🟢 PASS |
 | **Test Execution Latency** | ~330 ms total | < 5.0 seconds | 🟢 OPTIMAL |
 | **TypeScript Compilation** | 0 errors / 0 warnings | `tsc --noEmit` | 🟢 PASS |
 | **Vite Production Build** | Clean build to `dist/` | `npm run build` | 🟢 PASS |

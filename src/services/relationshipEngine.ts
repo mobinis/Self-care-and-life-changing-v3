@@ -23,6 +23,7 @@ import type {
   LinkedEntityType,
   TaskChecklistItem,
   TimeBlockOutcome,
+  TaskPillar,
 } from '../types/relationships';
 import type { TimeBlockTask } from '../types';
 
@@ -371,3 +372,77 @@ export function connectedTimeBlockToTimeBlockTask(block: ConnectedTimeBlock): Ti
     isBuffer: block.designation === 'flexible' && (block.bufferMinutes || 0) > 0,
   };
 }
+
+/**
+ * Converts a ConnectedTask into a TimeBlockTask (e.g. for unscheduled backlog tasks or schedule items).
+ */
+export function connectedTaskToTimeBlockTask(
+  task: ConnectedTask,
+  linkedBlock?: ConnectedTimeBlock
+): TimeBlockTask {
+  const isScheduled = !!linkedBlock || (!task.isBacklog && !!task.scheduledDate);
+  const scheduledTime = linkedBlock?.startTime || '';
+  const date = linkedBlock?.date || task.scheduledDate || new Date().toISOString().split('T')[0];
+  const category = linkedBlock?.category || task.tags[0] || (task.pillar === 'body' ? 'fitness' : task.pillar === 'build' ? 'creative' : 'deep-work');
+  const completed = task.status === 'done' || linkedBlock?.outcome === 'completed';
+
+  return {
+    id: task.id,
+    title: task.title,
+    category,
+    estimatedDurationMinutes: task.estimatedDurationMinutes,
+    actualDurationMinutes: task.actualDurationMinutes || linkedBlock?.actualDurationMinutes || task.estimatedDurationMinutes,
+    scheduledTime,
+    date,
+    completed,
+    completedAt: task.completedAt ? new Date(task.completedAt).toISOString() : (completed ? new Date().toISOString() : null),
+    inTimeline: isScheduled && scheduledTime.length > 0,
+    notes: task.notes || task.description || '',
+    isBuffer: linkedBlock?.designation === 'flexible' && (linkedBlock?.bufferMinutes || 0) > 0,
+  };
+}
+
+/**
+ * Converts a legacy TimeBlockTask into a modern ConnectedTask.
+ */
+export function timeBlockTaskToConnectedTask(tbTask: TimeBlockTask): ConnectedTask {
+  let pillar: TaskPillar = 'build';
+  let domainId: string | null = 'domain_lifestyle_environment';
+  if (tbTask.category === 'fitness') {
+    pillar = 'body';
+    domainId = 'domain_fitness_movement';
+  } else if (tbTask.category === 'recovery') {
+    pillar = 'body';
+    domainId = 'domain_sleep_recovery';
+  } else if (tbTask.category === 'social') {
+    pillar = 'learn';
+    domainId = 'domain_social_confidence';
+  } else if (tbTask.category === 'deep-work') {
+    pillar = 'learn';
+    domainId = 'domain_knowledge_learning';
+  }
+
+  return {
+    id: tbTask.id,
+    title: tbTask.title || 'Untitled Task',
+    description: tbTask.notes || '',
+    domainId,
+    goalId: null,
+    skillId: null,
+    pillar,
+    priority: 'medium',
+    status: tbTask.completed ? 'done' : 'todo',
+    checklist: [],
+    estimatedDurationMinutes: tbTask.estimatedDurationMinutes || 30,
+    actualDurationMinutes: tbTask.actualDurationMinutes,
+    scheduledDate: tbTask.date,
+    timeBlockId: tbTask.inTimeline ? tbTask.id : null,
+    tags: tbTask.category ? [tbTask.category] : [],
+    notes: tbTask.notes || '',
+    isBacklog: !tbTask.inTimeline,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    completedAt: tbTask.completed ? Date.now() : null,
+  };
+}
+

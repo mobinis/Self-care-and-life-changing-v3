@@ -28,20 +28,29 @@ export const MultiHeatMapMatrix: React.FC = () => {
 
   // Compute daily metrics for each of the 28 days
   const dailyMatrix = useMemo(() => {
-    // Focus hours from time-blocking storage or activity records
+    // Focus hours from connectedTimeBlocks (unified state) or legacy storage
+    const connectedBlocks = state.connectedTimeBlocks || [];
     let timeBlockingTasks: any[] = [];
-    try {
-      const raw = localStorage.getItem('sch_timeblocking_v1');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        timeBlockingTasks = parsed.tasks || [];
-      }
-    } catch (e) {}
+    if (connectedBlocks.length === 0) {
+      try {
+        const raw = localStorage.getItem('sch_timeblocking_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          timeBlockingTasks = parsed.tasks || [];
+        }
+      } catch (e) {}
+    }
 
     return last28Days.map(dateStr => {
       // 1. Focus hours (minutes / 60)
-      const dayTasks = timeBlockingTasks.filter((t: any) => t.date === dateStr && t.completed);
-      const focusMins = dayTasks.reduce((sum: number, t: any) => sum + (t.durationMinutes || 0), 0);
+      let focusMins = 0;
+      if (connectedBlocks.length > 0) {
+        const dayBlocks = connectedBlocks.filter(b => b.date === dateStr && b.outcome === 'completed');
+        focusMins = dayBlocks.reduce((sum, b) => sum + (b.actualDurationMinutes || b.estimatedDurationMinutes || 0), 0);
+      } else {
+        const dayTasks = timeBlockingTasks.filter((t: any) => t.date === dateStr && t.completed);
+        focusMins = dayTasks.reduce((sum: number, t: any) => sum + (t.actualDurationMinutes || t.estimatedDurationMinutes || t.durationMinutes || 0), 0);
+      }
       const focusHours = Math.round((focusMins / 60) * 10) / 10;
 
       // 2. Workout Volume (total reps logged)

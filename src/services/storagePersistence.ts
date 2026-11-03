@@ -6,6 +6,8 @@ import { AppVariantId } from '../config';
 import {
   createInitialTransformationDomains,
   timeBlockTaskToConnectedTimeBlock,
+  connectedTimeBlockToTimeBlockTask,
+  connectedTaskToTimeBlockTask,
 } from './relationshipEngine';
 import type { ConnectedTask } from '../types/relationships';
 
@@ -192,6 +194,23 @@ class StoragePersistenceService {
         // Sync canonical storage keys for maximum forward and backward compatibility
         localStorage.setItem('bloomquest_state_v20', JSON.stringify(state));
         localStorage.setItem('bloomquest_state_v19', JSON.stringify(state));
+
+        // Mirror connectedTimeBlocks and connectedTasks into legacy sch_timeblocking_v1
+        try {
+          if (Array.isArray(state.connectedTimeBlocks)) {
+            const rawTb = localStorage.getItem('sch_timeblocking_v1');
+            const tbObj = rawTb ? JSON.parse(rawTb) : {};
+            const tbTasks = state.connectedTimeBlocks.map(connectedTimeBlockToTimeBlockTask);
+            const blockIds = new Set(tbTasks.map(t => t.id));
+            const backlogTasks = (state.connectedTasks || [])
+              .filter(t => t.isBacklog && !blockIds.has(t.id))
+              .map(t => connectedTaskToTimeBlockTask(t));
+            tbObj.tasks = [...tbTasks, ...backlogTasks];
+            localStorage.setItem('sch_timeblocking_v1', JSON.stringify(tbObj));
+          }
+        } catch {
+          // ignore
+        }
       }
     } catch {
       // ignore

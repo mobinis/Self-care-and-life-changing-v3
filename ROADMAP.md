@@ -52,7 +52,7 @@ Milestone 8: Verification & Release ────────► [BQ-022 -> BQ-02
 
 | Task ID | Task Scope | Status | Deliverables / Dependencies | Target Milestone |
 |---|---|---|---|---|
-| **BQ-007** | Shared task and goal data model implementation | `NOT STARTED` | Unified task/goal data structure eliminating duplicate task representations | Milestone 3 |
+| **BQ-007** | Shared task and goal data model implementation | `VERIFIED` | Unified task/goal data structure eliminating duplicate task representations | Milestone 3 |
 | **BQ-008** | Universal Quick Add and record linking | `NOT STARTED` | Global lightweight Quick Add modal with multi-target linking (Task, Goal, Skill, Block, Habit) | Milestone 3 |
 | **BQ-009** | Time Blocking Day view | `NOT STARTED` | Interactive Day timeline view, duration resizing, gap/break indicators, schedule/backlog drawer | Milestone 3 |
 | **BQ-010** | Week, agenda and backlog views | `NOT STARTED` | Multi-day workload distribution view, chronological agenda list, unscheduled backlog drag/assign | Milestone 3 |

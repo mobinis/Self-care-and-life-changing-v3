@@ -31,7 +31,16 @@ import {
   AdaptiveReminderItem,
   AdaptiveReminderSettings,
   MultiDayAlarm,
-  AutoBackupLogEntry
+  AutoBackupLogEntry,
+  ConnectedGoal,
+  ConnectedTask,
+  ConnectedTimeBlock,
+  TransformationDomain,
+  ProgressEventRecord,
+  TaskPriority,
+  TimeBlockOutcome,
+  TaskStatus,
+  TaskPillar
 } from '../types';
 import { SeedData } from '../data/seedData';
 import { DateUtils } from '../utils/dateUtils';
@@ -51,6 +60,10 @@ import {
 import { storagePersistence } from '../services/storagePersistence';
 import { SM2Algorithm } from '../utils/sm2Algorithm';
 import { syncWorkoutToTimeline } from '../utils/timeBlockingEngine';
+import {
+  calculateGoalProgress,
+  createProgressEvent
+} from '../services/relationshipEngine';
 
 export type NavigationTab = 'today' | 'body' | 'workout' | 'growth' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books';
 
@@ -233,6 +246,23 @@ interface AppContextType {
   updateMultiDayAlarm: (id: string, updates: Partial<MultiDayAlarm>) => void;
   deleteMultiDayAlarm: (id: string) => void;
   toggleMultiDayAlarm: (id: string) => void;
+
+  // BQ-007: Unified Tasks, Goals & Time Blocks
+  addConnectedTask: (task: Omit<ConnectedTask, 'id' | 'createdAt' | 'updatedAt'>) => ConnectedTask;
+  updateConnectedTask: (id: string, updates: Partial<ConnectedTask>) => void;
+  deleteConnectedTask: (id: string) => void;
+  toggleConnectedTaskStatus: (id: string) => void;
+
+  addConnectedGoal: (goal: Omit<ConnectedGoal, 'id' | 'createdAt' | 'updatedAt' | 'progressPercent'>) => ConnectedGoal;
+  updateConnectedGoal: (id: string, updates: Partial<ConnectedGoal>) => void;
+  deleteConnectedGoal: (id: string) => void;
+  toggleGoalMilestone: (goalId: string, milestoneId: string) => void;
+
+  addConnectedTimeBlock: (block: Omit<ConnectedTimeBlock, 'id' | 'createdAt' | 'updatedAt'>) => ConnectedTimeBlock;
+  updateConnectedTimeBlock: (id: string, updates: Partial<ConnectedTimeBlock>) => void;
+  deleteConnectedTimeBlock: (id: string) => void;
+  completeTimeBlock: (id: string, actualDurationMinutes?: number) => void;
+  rescheduleTimeBlock: (id: string, newDate: string, newStartTime: string, newDurationMinutes?: number) => void;
 
   isActionSheetOpen: boolean;
   setIsActionSheetOpen: (open: boolean) => void;
@@ -2419,6 +2449,428 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     soundManager.playChime('click');
   };
 
+  // ==========================================
+  // BQ-007: UNIFIED TASKS, GOALS & TIME BLOCKS
+  // ==========================================
+
+  const addConnectedTask = (taskData: Omit<ConnectedTask, 'id' | 'createdAt' | 'updatedAt'>): ConnectedTask => {
+    const now = Date.now();
+    const newTask: ConnectedTask = {
+      ...taskData,
+      id: `task_${now}_${Math.random().toString(36).slice(2, 6)}`,
+      createdAt: now,
+      updatedAt: now,
+    };
+    setState(prev => {
+      const nextTasks = [...(prev.connectedTasks || []), newTask];
+      let nextGoals = prev.connectedGoals || [];
+      if (newTask.goalId) {
+        nextGoals = nextGoals.map(g => {
+          if (g.id === newTask.goalId && !g.taskIds.includes(newTask.id)) {
+            const updatedTaskIds = [...g.taskIds, newTask.id];
+            const updatedProgress = calculateGoalProgress(g, nextTasks.filter(t => updatedTaskIds.includes(t.id)));
+            return { ...g, taskIds: updatedTaskIds, progressPercent: updatedProgress, updatedAt: now };
+          }
+          return g;
+        });
+      }
+      return {
+        ...prev,
+        connectedTasks: nextTasks,
+        connectedGoals: nextGoals,
+      };
+    });
+    soundManager.playChime('click');
+    showToast(`Task "${newTask.title}" added`);
+    return newTask;
+  };
+
+  const updateConnectedTask = (id: string, updates: Partial<ConnectedTask>) => {
+    const now = Date.now();
+    setState(prev => {
+      const nextTasks = (prev.connectedTasks || []).map(t => {
+        if (t.id === id) {
+          return { ...t, ...updates, updatedAt: now };
+        }
+        return t;
+      });
+
+      const affectedTask = nextTasks.find(t => t.id === id);
+      let nextGoals = prev.connectedGoals || [];
+      if (affectedTask?.goalId) {
+        nextGoals = nextGoals.map(g => {
+          if (g.id === affectedTask.goalId) {
+            const goalTasks = nextTasks.filter(t => g.taskIds.includes(t.id) || t.goalId === g.id);
+            return {
+              ...g,
+              progressPercent: calculateGoalProgress(g, goalTasks),
+              updatedAt: now,
+            };
+          }
+          return g;
+        });
+      }
+
+      return {
+        ...prev,
+        connectedTasks: nextTasks,
+        connectedGoals: nextGoals,
+      };
+    });
+  };
+
+  const deleteConnectedTask = (id: string) => {
+    setState(prev => {
+      const taskToDelete = (prev.connectedTasks || []).find(t => t.id === id);
+      const nextTasks = (prev.connectedTasks || []).filter(t => t.id !== id);
+      const nextBlocks = (prev.connectedTimeBlocks || []).filter(b => b.id !== id && b.linkedEntityId !== id);
+
+      let nextGoals = prev.connectedGoals || [];
+      if (taskToDelete?.goalId) {
+        nextGoals = nextGoals.map(g => {
+          if (g.id === taskToDelete.goalId) {
+            const updatedTaskIds = g.taskIds.filter(tid => tid !== id);
+            const goalTasks = nextTasks.filter(t => updatedTaskIds.includes(t.id) || t.goalId === g.id);
+            return {
+              ...g,
+              taskIds: updatedTaskIds,
+              progressPercent: calculateGoalProgress(g, goalTasks),
+              updatedAt: Date.now(),
+            };
+          }
+          return g;
+        });
+      }
+
+      return {
+        ...prev,
+        connectedTasks: nextTasks,
+        connectedTimeBlocks: nextBlocks,
+        connectedGoals: nextGoals,
+      };
+    });
+    soundManager.playChime('click');
+    showToast('Task deleted');
+  };
+
+  const toggleConnectedTaskStatus = (id: string) => {
+    const now = Date.now();
+    let completedNow = false;
+    let taskTitle = '';
+
+    setState(prev => {
+      const target = (prev.connectedTasks || []).find(t => t.id === id);
+      if (!target) return prev;
+
+      completedNow = target.status !== 'done';
+      taskTitle = target.title;
+      const nextStatus: TaskStatus = completedNow ? 'done' : 'todo';
+      const completedAt = completedNow ? now : null;
+
+      const nextTasks = (prev.connectedTasks || []).map(t => {
+        if (t.id === id) {
+          return {
+            ...t,
+            status: nextStatus,
+            completedAt,
+            updatedAt: now,
+          };
+        }
+        return t;
+      });
+
+      const nextBlocks = (prev.connectedTimeBlocks || []).map(b => {
+        if (b.id === id || b.linkedEntityId === id) {
+          return {
+            ...b,
+            outcome: (completedNow ? 'completed' : 'scheduled') as TimeBlockOutcome,
+            updatedAt: now,
+          };
+        }
+        return b;
+      });
+
+      let nextGoals = prev.connectedGoals || [];
+      if (target.goalId) {
+        nextGoals = nextGoals.map(g => {
+          if (g.id === target.goalId) {
+            const goalTasks = nextTasks.filter(t => g.taskIds.includes(t.id) || t.goalId === g.id);
+            return {
+              ...g,
+              progressPercent: calculateGoalProgress(g, goalTasks),
+              updatedAt: now,
+            };
+          }
+          return g;
+        });
+      }
+
+      let nextEvents = prev.progressEvents || [];
+      if (completedNow) {
+        const pe = createProgressEvent({
+          sourceEntityType: 'task',
+          sourceEntityId: id,
+          pillar: target.pillar,
+          xpEarned: 15,
+          coinsEarned: 5,
+          metadata: { title: target.title },
+        });
+        nextEvents = [...nextEvents, pe];
+      }
+
+      return {
+        ...prev,
+        connectedTasks: nextTasks,
+        connectedTimeBlocks: nextBlocks,
+        connectedGoals: nextGoals,
+        progressEvents: nextEvents,
+      };
+    });
+
+    if (completedNow) {
+      soundManager.playChime('success');
+      awardXp(15, `Completed task: ${taskTitle}`);
+      awardCoins(5);
+      showToast(`⚡ Completed task "${taskTitle}" (+15 XP, +5 coins)`);
+    } else {
+      soundManager.playChime('click');
+      showToast(`Task reopened`);
+    }
+  };
+
+  const addConnectedGoal = (goalData: Omit<ConnectedGoal, 'id' | 'createdAt' | 'updatedAt' | 'progressPercent'>): ConnectedGoal => {
+    const now = Date.now();
+    const newGoal: ConnectedGoal = {
+      ...goalData,
+      id: `goal_${now}_${Math.random().toString(36).slice(2, 6)}`,
+      progressPercent: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+    setState(prev => ({
+      ...prev,
+      connectedGoals: [...(prev.connectedGoals || []), newGoal],
+    }));
+    soundManager.playChime('success');
+    showToast(`🎯 Goal "${newGoal.title}" created!`);
+    return newGoal;
+  };
+
+  const updateConnectedGoal = (id: string, updates: Partial<ConnectedGoal>) => {
+    const now = Date.now();
+    setState(prev => ({
+      ...prev,
+      connectedGoals: (prev.connectedGoals || []).map(g => {
+        if (g.id === id) {
+          const updated = { ...g, ...updates, updatedAt: now };
+          const linkedTasks = (prev.connectedTasks || []).filter(t => updated.taskIds?.includes(t.id) || t.goalId === id);
+          updated.progressPercent = calculateGoalProgress(updated, linkedTasks);
+          return updated;
+        }
+        return g;
+      }),
+    }));
+    soundManager.playChime('click');
+  };
+
+  const deleteConnectedGoal = (id: string) => {
+    setState(prev => ({
+      ...prev,
+      connectedGoals: (prev.connectedGoals || []).filter(g => g.id !== id),
+      connectedTasks: (prev.connectedTasks || []).map(t => {
+        if (t.goalId === id) {
+          return { ...t, goalId: null, isBacklog: t.timeBlockId == null, updatedAt: Date.now() };
+        }
+        return t;
+      }),
+    }));
+    soundManager.playChime('click');
+    showToast('Goal deleted (linked tasks preserved in backlog)');
+  };
+
+  const toggleGoalMilestone = (goalId: string, milestoneId: string) => {
+    const now = Date.now();
+    let isCompletedNow = false;
+    let milestoneTitle = '';
+
+    setState(prev => {
+      const nextGoals = (prev.connectedGoals || []).map(g => {
+        if (g.id === goalId) {
+          const nextMilestones = g.milestones.map(m => {
+            if (m.id === milestoneId) {
+              isCompletedNow = !m.isCompleted;
+              milestoneTitle = m.title;
+              return {
+                ...m,
+                isCompleted: isCompletedNow,
+                completedAt: isCompletedNow ? now : null,
+              };
+            }
+            return m;
+          });
+          const updatedGoal = { ...g, milestones: nextMilestones, updatedAt: now };
+          const linkedTasks = (prev.connectedTasks || []).filter(t => updatedGoal.taskIds?.includes(t.id) || t.goalId === goalId);
+          updatedGoal.progressPercent = calculateGoalProgress(updatedGoal, linkedTasks);
+          return updatedGoal;
+        }
+        return g;
+      });
+
+      return {
+        ...prev,
+        connectedGoals: nextGoals,
+      };
+    });
+
+    if (isCompletedNow) {
+      soundManager.playChime('success');
+      awardXp(30, `Achieved milestone: ${milestoneTitle}`);
+      awardCoins(10);
+      showToast(`🏆 Milestone achieved: "${milestoneTitle}" (+30 XP, +10 coins)!`);
+    } else {
+      soundManager.playChime('click');
+    }
+  };
+
+  const addConnectedTimeBlock = (blockData: Omit<ConnectedTimeBlock, 'id' | 'createdAt' | 'updatedAt'>): ConnectedTimeBlock => {
+    const now = Date.now();
+    const newBlock: ConnectedTimeBlock = {
+      ...blockData,
+      id: `block_${now}_${Math.random().toString(36).slice(2, 6)}`,
+      createdAt: now,
+      updatedAt: now,
+    };
+    setState(prev => ({
+      ...prev,
+      connectedTimeBlocks: [...(prev.connectedTimeBlocks || []), newBlock],
+    }));
+    soundManager.playChime('click');
+    showToast(`Time block "${newBlock.title}" scheduled at ${newBlock.startTime}`);
+    return newBlock;
+  };
+
+  const updateConnectedTimeBlock = (id: string, updates: Partial<ConnectedTimeBlock>) => {
+    const now = Date.now();
+    setState(prev => ({
+      ...prev,
+      connectedTimeBlocks: (prev.connectedTimeBlocks || []).map(b => {
+        if (b.id === id) {
+          return { ...b, ...updates, updatedAt: now };
+        }
+        return b;
+      }),
+    }));
+  };
+
+  const deleteConnectedTimeBlock = (id: string) => {
+    setState(prev => ({
+      ...prev,
+      connectedTimeBlocks: (prev.connectedTimeBlocks || []).filter(b => b.id !== id),
+      connectedTasks: (prev.connectedTasks || []).map(t => {
+        if (t.timeBlockId === id || t.id === id) {
+          return { ...t, timeBlockId: null, isBacklog: true, updatedAt: Date.now() };
+        }
+        return t;
+      }),
+    }));
+    soundManager.playChime('click');
+    showToast('Time block removed');
+  };
+
+  const completeTimeBlock = (id: string, actualDurationMinutes?: number) => {
+    const now = Date.now();
+    let blockTitle = '';
+    let category = 'deep-work';
+    let durationMins = 30;
+
+    setState(prev => {
+      const targetBlock = (prev.connectedTimeBlocks || []).find(b => b.id === id);
+      if (!targetBlock) return prev;
+
+      blockTitle = targetBlock.title;
+      category = targetBlock.category;
+      durationMins = actualDurationMinutes || targetBlock.actualDurationMinutes || targetBlock.estimatedDurationMinutes || 30;
+
+      const nextBlocks = (prev.connectedTimeBlocks || []).map(b => {
+        if (b.id === id) {
+          return {
+            ...b,
+            outcome: 'completed' as TimeBlockOutcome,
+            actualDurationMinutes: durationMins,
+            updatedAt: now,
+          };
+        }
+        return b;
+      });
+
+      const nextTasks = (prev.connectedTasks || []).map(t => {
+        if (t.id === id || t.timeBlockId === id || t.id === targetBlock.linkedEntityId) {
+          return {
+            ...t,
+            status: 'done' as TaskStatus,
+            completedAt: now,
+            actualDurationMinutes: durationMins,
+            updatedAt: now,
+          };
+        }
+        return t;
+      });
+
+      const pillar: TaskPillar = category === 'fitness' ? 'body' : category === 'creative' ? 'build' : 'learn';
+      const pe = createProgressEvent({
+        sourceEntityType: targetBlock.linkedEntityType || 'standalone',
+        sourceEntityId: id,
+        pillar,
+        xpEarned: 20,
+        coinsEarned: 5,
+        dateStr: targetBlock.date,
+        metadata: { title: blockTitle, durationMinutes: durationMins },
+      });
+
+      return {
+        ...prev,
+        connectedTimeBlocks: nextBlocks,
+        connectedTasks: nextTasks,
+        progressEvents: [...(prev.progressEvents || []), pe],
+      };
+    });
+
+    soundManager.playChime('success');
+    awardXp(20, `Completed focus block: ${blockTitle}`);
+    awardCoins(5);
+    showToast(`⏱️ Completed "${blockTitle}" (+20 XP, +5 coins)!`);
+  };
+
+  const rescheduleTimeBlock = (id: string, newDate: string, newStartTime: string, newDurationMinutes?: number) => {
+    const now = Date.now();
+    setState(prev => ({
+      ...prev,
+      connectedTimeBlocks: (prev.connectedTimeBlocks || []).map(b => {
+        if (b.id === id) {
+          const duration = newDurationMinutes || b.estimatedDurationMinutes || 30;
+          const [sh, sm] = newStartTime.split(':').map(n => parseInt(n, 10) || 0);
+          const totalMins = sh * 60 + sm + duration;
+          const eh = Math.floor(totalMins / 60) % 24;
+          const em = totalMins % 60;
+          const endTime = `${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`;
+
+          return {
+            ...b,
+            date: newDate,
+            startTime: newStartTime,
+            endTime,
+            estimatedDurationMinutes: duration,
+            outcome: 'scheduled' as TimeBlockOutcome,
+            updatedAt: now,
+          };
+        }
+        return b;
+      }),
+    }));
+    soundManager.playChime('click');
+    showToast(`Rescheduled to ${newDate} at ${newStartTime}`);
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -2524,6 +2976,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         updateRelationshipContact,
         deleteRelationshipContact,
         logRelationshipCheckIn,
+        addConnectedTask,
+        updateConnectedTask,
+        deleteConnectedTask,
+        toggleConnectedTaskStatus,
+        addConnectedGoal,
+        updateConnectedGoal,
+        deleteConnectedGoal,
+        toggleGoalMilestone,
+        addConnectedTimeBlock,
+        updateConnectedTimeBlock,
+        deleteConnectedTimeBlock,
+        completeTimeBlock,
+        rescheduleTimeBlock,
         isActionSheetOpen,
         setIsActionSheetOpen,
         isCopilotOpen,
