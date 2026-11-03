@@ -1,30 +1,29 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { CalendarCheck, Dumbbell, Sprout, Heart, BarChart3, Plus } from 'lucide-react';
+import { CalendarCheck, Sprout, Heart, BarChart3, Plus } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
 
 export const BottomNav: React.FC = () => {
   const { activeTab, setActiveTab, setIsActionSheetOpen } = useApp();
 
-  const handleTabClick = (tab: 'today' | 'body' | 'growth' | 'reflect' | 'insights') => {
+  const handleTabClick = (tab: 'today' | 'growth' | 'reflect' | 'insights') => {
     soundManager.playChime('click');
     setActiveTab(tab);
   };
 
   const isTodayActive = activeTab === 'today';
-  const isBodyActive = activeTab === 'body' || activeTab === 'workout';
-  const isGrowthActive = activeTab === 'growth' || activeTab === 'skills' || activeTab === 'learn' || activeTab === 'books' || activeTab === 'videos';
+  const isGrowthActive = activeTab === 'growth' || activeTab === 'body' || activeTab === 'workout' || activeTab === 'skills' || activeTab === 'learn' || activeTab === 'books' || activeTab === 'videos';
   const isReflectActive = activeTab === 'reflect' || activeTab === 'journal' || activeTab === 'urge';
   const isInsightsActive = activeTab === 'insights' || activeTab === 'stats';
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-40 bg-[#141816]/95 backdrop-blur-md border-t border-[#384A41] shadow-2xl light:bg-white/95 light:border-[#E5E3DA]">
-      <div className="max-w-lg mx-auto flex items-center justify-between px-3 py-1.5 relative">
+      <div className="max-w-lg mx-auto flex items-center justify-between px-4 py-1.5 relative">
         {/* Tab 1: Today */}
         <button
           onClick={() => handleTabClick('today')}
           aria-label="Today Execution Hub"
-          className={`flex flex-col items-center justify-center gap-0.5 min-w-[48px] min-h-[44px] py-1 px-1.5 rounded-xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] min-h-[44px] py-1 px-2 rounded-xl transition-all ${
             isTodayActive
               ? 'text-[#34D399] font-black light:text-[#2D6A4F]'
               : 'text-[#859A90] hover:text-[#F4F7F4] font-medium light:text-[#5C655E]'
@@ -36,20 +35,20 @@ export const BottomNav: React.FC = () => {
           <span className="text-[10px] tracking-tight">Today</span>
         </button>
 
-        {/* Tab 2: Body (Calisthenics & Fitness Hub) */}
+        {/* Tab 2: Growth (Growth & Learning: Skills, Body, Roadmap, Lab, Recall, Library) */}
         <button
-          onClick={() => handleTabClick('body')}
-          aria-label="Body Fitness & Heatmap Hub"
-          className={`flex flex-col items-center justify-center gap-0.5 min-w-[48px] min-h-[44px] py-1 px-1.5 rounded-xl transition-all ${
-            isBodyActive
-              ? 'text-[#38BDF8] font-black light:text-[#0284C7]'
+          onClick={() => handleTabClick('growth')}
+          aria-label="Growth Mind Map, Skills & Body"
+          className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] min-h-[44px] py-1 px-2 rounded-xl transition-all ${
+            isGrowthActive
+              ? 'text-[#FBBF24] font-black light:text-[#D97706]'
               : 'text-[#859A90] hover:text-[#F4F7F4] font-medium light:text-[#5C655E]'
           }`}
         >
-          <div className={`p-1 rounded-xl transition-all ${isBodyActive ? 'bg-[#0369A1]/30 shadow-xs shadow-[#38BDF8]/20 scale-105 light:bg-[#E0F2FE]' : ''}`}>
-            <Dumbbell className="w-5 h-5 stroke-[2.2]" />
+          <div className={`p-1 rounded-xl transition-all ${isGrowthActive ? 'bg-[#78350F]/30 shadow-xs shadow-[#FBBF24]/20 scale-105 light:bg-[#FEF3C7]' : ''}`}>
+            <Sprout className="w-5 h-5 stroke-[2.2]" />
           </div>
-          <span className="text-[10px] tracking-tight">Body</span>
+          <span className="text-[10px] tracking-tight">Growth</span>
         </button>
 
         {/* Center Floating Speed Dial Button (+) */}
@@ -65,22 +64,6 @@ export const BottomNav: React.FC = () => {
             <Plus className="w-6 h-6 stroke-[3]" />
           </button>
         </div>
-
-        {/* Tab 3: Growth (Mind Map & Skill Tree) */}
-        <button
-          onClick={() => handleTabClick('growth')}
-          aria-label="Growth Mind Map & Skills"
-          className={`flex flex-col items-center justify-center gap-0.5 min-w-[48px] min-h-[44px] py-1 px-1.5 rounded-xl transition-all ${
-            isGrowthActive
-              ? 'text-[#FBBF24] font-black light:text-[#D97706]'
-              : 'text-[#859A90] hover:text-[#F4F7F4] font-medium light:text-[#5C655E]'
-          }`}
-        >
-          <div className={`p-1 rounded-xl transition-all ${isGrowthActive ? 'bg-[#78350F]/30 shadow-xs shadow-[#FBBF24]/20 scale-105 light:bg-[#FEF3C7]' : ''}`}>
-            <Sprout className="w-5 h-5 stroke-[2.2]" />
-          </div>
-          <span className="text-[10px] tracking-tight">Growth</span>
-        </button>
 
         {/* Tab 4: Reflect (Active Recall, Journal & Virtues) */}
         <button

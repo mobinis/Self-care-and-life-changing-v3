@@ -29,7 +29,9 @@ import {
   RelationshipContact,
   ContactChannel,
   AdaptiveReminderItem,
-  AdaptiveReminderSettings
+  AdaptiveReminderSettings,
+  MultiDayAlarm,
+  AutoBackupLogEntry
 } from '../types';
 import { SeedData } from '../data/seedData';
 import { DateUtils } from '../utils/dateUtils';
@@ -226,8 +228,16 @@ interface AppContextType {
   dismissReminderForToday: (reminderId: string) => void;
   clearReminderSnooze: (reminderId: string) => void;
 
+  // Multi-Day Alarms
+  addMultiDayAlarm: (alarm: Omit<MultiDayAlarm, 'id'>) => void;
+  updateMultiDayAlarm: (id: string, updates: Partial<MultiDayAlarm>) => void;
+  deleteMultiDayAlarm: (id: string) => void;
+  toggleMultiDayAlarm: (id: string) => void;
+
   isActionSheetOpen: boolean;
   setIsActionSheetOpen: (open: boolean) => void;
+  isCopilotOpen: boolean;
+  setIsCopilotOpen: (open: boolean) => void;
   showToast: (msg: string) => void;
   toastMessage: string | null;
 }
@@ -275,6 +285,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const [activeTab, setActiveTab] = useState<NavigationTab>('today');
   const [isActionSheetOpen, setIsActionSheetOpen] = useState<boolean>(false);
+  const [isCopilotOpen, setIsCopilotOpen] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isUnlocked, setIsUnlocked] = useState<boolean>(!state.pinLockEnabled || !state.lockAppLaunch);
 
@@ -293,6 +304,48 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   useEffect(() => {
     storagePersistence.persistState(currentVariant, state);
   }, [currentVariant, state]);
+
+  // Automated 24-Hour Daily JSON Backup Check on App Launch
+  useEffect(() => {
+    const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    const lastCheck = state.lastAutoBackupCheck || 0;
+
+    if (now - lastCheck > ONE_DAY_MS) {
+      const todayStr = DateUtils.todayStr();
+      const stateString = JSON.stringify(state);
+      const sizeBytes = new Blob([stateString]).size;
+
+      const autoSnapshot: BackupSnapshot = {
+        id: 'snap_auto_' + now,
+        timestamp: now,
+        label: `Auto-Backup: Daily Safety (${todayStr})`,
+        level,
+        xp: currentXp,
+        skillsCount: state.nodes.filter(n => n.p !== '0').length,
+        stateJson: stateString
+      };
+
+      const logEntry: AutoBackupLogEntry = {
+        id: 'ab_' + now,
+        date: todayStr,
+        timestamp: now,
+        sizeBytes,
+        status: 'success'
+      };
+
+      setState(prev => ({
+        ...prev,
+        snapshots: [autoSnapshot, ...(prev.snapshots || [])].slice(0, 15),
+        autoBackupLogs: [logEntry, ...(prev.autoBackupLogs || [])].slice(0, 30),
+        lastAutoBackupCheck: now
+      }));
+
+      setTimeout(() => {
+        showToast('🛡️ Automated daily safety backup created');
+      }, 1500);
+    }
+  }, []);
 
   const switchVariant = async (newVariant: AppVariantId) => {
     setCurrentVariant(newVariant);
@@ -2322,6 +2375,53 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     });
   }, []);
 
+  // Multi-Day Alarms Implementation
+  const addMultiDayAlarm = (alarmData: Omit<MultiDayAlarm, 'id'>) => {
+    const newAlarm: MultiDayAlarm = {
+      id: 'alarm_' + Date.now(),
+      ...alarmData
+    };
+    setState(prev => ({
+      ...prev,
+      multiDayAlarms: [...(prev.multiDayAlarms || []), newAlarm]
+    }));
+    soundManager.playChime('success');
+    showToast(`⏰ Alarm "${alarmData.label}" scheduled!`);
+  };
+
+  const updateMultiDayAlarm = (id: string, updates: Partial<MultiDayAlarm>) => {
+    setState(prev => ({
+      ...prev,
+      multiDayAlarms: (prev.multiDayAlarms || []).map(a => a.id === id ? { ...a, ...updates } : a)
+    }));
+    soundManager.playChime('click');
+    showToast('Alarm updated');
+  };
+
+  const deleteMultiDayAlarm = (id: string) => {
+    setState(prev => ({
+      ...prev,
+      multiDayAlarms: (prev.multiDayAlarms || []).filter(a => a.id !== id)
+    }));
+    soundManager.playChime('click');
+    showToast('Alarm deleted');
+  };
+
+  const toggleMultiDayAlarm = (id: string) => {
+    setState(prev => ({
+      ...prev,
+      multiDayAlarms: (prev.multiDayAlarms || []).map(a => {
+        if (a.id === id) {
+          const next = !a.enabled;
+          showToast(next ? `⏰ Alarm "${a.label}" active` : `Muted "${a.label}"`);
+          return { ...a, enabled: next };
+        }
+        return a;
+      })
+    }));
+    soundManager.playChime('click');
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -2335,6 +2435,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         snoozeReminder,
         dismissReminderForToday,
         clearReminderSnooze,
+        addMultiDayAlarm,
+        updateMultiDayAlarm,
+        deleteMultiDayAlarm,
+        toggleMultiDayAlarm,
         level,
         currentXp,
         neededXp,
@@ -2425,6 +2529,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         logRelationshipCheckIn,
         isActionSheetOpen,
         setIsActionSheetOpen,
+        isCopilotOpen,
+        setIsCopilotOpen,
         showToast,
         toastMessage,
         currentVariant,

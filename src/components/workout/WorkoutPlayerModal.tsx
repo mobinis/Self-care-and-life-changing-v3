@@ -143,7 +143,7 @@ export const WorkoutPlayerModal: React.FC<WorkoutPlayerModalProps> = ({
     if (!isRestTimerActive || restSecondsRemaining === null) return;
     if (restSecondsRemaining <= 0) {
       if (soundEnabled) {
-        soundManager.playRestBeep(true);
+        soundManager.playWhistle();
       }
       setIsRestTimerActive(false);
       setRestSecondsRemaining(0);
@@ -152,7 +152,7 @@ export const WorkoutPlayerModal: React.FC<WorkoutPlayerModalProps> = ({
     }
 
     if (soundEnabled && (restSecondsRemaining === 3 || restSecondsRemaining === 2 || restSecondsRemaining === 1)) {
-      soundManager.playRestBeep(false);
+      soundManager.playCountdownPing(restSecondsRemaining);
     }
 
     const interval = setInterval(() => {

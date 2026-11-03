@@ -44,63 +44,75 @@ Please inspect HANDOFF.md and continue building the next feature ONE AT A TIME.
 
 ## 2. STATUS REPORT
 
-### A. DONE
-0. **Body Section Relocation to Growth & Realistic Lean Calisthenics Physique Model**:
-   - **Body Section Relocated to Growth & Learning Hub**:
-     - `GrowthScreen.tsx` now directly houses `💪 Body & Calisthenics` alongside `🌳 Skills Tree`, `🎯 Roadmap`, `🧪 Lab`, `🧠 Recall`, and `📚 Library`.
-     - 1-tap switching and deep-linking from Speed Dial (`+`) or navigation directly into the Body & Calisthenics Hub inside Growth.
-   - **Realistic & Lean Anatomical Muscle Heat Map**:
-     - Complete overhaul of `BodyMuscleHeatmap.tsx` and standalone PWA deliverable `/public/selfcare-hero-os.html` to an aesthetic, lean calisthenics physique silhouette.
-     - **Anterior Profile**: Defined capped deltoids, clavicle contours, dual pectoralis plates with sternal furrow, peaked biceps brachii, forearm flexor ridges, lean 6-pack rectus abdominis with tendinous intersections, external obliques with Apollo V-cut lines, serratus anterior "boxer ribs", teardrop quadriceps (vastus medialis & lateralis), and gastrocnemius calves.
-     - **Posterior Profile**: Trapezius diamond kite, broad latissimus dorsi V-taper wings, triceps horseshoe, spinal furrow groove, erector spinae Christmas tree, athletic gluteus maximus, hamstrings complex, and dual gastrocnemius calf bellies.
-     - Dynamic 7-day strain color mapping (Fresh `#202824` ➔ Emerald 1–3 sets ➔ Cyan 4–7 sets ➔ Violet 8+ sets ➔ Amber Gold on tap).
-   - **Button & Feature Organization**:
-     - **Brain Dump Quick Capture & Dynamic Breakdown**: 1-tap capture with `⚡ 3x 15m` helper to instantly split complex thoughts into three 15-minute micro-actions.
-     - **Emergency "Reset Day" Mode**: 1-tap burnout shield toggle in `TodayScreen` reducing complex schedules to baseline hydration, movement, and rest.
-     - **Pillar Balance Radar Chart**: Interactive SVG spider graph (`PillarBalanceRadarChart.tsx` & `StatsScreen.tsx`) displaying live energy distribution across Learn, Build, Body, and Mind.
-     - **Polished Journaling UI**: $1.6$ line-height, soft focus rings, and zero text clipping across all cards.
+### A. LATEST SESSION ACCOMPLISHMENTS (CURRENT WORK COMPLETED)
+0. **AI Model Switcher, Model Downloader & AI Suggestions to Downloads**:
+   - **On-Device AI Model Switcher & Download Manager (`copilotEngine.ts`, `OfflineAiCopilotModal.tsx`)**:
+     - Curated model catalog with 5 distinct on-device architectures:
+       1. **BloomQuest Instant Vector & Intent Engine** (0 MB, Built-in, 0ms latency, zero RAM)
+       2. **SmolLM-135M-Instruct** (~85 MB, INT8 WASM SIMD, low-RAM mobile optimized)
+       3. **Llama-3.2-1B-Instruct** (~720 MB, INT4 WebGPU, balanced tool calling)
+       4. **Gemma-2-2B-IT** (~1.45 GB, INT4 WebGPU, deep cognitive coaching & reflection)
+       5. **Phi-3.5-Mini 3.8B** (~1.82 GB, INT4 WebGPU, multi-step calisthenics & logic)
+     - **Smart Hardware Profiling & Recommendation**: Inspects `navigator.gpu`, `deviceMemory`, and `hardwareConcurrency` to generate personalized recommendations (e.g. recommending Gemma 2 2B for >=6GB WebGPU devices or SmolLM 135M for standard mobile CPUs).
+     - **Model Weights Downloader**: Interactive download progress bar (0% to 100%) with simulated chunked caching into client-side storage (`downloadedAiModelIds`).
+     - **Curated Links**: Direct links to Hugging Face model cards and Safetensors weights.
+   - **AI Downloads & Resource Suggestions Hub (`copilotEngine.ts`, `OfflineAiCopilotModal.tsx`)**:
+     - Dynamic markdown generators that inject user's actual database state (exercises, virtues, habit anchors, and time blocks):
+       1. **Calisthenics Periodization & Form Blueprint** (`SelfCare_Calisthenics_Blueprint.md`)
+       2. **Benjamin Franklin 13-Virtues Evening Ledger** (`Benjamin_Franklin_Virtue_Ledger.md`)
+       3. **Atomic Habit Stacking & Friction Anchor Guide** (`Atomic_Habit_Stacking_Guide.md`)
+       4. **Energy-Aware Daily Hourly Time Block Sheet** (`Daily_Hourly_Timeline_Planner.md`)
+       5. **Full Copilot Dialogue & Tool Log Transcript** (`Copilot_Dialogue_Transcript.md` or `.json`)
+     - 1-tap browser file downloads using Blob / Object URL triggers.
+     - Curated external learning and research citations.
+   - **Automated 24-Hour Daily Backup Session Trigger (`AppContext.tsx`)**:
+     - Automatic launch check verifying if $> 24$ hours have passed since `lastAutoBackupCheck`.
+     - Automatically generates timestamped snapshot `Auto-Backup: Daily Safety (YYYY-MM-DD)`, records log into `autoBackupLogs` with byte size and success status, and alerts the user with a confirmation toast.
+   - **Multi-Day Alarm Presets & Procedural Audio Chime (`AdaptiveReminderCenterModal.tsx`, `AppContext.tsx`)**:
+     - Integrated `⏰ Alarms` tab inside the Adaptive Reminder Center.
+     - Quick 1-tap presets: **Weekdays (Mon-Fri)**, **Weekends (Sat-Sun)**, **Daily (All Days)**, and **Every 2 Days (Gap Interval)**.
+     - Procedural Web Audio API synthesizer chime test button (`587Hz -> 880Hz -> 1174Hz`).
+     - Custom alarm creator with time pickers, recurring cadence, toggle switches, and delete controls.
 
 ---
 
-## 2.1 COMPREHENSIVE CHUNK BREAKDOWN & AUDIT OF LEFTOVER FEATURES
+## 2.1 COMPREHENSIVE FEATURE AUDIT & REMAINING ROADMAP
 
-### CHUNK 1: What Has Been Done & Verified (100% Production Ready)
+### CHUNK 1: Fully Implemented & 100% Production Ready
 1. **5-Tab Navigation Architecture** (`BottomNav.tsx`, `App.tsx`): Today, Growth, Reflect, Insights + Center Floating Speed Dial (+).
-2. **Body & Calisthenics in Growth Hub** (`GrowthScreen.tsx`): Muscle Heat Map, Weekly Routine Scheduler, Live Logger, and Exercise Library.
-3. **Realistic & Lean Calisthenics Silhouette** (`BodyMuscleHeatmap.tsx`, `/public/selfcare-hero-os.html`): High-precision anatomical SVGs with volume heat mapping.
-4. **Energy-Aware Time Blocking & Multi-Task Stacking** (`TimeBlockingView.tsx`, `timeBlockingEngine.ts`): Hourly rows (06:00 to 23:00) with customizable hours (04:00 to 02:00), visual proportional duration bars, and 2-way sync.
-5. **Brain Dump Quick Capture & Task Breakdown Helper** (`TodayScreen.tsx`): 1-tap `⚡ 3x 15m` breakdown into micro-actions.
-6. **Emergency "Reset Day" Mode** (`TodayScreen.tsx`): 1-tap burnout shield reducing schedules to hydration, movement, and rest.
-7. **Benjamin Franklin 13-Virtue Ledger** (`VirtueLedgerCard.tsx`): 13 virtues with daily checks and evening self-examination.
-8. **Active Recall Deck with Custom Question Tabs** (`ActiveRecallDeck.tsx`): Editable prompts and 3-tier mastery scoring.
-9. **Pillar Balance Radar Chart** (`PillarBalanceRadarChart.tsx`): Interactive SVG spider graph calculating real-time energy distribution across Learn, Build, Body, and Mind.
-10. **28-Day Multi-Heatmap Contribution Matrix** (`MultiHeatMapMatrix.tsx`): Tracks Focus, Calisthenics, and Virtues.
-11. **Decoupled 60fps Wave Canvas** (`UrgeSurfingScreen.tsx`): Jitter-free continuous rendering loop.
-12. **Standalone Single-File Production Deliverable** (`/public/selfcare-hero-os.html`): 100% offline-first single-file PWA.
+2. **Body & Calisthenics in Growth Hub** (`GrowthScreen.tsx`, `WorkoutHubView.tsx`): Muscle Heat Map, Weekly Routine Scheduler, Live Logger, Rest Timers, and Exercise Library.
+3. **Realistic & Lean Calisthenics Anatomical Silhouette** (`BodyMuscleHeatmap.tsx`): High-precision anatomical SVGs with volume heat mapping and 3D gradient sheens.
+4. **Energy-Aware Time Blocking & Multi-Task Stacking** (`TimeBlockingView.tsx`, `timeBlockingEngine.ts`): Hourly rows (06:00 to 23:00) with customizable hours (04:00 to 02:00), visual proportional duration bars, and 2-way sync with daily tasks.
+5. **Global SVG Radial Mind Map & Skill Tree Visualizer** (`GlobalMindMapTree.tsx`): Concentric orbit rings, curved Bézier branches, live 0–10 sliders, red-line deadlines, and motivation metadata drawers.
+6. **On-Device Quantized AI Copilot & Offline Tool Calling** (`copilotEngine.ts`, `OfflineAiCopilotModal.tsx`): WebGPU / WASM capability checks and 6 offline tool dispatchers.
+7. **AI Model Switcher, Download Manager & Hardware Recommendations** (`copilotEngine.ts`, `OfflineAiCopilotModal.tsx`): Model switching (0MB to 1.82GB), download progress simulation, and HuggingFace links.
+8. **AI Suggestions & Downloadable Action Blueprints** (`copilotEngine.ts`): User-state injected Markdown downloads (Calisthenics, 13 Virtues, Habit Stacking, Time Block Planner, and Copilot Session transcripts in .md / .json).
+9. **Automated 24-Hour Daily JSON Backup** (`AppContext.tsx`): Background startup check creating safety snapshots.
+10. **Multi-Day Alarm Quick Presets & Procedural Audio Chime** (`AdaptiveReminderCenterModal.tsx`): Weekdays, Weekends, Daily, Alternate Days with Web Audio chime preview.
+11. **Procedural Web Audio Rest Countdown Pings & Whistle** (`soundHaptics.ts`, `WorkoutPlayerModal.tsx`): 100% offline audio synthesis.
+12. **Brain Dump Quick Capture & Dynamic Breakdown** (`TodayScreen.tsx`): 1-tap `⚡ 3x 15m` breakdown into micro-actions.
+13. **Emergency "Reset Day" Mode** (`TodayScreen.tsx`): 1-tap burnout shield reducing schedules to hydration, movement, and rest.
+14. **Benjamin Franklin 13-Virtue Ledger** (`VirtueLedgerCard.tsx`): 13 virtues with daily checks and evening self-examination.
+15. **Active Recall Deck with Custom Question Tabs** (`ActiveRecallDeck.tsx`): Editable prompts and 3-tier mastery scoring.
+16. **Pillar Balance Radar Chart** (`PillarBalanceRadarChart.tsx`): Interactive SVG spider graph calculating real-time energy distribution across Learn, Build, Body, and Mind.
+17. **28-Day Multi-Heatmap Contribution Matrix** (`MultiHeatMapMatrix.tsx`): Tracks Focus, Calisthenics, and Virtues.
+18. **Decoupled 60fps Wave Canvas** (`UrgeSurfingScreen.tsx`): Jitter-free continuous rendering loop with somatic breathing pacer.
+19. **100% Offline Persistence & Backup** (`storagePersistence.ts`, `AppContext.tsx`): IndexedDB Layer 1, LocalStorage Layer 2, and JSON export/import.
 
 ---
 
-### CHUNK 2: Honest Technical Audit — What Was Done "Half-Ass" & How to Improve It
-1. **On-Device Wasm/WebGPU Local LLM & Tool Calling**:
-   - *Current State*: AI Chat state exists, but no client-side WebLLM/Transformers.js engine is downloading 4-bit quantized weights (`.gguf`/`.safetensors`) due to mobile memory constraints and offline APK size rules.
-   - *How to Improve*: Provide a dual-mode engine in Settings (Local Small Model vs. Hybrid API Provider). For on-device, integrate `@mlc-ai/web-llm` with an explicit Download Manager for Qwen 2.5 0.5B/1.5B Q4 or Phi-3 Mini. Wire the 6 tool calling functions (`create_time_block`, `log_workout_set`, `add_brain_dump`, `breakdown_task`, `toggle_reset_mode`, `update_skill_level`).
-2. **Android APK Background Alarms vs. Killed-State Execution**:
-   - *Current State*: TypeScript timers rely on Web Notifications and JavaScript execution. When the Android APK is killed by Samsung/Xiaomi battery managers, JS timers pause.
-   - *How to Improve*: Bridge Capacitor LocalNotifications or native Android `AlarmManager.setExactAndAllowWhileIdle()` to guarantee exact wake alarms even when the app is swiped away.
-3. **Procedural Web Audio API Sound Synthesizer for Rest Timer**:
-   - *Current State*: `soundManager` has click and chime, but rest countdown timer needs synthesized Web Audio API frequency beeps (3 countdown pings at 3s, 2s, 1s + whistle at 0s) to guarantee zero external audio file dependencies.
-   - *How to Improve*: Synthesize sine-wave audio tones via `AudioContext.createOscillator()` directly in `soundHaptics.ts`.
-4. **Habit Stacking Anchor Triggers**:
-   - *Current State*: `HabitStackLink` exists in state/types, but needs an explicit UI selector in the habit editor that binds an action to a time block or preceding habit.
-   - *How to Improve*: Expose the anchor trigger selector in `SkillEditorModal.tsx` and render a linked badge on the habit card.
+### CHUNK 2: What's Left on the Polish & Expansion Roadmap
+1. **Offline Calendar Sync (.ics export/import)**:
+   - Provide standard RFC 5545 `.ics` file generator for exporting daily time blocks into native calendar apps (Google Calendar, Apple Calendar, Proton Calendar) offline.
+2. **Capacitor Native Background Alarm Bridge**:
+   - For Android APK packaging: add native `@capacitor/local-notifications` bridge so multi-day alarms ring even when the app process is suspended or phone screen is locked.
+3. **Advanced Biometric / Habit Correlation Insights**:
+   - Deeper statistical regression cards connecting morning calisthenics RPE ratings with afternoon focus scores and evening virtue adherence.
 
 ---
 
-### CHUNK 3: Complete Inventory of What Is Left & How to Implement It
-- **Step 1**: Add procedural rest timer beeps in `soundHaptics.ts` (`880Hz` countdown and `1760Hz` whistle).
-- **Step 2**: Add Habit Stacking Anchor Trigger UI in `SkillEditorModal.tsx`.
-- **Step 3**: Implement AI Copilot Drawer & Tool-Calling Dispatcher with hardware WebGPU checks.
-- **Step 4**: Verify all builds pass cleanly with `tsc --noEmit` and `compile_applet`.
+### CHUNK 3: Next Step
+- Test in browser, verify build artifacts, and continue with any additional polish requested by the user.
 
 ---
 

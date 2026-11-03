@@ -17,12 +17,16 @@ import {
   ChevronRight,
   Flame,
   Zap,
-  Smartphone
+  Smartphone,
+  Plus,
+  Trash2,
+  Play
 } from 'lucide-react';
 import {
   AdaptiveReminderItem,
   AdaptiveReminderCategory,
-  AdaptiveUrgency
+  AdaptiveUrgency,
+  MultiDayAlarm
 } from '../../types';
 import { soundManager } from '../../utils/soundHaptics';
 import {
@@ -53,12 +57,49 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
     dismissReminderForToday,
     toggleHabit,
     logRelationshipCheckIn,
-    showToast
+    showToast,
+    addMultiDayAlarm,
+    updateMultiDayAlarm,
+    deleteMultiDayAlarm,
+    toggleMultiDayAlarm
   } = useApp();
 
   const settings = state.adaptiveReminderSettings || DEFAULT_ADAPTIVE_REMINDER_SETTINGS;
-  const [selectedFilter, setSelectedFilter] = useState<'all' | 'routines' | 'targets' | 'relationships' | 'circadian' | 'settings'>('all');
+  const [selectedFilter, setSelectedFilter] = useState<'all' | 'routines' | 'targets' | 'relationships' | 'circadian' | 'alarms' | 'settings'>('all');
   const [snoozeMenuOpenId, setSnoozeMenuOpenId] = useState<string | null>(null);
+
+  // New Alarm Form State
+  const [newAlarmLabel, setNewAlarmLabel] = useState<string>('');
+  const [newAlarmTime, setNewAlarmTime] = useState<string>('07:30');
+  const [newAlarmPreset, setNewAlarmPreset] = useState<'weekdays' | 'weekends' | 'daily' | 'custom'>('weekdays');
+  const [newAlarmInterval, setNewAlarmInterval] = useState<number>(1);
+  const [isAddingAlarm, setIsAddingAlarm] = useState<boolean>(false);
+
+  // Web Audio Alarm Preview Beep
+  const playAlarmPreviewSound = () => {
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) {
+        soundManager.playChime('timer');
+        return;
+      }
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+      osc.frequency.setValueAtTime(880, ctx.currentTime + 0.12);
+      osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.24);
+      gain.gain.setValueAtTime(0.2, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.45);
+    } catch {
+      soundManager.playChime('timer');
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -278,6 +319,16 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
             >
               🌙 Rest & Curfew
             </button>
+            <button
+              onClick={() => setSelectedFilter('alarms')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all ${
+                selectedFilter === 'alarms'
+                  ? 'bg-[#3D7D62] text-white shadow-xs'
+                  : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              }`}
+            >
+              ⏰ Alarms ({(state.multiDayAlarms || []).length})
+            </button>
           </div>
         )}
 
@@ -396,6 +447,294 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                     />
                   </label>
                 ))}
+              </div>
+            </div>
+          ) : selectedFilter === 'alarms' ? (
+            /* Multi-Day Alarms & Presets View */
+            <div className="space-y-4">
+              {/* Audio Test Bar & Presets Card */}
+              <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] light:bg-white light:border-[#E5E3DA] space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-[#34D399]" />
+                    <h3 className="text-xs font-black uppercase tracking-wider text-[#F4F7F4] light:text-[#1C221E]">
+                      Multi-Day Alarm Presets
+                    </h3>
+                  </div>
+                  <button
+                    onClick={playAlarmPreviewSound}
+                    className="px-2.5 py-1 rounded-xl bg-[#242D29] border border-[#384A41] text-[11px] font-bold text-[#34D399] hover:border-[#3D7D62] flex items-center gap-1.5 transition-all light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                    title="Test alarm chime sound"
+                  >
+                    <Play className="w-3 h-3 fill-current" />
+                    <span>Test Audio Beep</span>
+                  </button>
+                </div>
+
+                <p className="text-xs text-[#859A90] light:text-[#5C655E]">
+                  Quickly schedule recurring multi-day alarms with custom interval gaps and day-of-week anchors.
+                </p>
+
+                {/* Quick Presets Grid */}
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => {
+                      addMultiDayAlarm({
+                        label: 'Weekday Morning Focus Anchor',
+                        times: ['07:00'],
+                        intervalDays: 1,
+                        startDate: new Date().toISOString().split('T')[0],
+                        enabled: true,
+                        soundChime: true,
+                        presetType: 'weekdays',
+                        daysOfWeek: [1, 2, 3, 4, 5],
+                        category: 'focus'
+                      });
+                    }}
+                    className="p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] hover:border-[#3D7D62] text-left transition-all active:scale-98 light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                  >
+                    <div className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">💼 Weekdays</div>
+                    <div className="text-[10px] text-[#859A90]">Mon – Fri at 07:00 AM</div>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      addMultiDayAlarm({
+                        label: 'Weekend Mindful Rejuvenation',
+                        times: ['08:30'],
+                        intervalDays: 1,
+                        startDate: new Date().toISOString().split('T')[0],
+                        enabled: true,
+                        soundChime: true,
+                        presetType: 'weekends',
+                        daysOfWeek: [0, 6],
+                        category: 'health'
+                      });
+                    }}
+                    className="p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] hover:border-[#3D7D62] text-left transition-all active:scale-98 light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                  >
+                    <div className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">🌿 Weekends</div>
+                    <div className="text-[10px] text-[#859A90]">Sat & Sun at 08:30 AM</div>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      addMultiDayAlarm({
+                        label: 'Daily Midday Reset & Hydration',
+                        times: ['12:30'],
+                        intervalDays: 1,
+                        startDate: new Date().toISOString().split('T')[0],
+                        enabled: true,
+                        soundChime: true,
+                        presetType: 'daily',
+                        daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+                        category: 'health'
+                      });
+                    }}
+                    className="p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] hover:border-[#3D7D62] text-left transition-all active:scale-98 light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                  >
+                    <div className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">☀️ All Days (Daily)</div>
+                    <div className="text-[10px] text-[#859A90]">Every day at 12:30 PM</div>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      addMultiDayAlarm({
+                        label: 'Alternate Calisthenics Day',
+                        times: ['17:00'],
+                        intervalDays: 2,
+                        startDate: new Date().toISOString().split('T')[0],
+                        enabled: true,
+                        soundChime: true,
+                        presetType: 'custom',
+                        category: 'fitness'
+                      });
+                    }}
+                    className="p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] hover:border-[#3D7D62] text-left transition-all active:scale-98 light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                  >
+                    <div className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">🔄 Every 2 Days</div>
+                    <div className="text-[10px] text-[#859A90]">Alternate day at 05:00 PM</div>
+                  </button>
+                </div>
+              </div>
+
+              {/* Add Custom Alarm Button & Form */}
+              <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] light:bg-white light:border-[#E5E3DA] space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-black uppercase tracking-wider text-[#859A90]">
+                    Create Custom Alarm
+                  </h4>
+                  <button
+                    onClick={() => setIsAddingAlarm(!isAddingAlarm)}
+                    className="px-2.5 py-1 rounded-xl bg-[#3D7D62] text-white text-xs font-bold flex items-center gap-1 active:scale-95 transition-all"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{isAddingAlarm ? 'Cancel' : 'New Alarm'}</span>
+                  </button>
+                </div>
+
+                {isAddingAlarm && (
+                  <form
+                    onSubmit={e => {
+                      e.preventDefault();
+                      if (!newAlarmLabel.trim()) return;
+                      addMultiDayAlarm({
+                        label: newAlarmLabel.trim(),
+                        times: [newAlarmTime],
+                        intervalDays: newAlarmInterval,
+                        startDate: new Date().toISOString().split('T')[0],
+                        enabled: true,
+                        soundChime: true,
+                        presetType: newAlarmPreset,
+                        daysOfWeek:
+                          newAlarmPreset === 'weekdays'
+                            ? [1, 2, 3, 4, 5]
+                            : newAlarmPreset === 'weekends'
+                            ? [0, 6]
+                            : newAlarmPreset === 'daily'
+                            ? [0, 1, 2, 3, 4, 5, 6]
+                            : undefined
+                      });
+                      setNewAlarmLabel('');
+                      setIsAddingAlarm(false);
+                    }}
+                    className="space-y-3 pt-2 border-t border-[#384A41]/50"
+                  >
+                    <div>
+                      <label className="text-[11px] font-bold text-[#859A90]">Alarm Label</label>
+                      <input
+                        type="text"
+                        value={newAlarmLabel}
+                        onChange={e => setNewAlarmLabel(e.target.value)}
+                        placeholder="e.g. Evening Reflection & Wind-down"
+                        className="w-full mt-1 px-3 py-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E] focus:outline-hidden focus:border-[#3D7D62]"
+                        required
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[11px] font-bold text-[#859A90]">Trigger Time</label>
+                        <input
+                          type="time"
+                          value={newAlarmTime}
+                          onChange={e => setNewAlarmTime(e.target.value)}
+                          className="w-full mt-1 px-3 py-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E] focus:outline-hidden focus:border-[#3D7D62]"
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] font-bold text-[#859A90]">Cadence / Preset</label>
+                        <select
+                          value={newAlarmPreset}
+                          onChange={e => setNewAlarmPreset(e.target.value as any)}
+                          className="w-full mt-1 px-3 py-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E] focus:outline-hidden focus:border-[#3D7D62]"
+                        >
+                          <option value="weekdays">Weekdays (Mon-Fri)</option>
+                          <option value="weekends">Weekends (Sat-Sun)</option>
+                          <option value="daily">Daily (Every Day)</option>
+                          <option value="custom">Custom Gap Days</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {newAlarmPreset === 'custom' && (
+                      <div>
+                        <label className="text-[11px] font-bold text-[#859A90]">Interval Gap (Days between rings)</label>
+                        <input
+                          type="number"
+                          min="1"
+                          max="30"
+                          value={newAlarmInterval}
+                          onChange={e => setNewAlarmInterval(Math.max(1, parseInt(e.target.value) || 1))}
+                          className="w-full mt-1 px-3 py-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                        />
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      className="w-full py-2 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-black shadow-xs active:scale-98 transition-all"
+                    >
+                      Save & Schedule Alarm
+                    </button>
+                  </form>
+                )}
+              </div>
+
+              {/* Active Alarms List */}
+              <div className="space-y-2.5">
+                <h4 className="text-xs font-black uppercase tracking-wider text-[#859A90]">
+                  Scheduled Multi-Day Alarms ({(state.multiDayAlarms || []).length})
+                </h4>
+
+                {(!state.multiDayAlarms || state.multiDayAlarms.length === 0) ? (
+                  <div className="p-6 rounded-2xl bg-[#1B211E]/40 border border-[#384A41] text-center light:bg-white light:border-[#E5E3DA]">
+                    <Clock className="w-8 h-8 text-[#859A90] mx-auto mb-2 opacity-50" />
+                    <p className="text-xs text-[#859A90]">No alarms scheduled yet. Tap a quick preset above to start!</p>
+                  </div>
+                ) : (
+                  state.multiDayAlarms.map(alarm => (
+                    <div
+                      key={alarm.id}
+                      className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+                        alarm.enabled
+                          ? 'border-[#3D7D62]/60 bg-[#1E2923]/40 light:bg-[#EBF4EE] light:border-[#3D7D62]/40'
+                          : 'border-[#384A41]/40 bg-[#1B211E]/30 opacity-60 light:bg-white light:border-[#E5E3DA]'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">
+                            {alarm.label}
+                          </span>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#3D7D62]/20 text-[#34D399] border border-[#3D7D62]/30">
+                            {alarm.times.join(', ')}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2 mt-1.5 text-[10px] text-[#859A90] light:text-[#5C655E] flex-wrap">
+                          {alarm.presetType === 'weekdays' && <span>📅 Mon – Fri</span>}
+                          {alarm.presetType === 'weekends' && <span>📅 Sat & Sun</span>}
+                          {alarm.presetType === 'daily' && <span>☀️ Every Single Day</span>}
+                          {alarm.presetType === 'custom' && <span>🔄 Every {alarm.intervalDays} Days</span>}
+                          <span>•</span>
+                          <span>Starts: {alarm.startDate}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          onClick={playAlarmPreviewSound}
+                          className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#34D399] light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                          title="Preview sound"
+                        >
+                          <Play className="w-3.5 h-3.5 fill-current" />
+                        </button>
+
+                        <button
+                          onClick={() => toggleMultiDayAlarm(alarm.id)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
+                            alarm.enabled
+                              ? 'bg-[#3D7D62] text-white shadow-xs'
+                              : 'bg-[#242D29] text-[#859A90] light:bg-[#FAF9F5] light:border light:border-[#E5E3DA]'
+                          }`}
+                        >
+                          {alarm.enabled ? 'ON' : 'OFF'}
+                        </button>
+
+                        <button
+                          onClick={() => deleteMultiDayAlarm(alarm.id)}
+                          className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-red-400 light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                          title="Delete alarm"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           ) : (

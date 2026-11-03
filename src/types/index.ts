@@ -519,6 +519,38 @@ export interface AppState {
   multiDayAlarms?: MultiDayAlarm[];
   activeRecallPrompts?: ActiveRecallPrompt[];
   autoBackupLogs?: AutoBackupLogEntry[];
+  selectedAiModelId?: string;
+  downloadedAiModelIds?: string[];
+  lastAutoBackupCheck?: number;
+}
+
+export interface AiModelOption {
+  id: string;
+  name: string;
+  family: 'Heuristic' | 'SmolLM' | 'Llama' | 'Gemma' | 'Phi';
+  sizeMb: number;
+  sizeLabel: string;
+  quantization: 'Rule-Engine' | 'INT4' | 'INT8' | 'FP16';
+  engine: 'instant' | 'wasm' | 'webgpu';
+  description: string;
+  contextWindow: string;
+  huggingFaceUrl: string;
+  weightsUrl?: string;
+  recommendedFor: string;
+  downloaded: boolean;
+  active: boolean;
+}
+
+export interface AiSuggestedDownloadResource {
+  id: string;
+  title: string;
+  category: 'calisthenics' | 'habits' | 'virtue' | 'timeline' | 'copilot_session';
+  format: 'markdown' | 'json' | 'csv' | 'txt';
+  sizeLabel: string;
+  description: string;
+  fileName: string;
+  tags: string[];
+  externalGuideUrl?: string;
 }
 
 export interface VirtueRecord {
@@ -540,6 +572,8 @@ export interface MultiDayAlarm {
   vibrate?: boolean;
   customMessage?: string;
   category?: 'health' | 'focus' | 'virtue' | 'fitness' | 'general';
+  daysOfWeek?: number[]; // [0 = Sun, 1 = Mon, ..., 6 = Sat]
+  presetType?: 'weekdays' | 'weekends' | 'daily' | 'custom';
 }
 
 export interface ActiveRecallPrompt {

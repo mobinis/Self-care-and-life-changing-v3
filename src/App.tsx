@@ -12,6 +12,7 @@ import { UrgeSurfingScreen } from './screens/UrgeSurfingScreen';
 import { BreathPacerModal } from './components/modals/BreathPacerModal';
 import { AdaptiveReminderCenterModal } from './components/reminders/AdaptiveReminderCenterModal';
 import { VariantSwitcherModal } from './components/modals/VariantSwitcherModal';
+import { OfflineAiCopilotModal } from './components/copilot/OfflineAiCopilotModal';
 import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 import { Lock } from 'lucide-react';
 import { soundManager } from './utils/soundHaptics';
@@ -102,7 +103,9 @@ const AppContent: React.FC = () => {
     isReminderModalOpen,
     setIsReminderModalOpen,
     isVariantModalOpen,
-    setIsVariantModalOpen
+    setIsVariantModalOpen,
+    isCopilotOpen,
+    setIsCopilotOpen
   } = useApp();
   const [isBreathPacerOpen, setIsBreathPacerOpen] = useState(false);
 
@@ -162,6 +165,12 @@ const AppContent: React.FC = () => {
       <VariantSwitcherModal
         isOpen={isVariantModalOpen}
         onClose={() => setIsVariantModalOpen(false)}
+      />
+
+      {/* On-Device Quantized AI Copilot & Offline Tool Calling Modal */}
+      <OfflineAiCopilotModal
+        isOpen={isCopilotOpen}
+        onClose={() => setIsCopilotOpen(false)}
       />
 
       {/* Persistent Bottom Navigation */}

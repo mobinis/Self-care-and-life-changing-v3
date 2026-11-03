@@ -26,7 +26,8 @@ export const TodayScreen: React.FC = () => {
     setActiveTab,
     showToast,
     activeReminders,
-    setIsReminderModalOpen
+    setIsReminderModalOpen,
+    setIsCopilotOpen
   } = useApp();
 
   const [activeRoutine, setActiveRoutine] = useState<RoutineFlow | null>(null);
@@ -250,6 +251,35 @@ export const TodayScreen: React.FC = () => {
         >
           <span>⏱️ Energy Time-Blocking</span>
         </button>
+      </div>
+
+      {/* On-Device AI Copilot Quick Launcher Bar */}
+      <div
+        onClick={() => {
+          soundManager.playChime('click');
+          setIsCopilotOpen(true);
+        }}
+        className="flex items-center justify-between p-3 rounded-2xl bg-gradient-to-r from-[#1B211E] to-[#242D29] border border-[#3D7D62]/40 hover:border-[#3D7D62] cursor-pointer transition-all active:scale-99 shadow-xs light:from-[#E8F3ED] light:to-white light:border-[#3D7D62]/30"
+      >
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-[#3D7D62]/20 text-[#34D399] flex items-center justify-center text-lg font-bold">
+            🤖
+          </div>
+          <div>
+            <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
+              <span>On-Device AI Copilot</span>
+              <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-[#3D7D62]/30 text-[#34D399] font-mono font-bold">
+                WASM / WebGPU
+              </span>
+            </div>
+            <div className="text-[10px] text-[#859A90] light:text-[#5C655E]">
+              Autonomous offline tool calling: schedule time blocks, log sets & break down goals
+            </div>
+          </div>
+        </div>
+        <span className="text-xs font-bold text-[#34D399] flex items-center gap-1">
+          Open Copilot <ArrowRight className="w-3.5 h-3.5" />
+        </span>
       </div>
 
       {todaySubView === 'timeblocking' ? (

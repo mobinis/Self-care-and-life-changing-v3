@@ -36,6 +36,10 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
   const [routineTime, setRoutineTime] = useState<'morning' | 'afternoon' | 'evening' | 'anytime'>('morning');
   const [anchor, setAnchor] = useState('');
   const [note, setNote] = useState('');
+  const [whyLearn, setWhyLearn] = useState('');
+  const [lifeBenefits, setLifeBenefits] = useState('');
+  const [masteryLevel, setMasteryLevel] = useState<number>(3);
+  const [linkedTimeBlockId, setLinkedTimeBlockId] = useState<string>('');
 
   // Pillars and available parent candidates
   const rootPillars = state.nodes.filter(n => n.p === '0');
@@ -54,6 +58,10 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
       setRoutineTime(skillToEdit.routineTime || 'morning');
       setAnchor(skillToEdit.ifThenAnchor || '');
       setNote(skillToEdit.note || '');
+      setWhyLearn(skillToEdit.whyLearn || '');
+      setLifeBenefits(skillToEdit.lifeBenefits || '');
+      setMasteryLevel(skillToEdit.masteryLevel ?? 3);
+      setLinkedTimeBlockId(skillToEdit.linkedTimeBlockId || '');
     } else {
       setName('');
       setEmoji('🌱');
@@ -66,6 +74,10 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
       setRoutineTime('morning');
       setAnchor('');
       setNote('');
+      setWhyLearn('');
+      setLifeBenefits('');
+      setMasteryLevel(3);
+      setLinkedTimeBlockId('');
     }
   }, [skillToEdit, defaultParentId, isOpen]);
 
@@ -87,7 +99,11 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
         u: unit.trim() || undefined,
         routineTime,
         ifThenAnchor: anchor.trim() || null,
-        note: note.trim() || undefined
+        note: note.trim() || undefined,
+        whyLearn: whyLearn.trim() || undefined,
+        lifeBenefits: lifeBenefits.trim() || undefined,
+        masteryLevel,
+        linkedTimeBlockId: linkedTimeBlockId.trim() || undefined
       };
       updateSkillNode(skillToEdit.id, updates);
       if (skillToEdit.p !== parentId) {
@@ -105,7 +121,11 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
         importance,
         routineTime,
         ifThenAnchor: anchor.trim() || null,
-        note: note.trim() || undefined
+        note: note.trim() || undefined,
+        whyLearn: whyLearn.trim() || undefined,
+        lifeBenefits: lifeBenefits.trim() || undefined,
+        masteryLevel,
+        linkedTimeBlockId: linkedTimeBlockId.trim() || undefined
       });
       showToast(`Added '${name.trim()}' (+15 XP)`);
     }
@@ -313,19 +333,107 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
             </div>
           )}
 
-          {/* Habit Anchor */}
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-[#859A90] light:text-[#5C655E] flex items-center gap-1">
-              <Anchor className="w-3.5 h-3.5 text-[#E5A93C]" />
-              <span>Implementation Anchor (If-Then Trigger)</span>
-            </label>
+          {/* Habit Stacking Anchor Trigger (If-Then Trigger) */}
+          <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] flex flex-col gap-2.5 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
+                <Anchor className="w-3.5 h-3.5 text-[#E5A93C]" />
+                <span>Habit Stacking Anchor Trigger</span>
+              </label>
+              <span className="text-[10px] text-[#E5A93C] font-bold">"After [X], I will [Y]"</span>
+            </div>
+
+            {/* Quick Preset Chips */}
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { label: '☕ Morning Beverage', text: 'Right after pouring morning coffee or tea' },
+                { label: '🧘 Post Workout', text: 'Immediately after concluding daily movement or workout' },
+                { label: '💻 Deep Work Block', text: 'Right after completing scheduled deep work focus block' },
+                { label: '🍽️ After Lunch', text: 'Right after finishing midday meal' },
+                { label: '🌙 Evening Wind-down', text: 'Right before bedtime wind-down ritual' }
+              ].map(preset => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => setAnchor(preset.text)}
+                  className={`text-[10px] font-bold px-2 py-1 rounded-lg border transition-all ${
+                    anchor === preset.text
+                      ? 'bg-[#E5A93C] text-[#121413] border-[#E5A93C]'
+                      : 'bg-[#1B211E] text-[#859A90] border-[#384A41] hover:text-[#F4F7F4] light:bg-white light:border-[#E5E3DA]'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Custom Input */}
             <input
               type="text"
               value={anchor}
               onChange={e => setAnchor(e.target.value)}
               placeholder="e.g. Right after pouring morning tea..."
-              className="w-full px-3.5 py-2.5 rounded-2xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-hidden focus:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="w-full px-3 py-2 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-hidden focus:border-[#3D7D62] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
             />
+          </div>
+
+          {/* Skill Mastery Level Slider (0 to 10) */}
+          <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] flex flex-col gap-2 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
+                <Star className="w-3.5 h-3.5 text-[#E5A93C]" />
+                <span>Skill Mastery Level ({masteryLevel}/10)</span>
+              </label>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#1B211E] text-[#34D399] border border-[#384A41] light:bg-white">
+                {masteryLevel <= 2 && '🌱 Novice'}
+                {masteryLevel >= 3 && masteryLevel <= 5 && '🌿 Practitioner'}
+                {masteryLevel >= 6 && masteryLevel <= 8 && '⚡ Advanced'}
+                {masteryLevel >= 9 && '👑 Mastered'}
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={10}
+              step={1}
+              value={masteryLevel}
+              onChange={e => setMasteryLevel(parseInt(e.target.value) || 0)}
+              className="w-full h-2 rounded-lg bg-[#1B211E] accent-[#3D7D62] cursor-pointer"
+            />
+            <div className="flex justify-between text-[9px] text-[#859A90] font-mono px-0.5">
+              <span>0 (Beginner)</span>
+              <span>5 (Consistent)</span>
+              <span>10 (Mastered)</span>
+            </div>
+          </div>
+
+          {/* Motivation & Core Value (Why Learn & Life Benefits) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-bold text-[#859A90] light:text-[#5C655E]">
+                Why I Want to Learn This
+              </label>
+              <textarea
+                value={whyLearn}
+                onChange={e => setWhyLearn(e.target.value)}
+                rows={2}
+                placeholder="Core motivation and deep driving reason..."
+                className="w-full px-3 py-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-hidden focus:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E] resize-none"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-bold text-[#859A90] light:text-[#5C655E]">
+                Key Life Benefits & Core Value
+              </label>
+              <textarea
+                value={lifeBenefits}
+                onChange={e => setLifeBenefits(e.target.value)}
+                rows={2}
+                placeholder="Real-world advantages, clarity, energy..."
+                className="w-full px-3 py-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-hidden focus:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E] resize-none"
+              />
+            </div>
           </div>
 
           {/* Notes */}

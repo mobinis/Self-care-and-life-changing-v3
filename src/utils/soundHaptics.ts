@@ -180,23 +180,62 @@ class SoundHapticsManager {
     }
   }
 
-  // Procedural workout countdown rest beep (3, 2, 1 -> 880Hz short ping, 0 -> 1760Hz whistle)
+  // Procedural workout countdown rest beep (3, 2, 1 -> pitch-stepped pings, 0 -> dual-harmonic whistle)
   playRestBeep(isFinal: boolean = false) {
+    if (isFinal) {
+      this.playWhistle();
+    } else {
+      this.playCountdownPing(1);
+    }
+  }
+
+  playCountdownPing(secondsRemaining: number = 1) {
     try {
       this.initCtx();
       if (!this.ctx) return;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
-      osc.type = isFinal ? 'triangle' : 'sine';
-      osc.frequency.setValueAtTime(isFinal ? 1760 : 880, now);
-      gain.gain.setValueAtTime(isFinal ? 0.3 : 0.2, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + (isFinal ? 0.45 : 0.09));
+      osc.type = 'sine';
+      // Distinct ascending pitch for 3 (784Hz / G5), 2 (880Hz / A5), 1 (988Hz / B5)
+      const pitch = secondsRemaining === 3 ? 784 : secondsRemaining === 2 ? 880 : 988;
+      osc.frequency.setValueAtTime(pitch, now);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
       osc.connect(gain);
       gain.connect(this.ctx.destination);
       osc.start(now);
-      osc.stop(now + (isFinal ? 0.5 : 0.1));
-      this.vibrate(isFinal ? [60, 40, 80] : 35);
+      osc.stop(now + 0.09);
+      this.vibrate(25);
+    } catch {
+      // Audio policy safe
+    }
+  }
+
+  playWhistle() {
+    try {
+      this.initCtx();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+
+      // Realistic dual-harmonic referee whistle tone (1760Hz & 2093Hz with tremolo)
+      [1760, 2093].forEach((freq, idx) => {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = idx === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.05, now + 0.35);
+
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.48);
+      });
+
+      this.vibrate([60, 40, 80]);
     } catch {
       // Audio policy safe
     }

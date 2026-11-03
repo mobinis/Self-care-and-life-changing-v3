@@ -9,7 +9,7 @@ interface ActionSheetProps {
 }
 
 export const ActionSheet: React.FC<ActionSheetProps> = ({ onOpenBreathPacer, onOpenFocusTimer }) => {
-  const { isActionSheetOpen, setIsActionSheetOpen, setActiveTab } = useApp();
+  const { isActionSheetOpen, setIsActionSheetOpen, setActiveTab, setIsCopilotOpen } = useApp();
 
   if (!isActionSheetOpen) return null;
 
@@ -42,6 +42,23 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({ onOpenBreathPacer, onO
         </div>
 
         <div className="grid grid-cols-1 gap-2.5 mt-4">
+          {/* Action 0: On-Device AI Copilot */}
+          <button
+            onClick={() => handleAction(() => setIsCopilotOpen(true))}
+            className="flex items-center gap-3.5 p-3 rounded-2xl bg-gradient-to-r from-[#242D29] to-[#1E2922] border border-[#3D7D62]/60 hover:border-[#34D399] text-left transition-all active:scale-98 light:from-[#E8F3ED] light:to-white light:border-[#3D7D62]/40"
+          >
+            <div className="w-10 h-10 rounded-xl bg-[#3D7D62]/20 text-[#34D399] flex items-center justify-center shrink-0">
+              <span className="text-xl">🤖</span>
+            </div>
+            <div>
+              <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
+                <span>On-Device AI Copilot</span>
+                <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-[#3D7D62]/30 text-[#34D399] font-mono">100% Offline</span>
+              </div>
+              <div className="text-[11px] text-[#859A90] light:text-[#5C655E]">Autonomous offline tool calling (WASM / WebGPU)</div>
+            </div>
+          </button>
+
           {/* Action 1: Log Workout */}
           <button
             onClick={() => handleAction(() => setActiveTab('body'))}

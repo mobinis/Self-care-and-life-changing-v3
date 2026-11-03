@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { FutureLearningView } from '../components/roadmap/FutureLearningView';
 import { ProgressionLabView } from '../components/progression/ProgressionLabView';
@@ -40,6 +40,18 @@ export const GrowthScreen: React.FC = () => {
   const [activeSection, setActiveSection] = useState<'skills' | 'body' | 'roadmap' | 'lab' | 'recall' | 'library'>(
     activeTab === 'body' || activeTab === 'workout' ? 'body' : 'skills'
   );
+
+  useEffect(() => {
+    if (activeTab === 'body' || activeTab === 'workout') {
+      setActiveSection('body');
+    } else if (activeTab === 'skills') {
+      setActiveSection('skills');
+    } else if (activeTab === 'learn') {
+      setActiveSection('recall');
+    } else if (activeTab === 'books' || activeTab === 'videos') {
+      setActiveSection('library');
+    }
+  }, [activeTab]);
   const [skillsViewMode, setSkillsViewMode] = useState<'all' | 'outline' | 'mindmap'>('all');
   const [libraryFilter, setLibraryFilter] = useState<'all' | 'books' | 'videos'>('all');
 
@@ -97,7 +109,7 @@ export const GrowthScreen: React.FC = () => {
                 Growth & Learning Hub
               </h2>
               <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
-                Skill trees, Feynman active recall, curated library & roadmap
+                Skill trees, Body & Calisthenics, Feynman recall, curated library & roadmap
               </p>
             </div>
           </div>

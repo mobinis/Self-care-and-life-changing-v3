@@ -195,6 +195,39 @@ export const WorkoutHubView: React.FC = () => {
           </div>
         </div>
 
+        {/* Today's Target Split Quick Launcher */}
+        <div className="flex items-center justify-between p-3 rounded-2xl bg-[#242D29] border border-[#3D7D62]/40 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="text-xl shrink-0">🎯</span>
+            <div className="min-w-0">
+              <div className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+                Today's Target ({todayScheduled.day})
+              </div>
+              <div className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E] truncate">
+                {todayScheduled.label}
+              </div>
+            </div>
+          </div>
+          {todayScheduled.pattern !== 'rest' ? (
+            <button
+              onClick={() => {
+                const match = state.workoutTemplates.find(t =>
+                  t.movementPatterns?.includes(todayScheduled.pattern as ExerciseMovementPattern)
+                );
+                handleStartWorkout(match);
+              }}
+              className="py-1.5 px-3 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-xs font-bold text-white shadow-xs flex items-center gap-1.5 shrink-0 transition-all active:scale-95"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>Start Split</span>
+            </button>
+          ) : (
+            <span className="text-xs font-bold text-[#34D399] px-2.5 py-1 rounded-xl bg-[#34D399]/10 border border-[#34D399]/30">
+              Rest & Recovery 🌿
+            </span>
+          )}
+        </div>
+
         {/* 2. Metric Summary Tiles */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-[#384A41]/40 light:border-[#E5E3DA]">
           <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41]/50 flex flex-col light:bg-[#F7F6F2] light:border-[#E5E3DA]">
@@ -248,13 +281,13 @@ export const WorkoutHubView: React.FC = () => {
       </div>
 
       {/* 3. Section Navigation (Heatmap vs Split vs Routines vs Exercise Library vs History) */}
-      <div className="flex items-center gap-1 p-1 rounded-2xl bg-[#1B211E] border border-[#384A41] overflow-x-auto light:bg-white light:border-[#E5E3DA] scrollbar-none">
+      <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-[#1B211E] border border-[#384A41] overflow-x-auto light:bg-white light:border-[#E5E3DA] scrollbar-none">
         <button
           onClick={() => {
             soundManager.playChime('click');
             setWorkoutTab('heatmap');
           }}
-          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
+          className={`min-h-[44px] py-2.5 px-3.5 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all active:scale-98 ${
             workoutTab === 'heatmap'
               ? 'bg-[#3D7D62] text-white shadow-xs'
               : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
@@ -268,7 +301,7 @@ export const WorkoutHubView: React.FC = () => {
             soundManager.playChime('click');
             setWorkoutTab('scheduler');
           }}
-          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
+          className={`min-h-[44px] py-2.5 px-3.5 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all active:scale-98 ${
             workoutTab === 'scheduler'
               ? 'bg-[#3D7D62] text-white shadow-xs'
               : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
@@ -283,7 +316,7 @@ export const WorkoutHubView: React.FC = () => {
             soundManager.playChime('click');
             setWorkoutTab('routines');
           }}
-          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
+          className={`min-h-[44px] py-2.5 px-3.5 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all active:scale-98 ${
             workoutTab === 'routines'
               ? 'bg-[#3D7D62] text-white shadow-xs'
               : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
@@ -298,7 +331,7 @@ export const WorkoutHubView: React.FC = () => {
             soundManager.playChime('click');
             setWorkoutTab('exercises');
           }}
-          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
+          className={`min-h-[44px] py-2.5 px-3.5 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all active:scale-98 ${
             workoutTab === 'exercises'
               ? 'bg-[#3D7D62] text-white shadow-xs'
               : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
@@ -313,7 +346,7 @@ export const WorkoutHubView: React.FC = () => {
             soundManager.playChime('click');
             setWorkoutTab('history');
           }}
-          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
+          className={`min-h-[44px] py-2.5 px-3.5 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all active:scale-98 ${
             workoutTab === 'history'
               ? 'bg-[#3D7D62] text-white shadow-xs'
               : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'

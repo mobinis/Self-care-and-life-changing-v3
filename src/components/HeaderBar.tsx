@@ -1,6 +1,6 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { Moon, Sun, Lock, Zap, Bell, Layers } from 'lucide-react';
+import { Moon, Sun, Lock, Zap, Bell, Layers, Bot } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
 
 interface HeaderBarProps {
@@ -20,7 +20,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
     activeReminders,
     setIsReminderModalOpen,
     variantConfig,
-    setIsVariantModalOpen
+    setIsVariantModalOpen,
+    setIsCopilotOpen
   } = useApp();
 
   const progressPercent = Math.min(100, Math.round((currentXp / neededXp) * 100));
@@ -96,6 +97,18 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
             }`}
           >
             <Zap className="w-4 h-4" />
+          </button>
+
+          {/* On-Device AI Copilot */}
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              setIsCopilotOpen(true);
+            }}
+            title="On-Device AI Copilot & Offline Tools"
+            className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#34D399] hover:border-[#3D7D62] transition-colors light:bg-[#EFECE6] light:border-[#E5E3DA] active:scale-95 flex items-center justify-center"
+          >
+            <Bot className="w-4 h-4" />
           </button>
 
           {/* Theme Toggle */}
