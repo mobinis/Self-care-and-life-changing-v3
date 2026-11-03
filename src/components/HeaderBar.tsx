@@ -1,6 +1,6 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { Moon, Sun, Lock, Zap, Bell, Layers, Bot } from 'lucide-react';
+import { Moon, Sun, Lock, Zap, Bell, Layers, Bot, Download } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
 
 interface HeaderBarProps {
@@ -21,7 +21,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
     setIsReminderModalOpen,
     variantConfig,
     setIsVariantModalOpen,
-    setIsCopilotOpen
+    setIsCopilotOpen,
+    setIsExportModalOpen
   } = useApp();
 
   const progressPercent = Math.min(100, Math.round((currentXp / neededXp) * 100));
@@ -109,6 +110,18 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
             className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#34D399] hover:border-[#3D7D62] transition-colors light:bg-[#EFECE6] light:border-[#E5E3DA] active:scale-95 flex items-center justify-center"
           >
             <Bot className="w-4 h-4" />
+          </button>
+
+          {/* Downloads & AI Hub */}
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              setIsExportModalOpen(true);
+            }}
+            title="Downloads Hub: APK, AI Models & Suggestions"
+            className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#E5A93C] hover:border-[#E5A93C] transition-colors light:bg-[#EFECE6] light:border-[#E5E3DA] active:scale-95 flex items-center justify-center"
+          >
+            <Download className="w-4 h-4" />
           </button>
 
           {/* Theme Toggle */}

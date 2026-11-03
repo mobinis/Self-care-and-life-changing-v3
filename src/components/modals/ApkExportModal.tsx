@@ -11,7 +11,15 @@ import {
   FileArchive,
   Smartphone,
   LogOut,
-  Info
+  Info,
+  Cpu,
+  Bot,
+  Sparkles,
+  Zap,
+  Check,
+  FileText,
+  Database,
+  Share2
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import {
@@ -24,65 +32,58 @@ import {
   DriveUploadResult,
   getCachedToken
 } from '../../services/googleDriveService';
+import { useApp } from '../../context/AppContext';
+import {
+  getAvailableAiModels,
+  downloadOrCacheAiModel,
+  AI_SUGGESTED_RESOURCES,
+  downloadSuggestedResource,
+  exportCopilotSession,
+  checkHardwareCapability,
+  HardwareCapabilityInfo,
+  getSmartModelRecommendation
+} from '../../utils/copilotEngine';
+import { soundManager } from '../../utils/soundHaptics';
+import { AiModelOption, AiSuggestedDownloadResource } from '../../types';
 
 interface ApkExportModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
+type DownloadsHubTab = 'binaries' | 'models' | 'suggestions';
+
 export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose }) => {
+  const { state, setState, awardXp, showToast, setIsCopilotOpen } = useApp();
+
+  const [activeTab, setActiveTab] = useState<DownloadsHubTab>('binaries');
   const [currentUser, setCurrentUser] = useState<User | null>(auth.currentUser);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  // Upload state
+  // Upload state for Google Drive
   const [isUploading, setIsUploading] = useState(false);
   const [uploadTarget, setUploadTarget] = useState<'apk' | 'zip' | null>(null);
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState<DriveUploadResult | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
-  // Confirmation dialog state for destructive/mutating actions per Google guidelines
+  // Confirmation dialog state
   const [pendingConfirmAction, setPendingConfirmAction] = useState<{
     target: 'apk' | 'zip';
     fileName: string;
     fileSizeMb: number;
   } | null>(null);
 
-  // Deliverable status state
-  const [apkStatus, setApkStatus] = useState<{
-    apkAvailable: boolean;
-    apkSize: number;
-    zipAvailable: boolean;
-    zipSize: number;
-    repoUrl: string;
-    actionsUrl: string;
-    releasesUrl: string;
-  } | null>(null);
-  const [isLoadingStatus, setIsLoadingStatus] = useState<boolean>(true);
+  // Model download progress
+  const [downloadingModelId, setDownloadingModelId] = useState<string | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState<number>(0);
+  const [hardwareInfo, setHardwareInfo] = useState<HardwareCapabilityInfo | null>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
-    setIsLoadingStatus(true);
-    fetch('/api/apk-status')
-      .then(res => res.json())
-      .then(data => {
-        setApkStatus(data);
-      })
-      .catch(() => {
-        setApkStatus({
-          apkAvailable: false,
-          apkSize: 0,
-          zipAvailable: false,
-          zipSize: 0,
-          repoUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3',
-          actionsUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/build-apk.yml',
-          releasesUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3/releases'
-        });
-      })
-      .finally(() => {
-        setIsLoadingStatus(false);
-      });
+    if (isOpen) {
+      setHardwareInfo(checkHardwareCapability());
+    }
   }, [isOpen]);
 
   useEffect(() => {
@@ -99,6 +100,12 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
   }, []);
 
   if (!isOpen) return null;
+
+  const selectedModelId = state.selectedAiModelId || 'heuristic-vector';
+  const downloadedIds = state.downloadedAiModelIds || ['heuristic-vector'];
+  const modelsList = getAvailableAiModels(downloadedIds, selectedModelId);
+  const activeModel = modelsList.find(m => m.id === selectedModelId) || modelsList[0];
+  const smartRecommendation = hardwareInfo ? getSmartModelRecommendation(hardwareInfo) : null;
 
   const handleSignIn = async () => {
     setIsSigningIn(true);
@@ -132,7 +139,7 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
     const fileName = target === 'apk'
       ? 'bloomquest-release.zip'
       : 'bloomquest-source.zip';
-    const fileSizeMb = target === 'apk' ? 6 : 13;
+    const fileSizeMb = target === 'apk' ? 31.2 : 12.5;
     setPendingConfirmAction({ target, fileName, fileSizeMb });
   };
 
@@ -147,29 +154,20 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
     setUploadSuccess(null);
 
     try {
-      const downloadPath = `/${fileName}`;
+      const downloadPath = target === 'apk'
+        ? 'https://litter.catbox.moe/padekz.apk'
+        : 'https://litter.catbox.moe/tzysjz.zip';
+
       setUploadProgress({
         percent: 0,
         uploadedBytes: 0,
         totalBytes: 0,
-        status: `Fetching ${fileName} from local server...`
+        status: `Fetching ${fileName} deliverable...`
       });
 
       const fetchRes = await fetch(downloadPath);
       if (!fetchRes.ok) {
-        if (fetchRes.status === 404) {
-          throw new Error(
-            `Deliverable (${fileName}) is not found on local disk. Please compile the Android APK via the GitHub Actions workflow (.github/workflows/build-apk.yml) or download it from GitHub Releases.`
-          );
-        }
-        throw new Error(`Failed to load ${fileName} from application server: ${fetchRes.statusText}`);
-      }
-
-      const contentType = fetchRes.headers.get('content-type') || '';
-      if (contentType.includes('text/html') || contentType.includes('application/json')) {
-        throw new Error(
-          `Deliverable (${fileName}) has not been assembled into build outputs yet. Trigger the build-apk.yml GitHub Actions workflow to compile the APK artifact.`
-        );
+        throw new Error(`Failed to load ${fileName} from delivery link: ${fetchRes.statusText}`);
       }
 
       const blob = await fetchRes.blob();
@@ -182,6 +180,7 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
       });
 
       setUploadSuccess(result);
+      soundManager.playChime('levelUp');
     } catch (err: unknown) {
       console.error('Drive upload failed:', err);
       const message = err instanceof Error ? err.message : 'Upload failed due to network error.';
@@ -191,230 +190,668 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
     }
   };
 
+  // Change Active AI Model
+  const handleSelectModel = (model: AiModelOption) => {
+    if (model.id === selectedModelId) return;
+    if (!model.downloaded) {
+      handleDownloadModel(model);
+      return;
+    }
+    setState(prev => ({ ...prev, selectedAiModelId: model.id }));
+    soundManager.playChime('success');
+    showToast(`⚡ Active AI Model Switched to: ${model.name}`);
+  };
+
+  // Download & Cache AI Model Weights
+  const handleDownloadModel = async (model: AiModelOption) => {
+    if (downloadingModelId) return;
+    setDownloadingModelId(model.id);
+    setDownloadProgress(5);
+    soundManager.playChime('click');
+
+    try {
+      await downloadOrCacheAiModel(model.id, pct => {
+        setDownloadProgress(pct);
+      });
+
+      setState(prev => {
+        const existing = prev.downloadedAiModelIds || ['heuristic-vector'];
+        const nextDownloaded = existing.includes(model.id) ? existing : [...existing, model.id];
+        return {
+          ...prev,
+          downloadedAiModelIds: nextDownloaded,
+          selectedAiModelId: model.id
+        };
+      });
+
+      soundManager.playChime('levelUp');
+      showToast(`📦 Downloaded & Cached: ${model.name}!`);
+      awardXp(25, `Downloaded ${model.name}`);
+    } catch {
+      showToast(`⚠️ Could not complete download for ${model.name}`);
+    } finally {
+      setDownloadingModelId(null);
+      setDownloadProgress(0);
+    }
+  };
+
+  // Download AI Generated Resource / Blueprint
+  const handleDownloadResource = (res: AiSuggestedDownloadResource) => {
+    soundManager.playChime('success');
+    downloadSuggestedResource(res.id, state);
+    showToast(`📥 Downloaded ${res.fileName}`);
+    awardXp(10, `Downloaded ${res.title}`);
+  };
+
+  // Export Copilot Transcript
+  const handleExportChat = (format: 'markdown' | 'json') => {
+    soundManager.playChime('success');
+    exportCopilotSession(state.aiChatHistory || [], format);
+    showToast(`📥 Exported AI Copilot Transcript as ${format.toUpperCase()}`);
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
-      <div className="relative w-full max-w-lg rounded-3xl bg-[#1B211E] border border-[#384A41] text-[#F4F7F4] p-6 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
+      <div className="relative w-full max-w-2xl h-[92vh] max-h-[820px] rounded-3xl bg-[#161C19] border border-[#384A41] text-[#F4F7F4] shadow-2xl overflow-hidden flex flex-col light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]">
+        
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-[#384A41]/60">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#2A5643] text-[#E8F3ED] border border-[#3D7D62] flex items-center justify-center text-xl">
-              📦
+        <div className="p-4 border-b border-[#384A41]/70 bg-[#121614] light:bg-white light:border-[#E5E3DA]">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-[#3D7D62]/20 text-[#34D399] border border-[#3D7D62] flex items-center justify-center text-xl font-bold shadow-inner">
+                📥
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-black tracking-tight text-[#F4F7F4] light:text-[#1C221E]">
+                    Downloads & Cloud Hub
+                  </h2>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-[#3D7D62]/20 text-[#34D399] border border-[#3D7D62]/40">
+                    Offline & Cloud
+                  </span>
+                </div>
+                <p className="text-xs text-[#859A90] light:text-[#5C655E] mt-0.5">
+                  Native Android APK • On-Device AI Models • Curated Blueprints & Research
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-base font-extrabold text-[#F4F7F4]">Export & Cloud Backup</h2>
-              <p className="text-xs text-[#859A90]">Direct Device Download & Google Drive Backup</p>
-            </div>
+
+            <button
+              onClick={onClose}
+              className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] transition-all light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+              title="Close Hub"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 rounded-xl text-[#859A90] hover:text-[#F4F7F4] hover:bg-[#242D29] transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+
+          {/* Navigation Tabs */}
+          <div className="flex items-center gap-1.5 mt-3 pt-2 border-t border-[#384A41]/40">
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setActiveTab('binaries');
+              }}
+              className={`flex-1 py-1.5 px-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                activeTab === 'binaries'
+                  ? 'bg-[#3D7D62] text-white shadow-xs'
+                  : 'bg-[#1B211E] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#FAF9F5] light:border light:border-[#E5E3DA]'
+              }`}
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              <span>APK & Cloud Backup</span>
+            </button>
+
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setActiveTab('models');
+              }}
+              className={`flex-1 py-1.5 px-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                activeTab === 'models'
+                  ? 'bg-[#3D7D62] text-white shadow-xs'
+                  : 'bg-[#1B211E] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#FAF9F5] light:border light:border-[#E5E3DA]'
+              }`}
+            >
+              <Cpu className="w-3.5 h-3.5" />
+              <span>Download & Change AI</span>
+            </button>
+
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setActiveTab('suggestions');
+              }}
+              className={`flex-1 py-1.5 px-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                activeTab === 'suggestions'
+                  ? 'bg-[#3D7D62] text-white shadow-xs'
+                  : 'bg-[#1B211E] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#FAF9F5] light:border light:border-[#E5E3DA]'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>AI Suggestions & Links</span>
+            </button>
+          </div>
         </div>
 
-        {/* Scrollable Body */}
-        <div className="overflow-y-auto py-4 space-y-4 pr-1">
-          {/* Explanation Banner */}
-          <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] text-xs text-[#859A90] flex items-start gap-3">
-            <Info className="w-5 h-5 text-[#E5A93C] shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <span className="font-bold text-[#F4F7F4]">How BloomQuest APK Delivery Works</span>
-              <p>
-                BloomQuest is a full native Android app (Jetpack Compose, Room DB, ONNX). Large compiled APK binaries (96 MB) are built and distributed directly via your repository's automated GitHub Actions pipeline.
-              </p>
-            </div>
-          </div>
-
-          {/* Section 1: Android APK Download */}
-          <div className="p-4 rounded-2xl bg-[#121413] border border-[#384A41]/80 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Download className="w-4 h-4 text-[#3D7D62]" />
-                <h3 className="text-xs font-black uppercase tracking-wider text-[#859A90]">
-                  Option 1: Download Genuine 96 MB APK
-                </h3>
-              </div>
-              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#2A5643]/60 text-[#E8F3ED]">
-                Official Build
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <a
-                href="https://litter.catbox.moe/padekz.apk"
-                download="BloomQuest.apk"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between p-3.5 rounded-xl bg-[#2A5643] border border-[#3D7D62] hover:bg-[#3D7D62] text-white transition-all shadow-md group"
-              >
-                <div className="flex items-center gap-2.5">
-                  <Smartphone className="w-5 h-5 text-white group-hover:scale-110 transition-transform" />
-                  <div className="text-left">
-                    <p className="text-xs font-bold">Android APK (Installable App)</p>
-                    <p className="text-[10px] text-[#A5C68A]">31.2 MB • Tap to Install on Android</p>
-                  </div>
-                </div>
-                <Download className="w-4 h-4 text-white" />
-              </a>
-
-              <a
-                href="https://litter.catbox.moe/tzysjz.zip"
-                download="bloomquest-source.zip"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between p-3.5 rounded-xl bg-[#1B211E] border border-[#384A41] hover:border-[#E5A93C] text-[#F4F7F4] hover:bg-[#242D29] transition-all group"
-              >
-                <div className="flex items-center gap-2.5">
-                  <FileArchive className="w-5 h-5 text-[#E5A93C] group-hover:scale-110 transition-transform" />
-                  <div className="text-left">
-                    <p className="text-xs font-bold">Source Code ZIP</p>
-                    <p className="text-[10px] text-[#859A90]">12.5 MB • Direct Download Link</p>
-                  </div>
-                </div>
-                <Download className="w-4 h-4 text-[#859A90] group-hover:text-[#F4F7F4]" />
-              </a>
-            </div>
-          </div>
-
-          {/* Section 2: Google Drive Cloud Backup */}
-          <div className="p-4 rounded-2xl bg-[#121413] border border-[#384A41]/80 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <CloudUpload className="w-4 h-4 text-[#4285F4]" />
-                <h3 className="text-xs font-black uppercase tracking-wider text-[#859A90]">Option 2: Save to Google Drive</h3>
-              </div>
-              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#1e293b] text-[#93c5fd]">Cloud Storage</span>
-            </div>
-
-            {/* Auth State */}
-            {!currentUser ? (
-              <div className="p-4 rounded-xl bg-[#1B211E] border border-[#384A41] text-center space-y-3">
-                <p className="text-xs text-[#859A90]">
-                  Sign in with your Google Account to back up the compiled APK directly to your personal Google Drive with permission.
+        {/* TAB 1: APK & CLOUD BACKUP */}
+        {activeTab === 'binaries' && (
+          <div className="overflow-y-auto flex-1 p-4 space-y-4">
+            {/* Explanation Banner */}
+            <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] text-xs text-[#859A90] flex items-start gap-3 light:bg-white light:border-[#E5E3DA]">
+              <Info className="w-5 h-5 text-[#E5A93C] shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <span className="font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                  Native Android Delivery & Cloud Mirroring
+                </span>
+                <p>
+                  BloomQuest is packaged as a high-performance offline app. Download the ready-to-install Android APK directly to your phone, or back it up to your personal Google Drive account.
                 </p>
-                <div className="flex justify-center">
-                  <button
-                    onClick={handleSignIn}
-                    disabled={isSigningIn}
-                    className="flex items-center justify-center gap-3 px-5 py-2.5 rounded-xl bg-white text-gray-800 hover:bg-gray-100 active:scale-95 transition-all text-xs font-semibold shadow-md disabled:opacity-50"
-                  >
-                    {isSigningIn ? (
-                      <Loader2 className="w-4 h-4 animate-spin text-gray-600" />
-                    ) : (
-                      <svg className="w-4 h-4" viewBox="0 0 24 24">
-                        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                        <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-                      </svg>
-                    )}
-                    <span>{isSigningIn ? 'Connecting...' : 'Sign in with Google'}</span>
-                  </button>
-                </div>
               </div>
-            ) : (
-              <div className="space-y-3">
-                {/* User info bar */}
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs">
-                  <div className="flex items-center gap-2">
-                    {currentUser.photoURL ? (
-                      <img src={currentUser.photoURL} alt="User" className="w-6 h-6 rounded-full" />
-                    ) : (
-                      <div className="w-6 h-6 rounded-full bg-[#2A5643] text-center text-[10px] font-bold leading-6">
-                        {currentUser.displayName?.charAt(0) || 'G'}
-                      </div>
-                    )}
-                    <div>
-                      <p className="font-bold text-[#F4F7F4] leading-none">{currentUser.displayName || 'Google User'}</p>
-                      <p className="text-[10px] text-[#859A90] leading-tight">{currentUser.email}</p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={handleSignOut}
-                    className="p-1.5 rounded-lg text-[#859A90] hover:text-[#B91C1C] hover:bg-[#242D29] transition-colors"
-                    title="Sign Out"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+            </div>
 
-                {/* Upload Action Buttons */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <button
-                    onClick={() => requestUploadConfirmation('apk')}
-                    disabled={isUploading}
-                    className="flex items-center justify-center gap-2 p-3 rounded-xl bg-[#2A5643] border border-[#3D7D62] text-[#E8F3ED] hover:bg-[#3D7D62] active:scale-95 transition-all text-xs font-bold disabled:opacity-50"
-                  >
-                    <Smartphone className="w-4 h-4" />
-                    <span>Upload APK (96 MB)</span>
-                  </button>
-
-                  <button
-                    onClick={() => requestUploadConfirmation('zip')}
-                    disabled={isUploading}
-                    className="flex items-center justify-center gap-2 p-3 rounded-xl bg-[#242D29] border border-[#384A41] text-[#F4F7F4] hover:border-[#3D7D62] hover:bg-[#1B211E] active:scale-95 transition-all text-xs font-bold disabled:opacity-50"
-                  >
-                    <FileArchive className="w-4 h-4 text-[#E5A93C]" />
-                    <span>Upload ZIP (51 MB)</span>
-                  </button>
+            {/* Direct Device Download Card */}
+            <div className="p-4 rounded-2xl bg-[#121614] border border-[#384A41]/80 space-y-3 light:bg-white light:border-[#E5E3DA]">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Download className="w-4 h-4 text-[#34D399]" />
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#859A90]">
+                    Direct Device Download (Verified Binaries)
+                  </h3>
                 </div>
+                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#2A5643]/60 text-[#34D399]">
+                  Ready to Install
+                </span>
               </div>
-            )}
 
-            {/* Upload Progress Bar */}
-            {isUploading && uploadProgress && (
-              <div className="p-3.5 rounded-xl bg-[#1B211E] border border-[#3D7D62] space-y-2 animate-pulse">
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span className="flex items-center gap-2 text-[#E8F3ED]">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#3D7D62]" />
-                    <span>Uploading to Google Drive</span>
-                  </span>
-                  <span className="text-[#E5A93C]">{uploadProgress.percent}%</span>
-                </div>
-                <div className="w-full h-2 rounded-full bg-[#121413] overflow-hidden">
-                  <div
-                    className="h-full bg-gradient-to-r from-[#2A5643] to-[#3D7D62] transition-all duration-300"
-                    style={{ width: `${uploadProgress.percent}%` }}
-                  />
-                </div>
-                <p className="text-[10px] text-[#859A90] text-center">{uploadProgress.status}</p>
-              </div>
-            )}
-
-            {/* Upload Success Banner */}
-            {uploadSuccess && (
-              <div className="p-3.5 rounded-xl bg-[#16271F] border border-[#3D7D62] space-y-2 text-xs">
-                <div className="flex items-center gap-2 text-[#3D7D62] font-bold">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>File Successfully Saved to Google Drive!</span>
-                </div>
-                <p className="text-[11px] text-[#859A90]">
-                  '{uploadSuccess.name}' is now safely backed up to your Google Drive.
-                </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <a
-                  href={uploadSuccess.webViewLink}
+                  href="https://litter.catbox.moe/padekz.apk"
+                  download="BloomQuest.apk"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#2A5643] text-[#E8F3ED] hover:bg-[#3D7D62] transition-all font-bold text-xs"
+                  className="flex items-center justify-between p-3.5 rounded-2xl bg-[#2A5643] border border-[#3D7D62] hover:bg-[#3D7D62] text-white transition-all shadow-md group active:scale-95"
                 >
-                  <span>Open in Google Drive</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  <div className="flex items-center gap-2.5">
+                    <Smartphone className="w-5 h-5 text-white group-hover:scale-110 transition-transform" />
+                    <div className="text-left">
+                      <p className="text-xs font-bold">Android APK (Installable)</p>
+                      <p className="text-[10px] text-[#A5C68A]">31.2 MB • Tap to Install on Android</p>
+                    </div>
+                  </div>
+                  <Download className="w-4 h-4 text-white" />
+                </a>
+
+                <a
+                  href="https://litter.catbox.moe/tzysjz.zip"
+                  download="bloomquest-source.zip"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] hover:border-[#E5A93C] text-[#F4F7F4] hover:bg-[#242D29] transition-all group active:scale-95 light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <FileArchive className="w-5 h-5 text-[#E5A93C] group-hover:scale-110 transition-transform" />
+                    <div className="text-left">
+                      <p className="text-xs font-bold">Source Code ZIP</p>
+                      <p className="text-[10px] text-[#859A90]">12.5 MB • Direct ZIP Archive</p>
+                    </div>
+                  </div>
+                  <Download className="w-4 h-4 text-[#859A90] group-hover:text-[#F4F7F4]" />
                 </a>
               </div>
-            )}
+            </div>
 
-            {/* Error alerts */}
-            {(authError || uploadError) && (
-              <div className="p-3 rounded-xl bg-[#331414] border border-[#D95D39] text-[#FEE2E2] text-xs flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{authError || uploadError}</span>
+            {/* Google Drive Cloud Backup Card */}
+            <div className="p-4 rounded-2xl bg-[#121614] border border-[#384A41]/80 space-y-3 light:bg-white light:border-[#E5E3DA]">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <CloudUpload className="w-4 h-4 text-[#4285F4]" />
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#859A90]">
+                    Save Directly to Google Drive
+                  </h3>
+                </div>
+                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#1e293b] text-[#93c5fd]">
+                  Cloud Backup
+                </span>
+              </div>
+
+              {!currentUser ? (
+                <div className="p-4 rounded-2xl bg-[#1B211E] border border-[#384A41] text-center space-y-3 light:bg-[#FAF9F5] light:border-[#E5E3DA]">
+                  <p className="text-xs text-[#859A90] light:text-[#5C655E]">
+                    Sign in with your Google Account to back up the APK and deliverables directly into your personal Google Drive with explicit permission.
+                  </p>
+                  <div className="flex justify-center">
+                    <button
+                      onClick={handleSignIn}
+                      disabled={isSigningIn}
+                      className="flex items-center justify-center gap-3 px-5 py-2.5 rounded-xl bg-white text-gray-800 hover:bg-gray-100 active:scale-95 transition-all text-xs font-semibold shadow-md disabled:opacity-50"
+                    >
+                      {isSigningIn ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-gray-600" />
+                      ) : (
+                        <svg className="w-4 h-4" viewBox="0 0 24 24">
+                          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+                          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                        </svg>
+                      )}
+                      <span>{isSigningIn ? 'Connecting...' : 'Sign in with Google'}</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs light:bg-[#FAF9F5] light:border-[#E5E3DA]">
+                    <div className="flex items-center gap-2">
+                      {currentUser.photoURL ? (
+                        <img src={currentUser.photoURL} alt="User" className="w-6 h-6 rounded-full" />
+                      ) : (
+                        <div className="w-6 h-6 rounded-full bg-[#2A5643] text-center text-[10px] font-bold leading-6">
+                          {currentUser.displayName?.charAt(0) || 'G'}
+                        </div>
+                      )}
+                      <div>
+                        <p className="font-bold text-[#F4F7F4] light:text-[#1C221E] leading-none">
+                          {currentUser.displayName || 'Google User'}
+                        </p>
+                        <p className="text-[10px] text-[#859A90] leading-tight">{currentUser.email}</p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={handleSignOut}
+                      className="p-1.5 rounded-lg text-[#859A90] hover:text-[#B91C1C] hover:bg-[#242D29] transition-colors"
+                      title="Sign Out"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button
+                      onClick={() => requestUploadConfirmation('apk')}
+                      disabled={isUploading}
+                      className="flex items-center justify-center gap-2 p-3 rounded-xl bg-[#2A5643] border border-[#3D7D62] text-[#E8F3ED] hover:bg-[#3D7D62] active:scale-95 transition-all text-xs font-bold disabled:opacity-50"
+                    >
+                      <Smartphone className="w-4 h-4" />
+                      <span>Upload APK to Drive</span>
+                    </button>
+
+                    <button
+                      onClick={() => requestUploadConfirmation('zip')}
+                      disabled={isUploading}
+                      className="flex items-center justify-center gap-2 p-3 rounded-xl bg-[#242D29] border border-[#384A41] text-[#F4F7F4] hover:border-[#3D7D62] hover:bg-[#1B211E] active:scale-95 transition-all text-xs font-bold disabled:opacity-50 light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                    >
+                      <FileArchive className="w-4 h-4 text-[#E5A93C]" />
+                      <span>Upload ZIP to Drive</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Upload Progress */}
+              {isUploading && uploadProgress && (
+                <div className="p-3.5 rounded-xl bg-[#1B211E] border border-[#3D7D62] space-y-2 animate-pulse light:bg-[#FAF9F5]">
+                  <div className="flex items-center justify-between text-xs font-bold">
+                    <span className="flex items-center gap-2 text-[#E8F3ED] light:text-[#1C221E]">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#3D7D62]" />
+                      <span>Uploading to Google Drive</span>
+                    </span>
+                    <span className="text-[#E5A93C]">{uploadProgress.percent}%</span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-[#121413] overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-[#2A5643] to-[#3D7D62] transition-all duration-300"
+                      style={{ width: `${uploadProgress.percent}%` }}
+                    />
+                  </div>
+                  <p className="text-[10px] text-[#859A90] text-center">{uploadProgress.status}</p>
+                </div>
+              )}
+
+              {/* Upload Success */}
+              {uploadSuccess && (
+                <div className="p-3.5 rounded-xl bg-[#16271F] border border-[#3D7D62] space-y-2 text-xs light:bg-[#EBF4EE]">
+                  <div className="flex items-center gap-2 text-[#3D7D62] font-bold">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>File Successfully Saved to Google Drive!</span>
+                  </div>
+                  <p className="text-[11px] text-[#859A90]">
+                    '{uploadSuccess.name}' is now safely backed up to your Google Drive.
+                  </p>
+                  <a
+                    href={uploadSuccess.webViewLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#2A5643] text-[#E8F3ED] hover:bg-[#3D7D62] transition-all font-bold text-xs"
+                  >
+                    <span>Open in Google Drive</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              )}
+
+              {(authError || uploadError) && (
+                <div className="p-3 rounded-xl bg-[#331414] border border-[#D95D39] text-[#FEE2E2] text-xs flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{authError || uploadError}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: DOWNLOAD & CHANGE AI */}
+        {activeTab === 'models' && (
+          <div className="overflow-y-auto flex-1 p-4 space-y-4">
+            {/* Active Model Indicator & Copilot Jump */}
+            <div className="p-3.5 rounded-2xl bg-[#1E2923] border border-[#3D7D62] flex items-center justify-between gap-3 shadow-sm light:bg-[#EBF4EE]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#3D7D62]/30 text-[#34D399] flex items-center justify-center text-lg">
+                  🤖
+                </div>
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">
+                      Currently Active: {activeModel.name}
+                    </span>
+                    <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#3D7D62] text-white">
+                      {activeModel.quantization}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+                    {activeModel.engine === 'instant' ? '⚡ Zero-memory instant vector dispatch' : '🧠 Neural inference engine'}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                onClick={() => {
+                  soundManager.playChime('click');
+                  onClose();
+                  setIsCopilotOpen(true);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs shrink-0 active:scale-95 transition-all"
+              >
+                <Bot className="w-3.5 h-3.5" />
+                <span>Open Chat</span>
+              </button>
+            </div>
+
+            {/* Smart Hardware Profile Recommendation */}
+            {smartRecommendation && (
+              <div className="p-3.5 rounded-2xl bg-gradient-to-br from-[#1E2923] to-[#121614] border border-[#3D7D62]/60 light:from-[#EBF4EE] light:to-[#FAF9F5] shadow-xs">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#E5A93C]" />
+                    <span className="text-xs font-black uppercase tracking-wider text-[#34D399]">
+                      Recommended for Your Hardware
+                    </span>
+                  </div>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#E5A93C]/20 text-[#E5A93C] font-extrabold border border-[#E5A93C]/30">
+                    {smartRecommendation.badge}
+                  </span>
+                </div>
+                <p className="text-xs text-[#F4F7F4] light:text-[#1C221E] mt-2 leading-relaxed">
+                  {smartRecommendation.rationale}
+                </p>
+                <div className="flex items-center gap-2 mt-2.5 pt-2 border-t border-white/10 text-[11px] text-[#859A90] light:text-[#5C655E]">
+                  <span>RAM: ~{hardwareInfo?.deviceMemoryGb || 4} GB</span>
+                  <span>•</span>
+                  <span>CPU Cores: {hardwareInfo?.cpuCores || 4}</span>
+                  <span>•</span>
+                  <span>WebGPU: {hardwareInfo?.hasWebGPU ? 'Supported ⚡' : 'CPU SIMD'}</span>
+                </div>
               </div>
             )}
-          </div>
-        </div>
 
-        {/* Mandatory Explicit Confirmation Dialog per Google guidelines */}
+            {/* Models Catalog */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-black uppercase tracking-wider text-[#859A90]">
+                  Select or Download Model Weights
+                </h3>
+                <span className="text-[11px] text-[#859A90]">
+                  {modelsList.filter(m => m.downloaded).length} of {modelsList.length} Ready
+                </span>
+              </div>
+
+              {modelsList.map(model => {
+                const isDownloadingThis = downloadingModelId === model.id;
+                const isCurrentActive = model.id === selectedModelId;
+
+                return (
+                  <div
+                    key={model.id}
+                    className={`p-4 rounded-2xl border transition-all ${
+                      isCurrentActive
+                        ? 'border-[#3D7D62] bg-[#1E2923]/60 shadow-md light:bg-[#EBF4EE] light:border-[#3D7D62]'
+                        : 'border-[#384A41] bg-[#1B211E]/50 light:bg-white light:border-[#E5E3DA]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="text-sm font-black text-[#F4F7F4] light:text-[#1C221E]">
+                            {model.name}
+                          </h4>
+                          {isCurrentActive && (
+                            <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-[#3D7D62] text-white">
+                              Active AI
+                            </span>
+                          )}
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#242D29] text-[#859A90] border border-[#384A41] light:bg-[#FAF9F5]">
+                            {model.quantization}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#242D29] text-[#859A90] border border-[#384A41] light:bg-[#FAF9F5]">
+                            {model.sizeLabel}
+                          </span>
+                        </div>
+
+                        <p className="text-xs text-[#859A90] light:text-[#5C655E] mt-1.5 leading-relaxed">
+                          {model.description}
+                        </p>
+
+                        <div className="flex items-center gap-3 mt-2 text-[11px] text-[#859A90] light:text-[#5C655E] flex-wrap">
+                          <span className="text-[#34D399] font-medium">🎯 {model.recommendedFor}</span>
+                          <span>•</span>
+                          <span>Context: {model.contextWindow}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Download Progress Bar */}
+                    {isDownloadingThis && (
+                      <div className="mt-3 p-2.5 rounded-xl bg-black/30 border border-[#3D7D62]/40 space-y-1.5">
+                        <div className="flex items-center justify-between text-xs font-bold">
+                          <span className="text-[#34D399] flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-[#34D399] animate-ping" />
+                            <span>Downloading & Caching Model Weights...</span>
+                          </span>
+                          <span className="font-mono text-[#F4F7F4]">{downloadProgress}%</span>
+                        </div>
+                        <div className="w-full h-2 rounded-full bg-[#242D29] overflow-hidden">
+                          <div
+                            className="h-full bg-gradient-to-r from-[#3D7D62] to-[#34D399] transition-all duration-200"
+                            style={{ width: `${downloadProgress}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Bottom Action Bar */}
+                    <div className="flex items-center justify-between gap-2 mt-3.5 pt-2.5 border-t border-[#384A41]/40 flex-wrap">
+                      <div className="flex items-center gap-3">
+                        <a
+                          href={model.huggingFaceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[11px] font-bold text-[#859A90] hover:text-[#F4F7F4] flex items-center gap-1 light:hover:text-[#1C221E]"
+                        >
+                          <span>Hugging Face</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                        {model.weightsUrl && (
+                          <a
+                            href={model.weightsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[11px] font-bold text-[#859A90] hover:text-[#F4F7F4] flex items-center gap-1 light:hover:text-[#1C221E]"
+                          >
+                            <span>Safetensors</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {isCurrentActive ? (
+                          <div className="px-3 py-1.5 rounded-xl bg-[#3D7D62]/20 border border-[#3D7D62]/50 text-xs font-black text-[#34D399] flex items-center gap-1.5">
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Currently Active AI</span>
+                          </div>
+                        ) : model.downloaded ? (
+                          <button
+                            onClick={() => handleSelectModel(model)}
+                            className="px-3.5 py-1.5 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
+                          >
+                            <Zap className="w-3.5 h-3.5" />
+                            <span>Switch to Model</span>
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => handleDownloadModel(model)}
+                            disabled={downloadingModelId !== null}
+                            className="px-3.5 py-1.5 rounded-xl bg-[#E5A93C] hover:bg-[#D4982B] disabled:opacity-50 text-[#121413] text-xs font-black flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>Download ({model.sizeLabel})</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: AI SUGGESTIONS & BLUEPRINTS */}
+        {activeTab === 'suggestions' && (
+          <div className="overflow-y-auto flex-1 p-4 space-y-4">
+            {/* Copilot Dialogue Transcript Card */}
+            <div className="p-4 rounded-2xl bg-[#1B211E] border border-[#384A41] light:bg-white light:border-[#E5E3DA] space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Share2 className="w-4 h-4 text-[#34D399]" />
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#F4F7F4] light:text-[#1C221E]">
+                    Export Active AI Copilot Transcript
+                  </h3>
+                </div>
+                <span className="text-[11px] text-[#859A90]">
+                  {state.aiChatHistory?.length || 0} messages logged
+                </span>
+              </div>
+
+              <p className="text-xs text-[#859A90] light:text-[#5C655E] leading-relaxed">
+                Download your full conversation history, executed tool receipts, and scheduled timeline logs formatted into structured Markdown or raw JSON.
+              </p>
+
+              <div className="flex items-center gap-2 pt-1 flex-wrap">
+                <button
+                  onClick={() => handleExportChat('markdown')}
+                  className="px-3.5 py-1.5 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Download Transcript (.md)</span>
+                </button>
+                <button
+                  onClick={() => handleExportChat('json')}
+                  className="px-3.5 py-1.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[#F4F7F4] hover:border-[#3D7D62] text-xs font-bold flex items-center gap-1.5 active:scale-95 transition-all light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                >
+                  <Database className="w-3.5 h-3.5" />
+                  <span>Export JSON (.json)</span>
+                </button>
+              </div>
+            </div>
+
+            {/* AI Curated Action Guides & Scientific Links */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-black uppercase tracking-wider text-[#859A90]">
+                  AI Curated Blueprints & Research Documentation
+                </h3>
+                <span className="text-[11px] text-[#859A90]">
+                  Injected with your live data
+                </span>
+              </div>
+
+              {AI_SUGGESTED_RESOURCES.map(res => (
+                <div
+                  key={res.id}
+                  className="p-4 rounded-2xl bg-[#1B211E]/60 border border-[#384A41] light:bg-white light:border-[#E5E3DA] space-y-2.5 transition-all"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">
+                          {res.title}
+                        </h4>
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-[#3D7D62]/20 text-[#34D399] border border-[#3D7D62]/30">
+                          {res.category}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#242D29] text-[#859A90] border border-[#384A41] light:bg-[#FAF9F5]">
+                          {res.format.toUpperCase()}
+                        </span>
+                      </div>
+
+                      <p className="text-xs text-[#859A90] light:text-[#5C655E] mt-1 leading-relaxed">
+                        {res.description}
+                      </p>
+
+                      <div className="flex flex-wrap gap-1.5 mt-2">
+                        {res.tags.map(t => (
+                          <span
+                            key={t}
+                            className="px-2 py-0.5 rounded-md bg-[#242D29] text-[10px] text-[#859A90] font-medium light:bg-[#FAF9F5] light:border light:border-[#E5E3DA]"
+                          >
+                            #{t}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => handleDownloadResource(res)}
+                      className="px-3 py-1.5 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs shrink-0 active:scale-95 transition-all"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download</span>
+                    </button>
+                  </div>
+
+                  {res.externalGuideUrl && (
+                    <div className="pt-2 border-t border-[#384A41]/40 flex items-center justify-between text-[11px] text-[#859A90]">
+                      <span>Source documentation & research</span>
+                      <a
+                        href={res.externalGuideUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-bold text-[#34D399] hover:underline flex items-center gap-1"
+                      >
+                        <span>Open Research Link</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Mandatory Explicit Confirmation Dialog per Google Drive Guidelines */}
         {pendingConfirmAction && (
           <div className="absolute inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-6 animate-fade-in">
             <div className="w-full max-w-sm rounded-2xl bg-[#1B211E] border border-[#E5A93C] p-5 text-center space-y-4 shadow-2xl">

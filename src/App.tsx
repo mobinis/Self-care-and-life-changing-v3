@@ -13,6 +13,7 @@ import { BreathPacerModal } from './components/modals/BreathPacerModal';
 import { AdaptiveReminderCenterModal } from './components/reminders/AdaptiveReminderCenterModal';
 import { VariantSwitcherModal } from './components/modals/VariantSwitcherModal';
 import { OfflineAiCopilotModal } from './components/copilot/OfflineAiCopilotModal';
+import { ApkExportModal } from './components/modals/ApkExportModal';
 import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 import { Lock } from 'lucide-react';
 import { soundManager } from './utils/soundHaptics';
@@ -105,7 +106,9 @@ const AppContent: React.FC = () => {
     isVariantModalOpen,
     setIsVariantModalOpen,
     isCopilotOpen,
-    setIsCopilotOpen
+    setIsCopilotOpen,
+    isExportModalOpen,
+    setIsExportModalOpen
   } = useApp();
   const [isBreathPacerOpen, setIsBreathPacerOpen] = useState(false);
 
@@ -171,6 +174,12 @@ const AppContent: React.FC = () => {
       <OfflineAiCopilotModal
         isOpen={isCopilotOpen}
         onClose={() => setIsCopilotOpen(false)}
+      />
+
+      {/* Unified Downloads & Cloud Backup Hub */}
+      <ApkExportModal
+        isOpen={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
       />
 
       {/* Persistent Bottom Navigation */}

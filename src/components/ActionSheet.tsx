@@ -9,7 +9,7 @@ interface ActionSheetProps {
 }
 
 export const ActionSheet: React.FC<ActionSheetProps> = ({ onOpenBreathPacer, onOpenFocusTimer }) => {
-  const { isActionSheetOpen, setIsActionSheetOpen, setActiveTab, setIsCopilotOpen } = useApp();
+  const { isActionSheetOpen, setIsActionSheetOpen, setActiveTab, setIsCopilotOpen, setIsExportModalOpen } = useApp();
 
   if (!isActionSheetOpen) return null;
 
@@ -56,6 +56,23 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({ onOpenBreathPacer, onO
                 <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-[#3D7D62]/30 text-[#34D399] font-mono">100% Offline</span>
               </div>
               <div className="text-[11px] text-[#859A90] light:text-[#5C655E]">Autonomous offline tool calling (WASM / WebGPU)</div>
+            </div>
+          </button>
+
+          {/* Action 0b: Downloads & Cloud Hub */}
+          <button
+            onClick={() => handleAction(() => setIsExportModalOpen(true))}
+            className="flex items-center gap-3.5 p-3 rounded-2xl bg-[#242D29] border border-[#384A41] hover:border-[#E5A93C] text-left transition-all active:scale-98 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+          >
+            <div className="w-10 h-10 rounded-xl bg-[#E5A93C]/20 text-[#E5A93C] flex items-center justify-center shrink-0">
+              <span className="text-xl">📥</span>
+            </div>
+            <div>
+              <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
+                <span>Downloads, AI Models & Blueprints</span>
+                <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-[#E5A93C]/20 text-[#E5A93C] font-mono">Export</span>
+              </div>
+              <div className="text-[11px] text-[#859A90] light:text-[#5C655E]">Download APK, change AI models & export AI suggestions</div>
             </div>
           </button>
 

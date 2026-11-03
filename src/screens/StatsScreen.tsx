@@ -18,7 +18,8 @@ export const StatsScreen: React.FC = () => {
     exportStateJson,
     importStateJson,
     updatePinConfig,
-    showToast
+    showToast,
+    setIsExportModalOpen
   } = useApp();
 
   const [statsSubTab, setStatsSubTab] = useState<'radar' | 'matrix' | 'analytics' | 'alarms' | 'backups'>('radar');
@@ -348,13 +349,25 @@ export const StatsScreen: React.FC = () => {
             </p>
           </div>
 
-          <button
-            onClick={handleCopyExport}
-            className="px-3 py-1.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#F4F7F4] hover:border-[#3D7D62] flex items-center gap-1.5 light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Export JSON</span>
-          </button>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setIsExportModalOpen(true);
+              }}
+              className="px-3 py-1.5 rounded-xl bg-[#2A5643] border border-[#3D7D62] text-xs font-bold text-white hover:bg-[#3D7D62] flex items-center gap-1.5 shadow-xs"
+            >
+              <span>📦 Downloads Hub</span>
+            </button>
+
+            <button
+              onClick={handleCopyExport}
+              className="px-3 py-1.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#F4F7F4] hover:border-[#3D7D62] flex items-center gap-1.5 light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export JSON</span>
+            </button>
+          </div>
         </div>
 
         <form onSubmit={handleCreateSnapshot} className="flex gap-2">

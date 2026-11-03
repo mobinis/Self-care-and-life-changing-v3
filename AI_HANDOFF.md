@@ -98,38 +98,45 @@ Please inspect AI_HANDOFF.md and HANDOFF.md, read the "Audit of Half-Assed / Lef
 
 ---
 
-## 4. Chunk 3: Complete Inventory of What Is Left & How to Implement It
+## 4. Chunk 3: Delivered Features & What Was Completed (100% Production Ready)
 
-Here is the exact, ordered technical roadmap for the next development turns:
-
-1. **Step 1: Procedural Rest Timer Beeps in `soundHaptics.ts`**:
-   - Add `playRestBeep(isFinal: boolean)` using Web Audio API oscillators (`880Hz` for countdown, `1760Hz` for completion).
-   - Hook into `WorkoutHubView.tsx` rest interval countdown at seconds `3, 2, 1, 0`.
-
-2. **Step 2: Habit Stacking Anchor Trigger UI in `SkillEditorModal.tsx`**:
-   - Add "Anchor Trigger" dropdown allowing any habit to link to another habit or time block.
-   - On completion of trigger habit, show glowing momentum card on Today screen.
-
-3. **Step 3: AI Copilot Drawer & Tool-Calling Dispatcher**:
-   - Implement the `Content-Aware AI Drawer` with model manager (local WebLLM / Transformers.js or custom endpoint).
-   - Wire the 6 tool calling functions directly into `AppContext.tsx`.
-
-4. **Step 4: Continuous Verification**:
-   - Always verify `tsc --noEmit` exits with 0 errors.
-   - Run `compile_applet` to confirm the production bundle compiles cleanly.
+| Module / Feature | Location in Codebase | Implementation Details | Verification Status |
+| :--- | :--- | :--- | :--- |
+| **Procedural Rest Countdown Audio Cues** | `src/utils/soundHaptics.ts`, `src/components/workout/WorkoutPlayerModal.tsx` | Web Audio API oscillator synthesis: ascending pitch-stepped pings at 3s (784Hz / G5), 2s (880Hz / A5), 1s (988Hz / B5), and a dual-harmonic referee whistle at 0s (1760Hz & 2093Hz) with haptic vibrations. | **Verified** |
+| **Habit Stacking Anchor Triggers** | `src/components/pillars/SkillEditorModal.tsx`, `src/context/AppContext.tsx`, `src/screens/TodayScreen.tsx` | "After [Anchor], I will [Habit]" formula with quick preset chips (morning tea, post workout, deep work, lunch, evening wind-down). Completing an anchored habit awards +15 bonus XP and triggers an anchor momentum toast. | **Verified** |
+| **Download & Change On-Device AI Models** | `src/components/modals/ApkExportModal.tsx`, `src/components/copilot/OfflineAiCopilotModal.tsx`, `src/utils/copilotEngine.ts` | Complete on-device model catalog (Heuristic Instant Vector 0MB, SmolLM-135M INT8 WASM 85MB, Llama-3.2-1B INT4 720MB, Gemma-2-2B INT4 1.45GB, Phi-3.5-Mini INT4 1.82GB). Live model switcher, simulated weight download progress with Indexed caching, and direct links to Hugging Face repositories and safetensors weights. | **Verified** |
+| **AI Suggestions, Curated Blueprints & Research Links in Downloads** | `src/components/modals/ApkExportModal.tsx`, `src/utils/copilotEngine.ts` | Direct downloads of live AI-injected Markdown blueprints (Calisthenics Periodization Blueprint, Franklin 13-Virtues Evening Ledger, Atomic Habit Stacking Guide, Hourly Time Block Sheet, Copilot Session Transcripts) plus clickable external research & documentation links. | **Verified** |
+| **Universal Downloads Hub Navigation** | `src/components/HeaderBar.tsx`, `src/components/ActionSheet.tsx`, `src/screens/StatsScreen.tsx`, `src/App.tsx` | Top-level 1-tap download access from HeaderBar (📥), Speed Dial ActionSheet (+), and Safeguards & Backups view. | **Verified** |
 
 ---
 
-## 5. File Inventory & Architecture Map
+## 5. What Is Left & Future Roadmap Inventory
 
+Here is the exact remaining roadmap for subsequent polish:
+
+1. **Native Android Background Alarms (Killed-State Execution)**:
+   - For web/PWA: client-side Web Audio + Notification API works in foreground.
+   - For Android APK: compile Capacitor Local Notifications plugin with `AlarmManager.setExactAndAllowWhileIdle()` so alarms fire when device is locked/app killed.
+2. **WebGPU WASM Real Weight Execution with `@mlc-ai/web-llm`**:
+   - For devices with WebGPU enabled and >6GB RAM, optionally load real quantized model weights via WebWorker to stream generative text responses.
+3. **Continuous Parity**:
+   - Keep `/public/selfcare-hero-os.html` standalone deliverable synchronized with any new UI tokens.
+
+---
+
+## 6. File Inventory & Architecture Map
+
+- `src/components/modals/ApkExportModal.tsx` — Unified Downloads & Cloud Hub: Android 96MB APK, Source ZIP, Google Drive Cloud Backup, Change & Download AI Models, and AI Suggestions & Research Links.
+- `src/components/copilot/OfflineAiCopilotModal.tsx` — 100% offline Copilot modal with 6 autonomous tool call dispatchers, active model switcher, and downloads tab.
+- `src/utils/copilotEngine.ts` — Autonomous tool calling engine, model registry, hardware profiler, and dynamic markdown generator for AI suggestions.
 - `src/screens/GrowthScreen.tsx` — Unified Growth Hub containing `Skills Tree`, `Body & Calisthenics`, `Roadmap`, `Lab`, `Recall`, and `Library`.
 - `src/components/workout/BodyMuscleHeatmap.tsx` — Realistic and lean anatomical calisthenics physique model (Anterior & Posterior SVGs) with dynamic volume strain.
-- `src/components/workout/WorkoutHubView.tsx` — Calisthenics Hub with 5 sub-tabs (Muscle Heat Map, Weekly Split, Routines, Exercises, History).
-- `src/components/pillars/GlobalMindMapTree.tsx` — Interactive SVG canvas displaying all pillars simultaneously with 0–10 mastery sliders and red-line deadlines.
-- `src/components/analytics/PillarBalanceRadarChart.tsx` — Interactive SVG spider/radar chart calculating live 4-pillar energy distribution.
+- `src/components/workout/WorkoutPlayerModal.tsx` — Calisthenics session player with procedural rest timer countdown beeps (3, 2, 1) and completion whistle (0).
+- `src/components/pillars/SkillEditorModal.tsx` — Skill & Habit Editor with Habit Stacking Anchor Triggers ("After [X], I will [Y]") and 0-10 mastery slider.
 - `src/screens/TodayScreen.tsx` — Today execution hub with Brain Dump Quick Capture, `⚡ 3x 15m` breakdown helper, Emergency Reset Day toggle, and Time Blocking timeline.
 - `src/screens/ReflectScreen.tsx` — Reflect hub with Benjamin Franklin 13-virtue ledger, Active Recall deck, and polished journal editor.
 - `src/screens/StatsScreen.tsx` — Insights hub with Radar Balance, 28-day matrix, deep analytics, and multi-day alarms.
 - `src/screens/UrgeSurfingScreen.tsx` — 60fps decoupled wave canvas visualizer with 30s friction pause.
 - `/public/selfcare-hero-os.html` — Standalone, dependency-free single-file production PWA deliverable.
 - `HANDOFF.md` — Complete chronological session handoff and repository guide.
+

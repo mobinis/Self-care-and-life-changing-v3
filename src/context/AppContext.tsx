@@ -238,6 +238,8 @@ interface AppContextType {
   setIsActionSheetOpen: (open: boolean) => void;
   isCopilotOpen: boolean;
   setIsCopilotOpen: (open: boolean) => void;
+  isExportModalOpen: boolean;
+  setIsExportModalOpen: (open: boolean) => void;
   showToast: (msg: string) => void;
   toastMessage: string | null;
 }
@@ -286,6 +288,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [activeTab, setActiveTab] = useState<NavigationTab>('today');
   const [isActionSheetOpen, setIsActionSheetOpen] = useState<boolean>(false);
   const [isCopilotOpen, setIsCopilotOpen] = useState<boolean>(false);
+  const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isUnlocked, setIsUnlocked] = useState<boolean>(!state.pinLockEnabled || !state.lockAppLaunch);
 
@@ -478,6 +481,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       const stack = state.habitStacks.find(s => s.triggerHabitId === habitId);
       if (stack) {
         showToast(`⚡ Habit Stack: ${stack.promptMessage} (+${stack.momentumBonusXp} XP available)`);
+      } else {
+        const targetNode = state.nodes.find(n => n.id === habitId);
+        if (targetNode?.ifThenAnchor) {
+          awardXp(15, 'Anchor momentum bonus');
+          showToast(`⚓ Anchor Momentum: "${targetNode.ifThenAnchor}" secured! (+15 Bonus XP)`);
+        }
       }
 
       // Update weekly quests progress
@@ -2531,6 +2540,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setIsActionSheetOpen,
         isCopilotOpen,
         setIsCopilotOpen,
+        isExportModalOpen,
+        setIsExportModalOpen,
         showToast,
         toastMessage,
         currentVariant,
