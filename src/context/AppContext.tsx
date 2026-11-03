@@ -246,7 +246,7 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'bloomquest_state_v19';
+const STORAGE_KEY = 'bloomquest_state_v20';
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [currentVariant, setCurrentVariant] = useState<AppVariantId>(() => getActiveVariantId());
@@ -256,26 +256,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     try {
       const activeVar = getActiveVariantId();
       const variantKey = `selfcare_hero_${activeVar}_hardware_state`;
-      const saved = localStorage.getItem(variantKey) || localStorage.getItem(STORAGE_KEY);
+      const saved = localStorage.getItem(variantKey) ||
+                    localStorage.getItem(STORAGE_KEY) ||
+                    localStorage.getItem('bloomquest_state_v19');
       if (saved) {
         const parsed = JSON.parse(saved);
         const candidate = parsed.data || parsed;
-        if (candidate && candidate.v) {
-          if (!candidate.roadmapGoals) candidate.roadmapGoals = SeedData.getInitialRoadmapGoals();
-          if (!candidate.roadmapSteps) candidate.roadmapSteps = SeedData.getInitialRoadmapSteps();
-          if (!candidate.roadmapTags) candidate.roadmapTags = SeedData.getInitialRoadmapTags();
-          if (!candidate.measurableTargets) candidate.measurableTargets = SeedData.getInitialMeasurableTargets();
-          if (!candidate.activityRecords) candidate.activityRecords = SeedData.getInitialActivityRecords();
-          if (!candidate.sharedTags) candidate.sharedTags = SeedData.getInitialSharedTags();
-          if (!candidate.exerciseLibrary) candidate.exerciseLibrary = SeedData.getInitialExerciseLibrary();
-          if (!candidate.workoutTemplates) candidate.workoutTemplates = SeedData.getInitialWorkoutTemplates();
-          if (!candidate.workoutSessions) candidate.workoutSessions = SeedData.getInitialWorkoutSessions();
-          if (!candidate.readingSessions) candidate.readingSessions = SeedData.getInitialReadingSessions();
-          if (!candidate.screenTimeApps) candidate.screenTimeApps = SeedData.getInitialScreenTimeApps();
-          if (!candidate.screenTimeSessions) candidate.screenTimeSessions = SeedData.getInitialScreenTimeSessions();
-          if (!candidate.impactDeeds) candidate.impactDeeds = SeedData.getInitialImpactDeeds();
-          if (!candidate.relationshipContacts) candidate.relationshipContacts = SeedData.getInitialRelationshipContacts();
-          if (!candidate.adaptiveReminderSettings) candidate.adaptiveReminderSettings = { ...DEFAULT_ADAPTIVE_REMINDER_SETTINGS };
+        if (candidate && (candidate.v || candidate.nodes)) {
+          storagePersistence.ensureCompleteSchema(candidate);
           return candidate;
         }
       }

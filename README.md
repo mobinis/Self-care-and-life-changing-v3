@@ -44,10 +44,37 @@ A mindful self-care, habit progression, deep work, and high-EQ interpersonal wel
 - **Habit-Mood Correlation Engine**: Measures statistical mood uplift when completing vs skipping habits.
 - **Pillar Balance Gauge**: Visualizes Learn / Build / Body equilibrium.
 - **10-Slot Local Backup System**: Instant snapshots with strict 'CONFIRM' restore guard and full JSON export/import.
-
 ## Tech Stack
-- **Framework**: React 19, TypeScript 5, Vite 6
-- **Styling**: Tailwind CSS v4 (Sage Sanctuary theme: Forest Sage, Warm Amber, Charcoal Velvet, Soft Cream)
+- **Framework**: React 19, TypeScript 5.7, Vite 6
+- **Styling**: Tailwind CSS v4 (Modern Glass OS: deep slate canvas, translucent glass cards, cyan/amber/emerald accents)
 - **Sound**: Web Audio API (`AudioContext`, procedural brown noise filter, harmonic chimes)
 - **Icons**: Lucide React
 - **Celebration**: Canvas-Confetti
+
+## Canonical Project Documentation
+
+- [Project Status & Operational Memory](PROJECT_STATUS.md)
+- [Canonical 23-Task Roadmap](ROADMAP.md)
+- [Feature Register](FEATURE_REGISTER.md)
+- [Regression Test Baseline](REGRESSION_TEST_BASELINE.md)
+- [Systems Architecture](ARCHITECTURE.md)
+- [Modern Glass OS Design System](DESIGN_SYSTEM.md)
+- [Testing & Verification Guide](TESTING.md)
+- [Developer & AI Contribution Protocol](CONTRIBUTING.md)
+- [Release & Deployment Checklist](RELEASE_CHECKLIST.md)
+- [Architectural Decision Records](DECISIONS/)
+- [Task Records](TASKS/)
+- [Session Handoff & Continuation Guide](HANDOFF.md)
+
+## Development & Verification Commands
+
+```bash
+# Run automated regression test suite (22 pure-logic unit tests)
+npm test
+
+# Run TypeScript type verification
+npm run lint
+
+# Build production bundle for web and Android WebView
+npm run build
+```

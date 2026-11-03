@@ -32,6 +32,9 @@ import {
 } from '../types';
 import { DateUtils } from '../utils/dateUtils';
 import { DEFAULT_ADAPTIVE_REMINDER_SETTINGS } from '../utils/adaptiveReminderEngine';
+import { createInitialTransformationDomains } from '../services/relationshipEngine';
+
+export const STORAGE_VERSION = 20;
 
 export const SeedData = {
   getInitialRewards(): RewardItem[] {
@@ -608,7 +611,7 @@ export const SeedData = {
 
   createInitialState(): AppState {
     return {
-      v: 19,
+      v: STORAGE_VERSION,
       nodes: this.getInitialNodes(),
       ev: [],
       jr: [
@@ -681,7 +684,13 @@ export const SeedData = {
       screenTimeSessions: this.getInitialScreenTimeSessions(),
       impactDeeds: this.getInitialImpactDeeds(),
       relationshipContacts: this.getInitialRelationshipContacts(),
-      adaptiveReminderSettings: { ...DEFAULT_ADAPTIVE_REMINDER_SETTINGS }
+      adaptiveReminderSettings: { ...DEFAULT_ADAPTIVE_REMINDER_SETTINGS },
+      connectedDomains: createInitialTransformationDomains(),
+      connectedGoals: [],
+      connectedTasks: [],
+      connectedTimeBlocks: [],
+      transformationCycles: [],
+      progressEvents: []
     };
   },
 

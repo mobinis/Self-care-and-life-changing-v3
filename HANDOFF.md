@@ -1,6 +1,93 @@
+# BloomQuest — Canonical Session Handoff & Durable Project Memory
+
+```text
+SESSION: Session 6 (BQ-006 Completion)
+DATE: 2026-11-03
+BRANCH: main (managed via GitHub repository mobinis/Self-care-and-life-changing-v3)
+LAST VERIFIED COMMIT: 5c12b23a-8e4e-4196-85e4-f115d3c607a1 (sandbox container)
+WORKTREE STATUS: Clean (All BQ-006 files verified, zero regressions)
+
+CURRENT MILESTONE: Milestone 3: Data Models, Unification & Foundation Components
+CURRENT TASK ID: BQ-006
+TASK STATUS: VERIFIED
+
+COMPLETED:
+- BQ-001: Existing Project Audit and Verified Baseline (BQ-001_AUDIT_REPORT.md).
+- BQ-002: Feature Register and Regression-Test Baseline (FEATURE_REGISTER.md, tests/regression-baseline.test.ts, REGRESSION_TEST_BASELINE.md).
+- BQ-003: GitHub Documentation & Session Handoff Structure (PROJECT_STATUS.md, ROADMAP.md, ARCHITECTURE.md, DESIGN_SYSTEM.md, TESTING.md, CONTRIBUTING.md, RELEASE_CHECKLIST.md, DECISIONS/ [ADR-001 to ADR-004], TASKS/ [BQ-001 to BQ-003], docs/SESSION_HANDOFF_TEMPLATE.md).
+- BQ-004: Research and final connected product architecture (docs/research/RESEARCH_REGISTER.md, docs/engineering/CONNECTED_PRODUCT_ARCHITECTURE.md, TASKS/BQ-004.md).
+- BQ-005: Shared goals/skills/tasks/time-block relationship design (src/types/relationships.ts, src/services/relationshipEngine.ts, tests/relationship-design.test.ts, TASKS/BQ-005.md).
+- BQ-006: Safe data migration design and test strategy (src/services/storagePersistence.ts, src/data/seedData.ts, src/context/AppContext.tsx, tests/migration-v20.test.ts, TASKS/BQ-006.md).
+
+FILES CHANGED:
+- /src/data/seedData.ts (Bumped STORAGE_VERSION to 20, seeded 14 domains and empty connected collections)
+- /src/services/storagePersistence.ts (Implemented migrateToV20, auto-persistence on upgrade, time-blocking unification from sch_timeblocking_v1)
+- /src/context/AppContext.tsx (Updated STORAGE_KEY to v20, multi-key fallback hydration, schema validation)
+- /tests/migration-v20.test.ts (Created 6 automated migration and regression unit tests)
+- /tests/regression-baseline.test.ts (Updated schema assertion to v20)
+- /tests/relationship-design.test.ts (Updated schema assertion to v20)
+- /TASKS/BQ-006.md (Created)
+- /PROJECT_STATUS.md (Updated)
+- /ROADMAP.md (Updated)
+- /HANDOFF.md (Updated)
+
+TEST COMMANDS:
+- npm test (npx tsx --test tests/*.test.ts)
+- npm run lint (tsc --noEmit)
+- npm run build (vite build)
+
+TEST RESULTS:
+- npm test: 39/39 unit tests passing in ~486ms across 13 suites (0 failures)
+- npm run lint: 0 errors, 0 warnings
+- npm run build: Clean build, assets compiled to /dist
+
+FEATURES REGRESSION-CHECKED:
+- Daily Three & Pillar Progression (REG-01)
+- Weekly Quests Engine (REG-02)
+- Clinical Urge Surfing 10-Minute Wave & Somatic Breath Pacer (REG-03, REG-04)
+- Calisthenics Anatomy Heatmap & Exercise Logger (REG-05)
+- Spaced Repetition Active Recall Deck (REG-06)
+- Energy-Aware Time Blocking Grid & Unification Bridge (REG-07)
+- Radial Mind Map Visualizer (REG-08)
+- Franklin 13-Virtue Ledger (REG-09)
+- On-Device Quantized AI Copilot & Blueprint Generator (REG-10)
+- Adaptive Reminder Center & Audio Test (REG-11)
+- 10-Slot Snapshots & JSON Backup/Restore (REG-12, REG-15)
+- Salted PIN Lock (REG-13)
+- Emergency Reset Day Mode (REG-14)
+- Schema v19 -> v20 Migration & Time-Blocking Unification (REG-16)
+
+KNOWN BUGS:
+- None identified.
+
+BLOCKERS:
+- None. Ready for BQ-007 upon user authorization.
+
+DOCUMENTATION UPDATED:
+- TASKS/BQ-006.md, PROJECT_STATUS.md, ROADMAP.md, HANDOFF.md, tests/migration-v20.test.ts.
+
+NEXT SINGLE TASK: BQ-007: Time-blocking data model unification & store consolidation
+ACCEPTANCE CRITERIA:
+- Unify TimeBlocking views to consume and update state.connectedTimeBlocks and state.connectedTasks from AppContext.
+- Consolidate storage so schedule updates flow through the hardware dual-tier persistence engine (IndexedDB + Capacitor SharedPreferences).
+- Preserve backwards-compatibility for existing components calling timeBlockingEngine helpers.
+- Verify zero regression in timeline rendering, custom slot generation, and analytics heatmaps.
+- Pass npm test (39+ tests), npm run lint, and npm run build.
+- Stop and request user approval after BQ-007 completion.
+
+FILES OR FEATURES THAT MUST NOT BE OVERWRITTEN:
+- /src/context/AppContext.tsx (Preserve active state machine and persistence hooks)
+- /src/services/storagePersistence.ts (Preserve dual-tier logic and v20 migration pipeline)
+- /src/services/relationshipEngine.ts (Preserve relationship engine pure logic and adapters)
+- /tests/*.test.ts (All 13 test suites must remain green)
+```
+```
+
+---
+
 # SELF-CARE HERO — SESSION HANDOFF & CONTINUATION GUIDE
 
-> **Project**: Self-Care Hero (v1.6+)  
+> **Project**: Self-Care Hero (v1.6+) / BloomQuest  
 > **Target Format**: Offline-first Web App / Android APK (bundled via Capacitor 6 & GitHub Actions workflow)  
 > **Repository Setup**: GitHub repo managed from phone browser. APK built via `.github/workflows/build-apk.yml` running `npm install`, then `npm run build` -> `dist`, packaged with Capacitor 6 (App ID: `com.selfcarehero.app`).  
 > **Key Rule**: 100% offline functionality. Zero external CDN dependencies, zero external web fonts/images, zero backend server requirements. Single localStorage state persistence (`"sch5"`, schema v13) with full backward compatibility.

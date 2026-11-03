@@ -3,6 +3,13 @@ import { Preferences } from '@capacitor/preferences';
 import { AppState } from '../types';
 import { SeedData } from '../data/seedData';
 import { AppVariantId } from '../config';
+import {
+  createInitialTransformationDomains,
+  timeBlockTaskToConnectedTimeBlock,
+} from './relationshipEngine';
+import type { ConnectedTask } from '../types/relationships';
+
+export const STORAGE_VERSION = 20;
 
 const DB_NAME = 'SelfCareHeroHardwareDB';
 const DB_VERSION = 1;
@@ -71,10 +78,12 @@ class StoragePersistenceService {
       // ignore
     }
 
-    // 2. Check Web LocalStorage
+    // 2. Check Web LocalStorage (both variant key and canonical keys)
     try {
       if (typeof window !== 'undefined') {
-        const raw = localStorage.getItem(key);
+        const raw = localStorage.getItem(key) ||
+                    localStorage.getItem('bloomquest_state_v20') ||
+                    localStorage.getItem('bloomquest_state_v19');
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && (parsed.data?.v || parsed.v)) {
@@ -124,8 +133,19 @@ class StoragePersistenceService {
       ]);
     }
 
-    // Ensure all seed fields exist for backward compatibility
+    // Ensure all seed fields exist and migrate to v20
+    const originalVersion = resolvedState.v || 0;
     this.ensureCompleteSchema(resolvedState);
+
+    // If upgraded to v20, auto-persist to both layers immediately
+    if (originalVersion < STORAGE_VERSION) {
+      console.info(`[Persistence Migration] Auto-persisting upgraded v${STORAGE_VERSION} state...`);
+      await Promise.all([
+        this.saveToLayer1(variantId, resolvedState),
+        this.saveToLayer2(variantId, resolvedState)
+      ]);
+    }
+
     return resolvedState;
   }
 
@@ -138,7 +158,7 @@ class StoragePersistenceService {
       const payload: StoredPayload = {
         variantId,
         timestamp: Date.now(),
-        version: state.v || 19,
+        version: state.v || STORAGE_VERSION,
         data: state
       };
       await db.put(STORE_NAME, payload);
@@ -155,7 +175,7 @@ class StoragePersistenceService {
     const payload: StoredPayload = {
       variantId,
       timestamp: Date.now(),
-      version: state.v || 19,
+      version: state.v || STORAGE_VERSION,
       data: state
     };
     const jsonStr = JSON.stringify(payload);
@@ -169,7 +189,8 @@ class StoragePersistenceService {
     try {
       if (typeof window !== 'undefined') {
         localStorage.setItem(key, jsonStr);
-        // Also keep legacy key synced for backward compatibility
+        // Sync canonical storage keys for maximum forward and backward compatibility
+        localStorage.setItem('bloomquest_state_v20', JSON.stringify(state));
         localStorage.setItem('bloomquest_state_v19', JSON.stringify(state));
       }
     } catch {
@@ -202,7 +223,7 @@ class StoragePersistenceService {
       variantId,
       exportedAt: new Date().toISOString(),
       timestamp: Date.now(),
-      version: state.v || 19,
+      version: state.v || STORAGE_VERSION,
       integrityChecksum: this.computeChecksum(state),
       state
     };
@@ -231,7 +252,7 @@ class StoragePersistenceService {
   }
 
   private computeChecksum(state: AppState): string {
-    const sample = `${state.v}_${(state.nodes || []).length}_${(state.ev || []).length}_${(state.urges || []).length}_${(state.jr || []).length}`;
+    const sample = `${state.v}_${(state.nodes || []).length}_${(state.ev || []).length}_${(state.urges || []).length}_${(state.jr || []).length}_${(state.connectedDomains || []).length}_${(state.connectedTasks || []).length}`;
     let hash = 0;
     for (let i = 0; i < sample.length; i++) {
       hash = ((hash << 5) - hash) + sample.charCodeAt(i);
@@ -240,7 +261,116 @@ class StoragePersistenceService {
     return Math.abs(hash).toString(16);
   }
 
-  private ensureCompleteSchema(state: AppState): void {
+  /**
+   * Safe, non-destructive migration to Schema Version 20
+   * - Populates 14 Canonical Transformation Domains if missing or empty
+   * - Safely initializes connectedGoals, connectedTasks, connectedTimeBlocks, transformationCycles, progressEvents
+   * - Unifies isolated timeblocking tasks from localStorage('sch_timeblocking_v1')
+   * - Preserves all legacy user data (habits, journal, calisthenics, urges, tags) with zero loss
+   */
+  migrateToV20(state: AppState): AppState {
+    if (!state.v || state.v < 20) {
+      console.info(`[Migration v20] Upgrading state schema from v${state.v || 0} to v20...`);
+
+      // 1. Ensure 14 Canonical Transformation Domains
+      if (!state.connectedDomains || !Array.isArray(state.connectedDomains) || state.connectedDomains.length === 0) {
+        state.connectedDomains = createInitialTransformationDomains();
+      }
+
+      // 2. Ensure Connected Entity Arrays
+      if (!state.connectedGoals || !Array.isArray(state.connectedGoals)) {
+        state.connectedGoals = [];
+      }
+      if (!state.connectedTasks || !Array.isArray(state.connectedTasks)) {
+        state.connectedTasks = [];
+      }
+      if (!state.connectedTimeBlocks || !Array.isArray(state.connectedTimeBlocks)) {
+        state.connectedTimeBlocks = [];
+      }
+      if (!state.transformationCycles || !Array.isArray(state.transformationCycles)) {
+        state.transformationCycles = [];
+      }
+      if (!state.progressEvents || !Array.isArray(state.progressEvents)) {
+        state.progressEvents = [];
+      }
+
+      // 3. Unify isolated time-blocking data from localStorage
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          const rawTB = localStorage.getItem('sch_timeblocking_v1');
+          if (rawTB) {
+            const parsedTB = JSON.parse(rawTB);
+            if (parsedTB && Array.isArray(parsedTB.tasks)) {
+              const existingBlockIds = new Set(state.connectedTimeBlocks.map(b => b.id));
+              const existingTaskIds = new Set(state.connectedTasks.map(t => t.id));
+
+              for (const tbTask of parsedTB.tasks) {
+                if (!tbTask || !tbTask.id) continue;
+
+                if (!existingBlockIds.has(tbTask.id)) {
+                  const connectedBlock = timeBlockTaskToConnectedTimeBlock(tbTask);
+                  state.connectedTimeBlocks.push(connectedBlock);
+                  existingBlockIds.add(tbTask.id);
+                }
+
+                if (!existingTaskIds.has(tbTask.id)) {
+                  let pillar: import('../types/relationships').TaskPillar = 'build';
+                  let domainId: string | null = 'domain_lifestyle_environment';
+                  if (tbTask.category === 'fitness') {
+                    pillar = 'body';
+                    domainId = 'domain_fitness_movement';
+                  } else if (tbTask.category === 'recovery') {
+                    pillar = 'body';
+                    domainId = 'domain_sleep_recovery';
+                  } else if (tbTask.category === 'social') {
+                    pillar = 'learn';
+                    domainId = 'domain_social_confidence';
+                  } else if (tbTask.category === 'deep-work') {
+                    pillar = 'learn';
+                    domainId = 'domain_knowledge_learning';
+                  }
+
+                  const connectedTask: ConnectedTask = {
+                    id: tbTask.id,
+                    title: tbTask.title || 'Untitled Task',
+                    description: tbTask.notes || '',
+                    domainId,
+                    goalId: null,
+                    skillId: null,
+                    pillar,
+                    priority: 'medium',
+                    status: tbTask.completed ? 'done' : 'todo',
+                    checklist: [],
+                    estimatedDurationMinutes: tbTask.estimatedDurationMinutes || 30,
+                    actualDurationMinutes: tbTask.actualDurationMinutes || tbTask.estimatedDurationMinutes || 30,
+                    scheduledDate: tbTask.date || null,
+                    timeBlockId: tbTask.inTimeline ? tbTask.id : null,
+                    tags: tbTask.category ? [tbTask.category] : [],
+                    notes: tbTask.notes || '',
+                    isBacklog: !tbTask.inTimeline,
+                    createdAt: Date.now(),
+                    updatedAt: Date.now(),
+                    completedAt: tbTask.completed ? (tbTask.completedAt ? new Date(tbTask.completedAt).getTime() : Date.now()) : null,
+                  };
+                  state.connectedTasks.push(connectedTask);
+                  existingTaskIds.add(tbTask.id);
+                }
+              }
+            }
+          }
+        }
+      } catch (tbErr) {
+        console.warn('[Migration v20] Failed to import isolated timeblocking tasks:', tbErr);
+      }
+
+      // 4. Update Schema Version
+      state.v = 20;
+    }
+
+    return state;
+  }
+
+  public ensureCompleteSchema(state: AppState): AppState {
     if (!state.roadmapGoals) state.roadmapGoals = SeedData.getInitialRoadmapGoals();
     if (!state.roadmapSteps) state.roadmapSteps = SeedData.getInitialRoadmapSteps();
     if (!state.roadmapTags) state.roadmapTags = SeedData.getInitialRoadmapTags();
@@ -255,6 +385,11 @@ class StoragePersistenceService {
     if (!state.screenTimeSessions) state.screenTimeSessions = SeedData.getInitialScreenTimeSessions();
     if (!state.impactDeeds) state.impactDeeds = SeedData.getInitialImpactDeeds();
     if (!state.relationshipContacts) state.relationshipContacts = SeedData.getInitialRelationshipContacts();
+
+    // Run version migration
+    this.migrateToV20(state);
+
+    return state;
   }
 }
 

@@ -1,3 +1,13 @@
+export * from './relationships';
+import type {
+  TransformationDomain,
+  ConnectedGoal,
+  ConnectedTask,
+  ConnectedTimeBlock,
+  TransformationCycle,
+  ProgressEventRecord,
+} from './relationships';
+
 export interface RememorizeConfig {
   enabled: boolean;
   intervalDays: number;
@@ -522,6 +532,13 @@ export interface AppState {
   selectedAiModelId?: string;
   downloadedAiModelIds?: string[];
   lastAutoBackupCheck?: number;
+  // === BQ-005: INTERCONNECTED ENTITIES & TRANSFORMATION STUDIO ===
+  connectedDomains?: TransformationDomain[];
+  connectedGoals?: ConnectedGoal[];
+  connectedTasks?: ConnectedTask[];
+  connectedTimeBlocks?: ConnectedTimeBlock[];
+  transformationCycles?: TransformationCycle[];
+  progressEvents?: ProgressEventRecord[];
 }
 
 export interface AiModelOption {
