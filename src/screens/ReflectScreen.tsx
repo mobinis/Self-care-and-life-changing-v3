@@ -21,6 +21,7 @@ import { ImpactDeedModal } from '../components/impact/ImpactDeedModal';
 import { VirtueLedgerCard } from '../components/habits/VirtueLedgerCard';
 import { ActiveRecallDeck } from '../components/reading/ActiveRecallDeck';
 import { DateUtils } from '../utils/dateUtils';
+import { compileDailyAccomplishments } from '../utils/crossScreenSyncEngine';
 
 export const ReflectScreen: React.FC = () => {
   const {
@@ -47,6 +48,18 @@ export const ReflectScreen: React.FC = () => {
   // Optional Journal Entry
   const [entryText, setEntryText] = useState<string>('');
   const [tagInput, setTagInput] = useState<string>('#focus, #peace');
+
+  // BQ-013: 1-Tap Daily Accomplishments Insertion
+  const handleInsertAccomplishments = () => {
+    soundManager.playChime('click');
+    const acc = compileDailyAccomplishments(state, today);
+    if (!acc.formattedJournalSnippet) {
+      showToast('No logged activity for today yet.');
+      return;
+    }
+    setEntryText(prev => prev ? `${prev}\n\n${acc.formattedJournalSnippet}` : acc.formattedJournalSnippet);
+    showToast('Accomplishments inserted into reflection!');
+  };
 
   // Secondary Kindness / Self-Compassion section
   const [isKindnessExpanded, setIsKindnessExpanded] = useState<boolean>(false);
@@ -339,11 +352,22 @@ export const ReflectScreen: React.FC = () => {
             onSubmit={handleSaveJournal}
             className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-sm light:bg-white light:border-[#E5E3DA] flex flex-col gap-3"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-black text-[#859A90] light:text-[#5C655E] uppercase tracking-wider">
-                Polished Journal Editor
-              </span>
-              <span className="text-[10px] text-[#859A90] light:text-[#5C655E]">Private & Local Storage</span>
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <span className="text-xs font-black text-[#F4F7F4] uppercase tracking-wider light:text-[#1C221E]">
+                  Polished Journal Editor
+                </span>
+                <span className="text-[10px] text-[#859A90] ml-2 light:text-[#5C655E]">• Local & Private</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleInsertAccomplishments}
+                className="py-1 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[10px] font-bold text-[#E5A93C] hover:text-white flex items-center gap-1.5 transition-all light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                title="Compile today's time blocks, habits, and milestones into entry"
+              >
+                <Sparkles className="w-3 h-3 text-[#E5A93C]" />
+                <span>Insert Accomplishments</span>
+              </button>
             </div>
 
             <textarea

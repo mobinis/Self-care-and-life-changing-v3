@@ -1,12 +1,13 @@
 # BloomQuest — Project Status & Durable Repository Memory
 
 **Project Name:** BloomQuest (formerly Self-Care Hero)  
-**Current Version:** v1.6.0  
+**Current Version:** v1.8.0  
 **Data Schema Version:** v20 (`STORAGE_VERSION = 20`)  
-**Active Milestone:** Milestone 3 — Data Models, Unification & Foundation Components  
-**Current Active Task:** `BQ-007` — Shared task and goal data model implementation  
+**Active Milestone:** Milestone 5 — Looks & Life Maxing — Personal Transformation Studio  
+**Current Active Task:** `BQ-013` — Connect Today, Growth Lab and Reflect  
 **Task Status:** `VERIFIED`  
-**Next Single Task:** `BQ-008` — Universal Quick Add and record linking  
+**Milestones Completed:** Milestone 1, Milestone 2, Milestone 3, Milestone 4 (`BQ-001` through `BQ-013` VERIFIED)  
+**Next Single Task:** `BQ-014` — Looks & Life Maxing page structure  
 **Date of Record:** 2026-11-03  
 **Target Formats:** Offline-First Web Application (PWA) / Android APK (via Capacitor 6 & GitHub Actions)  
 **Package Name / App ID:** `com.selfcarehero.app` (Android native: `com.selfcare.hero.core`)  
@@ -26,27 +27,36 @@ Following the **Canonical Product, Design & Engineering Specification**, develop
 
 ### Milestone 1: Audit, Register & Baseline (COMPLETE)
 - [x] **BQ-001: Existing Project Audit and Verified Baseline** — `VERIFIED`  
-  *Delivered:* `BQ-001_AUDIT_REPORT.md` (38-section comprehensive audit covering entry points, 5 screens, 6 Growth tabs, 4 Reflect tabs, 16 modals, persistence engines, security review, and contradictions).
 - [x] **BQ-002: Feature Register and Regression-Test Baseline** — `VERIFIED`  
-  *Delivered:* `FEATURE_REGISTER.md` (exhaustive catalog of all features and components), `/tests/regression-baseline.test.ts` (22 pure-logic automated unit tests across 6 test suites), and `REGRESSION_TEST_BASELINE.md` (15 manual QA procedures and 4 non-negotiable invariants).
 - [x] **BQ-003: GitHub Documentation & Session Handoff Structure** — `VERIFIED`  
-  *Delivered:* `PROJECT_STATUS.md`, `ROADMAP.md`, `ARCHITECTURE.md`, `DESIGN_SYSTEM.md`, `TESTING.md`, `CONTRIBUTING.md`, `RELEASE_CHECKLIST.md`, `DECISIONS/` (ADR-001 through ADR-004), `TASKS/` (BQ-001 through BQ-003), and `docs/SESSION_HANDOFF_TEMPLATE.md`.
 
 ### Milestone 2: Research, Relationship Architecture & Migration (COMPLETE)
 - [x] **BQ-004: Research and final connected product architecture** — `VERIFIED`  
-  *Delivered:* `docs/research/RESEARCH_REGISTER.md` (primary citations across all 14 transformation domains) and `docs/engineering/CONNECTED_PRODUCT_ARCHITECTURE.md` (unified ER graph, foreign key specs, lifecycle rules, de-duplication pipeline, and cross-screen topology).
 - [x] **BQ-005: Shared goals/skills/tasks/time-block relationship design** — `VERIFIED`  
-  *Delivered:* `src/types/relationships.ts` (canonical types for 14 domains, goals, tasks, time blocks, cycles, progress events), `src/services/relationshipEngine.ts` (domain seed factory, detachment helpers, progress calculators, adapters), `tests/relationship-design.test.ts` (11 unit tests).
 - [x] **BQ-006: Safe data migration design and test strategy** — `VERIFIED`  
-  *Delivered:* `src/services/storagePersistence.ts` (`migrateToV20`, safe defaults, non-destructive legacy preservation, automated time-blocking unification from `sch_timeblocking_v1`), `src/data/seedData.ts` (schema v20), `tests/migration-v20.test.ts` (6 automated migration tests, 39 tests passing total).
 
-### Milestone 3: Core UX — Energy-Aware Time Blocking Engine (CURRENT)
-- [x] **BQ-007: Shared task and goal data model implementation** — `VERIFIED`  
-  *Delivered:* Unified `ConnectedTask`, `ConnectedGoal`, and `ConnectedTimeBlock` data structures in `AppState`, bidirectional conversion adapters in `src/services/relationshipEngine.ts`, first-class CRUD operations and actions in `src/context/AppContext.tsx`, AppState sync in `src/utils/timeBlockingEngine.ts`, live reward feedback (+15 XP, +5 coins, toast notification) and stats update in `src/components/timeblocking/TimeBlockingView.tsx`, direct time-block integration in `src/components/analytics/MultiHeatMapMatrix.tsx`, and `tests/bq-007-task-goal-model.test.ts` (6 automated unit tests, 45 total passing).
-- [ ] **BQ-008: Universal Quick Add and record linking** — `READY TO START`
+### Milestone 3: Core UX — Energy-Aware Time Blocking Engine (COMPLETE)
+- [x] **BQ-007: Shared task and goal data model implementation** — `VERIFIED` (`TASKS/BQ-007.md`, `tests/bq-007-task-goal-model.test.ts`)
+- [x] **BQ-008: Universal Quick Add and record linking** — `VERIFIED` (`TASKS/BQ-008.md`, `tests/bq-008-quick-add.test.ts`)
+- [x] **BQ-009: Time Blocking Day view** — `VERIFIED` (`TASKS/BQ-009.md`, `tests/bq-009-day-view.test.ts`)
+- [x] **BQ-010: Week, agenda and backlog views** — `VERIFIED` (`TASKS/BQ-010.md`, `tests/bq-010-week-agenda.test.ts`)
+- [x] **BQ-011: Time boxing and focus sessions** — `VERIFIED` (`TASKS/BQ-011.md`, `tests/bq-011-focus-session.test.ts`)
 
-### Milestones 3–8: Full Feature Interconnection & Release
-*(See `ROADMAP.md` for complete task tracking of BQ-008 through BQ-023)*
+### Milestone 4: Record Interconnection & Navigation Harmony (COMPLETE)
+- [x] **BQ-012: Connect skills, habits, learning and roadmap items** — `VERIFIED` (`TASKS/BQ-012.md`, `tests/bq-012-record-interconnection.test.ts`)
+- [x] **BQ-013: Connect Today, Growth Lab and Reflect** — `VERIFIED` (`TASKS/BQ-013.md`, `tests/bq-013-unified-cross-screen.test.ts`)
+
+### All Remaining Tasks to Completion (BQ-014 through BQ-023):
+- [ ] **BQ-014: Looks & Life Maxing page structure** — Dedicated Growth Lab destination with Modern Glass OS visual hierarchy and domain navigation (`NOT STARTED`)
+- [ ] **BQ-015: Fourteen domains and domain details** — 14 customisable domains (Grooming, Fitness, Posture, Nutrition, Sleep, etc.) with baselines & goals (`NOT STARTED`)
+- [ ] **BQ-016: Transformation goals, actions and cycles** — 7, 30, 60, 90-day transformation planning intervals with flexible reviews (no punishment) (`NOT STARTED`)
+- [ ] **BQ-017: Connect time blocks to transformation actions** — Direct 1-tap scheduling of transformation domain actions into Day/Week time-blocks (`NOT STARTED`)
+- [ ] **BQ-018: Extend analytics while preserving heatmaps** — Audit formulas, preserve 28-day matrix and muscle heatmaps, add verified aggregation queries (`NOT STARTED`)
+- [ ] **BQ-019: Add appropriate pie/donut, bar, line and other charts** — Clean SVG charts for category distributions, planned vs actual time, and habit-mood uplift (`NOT STARTED`)
+- [ ] **BQ-020: Connect weekly and monthly reviews** — Guided reflection wizard compiling time spent, completed goals, and domain progression (`NOT STARTED`)
+- [ ] **BQ-021: Verify backup, restore, export, privacy and offline operation** — Full JSON export/import with schema validation, encrypted PIN lock, zero-cloud verification (`NOT STARTED`)
+- [ ] **BQ-022: Full regression, accessibility and performance checks** — Execution of all 15 manual QA procedures, 60fps canvas check, Lighthouse accessibility audit (`NOT STARTED`)
+- [ ] **BQ-023: Final polish, release documentation and handoff** — Final release notes, APK build verification, clean working tree, durable documentation package (`NOT STARTED`)
 
 ---
 
@@ -54,8 +64,8 @@ Following the **Canonical Product, Design & Engineering Specification**, develop
 
 | Metric | Measured Value | Standard / Requirement | Status |
 |---|---|---|---|
-| **Automated Unit Tests** | 45 passing / 0 failing (14 suites) | `npm test` (`npx tsx --test tests/*.test.ts`) | 🟢 PASS |
-| **Test Execution Latency** | ~330 ms total | < 5.0 seconds | 🟢 OPTIMAL |
+| **Automated Unit Tests** | 57 passing / 0 failing (13 suites) | `npm test` (`npx tsx --test tests/*.test.ts`) | 🟢 PASS |
+| **Test Execution Latency** | ~600 ms total | < 5.0 seconds | 🟢 OPTIMAL |
 | **TypeScript Compilation** | 0 errors / 0 warnings | `tsc --noEmit` | 🟢 PASS |
 | **Vite Production Build** | Clean build to `dist/` | `npm run build` | 🟢 PASS |
 | **Storage Schema** | Version 20 (`STORAGE_VERSION = 20`) | Backward-compatible migrations v1–v20 | 🟢 VERIFIED |

@@ -36,7 +36,7 @@ export const UniversalQuickAddModal: React.FC = () => {
     addConnectedTask,
     addConnectedGoal,
     addConnectedTimeBlock,
-    addCustomHabit,
+    addSkillNode,
     showToast,
     awardXp,
     awardCoins
@@ -167,7 +167,7 @@ export const UniversalQuickAddModal: React.FC = () => {
   // Submit Handler for Time Block
   const handleTimeBlockSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const titleToUse = blockTitle.trim() || (blockLinkedTask ? (state.connectedTasks.find(t => t.id === blockLinkedTask)?.title || 'Scheduled Block') : '');
+    const titleToUse = blockTitle.trim() || (blockLinkedTask ? ((state.connectedTasks || []).find(t => t.id === blockLinkedTask)?.title || 'Scheduled Block') : '');
 
     const validation = validateTimeBlockPayload({
       title: titleToUse,
@@ -239,7 +239,16 @@ export const UniversalQuickAddModal: React.FC = () => {
       return;
     }
 
-    addCustomHabit(habitName.trim(), habitPillar);
+    addSkillNode({
+      n: habitName.trim(),
+      p: habitPillar,
+      e: '✨',
+      k: 'check',
+      g: 1,
+      nature: 'skill',
+      importance: habitEssential ? 'high' : 'medium',
+      isCustom: true
+    });
     awardXp(10, 'Created habit');
     awardCoins(2);
     soundManager.playChime('success');
@@ -562,7 +571,7 @@ export const UniversalQuickAddModal: React.FC = () => {
                     value={blockLinkedTask}
                     onChange={e => {
                       setBlockLinkedTask(e.target.value);
-                      const matched = state.connectedTasks.find(t => t.id === e.target.value);
+                      const matched = (state.connectedTasks || []).find(t => t.id === e.target.value);
                       if (matched) {
                         setBlockTitle(matched.title);
                         setBlockDuration(matched.estimatedDurationMinutes || 30);

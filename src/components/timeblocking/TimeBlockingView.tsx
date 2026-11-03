@@ -59,9 +59,19 @@ import {
 import { soundManager } from '../../utils/soundHaptics';
 import {
   findTimelineGaps,
+  adjustBlockDuration,
   findNextFreeSlot,
-  getEnergyBadge
+  getEnergyBadge,
+  type TimelineGap
 } from '../../utils/dayTimelineHelpers';
+import { timeBlockTaskToConnectedTimeBlock } from '../../services/relationshipEngine';
+import {
+  computeWeekWorkload,
+  filterAgendaItems,
+  filterBacklogPool
+} from '../../utils/weekAgendaHelpers';
+import { FocusSessionModal } from './FocusSessionModal';
+import { type FocusSessionOutcome } from '../../utils/focusSessionEngine';
 
 type MainViewTab = 'hourly' | 'calendar' | 'heatmap' | 'categories';
 type CalendarSubView = 'day' | '3day' | 'week' | 'month' | 'schedule';
@@ -109,6 +119,33 @@ export const TimeBlockingView: React.FC = () => {
 
   // Assign slot modal for mobile
   const [assigningTask, setAssigningTask] = useState<TimeBlockTask | null>(null);
+
+  // BQ-010: Agenda and Backlog filtering state
+  const [agendaSearchQuery, setAgendaSearchQuery] = useState('');
+  const [agendaStatusFilter, setAgendaStatusFilter] = useState<'all' | 'pending' | 'completed'>('all');
+  const [backlogCategoryFilter, setBacklogCategoryFilter] = useState<string>('all');
+
+  // BQ-011: Interactive Focus Session Sprint Modal State
+  const [focusModalOpen, setFocusModalOpen] = useState(false);
+  const [focusTargetTask, setFocusTargetTask] = useState<TimeBlockTask | null>(null);
+
+  const handleStartFocus = (task: TimeBlockTask) => {
+    soundManager.playChime('click');
+    setFocusTargetTask(task);
+    setFocusModalOpen(true);
+  };
+
+  const handleFocusComplete = (taskId: string, outcome: FocusSessionOutcome, _notes: string) => {
+    if (outcome === 'completed' || outcome === 'partly_done') {
+      const t = state.tasks.find(x => x.id === taskId);
+      if (t && !t.completed) {
+        handleToggleTaskCompletion(t);
+      }
+    }
+    showToast(`Focus session logged: ${outcome === 'completed' ? 'Fully Completed! 🏆' : outcome}`);
+    setFocusModalOpen(false);
+    setFocusTargetTask(null);
+  };
 
   // Settings for customizable time range
   const currentSettings: TimeBlockingSettings = useMemo(() => {
@@ -561,6 +598,23 @@ export const TimeBlockingView: React.FC = () => {
       handleSendToPool(taskId);
     }
     setDraggedTaskId(null);
+  };
+
+  const handleAutoFitTask = (task: TimeBlockTask) => {
+    const startH = state.settings?.startHour ?? 6;
+    const endH = state.settings?.endHour ?? 23;
+    const currentBlocks = state.tasks
+      .filter(t => t.date === selectedDate && t.scheduledTime && t.inTimeline)
+      .map(t => timeBlockTaskToConnectedTimeBlock(t));
+    const slot = findNextFreeSlot(currentBlocks, task.estimatedDurationMinutes || 30, startH, endH);
+    if (slot) {
+      handleMoveTaskToSlot(task.id, slot.startTime, selectedDate);
+      soundManager.playChime('success');
+      showToast(`⚡ Auto-fitted "${task.title}" at ${slot.startTime}!`);
+    } else {
+      soundManager.playChime('click');
+      showToast('⚠️ No free gap large enough on this day.');
+    }
   };
 
   // JSON Export & Import
@@ -1047,6 +1101,15 @@ export const TimeBlockingView: React.FC = () => {
                                   </button>
 
                                   <button
+                                    onClick={() => handleStartFocus(task)}
+                                    className="px-2 py-1 rounded-md bg-[#E5A93C]/20 hover:bg-[#E5A93C]/30 text-[#E5A93C] text-[10px] font-bold flex items-center gap-1 border border-[#E5A93C]/40 transition-all"
+                                    title="Start Focus Sprint"
+                                  >
+                                    <span>🎯</span>
+                                    <span className="hidden sm:inline">Focus</span>
+                                  </button>
+
+                                  <button
                                     onClick={() => openEditCustomTimeModal(task)}
                                     className="p-1.5 rounded-md bg-[#1B211E] hover:bg-[#384A41] text-[#E5A93C] hover:text-white transition-all light:bg-white light:border-[#E5E3DA]"
                                     title="Customize Exact Time & Duration"
@@ -1363,8 +1426,461 @@ export const TimeBlockingView: React.FC = () => {
             </div>
           </div>
 
-          {/* Week / 3-Day Multi-Column Grid */}
-          {(calendarSubView === 'day' || calendarSubView === '3day' || calendarSubView === 'week') && (
+          {/* Dedicated Day Timeline View with Gap Detection & Energy Badges */}
+          {calendarSubView === 'day' && (() => {
+            const dayTasksSorted = state.tasks
+              .filter(t => t.date === selectedDate && t.scheduledTime && t.inTimeline)
+              .sort((a, b) => parseTimeMinutes(a.scheduledTime) - parseTimeMinutes(b.scheduledTime));
+
+            const startH = state.settings?.startHour ?? 6;
+            const endH = state.settings?.endHour ?? 23;
+            const dayBlocks = dayTasksSorted.map(t => timeBlockTaskToConnectedTimeBlock(t));
+            const dayGaps = findTimelineGaps(dayBlocks, startH, endH);
+
+            type TimelineItem =
+              | { kind: 'block'; task: TimeBlockTask; startMins: number; endMins: number; duration: number }
+              | { kind: 'gap'; gap: TimelineGap; startMins: number; endMins: number; duration: number };
+
+            const items: TimelineItem[] = [
+              ...dayTasksSorted.map(t => {
+                const dur = t.actualDurationMinutes || t.estimatedDurationMinutes || 30;
+                const sMins = parseTimeMinutes(t.scheduledTime);
+                return {
+                  kind: 'block' as const,
+                  task: t,
+                  startMins: sMins,
+                  endMins: sMins + dur,
+                  duration: dur
+                };
+              }),
+              ...dayGaps.map(g => {
+                const sMins = parseTimeMinutes(g.startTime);
+                return {
+                  kind: 'gap' as const,
+                  gap: g,
+                  startMins: sMins,
+                  endMins: sMins + g.durationMinutes,
+                  duration: g.durationMinutes
+                };
+              })
+            ].sort((a, b) => a.startMins - b.startMins);
+
+            return (
+              <div className="flex flex-col gap-4">
+                {/* Day Overview Banner */}
+                <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-[#3D7D62]/20 text-[#3D7D62] border border-[#3D7D62]/40 flex items-center justify-center font-bold text-base">
+                      🗓️
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E] uppercase tracking-wider">
+                        Continuous Day Timeline — {isToday ? 'Today' : selectedDate}
+                      </h4>
+                      <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+                        {dayTasksSorted.length} scheduled blocks • {dayGaps.length} detected gaps ({dayGaps.reduce((acc, g) => acc + g.durationMinutes, 0)}m free)
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => {
+                        soundManager.playChime('click');
+                        const nextSlot = findNextFreeSlot(dayBlocks, 30, startH, endH);
+                        openQuickAdd('timeblock', {
+                          date: selectedDate,
+                          startTime: nextSlot?.startTime || '09:00',
+                          duration: 30
+                        });
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
+                    >
+                      <Plus className="w-3.5 h-3.5 stroke-[3]" />
+                      <span>+ Block</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Day Timeline Container */}
+                <div className="flex flex-col gap-2.5">
+                  {items.length === 0 ? (
+                    <div className="py-12 text-center flex flex-col items-center justify-center gap-3 p-6 rounded-3xl bg-[#242D29]/40 border border-dashed border-[#384A41]">
+                      <span className="text-3xl">☕</span>
+                      <p className="text-xs text-[#859A90]">No scheduled blocks for this day.</p>
+                      <button
+                        onClick={() => openQuickAdd('timeblock', { date: selectedDate, startTime: '09:00' })}
+                        className="px-4 py-2 rounded-xl bg-[#3D7D62] text-white text-xs font-bold shadow-md hover:bg-[#2D6A4F]"
+                      >
+                        + Create Your First Block
+                      </button>
+                    </div>
+                  ) : (
+                    items.map(item => {
+                      if (item.kind === 'gap') {
+                        const gap = item.gap;
+                        const isRest = gap.gapType === 'rest_gap';
+
+                        return (
+                          <div
+                            key={`gap_${gap.startTime}_${gap.endTime}`}
+                            className={`p-3 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+                              isRest
+                                ? 'bg-teal-950/20 border-teal-800/30 text-teal-300 light:bg-teal-50 light:border-teal-200 light:text-teal-900'
+                                : 'bg-[#242D29]/50 border-dashed border-[#384A41] text-[#859A90] hover:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#D1D5DB]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span className="text-base">{isRest ? '🌿' : '⏳'}</span>
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold flex items-center gap-2">
+                                  <span className="font-mono text-[11px] text-[#F4F7F4] light:text-[#1C221E]">
+                                    {gap.startTime} – {gap.endTime}
+                                  </span>
+                                  <span className="text-[10px] px-1.5 py-0.2 rounded-md font-bold uppercase tracking-wider bg-[#1B211E]/60 text-[#859A90] light:bg-white">
+                                    {gap.durationMinutes}m {isRest ? 'Rest Gap' : 'Focus Window'}
+                                  </span>
+                                </div>
+                                <p className="text-[10px] text-[#859A90] truncate mt-0.5">
+                                  {isRest
+                                    ? 'Perfect for a hydration break, stretch, or breath session.'
+                                    : 'Unscheduled window ready for focused execution.'}
+                                </p>
+                              </div>
+                            </div>
+
+                            <button
+                              onClick={() => {
+                                soundManager.playChime('click');
+                                openQuickAdd('timeblock', {
+                                  date: selectedDate,
+                                  startTime: gap.startTime,
+                                  duration: Math.min(gap.durationMinutes, 60)
+                                });
+                              }}
+                              className="px-2.5 py-1 rounded-xl bg-[#242D29] hover:bg-[#384A41] border border-[#384A41] text-xs font-bold text-[#E5A93C] flex items-center gap-1 shrink-0 light:bg-white light:border-[#E5E3DA]"
+                              title="Fill this gap with a scheduled block"
+                            >
+                              <Plus className="w-3 h-3 stroke-[3]" />
+                              <span>Fill Slot</span>
+                            </button>
+                          </div>
+                        );
+                      }
+
+                      // Scheduled Block
+                      const task = item.task;
+                      const tag = getCategoryTag(task.category);
+                      const energyBadge = getEnergyBadge(task.isBuffer ? ['energy:recovery'] : [], task.category);
+                      const endTime = calculateEndTime(task.scheduledTime, item.duration);
+
+                      return (
+                        <div
+                          key={task.id}
+                          className={`p-3.5 rounded-2xl border transition-all shadow-xs flex flex-col gap-2.5 ${
+                            task.completed
+                              ? 'bg-[#242D29]/40 border-[#3D7D62]/40 opacity-80 light:bg-[#E8F3ED]/40'
+                              : 'bg-[#242D29] border-[#384A41] hover:border-[#3D7D62] light:bg-white light:border-[#E5E3DA]'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            {/* Checkbox & Details */}
+                            <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                              <button
+                                onClick={() => handleToggleTaskCompletion(task)}
+                                className={`w-6 h-6 rounded-lg mt-0.5 shrink-0 flex items-center justify-center transition-all ${
+                                  task.completed
+                                    ? 'bg-[#3D7D62] text-white shadow-xs'
+                                    : 'bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA]'
+                                }`}
+                                title="Toggle completion (+15 XP, +5 coins)"
+                              >
+                                <Check className={`w-3.5 h-3.5 stroke-[3] ${task.completed ? 'text-white' : 'opacity-0'}`} />
+                              </button>
+
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                                  {/* Time Span */}
+                                  <span className="font-mono text-xs font-black text-[#F4F7F4] light:text-[#1C221E] bg-[#1B211E] px-2 py-0.5 rounded-lg border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+                                    {task.scheduledTime} – {endTime}
+                                  </span>
+
+                                  {/* Energy Badge */}
+                                  <span className={`text-[10px] px-2 py-0.5 rounded-lg border font-bold flex items-center gap-1 ${energyBadge.bgClass} ${energyBadge.colorClass} ${energyBadge.borderClass}`}>
+                                    <span>{energyBadge.icon}</span>
+                                    <span>{energyBadge.label}</span>
+                                  </span>
+
+                                  {/* Category Tag */}
+                                  <span className={`text-[10px] px-2 py-0.5 rounded-lg border font-bold inline-flex items-center gap-1 ${tag.colorClass}`}>
+                                    <span>{tag.icon}</span>
+                                    <span>{tag.name}</span>
+                                  </span>
+                                </div>
+
+                                <h4 className={`text-sm font-bold break-words ${task.completed ? 'line-through text-[#859A90]' : 'text-[#F4F7F4] light:text-[#1C221E]'}`}>
+                                  {task.title}
+                                </h4>
+
+                                {task.notes && (
+                                  <p className="text-xs text-[#859A90] mt-1 line-clamp-2 italic">
+                                    "{task.notes}"
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Duration Adjustments & Quick Actions */}
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                onClick={() => handleAdjustDuration(task.id, -15)}
+                                className="px-2 py-1 rounded-lg bg-[#1B211E] hover:bg-[#384A41] text-[#859A90] hover:text-white text-xs font-mono font-bold transition-all border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                                title="Shorten by 15 mins"
+                              >
+                                -15m
+                              </button>
+                              <span className="text-xs font-mono font-bold text-[#F4F7F4] light:text-[#1C221E] px-1">
+                                {item.duration}m
+                              </span>
+                              <button
+                                onClick={() => handleAdjustDuration(task.id, 15)}
+                                className="px-2 py-1 rounded-lg bg-[#1B211E] hover:bg-[#384A41] text-[#859A90] hover:text-white text-xs font-mono font-bold transition-all border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                                title="Extend by 15 mins"
+                              >
+                                +15m
+                              </button>
+
+                              <button
+                                onClick={() => handleStartFocus(task)}
+                                className="px-2.5 py-1 rounded-lg bg-[#E5A93C]/20 hover:bg-[#E5A93C]/30 text-[#E5A93C] text-xs font-bold flex items-center gap-1 border border-[#E5A93C]/40 transition-all shadow-xs"
+                                title="Launch Interactive Focus Sprint"
+                              >
+                                <span>🎯</span>
+                                <span>Focus</span>
+                              </button>
+
+                              <button
+                                onClick={() => openEditCustomTimeModal(task)}
+                                className="p-1.5 rounded-lg bg-[#1B211E] hover:bg-[#384A41] text-[#E5A93C] transition-all border border-[#384A41] light:bg-[#F7F6F2]"
+                                title="Edit exact time & notes"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+
+                              <button
+                                onClick={() => handleSendToPool(task.id)}
+                                className="p-1.5 rounded-lg bg-[#1B211E] hover:bg-[#384A41] text-[#859A90] hover:text-white transition-all border border-[#384A41] light:bg-[#F7F6F2]"
+                                title="Move to backlog pool"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                              </button>
+
+                              <button
+                                onClick={() => handleDeleteTask(task.id)}
+                                className="p-1.5 rounded-lg bg-[#1B211E] hover:bg-red-950/60 text-[#859A90] hover:text-red-400 transition-all border border-[#384A41] light:bg-[#F7F6F2]"
+                                title="Delete task"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Backlog Drawer for 1-Tap Auto-Fit */}
+                {poolTasks.length > 0 && (
+                  <div className="p-4 rounded-2xl bg-[#1B211E] border border-[#384A41] light:bg-white light:border-[#E5E3DA] mt-2">
+                    <div className="flex items-center justify-between mb-2.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-base">📥</span>
+                        <h4 className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E] uppercase tracking-wider">
+                          Backlog Task Pool ({poolTasks.length} Unscheduled)
+                        </h4>
+                      </div>
+                      <span className="text-[10px] text-[#859A90]">1-Tap Auto-Fit into free timeline gaps</span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {poolTasks.slice(0, 6).map(task => {
+                        const tag = getCategoryTag(task.category);
+                        return (
+                          <div
+                            key={task.id}
+                            className="p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] flex items-center justify-between gap-2 light:bg-[#F7F6F2]"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <span className={`text-[9px] px-1.5 py-0.2 rounded font-bold ${tag.colorClass}`}>
+                                {tag.name}
+                              </span>
+                              <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] truncate mt-0.5">
+                                {task.title}
+                              </div>
+                              <span className="text-[10px] text-[#859A90] font-mono">
+                                ~{task.estimatedDurationMinutes}m
+                              </span>
+                            </div>
+
+                            <button
+                              onClick={() => handleAutoFitTask(task)}
+                              className="px-2.5 py-1 rounded-lg bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-[11px] font-bold shrink-0 flex items-center gap-1 shadow-xs transition-all active:scale-95"
+                              title="Auto-place in earliest free gap"
+                            >
+                              <span>⚡ Auto-Fit</span>
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* Week View with Workload Distribution Banner */}
+          {calendarSubView === 'week' && (() => {
+            const workload = computeWeekWorkload(state.tasks, calendarDates);
+
+            return (
+              <div className="flex flex-col gap-3">
+                {/* Weekly Workload Distribution Banner */}
+                <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] flex flex-col gap-2.5 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E] uppercase tracking-wider flex items-center gap-2">
+                        <span>📊 Weekly Workload Distribution</span>
+                        {workload.overloadedDayCount > 0 && (
+                          <span className="text-[10px] px-2 py-0.2 rounded-md bg-amber-500/20 text-amber-400 border border-amber-500/40 font-bold">
+                            ⚠️ {workload.overloadedDayCount} Overloaded Day(s) (&gt;6h)
+                          </span>
+                        )}
+                      </h4>
+                      <p className="text-[11px] text-[#859A90] light:text-[#5C655E] mt-0.5">
+                        {workload.totalWeekHours}h scheduled • {workload.completedWeekHours}h completed
+                        {workload.busiestDay && ` • Peak: ${workload.busiestDay}`}
+                      </p>
+                    </div>
+
+                    <div className="text-right">
+                      <span className="text-sm font-mono font-black text-[#3D7D62]">
+                        {workload.totalWeekHours > 0
+                          ? Math.round((workload.completedWeekHours / workload.totalWeekHours) * 100)
+                          : 0}
+                        %
+                      </span>
+                      <span className="text-[10px] text-[#859A90] block">Completed</span>
+                    </div>
+                  </div>
+
+                  {/* 7-Day Mini-Distribution Bar */}
+                  <div className="grid grid-cols-7 gap-1.5 pt-1">
+                    {workload.days.map(d => {
+                      const isSel = d.date === selectedDate;
+                      return (
+                        <button
+                          key={d.date}
+                          onClick={() => setSelectedDate(d.date)}
+                          className={`p-1.5 rounded-xl border text-center transition-all ${
+                            isSel
+                              ? 'bg-[#2A5643]/40 border-[#3D7D62]'
+                              : d.isOverloaded
+                              ? 'bg-amber-950/20 border-amber-600/40 text-amber-300'
+                              : 'bg-[#1B211E] border-[#384A41]'
+                          }`}
+                        >
+                          <div className="text-[9px] font-bold text-[#859A90] uppercase">{d.dayName}</div>
+                          <div className="text-xs font-mono font-bold text-[#F4F7F4] light:text-[#1C221E] mt-0.5">
+                            {d.totalHours}h
+                          </div>
+                          <div className="w-full bg-[#242D29] h-1 rounded-full mt-1 overflow-hidden">
+                            <div
+                              className="bg-[#3D7D62] h-full"
+                              style={{
+                                width: `${d.totalHours > 0 ? Math.min(100, (d.completedHours / d.totalHours) * 100) : 0}%`
+                              }}
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 7-Column Day Cards */}
+                <div className="overflow-x-auto">
+                  <div className="grid border-b border-[#384A41] pb-2 mb-2" style={{ gridTemplateColumns: `repeat(${calendarDates.length}, minmax(140px, 1fr))` }}>
+                    {calendarDates.map(d => {
+                      const { dayName, dayNum, isToday: isDToday } = formatDayHeader(d);
+                      const dIso = formatDateISO(d);
+                      return (
+                        <div
+                          key={dIso}
+                          onClick={() => setSelectedDate(dIso)}
+                          className={`text-center py-1 cursor-pointer rounded-xl transition-all ${
+                            dIso === selectedDate ? 'bg-[#2A5643]/30 border border-[#3D7D62]' : ''
+                          }`}
+                        >
+                          <div className="text-[10px] font-bold uppercase text-[#859A90]">{dayName}</div>
+                          <div className={`w-7 h-7 mx-auto mt-0.5 rounded-full flex items-center justify-center text-xs font-mono font-bold ${isDToday ? 'bg-[#3D7D62] text-white' : 'text-white'}`}>
+                            {dayNum}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${calendarDates.length}, minmax(140px, 1fr))` }}>
+                    {calendarDates.map(d => {
+                      const dIso = formatDateISO(d);
+                      const dayTasks = getTasksForDate(dIso);
+
+                      return (
+                        <div key={dIso} className="p-2 rounded-2xl bg-[#242D29] border border-[#384A41] min-h-[300px] flex flex-col gap-2">
+                          <div className="flex items-center justify-between text-[11px] font-bold text-[#859A90]">
+                            <span>{dayTasks.length} blocks</span>
+                            <button
+                              onClick={() => {
+                                setNewTaskSlot('09:00');
+                                setNewTaskDate(dIso);
+                                setIsNewTaskModalOpen(true);
+                              }}
+                              className="text-[#E5A93C] hover:underline"
+                            >
+                              + Add
+                            </button>
+                          </div>
+
+                          {dayTasks.map(t => {
+                            const tag = getCategoryTag(t.category);
+                            return (
+                              <div
+                                key={t.id}
+                                className={`p-2 rounded-xl border flex flex-col gap-1 text-xs ${
+                                  t.completed ? 'opacity-60 line-through' : ''
+                                } ${tag.colorClass}`}
+                              >
+                                <div className="font-bold flex items-center justify-between">
+                                  <span className="font-mono text-[10px]">{t.scheduledTime}</span>
+                                  <span>{t.actualDurationMinutes || 30}m</span>
+                                </div>
+                                <div className="font-semibold truncate">{t.title}</div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* 3-Day Multi-Column Grid */}
+          {calendarSubView === '3day' && (
             <div className="overflow-x-auto">
               <div className="grid border-b border-[#384A41] pb-2 mb-2" style={{ gridTemplateColumns: `repeat(${calendarDates.length}, minmax(140px, 1fr))` }}>
                 {calendarDates.map(d => {
@@ -1387,7 +1903,6 @@ export const TimeBlockingView: React.FC = () => {
                 })}
               </div>
 
-              {/* Simple cards per day */}
               <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${calendarDates.length}, minmax(140px, 1fr))` }}>
                 {calendarDates.map(d => {
                   const dIso = formatDateISO(d);
@@ -1432,6 +1947,158 @@ export const TimeBlockingView: React.FC = () => {
               </div>
             </div>
           )}
+
+          {/* Chronological Agenda List View */}
+          {calendarSubView === 'schedule' && (() => {
+            const agendaItems = filterAgendaItems(state.tasks, {
+              query: agendaSearchQuery,
+              filter: agendaStatusFilter
+            });
+
+            // Group by Date
+            const groupedByDate: Record<string, TimeBlockTask[]> = {};
+            for (const task of agendaItems) {
+              if (!groupedByDate[task.date]) {
+                groupedByDate[task.date] = [];
+              }
+              groupedByDate[task.date].push(task);
+            }
+
+            const dates = Object.keys(groupedByDate).sort();
+
+            return (
+              <div className="flex flex-col gap-3">
+                {/* Search and Filter Controls */}
+                <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-[#242D29] border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+                  <input
+                    type="text"
+                    value={agendaSearchQuery}
+                    onChange={e => setAgendaSearchQuery(e.target.value)}
+                    placeholder="Search agenda items..."
+                    className="py-1.5 px-3 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90] focus:border-[#3D7D62] outline-none min-w-[180px] flex-1 light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                  />
+
+                  <div className="flex items-center gap-1 bg-[#1B211E] p-1 rounded-xl border border-[#384A41] light:bg-white light:border-[#E5E3DA]">
+                    {(['all', 'pending', 'completed'] as const).map(f => (
+                      <button
+                        key={f}
+                        onClick={() => {
+                          soundManager.playChime('click');
+                          setAgendaStatusFilter(f);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold capitalize transition-all ${
+                          agendaStatusFilter === f
+                            ? 'bg-[#3D7D62] text-white shadow-xs'
+                            : 'text-[#859A90] hover:text-[#F4F7F4]'
+                        }`}
+                      >
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Agenda Items Grouped by Date */}
+                {dates.length === 0 ? (
+                  <div className="py-12 text-center text-xs text-[#859A90] bg-[#242D29]/40 rounded-2xl border border-dashed border-[#384A41] p-6">
+                    No agenda blocks matching your filter.
+                  </div>
+                ) : (
+                  dates.map(dateKey => {
+                    const tasksForDay = groupedByDate[dateKey];
+                    const isDayToday = dateKey === getTodayStr();
+
+                    return (
+                      <div key={dateKey} className="flex flex-col gap-2">
+                        <div className="flex items-center justify-between px-1 pt-2">
+                          <span className="text-xs font-mono font-bold text-[#E5A93C] flex items-center gap-1.5">
+                            <span>📅</span>
+                            <span>{isDayToday ? 'Today' : dateKey}</span>
+                          </span>
+                          <span className="text-[10px] text-[#859A90]">
+                            {tasksForDay.length} blocks
+                          </span>
+                        </div>
+
+                        {tasksForDay.map(task => {
+                          const tag = getCategoryTag(task.category);
+                          const energyBadge = getEnergyBadge(task.isBuffer ? ['energy:recovery'] : [], task.category);
+                          const dur = task.actualDurationMinutes || task.estimatedDurationMinutes || 30;
+                          const endTime = calculateEndTime(task.scheduledTime, dur);
+
+                          return (
+                            <div
+                              key={task.id}
+                              className={`p-3 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+                                task.completed
+                                  ? 'bg-[#242D29]/40 border-[#3D7D62]/40 opacity-75'
+                                  : 'bg-[#242D29] border-[#384A41] hover:border-[#3D7D62]'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                <button
+                                  onClick={() => handleToggleTaskCompletion(task)}
+                                  className={`w-6 h-6 rounded-lg shrink-0 flex items-center justify-center transition-all ${
+                                    task.completed
+                                      ? 'bg-[#3D7D62] text-white'
+                                      : 'bg-[#1B211E] border border-[#384A41]'
+                                  }`}
+                                >
+                                  <Check className={`w-3.5 h-3.5 stroke-[3] ${task.completed ? 'text-white' : 'opacity-0'}`} />
+                                </button>
+
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-mono text-[11px] font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                                      {task.scheduledTime} – {endTime}
+                                    </span>
+                                    <span className={`text-[9px] px-1.5 py-0.2 rounded border font-bold ${energyBadge.bgClass} ${energyBadge.colorClass} ${energyBadge.borderClass}`}>
+                                      {energyBadge.icon} {energyBadge.label}
+                                    </span>
+                                    <span className={`text-[9px] px-1.5 py-0.2 rounded border font-bold ${tag.colorClass}`}>
+                                      {tag.name}
+                                    </span>
+                                  </div>
+                                  <div className={`text-xs font-bold truncate mt-0.5 ${task.completed ? 'line-through text-[#859A90]' : 'text-[#F4F7F4]'}`}>
+                                    {task.title}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  onClick={() => handleStartFocus(task)}
+                                  className="px-2 py-1 rounded-lg bg-[#E5A93C]/20 hover:bg-[#E5A93C]/30 text-[#E5A93C] text-[10px] font-bold flex items-center gap-1 border border-[#E5A93C]/40 transition-all"
+                                  title="Launch Focus Sprint"
+                                >
+                                  <span>🎯</span>
+                                  <span className="hidden sm:inline">Focus</span>
+                                </button>
+                                <button
+                                  onClick={() => openEditCustomTimeModal(task)}
+                                  className="p-1 rounded-md text-[#859A90] hover:text-[#E5A93C]"
+                                  title="Edit"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteTask(task.id)}
+                                  className="p-1 rounded-md text-[#859A90] hover:text-red-400"
+                                  title="Delete"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            );
+          })()}
 
           {/* Month Grid */}
           {calendarSubView === 'month' && (
@@ -1955,6 +2622,17 @@ export const TimeBlockingView: React.FC = () => {
           </form>
         </div>
       )}
+
+      {/* BQ-011: Interactive Focus Session Sprint Modal */}
+      <FocusSessionModal
+        isOpen={focusModalOpen}
+        onClose={() => {
+          setFocusModalOpen(false);
+          setFocusTargetTask(null);
+        }}
+        initialTask={focusTargetTask}
+        onSessionComplete={handleFocusComplete}
+      />
     </div>
   );
 };

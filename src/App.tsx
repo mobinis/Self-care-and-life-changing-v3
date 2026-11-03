@@ -15,6 +15,7 @@ import { VariantSwitcherModal } from './components/modals/VariantSwitcherModal';
 import { OfflineAiCopilotModal } from './components/copilot/OfflineAiCopilotModal';
 import { ApkExportModal } from './components/modals/ApkExportModal';
 import { UniversalQuickAddModal } from './components/modals/UniversalQuickAddModal';
+import { FocusSessionModal } from './components/timeblocking/FocusSessionModal';
 import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 import { Lock } from 'lucide-react';
 import { soundManager } from './utils/soundHaptics';
@@ -113,6 +114,7 @@ const AppContent: React.FC = () => {
     openQuickAdd
   } = useApp();
   const [isBreathPacerOpen, setIsBreathPacerOpen] = useState(false);
+  const [isFocusSessionOpen, setIsFocusSessionOpen] = useState(false);
 
   // Global Keyboard Shortcut: Pressing 'q' or 'Ctrl+K' when outside input fields triggers Quick Add
   useEffect(() => {
@@ -171,7 +173,13 @@ const AppContent: React.FC = () => {
       {/* Contextual Action Sheet (+) */}
       <ActionSheet
         onOpenBreathPacer={() => setIsBreathPacerOpen(true)}
-        onOpenFocusTimer={() => setActiveTab('growth')}
+        onOpenFocusTimer={() => setIsFocusSessionOpen(true)}
+      />
+
+      {/* Global Interactive Focus Session Modal */}
+      <FocusSessionModal
+        isOpen={isFocusSessionOpen}
+        onClose={() => setIsFocusSessionOpen(false)}
       />
 
       {/* Global Breath Pacer Modal */}

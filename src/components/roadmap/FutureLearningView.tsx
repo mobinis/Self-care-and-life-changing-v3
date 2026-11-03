@@ -24,6 +24,7 @@ import {
   ArrowDown
 } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
+import { createSchedulePrefillFromRoadmapStep } from '../../utils/recordInterconnectionHelpers';
 
 export const FutureLearningView: React.FC = () => {
   const {
@@ -38,7 +39,8 @@ export const FutureLearningView: React.FC = () => {
     addRoadmapTag,
     deleteRoadmapTag,
     awardXp,
-    showToast
+    showToast,
+    openQuickAdd
   } = useApp();
 
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
@@ -451,6 +453,23 @@ export const FutureLearningView: React.FC = () => {
 
                     {/* Actions Menu */}
                     <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        onClick={() => {
+                          soundManager.playChime('click');
+                          openQuickAdd('timeblock', {
+                            title: `🎯 Goal: ${goal.title}`,
+                            duration: goal.estimatedDurationMinutes || 45,
+                            date: goal.plannedStartDate || undefined,
+                            startTime: goal.sessionTime || undefined
+                          });
+                        }}
+                        title="Schedule Focus Block for this Goal"
+                        className="py-1 px-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#E5A93C] hover:text-[#F4F7F4] text-xs font-bold flex items-center gap-1 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                      >
+                        <Calendar className="w-3 h-3" />
+                        <span>Schedule</span>
+                      </button>
+
                       {/* Notes Button with Badge */}
                       <button
                         onClick={() => {
@@ -598,6 +617,24 @@ export const FutureLearningView: React.FC = () => {
                                       {step.plannedDate}
                                     </span>
                                   )}
+
+                                  {/* Schedule Step */}
+                                  <button
+                                    onClick={() => {
+                                      soundManager.playChime('click');
+                                      const prefill = createSchedulePrefillFromRoadmapStep(step, goal);
+                                      openQuickAdd('timeblock', {
+                                        title: prefill.title,
+                                        duration: prefill.duration,
+                                        date: prefill.date,
+                                        startTime: prefill.startTime
+                                      });
+                                    }}
+                                    className="p-1 rounded-lg text-[#859A90] hover:text-[#E5A93C] transition-colors"
+                                    title="Schedule Focus Block for step"
+                                  >
+                                    <Calendar className="w-3.5 h-3.5" />
+                                  </button>
 
                                   {/* Notes Button */}
                                   <button

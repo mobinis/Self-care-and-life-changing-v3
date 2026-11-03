@@ -9,6 +9,7 @@ import { TodayProgressCard } from '../components/progression/TodayProgressCard';
 import { EditDailyChecklistModal } from '../components/habits/EditDailyChecklistModal';
 import { TimeBlockingView } from '../components/timeblocking/TimeBlockingView';
 import { RoutineFlow } from '../types';
+import { getTodayFocusSummary } from '../utils/crossScreenSyncEngine';
 
 export const TodayScreen: React.FC = () => {
   const {
@@ -89,6 +90,11 @@ export const TodayScreen: React.FC = () => {
   const uncheckedHabits = visibleHabits.filter(h => !state.ev.some(e => e.n === h.id && e.d === today));
   const focusHabit = uncheckedHabits.length > 0 ? uncheckedHabits[0] : visibleHabits[0];
   const isFocusCompleted = focusHabit ? state.ev.some(e => e.n === focusHabit.id && e.d === today) : false;
+
+  // BQ-013: Real-time Schedule & Time-Blocking Focus Summary
+  const todayScheduleSummary = useMemo(() => {
+    return getTodayFocusSummary(state, today);
+  }, [state, today]);
 
   const isHabitChecked = (id: string) => state.ev.some(e => e.n === id && e.d === today);
   const getHabitCount = (id: string) => {
@@ -287,6 +293,102 @@ export const TodayScreen: React.FC = () => {
         <TimeBlockingView />
       ) : (
         <>
+      {/* 2. BQ-013: Cross-Screen Schedule & Focus Widget */}
+      <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-md flex flex-col gap-3 light:bg-white light:border-[#E5E3DA]">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="text-xl">⏱️</span>
+            <div>
+              <h3 className="text-xs font-black text-[#F4F7F4] uppercase tracking-wider light:text-[#1C221E]">
+                Today's Timeline & Schedule
+              </h3>
+              <p className="text-[10px] text-[#859A90]">
+                {todayScheduleSummary.totalBlocks > 0
+                  ? `${todayScheduleSummary.completedBlocks} of ${todayScheduleSummary.totalBlocks} blocks completed (${todayScheduleSummary.completionPercent}%)`
+                  : 'No scheduled blocks yet for today'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => openQuickAdd('timeblock')}
+              className="py-1 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[10px] font-bold text-[#E5A93C] hover:text-white flex items-center gap-1 light:bg-[#F7F6F2]"
+              title="Add Block"
+            >
+              <Plus className="w-3 h-3" />
+              <span>Block</span>
+            </button>
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setTodaySubView('timeblocking');
+              }}
+              className="py-1 px-2.5 rounded-xl bg-[#2A5643]/40 border border-[#3D7D62] text-[10px] font-bold text-[#34D399] hover:bg-[#2A5643] flex items-center gap-1"
+            >
+              <span>View</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          </div>
+        </div>
+
+        {/* Progress Bar */}
+        {todayScheduleSummary.totalBlocks > 0 && (
+          <div className="w-full h-1.5 rounded-full bg-[#242D29] overflow-hidden light:bg-[#E5E3DA]">
+            <div
+              className="h-full bg-gradient-to-r from-[#3D7D62] to-[#34D399] transition-all duration-300"
+              style={{ width: `${todayScheduleSummary.completionPercent}%` }}
+            />
+          </div>
+        )}
+
+        {/* Active Block OR Upcoming Block Spotlight */}
+        {todayScheduleSummary.activeBlock ? (
+          <div className="p-3 rounded-2xl bg-gradient-to-r from-emerald-950/40 to-[#242D29] border border-emerald-500/40 flex items-center justify-between gap-3 light:from-emerald-50 light:to-white light:border-emerald-200">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 font-mono">
+                  ACTIVE NOW ({todayScheduleSummary.activeBlock.startTime} – {todayScheduleSummary.activeBlock.endTime})
+                </span>
+              </div>
+              <h4 className="text-xs font-bold text-white mt-1 truncate light:text-[#1C221E]">
+                {todayScheduleSummary.activeBlock.title}
+              </h4>
+            </div>
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setTodaySubView('timeblocking');
+              }}
+              className="px-3 py-1.5 rounded-xl bg-[#3D7D62] text-white text-xs font-bold shadow-md hover:bg-[#2D6A4F] flex items-center gap-1 shrink-0"
+            >
+              <span>🎯 Focus</span>
+            </button>
+          </div>
+        ) : todayScheduleSummary.nextUpcomingBlock ? (
+          <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41] flex items-center justify-between gap-3 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+            <div className="min-w-0">
+              <div className="text-[10px] font-mono text-[#E5A93C] font-bold">
+                NEXT UP AT {todayScheduleSummary.nextUpcomingBlock.startTime} ({todayScheduleSummary.nextUpcomingBlock.durationMinutes}m)
+              </div>
+              <h4 className="text-xs font-bold text-[#F4F7F4] truncate light:text-[#1C221E] mt-0.5">
+                {todayScheduleSummary.nextUpcomingBlock.title}
+              </h4>
+            </div>
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setTodaySubView('timeblocking');
+              }}
+              className="px-2.5 py-1 rounded-xl bg-[#1B211E] border border-[#384A41] text-[#E5A93C] hover:text-white text-xs font-bold shrink-0 light:bg-white"
+            >
+              Open
+            </button>
+          </div>
+        ) : null}
+      </div>
+
       {/* 2. Today's Focus Card */}
       {focusHabit && (
         <div className="p-4 rounded-3xl bg-gradient-to-br from-[#1B211E] to-[#242D29] border border-[#3D7D62]/40 shadow-md light:from-white light:to-[#F7F6F2] light:border-[#3D7D62]/30">

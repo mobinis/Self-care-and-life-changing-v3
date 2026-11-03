@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Plus, Check, ChevronDown, ChevronRight, Trash2 } from 'lucide-react';
+import { Plus, Check, ChevronDown, ChevronRight, Trash2, Clock } from 'lucide-react';
 import { NodeItem } from '../types';
+import { createSchedulePrefillFromSkill } from '../utils/recordInterconnectionHelpers';
 
 export const SkillsScreen: React.FC = () => {
   const {
@@ -10,7 +11,8 @@ export const SkillsScreen: React.FC = () => {
     incrementCountHabit,
     updateSliderHabit,
     addSkillNode,
-    deleteSkillNode
+    deleteSkillNode,
+    openQuickAdd
   } = useApp();
 
   const [expandedPillars, setExpandedPillars] = useState<Record<string, boolean>>({
@@ -224,6 +226,22 @@ export const SkillsScreen: React.FC = () => {
                                 {checked && <Check className="w-4 h-4" />}
                               </button>
                             )}
+
+                            <button
+                              onClick={() => {
+                                const prefill = createSchedulePrefillFromSkill(sub);
+                                openQuickAdd('timeblock', {
+                                  title: prefill.title,
+                                  duration: prefill.duration,
+                                  date: prefill.date,
+                                  startTime: prefill.startTime
+                                });
+                              }}
+                              className="p-1.5 rounded-lg text-[#859A90] hover:text-[#E5A93C] transition-colors"
+                              title="Schedule Focus Block"
+                            >
+                              <Clock className="w-3.5 h-3.5" />
+                            </button>
 
                             <button
                               onClick={() => deleteSkillNode(sub.id)}

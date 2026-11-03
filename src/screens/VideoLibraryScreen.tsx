@@ -22,6 +22,7 @@ import {
 import { VideoResourceItem } from '../types';
 import { soundManager } from '../utils/soundHaptics';
 import { AddMasterclassModal } from '../components/video/AddMasterclassModal';
+import { createSchedulePrefillFromVideo } from '../utils/recordInterconnectionHelpers';
 
 export const VideoLibraryScreen: React.FC = () => {
   const {
@@ -30,7 +31,8 @@ export const VideoLibraryScreen: React.FC = () => {
     deleteVideoResource,
     toggleVideoFavorite,
     logVideoStudySession,
-    showToast
+    showToast,
+    openQuickAdd
   } = useApp();
 
   const [activeVideo, setActiveVideo] = useState<VideoResourceItem | null>(null);
@@ -366,13 +368,33 @@ export const VideoLibraryScreen: React.FC = () => {
                     ) : null}
                   </div>
 
-                  <button
-                    onClick={() => handleOpenVideo(vid)}
-                    className="px-3 py-1.5 rounded-xl bg-[#2D6A4F] text-white text-xs font-bold hover:bg-[#22533E] flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>Watch & Study</span>
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => {
+                        soundManager.playChime('click');
+                        const prefill = createSchedulePrefillFromVideo(vid);
+                        openQuickAdd('timeblock', {
+                          title: prefill.title,
+                          duration: prefill.duration,
+                          date: prefill.date,
+                          startTime: prefill.startTime
+                        });
+                      }}
+                      className="px-2.5 py-1.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[#E5A93C] hover:text-[#F4F7F4] text-xs font-bold transition-all flex items-center gap-1 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                      title="Schedule Masterclass Block"
+                    >
+                      <span>📅</span>
+                      <span>Schedule</span>
+                    </button>
+
+                    <button
+                      onClick={() => handleOpenVideo(vid)}
+                      className="px-3 py-1.5 rounded-xl bg-[#2D6A4F] text-white text-xs font-bold hover:bg-[#22533E] flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                      <span>Watch & Study</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             );

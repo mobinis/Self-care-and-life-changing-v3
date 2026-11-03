@@ -53,10 +53,10 @@ Milestone 8: Verification & Release ────────► [BQ-022 -> BQ-02
 | Task ID | Task Scope | Status | Deliverables / Dependencies | Target Milestone |
 |---|---|---|---|---|
 | **BQ-007** | Shared task and goal data model implementation | `VERIFIED` | Unified task/goal data structure eliminating duplicate task representations | Milestone 3 |
-| **BQ-008** | Universal Quick Add and record linking | `NOT STARTED` | Global lightweight Quick Add modal with multi-target linking (Task, Goal, Skill, Block, Habit) | Milestone 3 |
-| **BQ-009** | Time Blocking Day view | `NOT STARTED` | Interactive Day timeline view, duration resizing, gap/break indicators, schedule/backlog drawer | Milestone 3 |
-| **BQ-010** | Week, agenda and backlog views | `NOT STARTED` | Multi-day workload distribution view, chronological agenda list, unscheduled backlog drag/assign | Milestone 3 |
-| **BQ-011** | Time boxing and focus sessions | `NOT STARTED` | Active focus countdown timer, notes/checklist drawer, completion outcomes (done/partly/interrupted) | Milestone 3 |
+| **BQ-008** | Universal Quick Add and record linking | `VERIFIED` | Global lightweight Quick Add modal with multi-target linking (Task, Goal, Skill, Block, Habit) | Milestone 3 |
+| **BQ-009** | Time Blocking Day view | `VERIFIED` | Interactive Day timeline view, duration resizing, gap/break indicators, schedule/backlog drawer | Milestone 3 |
+| **BQ-010** | Week, agenda and backlog views | `VERIFIED` | Multi-day workload distribution view, chronological agenda list, unscheduled backlog drag/assign | Milestone 3 |
+| **BQ-011** | Time boxing and focus sessions | `VERIFIED` | Active focus countdown timer, notes/checklist drawer, completion outcomes (done/partly/interrupted) | Milestone 3 |
 
 ---
 
@@ -65,8 +65,8 @@ Milestone 8: Verification & Release ────────► [BQ-022 -> BQ-02
 
 | Task ID | Task Scope | Status | Deliverables / Dependencies | Target Milestone |
 |---|---|---|---|---|
-| **BQ-012** | Connect skills, habits, learning and roadmap items | `NOT STARTED` | Contextual "Add to Schedule" across Skill Trees, Habit Anchors, Active Recall, Book Guides | Milestone 4 |
-| **BQ-013** | Connect Today, Growth Lab and Reflect | `NOT STARTED` | Unified progress event emission; completing an action in any screen updates all linked views | Milestone 4 |
+| **BQ-012** | Connect skills, habits, learning and roadmap items | `VERIFIED` | Contextual "Add to Schedule" across Skill Trees, Habit Anchors, Active Recall, Book Guides | Milestone 4 |
+| **BQ-013** | Connect Today, Growth Lab and Reflect | `VERIFIED` | Unified progress event emission; completing an action in any screen updates all linked views | Milestone 4 |
 
 ---
 

@@ -5,9 +5,10 @@ import { BookResourceItem } from '../types';
 import { soundManager } from '../utils/soundHaptics';
 import { ReadingSessionModal } from '../components/reading/ReadingSessionModal';
 import { CustomBookModal } from '../components/reading/CustomBookModal';
+import { createSchedulePrefillFromBook } from '../utils/recordInterconnectionHelpers';
 
 export const BookLibraryScreen: React.FC = () => {
-  const { state, updateBookChapter, saveBookNote, updateBookReadingStatus, showToast } = useApp();
+  const { state, updateBookChapter, saveBookNote, updateBookReadingStatus, showToast, openQuickAdd } = useApp();
 
   const [selectedBook, setSelectedBook] = useState<BookResourceItem | null>(null);
   const [activeTab, setActiveTab] = useState<'chapters' | 'guide' | 'notes'>('chapters');
@@ -119,12 +120,32 @@ export const BookLibraryScreen: React.FC = () => {
                     <span>Log Read</span>
                   </button>
 
-                  <button
-                    onClick={() => handleOpenBook(book)}
-                    className="px-3 py-1 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] text-xs font-bold transition-colors whitespace-nowrap light:bg-[#F7F6F2] light:border-[#E5E3DA]"
-                  >
-                    Open Study
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => {
+                        soundManager.playChime('click');
+                        const prefill = createSchedulePrefillFromBook(book);
+                        openQuickAdd('timeblock', {
+                          title: prefill.title,
+                          duration: prefill.duration,
+                          date: prefill.date,
+                          startTime: prefill.startTime
+                        });
+                      }}
+                      className="px-2 py-1 rounded-xl bg-[#242D29] border border-[#384A41] text-[#E5A93C] hover:text-[#F4F7F4] text-xs font-bold transition-colors whitespace-nowrap flex items-center gap-1 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                      title="Schedule Reading Block"
+                    >
+                      <span>📅</span>
+                      <span>Schedule</span>
+                    </button>
+
+                    <button
+                      onClick={() => handleOpenBook(book)}
+                      className="px-2.5 py-1 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] text-xs font-bold transition-colors whitespace-nowrap light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                    >
+                      Study
+                    </button>
+                  </div>
                 </div>
               </div>
 

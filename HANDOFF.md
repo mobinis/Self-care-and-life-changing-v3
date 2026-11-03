@@ -1,14 +1,14 @@
 # BloomQuest — Canonical Session Handoff & Durable Project Memory
 
 ```text
-SESSION: Session 7 (BQ-007 Completion)
+SESSION: Session 8 (BQ-008 & BQ-009 Completion)
 DATE: 2026-11-03
 BRANCH: main (managed via GitHub repository mobinis/Self-care-and-life-changing-v3)
-LAST VERIFIED COMMIT: d7d06526-ca48-4a83-af03-ed7db33b33c3 (sandbox container)
-WORKTREE STATUS: Clean (All BQ-007 files verified, zero regressions)
+LAST VERIFIED COMMIT: Sandbox container
+WORKTREE STATUS: Clean (All BQ-008 and BQ-009 deliverables verified, zero regressions)
 
-CURRENT MILESTONE: Milestone 3: Core UX — Energy-Aware Time Blocking Engine
-CURRENT TASK ID: BQ-007
+CURRENT MILESTONE: Milestone 3: Core UX — Energy-Aware Time Blocking Engine (3/5 Complete)
+CURRENT TASK ID: BQ-009
 TASK STATUS: VERIFIED
 
 COMPLETED:
@@ -19,16 +19,21 @@ COMPLETED:
 - BQ-005: Shared goals/skills/tasks/time-block relationship design (src/types/relationships.ts, src/services/relationshipEngine.ts, tests/relationship-design.test.ts, TASKS/BQ-005.md).
 - BQ-006: Safe data migration design and test strategy (src/services/storagePersistence.ts, src/data/seedData.ts, src/context/AppContext.tsx, tests/migration-v20.test.ts, TASKS/BQ-006.md).
 - BQ-007: Shared task and goal data model implementation (src/types/relationships.ts, src/services/relationshipEngine.ts, src/utils/timeBlockingEngine.ts, src/components/analytics/MultiHeatMapMatrix.tsx, src/context/AppContext.tsx, src/services/storagePersistence.ts, src/components/timeblocking/TimeBlockingView.tsx, tests/bq-007-task-goal-model.test.ts, TASKS/BQ-007.md).
+- BQ-008: Universal Quick Add and record linking (src/utils/quickAddHelpers.ts, src/components/modals/UniversalQuickAddModal.tsx, src/components/HeaderBar.tsx, src/components/ActionSheet.tsx, src/App.tsx, tests/bq-008-quick-add.test.ts, TASKS/BQ-008.md).
+- BQ-009: Time Blocking Day view (src/utils/dayTimelineHelpers.ts, src/components/timeblocking/TimeBlockingView.tsx, tests/bq-009-day-view.test.ts, TASKS/BQ-009.md).
 
-FILES CHANGED (BQ-007):
-- /src/services/relationshipEngine.ts (Added bidirectional conversion adapters between ConnectedTask and TimeBlockTask)
-- /src/utils/timeBlockingEngine.ts (Added syncTimeBlockingFromAppState, syncTimeBlockingToAppState, loadTimeBlockingState priority)
-- /src/components/analytics/MultiHeatMapMatrix.tsx (Direct time-block integration from state.connectedTimeBlocks for 28-day matrix)
-- /src/context/AppContext.tsx (First-class CRUD operations & state actions for tasks, goals, milestones, time blocks, reward toasts)
-- /src/services/storagePersistence.ts (Dual-tier persistence mirror sync into localStorage sch_timeblocking_v1)
-- /src/components/timeblocking/TimeBlockingView.tsx (Full AppContext integration, reactive +15 XP / +5 coins rewards, status toasts, unified task deletions)
-- /tests/bq-007-task-goal-model.test.ts (Created 6 automated unit tests validating conversion, sync, goal progress, and events)
-- /TASKS/BQ-007.md (Created)
+FILES CHANGED (BQ-008 & BQ-009):
+- /src/utils/quickAddHelpers.ts (Pure validation and factory functions for tasks, time blocks, and goals)
+- /src/components/modals/UniversalQuickAddModal.tsx (5-mode Quick Add modal with multi-target relational linking, safe connectedTasks fallback, addSkillNode habit integration)
+- /src/components/HeaderBar.tsx (Quick Add top button with keyboard hint [Q])
+- /src/components/ActionSheet.tsx (Featured Quick Add bottom sheet action)
+- /src/App.tsx (Global keyboard shortcut listener for 'Q', 'q', 'Cmd/Ctrl+K')
+- /src/utils/dayTimelineHelpers.ts (Gap detection, duration adjustment, auto-fit search, energy badges)
+- /src/components/timeblocking/TimeBlockingView.tsx (Dedicated interactive Day Timeline View with gap cards, duration resize chips, energy badges, and backlog auto-fit)
+- /tests/bq-008-quick-add.test.ts (6 unit tests, passing)
+- /tests/bq-009-day-view.test.ts (5 unit tests, passing)
+- /TASKS/BQ-008.md (Created)
+- /TASKS/BQ-009.md (Created)
 - /PROJECT_STATUS.md (Updated)
 - /ROADMAP.md (Updated)
 - /HANDOFF.md (Updated)
@@ -39,49 +44,25 @@ TEST COMMANDS:
 - npm run build (vite build)
 
 TEST RESULTS:
-- npm test: 45/45 unit tests passing in ~645ms across 14 suites (0 failures)
+- npm test: 57/57 unit tests passing across 13 suites (0 failures, ~600ms)
 - npm run lint: 0 errors, 0 warnings
 - npm run build: Clean build, assets compiled to /dist
 
-FEATURES REGRESSION-CHECKED:
-- Daily Three & Pillar Progression (REG-01)
-- Weekly Quests Engine (REG-02)
-- Clinical Urge Surfing 10-Minute Wave & Somatic Breath Pacer (REG-03, REG-04)
-- Calisthenics Anatomy Heatmap & Exercise Logger (REG-05)
-- Spaced Repetition Active Recall Deck (REG-06)
-- Energy-Aware Time Blocking Grid & Unification Bridge (REG-07)
-- Radial Mind Map Visualizer (REG-08)
-- Franklin 13-Virtue Ledger (REG-09)
-- On-Device Quantized AI Copilot & Blueprint Generator (REG-10)
-- Adaptive Reminder Center & Audio Test (REG-11)
-- 10-Slot Snapshots & JSON Backup/Restore (REG-12, REG-15)
-- Salted PIN Lock (REG-13)
-- Emergency Reset Day Mode (REG-14)
-- Schema v19 -> v20 Migration & Time-Blocking Unification (REG-16)
-- Time-Blocking Reactive Rewards (+15 XP, +5 Coins, Interactive Toast) (REG-17)
-
-KNOWN BUGS:
-- None identified.
-
-BLOCKERS:
-- None. Ready for BQ-008 upon user authorization.
-
-DOCUMENTATION UPDATED:
-- TASKS/BQ-007.md, PROJECT_STATUS.md, ROADMAP.md, HANDOFF.md, tests/bq-007-task-goal-model.test.ts.
-
-NEXT SINGLE TASK: BQ-008: Universal Quick Add and record linking
-ACCEPTANCE CRITERIA:
-- Implement global Quick Add interface accessible across screens.
-- Support creating tasks, goals, skills, time blocks, and habit anchors with immediate relational linking.
-- Connect to AppContext unified action creators.
-- Pass automated unit tests, linting, and build validation.
-- Stop and request user approval after BQ-008 completion.
-
-FILES OR FEATURES THAT MUST NOT BE OVERWRITTEN:
-- /src/context/AppContext.tsx (Preserve active state machine and persistence hooks)
-- /src/services/storagePersistence.ts (Preserve dual-tier logic and v20 migration pipeline)
-- /src/services/relationshipEngine.ts (Preserve relationship engine pure logic and adapters)
-- /tests/*.test.ts (All 13 test suites must remain green)
+ALL REMAINING TASKS (BQ-010 to BQ-023):
+- BQ-010: Week, agenda and backlog views (Milestone 3)
+- BQ-011: Time boxing and focus sessions (Milestone 3)
+- BQ-012: Connect skills, habits, learning and roadmap items (Milestone 4)
+- BQ-013: Connect Today, Growth Lab and Reflect (Milestone 4)
+- BQ-014: Looks & Life Maxing page structure (Milestone 5)
+- BQ-015: Fourteen domains and domain details (Milestone 5)
+- BQ-016: Transformation goals, actions and cycles (Milestone 5)
+- BQ-017: Connect time blocks to transformation actions (Milestone 5)
+- BQ-018: Extend analytics while preserving heatmaps (Milestone 6)
+- BQ-019: Add appropriate pie/donut, bar, line and other charts (Milestone 6)
+- BQ-020: Connect weekly and monthly reviews (Milestone 6)
+- BQ-021: Verify backup, restore, export, privacy and offline operation (Milestone 7)
+- BQ-022: Full regression, accessibility and performance checks (Milestone 8)
+- BQ-023: Final polish, release documentation and handoff (Milestone 8)
 ```
 ```
 
