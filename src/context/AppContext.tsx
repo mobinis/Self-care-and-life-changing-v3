@@ -270,6 +270,14 @@ interface AppContextType {
   setIsCopilotOpen: (open: boolean) => void;
   isExportModalOpen: boolean;
   setIsExportModalOpen: (open: boolean) => void;
+  isQuickAddOpen: boolean;
+  setIsQuickAddOpen: (open: boolean) => void;
+  quickAddInitialTab: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill';
+  quickAddPrefill: { date?: string; startTime?: string; duration?: number; title?: string };
+  openQuickAdd: (
+    tab?: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill',
+    prefill?: { date?: string; startTime?: string; duration?: number; title?: string }
+  ) => void;
   showToast: (msg: string) => void;
   toastMessage: string | null;
 }
@@ -307,6 +315,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [isActionSheetOpen, setIsActionSheetOpen] = useState<boolean>(false);
   const [isCopilotOpen, setIsCopilotOpen] = useState<boolean>(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
+  const [isQuickAddOpen, setIsQuickAddOpen] = useState<boolean>(false);
+  const [quickAddInitialTab, setQuickAddInitialTab] = useState<'task' | 'timeblock' | 'goal' | 'habit' | 'skill'>('task');
+  const [quickAddPrefill, setQuickAddPrefill] = useState<{ date?: string; startTime?: string; duration?: number; title?: string }>({});
+
+  const openQuickAdd = (
+    tab: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' = 'task',
+    prefill: { date?: string; startTime?: string; duration?: number; title?: string } = {}
+  ) => {
+    setQuickAddInitialTab(tab);
+    setQuickAddPrefill(prefill);
+    setIsQuickAddOpen(true);
+  };
+
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isUnlocked, setIsUnlocked] = useState<boolean>(!state.pinLockEnabled || !state.lockAppLaunch);
 
@@ -2995,6 +3016,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setIsCopilotOpen,
         isExportModalOpen,
         setIsExportModalOpen,
+        isQuickAddOpen,
+        setIsQuickAddOpen,
+        quickAddInitialTab,
+        quickAddPrefill,
+        openQuickAdd,
         showToast,
         toastMessage,
         currentVariant,

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { Moon, Sun, Lock, Zap, Bell, Layers, Bot, Download } from 'lucide-react';
+import { Moon, Sun, Lock, Zap, Bell, Layers, Bot, Download, Plus } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
 
 interface HeaderBarProps {
@@ -22,7 +22,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
     variantConfig,
     setIsVariantModalOpen,
     setIsCopilotOpen,
-    setIsExportModalOpen
+    setIsExportModalOpen,
+    openQuickAdd
   } = useApp();
 
   const progressPercent = Math.min(100, Math.round((currentXp / neededXp) * 100));
@@ -64,6 +65,19 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
         </div>
 
         <div className="flex items-center gap-1.5 flex-wrap justify-end">
+          {/* Universal Quick Add Button */}
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              openQuickAdd();
+            }}
+            title="Universal Quick Add (Tasks, Blocks, Goals, Habits) [Q]"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#3D7D62] text-white hover:bg-[#2D6A4F] text-xs font-black shadow-md transition-all active:scale-95"
+          >
+            <Plus className="w-3.5 h-3.5 stroke-[3]" />
+            <span className="hidden sm:inline">Add</span>
+          </button>
+
           {/* Carrot-Coins */}
           <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#2E2308] border border-[#E5A93C] text-[#E5A93C] text-xs font-extrabold light:bg-[#FEF3C7] light:text-[#D97706]">
             <span>🪙</span>

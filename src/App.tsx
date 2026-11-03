@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { HeaderBar } from './components/HeaderBar';
 import { BottomNav } from './components/BottomNav';
@@ -14,6 +14,7 @@ import { AdaptiveReminderCenterModal } from './components/reminders/AdaptiveRemi
 import { VariantSwitcherModal } from './components/modals/VariantSwitcherModal';
 import { OfflineAiCopilotModal } from './components/copilot/OfflineAiCopilotModal';
 import { ApkExportModal } from './components/modals/ApkExportModal';
+import { UniversalQuickAddModal } from './components/modals/UniversalQuickAddModal';
 import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 import { Lock } from 'lucide-react';
 import { soundManager } from './utils/soundHaptics';
@@ -108,9 +109,28 @@ const AppContent: React.FC = () => {
     isCopilotOpen,
     setIsCopilotOpen,
     isExportModalOpen,
-    setIsExportModalOpen
+    setIsExportModalOpen,
+    openQuickAdd
   } = useApp();
   const [isBreathPacerOpen, setIsBreathPacerOpen] = useState(false);
+
+  // Global Keyboard Shortcut: Pressing 'q' or 'Ctrl+K' when outside input fields triggers Quick Add
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const activeTag = document.activeElement?.tagName?.toLowerCase();
+      const isInput = activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select';
+      if (isInput) return;
+
+      if (e.key === 'q' || e.key === 'Q' || ((e.metaKey || e.ctrlKey) && e.key === 'k')) {
+        e.preventDefault();
+        soundManager.playChime('click');
+        openQuickAdd();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [openQuickAdd]);
 
   if (state.pinLockEnabled && state.lockAppLaunch && !isUnlocked) {
     return <FullAppPinLock />;
@@ -144,6 +164,9 @@ const AppContent: React.FC = () => {
 
       {/* Connectivity & Offline Indicator */}
       <OfflineIndicator />
+
+      {/* Universal Quick Add Modal (Task, TimeBlock, Goal, Habit, Skill) */}
+      <UniversalQuickAddModal />
 
       {/* Contextual Action Sheet (+) */}
       <ActionSheet

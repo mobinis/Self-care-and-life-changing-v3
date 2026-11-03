@@ -52,9 +52,16 @@ import {
   Settings,
   Sparkles,
   ArrowRight,
-  Edit3
+  Edit3,
+  Coffee,
+  Zap
 } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
+import {
+  findTimelineGaps,
+  findNextFreeSlot,
+  getEnergyBadge
+} from '../../utils/dayTimelineHelpers';
 
 type MainViewTab = 'hourly' | 'calendar' | 'heatmap' | 'categories';
 type CalendarSubView = 'day' | '3day' | 'week' | 'month' | 'schedule';
@@ -65,7 +72,8 @@ export const TimeBlockingView: React.FC = () => {
     setState: setAppState,
     awardXp,
     awardCoins,
-    showToast
+    showToast,
+    openQuickAdd
   } = useApp();
 
   const [state, setState] = useState<TimeBlockingState>(() => loadTimeBlockingState(appState));
@@ -185,6 +193,15 @@ export const TimeBlockingView: React.FC = () => {
   const metrics = useMemo(() => {
     return computeDailyTimeMetrics(state.tasks, selectedDate);
   }, [state.tasks, selectedDate]);
+
+  // BQ-009: Compute unscheduled time gaps for Day Timeline
+  const dayGaps = useMemo(() => {
+    return findTimelineGaps(
+      (appState.connectedTimeBlocks || []).filter(b => b.date === selectedDate),
+      currentSettings.startHour,
+      currentSettings.endHour
+    );
+  }, [appState.connectedTimeBlocks, selectedDate, currentSettings]);
 
   // Helper: Get tasks for a specific date
   const getTasksForDate = (dateStr: string) => {

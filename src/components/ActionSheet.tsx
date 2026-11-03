@@ -9,7 +9,7 @@ interface ActionSheetProps {
 }
 
 export const ActionSheet: React.FC<ActionSheetProps> = ({ onOpenBreathPacer, onOpenFocusTimer }) => {
-  const { isActionSheetOpen, setIsActionSheetOpen, setActiveTab, setIsCopilotOpen, setIsExportModalOpen } = useApp();
+  const { isActionSheetOpen, setIsActionSheetOpen, setActiveTab, setIsCopilotOpen, setIsExportModalOpen, openQuickAdd } = useApp();
 
   if (!isActionSheetOpen) return null;
 
@@ -42,6 +42,23 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({ onOpenBreathPacer, onO
         </div>
 
         <div className="grid grid-cols-1 gap-2.5 mt-4">
+          {/* Action 00: Universal Quick Add */}
+          <button
+            onClick={() => handleAction(() => openQuickAdd())}
+            className="flex items-center gap-3.5 p-3 rounded-2xl bg-gradient-to-r from-[#2A5643] to-[#1E3A2F] border border-[#34D399] text-left transition-all active:scale-98 shadow-md"
+          >
+            <div className="w-10 h-10 rounded-xl bg-[#34D399]/20 text-[#34D399] flex items-center justify-center shrink-0">
+              <span className="text-xl">⚡</span>
+            </div>
+            <div>
+              <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                <span>Universal Quick Add</span>
+                <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-[#34D399] text-[#121413] font-bold">New</span>
+              </div>
+              <div className="text-[11px] text-[#A7F3D0]">Instant capture: Task, Time Block, Goal, Habit or Skill</div>
+            </div>
+          </button>
+
           {/* Action 0: On-Device AI Copilot */}
           <button
             onClick={() => handleAction(() => setIsCopilotOpen(true))}

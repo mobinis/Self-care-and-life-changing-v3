@@ -1,0 +1,928 @@
+import React, { useState, useEffect } from 'react';
+import { useApp } from '../../context/AppContext';
+import {
+  X,
+  Plus,
+  Check,
+  Calendar,
+  Clock,
+  Sparkles,
+  Zap,
+  Target,
+  Sprout,
+  Brain,
+  Layers,
+  ArrowRight
+} from 'lucide-react';
+import { soundManager } from '../../utils/soundHaptics';
+import {
+  createQuickAddTask,
+  createQuickAddGoal,
+  createQuickAddTimeBlock,
+  validateTaskPayload,
+  validateGoalPayload,
+  validateTimeBlockPayload
+} from '../../utils/quickAddHelpers';
+import { CANONICAL_DOMAIN_SEEDS } from '../../services/relationshipEngine';
+import type { TaskPillar, TaskPriority, GoalPriority, TimeBlockDesignation } from '../../types/relationships';
+
+export const UniversalQuickAddModal: React.FC = () => {
+  const {
+    state,
+    isQuickAddOpen,
+    setIsQuickAddOpen,
+    quickAddInitialTab,
+    quickAddPrefill,
+    addConnectedTask,
+    addConnectedGoal,
+    addConnectedTimeBlock,
+    addCustomHabit,
+    showToast,
+    awardXp,
+    awardCoins
+  } = useApp();
+
+  const [activeTab, setActiveTab] = useState<'task' | 'timeblock' | 'goal' | 'habit' | 'skill'>('task');
+
+  // Shared / Task Form State
+  const [taskTitle, setTaskTitle] = useState('');
+  const [taskDescription, setTaskDescription] = useState('');
+  const [taskPillar, setTaskPillar] = useState<TaskPillar>('build');
+  const [taskEnergy, setTaskEnergy] = useState<'high' | 'medium' | 'low' | 'recovery'>('medium');
+  const [taskPriority, setTaskPriority] = useState<TaskPriority>('medium');
+  const [taskDuration, setTaskDuration] = useState<number>(30);
+  const [taskDate, setTaskDate] = useState<string>('');
+  const [taskScheduleBlock, setTaskScheduleBlock] = useState<boolean>(false);
+  const [taskStartTime, setTaskStartTime] = useState<string>('09:00');
+  const [taskCategory, setTaskCategory] = useState<string>('deep-work');
+  const [taskGoalId, setTaskGoalId] = useState<string>('');
+  const [taskDomainId, setTaskDomainId] = useState<string>('');
+
+  // Time Block Form State
+  const [blockTitle, setBlockTitle] = useState('');
+  const [blockDate, setBlockDate] = useState('');
+  const [blockStartTime, setBlockStartTime] = useState('09:00');
+  const [blockDuration, setBlockDuration] = useState<number>(45);
+  const [blockCategory, setBlockCategory] = useState('deep-work');
+  const [blockPriority, setBlockPriority] = useState<TaskPriority>('medium');
+  const [blockDesignation, setBlockDesignation] = useState<TimeBlockDesignation>('flexible');
+  const [blockLinkedTask, setBlockLinkedTask] = useState<string>('');
+
+  // Goal Form State
+  const [goalTitle, setGoalTitle] = useState('');
+  const [goalDescription, setGoalDescription] = useState('');
+  const [goalDomain, setGoalDomain] = useState<string>('fitness_movement');
+  const [goalPillar, setGoalPillar] = useState<TaskPillar>('body');
+  const [goalPriority, setGoalPriority] = useState<GoalPriority>('high');
+  const [goalTargetDate, setGoalTargetDate] = useState('');
+  const [milestones, setMilestones] = useState<string[]>(['', '']);
+
+  // Habit Form State
+  const [habitName, setHabitName] = useState('');
+  const [habitPillar, setHabitPillar] = useState<'learn' | 'build' | 'body' | 'mind' | 'care' | 'faith'>('body');
+  const [habitNotes, setHabitNotes] = useState('');
+  const [habitEssential, setHabitEssential] = useState<boolean>(true);
+
+  // Skill Form State
+  const [skillName, setSkillName] = useState('');
+  const [skillPillar, setSkillPillar] = useState<'learn' | 'build' | 'body'>('learn');
+
+  // Error state
+  const [validationError, setValidationError] = useState<string | null>(null);
+
+  // Synchronize initial tab and prefill on open
+  useEffect(() => {
+    if (isQuickAddOpen) {
+      setActiveTab(quickAddInitialTab || 'task');
+      const todayStr = new Date().toISOString().split('T')[0];
+      const initialDate = quickAddPrefill.date || todayStr;
+      const initialTime = quickAddPrefill.startTime || '09:00';
+      const initialDuration = quickAddPrefill.duration || 30;
+
+      setTaskDate(initialDate);
+      setTaskStartTime(initialTime);
+      setTaskDuration(initialDuration);
+      if (quickAddPrefill.title) setTaskTitle(quickAddPrefill.title);
+      if (quickAddPrefill.startTime) setTaskScheduleBlock(true);
+
+      setBlockDate(initialDate);
+      setBlockStartTime(initialTime);
+      setBlockDuration(initialDuration);
+      if (quickAddPrefill.title) setBlockTitle(quickAddPrefill.title);
+
+      setValidationError(null);
+    }
+  }, [isQuickAddOpen, quickAddInitialTab, quickAddPrefill]);
+
+  if (!isQuickAddOpen) return null;
+
+  const handleClose = () => {
+    soundManager.playChime('click');
+    setIsQuickAddOpen(false);
+  };
+
+  // Submit Handler for Task
+  const handleTaskSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const validation = validateTaskPayload({
+      title: taskTitle,
+      estimatedDurationMinutes: taskDuration,
+      scheduleTimeBlock: taskScheduleBlock,
+      startTime: taskStartTime
+    });
+
+    if (!validation.valid) {
+      setValidationError(validation.error || 'Invalid task input');
+      soundManager.playChime('click');
+      return;
+    }
+
+    const { task, timeBlock } = createQuickAddTask({
+      title: taskTitle,
+      description: taskDescription,
+      pillar: taskPillar,
+      priority: taskPriority,
+      energyLevel: taskEnergy,
+      estimatedDurationMinutes: taskDuration,
+      scheduledDate: taskDate,
+      scheduleTimeBlock: taskScheduleBlock,
+      startTime: taskStartTime,
+      goalId: taskGoalId || null,
+      domainId: taskDomainId || null,
+      tags: [taskCategory]
+    });
+
+    addConnectedTask(task);
+    if (timeBlock) {
+      addConnectedTimeBlock(timeBlock);
+    }
+
+    awardXp(10, 'Created task');
+    awardCoins(2);
+    soundManager.playChime('success');
+    showToast(timeBlock ? `⚡ Scheduled "${task.title}" at ${taskStartTime} (+10 XP)!` : `Task "${task.title}" added (+10 XP)!`);
+    setIsQuickAddOpen(false);
+  };
+
+  // Submit Handler for Time Block
+  const handleTimeBlockSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const titleToUse = blockTitle.trim() || (blockLinkedTask ? (state.connectedTasks.find(t => t.id === blockLinkedTask)?.title || 'Scheduled Block') : '');
+
+    const validation = validateTimeBlockPayload({
+      title: titleToUse,
+      date: blockDate,
+      startTime: blockStartTime,
+      durationMinutes: blockDuration
+    });
+
+    if (!validation.valid) {
+      setValidationError(validation.error || 'Invalid time block input');
+      soundManager.playChime('click');
+      return;
+    }
+
+    const block = createQuickAddTimeBlock({
+      title: titleToUse,
+      date: blockDate,
+      startTime: blockStartTime,
+      durationMinutes: blockDuration,
+      category: blockCategory,
+      priority: blockPriority,
+      designation: blockDesignation,
+      linkedEntityType: blockLinkedTask ? 'task' : 'standalone',
+      linkedEntityId: blockLinkedTask || null,
+      tags: [blockCategory]
+    });
+
+    addConnectedTimeBlock(block);
+    awardXp(10, 'Created time block');
+    awardCoins(2);
+    soundManager.playChime('success');
+    showToast(`⏱️ Block "${block.title}" scheduled for ${block.startTime} (+10 XP)!`);
+    setIsQuickAddOpen(false);
+  };
+
+  // Submit Handler for Goal
+  const handleGoalSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const validation = validateGoalPayload({ title: goalTitle });
+    if (!validation.valid) {
+      setValidationError(validation.error || 'Invalid goal input');
+      soundManager.playChime('click');
+      return;
+    }
+
+    const goal = createQuickAddGoal({
+      title: goalTitle,
+      description: goalDescription,
+      domainId: goalDomain,
+      pillar: goalPillar,
+      priority: goalPriority,
+      targetDate: goalTargetDate || null,
+      initialMilestones: milestones.filter(m => m.trim().length > 0)
+    });
+
+    addConnectedGoal(goal);
+    awardXp(20, 'Set new goal');
+    awardCoins(5);
+    soundManager.playChime('success');
+    showToast(`🎯 Goal "${goal.title}" created (+20 XP, +5 coins)!`);
+    setIsQuickAddOpen(false);
+  };
+
+  // Submit Handler for Habit
+  const handleHabitSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!habitName.trim()) {
+      setValidationError('Habit name is required.');
+      return;
+    }
+
+    addCustomHabit(habitName.trim(), habitPillar);
+    awardXp(10, 'Created habit');
+    awardCoins(2);
+    soundManager.playChime('success');
+    showToast(`🌱 Habit "${habitName.trim()}" established (+10 XP)!`);
+    setIsQuickAddOpen(false);
+  };
+
+  // Submit Handler for Skill
+  const handleSkillSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!skillName.trim()) {
+      setValidationError('Skill name is required.');
+      return;
+    }
+
+    // Add skill node to radial tree
+    addConnectedTask({
+      title: `Skill Practice: ${skillName.trim()}`,
+      pillar: skillPillar,
+      priority: 'medium',
+      status: 'todo',
+      checklist: [],
+      estimatedDurationMinutes: 30,
+      tags: ['skill', skillPillar],
+      isBacklog: true,
+      timeBlockId: null,
+      goalId: null,
+      skillId: null,
+      domainId: null
+    });
+
+    awardXp(15, 'Added skill focus');
+    awardCoins(3);
+    soundManager.playChime('success');
+    showToast(`🧠 Skill focus "${skillName.trim()}" added to backlog (+15 XP)!`);
+    setIsQuickAddOpen(false);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
+      <div className="relative w-full max-w-xl max-h-[92vh] flex flex-col bg-[#1B211E] border border-[#384A41] rounded-3xl shadow-2xl overflow-hidden light:bg-white light:border-[#E5E3DA] animate-scale-up">
+        
+        {/* Header */}
+        <div className="p-4 sm:p-5 border-b border-[#384A41]/60 flex items-center justify-between shrink-0 light:border-[#E5E3DA]">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#E5A93C] to-[#3D7D62] text-white flex items-center justify-center text-lg font-bold shadow-md">
+              ⚡
+            </div>
+            <div>
+              <h2 className="text-base font-black text-[#F4F7F4] light:text-[#1C221E] tracking-tight">
+                Universal Quick Add
+              </h2>
+              <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+                Capture and link tasks, focus blocks, goals & habits
+              </p>
+            </div>
+          </div>
+
+          <button
+            onClick={handleClose}
+            className="w-8 h-8 rounded-full bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-white flex items-center justify-center transition-all light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+            aria-label="Close Quick Add"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Tab Switcher */}
+        <div className="px-4 pt-3 flex gap-1.5 overflow-x-auto pb-1 scrollbar-none border-b border-[#384A41]/40 shrink-0 light:border-[#E5E3DA]">
+          {[
+            { id: 'task', label: 'Task', icon: '⚡' },
+            { id: 'timeblock', label: 'Time Block', icon: '⏱️' },
+            { id: 'goal', label: 'Goal', icon: '🎯' },
+            { id: 'habit', label: 'Habit Anchor', icon: '🌱' },
+            { id: 'skill', label: 'Skill', icon: '🧠' }
+          ].map(tab => (
+            <button
+              key={tab.id}
+              onClick={() => {
+                soundManager.playChime('click');
+                setActiveTab(tab.id as any);
+                setValidationError(null);
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all ${
+                activeTab === tab.id
+                  ? 'bg-[#3D7D62] text-white shadow-xs'
+                  : 'bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F7F6F2] light:text-[#5C655E]'
+              }`}
+            >
+              <span>{tab.icon}</span>
+              <span>{tab.label}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Error Banner */}
+        {validationError && (
+          <div className="mx-4 mt-3 p-2.5 rounded-xl bg-red-950/60 border border-red-500/40 text-red-200 text-xs font-medium flex items-center justify-between">
+            <span>⚠️ {validationError}</span>
+            <button onClick={() => setValidationError(null)} className="text-red-400 hover:text-white text-xs ml-2">
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* Form Body (Scrollable) */}
+        <div className="p-4 sm:p-5 overflow-y-auto flex-1 flex flex-col gap-4">
+          
+          {/* TAB 1: TASK FORM */}
+          {activeTab === 'task' && (
+            <form onSubmit={handleTaskSubmit} className="flex flex-col gap-4">
+              <div>
+                <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                  Task Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={taskTitle}
+                  onChange={e => setTaskTitle(e.target.value)}
+                  placeholder="e.g. Write deep research summary on circadian biology"
+                  className="w-full py-2.5 px-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] text-sm text-[#F4F7F4] placeholder-[#859A90]/60 focus:border-[#3D7D62] outline-none light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  autoFocus
+                />
+              </div>
+
+              {/* Pillar & Energy Level */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                    Pillar
+                  </label>
+                  <div className="grid grid-cols-3 gap-1.5 bg-[#242D29] p-1 rounded-2xl border border-[#384A41] light:bg-[#F7F6F2]">
+                    {[
+                      { id: 'build', label: 'Build 🔨' },
+                      { id: 'learn', label: 'Learn 📘' },
+                      { id: 'body', label: 'Body 🏋️' }
+                    ].map(p => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setTaskPillar(p.id as TaskPillar)}
+                        className={`py-1.5 rounded-xl text-xs font-bold transition-all ${
+                          taskPillar === p.id ? 'bg-[#3D7D62] text-white shadow-xs' : 'text-[#859A90] hover:text-white'
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                    Energy Level
+                  </label>
+                  <div className="grid grid-cols-4 gap-1 bg-[#242D29] p-1 rounded-2xl border border-[#384A41] light:bg-[#F7F6F2]">
+                    {[
+                      { id: 'high', label: '⚡ High' },
+                      { id: 'medium', label: '🎯 Med' },
+                      { id: 'low', label: '☕ Low' },
+                      { id: 'recovery', label: '🌿 Rest' }
+                    ].map(e => (
+                      <button
+                        key={e.id}
+                        type="button"
+                        onClick={() => setTaskEnergy(e.id as any)}
+                        className={`py-1.5 rounded-xl text-[11px] font-bold transition-all ${
+                          taskEnergy === e.id ? 'bg-[#E5A93C] text-[#121413] shadow-xs' : 'text-[#859A90] hover:text-white'
+                        }`}
+                      >
+                        {e.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Estimated Duration Chips */}
+              <div>
+                <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                  Estimated Duration
+                </label>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {[15, 25, 30, 45, 60, 90, 120].map(mins => (
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() => setTaskDuration(mins)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all ${
+                        taskDuration === mins
+                          ? 'bg-[#3D7D62] text-white ring-1 ring-[#3D7D62]'
+                          : 'bg-[#242D29] text-[#859A90] hover:text-white border border-[#384A41] light:bg-[#F7F6F2]'
+                      }`}
+                    >
+                      {mins}m
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Schedule directly into Time Block Option */}
+              <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] flex flex-col gap-3 light:bg-[#F7F6F2]">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-[#E5A93C]" />
+                    <span className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                      Schedule Directly as Time Block
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={taskScheduleBlock}
+                    onChange={e => setTaskScheduleBlock(e.target.checked)}
+                    className="w-4 h-4 rounded accent-[#3D7D62] cursor-pointer"
+                  />
+                </div>
+
+                {taskScheduleBlock && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#384A41]/60">
+                    <div>
+                      <label className="text-[10px] font-bold text-[#859A90] uppercase block mb-1">
+                        Scheduled Date
+                      </label>
+                      <input
+                        type="date"
+                        value={taskDate}
+                        onChange={e => setTaskDate(e.target.value)}
+                        className="w-full py-1.5 px-3 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold text-[#859A90] uppercase block mb-1">
+                        Start Time
+                      </label>
+                      <input
+                        type="time"
+                        value={taskStartTime}
+                        onChange={e => setTaskStartTime(e.target.value)}
+                        className="w-full py-1.5 px-3 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs text-white"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Multi-Target Linking: Goal & Domain */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                    Link to Goal (Optional)
+                  </label>
+                  <select
+                    value={taskGoalId}
+                    onChange={e => setTaskGoalId(e.target.value)}
+                    className="w-full py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  >
+                    <option value="">None (Independent Task)</option>
+                    {(state.connectedGoals || []).map(g => (
+                      <option key={g.id} value={g.id}>
+                        🎯 {g.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                    Transformation Domain
+                  </label>
+                  <select
+                    value={taskDomainId}
+                    onChange={e => setTaskDomainId(e.target.value)}
+                    className="w-full py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  >
+                    <option value="">None (General)</option>
+                    {CANONICAL_DOMAIN_SEEDS.map(d => (
+                      <option key={d.key} value={d.key}>
+                        {d.icon} {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-2xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg active:scale-98 transition-all mt-2"
+              >
+                <Plus className="w-4 h-4 stroke-[3]" />
+                <span>{taskScheduleBlock ? 'Create Task & Schedule Block (+10 XP)' : 'Create Task (+10 XP)'}</span>
+              </button>
+            </form>
+          )}
+
+          {/* TAB 2: TIME BLOCK FORM */}
+          {activeTab === 'timeblock' && (
+            <form onSubmit={handleTimeBlockSubmit} className="flex flex-col gap-4">
+              <div>
+                <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                  Block Title *
+                </label>
+                <input
+                  type="text"
+                  value={blockTitle}
+                  onChange={e => setBlockTitle(e.target.value)}
+                  placeholder="e.g. Deep Work: Algorithm Architecture"
+                  className="w-full py-2.5 px-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] text-sm text-[#F4F7F4] placeholder-[#859A90]/60 focus:border-[#3D7D62] outline-none light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  autoFocus
+                />
+              </div>
+
+              {/* Unscheduled task linking */}
+              {(state.connectedTasks || []).filter(t => t.status === 'todo').length > 0 && (
+                <div>
+                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                    Or Schedule an Unscheduled Task
+                  </label>
+                  <select
+                    value={blockLinkedTask}
+                    onChange={e => {
+                      setBlockLinkedTask(e.target.value);
+                      const matched = state.connectedTasks.find(t => t.id === e.target.value);
+                      if (matched) {
+                        setBlockTitle(matched.title);
+                        setBlockDuration(matched.estimatedDurationMinutes || 30);
+                      }
+                    }}
+                    className="w-full py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2] light:text-[#1C221E]"
+                  >
+                    <option value="">-- Choose from Backlog Task Pool --</option>
+                    {(state.connectedTasks || [])
+                      .filter(t => t.status === 'todo')
+                      .map(t => (
+                        <option key={t.id} value={t.id}>
+                          ⚡ {t.title} ({t.estimatedDurationMinutes}m)
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
+
+              {/* Date, Start Time & Duration */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                    Date
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={blockDate}
+                    onChange={e => setBlockDate(e.target.value)}
+                    className="w-full py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2]"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                    Start Time
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={blockStartTime}
+                    onChange={e => setBlockStartTime(e.target.value)}
+                    className="w-full py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2]"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                    Duration
+                  </label>
+                  <select
+                    value={blockDuration}
+                    onChange={e => setBlockDuration(parseInt(e.target.value, 10))}
+                    className="w-full py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2]"
+                  >
+                    {[15, 25, 30, 45, 60, 90, 120, 180].map(m => (
+                      <option key={m} value={m}>
+                        {m} minutes
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Category & Designation */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                    Category Tag
+                  </label>
+                  <select
+                    value={blockCategory}
+                    onChange={e => setBlockCategory(e.target.value)}
+                    className="w-full py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2]"
+                  >
+                    <option value="deep-work">⚡ Deep Work</option>
+                    <option value="shallow-work">📋 Shallow Work</option>
+                    <option value="health-fitness">🏋️ Health & Movement</option>
+                    <option value="learning-reading">📘 Learning & Reading</option>
+                    <option value="mindfulness-recovery">🌿 Mindfulness & Rest</option>
+                    <option value="admin-planning">📅 Planning & Admin</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                    Block Designation
+                  </label>
+                  <div className="grid grid-cols-3 gap-1 bg-[#242D29] p-1 rounded-xl border border-[#384A41] light:bg-[#F7F6F2]">
+                    {[
+                      { id: 'flexible', label: 'Flexible' },
+                      { id: 'fixed', label: 'Fixed' },
+                      { id: 'protected', label: '🛡️ Shield' }
+                    ].map(d => (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => setBlockDesignation(d.id as TimeBlockDesignation)}
+                        className={`py-1 rounded-lg text-[11px] font-bold transition-all ${
+                          blockDesignation === d.id ? 'bg-[#3D7D62] text-white' : 'text-[#859A90]'
+                        }`}
+                      >
+                        {d.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-2xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg active:scale-98 transition-all mt-2"
+              >
+                <Plus className="w-4 h-4 stroke-[3]" />
+                <span>Schedule Time Block (+10 XP)</span>
+              </button>
+            </form>
+          )}
+
+          {/* TAB 3: GOAL FORM */}
+          {activeTab === 'goal' && (
+            <form onSubmit={handleGoalSubmit} className="flex flex-col gap-4">
+              <div>
+                <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                  Goal Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={goalTitle}
+                  onChange={e => setGoalTitle(e.target.value)}
+                  placeholder="e.g. Master 30-Second Freestanding Handstand"
+                  className="w-full py-2.5 px-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] text-sm text-[#F4F7F4] placeholder-[#859A90]/60 focus:border-[#3D7D62] outline-none light:bg-[#F7F6F2]"
+                  autoFocus
+                />
+              </div>
+
+              {/* Transformation Domain & Pillar */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                    Transformation Domain
+                  </label>
+                  <select
+                    value={goalDomain}
+                    onChange={e => setGoalDomain(e.target.value)}
+                    className="w-full py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2]"
+                  >
+                    {CANONICAL_DOMAIN_SEEDS.map(d => (
+                      <option key={d.key} value={d.key}>
+                        {d.icon} {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                    Pillar
+                  </label>
+                  <select
+                    value={goalPillar}
+                    onChange={e => setGoalPillar(e.target.value as TaskPillar)}
+                    className="w-full py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2]"
+                  >
+                    <option value="body">🏋️ Body & Physical</option>
+                    <option value="build">🔨 Build & Craft</option>
+                    <option value="learn">📘 Learn & Mind</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Initial Milestones */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider">
+                    Milestones (Step-by-Step)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setMilestones([...milestones, ''])}
+                    className="text-[11px] font-bold text-[#E5A93C] hover:underline flex items-center gap-1"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Add Milestone</span>
+                  </button>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  {milestones.map((m, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <span className="w-5 h-5 rounded-full bg-[#242D29] text-[10px] font-bold flex items-center justify-center text-[#859A90] shrink-0">
+                        {idx + 1}
+                      </span>
+                      <input
+                        type="text"
+                        value={m}
+                        onChange={e => {
+                          const updated = [...milestones];
+                          updated[idx] = e.target.value;
+                          setMilestones(updated);
+                        }}
+                        placeholder={`Milestone #${idx + 1} (e.g. 60-second chest-to-wall hold)`}
+                        className="flex-1 py-1.5 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90]/60 light:bg-[#F7F6F2]"
+                      />
+                      {milestones.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setMilestones(milestones.filter((_, i) => i !== idx))}
+                          className="w-7 h-7 rounded-lg text-[#859A90] hover:text-red-400 flex items-center justify-center"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-2xl bg-[#E5A93C] hover:bg-[#D97706] text-[#121413] font-black text-sm flex items-center justify-center gap-2 shadow-lg active:scale-98 transition-all mt-2"
+              >
+                <Target className="w-4 h-4 stroke-[2.5]" />
+                <span>Establish Goal (+20 XP, +5 coins)</span>
+              </button>
+            </form>
+          )}
+
+          {/* TAB 4: HABIT ANCHOR FORM */}
+          {activeTab === 'habit' && (
+            <form onSubmit={handleHabitSubmit} className="flex flex-col gap-4">
+              <div>
+                <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                  Habit Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={habitName}
+                  onChange={e => setHabitName(e.target.value)}
+                  placeholder="e.g. 10-Minute Somatic Box Breathing Wave"
+                  className="w-full py-2.5 px-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] text-sm text-[#F4F7F4] placeholder-[#859A90]/60 focus:border-[#3D7D62] outline-none light:bg-[#F7F6F2]"
+                  autoFocus
+                />
+              </div>
+
+              {/* Pillar Selector */}
+              <div>
+                <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                  Pillar
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: 'body', label: '🏋️ Body' },
+                    { id: 'mind', label: '🧘 Mind' },
+                    { id: 'build', label: '🔨 Build' },
+                    { id: 'learn', label: '📘 Learn' },
+                    { id: 'care', label: '🤝 Care' },
+                    { id: 'faith', label: '✨ Faith' }
+                  ].map(p => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setHabitPillar(p.id as any)}
+                      className={`py-2 rounded-xl text-xs font-bold transition-all ${
+                        habitPillar === p.id
+                          ? 'bg-[#3D7D62] text-white shadow-xs'
+                          : 'bg-[#242D29] text-[#859A90] hover:text-white border border-[#384A41] light:bg-[#F7F6F2]'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Essential in Low Energy Mode */}
+              <div className="p-3 rounded-2xl bg-[#242D29] border border-[#384A41] flex items-center justify-between light:bg-[#F7F6F2]">
+                <div>
+                  <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                    Keep in Low-Energy Mode
+                  </div>
+                  <div className="text-[11px] text-[#859A90]">
+                    Non-negotiable keystone that survives fatigue days
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={habitEssential}
+                  onChange={e => setHabitEssential(e.target.checked)}
+                  className="w-4 h-4 rounded accent-[#3D7D62] cursor-pointer"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-2xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg active:scale-98 transition-all mt-2"
+              >
+                <Sprout className="w-4 h-4 stroke-[2.5]" />
+                <span>Anchor Habit (+10 XP)</span>
+              </button>
+            </form>
+          )}
+
+          {/* TAB 5: SKILL FOCUS */}
+          {activeTab === 'skill' && (
+            <form onSubmit={handleSkillSubmit} className="flex flex-col gap-4">
+              <div>
+                <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                  Skill Focus Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={skillName}
+                  onChange={e => setSkillName(e.target.value)}
+                  placeholder="e.g. Polyvagal Autonomic Regulation"
+                  className="w-full py-2.5 px-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] text-sm text-[#F4F7F4] placeholder-[#859A90]/60 focus:border-[#3D7D62] outline-none light:bg-[#F7F6F2]"
+                  autoFocus
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                  Category Pillar
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: 'learn', label: '📘 Learn' },
+                    { id: 'build', label: '🔨 Build' },
+                    { id: 'body', label: '🏋️ Body' }
+                  ].map(p => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setSkillPillar(p.id as any)}
+                      className={`py-2 rounded-xl text-xs font-bold transition-all ${
+                        skillPillar === p.id
+                          ? 'bg-[#3D7D62] text-white shadow-xs'
+                          : 'bg-[#242D29] text-[#859A90] hover:text-white border border-[#384A41] light:bg-[#F7F6F2]'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-2xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg active:scale-98 transition-all mt-2"
+              >
+                <Brain className="w-4 h-4 stroke-[2.5]" />
+                <span>Add Skill Focus (+15 XP)</span>
+              </button>
+            </form>
+          )}
+
+        </div>
+      </div>
+    </div>
+  );
+};

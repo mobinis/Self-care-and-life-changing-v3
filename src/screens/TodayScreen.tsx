@@ -27,7 +27,8 @@ export const TodayScreen: React.FC = () => {
     showToast,
     activeReminders,
     setIsReminderModalOpen,
-    setIsCopilotOpen
+    setIsCopilotOpen,
+    openQuickAdd
   } = useApp();
 
   const [activeRoutine, setActiveRoutine] = useState<RoutineFlow | null>(null);
@@ -421,16 +422,29 @@ export const TodayScreen: React.FC = () => {
             </span>
           </div>
 
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              setIsEditChecklistOpen(true);
-            }}
-            className="py-1 px-2.5 rounded-xl bg-[#242D29] hover:bg-[#384A41] border border-[#384A41] text-[11px] font-bold text-[#E5A93C] flex items-center gap-1 transition-all active:scale-95 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
-          >
-            <Edit3 className="w-3 h-3" />
-            <span>Edit Checklist</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                openQuickAdd('task');
+              }}
+              className="py-1 px-2.5 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-[11px] font-bold flex items-center gap-1 transition-all active:scale-95 shadow-xs"
+            >
+              <Plus className="w-3 h-3 stroke-[3]" />
+              <span>Quick Add</span>
+            </button>
+
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setIsEditChecklistOpen(true);
+              }}
+              className="py-1 px-2.5 rounded-xl bg-[#242D29] hover:bg-[#384A41] border border-[#384A41] text-[11px] font-bold text-[#E5A93C] flex items-center gap-1 transition-all active:scale-95 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+            >
+              <Edit3 className="w-3 h-3" />
+              <span>Edit Checklist</span>
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-col gap-2">
