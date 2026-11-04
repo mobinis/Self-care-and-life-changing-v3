@@ -18,10 +18,10 @@ export interface AppVariantConfig {
 export const APP_VARIANTS: Record<AppVariantId, AppVariantConfig> = {
   core: {
     variantId: 'core',
-    appId: 'com.selfcare.hero.core',
-    appName: 'SelfCare Hero - Core',
-    tagline: 'Complete Holistic Self-Care Sanctuary',
-    description: 'Unified daily habit tracking, circadian rhythms, somatic breathing, learn roadmap, and focus audio.',
+    appId: 'com.bloomquest.app',
+    appName: 'BloomQuest',
+    tagline: 'Plan • Grow • Thrive',
+    description: 'Your complete life OS for a better, greater you. Warm, organic, connected personal-growth ecosystem.',
     enableSomaticBreathing: true,
     enableAntiGoals: true,
     enableRoadmap: true,
