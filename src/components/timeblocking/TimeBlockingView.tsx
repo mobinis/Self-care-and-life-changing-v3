@@ -4,7 +4,8 @@ import {
   CategoryTag,
   DayShutdownReport,
   TimeBlockingState,
-  TimeBlockingSettings
+  TimeBlockingSettings,
+  TimeBlockExecutionOutcome
 } from '../../types';
 import {
   loadTimeBlockingState,
@@ -29,7 +30,8 @@ import {
   parseTimeMinutes,
   DEFAULT_CATEGORY_REGISTRY,
   syncTimeBlockingToAppState,
-  syncTimeBlockingFromAppState
+  syncTimeBlockingFromAppState,
+  computeTaskPlannedVsActual
 } from '../../utils/timeBlockingEngine';
 import { useApp } from '../../context/AppContext';
 import {
@@ -145,6 +147,50 @@ export const TimeBlockingView: React.FC = () => {
     showToast(`Focus session logged: ${outcome === 'completed' ? 'Fully Completed! 🏆' : outcome}`);
     setFocusModalOpen(false);
     setFocusTargetTask(null);
+  };
+
+  // BQ-024: Planned vs Actual Task Inspector Modal State
+  const [inspectingTask, setInspectingTask] = useState<TimeBlockTask | null>(null);
+  const [inspectActualDuration, setInspectActualDuration] = useState<number>(30);
+  const [inspectOutcome, setInspectOutcome] = useState<TimeBlockExecutionOutcome>('completed');
+  const [inspectNotes, setInspectNotes] = useState<string>('');
+  const [inspectReplacedBy, setInspectReplacedBy] = useState<string>('');
+  const [inspectBlockedBy, setInspectBlockedBy] = useState<string>('');
+
+  const openTaskInspector = (task: TimeBlockTask) => {
+    soundManager.playChime('click');
+    setInspectingTask(task);
+    setInspectActualDuration(task.actualDurationMinutes ?? task.estimatedDurationMinutes ?? 30);
+    setInspectOutcome(task.outcome || (task.completed ? 'completed' : 'not_started'));
+    setInspectNotes(task.actualNotes || task.notes || '');
+    setInspectReplacedBy(task.replacedByActivity || '');
+    setInspectBlockedBy(task.blockedBy || '');
+  };
+
+  const handleSaveInspectorOutcome = () => {
+    if (!inspectingTask) return;
+    soundManager.playChime('success');
+    setState(prev => ({
+      ...prev,
+      tasks: prev.tasks.map(t => {
+        if (t.id === inspectingTask.id) {
+          const isDone = inspectOutcome === 'completed' || inspectOutcome === 'partly_done';
+          return {
+            ...t,
+            actualDurationMinutes: inspectActualDuration,
+            outcome: inspectOutcome,
+            actualNotes: inspectNotes,
+            replacedByActivity: inspectOutcome === 'replaced' ? inspectReplacedBy : undefined,
+            blockedBy: inspectOutcome === 'blocked' ? inspectBlockedBy : undefined,
+            completed: isDone,
+            completedAt: isDone ? (t.completedAt || new Date().toISOString()) : null
+          };
+        }
+        return t;
+      })
+    }));
+    showToast(`Execution record saved for "${inspectingTask.title}"`);
+    setInspectingTask(null);
   };
 
   // Settings for customizable time range
@@ -354,8 +400,7 @@ export const TimeBlockingView: React.FC = () => {
         const nextMins = Math.max(15, Math.min(240, currentMins + deltaMinutes));
         return {
           ...t,
-          actualDurationMinutes: nextMins,
-          estimatedDurationMinutes: nextMins
+          actualDurationMinutes: nextMins
         };
       })
     }));
@@ -369,8 +414,7 @@ export const TimeBlockingView: React.FC = () => {
         if (t.id !== taskId) return t;
         return {
           ...t,
-          actualDurationMinutes: exactMinutes,
-          estimatedDurationMinutes: exactMinutes
+          actualDurationMinutes: exactMinutes
         };
       })
     }));
@@ -1080,6 +1124,48 @@ export const TimeBlockingView: React.FC = () => {
                                     >
                                       {task.title}
                                     </div>
+
+                                    {/* BQ-024: Planned vs Actual Badge */}
+                                    {(() => {
+                                      const pva = computeTaskPlannedVsActual(task);
+                                      const hasActualData = task.completed || pva.actualMinutes > 0 || task.outcome;
+                                      if (!hasActualData) return null;
+                                      return (
+                                        <div className="mt-1 flex items-center gap-1.5 flex-wrap text-[10px]">
+                                          <span className="px-1.5 py-0.5 rounded-md bg-[#1B211E] border border-[#384A41] text-[#859A90] font-mono light:bg-white light:border-[#E5E3DA]">
+                                            Plan: <strong className="text-white light:text-[#1C221E]">{pva.plannedMinutes}m</strong>
+                                          </span>
+                                          <span className="px-1.5 py-0.5 rounded-md bg-[#242D29] border border-[#384A41] text-[#859A90] font-mono light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+                                            Actual: <strong className="text-[#34D399]">{pva.actualMinutes}m</strong>
+                                          </span>
+                                          <span className={`px-1.5 py-0.5 rounded-md font-mono font-bold border ${
+                                            pva.differenceMinutes < 0
+                                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                                              : pva.differenceMinutes > 0
+                                              ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                                              : 'bg-blue-500/10 text-blue-400 border-blue-500/20'
+                                          }`}>
+                                            {pva.differenceMinutes < 0
+                                              ? `−${Math.abs(pva.differenceMinutes)}m under plan`
+                                              : pva.differenceMinutes > 0
+                                              ? `+${pva.differenceMinutes}m over plan`
+                                              : 'exact match'}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              openTaskInspector(task);
+                                            }}
+                                            className="px-1.5 py-0.5 rounded-md bg-[#3D7D62]/20 hover:bg-[#3D7D62]/40 text-[#34D399] font-bold border border-[#3D7D62]/30 flex items-center gap-1 transition-all"
+                                            title="Inspect Planned vs Actual execution breakdown"
+                                          >
+                                            <span>Outcome: {pva.outcome.replace('_', ' ')}</span>
+                                            <span>🔍</span>
+                                          </button>
+                                        </div>
+                                      );
+                                    })()}
                                   </div>
                                 </div>
 
@@ -1088,16 +1174,25 @@ export const TimeBlockingView: React.FC = () => {
                                   <button
                                     onClick={() => handleAdjustDuration(task.id, -15)}
                                     className="px-2 py-1 rounded-md bg-[#1B211E] hover:bg-[#384A41] text-[10px] font-mono text-[#859A90] hover:text-white transition-all light:bg-white light:border-[#E5E3DA]"
-                                    title="Decrease duration by 15m"
+                                    title="Decrease actual duration by 15m"
                                   >
                                     -15m
                                   </button>
                                   <button
                                     onClick={() => handleAdjustDuration(task.id, 15)}
                                     className="px-2 py-1 rounded-md bg-[#1B211E] hover:bg-[#384A41] text-[10px] font-mono text-[#859A90] hover:text-white transition-all light:bg-white light:border-[#E5E3DA]"
-                                    title="Increase duration by 15m"
+                                    title="Increase actual duration by 15m"
                                   >
                                     +15m
+                                  </button>
+
+                                  <button
+                                    onClick={() => openTaskInspector(task)}
+                                    className="px-2 py-1 rounded-md bg-[#3D7D62]/20 hover:bg-[#3D7D62]/35 text-[#34D399] text-[10px] font-bold flex items-center gap-1 border border-[#3D7D62]/40 transition-all light:bg-[#E8F3ED] light:text-[#2D6A4F]"
+                                    title="Compare Planned vs Actual"
+                                  >
+                                    <SlidersHorizontal className="w-3 h-3" />
+                                    <span className="hidden sm:inline">Compare</span>
                                   </button>
 
                                   <button
@@ -2620,6 +2715,214 @@ export const TimeBlockingView: React.FC = () => {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* MODAL: Planned vs Actual Execution Inspector (BQ-024) */}
+      {inspectingTask && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-3xl bg-[#1B211E] border border-[#384A41] p-5 pb-6 text-[#F4F7F4] shadow-2xl animate-scale-up light:bg-white light:border-[#E5E3DA] light:text-[#1C221E] flex flex-col gap-4 max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-2 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
+              <div className="flex items-center gap-2">
+                <span className="text-xl">⏱️</span>
+                <div>
+                  <h3 className="text-sm font-black uppercase tracking-wider">
+                    Execution Inspector • Planned vs Actual
+                  </h3>
+                  <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+                    {inspectingTask.title}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setInspectingTask(null)}
+                className="w-7 h-7 rounded-lg bg-[#242D29] hover:bg-[#384A41] text-[#859A90] hover:text-white flex items-center justify-center transition-all light:bg-[#F7F6F2]"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Immutability Guarantee Callout */}
+            <div className="p-3 rounded-2xl bg-[#2A5643]/20 border border-[#3D7D62]/40 text-xs text-[#E8F3ED] flex items-start gap-2.5">
+              <span className="text-base shrink-0">🛡️</span>
+              <div>
+                <div className="font-bold text-[#34D399]">Planned Schedule Invariance Guarantee</div>
+                <div className="text-[11px] text-[#859A90] mt-0.5">
+                  Planned schedule is preserved immutably at <span className="font-mono text-white font-bold">{inspectingTask.scheduledTime || '09:00'}–{inspectingTask.plannedEndTime || calculateEndTime(inspectingTask.scheduledTime || '09:00', inspectingTask.estimatedDurationMinutes || 60)}</span>. Actual execution ({inspectActualDuration}m) is recorded separately and never rewrites your planned timeline.
+                </div>
+              </div>
+            </div>
+
+            {/* Side-by-Side Comparison Grid */}
+            <div className="grid grid-cols-2 gap-3">
+              {/* Planned Box */}
+              <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA] flex flex-col gap-2">
+                <div className="text-[10px] uppercase font-bold tracking-wider text-[#859A90] light:text-[#5C655E]">
+                  Planned Schedule
+                </div>
+                <div>
+                  <div className="text-xs text-[#859A90]">Time Window:</div>
+                  <div className="text-sm font-mono font-black text-[#F4F7F4] light:text-[#1C221E]">
+                    {inspectingTask.scheduledTime || '09:00'} → {inspectingTask.plannedEndTime || calculateEndTime(inspectingTask.scheduledTime || '09:00', inspectingTask.estimatedDurationMinutes || 60)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-[#859A90]">Planned Duration:</div>
+                  <div className="text-lg font-mono font-black text-[#E5A93C]">
+                    {inspectingTask.estimatedDurationMinutes || 60}m
+                  </div>
+                </div>
+                <div className="text-[10px] text-[#859A90]">
+                  Target Slot: {inspectingTask.date}
+                </div>
+              </div>
+
+              {/* Actual Box */}
+              <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA] flex flex-col gap-2">
+                <div className="text-[10px] uppercase font-bold tracking-wider text-[#34D399]">
+                  Actual Execution
+                </div>
+                <div>
+                  <div className="text-xs text-[#859A90]">Actual Time:</div>
+                  <div className="text-sm font-mono font-black text-[#F4F7F4] light:text-[#1C221E]">
+                    {inspectingTask.actualStartTime || inspectingTask.scheduledTime || '09:00'} → {inspectingTask.actualEndTime || calculateEndTime(inspectingTask.actualStartTime || inspectingTask.scheduledTime || '09:00', inspectActualDuration)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-[#859A90]">Actual Duration:</div>
+                  <div className="text-lg font-mono font-black text-[#34D399]">
+                    {inspectActualDuration}m
+                  </div>
+                </div>
+                <div className="text-[10px] font-bold">
+                  Variance: <span className={inspectActualDuration - (inspectingTask.estimatedDurationMinutes || 60) < 0 ? 'text-emerald-400' : inspectActualDuration - (inspectingTask.estimatedDurationMinutes || 60) > 0 ? 'text-amber-400' : 'text-blue-400'}>
+                    {inspectActualDuration - (inspectingTask.estimatedDurationMinutes || 60) < 0
+                      ? `−${Math.abs(inspectActualDuration - (inspectingTask.estimatedDurationMinutes || 60))}m (under plan)`
+                      : inspectActualDuration - (inspectingTask.estimatedDurationMinutes || 60) > 0
+                      ? `+${inspectActualDuration - (inspectingTask.estimatedDurationMinutes || 60)}m (over plan)`
+                      : 'Exact match (0m)'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Adjust Actual Duration Control */}
+            <div>
+              <label className="text-[11px] font-bold text-[#859A90] light:text-[#5C655E] flex items-center justify-between">
+                <span>Adjust Actual Duration:</span>
+                <span className="font-mono text-white font-bold light:text-[#1C221E]">{inspectActualDuration} minutes</span>
+              </label>
+              <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                {[15, 25, 30, 45, 60, 90, 120].map(mins => (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => setInspectActualDuration(mins)}
+                    className={`px-2.5 py-1 rounded-xl text-xs font-mono font-bold transition-all ${
+                      inspectActualDuration === mins
+                        ? 'bg-[#3D7D62] text-white shadow-xs'
+                        : 'bg-[#242D29] hover:bg-[#384A41] text-[#859A90] hover:text-white light:bg-[#F7F6F2]'
+                    }`}
+                  >
+                    {mins}m
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 7 Outcomes Selector */}
+            <div>
+              <label className="text-[11px] font-bold text-[#859A90] light:text-[#5C655E] mb-1.5 block">
+                Execution Outcome (7 Distinct States):
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {[
+                  { id: 'completed', label: 'Completed', icon: '🏆', color: 'border-emerald-500/40 text-emerald-300' },
+                  { id: 'overran', label: 'Overran', icon: '⏱️', color: 'border-amber-500/40 text-amber-300' },
+                  { id: 'partly_done', label: 'Partly Done', icon: '⏳', color: 'border-yellow-500/40 text-yellow-300' },
+                  { id: 'replaced', label: 'Replaced', icon: '🔀', color: 'border-purple-500/40 text-purple-300' },
+                  { id: 'blocked', label: 'Blocked', icon: '🛑', color: 'border-red-500/40 text-red-300' },
+                  { id: 'postponed', label: 'Postponed', icon: '⏩', color: 'border-sky-500/40 text-sky-300' },
+                  { id: 'abandoned', label: 'Abandoned', icon: '❌', color: 'border-stone-500/40 text-stone-300' }
+                ].map(opt => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setInspectOutcome(opt.id as TimeBlockExecutionOutcome)}
+                    className={`p-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all text-left ${
+                      inspectOutcome === opt.id
+                        ? 'bg-[#3D7D62] text-white border-[#3D7D62] shadow-sm'
+                        : `bg-[#242D29] hover:bg-[#384A41] ${opt.color} light:bg-[#F7F6F2]`
+                    }`}
+                  >
+                    <span>{opt.icon}</span>
+                    <span className="truncate">{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Conditional input if replaced */}
+            {inspectOutcome === 'replaced' && (
+              <div>
+                <label className="text-[11px] font-bold text-[#859A90]">Replaced By (What was done instead?):</label>
+                <input
+                  type="text"
+                  value={inspectReplacedBy}
+                  onChange={e => setInspectReplacedBy(e.target.value)}
+                  placeholder="e.g. Urgent client bug fix"
+                  className="w-full mt-1 py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-white light:bg-[#F7F6F2] light:text-[#1C221E] outline-none"
+                />
+              </div>
+            )}
+
+            {/* Conditional input if blocked */}
+            {inspectOutcome === 'blocked' && (
+              <div>
+                <label className="text-[11px] font-bold text-[#859A90]">Blocked By (Cause of blockage):</label>
+                <input
+                  type="text"
+                  value={inspectBlockedBy}
+                  onChange={e => setInspectBlockedBy(e.target.value)}
+                  placeholder="e.g. Waiting on API credentials"
+                  className="w-full mt-1 py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-white light:bg-[#F7F6F2] light:text-[#1C221E] outline-none"
+                />
+              </div>
+            )}
+
+            {/* Execution Notes */}
+            <div>
+              <label className="text-[11px] font-bold text-[#859A90] light:text-[#5C655E]">
+                Execution Notes & Observations:
+              </label>
+              <textarea
+                value={inspectNotes}
+                onChange={e => setInspectNotes(e.target.value)}
+                placeholder="Add factual context, obstacles, or insights about how this block went..."
+                rows={2}
+                className="w-full mt-1 py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2] light:text-[#1C221E] outline-none focus:border-[#3D7D62]"
+              />
+            </div>
+
+            {/* Modal Actions */}
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#384A41]/60 light:border-[#E5E3DA]">
+              <button
+                type="button"
+                onClick={() => setInspectingTask(null)}
+                className="px-3 py-1.5 rounded-xl bg-[#242D29] text-xs font-bold text-[#859A90] light:bg-[#F7F6F2]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveInspectorOutcome}
+                className="px-4 py-1.5 rounded-xl bg-[#3D7D62] text-xs font-black text-white hover:bg-[#2D6A4F] flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Save Execution Record</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

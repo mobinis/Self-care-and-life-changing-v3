@@ -7,7 +7,6 @@ import { BreathPacerModal } from '../components/modals/BreathPacerModal';
 import { RoutinePlayerModal } from '../components/modals/RoutinePlayerModal';
 import { TodayProgressCard } from '../components/progression/TodayProgressCard';
 import { EditDailyChecklistModal } from '../components/habits/EditDailyChecklistModal';
-import { TimeBlockingView } from '../components/timeblocking/TimeBlockingView';
 import { RoutineFlow } from '../types';
 import { getTodayFocusSummary } from '../utils/crossScreenSyncEngine';
 import { getDomainPresets } from '../services/relationshipEngine';
@@ -37,7 +36,6 @@ export const TodayScreen: React.FC = () => {
   const [activeRoutine, setActiveRoutine] = useState<RoutineFlow | null>(null);
   const [isBreathOpen, setIsBreathOpen] = useState<boolean>(false);
   const [isEditChecklistOpen, setIsEditChecklistOpen] = useState<boolean>(false);
-  const [todaySubView, setTodaySubView] = useState<'habits' | 'timeblocking'>('habits');
 
   const today = DateUtils.todayStr();
 
@@ -250,36 +248,6 @@ export const TodayScreen: React.FC = () => {
         </div>
       </div>
 
-      {/* Mode Switcher: Habit Sanctuary vs. Energy-Aware Time Blocking */}
-      <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-[#1B211E] border border-[#384A41] shadow-xs light:bg-white light:border-[#E5E3DA]">
-        <button
-          onClick={() => {
-            soundManager.playChime('click');
-            setTodaySubView('habits');
-          }}
-          className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
-            todaySubView === 'habits'
-              ? 'bg-[#3D7D62] text-white shadow-xs'
-              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
-          }`}
-        >
-          <span>🌿 Habit Sanctuary</span>
-        </button>
-
-        <button
-          onClick={() => {
-            soundManager.playChime('click');
-            setTodaySubView('timeblocking');
-          }}
-          className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
-            todaySubView === 'timeblocking'
-              ? 'bg-[#3D7D62] text-white shadow-xs'
-              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
-          }`}
-        >
-          <span>⏱️ Energy Time-Blocking</span>
-        </button>
-      </div>
 
       {/* On-Device AI Copilot Quick Launcher Bar */}
       <div
@@ -309,11 +277,6 @@ export const TodayScreen: React.FC = () => {
           Open Copilot <ArrowRight className="w-3.5 h-3.5" />
         </span>
       </div>
-
-      {todaySubView === 'timeblocking' ? (
-        <TimeBlockingView />
-      ) : (
-        <>
       {/* 2. BQ-013: Cross-Screen Schedule & Focus Widget */}
       <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-md flex flex-col gap-3 light:bg-white light:border-[#E5E3DA]">
         <div className="flex items-center justify-between">
@@ -343,7 +306,7 @@ export const TodayScreen: React.FC = () => {
             <button
               onClick={() => {
                 soundManager.playChime('click');
-                setTodaySubView('timeblocking');
+                setActiveTab('timeblocking');
               }}
               className="py-1 px-2.5 rounded-xl bg-[#2A5643]/40 border border-[#3D7D62] text-[10px] font-bold text-[#34D399] hover:bg-[#2A5643] flex items-center gap-1"
             >
@@ -380,7 +343,7 @@ export const TodayScreen: React.FC = () => {
             <button
               onClick={() => {
                 soundManager.playChime('click');
-                setTodaySubView('timeblocking');
+                setActiveTab('timeblocking');
               }}
               className="px-3 py-1.5 rounded-xl bg-[#3D7D62] text-white text-xs font-bold shadow-md hover:bg-[#2D6A4F] flex items-center gap-1 shrink-0"
             >
@@ -400,7 +363,7 @@ export const TodayScreen: React.FC = () => {
             <button
               onClick={() => {
                 soundManager.playChime('click');
-                setTodaySubView('timeblocking');
+                setActiveTab('timeblocking');
               }}
               className="px-2.5 py-1 rounded-xl bg-[#1B211E] border border-[#384A41] text-[#E5A93C] hover:text-white text-xs font-bold shrink-0 light:bg-white"
             >
@@ -501,7 +464,7 @@ export const TodayScreen: React.FC = () => {
                 <button
                   onClick={() => {
                     soundManager.playChime('click');
-                    setTodaySubView('timeblocking');
+                    setActiveTab('timeblocking');
                   }}
                   className="py-1 px-2.5 rounded-xl bg-[#3D7D62] text-white text-[10px] font-bold hover:bg-[#2D6A4F] shrink-0"
                 >
@@ -763,10 +726,7 @@ export const TodayScreen: React.FC = () => {
       >
         <Play className="w-4 h-4 fill-current" />
         <span>Launch Mindful Routine Ritual (+30 XP)</span>
-        <ArrowRight className="w-4 h-4" />
       </button>
-      </>
-      )}
 
       {/* Modals mounted conditionally */}
       {activeRoutine && (

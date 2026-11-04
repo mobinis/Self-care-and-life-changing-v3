@@ -109,16 +109,22 @@ export function createInitialSeedState(): TimeBlockingState {
         inTimeline: true
       },
       {
-        id: `task_${Date.now() - 8000}`,
-        title: 'Deep Architecture & Engine Implementation',
+        id: `tb_ref_learn_programming`,
+        title: 'Learn programming',
         category: 'deep-work',
         estimatedDurationMinutes: 60,
-        actualDurationMinutes: 60,
+        actualDurationMinutes: 45,
         scheduledTime: '09:00',
+        plannedEndTime: '10:00',
+        actualStartTime: '09:00',
+        actualEndTime: '09:45',
         date: today,
         completed: true,
-        completedAt: `${today}T10:00:00Z`,
-        inTimeline: true
+        completedAt: `${today}T09:45:00Z`,
+        inTimeline: true,
+        outcome: 'completed',
+        notes: '',
+        actualNotes: ''
       },
       {
         id: `task_${Date.now() - 7000}`,
@@ -376,6 +382,63 @@ export function computeDailyTimeMetrics(tasks: TimeBlockTask[], dateStr: string)
     completedHours,
     focusScore,
     categoryHours
+  };
+}
+
+export interface TaskPlannedVsActual {
+  taskId: string;
+  title: string;
+  plannedDurationMinutes: number;
+  actualDurationMinutes: number;
+  plannedMinutes: number;
+  actualMinutes: number;
+  differenceMinutes: number; // actual - planned (e.g. 45 - 60 = -15)
+  differenceLabel: string;
+  differenceSummary: string;
+  outcome: string;
+  notes: string;
+  plannedStartTime: string;
+  plannedEndTime: string;
+}
+
+/**
+ * Computes the official planned vs actual comparison for any time block task.
+ * Follows the mandatory BloomQuest specification:
+ * - Planned duration and actual duration remain separate
+ * - Difference is actual - planned (e.g., 45 - 60 = -15m)
+ * - Shorter duration does NOT downgrade outcome
+ * - Notes remain 'None' unless explicitly provided
+ */
+export function computeTaskPlannedVsActual(task: TimeBlockTask): TaskPlannedVsActual {
+  const planned = task.estimatedDurationMinutes || 0;
+  const actual = task.completed
+    ? (task.actualDurationMinutes !== undefined ? task.actualDurationMinutes : planned)
+    : (task.actualDurationMinutes || planned);
+  const diff = actual - planned;
+  let diffLabel = 'On schedule';
+  if (diff < 0) {
+    diffLabel = `${Math.abs(diff)}m under planned duration`;
+  } else if (diff > 0) {
+    diffLabel = `${diff}m over planned duration`;
+  }
+
+  const startTime = task.scheduledTime || '09:00';
+  const endTime = task.plannedEndTime || calculateEndTime(startTime, planned);
+
+  return {
+    taskId: task.id,
+    title: task.title,
+    plannedDurationMinutes: planned,
+    actualDurationMinutes: actual,
+    plannedMinutes: planned,
+    actualMinutes: actual,
+    differenceMinutes: diff,
+    differenceLabel: diffLabel,
+    differenceSummary: diffLabel,
+    outcome: task.outcome || (task.completed ? 'completed' : 'scheduled'),
+    notes: task.actualNotes && task.actualNotes.trim().length > 0 ? task.actualNotes.trim() : (task.notes && task.notes.trim().length > 0 ? task.notes.trim() : 'None'),
+    plannedStartTime: startTime,
+    plannedEndTime: endTime
   };
 }
 

@@ -831,19 +831,41 @@ export interface RelationshipContact {
 }
 
 // === ENERGY-AWARE TIME-BLOCKING & INTEGRATED TASK ENGINE TYPES ===
+export type TimeBlockExecutionOutcome =
+  | 'completed'
+  | 'overran'
+  | 'partly_done'
+  | 'replaced'
+  | 'blocked'
+  | 'postponed'
+  | 'abandoned'
+  | 'not_started'
+  | 'skipped'
+  | 'interrupted'
+  | 'rescheduled';
+
 export interface TimeBlockTask {
   id: string;
   title: string;
   category: string; // e.g. "deep-work", "admin", "recovery", "personal", "urgent", "creative", "fitness", "social", "buffer", or custom tag id
-  estimatedDurationMinutes: number;
-  actualDurationMinutes: number; // Dynamically adjustable on timeline
-  scheduledTime: string; // e.g. "09:00", "09:30" or "" for unscheduled
-  date: string; // "YYYY-MM-DD"
+  estimatedDurationMinutes: number; // Planned duration in minutes
+  actualDurationMinutes: number;    // Actual duration in minutes (strictly separate from planned)
+  scheduledTime: string;            // Planned start time e.g. "09:00"
+  plannedEndTime?: string;          // Planned end time e.g. "10:00"
+  actualStartTime?: string;         // Actual start time e.g. "09:00"
+  actualEndTime?: string;           // Actual end time e.g. "09:45"
+  date: string;                     // Planned date "YYYY-MM-DD"
   completed: boolean;
   completedAt?: string | null;
-  inTimeline: boolean; // true if placed on hourly timeline, false if in unscheduled task pool
-  notes?: string;
+  inTimeline: boolean;              // true if placed on hourly timeline, false if in unscheduled task pool
+  notes?: string;                   // Planned notes
+  actualNotes?: string;             // Actual execution notes (optional, never fabricated)
+  outcome?: TimeBlockExecutionOutcome; // Execution outcome
+  replacedByActivity?: string;      // If outcome === 'replaced', title of what was done instead
+  blockedBy?: string;               // If outcome === 'blocked', cause of blockage
   isBuffer?: boolean;
+  linkedEntityType?: string;
+  linkedEntityId?: string;
 }
 
 export interface CategoryTag {

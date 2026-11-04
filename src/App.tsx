@@ -8,6 +8,7 @@ import { GrowthScreen } from './screens/GrowthScreen';
 import { ReflectScreen } from './screens/ReflectScreen';
 import { StatsScreen } from './screens/StatsScreen';
 import { WorkoutHubView } from './components/workout/WorkoutHubView';
+import { TimeBlockingView } from './components/timeblocking/TimeBlockingView';
 import { UrgeSurfingScreen } from './screens/UrgeSurfingScreen';
 import { BreathPacerModal } from './components/modals/BreathPacerModal';
 import { AdaptiveReminderCenterModal } from './components/reminders/AdaptiveReminderCenterModal';
@@ -145,9 +146,10 @@ const AppContent: React.FC = () => {
         {/* Header Bar */}
         <HeaderBar />
 
-        {/* Active Screen (5-Tab Navigation Architecture) */}
+        {/* Active Screen (5-Destination Modern Glass Architecture) */}
         <main>
           {activeTab === 'today' && <TodayScreen />}
+          {activeTab === 'timeblocking' && <TimeBlockingView />}
           {(activeTab === 'growth' || activeTab === 'body' || activeTab === 'workout' || activeTab === 'skills' || activeTab === 'learn' || activeTab === 'books' || activeTab === 'videos' || activeTab === 'studio') && (
             <GrowthScreen />
           )}

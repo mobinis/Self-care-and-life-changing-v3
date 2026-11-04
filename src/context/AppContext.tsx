@@ -83,7 +83,7 @@ import {
   unlinkSkillFromDomain
 } from '../services/relationshipEngine';
 
-export type NavigationTab = 'today' | 'body' | 'workout' | 'growth' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio';
+export type NavigationTab = 'today' | 'timeblocking' | 'body' | 'workout' | 'growth' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio';
 
 interface AppContextType {
   state: AppState;

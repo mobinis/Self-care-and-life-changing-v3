@@ -742,29 +742,3 @@ Do not claim that any feature exists or works unless you verify it in the reposi
 Produce the Chunk 1 deliverables listed above, including the complete redesign plan and the Time Blocking core-pillar design. Then stop and wait for my review and explicit approval.
 
 **Remember: the work is intentionally divided into three major chunks. Do not try to finish the whole project in one response or one coding session. Work in small, coherent batches, preserve context with concise checkpoints, and never guess when repository evidence is unavailable.**
-
----
-
-# 13. PORTABLE CONTINUATION ACROSS ACCOUNTS AND SESSIONS
-
-## 13.1 Non-Negotiable Continuity Requirement
-The user must be able to continue this project from another account, another conversation, or a completely fresh AI session without losing project history or repeating completed work.
-
-1. **Repository as the Sole Source of Truth**: Never depend on previous chat history or account memory. Everything needed to resume must be stored in the repository.
-2. **Self-Contained Portable Handoff**: Maintain `/HANDOFF.md` at repository root as the active, single source of durable project memory.
-3. **Session Bootstrapping Protocol**: At the beginning of every new session, the AI must:
-   - Read the master specification (`BLOOMQUEST_MASTER_GUIDE.md` and this master prompt).
-   - Read the latest `/HANDOFF.md`.
-   - Verify the actual repository state using evidence (`npm test`, `npx tsc --noEmit`, file inspection) before continuing.
-   - Never assume proposed work was implemented just because a previous AI session said it would be.
-   - Never repeat completed work unless repository evidence shows it needs to be repeated.
-4. **End-of-Chunk Handoff Synchronization**: At the end of every major chunk or implementation batch, update `/HANDOFF.md` with:
-   - Approved decisions and active phase.
-   - Completed work and exact list of changed files.
-   - Verification results (test counts, build status, lint results).
-   - Unresolved issues or risks.
-   - The exact next single authorized task.
-   - A ready-to-copy continuation prompt.
-5. **Ready-to-Copy Continuation Prompt**: Every major handoff must feature an unambiguous copy-and-paste prompt at the top of `/HANDOFF.md` that a user can immediately paste into any new AI session to resume safely.
-6. **Acceptance Test**: A completely new AI session with no access to prior conversation must be able to open the repository, read its documentation, understand exactly where the project stopped, verify current state against tests, and safely continue the next approved task.
-

@@ -29,7 +29,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
   const progressPercent = Math.min(100, Math.round((currentXp / neededXp) * 100));
 
   return (
-    <header className="flex flex-col gap-3 p-4 rounded-3xl bg-[#1E241B] border border-[#33402E] shadow-xl transition-colors light:bg-[#F4F7F2] light:border-[#E5E3DA]">
+    <header className="flex flex-col gap-3 p-4 rounded-3xl bg-[#1B221C]/90 backdrop-blur-xl border border-[#283329] shadow-xl transition-colors light:bg-white/90 light:border-[#E2E8DF]">
       {/* Profile & Controls */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">

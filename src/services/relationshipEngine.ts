@@ -362,13 +362,16 @@ export function connectedTimeBlockToTimeBlockTask(block: ConnectedTimeBlock): Ti
     title: block.title,
     category: block.category,
     estimatedDurationMinutes: block.estimatedDurationMinutes,
-    actualDurationMinutes: block.actualDurationMinutes || block.estimatedDurationMinutes,
+    actualDurationMinutes: block.actualDurationMinutes !== undefined ? block.actualDurationMinutes : block.estimatedDurationMinutes,
     scheduledTime: block.startTime,
+    plannedEndTime: block.endTime,
     date: block.date,
     completed: block.outcome === 'completed',
     completedAt: block.outcome === 'completed' ? new Date().toISOString() : null,
     inTimeline: block.startTime.length > 0,
     notes: block.notes || '',
+    actualNotes: block.outcomeReflection || '',
+    outcome: (block.outcome === 'partly_done' ? 'partly_done' : block.outcome) as any,
     isBuffer: block.designation === 'flexible' && (block.bufferMinutes || 0) > 0,
   };
 }

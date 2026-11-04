@@ -78,18 +78,61 @@ export function calculateFocusRewards(
   return { xp: 5, coins: 0 };
 }
 
+export interface PlannedVsActualComparison {
+  plannedDurationMinutes: number;
+  actualDurationMinutes: number;
+  differenceMinutes: number; // actual - planned (e.g. 45 - 60 = -15)
+  differenceLabel: string;   // e.g. "15m under planned duration"
+  outcome: string;
+  notes: string;
+}
+
 /**
- * Evaluates outcome based on completion percentage.
+ * Computes strictly separated planned vs actual execution statistics.
+ * Conforms to mandatory BloomQuest specification:
+ * Difference = actualDuration - plannedDuration.
+ * Missing actual data is NEVER treated as zero.
+ * Early finish does NOT rewrite planned time or invent explanations.
+ */
+export function computePlannedVsActualComparison(
+  plannedDurationMinutes: number,
+  actualDurationMinutes: number,
+  outcome: string = 'completed',
+  userNotes?: string | null
+): PlannedVsActualComparison {
+  const diff = actualDurationMinutes - plannedDurationMinutes;
+  let diffLabel = 'On schedule';
+  if (diff < 0) {
+    diffLabel = `${Math.abs(diff)}m under planned duration`;
+  } else if (diff > 0) {
+    diffLabel = `${diff}m over planned duration`;
+  }
+
+  return {
+    plannedDurationMinutes,
+    actualDurationMinutes,
+    differenceMinutes: diff,
+    differenceLabel: diffLabel,
+    outcome: outcome || 'completed',
+    notes: userNotes && userNotes.trim().length > 0 ? userNotes.trim() : 'None'
+  };
+}
+
+/**
+ * Evaluates default focus outcome suggestion based on session completion.
+ * Note: Per core design specification, outcome is a user-confirmed fact;
+ * shorter duration alone does NOT downgrade a finished task to partly_done.
  */
 export function evaluateFocusOutcome(
   elapsedSeconds: number,
-  targetSeconds: number
+  targetSeconds: number,
+  isExplicitlyFinished: boolean = false
 ): FocusSessionOutcome {
-  if (targetSeconds <= 0) return 'completed';
+  if (targetSeconds <= 0 || isExplicitlyFinished) return 'completed';
   const ratio = elapsedSeconds / targetSeconds;
 
   if (ratio >= 0.9) return 'completed';
-  if (ratio >= 0.4) return 'partly_done';
+  if (ratio >= 0.3) return 'partly_done';
   return 'interrupted';
 }
 
