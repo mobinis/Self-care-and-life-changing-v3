@@ -39,11 +39,13 @@ export const GrowthScreen: React.FC = () => {
   const { state, activeTab, addSkillNode, deleteSkillNode, toggleHabit, awardXp, showToast } = useApp();
 
   const [activeSection, setActiveSection] = useState<'skills' | 'studio' | 'body' | 'roadmap' | 'lab' | 'recall' | 'library'>(
-    activeTab === 'body' || activeTab === 'workout' ? 'body' : 'skills'
+    activeTab === 'studio' ? 'studio' : (activeTab === 'body' || activeTab === 'workout' ? 'body' : 'skills')
   );
 
   useEffect(() => {
-    if (activeTab === 'body' || activeTab === 'workout') {
+    if (activeTab === 'studio') {
+      setActiveSection('studio');
+    } else if (activeTab === 'body' || activeTab === 'workout') {
       setActiveSection('body');
     } else if (activeTab === 'skills') {
       setActiveSection('skills');

@@ -66,7 +66,7 @@ Following the **Canonical Product, Design & Engineering Specification**, develop
 
 | Metric | Measured Value | Standard / Requirement | Status |
 |---|---|---|---|
-| **Automated Unit Tests** | 78 passing / 0 failing (13 suites) | `npm test` (`npx tsx --test tests/*.test.ts`) | 🟢 PASS |
+| **Automated Unit Tests** | 80 passing / 0 failing (13 suites) | `npm test` (`npx tsx --test tests/*.test.ts`) | 🟢 PASS |
 | **Test Execution Latency** | ~600 ms total | < 5.0 seconds | 🟢 OPTIMAL |
 | **TypeScript Compilation** | 0 errors / 0 warnings | `tsc --noEmit` | 🟢 PASS |
 | **Vite Production Build** | Clean build to `dist/` | `npm run build` | 🟢 PASS |

@@ -15,8 +15,10 @@ import {
   TransformationDomain,
   TransformationDomainKey,
   ConnectedGoal,
-  CycleCompletionChoice
+  CycleCompletionChoice,
+  LearnItem
 } from '../src/types';
+import { createSchedulePrefillFromLearnItem } from '../src/utils/recordInterconnectionHelpers';
 
 test('BQ-014 & BQ-015: 14 Canonical Transformation Domains integrity', () => {
   assert.equal(CANONICAL_DOMAIN_SEEDS.length, 14, 'Must define exactly 14 canonical domains');
@@ -226,3 +228,64 @@ test('BQ-017: 1-Tap scheduling domain action directly into ConnectedTimeBlock', 
   assert.equal(pe.sourceEntityId, groomingDomain.id);
   assert.equal(pe.xpEarned, 20);
 });
+
+test('BQ-012: createSchedulePrefillFromLearnItem generates valid focus time block prefill', () => {
+  const mockLearnItem: LearnItem = {
+    id: 'learn_feynman_1',
+    title: 'The Feynman Technique',
+    category: 'communication',
+    summary: 'Teach a concept in plain language to identify knowledge gaps.',
+    whyNote: 'Great for deconstructing complex systems and habits.',
+    masteryRating: 2,
+    repetitions: 3,
+    interval: 6,
+    easeFactor: 2.5
+  };
+
+  const prefill = createSchedulePrefillFromLearnItem(mockLearnItem, '2026-11-04', '09:00');
+  assert.equal(prefill.title, '🧠 Recall: The Feynman Technique');
+  assert.equal(prefill.category, 'learning');
+  assert.equal(prefill.duration, 25);
+  assert.equal(prefill.date, '2026-11-04');
+  assert.equal(prefill.startTime, '09:00');
+  assert.equal(prefill.sourceType, 'active_recall');
+  assert.equal(prefill.sourceId, 'learn_feynman_1');
+  assert.ok(prefill.notes?.includes('Feynman teach-back session'));
+});
+
+test('BQ-015 & BQ-016: Interactive Goal Milestones calculate progressive completion percentages', () => {
+  const goal: ConnectedGoal = {
+    id: 'goal_mobility_1',
+    title: 'Full Deep Squat & Ankle Mobility',
+    domainId: 'domain_posture_body_language',
+    priority: 'high',
+    status: 'active',
+    progressPercent: 0,
+    skillIds: [],
+    taskIds: [],
+    habitIds: [],
+    milestones: [
+      { id: 'm1', title: 'Hold 60s bodyweight deep squat', isCompleted: false },
+      { id: 'm2', title: 'Achieve 5 inch knee-to-wall ankle dorsiflexion', isCompleted: false },
+      { id: 'm3', title: 'Daily 5-min passive resting squat habit for 7 days', isCompleted: false }
+    ],
+    tags: ['posture_body_language'],
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
+
+  assert.equal(calculateGoalProgress(goal, []), 0, '0 of 3 milestones complete = 0%');
+
+  // Complete milestone 1
+  goal.milestones[0].isCompleted = true;
+  assert.equal(calculateGoalProgress(goal, []), 33, '1 of 3 milestones complete = 33%');
+
+  // Complete milestone 2
+  goal.milestones[1].isCompleted = true;
+  assert.equal(calculateGoalProgress(goal, []), 67, '2 of 3 milestones complete = 67%');
+
+  // Complete milestone 3
+  goal.milestones[2].isCompleted = true;
+  assert.equal(calculateGoalProgress(goal, []), 100, '3 of 3 milestones complete = 100%');
+});
+

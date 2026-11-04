@@ -12,7 +12,7 @@ export const BottomNav: React.FC = () => {
   };
 
   const isTodayActive = activeTab === 'today';
-  const isGrowthActive = activeTab === 'growth' || activeTab === 'body' || activeTab === 'workout' || activeTab === 'skills' || activeTab === 'learn' || activeTab === 'books' || activeTab === 'videos';
+  const isGrowthActive = activeTab === 'growth' || activeTab === 'body' || activeTab === 'workout' || activeTab === 'skills' || activeTab === 'learn' || activeTab === 'books' || activeTab === 'videos' || activeTab === 'studio';
   const isReflectActive = activeTab === 'reflect' || activeTab === 'journal' || activeTab === 'urge';
   const isInsightsActive = activeTab === 'insights' || activeTab === 'stats';
 

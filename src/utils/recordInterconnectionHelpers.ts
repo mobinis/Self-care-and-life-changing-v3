@@ -12,6 +12,7 @@ import {
   RoadmapStep,
   RoadmapGoal,
   StudyTopic,
+  LearnItem,
   TimeBlockTask,
   ConnectedTimeBlock,
   AppState
@@ -190,6 +191,26 @@ export function createSchedulePrefillFromStudyTopic(
     notes: `Spaced Repetition Phase ${topic.ph} | Review Step ${topic.s}`,
     sourceType: 'active_recall',
     sourceId: topic.id
+  };
+}
+
+/**
+ * Creates schedule prefill from a Mental Model / Active Recall Learn Item.
+ */
+export function createSchedulePrefillFromLearnItem(
+  item: LearnItem,
+  targetDate?: string,
+  targetStartTime?: string
+): InterconnectedSchedulePrefill {
+  return {
+    title: `🧠 Recall: ${item.title}`,
+    category: 'learning',
+    duration: 25,
+    date: targetDate || getTodayStr(),
+    startTime: targetStartTime || '08:30',
+    notes: `${item.summary} | Feynman teach-back session`,
+    sourceType: 'active_recall',
+    sourceId: item.id
   };
 }
 

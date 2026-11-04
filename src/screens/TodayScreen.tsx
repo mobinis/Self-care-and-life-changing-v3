@@ -428,7 +428,7 @@ export const TodayScreen: React.FC = () => {
             <button
               onClick={() => {
                 soundManager.playChime('click');
-                setActiveTab('growth');
+                setActiveTab('studio');
               }}
               className="text-[11px] font-bold text-[#10B981] hover:underline flex items-center gap-1"
             >

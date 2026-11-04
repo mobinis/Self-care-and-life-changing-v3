@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Volume2, BookOpen, CheckCircle, RefreshCw, X, Sparkles } from 'lucide-react';
+import { Volume2, BookOpen, CheckCircle, RefreshCw, X, Sparkles, Clock, Calendar } from 'lucide-react';
 import { LearnItem } from '../types';
 import { soundManager } from '../utils/soundHaptics';
+import { createSchedulePrefillFromLearnItem } from '../utils/recordInterconnectionHelpers';
 
 export const LearnScreen: React.FC = () => {
-  const { state, teachBackLearnItem } = useApp();
+  const { state, teachBackLearnItem, openQuickAdd } = useApp();
 
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [activeTeachBack, setActiveTeachBack] = useState<LearnItem | null>(null);
@@ -136,13 +137,32 @@ export const LearnScreen: React.FC = () => {
                   )}
                 </div>
 
-                <button
-                  onClick={() => handleOpenTeachBack(item)}
-                  className="px-3 py-1.5 rounded-xl bg-[#2D6A4F] text-white text-xs font-bold hover:bg-[#22533E] transition-colors flex items-center gap-1.5 shadow-sm"
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  <span>Teach-Back Recall</span>
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => {
+                      const prefill = createSchedulePrefillFromLearnItem(item);
+                      openQuickAdd('timeblock', {
+                        title: prefill.title,
+                        duration: prefill.duration,
+                        date: prefill.date,
+                        startTime: prefill.startTime
+                      });
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[#E5A93C] hover:text-white text-xs font-bold transition-colors flex items-center gap-1 light:bg-[#EFECE6] light:border-[#E5E3DA]"
+                    title="Schedule Recall Session"
+                  >
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>Schedule</span>
+                  </button>
+
+                  <button
+                    onClick={() => handleOpenTeachBack(item)}
+                    className="px-3 py-1.5 rounded-xl bg-[#2D6A4F] text-white text-xs font-bold hover:bg-[#22533E] transition-colors flex items-center gap-1.5 shadow-sm"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>Teach-Back Recall</span>
+                  </button>
+                </div>
               </div>
             </div>
           );

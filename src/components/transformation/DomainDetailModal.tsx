@@ -51,6 +51,9 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
     linkHabitToTransformationDomain,
     unlinkHabitFromTransformationDomain,
     addConnectedGoal,
+    updateConnectedGoal,
+    awardXp,
+    awardCoins,
     showToast
   } = useApp();
 
@@ -79,6 +82,7 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
   // Quick goal creation
   const [newGoalTitle, setNewGoalTitle] = useState('');
   const [isAddingGoal, setIsAddingGoal] = useState(false);
+  const [milestoneInputs, setMilestoneInputs] = useState<Record<string, string>>({});
 
   // Dynamic Vitality & Presets
   const vitality = useMemo(() => {
@@ -205,6 +209,47 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
     setIsAddingGoal(false);
     soundManager.playChime('success');
     showToast(`Created Goal for ${domain.name}`);
+  };
+
+  const handleToggleMilestone = (goal: ConnectedGoal, milestoneId: string) => {
+    const updatedMilestones = (goal.milestones || []).map(m => {
+      if (m.id === milestoneId) {
+        const nextState = !m.isCompleted;
+        if (nextState) {
+          awardXp(10, 'Goal milestone completed');
+          soundManager.playChime('levelUp');
+          showToast(`Milestone completed (+10 XP)`);
+        } else {
+          soundManager.playChime('click');
+        }
+        return { ...m, isCompleted: nextState, completedAt: nextState ? Date.now() : undefined };
+      }
+      return m;
+    });
+
+    updateConnectedGoal(goal.id, { milestones: updatedMilestones });
+  };
+
+  const handleAddMilestoneToGoal = (goalId: string) => {
+    const title = (milestoneInputs[goalId] || '').trim();
+    if (!title) return;
+
+    const goal = linkedGoals.find(g => g.id === goalId);
+    if (!goal) return;
+
+    const newMilestone = {
+      id: `m_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      title,
+      isCompleted: false
+    };
+
+    updateConnectedGoal(goalId, {
+      milestones: [...(goal.milestones || []), newMilestone]
+    });
+
+    setMilestoneInputs(prev => ({ ...prev, [goalId]: '' }));
+    soundManager.playChime('click');
+    showToast('Milestone added');
   };
 
   return (
@@ -666,21 +711,111 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                   {linkedGoals.map(g => (
                     <div
                       key={g.id}
-                      className="p-3 rounded-2xl bg-[#1B2420] border border-[#384A41] space-y-1.5 light:bg-white light:border-[#E5E3DA]"
+                      className="p-3.5 rounded-2xl bg-[#1B2420] border border-[#384A41] space-y-2.5 light:bg-white light:border-[#E5E3DA]"
                     >
-                      <div className="flex items-center justify-between">
-                        <h4 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
-                          {g.title}
-                        </h4>
-                        <span className="text-[10px] font-mono font-bold text-[#34D399]">
-                          {g.progressPercent}%
-                        </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <h4 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] truncate">
+                            {g.title}
+                          </h4>
+                          {g.description && (
+                            <p className="text-[10px] text-[#859A90] truncate">
+                              {g.description}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            onClick={() => {
+                              scheduleDomainAction(
+                                domain.id,
+                                `🎯 Focus: ${g.title}`,
+                                45,
+                                todayStr,
+                                '10:00'
+                              );
+                              soundManager.playChime('success');
+                              showToast(`Scheduled focus block for "${g.title}"`);
+                            }}
+                            className="py-1 px-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[10px] font-bold text-[#E5A93C] hover:text-white transition-all flex items-center gap-1"
+                            title="Schedule Focus Block for Goal"
+                          >
+                            <Clock className="w-3 h-3" />
+                            <span>Schedule</span>
+                          </button>
+                          <span className="text-[11px] font-mono font-bold text-[#34D399]">
+                            {g.progressPercent}%
+                          </span>
+                        </div>
                       </div>
+
+                      {/* Progress Bar */}
                       <div className="w-full h-1.5 rounded-full bg-[#121614] overflow-hidden">
                         <div
                           className="h-full bg-gradient-to-r from-[#3D7D62] to-[#34D399] transition-all"
                           style={{ width: `${g.progressPercent}%` }}
                         />
+                      </div>
+
+                      {/* Milestones list with interactive checkboxes */}
+                      {g.milestones && g.milestones.length > 0 && (
+                        <div className="space-y-1 pt-1 border-t border-[#384A41]/40">
+                          {g.milestones.map(m => (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => handleToggleMilestone(g, m.id)}
+                              className={`w-full py-1.5 px-2.5 rounded-xl border flex items-center justify-between text-left transition-all ${
+                                m.isCompleted
+                                  ? 'bg-[#2A5643]/30 border-[#3D7D62]/50 text-[#A3E635]'
+                                  : 'bg-[#121614]/60 border-[#384A41]/40 text-[#B2C4BC] hover:border-[#3D7D62]'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <div
+                                  className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 ${
+                                    m.isCompleted
+                                      ? 'bg-[#3D7D62] border-[#3D7D62] text-white'
+                                      : 'border-[#384A41]'
+                                  }`}
+                                >
+                                  {m.isCompleted && <Check className="w-3 h-3 stroke-[3]" />}
+                                </div>
+                                <span className={`text-[11px] truncate ${m.isCompleted ? 'line-through opacity-75' : ''}`}>
+                                  {m.title}
+                                </span>
+                              </div>
+                              {m.isCompleted && (
+                                <span className="text-[9px] font-mono text-[#34D399] shrink-0">Done</span>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Add new milestone inline */}
+                      <div className="flex items-center gap-1.5 pt-1">
+                        <input
+                          type="text"
+                          value={milestoneInputs[g.id] || ''}
+                          onChange={e => setMilestoneInputs(prev => ({ ...prev, [g.id]: e.target.value }))}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddMilestoneToGoal(g.id);
+                            }
+                          }}
+                          placeholder="Add milestone step..."
+                          className="flex-1 py-1 px-2.5 rounded-xl bg-[#121614] border border-[#384A41]/70 text-[11px] text-[#F4F7F4] placeholder-[#859A90]/60 outline-hidden focus:border-[#3D7D62]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleAddMilestoneToGoal(g.id)}
+                          className="py-1 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[10px] font-bold text-[#34D399] hover:bg-[#2A5643] transition-all flex items-center gap-1 shrink-0"
+                        >
+                          <Plus className="w-3 h-3" />
+                          <span>Add</span>
+                        </button>
                       </div>
                     </div>
                   ))}

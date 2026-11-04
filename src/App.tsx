@@ -147,7 +147,7 @@ const AppContent: React.FC = () => {
         {/* Active Screen (5-Tab Navigation Architecture) */}
         <main>
           {activeTab === 'today' && <TodayScreen />}
-          {(activeTab === 'growth' || activeTab === 'body' || activeTab === 'workout' || activeTab === 'skills' || activeTab === 'learn' || activeTab === 'books' || activeTab === 'videos') && (
+          {(activeTab === 'growth' || activeTab === 'body' || activeTab === 'workout' || activeTab === 'skills' || activeTab === 'learn' || activeTab === 'books' || activeTab === 'videos' || activeTab === 'studio') && (
             <GrowthScreen />
           )}
           {(activeTab === 'reflect' || activeTab === 'journal') && <ReflectScreen />}

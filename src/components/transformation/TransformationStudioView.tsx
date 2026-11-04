@@ -22,13 +22,14 @@ import {
 } from 'lucide-react';
 import {
   createInitialTransformationDomains,
-  getDomainGroupCategory
+  getDomainGroupCategory,
+  getDomainPresets
 } from '../../services/relationshipEngine';
 import { DomainDetailModal } from './DomainDetailModal';
 import { TransformationCycleModal } from './TransformationCycleModal';
 
 export const TransformationStudioView: React.FC = () => {
-  const { state, openQuickAdd } = useApp();
+  const { state, openQuickAdd, scheduleDomainAction, showToast } = useApp();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<'all' | 'vitality' | 'capability' | 'interpersonal' | 'active'>('all');
@@ -263,6 +264,9 @@ export const TransformationStudioView: React.FC = () => {
             g => g.domainId === domain.id || domain.goalIds?.includes(g.id)
           );
 
+          const presets = getDomainPresets(domain.key);
+          const quickPreset = presets[0];
+
           return (
             <div
               key={domain.id}
@@ -312,6 +316,27 @@ export const TransformationStudioView: React.FC = () => {
                 </span>
 
                 <div className="flex items-center gap-1.5">
+                  {quickPreset && (
+                    <button
+                      onClick={() => {
+                        soundManager.playChime('click');
+                        scheduleDomainAction(
+                          domain.id,
+                          quickPreset.title,
+                          quickPreset.durationMinutes,
+                          new Date().toISOString().split('T')[0],
+                          quickPreset.defaultStartTime || '11:00'
+                        );
+                        showToast(`Scheduled "${quickPreset.title}" (${quickPreset.durationMinutes}m)`);
+                      }}
+                      className="py-1 px-2.5 rounded-xl bg-[#2A5643]/50 border border-[#3D7D62] text-[11px] font-bold text-[#34D399] hover:bg-[#2A5643] transition-all flex items-center gap-1"
+                      title={`Quick Schedule: ${quickPreset.title} (${quickPreset.durationMinutes}m)`}
+                    >
+                      <Clock className="w-3 h-3" />
+                      <span>{quickPreset.durationMinutes}m</span>
+                    </button>
+                  )}
+
                   <button
                     onClick={() => {
                       soundManager.playChime('click');
