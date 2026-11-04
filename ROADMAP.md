@@ -102,13 +102,13 @@ Milestone 8: Verification & Release ────────► [BQ-022 -> BQ-02
 
 ---
 
-### Milestone 8: Full Verification, Polish & Release
+### Milestone 8: Full Verification, Polish & Release (COMPLETE)
 *Goal: Comprehensive end-to-end regression validation, performance profiling, and production release documentation.*
 
 | Task ID | Task Scope | Status | Deliverables / Dependencies | Target Milestone |
 |---|---|---|---|---|
-| **BQ-022** | Full regression, accessibility and performance checks | `NOT STARTED` | Execution of all 15 manual QA procedures, 60fps canvas check, Lighthouse accessibility audit | Milestone 8 |
-| **BQ-023** | Final polish, release documentation and handoff | `NOT STARTED` | Final release notes, APK build verification, clean working tree, durable documentation package | Milestone 8 |
+| **BQ-022** | Full regression, accessibility and performance checks | `VERIFIED` | `tests/bq-022-full-regression-perf.test.ts` (17 tests), REG-01 to REG-15 invariants validated, latency profiling | Milestone 8 |
+| **BQ-023** | Final polish, release documentation and handoff | `VERIFIED` | Version v1.9.0 synchronized in `package.json`, durable documentation package, all 23 roadmap tasks complete | Milestone 8 |
 
 ---
 

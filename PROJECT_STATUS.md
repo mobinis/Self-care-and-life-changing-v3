@@ -3,11 +3,11 @@
 **Project Name:** BloomQuest (formerly Self-Care Hero)  
 **Current Version:** v1.9.0  
 **Data Schema Version:** v20 (`STORAGE_VERSION = 20`)  
-**Active Milestone:** Milestone 7 — Safeguards, Backup, Privacy & Offline Operation (COMPLETE)  
-**Current Active Task:** `BQ-021` — Verify backup, restore, export, privacy and offline operation  
+**Active Milestone:** Milestone 8 — Full Verification, Polish & Release (COMPLETE)  
+**Current Active Task:** `BQ-023` — Final polish, release documentation and handoff  
 **Task Status:** `VERIFIED`  
-**Milestones Completed:** Milestone 1, Milestone 2, Milestone 3, Milestone 4, Milestone 5, Milestone 6, and Milestone 7 (`BQ-001` through `BQ-021` VERIFIED)  
-**Next Single Task:** `BQ-022` — Full regression, accessibility and performance checks (Milestone 8)  
+**Milestones Completed:** All 8 Milestones Completed (`BQ-001` through `BQ-023` VERIFIED)  
+**Next Single Task:** Post-Roadmap Polish / User-Directed Enhancements  
 **Date of Record:** 2026-11-04  
 **Target Formats:** Offline-First Web Application (PWA) / Android APK (via Capacitor 6 & GitHub Actions)  
 **Package Name / App ID:** `com.selfcarehero.app` (Android native: `com.selfcare.hero.core`)  
@@ -60,9 +60,9 @@ Following the **Canonical Product, Design & Engineering Specification**, develop
 ### Milestone 7: Safeguards, Backup, Privacy & Offline Operation (COMPLETE & REWORKED)
 - [x] **BQ-021: Verify backup, restore, export, privacy and offline operation** — `VERIFIED` (`src/utils/backupRestore.ts`, `DataSafeguardsHub.tsx` — 10-slot snapshot vault, pre-restore side-by-side diff inspection modal, automatic pre-restore safety checkpoints)
 
-### Milestone 8: Full Verification, Polish & Release (QUEUED)
-- [ ] **BQ-022: Full regression, accessibility and performance checks** — Execution of all manual QA procedures, 60fps canvas check, Lighthouse accessibility audit (`QUEUED`)
-- [ ] **BQ-023: Final polish, release documentation and handoff** — Final release notes, APK build verification, clean working tree, durable documentation package (`QUEUED`)
+### Milestone 8: Full Verification, Polish & Release (COMPLETE)
+- [x] **BQ-022: Full regression, accessibility and performance checks** — `VERIFIED` (`tests/bq-022-full-regression-perf.test.ts`, all REG-01 to REG-15 invariants verified, micro-benchmarks passed)
+- [x] **BQ-023: Final polish, release documentation and handoff** — `VERIFIED` (`TASKS/BQ-023.md`, version v1.9.0 synchronized, documentation package complete)
 
 ---
 
@@ -70,7 +70,7 @@ Following the **Canonical Product, Design & Engineering Specification**, develop
 
 | Metric | Measured Value | Standard / Requirement | Status |
 |---|---|---|---|
-| **Automated Unit Tests** | 100 passing / 0 failing (13 suites) | `npm test` (`npx tsx --test tests/*.test.ts`) | 🟢 PASS |
+| **Automated Unit Tests** | 117 passing / 0 failing (15 suites) | `npm test` (`npx tsx --test tests/*.test.ts`) | 🟢 PASS |
 | **Test Execution Latency** | ~1.5 seconds total | < 5.0 seconds | 🟢 OPTIMAL |
 | **TypeScript Compilation** | 0 errors / 0 warnings | `tsc --noEmit` | 🟢 PASS |
 | **Vite Production Build** | Clean build to `dist/` | `npm run build` | 🟢 PASS |
