@@ -34,7 +34,7 @@ import { DateUtils } from '../utils/dateUtils';
 import { DEFAULT_ADAPTIVE_REMINDER_SETTINGS } from '../utils/adaptiveReminderEngine';
 import { createInitialTransformationDomains } from '../services/relationshipEngine';
 
-export const STORAGE_VERSION = 20;
+export const STORAGE_VERSION = 21;
 
 export const SeedData = {
   getInitialRewards(): RewardItem[] {
@@ -690,7 +690,87 @@ export const SeedData = {
       connectedTasks: [],
       connectedTimeBlocks: [],
       transformationCycles: [],
-      progressEvents: []
+      progressEvents: [],
+      // Next-Phase Master Schema v21 initializations
+      quietHourSchedules: [
+        {
+          id: 'quiet_overnight',
+          name: 'Overnight Sleep',
+          daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+          startTime: '23:00',
+          endTime: '07:00',
+          enabled: true,
+          allowedAlertLevels: ['high_priority'],
+          allowedCategories: ['emergency']
+        },
+        {
+          id: 'quiet_afternoon_rest',
+          name: 'Afternoon Recharge',
+          daysOfWeek: [1, 2, 3, 4, 5],
+          startTime: '14:00',
+          endTime: '15:00',
+          enabled: false,
+          allowedAlertLevels: ['strong', 'persistent', 'high_priority'],
+          allowedCategories: ['workout', 'emergency']
+        }
+      ],
+      advancedReminders: [],
+      explorationItems: [
+        {
+          id: 'expl_1',
+          title: 'Hike Pacific Crest Trail Section',
+          description: 'Backpack a 3-day scenic section with lightweight gear.',
+          type: 'activity',
+          tagIds: [],
+          motivation: 'Build outdoor resilience, disconnect from screens, and test trail endurance.',
+          notes: 'Research permit requirements and water sources along the trail.',
+          researchQuestions: [
+            { id: 'rq_1', question: 'Which wilderness permits are required for the Northern section?', answer: 'Permit application opens in early spring via PCTA.', resolved: true },
+            { id: 'rq_2', question: 'What is the ideal base pack weight for a 3-day window?', answer: 'Under 14 lbs base weight excluding food/water.', resolved: true }
+          ],
+          savedResources: [
+            { title: 'PCTA Official Trail Guide', url: 'https://www.pcta.org' }
+          ],
+          estimatedCost: 180,
+          budgetCurrency: 'USD',
+          timeEstimateMinutes: 4320,
+          priority: 'high',
+          status: 'researching',
+          createdTaskIds: [],
+          subtasks: [
+            { id: 'st_1', title: 'Pack ultralight shelter and sleeping quilt', completed: false },
+            { id: 'st_2', title: 'Calculate daily caloric and hydration needs', completed: false }
+          ],
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        }
+      ],
+      themePersonalization: {
+        activePreset: 'modern_glass',
+        layoutDensity: 'comfortable',
+        accentColor: '#87A96B',
+        borderRadiusFactor: 1.0,
+        reducedMotion: false,
+        screenOverrides: {}
+      },
+      workoutTimerConfig: {
+        preparationSeconds: 15,
+        warmupSeconds: 180,
+        workSeconds: 45,
+        restSeconds: 60,
+        setsCount: 3,
+        roundsCount: 3,
+        cooldownSeconds: 120,
+        audioCues: {
+          prepStart: 'chime',
+          prepEnd: 'whistle',
+          countdownThreeTwoOne: true,
+          workStartWhistle: true,
+          restChime: true
+        }
+      },
+      compoundingMetrics: [],
+      hierarchicalMilestones: []
     };
   },
 
@@ -933,16 +1013,16 @@ export const SeedData = {
 
   getInitialSharedTags(): SharedTag[] {
     return [
-      { id: 'tag_univ_focus', name: 'Deep Focus', color: '#3D7D62', scope: 'universal', icon: '🎯', usageCount: 4 },
-      { id: 'tag_univ_habit', name: 'Daily Habit', color: '#E5A93C', scope: 'universal', icon: '⭐', usageCount: 8 },
-      { id: 'tag_fit_strength', name: 'Strength', color: '#D95D39', scope: 'fitness', icon: '💪', usageCount: 6 },
-      { id: 'tag_fit_calisthenics', name: 'Calisthenics', color: '#F97316', scope: 'fitness', icon: '🤸', usageCount: 3 },
-      { id: 'tag_read_psych', name: 'Psychology', color: '#8B5CF6', scope: 'reading', icon: '🧠', usageCount: 5 },
-      { id: 'tag_read_nonfiction', name: 'Non-Fiction', color: '#10B981', scope: 'reading', icon: '📚', usageCount: 7 },
-      { id: 'tag_learn_webdev', name: 'Web Dev', color: '#3B82F6', scope: 'learning', icon: '💻', usageCount: 9 },
-      { id: 'tag_well_screen', name: 'Digital Detox', color: '#EC4899', scope: 'wellbeing', icon: '📵', usageCount: 2 },
-      { id: 'tag_impact_kind', name: 'Kindness', color: '#14B8A6', scope: 'impact', icon: '🌱', usageCount: 3 },
-      { id: 'tag_work_sprint', name: 'Deep Sprint', color: '#6366F1', scope: 'work', icon: '⚡', usageCount: 4 }
+      { id: 'tag_univ_focus', name: 'Deep Focus', color: '#3D7D62', scope: 'universal', category: 'universal', icon: '🎯', usageCount: 4 },
+      { id: 'tag_univ_habit', name: 'Daily Habit', color: '#E5A93C', scope: 'universal', category: 'universal', icon: '⭐', usageCount: 8 },
+      { id: 'tag_fit_strength', name: 'Strength', color: '#D95D39', scope: 'fitness', category: 'fitness', icon: '💪', usageCount: 6 },
+      { id: 'tag_fit_calisthenics', name: 'Calisthenics', color: '#F97316', scope: 'fitness', category: 'fitness', icon: '🤸', usageCount: 3 },
+      { id: 'tag_read_psych', name: 'Psychology', color: '#8B5CF6', scope: 'reading', category: 'reading', icon: '🧠', usageCount: 5 },
+      { id: 'tag_read_nonfiction', name: 'Non-Fiction', color: '#10B981', scope: 'reading', category: 'reading', icon: '📚', usageCount: 7 },
+      { id: 'tag_learn_webdev', name: 'Web Dev', color: '#3B82F6', scope: 'learning', category: 'learning', icon: '💻', usageCount: 9 },
+      { id: 'tag_well_screen', name: 'Digital Detox', color: '#EC4899', scope: 'wellbeing', category: 'wellbeing', icon: '📵', usageCount: 2 },
+      { id: 'tag_impact_kind', name: 'Kindness', color: '#14B8A6', scope: 'impact', category: 'impact', icon: '🌱', usageCount: 3 },
+      { id: 'tag_work_sprint', name: 'Deep Sprint', color: '#6366F1', scope: 'work', category: 'work', icon: '⚡', usageCount: 4 }
     ];
   },
 

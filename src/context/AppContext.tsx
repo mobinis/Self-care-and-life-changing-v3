@@ -43,7 +43,14 @@ import {
   TimeBlockOutcome,
   TaskStatus,
   TaskPillar,
-  PeriodReviewEntry
+  PeriodReviewEntry,
+  ThemePersonalizationSettings,
+  InterfaceStylePreset,
+  LayoutDensity,
+  ExplorationItem,
+  AdvancedReminder,
+  QuietHourSchedule,
+  WorkoutTimerConfig
 } from '../types';
 import { SeedData } from '../data/seedData';
 import { DateUtils } from '../utils/dateUtils';
@@ -308,11 +315,41 @@ interface AppContextType {
   ) => void;
   showToast: (msg: string) => void;
   toastMessage: string | null;
+
+  // Next-Phase: Theme Personalization & Interface Styles
+  updateThemePersonalization: (updates: Partial<ThemePersonalizationSettings>) => void;
+  setScreenLayoutOverride: (screenId: string, stylePreset: InterfaceStylePreset, density?: LayoutDensity) => void;
+  clearScreenLayoutOverride: (screenId: string) => void;
+
+  // Next-Phase: Universal Custom Tags
+  addUniversalTag: (tag: Omit<SharedTag, 'id'>) => SharedTag;
+
+  // Next-Phase: Exploration & Research Hub ("Things I Want To Do")
+  addExplorationItem: (item: Omit<ExplorationItem, 'id' | 'createdAt' | 'updatedAt'>) => ExplorationItem;
+  updateExplorationItem: (id: string, updates: Partial<ExplorationItem>) => void;
+  deleteExplorationItem: (id: string) => void;
+  convertExplorationToTaskOrGoal: (id: string, type: 'task' | 'goal') => void;
+
+  // Next-Phase: Advanced Reminders & Alarms
+  addAdvancedReminder: (reminder: Omit<AdvancedReminder, 'id' | 'createdAt' | 'updatedAt' | 'snoozeCount'>) => AdvancedReminder;
+  updateAdvancedReminder: (id: string, updates: Partial<AdvancedReminder>) => void;
+  deleteAdvancedReminder: (id: string) => void;
+  triggerAlarmModal: (reminder: AdvancedReminder) => void;
+  activeAlarmReminder: AdvancedReminder | null;
+  dismissActiveAlarm: () => void;
+  snoozeActiveAlarm: (minutes: number) => void;
+  addQuietHourSchedule: (schedule: Omit<QuietHourSchedule, 'id'>) => QuietHourSchedule;
+  updateQuietHourSchedule: (id: string, updates: Partial<QuietHourSchedule>) => void;
+  deleteQuietHourSchedule: (id: string) => void;
+  toggleQuietHourSchedule: (id: string) => void;
+
+  // Next-Phase: Workout Preparation Timer
+  updateWorkoutTimerConfig: (updates: Partial<WorkoutTimerConfig>) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'bloomquest_state_v20';
+const STORAGE_KEY = 'bloomquest_state_v21';
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [currentVariant, setCurrentVariant] = useState<AppVariantId>(() => getActiveVariantId());
@@ -324,6 +361,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       const variantKey = `selfcare_hero_${activeVar}_hardware_state`;
       const saved = localStorage.getItem(variantKey) ||
                     localStorage.getItem(STORAGE_KEY) ||
+                    localStorage.getItem('bloomquest_state_v20') ||
                     localStorage.getItem('bloomquest_state_v19');
       if (saved) {
         const parsed = JSON.parse(saved);
@@ -3207,6 +3245,299 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return block;
   }, [state.connectedDomains, showToast]);
 
+  // Next-Phase: Theme Personalization & Interface Styles
+  const updateThemePersonalization = useCallback((updates: Partial<ThemePersonalizationSettings>) => {
+    setState(prev => {
+      const current = prev.themePersonalization || {
+        preset: 'modern_glass',
+        density: 'comfortable',
+        customAccentColor: null,
+        soundTunePreference: 'calm_bell',
+        enableHaptics: true,
+        enablePersistentAlarmOverlay: true,
+        screenOverrides: {}
+      };
+      const updated: ThemePersonalizationSettings = {
+        ...current,
+        ...updates,
+        screenOverrides: {
+          ...current.screenOverrides,
+          ...(updates.screenOverrides || {})
+        }
+      };
+      return {
+        ...prev,
+        themePersonalization: updated
+      };
+    });
+    soundManager.playChime('click');
+    showToast('Theme preferences updated');
+  }, [showToast]);
+
+  const setScreenLayoutOverride = useCallback((screenId: string, stylePreset: InterfaceStylePreset, density?: LayoutDensity) => {
+    setState(prev => {
+      const current = prev.themePersonalization || {
+        preset: 'modern_glass',
+        density: 'comfortable',
+        customAccentColor: null,
+        soundTunePreference: 'calm_bell',
+        enableHaptics: true,
+        enablePersistentAlarmOverlay: true,
+        screenOverrides: {}
+      };
+      return {
+        ...prev,
+        themePersonalization: {
+          ...current,
+          screenOverrides: {
+            ...current.screenOverrides,
+            [screenId]: {
+              preset: stylePreset,
+              density: density || current.density
+            }
+          }
+        }
+      };
+    });
+    showToast(`Custom style applied to screen`);
+  }, [showToast]);
+
+  const clearScreenLayoutOverride = useCallback((screenId: string) => {
+    setState(prev => {
+      if (!prev.themePersonalization?.screenOverrides?.[screenId]) return prev;
+      const nextOverrides = { ...prev.themePersonalization.screenOverrides };
+      delete nextOverrides[screenId];
+      return {
+        ...prev,
+        themePersonalization: {
+          ...prev.themePersonalization,
+          screenOverrides: nextOverrides
+        }
+      };
+    });
+    showToast(`Default style restored`);
+  }, [showToast]);
+
+  // Next-Phase: Universal Custom Tags
+  const addUniversalTag = useCallback((tag: Omit<SharedTag, 'id'>): SharedTag => {
+    const newTag: SharedTag = {
+      ...tag,
+      id: 'tag_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+      usageCount: tag.usageCount || 0,
+      createdAt: tag.createdAt || Date.now()
+    };
+    setState(prev => ({
+      ...prev,
+      sharedTags: [...(prev.sharedTags || []), newTag]
+    }));
+    soundManager.playChime('click');
+    showToast(`Tag "${tag.name}" created`);
+    return newTag;
+  }, [showToast]);
+
+  // Next-Phase: Exploration & Research Hub ("Things I Want To Do")
+  const addExplorationItem = useCallback((itemData: Omit<ExplorationItem, 'id' | 'createdAt' | 'updatedAt'>): ExplorationItem => {
+    const now = Date.now();
+    const item: ExplorationItem = {
+      ...itemData,
+      id: 'exp_' + now + '_' + Math.random().toString(36).substring(2, 6),
+      createdAt: now,
+      updatedAt: now
+    };
+    setState(prev => ({
+      ...prev,
+      explorationItems: [item, ...(prev.explorationItems || [])]
+    }));
+    soundManager.playChime('success');
+    showToast(`💡 Added "${item.title}" to Exploration Hub`);
+    return item;
+  }, [showToast]);
+
+  const updateExplorationItem = useCallback((id: string, updates: Partial<ExplorationItem>) => {
+    setState(prev => ({
+      ...prev,
+      explorationItems: (prev.explorationItems || []).map(item =>
+        item.id === id ? { ...item, ...updates, updatedAt: Date.now() } : item
+      )
+    }));
+    soundManager.playChime('click');
+  }, []);
+
+  const deleteExplorationItem = useCallback((id: string) => {
+    setState(prev => ({
+      ...prev,
+      explorationItems: (prev.explorationItems || []).filter(item => item.id !== id)
+    }));
+    soundManager.playChime('click');
+    showToast('Exploration item removed');
+  }, [showToast]);
+
+  const convertExplorationToTaskOrGoal = useCallback((id: string, type: 'task' | 'goal') => {
+    const item = (state.explorationItems || []).find(e => e.id === id);
+    if (!item) return;
+
+    if (type === 'task') {
+      addConnectedTask({
+        title: item.title,
+        notes: item.description || item.researchNotes || '',
+        pillar: item.pillar || 'mind',
+        priority: 'medium',
+        isBacklog: true,
+        tagIds: item.tagIds || [],
+        checklist: (item.checklist || []).map(c => ({ id: c.id, title: c.title, isCompleted: c.isCompleted }))
+      });
+      updateExplorationItem(id, { status: 'converted_to_task' });
+      showToast(`🎯 Converted to Task: "${item.title}"`);
+    } else {
+      addConnectedGoal({
+        title: item.title,
+        description: item.description || item.researchNotes || '',
+        pillar: item.pillar || 'mind',
+        milestones: (item.checklist || []).map(c => ({
+          id: c.id,
+          title: c.title,
+          isCompleted: c.isCompleted,
+          completedAt: c.isCompleted ? Date.now() : null
+        })),
+        isFavorite: false,
+        priority: 'medium',
+        targetDate: null,
+        taskIds: []
+      });
+      updateExplorationItem(id, { status: 'converted_to_goal' });
+      showToast(`🌟 Converted to Goal: "${item.title}"`);
+    }
+  }, [state.explorationItems, addConnectedTask, addConnectedGoal, updateExplorationItem, showToast]);
+
+  // Next-Phase: Advanced Reminders & Alarms
+  const [activeAlarmReminder, setActiveAlarmReminder] = useState<AdvancedReminder | null>(null);
+
+  const addAdvancedReminder = useCallback((reminderData: Omit<AdvancedReminder, 'id' | 'createdAt' | 'updatedAt' | 'snoozeCount'>): AdvancedReminder => {
+    const now = Date.now();
+    const reminder: AdvancedReminder = {
+      ...reminderData,
+      id: 'adv_rem_' + now + '_' + Math.random().toString(36).substring(2, 6),
+      snoozeCount: 0,
+      createdAt: now,
+      updatedAt: now
+    };
+    setState(prev => ({
+      ...prev,
+      advancedReminders: [reminder, ...(prev.advancedReminders || [])]
+    }));
+    soundManager.playChime('success');
+    showToast(`🔔 Reminder configured: "${reminder.title}"`);
+    return reminder;
+  }, [showToast]);
+
+  const updateAdvancedReminder = useCallback((id: string, updates: Partial<AdvancedReminder>) => {
+    setState(prev => ({
+      ...prev,
+      advancedReminders: (prev.advancedReminders || []).map(r =>
+        r.id === id ? { ...r, ...updates, updatedAt: Date.now() } : r
+      )
+    }));
+    soundManager.playChime('click');
+  }, []);
+
+  const deleteAdvancedReminder = useCallback((id: string) => {
+    setState(prev => ({
+      ...prev,
+      advancedReminders: (prev.advancedReminders || []).filter(r => r.id !== id)
+    }));
+    soundManager.playChime('click');
+    showToast('Reminder deleted');
+  }, [showToast]);
+
+  const triggerAlarmModal = useCallback((reminder: AdvancedReminder) => {
+    setActiveAlarmReminder(reminder);
+    soundManager.playChime('levelUp');
+  }, []);
+
+  const dismissActiveAlarm = useCallback(() => {
+    if (activeAlarmReminder) {
+      updateAdvancedReminder(activeAlarmReminder.id, {
+        isAcknowledged: true,
+        acknowledgedAt: Date.now()
+      });
+    }
+    setActiveAlarmReminder(null);
+    soundManager.playChime('click');
+    showToast('Alarm dismissed');
+  }, [activeAlarmReminder, updateAdvancedReminder, showToast]);
+
+  const snoozeActiveAlarm = useCallback((minutes: number) => {
+    if (activeAlarmReminder) {
+      const snoozeUntil = Date.now() + minutes * 60 * 1000;
+      updateAdvancedReminder(activeAlarmReminder.id, {
+        snoozedUntil: snoozeUntil,
+        snoozeCount: (activeAlarmReminder.snoozeCount || 0) + 1
+      });
+    }
+    setActiveAlarmReminder(null);
+    soundManager.playChime('click');
+    showToast(`Snoozed for ${minutes} min`);
+  }, [activeAlarmReminder, updateAdvancedReminder, showToast]);
+
+  const addQuietHourSchedule = useCallback((schedData: Omit<QuietHourSchedule, 'id'>): QuietHourSchedule => {
+    const schedule: QuietHourSchedule = {
+      ...schedData,
+      id: 'qh_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6)
+    };
+    setState(prev => ({
+      ...prev,
+      quietHourSchedules: [...(prev.quietHourSchedules || []), schedule]
+    }));
+    soundManager.playChime('click');
+    showToast(`Quiet window "${schedule.name}" created`);
+    return schedule;
+  }, [showToast]);
+
+  const updateQuietHourSchedule = useCallback((id: string, updates: Partial<QuietHourSchedule>) => {
+    setState(prev => ({
+      ...prev,
+      quietHourSchedules: (prev.quietHourSchedules || []).map(s => s.id === id ? { ...s, ...updates } : s)
+    }));
+    soundManager.playChime('click');
+  }, []);
+
+  const deleteQuietHourSchedule = useCallback((id: string) => {
+    setState(prev => ({
+      ...prev,
+      quietHourSchedules: (prev.quietHourSchedules || []).filter(s => s.id !== id)
+    }));
+    soundManager.playChime('click');
+    showToast('Quiet window removed');
+  }, [showToast]);
+
+  const toggleQuietHourSchedule = useCallback((id: string) => {
+    setState(prev => ({
+      ...prev,
+      quietHourSchedules: (prev.quietHourSchedules || []).map(s => s.id === id ? { ...s, isEnabled: !s.isEnabled } : s)
+    }));
+    soundManager.playChime('click');
+  }, []);
+
+  // Next-Phase: Workout Preparation Timer
+  const updateWorkoutTimerConfig = useCallback((updates: Partial<WorkoutTimerConfig>) => {
+    setState(prev => ({
+      ...prev,
+      workoutTimerConfig: {
+        ...(prev.workoutTimerConfig || {
+          defaultPrepSeconds: 15,
+          defaultRestSeconds: 60,
+          chimeOnCountdown: true,
+          vibrateOnTransition: true,
+          soundTune: 'boxing_bell',
+          voicePromptEnabled: false
+        }),
+        ...updates
+      }
+    }));
+    soundManager.playChime('click');
+    showToast('Workout timer settings updated');
+  }, [showToast]);
+
   return (
     <AppContext.Provider
       value={{
@@ -3358,7 +3689,27 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         switchVariant,
         isVariantModalOpen,
         setIsVariantModalOpen,
-        setState
+        setState,
+        updateThemePersonalization,
+        setScreenLayoutOverride,
+        clearScreenLayoutOverride,
+        addUniversalTag,
+        addExplorationItem,
+        updateExplorationItem,
+        deleteExplorationItem,
+        convertExplorationToTaskOrGoal,
+        addAdvancedReminder,
+        updateAdvancedReminder,
+        deleteAdvancedReminder,
+        triggerAlarmModal,
+        activeAlarmReminder,
+        dismissActiveAlarm,
+        snoozeActiveAlarm,
+        addQuietHourSchedule,
+        updateQuietHourSchedule,
+        deleteQuietHourSchedule,
+        toggleQuietHourSchedule,
+        updateWorkoutTimerConfig
       }}
     >
       {children}

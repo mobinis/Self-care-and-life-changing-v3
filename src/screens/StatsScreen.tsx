@@ -1,17 +1,18 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { computeAnalytics, computeWeeklyInsights } from '../utils/analytics';
-import { BarChart3, Database } from 'lucide-react';
+import { BarChart3, Database, Palette } from 'lucide-react';
 import { VisualAnalyticsView } from '../components/analytics/VisualAnalyticsView';
 import { MultiHeatMapMatrix } from '../components/analytics/MultiHeatMapMatrix';
 import { PillarBalanceRadarChart } from '../components/analytics/PillarBalanceRadarChart';
 import { MultiDayAlarmManager } from '../components/reminders/MultiDayAlarmManager';
 import { DataSafeguardsHub } from '../components/settings/DataSafeguardsHub';
+import { ThemePersonalizationManager } from '../components/settings/ThemePersonalizationManager';
 import { soundManager } from '../utils/soundHaptics';
 
 export const StatsScreen: React.FC = () => {
   const { state } = useApp();
-  const [statsSubTab, setStatsSubTab] = useState<'radar' | 'matrix' | 'analytics' | 'alarms' | 'backups'>('radar');
+  const [statsSubTab, setStatsSubTab] = useState<'radar' | 'matrix' | 'analytics' | 'alarms' | 'themes' | 'backups'>('radar');
 
   const analytics = computeAnalytics(state);
   const insights = computeWeeklyInsights(state);
@@ -80,6 +81,21 @@ export const StatsScreen: React.FC = () => {
         <button
           onClick={() => {
             soundManager.playChime('click');
+            setStatsSubTab('themes');
+          }}
+          className={`py-2 px-3 rounded-xl text-xs font-black shrink-0 transition-all flex items-center justify-center gap-1.5 ${
+            statsSubTab === 'themes'
+              ? 'bg-[#3D7D62] text-white shadow-sm'
+              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+          }`}
+        >
+          <Palette className="w-3.5 h-3.5" />
+          <span>Themes & UI</span>
+        </button>
+
+        <button
+          onClick={() => {
+            soundManager.playChime('click');
             setStatsSubTab('backups');
           }}
           className={`py-2 px-3 rounded-xl text-xs font-black shrink-0 transition-all flex items-center justify-center gap-1.5 ${
@@ -105,7 +121,10 @@ export const StatsScreen: React.FC = () => {
       {/* 3. Multi-Day Alarms View */}
       {statsSubTab === 'alarms' && <MultiDayAlarmManager />}
 
-      {/* 4. Safeguards, Privacy & Backups Hub (BQ-021) */}
+      {/* 4. Themes & Layouts Manager (M9) */}
+      {statsSubTab === 'themes' && <ThemePersonalizationManager />}
+
+      {/* 5. Safeguards, Privacy & Backups Hub (BQ-021) */}
       {statsSubTab === 'backups' && <DataSafeguardsHub />}
     </div>
   );

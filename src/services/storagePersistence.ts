@@ -11,7 +11,7 @@ import {
 } from './relationshipEngine';
 import type { ConnectedTask } from '../types/relationships';
 
-export const STORAGE_VERSION = 20;
+export const STORAGE_VERSION = 21;
 
 const DB_NAME = 'SelfCareHeroHardwareDB';
 const DB_VERSION = 1;
@@ -389,6 +389,134 @@ class StoragePersistenceService {
     return state;
   }
 
+  /**
+   * Safe, non-destructive migration pipeline to Schema v21 (Next-Phase Master Extensions):
+   * - Universal quiet hour schedules (night sleep, afternoon rest, work focus)
+   * - Advanced multi-level reminder queue
+   * - Things I Want To Do & Research exploration items
+   * - Centralized theme personalization settings
+   * - Workout preparation & interval timer config
+   * - Hierarchical goal milestones & compounding metrics
+   */
+  public migrateToV21(state: AppState): AppState {
+    if (!state.v || state.v < 21) {
+      console.log('[Migration v21] Upgrading state schema to v21 (Next-Phase Master Architecture)...');
+
+      // 1. Ensure v20 prerequisite collections
+      this.migrateToV20(state);
+
+      // 2. Default Quiet-Hour Schedules (Overnight Sleep & Afternoon Rest)
+      if (!state.quietHourSchedules || !Array.isArray(state.quietHourSchedules) || state.quietHourSchedules.length === 0) {
+        state.quietHourSchedules = [
+          {
+            id: 'quiet_overnight',
+            name: 'Overnight Sleep',
+            daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+            startTime: '23:00',
+            endTime: '07:00',
+            enabled: true,
+            allowedAlertLevels: ['high_priority'],
+            allowedCategories: ['emergency']
+          },
+          {
+            id: 'quiet_afternoon_rest',
+            name: 'Afternoon Recharge',
+            daysOfWeek: [1, 2, 3, 4, 5],
+            startTime: '14:00',
+            endTime: '15:00',
+            enabled: false,
+            allowedAlertLevels: ['strong', 'persistent', 'high_priority'],
+            allowedCategories: ['workout', 'emergency']
+          }
+        ];
+      }
+
+      // 3. Advanced Reminders
+      if (!state.advancedReminders || !Array.isArray(state.advancedReminders)) {
+        state.advancedReminders = [];
+      }
+
+      // 4. Things I Want To Do & Research Items
+      if (!state.explorationItems || !Array.isArray(state.explorationItems)) {
+        state.explorationItems = [
+          {
+            id: 'expl_1',
+            title: 'Hike Pacific Crest Trail Section',
+            description: 'Backpack a 3-day scenic section with lightweight gear.',
+            type: 'activity',
+            tagIds: [],
+            motivation: 'Build outdoor resilience, disconnect from screens, and test trail endurance.',
+            notes: 'Research permit requirements and water sources along the trail.',
+            researchQuestions: [
+              { id: 'rq_1', question: 'Which wilderness permits are required for the Northern section?', answer: 'Permit application opens in early spring via PCTA.', resolved: true },
+              { id: 'rq_2', question: 'What is the ideal base pack weight for a 3-day window?', answer: 'Under 14 lbs base weight excluding food/water.', resolved: true }
+            ],
+            savedResources: [
+              { title: 'PCTA Official Trail Guide', url: 'https://www.pcta.org' }
+            ],
+            estimatedCost: 180,
+            budgetCurrency: 'USD',
+            timeEstimateMinutes: 4320,
+            priority: 'high',
+            status: 'researching',
+            createdTaskIds: [],
+            subtasks: [
+              { id: 'st_1', title: 'Pack ultralight shelter and sleeping quilt', completed: false },
+              { id: 'st_2', title: 'Calculate daily caloric and hydration needs', completed: false }
+            ],
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+          }
+        ];
+      }
+
+      // 5. Theme Personalization & Interface Style Settings
+      if (!state.themePersonalization) {
+        state.themePersonalization = {
+          activePreset: 'modern_glass',
+          layoutDensity: 'comfortable',
+          accentColor: '#87A96B',
+          borderRadiusFactor: 1.0,
+          reducedMotion: false,
+          screenOverrides: {}
+        };
+      }
+
+      // 6. Workout Preparation & Interval Timer Config
+      if (!state.workoutTimerConfig) {
+        state.workoutTimerConfig = {
+          preparationSeconds: 15,
+          warmupSeconds: 180,
+          workSeconds: 45,
+          restSeconds: 60,
+          setsCount: 3,
+          roundsCount: 3,
+          cooldownSeconds: 120,
+          audioCues: {
+            prepStart: 'chime',
+            prepEnd: 'whistle',
+            countdownThreeTwoOne: true,
+            workStartWhistle: true,
+            restChime: true
+          }
+        };
+      }
+
+      // 7. Compounding Metrics & Hierarchical Milestones
+      if (!state.compoundingMetrics || !Array.isArray(state.compoundingMetrics)) {
+        state.compoundingMetrics = [];
+      }
+      if (!state.hierarchicalMilestones || !Array.isArray(state.hierarchicalMilestones)) {
+        state.hierarchicalMilestones = [];
+      }
+
+      // 8. Update Schema Version
+      state.v = 21;
+    }
+
+    return state;
+  }
+
   public ensureCompleteSchema(state: AppState): AppState {
     if (!state.roadmapGoals) state.roadmapGoals = SeedData.getInitialRoadmapGoals();
     if (!state.roadmapSteps) state.roadmapSteps = SeedData.getInitialRoadmapSteps();
@@ -405,8 +533,9 @@ class StoragePersistenceService {
     if (!state.impactDeeds) state.impactDeeds = SeedData.getInitialImpactDeeds();
     if (!state.relationshipContacts) state.relationshipContacts = SeedData.getInitialRelationshipContacts();
 
-    // Run version migration
+    // Run version migrations
     this.migrateToV20(state);
+    this.migrateToV21(state);
 
     return state;
   }

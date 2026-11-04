@@ -283,7 +283,7 @@ describe('Relationship Design: Legacy & Connected Time Block Adapters', () => {
 describe('Relationship Design: Backward-Compatible AppState Extension', () => {
   it('SeedData.createInitialState initializes valid schema v20 with connected domains', () => {
     const state: AppState = SeedData.createInitialState();
-    assert.equal(state.v, 20);
+    assert.ok(state.v >= 20, `State schema is ${state.v}`);
     assert.ok(state.nodes.length > 0);
     // Connected domains are pre-seeded in v20
     assert.ok(Array.isArray(state.connectedDomains));

@@ -441,9 +441,12 @@ export interface SharedTag {
   id: string;
   name: string;
   color: string;
-  scope: TagScope;
+  scope?: TagScope | string;
+  category?: string;
   icon?: string;
   usageCount?: number;
+  description?: string;
+  createdAt?: number;
 }
 
 export interface TargetMilestone {
@@ -578,6 +581,142 @@ export interface AppState {
   connectedTimeBlocks?: ConnectedTimeBlock[];
   transformationCycles?: TransformationCycle[];
   progressEvents?: ProgressEventRecord[];
+  // === NEXT-PHASE MASTER EXTENSIONS (SCHEMA v21) ===
+  quietHourSchedules?: QuietHourSchedule[];
+  advancedReminders?: AdvancedReminder[];
+  explorationItems?: ExplorationItem[];
+  themePersonalization?: ThemePersonalizationSettings;
+  workoutTimerConfig?: WorkoutTimerConfig;
+  compoundingMetrics?: CompoundingMetric[];
+  hierarchicalMilestones?: HierarchicalMilestone[];
+}
+
+// === NEXT-PHASE MASTER ENTITY DEFINITIONS ===
+
+export type AlertLevel = 'quiet' | 'normal' | 'noticeable' | 'strong' | 'persistent' | 'high_priority';
+
+export interface QuietHourSchedule {
+  id: string;
+  name: string;
+  daysOfWeek: number[]; // 0=Sun .. 6=Sat
+  startTime: string; // "23:00"
+  endTime: string; // "07:00"
+  enabled: boolean;
+  allowedAlertLevels: AlertLevel[];
+  allowedCategories: string[];
+}
+
+export interface AdvancedReminder {
+  id: string;
+  linkedEntityId: string;
+  linkedEntityType: 'task' | 'goal' | 'timeblock' | 'exploration' | 'habit' | 'custom';
+  title: string;
+  reason?: string;
+  scheduledTime: number; // UTC timestamp
+  alertLevel: AlertLevel;
+  soundPreset: string;
+  customAudioKey?: string;
+  vibrationPattern: 'none' | 'subtle' | 'pulse' | 'sos' | 'continuous';
+  repeatIntervalMinutes?: number;
+  maxRepetitions?: number;
+  escalateLevel?: boolean;
+  snoozeCount: number;
+  status: 'pending' | 'triggered' | 'snoozed' | 'acknowledged' | 'missed';
+  dismissedAt?: number;
+  isAcknowledged?: boolean;
+  acknowledgedAt?: number;
+  snoozedUntil?: number;
+  createdAt?: number;
+  updatedAt?: number;
+}
+
+export interface ExplorationItem {
+  id: string;
+  title: string;
+  description: string;
+  type: 'visit_place' | 'activity' | 'event' | 'idea' | 'challenge' | 'project' | 'opportunity';
+  tagIds: string[];
+  motivation: string;
+  notes: string;
+  researchNotes?: string;
+  pillar?: TaskPillar;
+  researchQuestions: { id: string; question: string; answer?: string; resolved: boolean }[];
+  savedResources: { title: string; url?: string; notes?: string }[];
+  location?: string;
+  estimatedCost?: number;
+  budgetCurrency?: string;
+  timeEstimateMinutes?: number;
+  preparationNotes?: string;
+  desiredDate?: string;
+  deadline?: string;
+  priority: 'low' | 'medium' | 'high' | 'critical';
+  status: 'idea' | 'researching' | 'decided_proceed' | 'in_progress' | 'completed' | 'abandoned' | 'converted_to_task' | 'converted_to_goal';
+  linkedGoalId?: string;
+  createdTaskIds: string[];
+  subtasks: { id: string; title: string; completed: boolean }[];
+  checklist?: { id: string; title: string; isCompleted: boolean }[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type InterfaceStylePreset = 'modern_glass' | 'clean_minimal' | 'material_sanctuary' | 'deep_editorial' | 'compact_productivity';
+export type LayoutDensity = 'spacious' | 'comfortable' | 'compact';
+
+export interface ThemePersonalizationSettings {
+  activePreset?: InterfaceStylePreset;
+  preset?: InterfaceStylePreset;
+  layoutDensity?: LayoutDensity;
+  density?: LayoutDensity;
+  accentColor?: string;
+  customAccentColor?: string | null;
+  borderRadiusFactor?: number;
+  reducedMotion?: boolean;
+  soundTunePreference?: string;
+  enableHaptics?: boolean;
+  enablePersistentAlarmOverlay?: boolean;
+  screenOverrides?: Record<string, { preset?: InterfaceStylePreset; density?: LayoutDensity }>;
+}
+
+export interface WorkoutTimerConfig {
+  preparationSeconds: number;
+  warmupSeconds?: number;
+  workSeconds?: number;
+  restSeconds: number;
+  setsCount?: number;
+  roundsCount?: number;
+  cooldownSeconds?: number;
+  chimeOnCountdown?: boolean;
+  vibrateOnTransition?: boolean;
+  soundTune?: string;
+  voicePromptEnabled?: boolean;
+  audioCues?: {
+    prepStart: string;
+    prepEnd: string;
+    countdownThreeTwoOne: boolean;
+    workStartWhistle: boolean;
+    restChime: boolean;
+  };
+}
+
+export interface CompoundingMetric {
+  id: string;
+  goalId: string;
+  unit: string;
+  baselineValue: number;
+  targetValue: number;
+  currentValue: number;
+  cumulativeHistory: { date: string; delta: number; value: number }[];
+}
+
+export interface HierarchicalMilestone {
+  id: string;
+  goalId: string;
+  phaseId?: string;
+  title: string;
+  targetDate: string;
+  completed: boolean;
+  childTaskIds: string[];
+  order: number;
 }
 
 export interface AiModelOption {

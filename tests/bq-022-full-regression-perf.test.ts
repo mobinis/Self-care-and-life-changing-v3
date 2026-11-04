@@ -158,7 +158,7 @@ describe('BQ-022: Milestone 8 Full Regression Verification Suite (REG-01 to REG-
   });
 
   it('REG-15: 100% Offline Integrity and Dual-Tier Persistence Verification', () => {
-    assert.equal(initialState.v, 20, 'State schema is v20');
+    assert.equal(initialState.v, STORAGE_VERSION, `State schema is v${STORAGE_VERSION}`);
     const inventory = getAppStateInventory(initialState);
     assert.ok(inventory.habitsCount >= 0);
     assert.ok(inventory.tasksCount >= 0);

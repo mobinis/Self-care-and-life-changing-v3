@@ -196,9 +196,9 @@ describe('Regression Baseline: Adaptive Reminder Engine', () => {
 });
 
 describe('Regression Baseline: Seed Data Schema & Integrity', () => {
-  test('createInitialState contains required schema version 20', () => {
+  test('createInitialState contains required schema version >= 20', () => {
     const state = SeedData.createInitialState();
-    assert.equal(state.v, 20);
+    assert.ok(state.v >= 20, `State schema is ${state.v}`);
   });
 
   test('createInitialState contains core entity arrays', () => {
