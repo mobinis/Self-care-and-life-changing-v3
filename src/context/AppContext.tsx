@@ -3380,11 +3380,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       addConnectedTask({
         title: item.title,
         notes: item.description || item.researchNotes || '',
-        pillar: item.pillar || 'mind',
+        pillar: (item.pillar as TaskPillar) || 'learn',
         priority: 'medium',
+        status: 'todo',
         isBacklog: true,
-        tagIds: item.tagIds || [],
-        checklist: (item.checklist || []).map(c => ({ id: c.id, title: c.title, isCompleted: c.isCompleted }))
+        tags: item.tagIds || [],
+        estimatedDurationMinutes: item.timeEstimateMinutes || 30,
+        checklist: (item.checklist || []).map(c => ({
+          id: c.id,
+          text: c.title,
+          completed: c.isCompleted,
+          completedAt: c.isCompleted ? Date.now() : null
+        }))
       });
       updateExplorationItem(id, { status: 'converted_to_task' });
       showToast(`🎯 Converted to Task: "${item.title}"`);
@@ -3392,17 +3399,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       addConnectedGoal({
         title: item.title,
         description: item.description || item.researchNotes || '',
-        pillar: item.pillar || 'mind',
+        priority: 'medium',
+        status: 'active',
+        tags: item.tagIds || [],
+        skillIds: [],
+        taskIds: [],
+        habitIds: [],
         milestones: (item.checklist || []).map(c => ({
           id: c.id,
           title: c.title,
           isCompleted: c.isCompleted,
           completedAt: c.isCompleted ? Date.now() : null
         })),
-        isFavorite: false,
-        priority: 'medium',
-        targetDate: null,
-        taskIds: []
+        targetDate: null
       });
       updateExplorationItem(id, { status: 'converted_to_goal' });
       showToast(`🌟 Converted to Goal: "${item.title}"`);
@@ -3513,7 +3522,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const toggleQuietHourSchedule = useCallback((id: string) => {
     setState(prev => ({
       ...prev,
-      quietHourSchedules: (prev.quietHourSchedules || []).map(s => s.id === id ? { ...s, isEnabled: !s.isEnabled } : s)
+      quietHourSchedules: (prev.quietHourSchedules || []).map(s => s.id === id ? { ...s, enabled: !s.enabled } : s)
     }));
     soundManager.playChime('click');
   }, []);
@@ -3524,6 +3533,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       ...prev,
       workoutTimerConfig: {
         ...(prev.workoutTimerConfig || {
+          preparationSeconds: 15,
+          workSeconds: 45,
+          restSeconds: 60,
           defaultPrepSeconds: 15,
           defaultRestSeconds: 60,
           chimeOnCountdown: true,

@@ -6,6 +6,7 @@ import type {
   ConnectedTimeBlock,
   TransformationCycle,
   ProgressEventRecord,
+  TaskPillar,
 } from './relationships';
 
 export interface RememorizeConfig {
@@ -685,6 +686,8 @@ export interface WorkoutTimerConfig {
   setsCount?: number;
   roundsCount?: number;
   cooldownSeconds?: number;
+  defaultPrepSeconds?: number;
+  defaultRestSeconds?: number;
   chimeOnCountdown?: boolean;
   vibrateOnTransition?: boolean;
   soundTune?: string;

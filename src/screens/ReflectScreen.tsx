@@ -25,6 +25,8 @@ import { compileDailyAccomplishments } from '../utils/crossScreenSyncEngine';
 import { ReviewWizardModal } from '../components/reviews/ReviewWizardModal';
 import { ReviewHistoryList } from '../components/reviews/ReviewHistoryList';
 import { ReviewPeriodType } from '../types';
+import { ThemePersonalizationManager } from '../components/settings/ThemePersonalizationManager';
+import { DataSafeguardsHub } from '../components/settings/DataSafeguardsHub';
 
 export const ReflectScreen: React.FC = () => {
   const {
@@ -37,7 +39,7 @@ export const ReflectScreen: React.FC = () => {
     showToast
   } = useApp();
 
-  const [reflectSubTab, setReflectSubTab] = useState<'journal' | 'reviews' | 'virtues' | 'recall' | 'kindness'>('journal');
+  const [reflectSubTab, setReflectSubTab] = useState<'journal' | 'reviews' | 'virtues' | 'recall' | 'kindness' | 'personalize' | 'safeguards'>('journal');
   const [isPinModalOpen, setIsPinModalOpen] = useState(false);
   const [isBreathModalOpen, setIsBreathModalOpen] = useState(false);
   const [isImpactModalOpen, setIsImpactModalOpen] = useState(false);
@@ -247,7 +249,41 @@ export const ReflectScreen: React.FC = () => {
         >
           🤝 Kindness & Deeds
         </button>
+
+        <button
+          onClick={() => {
+            soundManager.playChime('click');
+            setReflectSubTab('personalize');
+          }}
+          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+            reflectSubTab === 'personalize'
+              ? 'bg-[#3D7D62] text-white shadow-xs'
+              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+          }`}
+        >
+          🎨 Styles & Tags
+        </button>
+
+        <button
+          onClick={() => {
+            soundManager.playChime('click');
+            setReflectSubTab('safeguards');
+          }}
+          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+            reflectSubTab === 'safeguards'
+              ? 'bg-[#3D7D62] text-white shadow-xs'
+              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+          }`}
+        >
+          🛡️ Safeguards
+        </button>
       </div>
+
+      {/* SUB-TAB: THEME PERSONALIZATION & UNIVERSAL TAGS */}
+      {reflectSubTab === 'personalize' && <ThemePersonalizationManager />}
+
+      {/* SUB-TAB: DATA SAFEGUARDS & BACKUPS */}
+      {reflectSubTab === 'safeguards' && <DataSafeguardsHub />}
 
       {/* 2. SUB-TAB: PERIODIC REVIEWS (WEEKLY / MONTHLY) */}
       {reflectSubTab === 'reviews' && (

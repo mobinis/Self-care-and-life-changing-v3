@@ -171,8 +171,8 @@ export function resolveScreenStyle(
     (settings as any)?.density ||
     'comfortable';
 
-  const preset = STYLE_PRESETS[activePresetKey] || STYLE_PRESETS.modern_glass;
-  const density = DENSITY_SETTINGS[activeDensityKey] || DENSITY_SETTINGS.comfortable;
+  const preset = STYLE_PRESETS[activePresetKey as InterfaceStylePreset] || STYLE_PRESETS.modern_glass;
+  const density = DENSITY_SETTINGS[activeDensityKey as LayoutDensity] || DENSITY_SETTINGS.comfortable;
 
   let radiusClass = 'rounded-2xl';
   if (settings?.borderRadiusFactor !== undefined) {
