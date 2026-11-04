@@ -36,6 +36,8 @@ import {
   ConnectedTask,
   ConnectedTimeBlock,
   TransformationDomain,
+  TransformationCycle,
+  CycleCompletionChoice,
   ProgressEventRecord,
   TaskPriority,
   TimeBlockOutcome,
@@ -62,7 +64,15 @@ import { SM2Algorithm } from '../utils/sm2Algorithm';
 import { syncWorkoutToTimeline } from '../utils/timeBlockingEngine';
 import {
   calculateGoalProgress,
-  createProgressEvent
+  createProgressEvent,
+  createInitialTransformationDomains,
+  createTransformationCycle,
+  createDomainActionTimeBlock,
+  timeBlockTaskToConnectedTask,
+  linkHabitToDomain,
+  unlinkHabitFromDomain,
+  linkSkillToDomain,
+  unlinkSkillFromDomain
 } from '../services/relationshipEngine';
 
 export type NavigationTab = 'today' | 'body' | 'workout' | 'growth' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books';
@@ -206,7 +216,9 @@ interface AppContextType {
   }) => void;
   deleteReadingSession: (id: string) => void;
   addCustomBook: (book: Omit<BookResourceItem, 'id' | 'isCustom'>) => void;
+  updateBookResource: (bookId: string, updates: Partial<BookResourceItem>) => void;
   updateBookReadingStatus: (bookId: string, status: BookResourceItem['status'], userRating?: number) => void;
+  updateVideoResource: (videoId: string, updates: Partial<VideoResourceItem>) => void;
 
   // Digital Wellbeing & Screen-Time Progression
   logScreenTimeSession: (session: {
@@ -263,6 +275,17 @@ interface AppContextType {
   deleteConnectedTimeBlock: (id: string) => void;
   completeTimeBlock: (id: string, actualDurationMinutes?: number) => void;
   rescheduleTimeBlock: (id: string, newDate: string, newStartTime: string, newDurationMinutes?: number) => void;
+
+  // Milestone 5: Looks & Life Maxing — Transformation Studio
+  updateTransformationDomain: (id: string, updates: Partial<TransformationDomain>) => void;
+  linkHabitToTransformationDomain: (domainId: string, habitId: string) => void;
+  unlinkHabitFromTransformationDomain: (domainId: string, habitId: string) => void;
+  linkSkillToTransformationDomain: (domainId: string, skillId: string) => void;
+  unlinkSkillFromTransformationDomain: (domainId: string, skillId: string) => void;
+  addTransformationCycle: (cycle: Omit<TransformationCycle, 'id' | 'createdAt' | 'updatedAt'>) => TransformationCycle;
+  updateTransformationCycle: (id: string, updates: Partial<TransformationCycle>) => void;
+  completeTransformationCycle: (id: string, choice: CycleCompletionChoice, reflection?: string) => void;
+  scheduleDomainAction: (domainId: string, actionTitle: string, durationMinutes?: number, dateStr?: string, startTime?: string) => ConnectedTimeBlock;
 
   isActionSheetOpen: boolean;
   setIsActionSheetOpen: (open: boolean) => void;
@@ -1989,6 +2012,24 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     showToast('Book status updated');
   };
 
+  const updateBookResource = (bookId: string, updates: Partial<BookResourceItem>) => {
+    setState(prev => ({
+      ...prev,
+      bookResources: prev.bookResources.map(b => b.id === bookId ? { ...b, ...updates } : b)
+    }));
+    soundManager.playChime('click');
+    showToast('Book updated');
+  };
+
+  const updateVideoResource = (videoId: string, updates: Partial<VideoResourceItem>) => {
+    setState(prev => ({
+      ...prev,
+      videoResources: prev.videoResources.map(v => v.id === videoId ? { ...v, ...updates } : v)
+    }));
+    soundManager.playChime('click');
+    showToast('Masterclass updated');
+  };
+
   // Digital Wellbeing & Screen-Time Progression
   const logScreenTimeSession = (session: {
     appName: string;
@@ -2892,6 +2933,198 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     showToast(`Rescheduled to ${newDate} at ${newStartTime}`);
   };
 
+  // ==========================================
+  // MILESTONE 5: LOOKS & LIFE MAXING STUDIO
+  // ==========================================
+
+  const updateTransformationDomain = useCallback((id: string, updates: Partial<TransformationDomain>) => {
+    setState(prev => {
+      const existing = prev.connectedDomains && prev.connectedDomains.length > 0
+        ? prev.connectedDomains
+        : createInitialTransformationDomains();
+      const updatedDomains = existing.map(d =>
+        d.id === id ? { ...d, ...updates, updatedAt: Date.now() } : d
+      );
+      return {
+        ...prev,
+        connectedDomains: updatedDomains,
+      };
+    });
+    soundManager.playChime('click');
+    showToast('Transformation Domain updated');
+  }, [showToast]);
+
+  const linkHabitToTransformationDomain = useCallback((domainId: string, habitId: string) => {
+    setState(prev => {
+      const domains = prev.connectedDomains && prev.connectedDomains.length > 0
+        ? prev.connectedDomains
+        : createInitialTransformationDomains();
+      return {
+        ...prev,
+        connectedDomains: domains.map(d => d.id === domainId ? linkHabitToDomain(d, habitId) : d)
+      };
+    });
+    soundManager.playChime('success');
+    showToast('Habit linked to domain');
+  }, [showToast]);
+
+  const unlinkHabitFromTransformationDomain = useCallback((domainId: string, habitId: string) => {
+    setState(prev => {
+      const domains = prev.connectedDomains && prev.connectedDomains.length > 0
+        ? prev.connectedDomains
+        : createInitialTransformationDomains();
+      return {
+        ...prev,
+        connectedDomains: domains.map(d => d.id === domainId ? unlinkHabitFromDomain(d, habitId) : d)
+      };
+    });
+    soundManager.playChime('click');
+    showToast('Habit unlinked from domain');
+  }, [showToast]);
+
+  const linkSkillToTransformationDomain = useCallback((domainId: string, skillId: string) => {
+    setState(prev => {
+      const domains = prev.connectedDomains && prev.connectedDomains.length > 0
+        ? prev.connectedDomains
+        : createInitialTransformationDomains();
+      return {
+        ...prev,
+        connectedDomains: domains.map(d => d.id === domainId ? linkSkillToDomain(d, skillId) : d)
+      };
+    });
+    soundManager.playChime('success');
+    showToast('Skill linked to domain');
+  }, [showToast]);
+
+  const unlinkSkillFromTransformationDomain = useCallback((domainId: string, skillId: string) => {
+    setState(prev => {
+      const domains = prev.connectedDomains && prev.connectedDomains.length > 0
+        ? prev.connectedDomains
+        : createInitialTransformationDomains();
+      return {
+        ...prev,
+        connectedDomains: domains.map(d => d.id === domainId ? unlinkSkillFromDomain(d, skillId) : d)
+      };
+    });
+    soundManager.playChime('click');
+    showToast('Skill unlinked from domain');
+  }, [showToast]);
+
+  const addTransformationCycle = useCallback((cycleData: Omit<TransformationCycle, 'id' | 'createdAt' | 'updatedAt'>): TransformationCycle => {
+    const cycle = createTransformationCycle({
+      domainIds: cycleData.domainIds,
+      priorityGoalIds: cycleData.priorityGoalIds,
+      durationDays: cycleData.cycleDuration,
+      customDays: cycleData.customDays,
+      startDate: cycleData.startDate,
+      reflectionNotes: cycleData.reflectionNotes,
+    });
+
+    setState(prev => ({
+      ...prev,
+      transformationCycles: [cycle, ...(prev.transformationCycles || [])],
+    }));
+
+    soundManager.playChime('success');
+    awardXp(30, 'Transformation Sprint Cycle initiated');
+    awardCoins(5);
+    showToast(`🌟 ${cycle.cycleDuration}-Day Transformation Cycle started! (+30 XP, +5 🪙)`);
+    return cycle;
+  }, [awardXp, awardCoins, showToast]);
+
+  const updateTransformationCycle = useCallback((id: string, updates: Partial<TransformationCycle>) => {
+    setState(prev => ({
+      ...prev,
+      transformationCycles: (prev.transformationCycles || []).map(c =>
+        c.id === id ? { ...c, ...updates, updatedAt: Date.now() } : c
+      ),
+    }));
+    soundManager.playChime('click');
+    showToast('Transformation Cycle updated');
+  }, [showToast]);
+
+  const completeTransformationCycle = useCallback((id: string, choice: CycleCompletionChoice, reflection?: string) => {
+    setState(prev => {
+      const cycles = (prev.transformationCycles || []).map(c =>
+        c.id === id
+          ? {
+              ...c,
+              status: choice === 'pause' ? ('paused' as const) : ('completed' as const),
+              completionChoice: choice,
+              reflectionNotes: reflection
+                ? `${c.reflectionNotes ? c.reflectionNotes + '\n\n' : ''}[Review: ${choice.toUpperCase()}] ${reflection}`
+                : c.reflectionNotes,
+              updatedAt: Date.now(),
+            }
+          : c
+      );
+
+      const pe = createProgressEvent({
+        sourceEntityType: 'domain',
+        sourceEntityId: id,
+        pillar: 'learn',
+        xpEarned: 50,
+        coinsEarned: 10,
+        metadata: { cycleId: id, completionChoice: choice },
+      });
+
+      return {
+        ...prev,
+        transformationCycles: cycles,
+        progressEvents: [...(prev.progressEvents || []), pe],
+        coins: prev.coins + 10,
+      };
+    });
+
+    soundManager.playChime('levelUp');
+    awardXp(50, 'Transformation Cycle Review completed');
+    showToast('🏆 Transformation Cycle Review recorded (+50 XP, +10 🪙)');
+  }, [awardXp, showToast]);
+
+  const scheduleDomainAction = useCallback((
+    domainId: string,
+    actionTitle: string,
+    durationMinutes: number = 30,
+    dateStr?: string,
+    startTime?: string
+  ): ConnectedTimeBlock => {
+    const domains = state.connectedDomains && state.connectedDomains.length > 0
+      ? state.connectedDomains
+      : createInitialTransformationDomains();
+    const domain = domains.find(d => d.id === domainId) || domains[0];
+
+    const block = createDomainActionTimeBlock({
+      domain,
+      actionTitle,
+      durationMinutes,
+      dateStr,
+      startTime,
+    });
+
+    const task = timeBlockTaskToConnectedTask({
+      id: block.id,
+      title: block.title,
+      category: block.category,
+      completed: false,
+      inTimeline: true,
+      scheduledTime: block.startTime,
+      date: block.date,
+      actualDurationMinutes: block.actualDurationMinutes ?? durationMinutes,
+      estimatedDurationMinutes: block.estimatedDurationMinutes,
+      notes: block.notes || '',
+    });
+
+    setState(prev => ({
+      ...prev,
+      connectedTimeBlocks: [...(prev.connectedTimeBlocks || []), block],
+      connectedTasks: [...(prev.connectedTasks || []), task],
+    }));
+
+    soundManager.playChime('click');
+    showToast(`📅 Scheduled "${actionTitle}" in Time Blocking`);
+    return block;
+  }, [state.connectedDomains, showToast]);
+
   return (
     <AppContext.Provider
       value={{
@@ -2985,7 +3218,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         logReadingSession,
         deleteReadingSession,
         addCustomBook,
+        updateBookResource,
         updateBookReadingStatus,
+        updateVideoResource,
         logScreenTimeSession,
         deleteScreenTimeSession,
         addScreenTimeApp,
@@ -3010,6 +3245,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         deleteConnectedTimeBlock,
         completeTimeBlock,
         rescheduleTimeBlock,
+        updateTransformationDomain,
+        linkHabitToTransformationDomain,
+        unlinkHabitFromTransformationDomain,
+        linkSkillToTransformationDomain,
+        unlinkSkillFromTransformationDomain,
+        addTransformationCycle,
+        updateTransformationCycle,
+        completeTransformationCycle,
+        scheduleDomainAction,
         isActionSheetOpen,
         setIsActionSheetOpen,
         isCopilotOpen,

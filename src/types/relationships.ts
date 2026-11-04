@@ -157,7 +157,9 @@ export type LinkedEntityType =
   | 'domain'
   | 'workout'
   | 'reading'
-  | 'standalone';
+  | 'standalone'
+  | 'goal'
+  | 'step';
 
 export type TimeBlockDesignation = 'fixed' | 'flexible' | 'protected';
 
@@ -177,8 +179,14 @@ export interface ConnectedTimeBlock {
   endTime: string;               // e.g. "10:30"
   estimatedDurationMinutes: number;
   actualDurationMinutes?: number;
+  durationMinutes?: number;
+  isCompleted?: boolean;
   linkedEntityType: LinkedEntityType;
   linkedEntityId?: string | null; // ID of linked Task, Habit, Skill, etc.
+  linkedSkillId?: string;
+  linkedGoalId?: string;
+  linkedDomainId?: string;
+  domainId?: string;
   title: string;
   category: string;              // e.g. "deep-work", "admin", "fitness", "recovery"
   tags: string[];

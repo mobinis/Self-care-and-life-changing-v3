@@ -30,6 +30,7 @@ export interface InterconnectedSchedulePrefill {
   sourceId: string;
   linkedSkillId?: string;
   linkedGoalId?: string;
+  linkedDomainId?: string;
 }
 
 /**
@@ -115,7 +116,9 @@ export function createSchedulePrefillFromBook(
     startTime: targetStartTime || '19:30',
     notes: `Author: ${book.author} | Key Takeaways & Applied Practice`,
     sourceType: 'book',
-    sourceId: book.id
+    sourceId: book.id,
+    linkedDomainId: book.linkedDomainId,
+    linkedSkillId: book.linkedSkillId
   };
 }
 
@@ -138,7 +141,9 @@ export function createSchedulePrefillFromVideo(
     startTime: targetStartTime || '14:00',
     notes: `${instructor}${video.description || video.category}`,
     sourceType: 'video',
-    sourceId: video.id
+    sourceId: video.id,
+    linkedDomainId: video.linkedDomainId,
+    linkedSkillId: video.linkedSkillId
   };
 }
 
@@ -215,6 +220,10 @@ export function injectPrefilledBlockIntoState(
     category: prefill.category,
     linkedEntityType: prefill.sourceType === 'habit' ? 'habit' : prefill.sourceType === 'skill' ? 'skill' : 'task',
     linkedEntityId: prefill.sourceId,
+    linkedSkillId: prefill.linkedSkillId,
+    linkedGoalId: prefill.linkedGoalId,
+    linkedDomainId: prefill.linkedDomainId,
+    domainId: prefill.linkedDomainId,
     tags: [],
     priority: 'medium',
     designation: 'flexible',

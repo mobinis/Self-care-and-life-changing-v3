@@ -8,7 +8,15 @@ import { CustomBookModal } from '../components/reading/CustomBookModal';
 import { createSchedulePrefillFromBook } from '../utils/recordInterconnectionHelpers';
 
 export const BookLibraryScreen: React.FC = () => {
-  const { state, updateBookChapter, saveBookNote, updateBookReadingStatus, showToast, openQuickAdd } = useApp();
+  const {
+    state,
+    updateBookChapter,
+    saveBookNote,
+    updateBookReadingStatus,
+    updateBookResource,
+    showToast,
+    openQuickAdd
+  } = useApp();
 
   const [selectedBook, setSelectedBook] = useState<BookResourceItem | null>(null);
   const [activeTab, setActiveTab] = useState<'chapters' | 'guide' | 'notes'>('chapters');
@@ -99,6 +107,11 @@ export const BookLibraryScreen: React.FC = () => {
                       {book.status === 'completed' && (
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#3D7D62]/30 text-[#68D391] border border-[#3D7D62]/40 font-bold">
                           Completed
+                        </span>
+                      )}
+                      {book.linkedDomainId && (
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#10B981]/20 border border-[#10B981]/40 text-[#10B981] font-bold">
+                          🌟 {(state.connectedDomains || []).find(d => d.id === book.linkedDomainId)?.name || 'Transformation'}
                         </span>
                       )}
                     </div>
@@ -198,6 +211,31 @@ export const BookLibraryScreen: React.FC = () => {
                   ✕
                 </button>
               </div>
+            </div>
+
+            {/* Transformation Domain Linker */}
+            <div className="flex items-center justify-between p-2 rounded-xl bg-[#242D29]/60 border border-[#384A41]/60 text-xs light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+              <span className="text-[11px] font-bold text-[#859A90] light:text-[#5C655E] flex items-center gap-1">
+                <span>🌟</span>
+                <span>Transformation Domain:</span>
+              </span>
+              <select
+                value={selectedBook.linkedDomainId || ''}
+                onChange={e => {
+                  const newDomId = e.target.value || undefined;
+                  updateBookResource(selectedBook.id, { linkedDomainId: newDomId });
+                  setSelectedBook(prev => prev ? { ...prev, linkedDomainId: newDomId } : null);
+                  showToast(newDomId ? 'Linked book to domain' : 'Unlinked book');
+                }}
+                className="py-1 px-2.5 rounded-lg bg-[#1B211E] border border-[#384A41] text-xs font-bold text-[#F4F7F4] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E] outline-hidden focus:border-[#3D7D62]"
+              >
+                <option value="">None (General Library)</option>
+                {(state.connectedDomains || []).map(dom => (
+                  <option key={dom.id} value={dom.id}>
+                    {dom.icon} {dom.name}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Sub-tabs */}

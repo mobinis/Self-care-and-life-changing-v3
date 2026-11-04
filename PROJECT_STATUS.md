@@ -3,11 +3,11 @@
 **Project Name:** BloomQuest (formerly Self-Care Hero)  
 **Current Version:** v1.8.0  
 **Data Schema Version:** v20 (`STORAGE_VERSION = 20`)  
-**Active Milestone:** Milestone 5 — Looks & Life Maxing — Personal Transformation Studio  
-**Current Active Task:** `BQ-013` — Connect Today, Growth Lab and Reflect  
+**Active Milestone:** Milestone 6 — Advanced Analytics, Progression & Reviews  
+**Current Active Task:** `BQ-017` — Connect time blocks to transformation actions  
 **Task Status:** `VERIFIED`  
-**Milestones Completed:** Milestone 1, Milestone 2, Milestone 3, Milestone 4 (`BQ-001` through `BQ-013` VERIFIED)  
-**Next Single Task:** `BQ-014` — Looks & Life Maxing page structure  
+**Milestones Completed:** Milestone 1, Milestone 2, Milestone 3, Milestone 4, Milestone 5 (`BQ-001` through `BQ-017` VERIFIED)  
+**Next Single Task:** `BQ-018` — Extend analytics while preserving heatmaps  
 **Date of Record:** 2026-11-03  
 **Target Formats:** Offline-First Web Application (PWA) / Android APK (via Capacitor 6 & GitHub Actions)  
 **Package Name / App ID:** `com.selfcarehero.app` (Android native: `com.selfcare.hero.core`)  
@@ -46,11 +46,13 @@ Following the **Canonical Product, Design & Engineering Specification**, develop
 - [x] **BQ-012: Connect skills, habits, learning and roadmap items** — `VERIFIED` (`TASKS/BQ-012.md`, `tests/bq-012-record-interconnection.test.ts`)
 - [x] **BQ-013: Connect Today, Growth Lab and Reflect** — `VERIFIED` (`TASKS/BQ-013.md`, `tests/bq-013-unified-cross-screen.test.ts`)
 
-### All Remaining Tasks to Completion (BQ-014 through BQ-023):
-- [ ] **BQ-014: Looks & Life Maxing page structure** — Dedicated Growth Lab destination with Modern Glass OS visual hierarchy and domain navigation (`NOT STARTED`)
-- [ ] **BQ-015: Fourteen domains and domain details** — 14 customisable domains (Grooming, Fitness, Posture, Nutrition, Sleep, etc.) with baselines & goals (`NOT STARTED`)
-- [ ] **BQ-016: Transformation goals, actions and cycles** — 7, 30, 60, 90-day transformation planning intervals with flexible reviews (no punishment) (`NOT STARTED`)
-- [ ] **BQ-017: Connect time blocks to transformation actions** — Direct 1-tap scheduling of transformation domain actions into Day/Week time-blocks (`NOT STARTED`)
+### Milestone 5: Looks & Life Maxing — Personal Transformation Studio (COMPLETE)
+- [x] **BQ-014: Looks & Life Maxing page structure** — `VERIFIED` (`TASKS/BQ-014.md`, `tests/bq-014-017-milestone-5.test.ts`)
+- [x] **BQ-015: Fourteen domains and domain details** — `VERIFIED` (`TASKS/BQ-015.md`, `tests/bq-014-017-milestone-5.test.ts`)
+- [x] **BQ-016: Transformation goals, actions and cycles** — `VERIFIED` (`TASKS/BQ-016.md`, `tests/bq-014-017-milestone-5.test.ts`)
+- [x] **BQ-017: Connect time blocks to transformation actions** — `VERIFIED` (`TASKS/BQ-017.md`, `tests/bq-014-017-milestone-5.test.ts`)
+
+### All Remaining Tasks to Completion (BQ-018 through BQ-023):
 - [ ] **BQ-018: Extend analytics while preserving heatmaps** — Audit formulas, preserve 28-day matrix and muscle heatmaps, add verified aggregation queries (`NOT STARTED`)
 - [ ] **BQ-019: Add appropriate pie/donut, bar, line and other charts** — Clean SVG charts for category distributions, planned vs actual time, and habit-mood uplift (`NOT STARTED`)
 - [ ] **BQ-020: Connect weekly and monthly reviews** — Guided reflection wizard compiling time spent, completed goals, and domain progression (`NOT STARTED`)
@@ -64,7 +66,7 @@ Following the **Canonical Product, Design & Engineering Specification**, develop
 
 | Metric | Measured Value | Standard / Requirement | Status |
 |---|---|---|---|
-| **Automated Unit Tests** | 57 passing / 0 failing (13 suites) | `npm test` (`npx tsx --test tests/*.test.ts`) | 🟢 PASS |
+| **Automated Unit Tests** | 78 passing / 0 failing (13 suites) | `npm test` (`npx tsx --test tests/*.test.ts`) | 🟢 PASS |
 | **Test Execution Latency** | ~600 ms total | < 5.0 seconds | 🟢 OPTIMAL |
 | **TypeScript Compilation** | 0 errors / 0 warnings | `tsc --noEmit` | 🟢 PASS |
 | **Vite Production Build** | Clean build to `dist/` | `npm run build` | 🟢 PASS |

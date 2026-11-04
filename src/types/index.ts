@@ -303,6 +303,8 @@ export interface VideoResourceItem {
   platform?: string;
   instructor?: string;
   embedUrl?: string;
+  linkedDomainId?: string;
+  linkedSkillId?: string;
 }
 
 export interface BookChapter {
@@ -342,6 +344,8 @@ export interface BookResourceItem {
   favoriteQuotes?: string[];
   keyTakeawaysReflections?: string;
   isCustom?: boolean;
+  linkedDomainId?: string;
+  linkedSkillId?: string;
 }
 
 export interface RoadmapTag {
@@ -388,6 +392,7 @@ export interface RoadmapGoal {
   createdAt: number;
   updatedAt: number;
   linkedSkillId?: string | null;
+  domainId?: string | null;
   reminderEnabled?: boolean;
   resourceLinks?: { title: string; url: string }[];
 }

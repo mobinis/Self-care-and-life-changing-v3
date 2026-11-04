@@ -10,6 +10,7 @@ import { EditDailyChecklistModal } from '../components/habits/EditDailyChecklist
 import { TimeBlockingView } from '../components/timeblocking/TimeBlockingView';
 import { RoutineFlow } from '../types';
 import { getTodayFocusSummary } from '../utils/crossScreenSyncEngine';
+import { getDomainPresets } from '../services/relationshipEngine';
 
 export const TodayScreen: React.FC = () => {
   const {
@@ -29,7 +30,8 @@ export const TodayScreen: React.FC = () => {
     activeReminders,
     setIsReminderModalOpen,
     setIsCopilotOpen,
-    openQuickAdd
+    openQuickAdd,
+    scheduleDomainAction
   } = useApp();
 
   const [activeRoutine, setActiveRoutine] = useState<RoutineFlow | null>(null);
@@ -95,6 +97,25 @@ export const TodayScreen: React.FC = () => {
   const todayScheduleSummary = useMemo(() => {
     return getTodayFocusSummary(state, today);
   }, [state, today]);
+
+  // Milestone 4 & 5: Active Transformation Focus & Cross-Screen Sync
+  const activeCycle = useMemo(() => {
+    return (state.transformationCycles || []).find(c => c.status === 'active') || null;
+  }, [state.transformationCycles]);
+
+  const activeFocusDomains = useMemo(() => {
+    const allD = state.connectedDomains || [];
+    if (activeCycle && activeCycle.domainIds.length > 0) {
+      return allD.filter(d => activeCycle.domainIds.includes(d.id));
+    }
+    return allD.slice(0, 3);
+  }, [state.connectedDomains, activeCycle]);
+
+  const todayDomainBlocks = useMemo(() => {
+    return (state.connectedTimeBlocks || []).filter(
+      b => b.date === today && (b.linkedEntityType === 'domain' || b.domainId || b.linkedDomainId)
+    );
+  }, [state.connectedTimeBlocks, today]);
 
   const isHabitChecked = (id: string) => state.ev.some(e => e.n === id && e.d === today);
   const getHabitCount = (id: string) => {
@@ -370,7 +391,7 @@ export const TodayScreen: React.FC = () => {
           <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41] flex items-center justify-between gap-3 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
             <div className="min-w-0">
               <div className="text-[10px] font-mono text-[#E5A93C] font-bold">
-                NEXT UP AT {todayScheduleSummary.nextUpcomingBlock.startTime} ({todayScheduleSummary.nextUpcomingBlock.durationMinutes}m)
+                NEXT UP AT {todayScheduleSummary.nextUpcomingBlock.startTime} ({todayScheduleSummary.nextUpcomingBlock.durationMinutes ?? todayScheduleSummary.nextUpcomingBlock.estimatedDurationMinutes ?? 30}m)
               </div>
               <h4 className="text-xs font-bold text-[#F4F7F4] truncate light:text-[#1C221E] mt-0.5">
                 {todayScheduleSummary.nextUpcomingBlock.title}
@@ -388,6 +409,109 @@ export const TodayScreen: React.FC = () => {
           </div>
         ) : null}
       </div>
+
+      {/* 2a. Milestone 4 & 5: Active Transformation Focus Card */}
+      {activeFocusDomains.length > 0 && (
+        <div className="p-4 rounded-3xl bg-gradient-to-br from-[#1A2620] to-[#121A15] border border-[#3D7D62]/50 shadow-md relative overflow-hidden light:from-[#F0F8F3] light:to-white light:border-[#B7D8C5]">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <span className="py-0.5 px-2 rounded-full bg-[#10B981]/20 border border-[#10B981]/40 text-[10px] font-mono font-bold text-[#10B981] uppercase tracking-wider">
+                {activeCycle ? `${activeCycle.cycleDuration === 'custom' ? `${activeCycle.customDays || 30}-Day` : `${activeCycle.cycleDuration}-Day`} Sprint` : 'Personal Transformation Focus'}
+              </span>
+              {activeCycle && (
+                <span className="text-[10px] text-[#859A90] font-mono">
+                  Started {activeCycle.startDate}
+                </span>
+              )}
+            </div>
+
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setActiveTab('growth');
+              }}
+              className="text-[11px] font-bold text-[#10B981] hover:underline flex items-center gap-1"
+            >
+              <span>Studio</span>
+              <ChevronRight className="w-3 h-3" />
+            </button>
+          </div>
+
+          {/* Active Domains with 1-Tap Quick Action */}
+          <div className="flex flex-col gap-2 mt-2">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+              {activeFocusDomains.map(d => {
+                const presets = getDomainPresets(d.key);
+                const quickPreset = presets[0];
+                return (
+                  <div
+                    key={d.id}
+                    className="p-2.5 rounded-2xl bg-[#1B211E]/90 border border-[#384A41] shrink-0 flex items-center gap-2.5 light:bg-white light:border-[#E5E3DA] min-w-[210px]"
+                  >
+                    <span className="text-xl p-1.5 rounded-xl bg-[#242D29] light:bg-[#EFECE6] shrink-0">
+                      {d.icon}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-xs font-bold text-[#F4F7F4] truncate light:text-[#1C221E]">
+                        {d.name}
+                      </h4>
+                      <p className="text-[10px] text-[#859A90] truncate">
+                        {d.desiredOutcome || d.vision}
+                      </p>
+                    </div>
+
+                    {quickPreset && (
+                      <button
+                        onClick={() => {
+                          scheduleDomainAction(
+                            d.id,
+                            quickPreset.title,
+                            quickPreset.durationMinutes,
+                            today,
+                            quickPreset.defaultStartTime || '11:00'
+                          );
+                        }}
+                        className="py-1 px-2 rounded-xl bg-[#2A5643] text-[#34D399] hover:bg-[#3D7D62] hover:text-white transition-all text-[10px] font-bold shrink-0 flex items-center gap-1"
+                        title={`Schedule ${quickPreset.title} (${quickPreset.durationMinutes}m)`}
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>{quickPreset.durationMinutes}m</span>
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Today's Transformation Block if scheduled */}
+            {todayDomainBlocks.length > 0 && (
+              <div className="p-2.5 rounded-2xl bg-[#242D29]/70 border border-[#3D7D62]/40 flex items-center justify-between gap-2 light:bg-[#EBF5EE] light:border-[#B7D8C5]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-sm">🌟</span>
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-mono text-[#34D399] font-bold">
+                      TODAY'S SCHEDULED PROTOCOL
+                    </span>
+                    <h5 className="text-xs font-bold text-white truncate light:text-[#1C221E]">
+                      {todayDomainBlocks[0].title} ({todayDomainBlocks[0].startTime} – {todayDomainBlocks[0].endTime})
+                    </h5>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => {
+                    soundManager.playChime('click');
+                    setTodaySubView('timeblocking');
+                  }}
+                  className="py-1 px-2.5 rounded-xl bg-[#3D7D62] text-white text-[10px] font-bold hover:bg-[#2D6A4F] shrink-0"
+                >
+                  View Block
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* 2. Today's Focus Card */}
       {focusHabit && (

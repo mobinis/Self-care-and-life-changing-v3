@@ -31,6 +31,7 @@ export const VideoLibraryScreen: React.FC = () => {
     deleteVideoResource,
     toggleVideoFavorite,
     logVideoStudySession,
+    updateVideoResource,
     showToast,
     openQuickAdd
   } = useApp();
@@ -356,7 +357,7 @@ export const VideoLibraryScreen: React.FC = () => {
                 </div>
 
                 <div className="flex items-center justify-between pt-2.5 border-t border-[#384A41]/50 mt-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-[11px] font-semibold text-[#859A90] flex items-center gap-1">
                       <Clock className="w-3 h-3 text-[#E5A93C]" />
                       <span>{vid.durationLabel}</span>
@@ -366,6 +367,11 @@ export const VideoLibraryScreen: React.FC = () => {
                         • {vid.playCount} studied
                       </span>
                     ) : null}
+                    {vid.linkedDomainId && (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#10B981]/20 border border-[#10B981]/40 text-[#10B981] font-bold">
+                        🌟 {(state.connectedDomains || []).find(d => d.id === vid.linkedDomainId)?.name || 'Transformation'}
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-1.5">
@@ -438,6 +444,31 @@ export const VideoLibraryScreen: React.FC = () => {
                   <X className="w-4 h-4" />
                 </button>
               </div>
+            </div>
+
+            {/* Transformation Domain Linker */}
+            <div className="flex items-center justify-between p-2 rounded-xl bg-[#242D29]/60 border border-[#384A41]/60 text-xs light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+              <span className="text-[11px] font-bold text-[#859A90] light:text-[#5C655E] flex items-center gap-1">
+                <span>🌟</span>
+                <span>Transformation Domain:</span>
+              </span>
+              <select
+                value={activeVideo.linkedDomainId || ''}
+                onChange={e => {
+                  const newDomId = e.target.value || undefined;
+                  updateVideoResource(activeVideo.id, { linkedDomainId: newDomId });
+                  setActiveVideo(prev => prev ? { ...prev, linkedDomainId: newDomId } : null);
+                  showToast(newDomId ? 'Linked masterclass to domain' : 'Unlinked masterclass');
+                }}
+                className="py-1 px-2.5 rounded-lg bg-[#1B211E] border border-[#384A41] text-xs font-bold text-[#F4F7F4] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E] outline-hidden focus:border-[#3D7D62]"
+              >
+                <option value="">None (General Library)</option>
+                {(state.connectedDomains || []).map(dom => (
+                  <option key={dom.id} value={dom.id}>
+                    {dom.icon} {dom.name}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Video Canvas / Responsive Embed */}

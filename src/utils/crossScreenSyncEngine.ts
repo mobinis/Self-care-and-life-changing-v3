@@ -33,6 +33,8 @@ export interface TodayFocusSummary {
 export interface DailyAccomplishmentSummary {
   date: string;
   completedBlocks: { title: string; durationMinutes: number; category: string }[];
+  completedDomainActions?: { title: string; domainName: string; durationMinutes: number }[];
+  activeCycleFocus?: { cycleTitle: string; focusDomains: string[] };
   completedHabits: { title: string; nature: string; emoji: string }[];
   completedSteps: { title: string; goalTitle?: string }[];
   surfedUrges: { trigger: string; durationSeconds: number; outcome: string }[];
@@ -60,13 +62,15 @@ export function getTodayFocusSummary(
     .filter(b => b.date === todayDate)
     .sort((a, b) => parseTimeMinutes(a.startTime) - parseTimeMinutes(b.startTime));
 
+  const isBlockFinished = (b: ConnectedTimeBlock) => Boolean(b.isCompleted || b.outcome === 'completed');
+
   const totalBlocks = todayBlocks.length;
-  const completedBlocks = todayBlocks.filter(b => b.isCompleted).length;
+  const completedBlocks = todayBlocks.filter(isBlockFinished).length;
   const completionPercent = totalBlocks > 0 ? Math.round((completedBlocks / totalBlocks) * 100) : 0;
 
   // Find active block (current minute falls within [start, end])
   const activeBlock = todayBlocks.find(b => {
-    if (b.isCompleted) return false;
+    if (isBlockFinished(b)) return false;
     const startM = parseTimeMinutes(b.startTime);
     const endM = parseTimeMinutes(b.endTime);
     return currentMinutes >= startM && currentMinutes < endM;
@@ -74,7 +78,7 @@ export function getTodayFocusSummary(
 
   // Find next upcoming block (start time > current minute)
   const nextUpcomingBlock = todayBlocks.find(b => {
-    if (b.isCompleted) return false;
+    if (isBlockFinished(b)) return false;
     const startM = parseTimeMinutes(b.startTime);
     return startM > currentMinutes;
   }) || null;
@@ -111,14 +115,45 @@ export function compileDailyAccomplishments(
   state: AppState,
   dateStr: string = getTodayStr()
 ): DailyAccomplishmentSummary {
+  const isBlockFinished = (b: ConnectedTimeBlock) => Boolean(b.isCompleted || b.outcome === 'completed');
+
   // 1. Completed Time Blocks
-  const completedBlocks = (state.connectedTimeBlocks || [])
-    .filter(b => b.date === dateStr && b.isCompleted)
-    .map(b => ({
-      title: b.title,
-      durationMinutes: b.durationMinutes,
-      category: b.category
-    }));
+  const finishedBlocks = (state.connectedTimeBlocks || []).filter(
+    b => b.date === dateStr && isBlockFinished(b)
+  );
+
+  const completedBlocks = finishedBlocks.map(b => ({
+    title: b.title,
+    durationMinutes: b.durationMinutes ?? b.actualDurationMinutes ?? b.estimatedDurationMinutes ?? 30,
+    category: b.category
+  }));
+
+  // 1b. Transformation Domain Actions
+  const domainsList = state.connectedDomains || [];
+  const completedDomainActions = finishedBlocks
+    .filter(b => b.linkedEntityType === 'domain' || b.domainId || b.linkedDomainId)
+    .map(b => {
+      const domId = b.domainId || b.linkedDomainId || b.linkedEntityId;
+      const matchedDomain = domainsList.find(d => d.id === domId);
+      return {
+        title: b.title,
+        domainName: matchedDomain ? `${matchedDomain.icon} ${matchedDomain.name}` : 'Transformation Studio',
+        durationMinutes: b.durationMinutes ?? b.actualDurationMinutes ?? b.estimatedDurationMinutes ?? 30
+      };
+    });
+
+  // 1c. Active Transformation Cycle Focus
+  const activeCycle = (state.transformationCycles || []).find(c => c.status === 'active');
+  let activeCycleFocus: DailyAccomplishmentSummary['activeCycleFocus'];
+  if (activeCycle) {
+    const focusNames = activeCycle.domainIds
+      .map(id => domainsList.find(d => d.id === id)?.name)
+      .filter((n): n is string => Boolean(n));
+    activeCycleFocus = {
+      cycleTitle: `${activeCycle.cycleDuration === 'custom' ? `${activeCycle.customDays || 30}-Day` : `${activeCycle.cycleDuration}-Day`} Sprint`,
+      focusDomains: focusNames
+    };
+  }
 
   // 2. Completed Habits
   const activeHabits = state.nodes.filter(n => n.p !== '0' && !n.isArchived);
@@ -160,6 +195,17 @@ export function compileDailyAccomplishments(
   const snippetLines: string[] = [];
   snippetLines.push(`📅 **Daily Accomplishments (${dateStr})**\n`);
 
+  if (activeCycleFocus && activeCycleFocus.focusDomains.length > 0) {
+    snippetLines.push(`🌟 **Active Focus Cycle:** ${activeCycleFocus.cycleTitle} (${activeCycleFocus.focusDomains.join(', ')})`);
+    snippetLines.push('');
+  }
+
+  if (completedDomainActions.length > 0) {
+    snippetLines.push(`✨ **Transformation Protocols Completed:**`);
+    completedDomainActions.forEach(d => snippetLines.push(`• ${d.title} (${d.durationMinutes}m • ${d.domainName})`));
+    snippetLines.push('');
+  }
+
   if (completedBlocks.length > 0) {
     const totalMinutes = completedBlocks.reduce((acc, b) => acc + b.durationMinutes, 0);
     snippetLines.push(`⏱️ **Time Blocks Completed (${totalMinutes}m):**`);
@@ -194,6 +240,8 @@ export function compileDailyAccomplishments(
   return {
     date: dateStr,
     completedBlocks,
+    completedDomainActions,
+    activeCycleFocus,
     completedHabits,
     completedSteps,
     surfedUrges,

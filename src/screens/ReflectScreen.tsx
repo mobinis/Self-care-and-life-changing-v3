@@ -378,6 +378,28 @@ export const ReflectScreen: React.FC = () => {
               className="w-full p-3.5 rounded-2xl bg-[#121413] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90]/60 outline-hidden focus:border-[#3D7D62] focus:ring-2 focus:ring-[#3D7D62]/40 transition-all leading-[1.6] resize-none light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
             />
 
+            {/* Quick Domain Tag Suggestions */}
+            {(state.connectedDomains || []).length > 0 && (
+              <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
+                <span className="text-[#859A90] font-bold">Tag Domain:</span>
+                {(state.connectedDomains || []).slice(0, 5).map(d => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => {
+                      const tag = `#${d.key}`;
+                      if (!tagInput.includes(tag)) {
+                        setTagInput(prev => prev ? `${prev}, ${tag}` : tag);
+                      }
+                    }}
+                    className="px-2 py-0.5 rounded-lg bg-[#242D29] border border-[#384A41] text-[#34D399] hover:bg-[#2A5643] transition-colors light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                  >
+                    {d.icon} {d.name}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 flex-1 max-w-xs">
                 <Tag className="w-3.5 h-3.5 text-[#859A90]" />

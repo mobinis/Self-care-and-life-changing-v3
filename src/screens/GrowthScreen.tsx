@@ -11,6 +11,7 @@ import { PillarEditorModal } from '../components/pillars/PillarEditorModal';
 import { SkillEditorModal } from '../components/pillars/SkillEditorModal';
 import { GlobalMindMapTree } from '../components/pillars/GlobalMindMapTree';
 import { WorkoutHubView } from '../components/workout/WorkoutHubView';
+import { TransformationStudioView } from '../components/transformation/TransformationStudioView';
 import {
   Sparkles,
   GitBranch,
@@ -37,7 +38,7 @@ import { soundManager } from '../utils/soundHaptics';
 export const GrowthScreen: React.FC = () => {
   const { state, activeTab, addSkillNode, deleteSkillNode, toggleHabit, awardXp, showToast } = useApp();
 
-  const [activeSection, setActiveSection] = useState<'skills' | 'body' | 'roadmap' | 'lab' | 'recall' | 'library'>(
+  const [activeSection, setActiveSection] = useState<'skills' | 'studio' | 'body' | 'roadmap' | 'lab' | 'recall' | 'library'>(
     activeTab === 'body' || activeTab === 'workout' ? 'body' : 'skills'
   );
 
@@ -116,13 +117,28 @@ export const GrowthScreen: React.FC = () => {
         </div>
 
         {/* Secondary Navigation Segmented Tabs (Organized Growth & Learning Modules) */}
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 p-1 rounded-2xl bg-[#242D29] border border-[#384A41]/60 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+        <div className="flex items-center gap-1 p-1 rounded-2xl bg-[#242D29] border border-[#384A41]/60 overflow-x-auto scrollbar-none light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              setActiveSection('studio');
+            }}
+            className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
+              activeSection === 'studio'
+                ? 'bg-[#06B6D4] text-[#121413] shadow-xs'
+                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span className="text-[11px]">Looks & Life</span>
+          </button>
+
           <button
             onClick={() => {
               soundManager.playChime('click');
               setActiveSection('skills');
             }}
-            className={`py-2 px-1 rounded-xl text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1 transition-all ${
+            className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
               activeSection === 'skills'
                 ? 'bg-[#3D7D62] text-white shadow-xs'
                 : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
@@ -137,14 +153,14 @@ export const GrowthScreen: React.FC = () => {
               soundManager.playChime('click');
               setActiveSection('body');
             }}
-            className={`py-2 px-1 rounded-xl text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1 transition-all ${
+            className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
               activeSection === 'body'
                 ? 'bg-[#06B6D4] text-[#121413] shadow-xs'
                 : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
             }`}
           >
             <Dumbbell className="w-3.5 h-3.5" />
-            <span className="text-[11px]">Body & Calisthenics</span>
+            <span className="text-[11px]">Body</span>
           </button>
 
           <button
@@ -152,7 +168,7 @@ export const GrowthScreen: React.FC = () => {
               soundManager.playChime('click');
               setActiveSection('roadmap');
             }}
-            className={`py-2 px-1 rounded-xl text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1 transition-all ${
+            className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
               activeSection === 'roadmap'
                 ? 'bg-[#3D7D62] text-white shadow-xs'
                 : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
@@ -167,7 +183,7 @@ export const GrowthScreen: React.FC = () => {
               soundManager.playChime('click');
               setActiveSection('lab');
             }}
-            className={`py-2 px-1 rounded-xl text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1 transition-all ${
+            className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
               activeSection === 'lab'
                 ? 'bg-[#3D7D62] text-white shadow-xs'
                 : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
@@ -182,7 +198,7 @@ export const GrowthScreen: React.FC = () => {
               soundManager.playChime('click');
               setActiveSection('recall');
             }}
-            className={`py-2 px-1 rounded-xl text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1 transition-all ${
+            className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
               activeSection === 'recall'
                 ? 'bg-[#3D7D62] text-white shadow-xs'
                 : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
@@ -197,7 +213,7 @@ export const GrowthScreen: React.FC = () => {
               soundManager.playChime('click');
               setActiveSection('library');
             }}
-            className={`py-2 px-1 rounded-xl text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1 transition-all ${
+            className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
               activeSection === 'library'
                 ? 'bg-[#3D7D62] text-white shadow-xs'
                 : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
@@ -210,7 +226,7 @@ export const GrowthScreen: React.FC = () => {
       </div>
 
       {/* Prominent Quick-Switch Banner to Lab or Roadmap if viewing other sections */}
-      {activeSection !== 'lab' && activeSection !== 'roadmap' && activeSection !== 'body' && (
+      {activeSection !== 'lab' && activeSection !== 'roadmap' && activeSection !== 'body' && activeSection !== 'studio' && (
         <div
           onClick={() => setActiveSection('lab')}
           className="flex items-center justify-between p-3 rounded-2xl bg-gradient-to-r from-[#242D29] to-[#1B211E] border border-[#3D7D62]/40 hover:border-[#3D7D62] cursor-pointer transition-all active:scale-99 light:from-[#E8F3ED] light:to-white light:border-[#3D7D62]/30"
@@ -231,6 +247,9 @@ export const GrowthScreen: React.FC = () => {
           </span>
         </div>
       )}
+
+      {/* 0. SECTION: LOOKS & LIFE MAXING — PERSONAL TRANSFORMATION STUDIO */}
+      {activeSection === 'studio' && <TransformationStudioView />}
 
       {/* 1. SECTION: BODY & CALISTHENICS HUB (Moved to Growth & Learning Hub) */}
       {activeSection === 'body' && <WorkoutHubView />}
