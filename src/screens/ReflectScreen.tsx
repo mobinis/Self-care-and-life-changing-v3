@@ -22,6 +22,9 @@ import { VirtueLedgerCard } from '../components/habits/VirtueLedgerCard';
 import { ActiveRecallDeck } from '../components/reading/ActiveRecallDeck';
 import { DateUtils } from '../utils/dateUtils';
 import { compileDailyAccomplishments } from '../utils/crossScreenSyncEngine';
+import { ReviewWizardModal } from '../components/reviews/ReviewWizardModal';
+import { ReviewHistoryList } from '../components/reviews/ReviewHistoryList';
+import { ReviewPeriodType } from '../types';
 
 export const ReflectScreen: React.FC = () => {
   const {
@@ -34,10 +37,12 @@ export const ReflectScreen: React.FC = () => {
     showToast
   } = useApp();
 
-  const [reflectSubTab, setReflectSubTab] = useState<'journal' | 'virtues' | 'recall' | 'kindness'>('journal');
+  const [reflectSubTab, setReflectSubTab] = useState<'journal' | 'reviews' | 'virtues' | 'recall' | 'kindness'>('journal');
   const [isPinModalOpen, setIsPinModalOpen] = useState(false);
   const [isBreathModalOpen, setIsBreathModalOpen] = useState(false);
   const [isImpactModalOpen, setIsImpactModalOpen] = useState(false);
+  const [isReviewWizardOpen, setIsReviewWizardOpen] = useState(false);
+  const [reviewWizardType, setReviewWizardType] = useState<ReviewPeriodType>('weekly');
 
   // Daily Mood check-in (0: Difficult, 1: Low, 2: Neutral, 3: Good, 4: Great)
   const today = DateUtils.todayStr();

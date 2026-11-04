@@ -42,7 +42,8 @@ import {
   TaskPriority,
   TimeBlockOutcome,
   TaskStatus,
-  TaskPillar
+  TaskPillar,
+  PeriodReviewEntry
 } from '../types';
 import { SeedData } from '../data/seedData';
 import { DateUtils } from '../utils/dateUtils';
@@ -129,7 +130,7 @@ interface AppContextType {
   advanceAntiGoalStreak: (id: string) => void;
   updateLifeSprintMilestone: (idx: number) => void;
   updateCircadianConfig: (cfg: Partial<CircadianConfig>) => void;
-  updatePinConfig: (enabled: boolean, hash: string, lockJournal: boolean, lockUrges: boolean, lockAppLaunch: boolean) => void;
+  updatePinConfig: (enabled: boolean, hash: string, lockJournal: boolean, lockUrges: boolean, lockAppLaunch: boolean, lockReviews?: boolean) => void;
   unlockWithPin: (pin: string) => Promise<boolean>;
   isUnlocked: boolean;
   lockNow: () => void;
@@ -147,6 +148,10 @@ interface AppContextType {
   restoreBackupSnapshot: (snapshotId: string) => boolean;
   exportStateJson: () => string;
   importStateJson: (json: string) => boolean;
+  savePeriodReview: (review: Omit<PeriodReviewEntry, 'id' | 'completedAt' | 'xpAwarded' | 'coinsAwarded'>) => PeriodReviewEntry;
+  deletePeriodReview: (reviewId: string) => void;
+  restoreFromValidatedState: (newState: AppState) => Promise<void>;
+  factoryResetData: () => Promise<void>;
   addSkillNode: (node: Omit<NodeItem, 'id'>) => void;
   updateSkillNode: (id: string, updates: Partial<NodeItem>) => void;
   deleteSkillNode: (id: string) => void;
@@ -802,14 +807,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     showToast('Circadian schedule updated');
   };
 
-  const updatePinConfig = (enabled: boolean, hash: string, lockJournal: boolean, lockUrges: boolean, lockAppLaunch: boolean) => {
+  const updatePinConfig = (enabled: boolean, hash: string, lockJournal: boolean, lockUrges: boolean, lockAppLaunch: boolean, lockReviews?: boolean) => {
     setState(prev => ({
       ...prev,
       pinLockEnabled: enabled,
       pinHash: hash,
       lockJournal,
       lockUrges,
-      lockAppLaunch
+      lockAppLaunch,
+      lockReviews: lockReviews ?? prev.lockReviews ?? false
     }));
     showToast('PIN privacy settings updated');
   };
@@ -1033,8 +1039,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const importStateJson = (jsonStr: string): boolean => {
     try {
       const parsed = JSON.parse(jsonStr);
-      if (parsed && Array.isArray(parsed.nodes)) {
-        setState(parsed);
+      const candidate = parsed.state || parsed;
+      if (candidate && Array.isArray(candidate.nodes)) {
+        storagePersistence.ensureCompleteSchema(candidate);
+        setState(candidate);
         showToast('State successfully imported!');
         return true;
       }
@@ -1042,6 +1050,80 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       showToast('⚠️ Invalid JSON backup format');
     }
     return false;
+  };
+
+  const savePeriodReview = (
+    reviewData: Omit<PeriodReviewEntry, 'id' | 'completedAt' | 'xpAwarded' | 'coinsAwarded'>
+  ): PeriodReviewEntry => {
+    const isMonthly = reviewData.periodType === 'monthly';
+    const xpBonus = isMonthly ? 150 : 50;
+    const coinBonus = isMonthly ? 15 : 5;
+
+    const newReview: PeriodReviewEntry = {
+      id: 'rev_' + Date.now(),
+      completedAt: Date.now(),
+      xpAwarded: xpBonus,
+      coinsAwarded: coinBonus,
+      ...reviewData
+    };
+
+    setState(prev => ({
+      ...prev,
+      weeklyReviews: [newReview, ...(prev.weeklyReviews || [])]
+    }));
+
+    awardXp(xpBonus, `${isMonthly ? 'Monthly' : 'Weekly'} reflection review completed`);
+    awardCoins(coinBonus);
+
+    try {
+      confetti({
+        particleCount: 50,
+        spread: 60,
+        origin: { y: 0.7 }
+      });
+    } catch {
+      // safe fallback
+    }
+
+    soundManager.playChime('levelUp');
+    showToast(`✨ ${isMonthly ? 'Monthly' : 'Weekly'} review saved! (+${xpBonus} XP, +${coinBonus} 🪙)`);
+    return newReview;
+  };
+
+  const deletePeriodReview = (reviewId: string) => {
+    setState(prev => ({
+      ...prev,
+      weeklyReviews: (prev.weeklyReviews || []).filter(r => r.id !== reviewId)
+    }));
+    soundManager.playChime('click');
+    showToast('Review removed from history');
+  };
+
+  const restoreFromValidatedState = async (newState: AppState): Promise<void> => {
+    storagePersistence.ensureCompleteSchema(newState);
+    setState(newState);
+    await Promise.all([
+      storagePersistence.saveToLayer1(currentVariant, newState),
+      storagePersistence.saveToLayer2(currentVariant, newState)
+    ]);
+    soundManager.playChime('success');
+    showToast('System state successfully restored and verified!');
+  };
+
+  const factoryResetData = async (): Promise<void> => {
+    const fresh = SeedData.createInitialState();
+    setState(fresh);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.clear();
+      } catch {}
+    }
+    await Promise.all([
+      storagePersistence.saveToLayer1(currentVariant, fresh),
+      storagePersistence.saveToLayer2(currentVariant, fresh)
+    ]);
+    soundManager.playChime('click');
+    showToast('Factory reset complete. Initial sanctuary re-seeded.');
   };
 
   const addSkillNode = (nodeData: Omit<NodeItem, 'id'>) => {
@@ -3180,6 +3262,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         restoreBackupSnapshot,
         exportStateJson,
         importStateJson,
+        savePeriodReview,
+        deletePeriodReview,
+        restoreFromValidatedState,
+        factoryResetData,
         addSkillNode,
         updateSkillNode,
         deleteSkillNode,

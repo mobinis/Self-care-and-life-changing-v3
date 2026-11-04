@@ -1,0 +1,265 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  computePlannedVsActualExecution,
+  computeCategoryAllocation,
+  computeEnergyAllocation,
+  computeHabitMoodTrendSeries,
+  computeComparativeMetrics
+} from '../src/utils/analytics';
+import {
+  ConnectedTimeBlock,
+  ConnectedTask,
+  AppState
+} from '../src/types';
+import { SeedData } from '../src/data/seedData.js';
+
+test('BQ-018 & BQ-019: computePlannedVsActualExecution aggregates planned vs actual focus correctly', () => {
+  const sampleBlocks: ConnectedTimeBlock[] = [
+    {
+      id: 'tb_1',
+      title: 'Deep Coding',
+      date: '2026-11-04',
+      startTime: '09:00',
+      endTime: '10:30',
+      durationMinutes: 90,
+      actualDurationMinutes: 80,
+      category: 'deep-work',
+      energyLevel: 'high',
+      isCompleted: true,
+      subtasks: [],
+      createdAt: '2026-11-04T09:00:00Z',
+      updatedAt: '2026-11-04T10:30:00Z'
+    },
+    {
+      id: 'tb_2',
+      title: 'Fitness Session',
+      date: '2026-11-04',
+      startTime: '11:00',
+      endTime: '11:45',
+      durationMinutes: 45,
+      actualDurationMinutes: 45,
+      category: 'fitness',
+      energyLevel: 'medium',
+      isCompleted: true,
+      subtasks: [],
+      createdAt: '2026-11-04T11:00:00Z',
+      updatedAt: '2026-11-04T11:45:00Z'
+    },
+    {
+      id: 'tb_3',
+      title: 'Reading',
+      date: '2026-11-03',
+      startTime: '14:00',
+      endTime: '14:30',
+      durationMinutes: 30,
+      actualDurationMinutes: 30,
+      category: 'learning',
+      energyLevel: 'low',
+      isCompleted: false, // Incomplete! Actual should not count toward completed actual minutes
+      subtasks: [],
+      createdAt: '2026-11-03T14:00:00Z',
+      updatedAt: '2026-11-03T14:30:00Z'
+    }
+  ];
+
+  const analysis = computePlannedVsActualExecution(sampleBlocks, 7);
+
+  assert.equal(analysis.dailySeries.length, 7, 'Should generate series for exactly 7 days');
+  assert.equal(analysis.totalPlannedMinutes, 165, 'Total planned minutes must sum 90 + 45 + 30 = 165');
+  assert.equal(analysis.totalActualMinutes, 125, 'Total actual minutes completed must sum 80 + 45 = 125');
+  assert.equal(analysis.completionRatePercent, 76, 'Completion rate must be Math.round(125 / 165 * 100) = 76%');
+
+  // Verify daily series items
+  const dayNov4 = analysis.dailySeries.find(d => d.date === '2026-11-04');
+  assert.ok(dayNov4, 'Nov 4 point must exist in daily series');
+  assert.equal(dayNov4.plannedMinutes, 135, 'Nov 4 planned minutes must be 90 + 45 = 135');
+  assert.equal(dayNov4.actualMinutes, 125, 'Nov 4 actual minutes must be 80 + 45 = 125');
+  assert.equal(dayNov4.efficiencyRatio, 93, 'Nov 4 efficiency ratio must be Math.round(125/135*100) = 93%');
+});
+
+test('BQ-018 & BQ-019: computeCategoryAllocation properly categorizes time blocks and normalizes percentages', () => {
+  const blocks: ConnectedTimeBlock[] = [
+    {
+      id: 'b1',
+      title: 'Code review',
+      date: new Date().toISOString().slice(0, 10),
+      startTime: '09:00',
+      endTime: '10:00',
+      durationMinutes: 60,
+      category: 'deep-work',
+      energyLevel: 'high',
+      isCompleted: true,
+      subtasks: [],
+      createdAt: '2026-11-04T09:00:00Z',
+      updatedAt: '2026-11-04T10:00:00Z'
+    },
+    {
+      id: 'b2',
+      title: 'Strength workout',
+      date: new Date().toISOString().slice(0, 10),
+      startTime: '10:00',
+      endTime: '10:30',
+      durationMinutes: 30,
+      category: 'fitness',
+      energyLevel: 'high',
+      isCompleted: true,
+      subtasks: [],
+      createdAt: '2026-11-04T10:00:00Z',
+      updatedAt: '2026-11-04T10:30:00Z'
+    },
+    {
+      id: 'b3',
+      title: 'Mindful meditation',
+      date: new Date().toISOString().slice(0, 10),
+      startTime: '10:30',
+      endTime: '10:40',
+      durationMinutes: 10,
+      category: 'mindfulness',
+      energyLevel: 'recovery',
+      isCompleted: true,
+      subtasks: [],
+      createdAt: '2026-11-04T10:30:00Z',
+      updatedAt: '2026-11-04T10:40:00Z'
+    }
+  ];
+
+  const slices = computeCategoryAllocation(blocks, 7);
+
+  assert.ok(slices.length >= 3, 'Must return at least active slices');
+  const deepWork = slices.find(s => s.category === 'deep-work');
+  assert.ok(deepWork, 'Deep work slice must exist');
+  assert.equal(deepWork.minutes, 60);
+  assert.equal(deepWork.percentage, 60, '60 out of 100 minutes is 60%');
+
+  const fitness = slices.find(s => s.category === 'fitness');
+  assert.ok(fitness, 'Fitness slice must exist');
+  assert.equal(fitness.minutes, 30);
+  assert.equal(fitness.percentage, 30, '30 out of 100 minutes is 30%');
+
+  const mindfulness = slices.find(s => s.category === 'mindfulness');
+  assert.ok(mindfulness, 'Mindfulness slice must exist');
+  assert.equal(mindfulness.minutes, 10);
+  assert.equal(mindfulness.percentage, 10, '10 out of 100 minutes is 10%');
+
+  const totalPercentage = slices.reduce((acc, s) => acc + s.percentage, 0);
+  assert.equal(totalPercentage, 100, 'Percentages across active slices must sum to 100%');
+});
+
+test('BQ-018 & BQ-019: computeEnergyAllocation calculates distribution across high/medium/low/recovery', () => {
+  const tasks: ConnectedTask[] = [
+    {
+      id: 't1',
+      title: 'High energy task',
+      description: '',
+      domainId: 'domain_fitness_movement',
+      category: 'fitness',
+      energyLevel: 'high',
+      status: 'completed',
+      estimatedDurationMinutes: 60,
+      actualDurationMinutes: 60,
+      subtasks: [],
+      dependencies: [],
+      priority: 'high',
+      dueDate: '2026-11-04',
+      createdAt: '2026-11-04T00:00:00Z',
+      updatedAt: '2026-11-04T00:00:00Z'
+    },
+    {
+      id: 't2',
+      title: 'Recovery task',
+      description: '',
+      domainId: 'domain_sleep_recovery',
+      category: 'recovery',
+      energyLevel: 'recovery',
+      status: 'completed',
+      estimatedDurationMinutes: 20,
+      actualDurationMinutes: 20,
+      subtasks: [],
+      dependencies: [],
+      priority: 'low',
+      dueDate: '2026-11-04',
+      createdAt: '2026-11-04T00:00:00Z',
+      updatedAt: '2026-11-04T00:00:00Z'
+    }
+  ];
+
+  const breakdown = computeEnergyAllocation(tasks, []);
+
+  const totalMinutes = breakdown.reduce((acc, b) => acc + b.totalMinutes, 0);
+  assert.equal(totalMinutes, 80, 'Total minutes must be 60 + 20 = 80');
+  const highTier = breakdown.find(t => t.tier === 'high');
+  const recoveryTier = breakdown.find(t => t.tier === 'recovery');
+
+  assert.ok(highTier, 'High tier must exist');
+  assert.equal(highTier.count, 1);
+  assert.equal(highTier.totalMinutes, 60);
+  assert.equal(highTier.percentage, 50, '1 out of 2 tasks is 50%');
+
+  assert.ok(recoveryTier, 'Recovery tier must exist');
+  assert.equal(recoveryTier.count, 1);
+  assert.equal(recoveryTier.totalMinutes, 20);
+  assert.equal(recoveryTier.percentage, 50, '1 out of 2 tasks is 50%');
+});
+
+test('BQ-018 & BQ-019: computeHabitMoodTrendSeries properly links habit checks to mood journals', () => {
+  const state: AppState = {
+    ...SeedData.createInitialState(),
+    ev: [
+      { id: 'ev1', hid: 'h1', d: '2026-11-04', v: 1 },
+      { id: 'ev2', hid: 'h2', d: '2026-11-04', v: 1 },
+      { id: 'ev3', hid: 'h3', d: '2026-11-04', v: 1 },
+      { id: 'ev4', hid: 'h1', d: '2026-11-03', v: 1 }
+    ],
+    jr: [
+      { id: 'j1', d: '2026-11-04', m: 4, t: 'Great productive day' },
+      { id: 'j2', d: '2026-11-03', m: 2, t: 'Felt tired' }
+    ]
+  };
+
+  const trendSeries = computeHabitMoodTrendSeries(state, 7);
+
+  assert.equal(trendSeries.length, 7, 'Must generate 7 trend points for 7-day query');
+
+  const nov4Point = trendSeries.find(p => p.date === '2026-11-04');
+  assert.ok(nov4Point, 'Nov 4 point must exist');
+  assert.equal(nov4Point.habitsCompleted, 3, 'Nov 4 has 3 completed habit check-ins');
+  assert.equal(nov4Point.moodRating, 4, 'Nov 4 journal mood was 4');
+
+  const nov3Point = trendSeries.find(p => p.date === '2026-11-03');
+  assert.ok(nov3Point, 'Nov 3 point must exist');
+  assert.equal(nov3Point.habitsCompleted, 1, 'Nov 3 has 1 completed habit check-in');
+  assert.equal(nov3Point.moodRating, 2, 'Nov 3 journal mood was 2');
+});
+
+test('BQ-018 & BQ-019: computeComparativeMetrics calculates normalized 7d vs 30d variance deltas', () => {
+  const state: AppState = {
+    ...SeedData.createInitialState(),
+    connectedTimeBlocks: [
+      // 7-day block: 120 mins
+      {
+        id: 'tb_recent',
+        title: 'Deep Focus',
+        date: new Date().toISOString().slice(0, 10),
+        startTime: '09:00',
+        endTime: '11:00',
+        durationMinutes: 120,
+        actualDurationMinutes: 120,
+        category: 'deep-work',
+        energyLevel: 'high',
+        isCompleted: true,
+        subtasks: [],
+        createdAt: '2026-11-04T09:00:00Z',
+        updatedAt: '2026-11-04T11:00:00Z'
+      }
+    ]
+  };
+
+  const comp = computeComparativeMetrics(state);
+
+  assert.ok(comp.period7d, '7d period summary must exist');
+  assert.ok(comp.period30d, '30d period summary must exist');
+  assert.ok(comp.deltas, 'Deltas object must exist');
+  assert.equal(comp.period7d.focusMinutes, 120, '7d focus minutes should be 120');
+  assert.equal(comp.period30d.focusMinutes, 120, '30d focus minutes should be 120');
+});

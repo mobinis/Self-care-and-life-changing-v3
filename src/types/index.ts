@@ -159,8 +159,32 @@ export interface BackupSnapshot {
   stateJson: string;
 }
 
+export type ReviewPeriodType = 'weekly' | 'monthly';
+
+export interface ReviewPeriodSummary {
+  periodType: ReviewPeriodType;
+  startDate: string; // YYYY-MM-DD
+  endDate: string;   // YYYY-MM-DD
+  focusMinutesPlanned: number;
+  focusMinutesCompleted: number;
+  focusCompletionRate: number; // percentage (0-100)
+  tasksCompletedCount: number;
+  goalsCompletedCount: number;
+  domainMilestonesHit: { domainKey: string; domainName: string; count: number }[];
+  habitsTrackedDays: number;
+  habitConsistencyPercent: number;
+  bestHabitStreak: number;
+  workoutSessionsCount: number;
+  workoutVolumeKg?: number;
+  readingPagesCount: number;
+  screenTimeMinutesTotal: number;
+  intentionalScreenTimePercent: number;
+  averageMoodScore: number; // 0-4
+}
+
 export interface WeeklyReviewEntry {
   id: string;
+  periodType?: ReviewPeriodType;
   weekStartDate: string;
   weekEndDate: string;
   completedAt: number;
@@ -170,7 +194,16 @@ export interface WeeklyReviewEntry {
   focusSkillId?: string | null;
   focusSkillName?: string | null;
   xpAwarded: number;
+  // BQ-020 Enhanced review properties
+  summary?: ReviewPeriodSummary;
+  nextPeriodCommitments?: string;
+  vitalityRating?: number; // 1-5
+  focusDomainId?: string | null;
+  focusDomainName?: string | null;
+  coinsAwarded?: number;
 }
+
+export type PeriodReviewEntry = WeeklyReviewEntry;
 
 export interface ComebackBonusInfo {
   pending: boolean;
@@ -515,6 +548,7 @@ export interface AppState {
   lockJournal: boolean;
   lockUrges: boolean;
   lockAppLaunch: boolean;
+  lockReviews?: boolean;
   roadmapGoals: RoadmapGoal[];
   roadmapSteps: RoadmapStep[];
   roadmapTags: RoadmapTag[];

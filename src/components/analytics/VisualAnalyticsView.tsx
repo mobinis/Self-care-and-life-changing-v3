@@ -28,13 +28,30 @@ import {
   ChevronRight,
   Share2,
   Copy,
-  Target
+  Target,
+  BarChart2,
+  LayoutGrid
 } from 'lucide-react';
 import { DateUtils } from '../../utils/dateUtils';
 import { soundManager } from '../../utils/soundHaptics';
+import {
+  computePlannedVsActualExecution,
+  computeCategoryAllocation,
+  computeEnergyAllocation,
+  computeHabitMoodTrendSeries,
+  computeComparativeMetrics
+} from '../../utils/analytics';
+import {
+  CategoryDonutChart,
+  PlannedVsActualBarChart,
+  HabitMoodTrendChart,
+  EnergyDistributionBar,
+  Comparative7d30dGrid
+} from './AnalyticsCharts';
 
 type TimeframeOption = '7d' | '30d' | '90d' | 'all';
 type HeatmapDomain = 'all' | 'workout' | 'reading' | 'digital' | 'impact' | 'habit';
+type ChartPresentation = 'minimalist' | 'density';
 
 export const VisualAnalyticsView: React.FC = () => {
   const { state, showToast } = useApp();
@@ -42,6 +59,7 @@ export const VisualAnalyticsView: React.FC = () => {
   const [timeframe, setTimeframe] = useState<TimeframeOption>('30d');
   const [heatmapDomain, setHeatmapDomain] = useState<HeatmapDomain>('all');
   const [selectedHeatmapDate, setSelectedHeatmapDate] = useState<string | null>(null);
+  const [chartPresentation, setChartPresentation] = useState<ChartPresentation>('minimalist');
 
   const today = DateUtils.todayStr();
 
@@ -368,6 +386,27 @@ export const VisualAnalyticsView: React.FC = () => {
     return { cx, cy, r, axes, points, polygonPointsStr };
   }, [pillarScores]);
 
+  // 6. Milestone 6 Advanced Analytical Datasets
+  const plannedVsActualData = useMemo(() => {
+    return computePlannedVsActualExecution(state.connectedTimeBlocks || [], daysCount <= 7 ? 7 : 14);
+  }, [state.connectedTimeBlocks, daysCount]);
+
+  const categoryAllocationData = useMemo(() => {
+    return computeCategoryAllocation(state.connectedTimeBlocks || [], daysCount);
+  }, [state.connectedTimeBlocks, daysCount]);
+
+  const energyAllocationData = useMemo(() => {
+    return computeEnergyAllocation(state.connectedTasks || [], state.connectedTimeBlocks || []);
+  }, [state.connectedTasks, state.connectedTimeBlocks]);
+
+  const habitMoodTrendData = useMemo(() => {
+    return computeHabitMoodTrendSeries(state, daysCount <= 7 ? 7 : 14);
+  }, [state, daysCount]);
+
+  const comparativeData = useMemo(() => {
+    return computeComparativeMetrics(state);
+  }, [state]);
+
   // Copy Analytics Summary to Clipboard
   const handleCopySummary = () => {
     soundManager.playChime('click');
@@ -498,6 +537,98 @@ export const VisualAnalyticsView: React.FC = () => {
             steady forward velocity
           </span>
         </div>
+      </div>
+
+      {/* 2.5 Advanced Analytical SVG Charts Suite with Dual Presentation Mode */}
+      <div className="flex flex-col gap-4">
+        {/* View Switcher Header Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-xs light:bg-white light:border-[#E5E3DA]">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-[#3D7D62]/20 border border-[#3D7D62]/40 flex items-center justify-center text-base">
+              📊
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-xs font-black uppercase tracking-wider text-[#F4F7F4] light:text-[#1C221E]">
+                  Analytical Visualization Suite
+                </h3>
+                <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-[#10B981]/20 text-[#34D399] font-bold border border-[#10B981]/30">
+                  Pure SVG Engine
+                </span>
+              </div>
+              <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+                Dual-mode execution adherence, category time allocation & normalized velocity
+              </p>
+            </div>
+          </div>
+
+          {/* Interactive Dual Style Switcher */}
+          <div className="flex items-center p-1 rounded-2xl bg-[#121614] border border-[#2D3B34] light:bg-[#F2F0E8] light:border-[#DCD9CE]">
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setChartPresentation('minimalist');
+              }}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                chartPresentation === 'minimalist'
+                  ? 'bg-[#3D7D62] text-white shadow-xs'
+                  : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              }`}
+            >
+              <span>💎 Minimalist Cards</span>
+            </button>
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setChartPresentation('density');
+              }}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                chartPresentation === 'density'
+                  ? 'bg-[#3D7D62] text-white shadow-xs'
+                  : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              }`}
+            >
+              <span>📊 High-Density 7D/30D</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Dynamic Presentation Content */}
+        {chartPresentation === 'minimalist' ? (
+          <div className="flex flex-col gap-4">
+            {/* Planned vs Actual Focus Time */}
+            <PlannedVsActualBarChart analysis={plannedVsActualData} />
+
+            {/* Category Donut & Energy Distribution Side-by-Side on Desktop */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <CategoryDonutChart
+                slices={categoryAllocationData}
+                totalHoursLabel={`${timeframe.toUpperCase()} Focus`}
+              />
+              <EnergyDistributionBar breakdown={energyAllocationData} />
+            </div>
+
+            {/* Habit & Mood Correlation Polyline Curve */}
+            <HabitMoodTrendChart points={habitMoodTrendData} />
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {/* 7D vs 30D High-Density Normalized Comparison Cockpit */}
+            <Comparative7d30dGrid summary={comparativeData} />
+
+            {/* Side-by-Side Detailed Breakdown */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <CategoryDonutChart
+                slices={categoryAllocationData}
+                totalHoursLabel={`${timeframe.toUpperCase()} Distribution`}
+              />
+              <PlannedVsActualBarChart analysis={plannedVsActualData} />
+            </div>
+
+            <EnergyDistributionBar breakdown={energyAllocationData} />
+            <HabitMoodTrendChart points={habitMoodTrendData} />
+          </div>
+        )}
       </div>
 
       {/* 3. Cross-Domain Activity Heatmap Grid */}
