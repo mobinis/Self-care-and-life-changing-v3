@@ -39,17 +39,23 @@ import {
   computeCategoryAllocation,
   computeEnergyAllocation,
   computeHabitMoodTrendSeries,
-  computeComparativeMetrics
+  computeComparativeMetrics,
+  computeRadialGaugeMetrics,
+  computeMultiAxisPillarRadar,
+  computeMultivariateCorrelations
 } from '../../utils/analytics';
 import {
   CategoryDonutChart,
   PlannedVsActualBarChart,
   HabitMoodTrendChart,
   EnergyDistributionBar,
-  Comparative7d30dGrid
+  Comparative7d30dGrid,
+  RadialGaugeCluster,
+  PillarRadarOverlay,
+  MultivariateCorrelationsCard
 } from './AnalyticsCharts';
 
-type TimeframeOption = '7d' | '30d' | '90d' | 'all';
+type TimeframeOption = '7d' | '14d' | '30d' | '90d' | 'all';
 type HeatmapDomain = 'all' | 'workout' | 'reading' | 'digital' | 'impact' | 'habit';
 type ChartPresentation = 'minimalist' | 'density';
 
@@ -67,6 +73,7 @@ export const VisualAnalyticsView: React.FC = () => {
   const daysCount = useMemo(() => {
     switch (timeframe) {
       case '7d': return 7;
+      case '14d': return 14;
       case '30d': return 30;
       case '90d': return 90;
       case 'all': return 180;
@@ -407,6 +414,18 @@ export const VisualAnalyticsView: React.FC = () => {
     return computeComparativeMetrics(state);
   }, [state]);
 
+  const radialGaugeMetrics = useMemo(() => {
+    return computeRadialGaugeMetrics(state, timeframe === 'all' ? '90d' : timeframe);
+  }, [state, timeframe]);
+
+  const pillarRadarData = useMemo(() => {
+    return computeMultiAxisPillarRadar(state, timeframe === 'all' ? '30d' : timeframe);
+  }, [state, timeframe]);
+
+  const multivariateCorrelations = useMemo(() => {
+    return computeMultivariateCorrelations(state, timeframe === 'all' ? '30d' : timeframe);
+  }, [state, timeframe]);
+
   // Copy Analytics Summary to Clipboard
   const handleCopySummary = () => {
     soundManager.playChime('click');
@@ -442,7 +461,7 @@ export const VisualAnalyticsView: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-1.5 flex-wrap">
-          {(['7d', '30d', '90d', 'all'] as TimeframeOption[]).map(t => {
+          {(['7d', '14d', '30d', '90d'] as TimeframeOption[]).map(t => {
             const isSelected = timeframe === t;
             return (
               <button
@@ -451,13 +470,13 @@ export const VisualAnalyticsView: React.FC = () => {
                   soundManager.playChime('click');
                   setTimeframe(t);
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all ${
                   isSelected
                     ? 'bg-[#3D7D62] text-white shadow-xs'
                     : 'bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] hover:bg-[#384A41] light:bg-[#F7F6F2] light:text-[#5C655E]'
                 }`}
               >
-                {t === '7d' ? '7 Days' : t === '30d' ? '30 Days' : t === '90d' ? '90 Days' : 'All Time'}
+                {t.toUpperCase()}
               </button>
             );
           })}
@@ -592,6 +611,15 @@ export const VisualAnalyticsView: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {/* Radial Circular Progress Gauges */}
+        <RadialGaugeCluster metrics={radialGaugeMetrics} />
+
+        {/* Five-Pillar Spider Radar Equilibrium */}
+        <PillarRadarOverlay radarData={pillarRadarData} />
+
+        {/* Multivariate Behavioral Correlations */}
+        <MultivariateCorrelationsCard correlations={multivariateCorrelations} />
 
         {/* Dynamic Presentation Content */}
         {chartPresentation === 'minimalist' ? (

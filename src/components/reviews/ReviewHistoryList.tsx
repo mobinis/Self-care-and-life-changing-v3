@@ -18,9 +18,210 @@ import { useApp } from '../../context/AppContext';
 import { PeriodReviewEntry, ReviewPeriodType } from '../../types';
 import {
   formatMinutesToHoursMinutes,
-  generateReviewMarkdownExport
+  generateReviewMarkdownExport,
+  isReviewDue,
+  computeRollingStreakRecap,
+  ReviewDueStatus,
+  RollingStreakRecap
 } from '../../utils/reviewEngine';
 import { soundManager } from '../../utils/soundHaptics';
+
+interface ReviewDueBannerProps {
+  status: ReviewDueStatus;
+  onStart: (type: ReviewPeriodType) => void;
+}
+
+export const ReviewDueBanner: React.FC<ReviewDueBannerProps> = ({ status, onStart }) => {
+  const isMonthly = status.periodType === 'monthly';
+  const isOverdue = status.daysOverdue > 0;
+
+  return (
+    <div
+      className={`p-4 rounded-3xl border shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 transition-all ${
+        isMonthly
+          ? 'bg-gradient-to-r from-[#2A2111]/90 via-[#1F1B12]/90 to-[#18201C]/90 border-[#E5A93C]/50'
+          : isOverdue
+          ? 'bg-gradient-to-r from-[#2A1818]/90 via-[#201818]/90 to-[#18201C]/90 border-[#EF4444]/50'
+          : 'bg-gradient-to-r from-[#173024]/90 via-[#18261F]/90 to-[#18201C]/90 border-[#34D399]/40'
+      }`}
+    >
+      <div className="flex items-start gap-3">
+        <div
+          className={`w-10 h-10 rounded-2xl flex items-center justify-center text-xl shrink-0 ${
+            isMonthly
+              ? 'bg-[#E5A93C]/20 border border-[#E5A93C]/30 text-[#E5A93C]'
+              : isOverdue
+              ? 'bg-[#EF4444]/20 border border-[#EF4444]/30 text-[#F87171]'
+              : 'bg-[#10B981]/20 border border-[#10B981]/30 text-[#34D399]'
+          }`}
+        >
+          {isMonthly ? '🪐' : isOverdue ? '⏳' : '🪞'}
+        </div>
+        <div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="text-sm font-black text-[#F4F7F4] light:text-[#1C221E]">
+              {status.title}
+            </h3>
+            {isOverdue && (
+              <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-[#EF4444]/20 text-[#F87171] font-bold border border-[#EF4444]/30">
+                {status.daysOverdue}d Overdue
+              </span>
+            )}
+            <span
+              className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold ${
+                isMonthly
+                  ? 'bg-[#E5A93C]/15 text-[#E5A93C] border border-[#E5A93C]/30'
+                  : 'bg-[#10B981]/15 text-[#34D399] border border-[#10B981]/30'
+              }`}
+            >
+              +{isMonthly ? '100' : '50'} XP
+            </span>
+          </div>
+          <p className="text-xs text-[#859A90] light:text-[#5C655E] mt-1 max-w-xl">
+            {status.message}
+          </p>
+        </div>
+      </div>
+
+      <button
+        onClick={() => {
+          soundManager.playChime('click');
+          onStart(status.periodType);
+        }}
+        className={`px-4 py-2.5 rounded-2xl text-xs font-bold font-mono tracking-wide transition-all shadow-md active:scale-95 shrink-0 flex items-center justify-center gap-1.5 ${
+          isMonthly
+            ? 'bg-[#E5A93C] text-black hover:bg-[#F59E0B]'
+            : isOverdue
+            ? 'bg-[#EF4444] text-white hover:bg-[#DC2626]'
+            : 'bg-[#10B981] text-black hover:bg-[#34D399]'
+        }`}
+      >
+        <span>Begin {isMonthly ? 'Monthly Audit' : 'Synthesis'}</span>
+        <Sparkles className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+};
+
+export const RollingStreakRecapCard: React.FC<{ recap: RollingStreakRecap }> = ({ recap }) => {
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [selectedDayIndex, setSelectedDayIndex] = useState<number | null>(null);
+
+  const selectedDay = selectedDayIndex !== null ? recap.days[selectedDayIndex] : null;
+
+  return (
+    <div className="p-4 rounded-3xl bg-[#1B211E]/90 border border-[#384A41]/80 shadow-md light:bg-white light:border-[#E5E3DA]">
+      <div
+        className="flex items-center justify-between cursor-pointer select-none"
+        onClick={() => setIsCollapsed(!isCollapsed)}
+      >
+        <div className="flex items-center gap-2">
+          <Flame className="w-4 h-4 text-[#F59E0B]" />
+          <div>
+            <h3 className="text-sm font-bold text-[#F4F7F4] light:text-[#1C221E]">
+              4-Week Momentum Matrix
+            </h3>
+            <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+              Rolling 28-day cross-pillar activity & rhythm consistency
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="hidden sm:flex items-center gap-1.5 font-mono text-xs text-[#859A90]">
+            <span>Current: <strong className="text-[#34D399] tabular-nums">{recap.currentStreak}d</strong></span>
+            <span>·</span>
+            <span>Best: <strong className="text-[#F4F7F4] light:text-[#1C221E] tabular-nums">{recap.bestStreak}d</strong></span>
+            <span>·</span>
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#10B981]/15 text-[#34D399] font-bold border border-[#10B981]/30 tabular-nums">
+              {recap.adherencePercent}%
+            </span>
+          </div>
+          <button
+            type="button"
+            className="p-1 rounded-lg text-[#859A90] hover:text-[#F4F7F4] transition-colors"
+            aria-label={isCollapsed ? 'Expand matrix' : 'Collapse matrix'}
+          >
+            {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+          </button>
+        </div>
+      </div>
+
+      {!isCollapsed && (
+        <div className="mt-3 pt-3 border-t border-[#384A41]/40">
+          {/* 28-Day Grid */}
+          <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+            {recap.days.map((day, idx) => {
+              const isSelected = selectedDayIndex === idx;
+              let bg = 'bg-[#242D29] light:bg-[#EAE7DD]';
+              if (day.intensity === 1) bg = 'bg-[#144534] text-[#A7F3D0]';
+              else if (day.intensity === 2) bg = 'bg-[#059669] text-white';
+              else if (day.intensity === 3) bg = 'bg-[#34D399] text-black shadow-[0_0_8px_rgba(52,211,153,0.3)]';
+
+              return (
+                <div
+                  key={day.date}
+                  onClick={() => setSelectedDayIndex(isSelected ? null : idx)}
+                  className={`h-9 rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all border ${
+                    isSelected ? 'ring-2 ring-[#34D399] scale-105 z-10' : 'border-transparent hover:scale-102'
+                  } ${bg}`}
+                  title={`${day.date}: ${day.pillars.join(', ') || 'No activity'}`}
+                >
+                  <span className="text-[10px] font-mono font-bold">{day.date.slice(-2)}</span>
+                  <div className="flex gap-0.5 mt-0.5">
+                    {day.pillars.slice(0, 3).map((_, pIdx) => (
+                      <span
+                        key={pIdx}
+                        className="w-1 h-1 rounded-full bg-current opacity-70"
+                      />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Day Inspection Detail Bar */}
+          {selectedDay && (
+            <div className="mt-3 p-2.5 rounded-xl bg-[#18201C] border border-[#384A41]/60 flex items-center justify-between text-xs text-[#859A90] light:bg-[#FAF9F5] light:border-[#E5E3DA]">
+              <div className="flex items-center gap-2">
+                <span className="font-mono font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                  {selectedDay.date}
+                </span>
+                <span>·</span>
+                <span>
+                  {selectedDay.pillars.length > 0
+                    ? `Pillars: ${selectedDay.pillars.join(' · ')}`
+                    : 'Rest / Inactive'}
+                </span>
+              </div>
+              <span className="font-mono text-[11px] text-[#34D399]">
+                {selectedDay.count} logged actions
+              </span>
+            </div>
+          )}
+
+          {/* Legend and Summary Stats */}
+          <div className="mt-3 flex items-center justify-between text-[11px] text-[#859A90] light:text-[#5C655E] flex-wrap gap-2">
+            <div className="flex items-center gap-2">
+              <span>Intensity:</span>
+              <div className="flex items-center gap-1">
+                <div className="w-2.5 h-2.5 rounded bg-[#242D29] light:bg-[#EAE7DD]" title="Inactive" />
+                <div className="w-2.5 h-2.5 rounded bg-[#144534]" title="1 Pillar" />
+                <div className="w-2.5 h-2.5 rounded bg-[#059669]" title="2 Pillars" />
+                <div className="w-2.5 h-2.5 rounded bg-[#34D399]" title="3+ Pillars" />
+              </div>
+            </div>
+
+            <div className="font-mono">
+              <span className="text-[#34D399] font-bold">{recap.activeDaysCount}</span> of {recap.totalDays} days active ({recap.adherencePercent}%)
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 interface ReviewHistoryListProps {
   onStartReview: (type: ReviewPeriodType) => void;
@@ -81,8 +282,21 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
     }
   };
 
+  const weeklyDue = isReviewDue(state, 'weekly');
+  const monthlyDue = isReviewDue(state, 'monthly');
+  const streakRecap = computeRollingStreakRecap(state, 28);
+  const activeDue = monthlyDue.isDue && monthlyDue.daysOverdue >= weeklyDue.daysOverdue ? monthlyDue : (weeklyDue.isDue ? weeklyDue : (monthlyDue.isDue ? monthlyDue : null));
+
   return (
     <div className="flex flex-col gap-4">
+      {/* Review Due Schedule Reminder Banner */}
+      {activeDue && (
+        <ReviewDueBanner status={activeDue} onStart={onStartReview} />
+      )}
+
+      {/* 4-Week Rolling Streak Recap Matrix */}
+      <RollingStreakRecapCard recap={streakRecap} />
+
       {/* Top Action & Filter Controls */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] light:bg-white light:border-[#E5E3DA]">
         {/* Filter Pills */}

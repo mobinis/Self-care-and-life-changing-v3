@@ -566,3 +566,349 @@ export function computeComparativeMetrics(state: AppState): ComparativeAnalytics
     }
   };
 }
+
+export type TimeHorizon = '7d' | '14d' | '30d' | '90d';
+
+export function horizonToDays(horizon: TimeHorizon | number): number {
+  if (typeof horizon === 'number') return horizon;
+  switch (horizon) {
+    case '7d': return 7;
+    case '14d': return 14;
+    case '30d': return 30;
+    case '90d': return 90;
+    default: return 7;
+  }
+}
+
+export interface RadialGaugeMetrics {
+  focusGoalPercent: number;        // Actual focus minutes vs daily target (e.g., 120m daily target)
+  habitConsistencyPercent: number; // Habit completion rate across tracked days
+  deepWorkPercent: number;          // % of minutes in deep-work / creative
+  energyBalancePercent: number;     // Proportion of recovery / low energy preventing burnout
+  averageDailyFocusMinutes: number;
+  totalActiveDays: number;
+}
+
+/**
+ * Computes radial circular gauge metrics for a given time window
+ */
+export function computeRadialGaugeMetrics(
+  state: AppState,
+  horizon: TimeHorizon | number = '7d'
+): RadialGaugeMetrics {
+  const days = horizonToDays(horizon);
+  const startDate = DateUtils.daysAgoStr(days);
+
+  // Time block executions
+  const relevantBlocks = (state.connectedTimeBlocks || []).filter(b => b.date >= startDate);
+  let totalActualMinutes = 0;
+  let deepWorkMinutes = 0;
+  let recoveryMinutes = 0;
+  const activeDaysSet = new Set<string>();
+
+  relevantBlocks.forEach(b => {
+    if (b.outcome === 'completed' || b.isCompleted) {
+      const mins = b.actualDurationMinutes ?? b.estimatedDurationMinutes ?? b.durationMinutes ?? 30;
+      totalActualMinutes += mins;
+      activeDaysSet.add(b.date);
+
+      const cat = (b.category || '').toLowerCase();
+      if (cat === 'deep-work' || cat === 'code' || cat === 'writing' || cat === 'creative') {
+        deepWorkMinutes += mins;
+      } else if (cat === 'recovery' || cat === 'health' || cat === 'mindset' || cat === 'care') {
+        recoveryMinutes += mins;
+      }
+    }
+  });
+
+  const avgDailyFocus = Math.round(totalActualMinutes / (days || 1));
+  const dailyTargetMinutes = 120; // 2 hours daily baseline
+  const focusGoalPercent = Math.min(100, Math.round((avgDailyFocus / dailyTargetMinutes) * 100));
+
+  // Habit consistency
+  const habitEvents = (state.ev || []).filter(e => e.d >= startDate);
+  const totalHabits = state.nodes.filter(n => n.p !== '0' || n.nature === 'habit').length || 1;
+  const totalPossible = totalHabits * days;
+  const habitConsistencyPercent = totalPossible > 0
+    ? Math.min(100, Math.round((habitEvents.length / totalPossible) * 100))
+    : 0;
+
+  // Deep work ratio
+  const deepWorkPercent = totalActualMinutes > 0
+    ? Math.min(100, Math.round((deepWorkMinutes / totalActualMinutes) * 100))
+    : 0;
+
+  // Energy Balance
+  const energyBalancePercent = totalActualMinutes > 0
+    ? Math.min(100, Math.round(((recoveryMinutes * 2 + deepWorkMinutes) / (totalActualMinutes * 1.5)) * 100))
+    : 80;
+
+  return {
+    focusGoalPercent,
+    habitConsistencyPercent,
+    deepWorkPercent,
+    energyBalancePercent,
+    averageDailyFocusMinutes: avgDailyFocus,
+    totalActiveDays: activeDaysSet.size
+  };
+}
+
+export interface MultivariateCorrelationItem {
+  key: string;
+  factorName: string;
+  factorIcon: string;
+  category: 'habit' | 'sleep' | 'focus';
+  deltaPercent: number;
+  sampleDays: number;
+  insightProse: string;
+  confidence: 'high' | 'moderate' | 'emerging';
+}
+
+/**
+ * Computes deep correlations between habits, sleep/curfew consistency, and daily mood
+ */
+export function computeMultivariateCorrelations(
+  state: AppState,
+  horizon: TimeHorizon | number = '30d'
+): MultivariateCorrelationItem[] {
+  const days = horizonToDays(horizon);
+  const startDate = DateUtils.daysAgoStr(days);
+
+  // Map mood by date (0-4)
+  const moodByDate = new Map<string, number>();
+  (state.jr || []).forEach(j => {
+    if (j.d >= startDate && typeof j.m === 'number') {
+      moodByDate.set(j.d, j.m);
+    }
+  });
+
+  const items: MultivariateCorrelationItem[] = [];
+
+  // 1. Habit-level correlations
+  const habits = state.nodes.filter(n => n.p !== '0' || n.nature === 'habit');
+  habits.forEach(habit => {
+    const doneDates = new Set(
+      (state.ev || []).filter(e => e.n === habit.id && e.d >= startDate).map(e => e.d)
+    );
+
+    let sumDone = 0;
+    let countDone = 0;
+    let sumNotDone = 0;
+    let countNotDone = 0;
+
+    moodByDate.forEach((mood, d) => {
+      if (doneDates.has(d)) {
+        sumDone += mood;
+        countDone++;
+      } else {
+        sumNotDone += mood;
+        countNotDone++;
+      }
+    });
+
+    if (countDone >= 2) {
+      const avgDone = sumDone / countDone;
+      const avgNotDone = countNotDone > 0 ? sumNotDone / countNotDone : 2.0;
+      const deltaPercent = Math.round(((avgDone - avgNotDone) / 4) * 100);
+
+      items.push({
+        key: `habit_${habit.id}`,
+        factorName: habit.n,
+        factorIcon: habit.e || '✨',
+        category: 'habit',
+        deltaPercent,
+        sampleDays: countDone,
+        confidence: countDone >= 7 ? 'high' : countDone >= 4 ? 'moderate' : 'emerging',
+        insightProse: deltaPercent >= 0
+          ? `Completing "${habit.n}" is associated with a +${deltaPercent}% uplift in evening mood.`
+          : `Skipping "${habit.n}" drops recorded energy by ${Math.abs(deltaPercent)}%.`
+      });
+    }
+  });
+
+  // 2. Circadian Screen Curfew adherence correlation
+  const curfewConfig = state.circadianConfig;
+  if (curfewConfig && curfewConfig.enabled) {
+    let curfewCompliantMoodSum = 0;
+    let curfewCompliantCount = 0;
+    let curfewBreachedMoodSum = 0;
+    let curfewBreachedCount = 0;
+
+    // Check evening screen time logs or blocks past 22:00
+    const lateNightDates = new Set<string>();
+    (state.connectedTimeBlocks || []).forEach(b => {
+      if (b.startTime >= '22:00' && (b.category === 'work' || b.category === 'digital' || b.category === 'deep-work')) {
+        lateNightDates.add(b.date);
+      }
+    });
+
+    moodByDate.forEach((mood, d) => {
+      if (lateNightDates.has(d)) {
+        curfewBreachedMoodSum += mood;
+        curfewBreachedCount++;
+      } else {
+        curfewCompliantMoodSum += mood;
+        curfewCompliantCount++;
+      }
+    });
+
+    if (curfewCompliantCount >= 2) {
+      const avgCompliant = curfewCompliantMoodSum / curfewCompliantCount;
+      const avgBreached = curfewBreachedCount > 0 ? curfewBreachedMoodSum / curfewBreachedCount : 2.0;
+      const deltaPercent = Math.round(((avgCompliant - avgBreached) / 4) * 100);
+
+      items.push({
+        key: 'circadian_screen_curfew',
+        factorName: 'Circadian Screen Curfew',
+        factorIcon: '🌙',
+        category: 'sleep',
+        deltaPercent,
+        sampleDays: curfewCompliantCount,
+        confidence: curfewCompliantCount >= 7 ? 'high' : 'moderate',
+        insightProse: `Respecting the ${curfewConfig.screenCurfewHoursBeforeSleep}h pre-sleep screen curfew produces a +${deltaPercent}% surge in next-day mood.`
+      });
+    }
+  }
+
+  // 3. Deep Work (>60m) Focus Day correlation
+  const focusDatesWith60m = new Set<string>();
+  const dailyFocusMinutes = new Map<string, number>();
+  (state.connectedTimeBlocks || []).forEach(b => {
+    if (b.outcome === 'completed' || b.isCompleted) {
+      const mins = b.actualDurationMinutes ?? b.estimatedDurationMinutes ?? 30;
+      dailyFocusMinutes.set(b.date, (dailyFocusMinutes.get(b.date) || 0) + mins);
+    }
+  });
+
+  dailyFocusMinutes.forEach((mins, d) => {
+    if (mins >= 60) focusDatesWith60m.add(d);
+  });
+
+  let deepDayMoodSum = 0;
+  let deepDayCount = 0;
+  let lightDayMoodSum = 0;
+  let lightDayCount = 0;
+
+  moodByDate.forEach((mood, d) => {
+    if (focusDatesWith60m.has(d)) {
+      deepDayMoodSum += mood;
+      deepDayCount++;
+    } else {
+      lightDayMoodSum += mood;
+      lightDayCount++;
+    }
+  });
+
+  if (deepDayCount >= 2) {
+    const avgDeep = deepDayMoodSum / deepDayCount;
+    const avgLight = lightDayCount > 0 ? lightDayMoodSum / lightDayCount : 2.0;
+    const deltaPercent = Math.round(((avgDeep - avgLight) / 4) * 100);
+
+    items.push({
+      key: 'deep_work_focus',
+      factorName: '60m+ Deep Work Days',
+      factorIcon: '⚡',
+      category: 'focus',
+      deltaPercent,
+      sampleDays: deepDayCount,
+      confidence: deepDayCount >= 7 ? 'high' : 'moderate',
+      insightProse: `Days with over 60 minutes of uninterrupted focus show a +${deltaPercent}% higher evening fulfillment.`
+    });
+  }
+
+  // Sort by highest positive impact
+  return items.sort((a, b) => b.deltaPercent - a.deltaPercent);
+}
+
+export interface MultiAxisRadarDimension {
+  key: string;
+  label: string;
+  score: number; // 0 to 100
+  color: string;
+  icon: string;
+  details: string;
+}
+
+export interface MultiAxisRadarData {
+  dimensions: MultiAxisRadarDimension[];
+  dominantAxis: string;
+  overallSymmetryScore: number; // 0 to 100
+}
+
+/**
+ * Computes multi-axis balanced radar polygon scores across 5 pillars
+ */
+export function computeMultiAxisPillarRadar(
+  state: AppState,
+  horizon: TimeHorizon | number = '30d'
+): MultiAxisRadarData {
+  const days = horizonToDays(horizon);
+  const startDate = DateUtils.daysAgoStr(days);
+
+  // 1. Learn (Recall, books, wisdom)
+  const learnEvents = (state.ev || []).filter(e => {
+    if (e.d < startDate) return false;
+    const node = (state.nodes || []).find(n => n.id === e.n);
+    return node ? node.p === 'learn' || node.id === 'learn' : false;
+  }).length;
+  const readingSessions = (state.readingSessions || []).filter(r => r.date >= startDate).length;
+  const learnRaw = learnEvents * 10 + readingSessions * 15;
+  const learnScore = Math.min(100, Math.max(15, Math.round(learnRaw * (30 / days))));
+
+  // 2. Build (Deep work, projects, tasks)
+  const buildEvents = (state.ev || []).filter(e => {
+    if (e.d < startDate) return false;
+    const node = (state.nodes || []).find(n => n.id === e.n);
+    return node ? node.p === 'build' || node.id === 'build' : false;
+  }).length;
+  const completedTasks = (state.connectedTasks || []).filter(t => t.status === 'done').length;
+  const buildRaw = buildEvents * 8 + completedTasks * 6;
+  const buildScore = Math.min(100, Math.max(15, Math.round(buildRaw * (30 / days))));
+
+  // 3. Body (Calisthenics, movement, workouts)
+  const bodyEvents = (state.ev || []).filter(e => {
+    if (e.d < startDate) return false;
+    const node = (state.nodes || []).find(n => n.id === e.n);
+    return node ? node.p === 'body' || node.id === 'body' : false;
+  }).length;
+  const workoutSessions = (state.workoutSessions || []).filter(w => w.date >= startDate).length;
+  const bodyRaw = bodyEvents * 10 + workoutSessions * 20;
+  const bodyScore = Math.min(100, Math.max(15, Math.round(bodyRaw * (30 / days))));
+
+  // 4. Mind (Urge surfing, breathwork, meditation)
+  const urgesSurfed = (state.urges || []).filter(u => u.d >= startDate && u.outcomeStatus === 'SURFED').length;
+  const reflections = (state.jr || []).filter(j => j.d >= startDate).length;
+  const mindRaw = urgesSurfed * 15 + reflections * 10;
+  const mindScore = Math.min(100, Math.max(15, Math.round(mindRaw * (30 / days))));
+
+  // 5. Care (Kindness, virtues, relationships)
+  const deeds = (state.impactDeeds || []).filter(d => d.date >= startDate).length;
+  const goodDeeds = (state.goodDeeds || []).filter(d => d.d >= startDate).length;
+  const virtuesChecked = (state.virtueRecords || []).filter(v => v.date >= startDate).length;
+  const careRaw = deeds * 15 + goodDeeds * 10 + virtuesChecked * 10;
+  const careScore = Math.min(100, Math.max(15, Math.round(careRaw * (30 / days))));
+
+  const dimensions: MultiAxisRadarDimension[] = [
+    { key: 'learn', label: 'Learn & Wisdom', score: learnScore, color: '#3B82F6', icon: '🧠', details: `${learnEvents} items studied` },
+    { key: 'build', label: 'Build & Deep Flow', score: buildScore, color: '#E5A93C', icon: '⚡', details: `${completedTasks} tasks shipped` },
+    { key: 'body', label: 'Body & Vitality', score: bodyScore, color: '#3D7D62', icon: '💪', details: `${workoutSessions} workouts completed` },
+    { key: 'mind', label: 'Mind & Defusion', score: mindScore, color: '#8B5CF6', icon: '🌊', details: `${urgesSurfed} urges surfed` },
+    { key: 'care', label: 'Care & Virtues', score: careScore, color: '#14B8A6', icon: '🤝', details: `${deeds + goodDeeds} deeds logged` }
+  ];
+
+  // Find dominant
+  const sorted = [...dimensions].sort((a, b) => b.score - a.score);
+  const dominantAxis = sorted[0]?.label || 'Balanced';
+
+  // Compute symmetry variance
+  const avg = dimensions.reduce((acc, d) => acc + d.score, 0) / dimensions.length;
+  const variance = dimensions.reduce((acc, d) => acc + Math.pow(d.score - avg, 2), 0) / dimensions.length;
+  const overallSymmetryScore = Math.max(0, Math.min(100, Math.round(100 - Math.sqrt(variance))));
+
+  return {
+    dimensions,
+    dominantAxis,
+    overallSymmetryScore
+  };
+}
+

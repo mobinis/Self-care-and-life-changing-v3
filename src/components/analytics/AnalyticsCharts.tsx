@@ -5,7 +5,10 @@ import {
   DailyExecutionPoint,
   EnergyAllocationBreakdown,
   HabitMoodTrendPoint,
-  ComparativeAnalyticsSummary
+  ComparativeAnalyticsSummary,
+  RadialGaugeMetrics,
+  MultiAxisRadarData,
+  MultivariateCorrelationItem
 } from '../../utils/analytics';
 import { soundManager } from '../../utils/soundHaptics';
 import {
@@ -20,7 +23,14 @@ import {
   Sparkles,
   ArrowUpRight,
   ArrowDownRight,
-  Info
+  Info,
+  Compass,
+  Activity,
+  Moon,
+  ShieldCheck,
+  ChevronDown,
+  ChevronUp,
+  Target
 } from 'lucide-react';
 
 // ============================================================
@@ -649,6 +659,439 @@ export const Comparative7d30dGrid: React.FC<Comparative7d30dGridProps> = ({
           );
         })}
       </div>
+    </div>
+  );
+};
+
+// ============================================================
+// 6. RADIAL CIRCULAR PROGRESS GAUGES
+// ============================================================
+
+interface RadialGaugeProps {
+  value: number; // 0-100
+  title: string;
+  subtitle: string;
+  icon: React.ReactNode;
+  strokeColor: string;
+  badgeLabel?: string;
+}
+
+export const RadialProgressGauge: React.FC<RadialGaugeProps> = ({
+  value,
+  title,
+  subtitle,
+  icon,
+  strokeColor
+}) => {
+  const radius = 38;
+  const strokeWidth = 8;
+  const circumference = 2 * Math.PI * radius;
+  const clampedValue = Math.max(0, Math.min(100, Math.round(value)));
+  const strokeDashoffset = circumference - (clampedValue / 100) * circumference;
+
+  return (
+    <div className="flex flex-col items-center p-3.5 rounded-2xl bg-[#18201C] border border-[#384A41]/60 light:bg-[#FAF9F5] light:border-[#E5E3DA] transition-all hover:border-[#34D399]/40">
+      <div className="relative w-24 h-24 flex items-center justify-center">
+        <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90 transform">
+          {/* Track */}
+          <circle
+            cx="50"
+            cy="50"
+            r={radius}
+            fill="transparent"
+            stroke="#242D29"
+            strokeWidth={strokeWidth}
+            className="light:stroke-[#E2DFD2]"
+          />
+          {/* Progress */}
+          <circle
+            cx="50"
+            cy="50"
+            r={radius}
+            fill="transparent"
+            stroke={strokeColor}
+            strokeWidth={strokeWidth}
+            strokeDasharray={circumference}
+            strokeDashoffset={strokeDashoffset}
+            strokeLinecap="round"
+            className="transition-all duration-700 ease-out"
+          />
+        </svg>
+
+        {/* Center Text */}
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+          <div className="text-lg font-black font-mono text-[#F4F7F4] light:text-[#1C221E] tabular-nums">
+            {clampedValue}%
+          </div>
+          <div className="text-[10px] text-[#859A90] light:text-[#5C655E] flex items-center">
+            {icon}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-2 text-center w-full">
+        <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] truncate">
+          {title}
+        </div>
+        <div className="text-[10px] text-[#859A90] light:text-[#5C655E] font-mono truncate mt-0.5">
+          {subtitle}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const RadialGaugeCluster: React.FC<{ metrics: RadialGaugeMetrics }> = ({ metrics }) => {
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <RadialProgressGauge
+        value={metrics.focusGoalPercent}
+        title="Focus Target"
+        subtitle={`${metrics.averageDailyFocusMinutes}m / 120m daily`}
+        icon={<Clock className="w-2.5 h-2.5" />}
+        strokeColor="#10B981"
+      />
+      <RadialProgressGauge
+        value={metrics.habitConsistencyPercent}
+        title="Habit Cadence"
+        subtitle={`${metrics.totalActiveDays} active days`}
+        icon={<CheckCircle2 className="w-2.5 h-2.5" />}
+        strokeColor="#06B6D4"
+      />
+      <RadialProgressGauge
+        value={metrics.deepWorkPercent}
+        title="Deep Work"
+        subtitle="Uninterrupted focus"
+        icon={<Zap className="w-2.5 h-2.5" />}
+        strokeColor="#8B5CF6"
+      />
+      <RadialProgressGauge
+        value={metrics.energyBalancePercent}
+        title="Vitality Balance"
+        subtitle="Sustainable pacing"
+        icon={<Activity className="w-2.5 h-2.5" />}
+        strokeColor="#F59E0B"
+      />
+    </div>
+  );
+};
+
+// ============================================================
+// 7. MULTI-AXIS PILLAR SPIDER RADAR OVERLAY
+// ============================================================
+
+export const PillarRadarOverlay: React.FC<{ radarData: MultiAxisRadarData }> = ({ radarData }) => {
+  const [selectedAxis, setSelectedAxis] = useState<number | null>(null);
+
+  const cx = 130;
+  const cy = 130;
+  const maxRadius = 85;
+  const numAxes = radarData.dimensions.length;
+
+  const getCoordinates = (index: number, score: number) => {
+    const angle = (index * 2 * Math.PI) / numAxes - Math.PI / 2;
+    const r = (score / 100) * maxRadius;
+    const x = cx + r * Math.cos(angle);
+    const y = cy + r * Math.sin(angle);
+    return { x, y, angle };
+  };
+
+  const points = radarData.dimensions.map((dim, i) => {
+    const { x, y } = getCoordinates(i, dim.score);
+    return `${x},${y}`;
+  }).join(' ');
+
+  const levels = [0.25, 0.5, 0.75, 1.0];
+  const activeDim = selectedAxis !== null ? radarData.dimensions[selectedAxis] : null;
+
+  return (
+    <div className="p-4 rounded-3xl bg-[#1B211E]/90 border border-[#384A41]/80 shadow-md light:bg-white light:border-[#E5E3DA]">
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-2">
+          <Compass className="w-4 h-4 text-[#34D399]" />
+          <h3 className="text-sm font-bold text-[#F4F7F4] light:text-[#1C221E]">
+            Five-Pillar Equilibrium Radar
+          </h3>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-mono text-[#859A90] light:text-[#5C655E] hidden sm:inline">
+            Dominant: <span className="text-[#34D399] font-bold">{radarData.dominantAxis}</span>
+          </span>
+          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#10B981]/15 text-[#34D399] font-bold border border-[#10B981]/30 tabular-nums">
+            {radarData.overallSymmetryScore}% Symmetry
+          </span>
+        </div>
+      </div>
+
+      <div className="flex flex-col sm:flex-row items-center gap-4">
+        {/* Radar SVG */}
+        <div className="relative w-[260px] h-[260px] shrink-0 flex items-center justify-center">
+          <svg viewBox="0 0 260 260" className="w-full h-full">
+            <defs>
+              <linearGradient id="radarFillGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#10B981" stopOpacity="0.45" />
+                <stop offset="100%" stopColor="#06B6D4" stopOpacity="0.2" />
+              </linearGradient>
+            </defs>
+
+            {/* Concentric grid webs */}
+            {levels.map((level, lvlIdx) => {
+              const gridPts = radarData.dimensions.map((_, i) => {
+                const { x, y } = getCoordinates(i, level * 100);
+                return `${x},${y}`;
+              }).join(' ');
+              return (
+                <polygon
+                  key={lvlIdx}
+                  points={gridPts}
+                  fill="transparent"
+                  stroke="#384A41"
+                  strokeWidth="1"
+                  strokeDasharray={lvlIdx < 3 ? '3,3' : undefined}
+                  className="light:stroke-[#DDD9CE]"
+                />
+              );
+            })}
+
+            {/* Axis spokes */}
+            {radarData.dimensions.map((dim, i) => {
+              const { x, y } = getCoordinates(i, 100);
+              return (
+                <line
+                  key={dim.key}
+                  x1={cx}
+                  y1={cy}
+                  x2={x}
+                  y2={y}
+                  stroke="#384A41"
+                  strokeWidth="1"
+                  className="light:stroke-[#DDD9CE]"
+                />
+              );
+            })}
+
+            {/* Filled data polygon */}
+            <polygon
+              points={points}
+              fill="url(#radarFillGrad)"
+              stroke="#34D399"
+              strokeWidth="2.5"
+              className="drop-shadow-[0_0_8px_rgba(52,211,153,0.3)]"
+            />
+
+            {/* Node Points & Tap Targets */}
+            {radarData.dimensions.map((dim, i) => {
+              const { x, y } = getCoordinates(i, dim.score);
+              const isSelected = selectedAxis === i;
+              return (
+                <g key={`point-${dim.key}`} className="cursor-pointer" onClick={() => setSelectedAxis(isSelected ? null : i)}>
+                  <circle
+                    cx={x}
+                    cy={y}
+                    r={isSelected ? 6 : 4}
+                    fill={dim.color || '#34D399'}
+                    stroke="#18201C"
+                    strokeWidth="2"
+                    className="transition-all"
+                  />
+                  {isSelected && (
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r="9"
+                      fill="transparent"
+                      stroke={dim.color || '#34D399'}
+                      strokeWidth="1.5"
+                      strokeDasharray="2,2"
+                    />
+                  )}
+                </g>
+              );
+            })}
+
+            {/* Axis Labels */}
+            {radarData.dimensions.map((dim, i) => {
+              const angle = (i * 2 * Math.PI) / numAxes - Math.PI / 2;
+              const labelR = maxRadius + 20;
+              const lx = cx + labelR * Math.cos(angle);
+              const ly = cy + labelR * Math.sin(angle);
+              const isSelected = selectedAxis === i;
+
+              return (
+                <text
+                  key={`label-${dim.key}`}
+                  x={lx}
+                  y={ly}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  onClick={() => setSelectedAxis(isSelected ? null : i)}
+                  className={`text-[10px] font-bold cursor-pointer transition-colors ${
+                    isSelected ? 'fill-[#34D399]' : 'fill-[#859A90] light:fill-[#5C655E]'
+                  }`}
+                >
+                  {dim.icon} {dim.label}
+                </text>
+              );
+            })}
+          </svg>
+        </div>
+
+        {/* Dimension Breakdown Details */}
+        <div className="flex-1 w-full space-y-2">
+          <div className="text-[11px] uppercase tracking-wider text-[#859A90] light:text-[#5C655E] font-mono">
+            Pillar Equilibrium Spectrum
+          </div>
+          <div className="space-y-1.5">
+            {radarData.dimensions.map((dim, i) => {
+              const isSelected = selectedAxis === i;
+              return (
+                <div
+                  key={dim.key}
+                  onClick={() => setSelectedAxis(isSelected ? null : i)}
+                  className={`p-2 rounded-xl transition-all cursor-pointer flex items-center justify-between border ${
+                    isSelected
+                      ? 'bg-[#10B981]/15 border-[#34D399]/50'
+                      : 'bg-[#18201C] border-[#384A41]/40 hover:border-[#384A41]/80 light:bg-[#FAF9F5] light:border-[#E5E3DA]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="text-base">{dim.icon}</span>
+                    <div>
+                      <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
+                        {dim.label}
+                        <span className="text-[10px] text-[#859A90] font-normal font-mono">
+                          · {dim.details}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <div className="w-16 h-1.5 rounded-full bg-[#242D29] overflow-hidden light:bg-[#E5E3DA]">
+                      <div
+                        className="h-full rounded-full transition-all"
+                        style={{ width: `${dim.score}%`, backgroundColor: dim.color || '#34D399' }}
+                      />
+                    </div>
+                    <span className="text-xs font-mono font-bold text-[#F4F7F4] light:text-[#1C221E] tabular-nums w-8 text-right">
+                      {dim.score}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {activeDim && (
+            <div className="p-2.5 rounded-xl bg-[#10B981]/10 border border-[#10B981]/30 text-xs text-[#34D399] flex items-center justify-between mt-2">
+              <span className="font-bold">{activeDim.icon} {activeDim.label}:</span>
+              <span className="text-[#F4F7F4] light:text-[#1C221E] font-mono">{activeDim.details} ({activeDim.score}/100)</span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================
+// 8. MULTIVARIATE CORRELATIONS ANALYSIS
+// ============================================================
+
+export const MultivariateCorrelationsCard: React.FC<{ correlations: MultivariateCorrelationItem[] }> = ({
+  correlations
+}) => {
+  const [isCollapsed, setIsCollapsed] = useState(false);
+
+  if (!correlations || correlations.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="p-4 rounded-3xl bg-[#1B211E]/90 border border-[#384A41]/80 shadow-md light:bg-white light:border-[#E5E3DA]">
+      <div
+        className="flex items-center justify-between cursor-pointer select-none"
+        onClick={() => setIsCollapsed(!isCollapsed)}
+      >
+        <div className="flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-[#F59E0B]" />
+          <div>
+            <h3 className="text-sm font-bold text-[#F4F7F4] light:text-[#1C221E]">
+              Multivariate Behavioral Drivers
+            </h3>
+            <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+              Correlations between sleep curfews, habits, focus, and evening mood
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className="p-1 rounded-lg text-[#859A90] hover:text-[#F4F7F4] transition-colors"
+          aria-label={isCollapsed ? 'Expand correlations' : 'Collapse correlations'}
+        >
+          {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+        </button>
+      </div>
+
+      {!isCollapsed && (
+        <div className="mt-4 space-y-2.5">
+          {correlations.map(item => {
+            const isPositive = item.deltaPercent >= 0;
+            return (
+              <div
+                key={item.key}
+                className="p-3 rounded-2xl bg-[#18201C] border border-[#384A41]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+              >
+                <div className="flex items-start gap-2.5">
+                  <span className="text-xl p-1.5 rounded-xl bg-[#242D29] shrink-0 light:bg-[#EAE7DD]">
+                    {item.factorIcon}
+                  </span>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                        {item.factorName}
+                      </span>
+                      <span
+                        className={`text-[9px] font-mono uppercase px-1.5 py-0.2 rounded font-semibold ${
+                          item.confidence === 'high'
+                            ? 'bg-[#10B981]/20 text-[#34D399]'
+                            : item.confidence === 'moderate'
+                            ? 'bg-[#06B6D4]/20 text-[#06B6D4]'
+                            : 'bg-[#F59E0B]/20 text-[#FBBF24]'
+                        }`}
+                      >
+                        {item.confidence} confidence
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#859A90] light:text-[#5C655E] mt-0.5">
+                      {item.insightProse}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 self-end sm:self-center shrink-0">
+                  <div className="text-right">
+                    <span
+                      className={`inline-flex items-center gap-0.5 text-xs font-mono font-bold px-2 py-0.5 rounded-lg ${
+                        isPositive
+                          ? 'bg-[#10B981]/20 text-[#34D399]'
+                          : 'bg-[#EF4444]/20 text-[#F87171]'
+                      }`}
+                    >
+                      {isPositive ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
+                      {isPositive ? `+${item.deltaPercent}%` : `${item.deltaPercent}%`}
+                    </span>
+                    <div className="text-[9px] font-mono text-[#859A90] light:text-[#5C655E] mt-0.5">
+                      {item.sampleDays} days logged
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

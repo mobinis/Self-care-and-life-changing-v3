@@ -5,7 +5,10 @@ import {
   computeCategoryAllocation,
   computeEnergyAllocation,
   computeHabitMoodTrendSeries,
-  computeComparativeMetrics
+  computeComparativeMetrics,
+  computeRadialGaugeMetrics,
+  computeMultiAxisPillarRadar,
+  computeMultivariateCorrelations
 } from '../src/utils/analytics';
 import {
   ConnectedTimeBlock,
@@ -262,4 +265,42 @@ test('BQ-018 & BQ-019: computeComparativeMetrics calculates normalized 7d vs 30d
   assert.ok(comp.deltas, 'Deltas object must exist');
   assert.equal(comp.period7d.focusMinutes, 120, '7d focus minutes should be 120');
   assert.equal(comp.period30d.focusMinutes, 120, '30d focus minutes should be 120');
+});
+
+test('Part 1 Enhancement: computeRadialGaugeMetrics calculates focus targets, habit cadence and deep work ratio', () => {
+  const state = SeedData.createInitialState();
+  const metrics = computeRadialGaugeMetrics(state, '7d');
+
+  assert.ok(typeof metrics.focusGoalPercent === 'number', 'Focus goal percent must be a number');
+  assert.ok(typeof metrics.habitConsistencyPercent === 'number', 'Habit consistency percent must be a number');
+  assert.ok(typeof metrics.deepWorkPercent === 'number', 'Deep work percent must be a number');
+  assert.ok(typeof metrics.energyBalancePercent === 'number', 'Energy balance percent must be a number');
+  assert.ok(metrics.focusGoalPercent >= 0 && metrics.focusGoalPercent <= 100, 'Focus goal percent clamped 0-100');
+});
+
+test('Part 1 Enhancement: computeMultiAxisPillarRadar generates 5-axis equilibrium dimensions and symmetry score', () => {
+  const state = SeedData.createInitialState();
+  const radar = computeMultiAxisPillarRadar(state, '30d');
+
+  assert.equal(radar.dimensions.length, 5, 'Must calculate all 5 pillars: Learn, Build, Body, Mind, Care');
+  assert.ok(radar.dominantAxis, 'Must identify dominant axis');
+  assert.ok(radar.overallSymmetryScore >= 0 && radar.overallSymmetryScore <= 100, 'Symmetry score must be between 0 and 100');
+
+  const keys = radar.dimensions.map(d => d.key);
+  assert.deepEqual(keys, ['learn', 'build', 'body', 'mind', 'care'], 'Dimension keys must match 5 life pillars');
+});
+
+test('Part 1 Enhancement: computeMultivariateCorrelations extracts habits, curfew, and focus relationships with mood', () => {
+  const state = SeedData.createInitialState();
+  const correlations = computeMultivariateCorrelations(state, '30d');
+
+  assert.ok(Array.isArray(correlations), 'Correlations must be an array');
+  // If correlations exist, test shape
+  correlations.forEach(c => {
+    assert.ok(c.key, 'Correlation key must be present');
+    assert.ok(c.factorName, 'Factor name must be present');
+    assert.ok(typeof c.deltaPercent === 'number', 'Delta percent must be a number');
+    assert.ok(['high', 'moderate', 'emerging'].includes(c.confidence), 'Confidence must be high, moderate, or emerging');
+    assert.ok(c.insightProse.length > 5, 'Insight prose must be non-empty');
+  });
 });

@@ -303,3 +303,217 @@ export function generateReviewMarkdownExport(review: PeriodReviewEntry): string 
 
   return md;
 }
+
+export interface ReviewDueStatus {
+  isDue: boolean;
+  daysOverdue: number;
+  lastReviewDate?: string;
+  periodType: ReviewPeriodType;
+  title: string;
+  message: string;
+}
+
+export interface DayStreakActivity {
+  date: string;
+  intensity: number; // 0: inactive, 1: light, 2: moderate, 3: high
+  count: number;
+  pillars: string[];
+}
+
+export interface RollingStreakRecap {
+  days: DayStreakActivity[];
+  currentStreak: number;
+  bestStreak: number;
+  activeDaysCount: number;
+  totalDays: number;
+  adherencePercent: number;
+}
+
+/**
+ * Checks whether a weekly or monthly review is due or overdue based on calendar rhythm and activity
+ */
+export function isReviewDue(state: AppState, periodType: ReviewPeriodType = 'weekly'): ReviewDueStatus {
+  const reviews = (state.weeklyReviews || []).filter(r => (r.periodType || 'weekly') === periodType);
+  const sorted = [...reviews].sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
+  const latest = sorted[0];
+  const today = DateUtils.todayStr();
+  const todayDate = new Date(today + 'T12:00:00');
+  const dayOfWeek = todayDate.getDay(); // 0: Sun, 1: Mon
+  const dayOfMonth = todayDate.getDate();
+
+  if (periodType === 'weekly') {
+    if (!latest) {
+      const hasActivity = (state.activityRecords && state.activityRecords.length >= 3) ||
+                          (state.connectedTimeBlocks && state.connectedTimeBlocks.length >= 2) ||
+                          (state.ev && state.ev.length >= 3);
+      if (hasActivity || dayOfWeek === 0 || dayOfWeek === 1) {
+        return {
+          isDue: true,
+          daysOverdue: 0,
+          periodType: 'weekly',
+          title: 'Weekly Synthesis Due',
+          message: 'Synthesize achievements, circadian energy, and forward focus for the upcoming week.'
+        };
+      }
+      return {
+        isDue: false,
+        daysOverdue: 0,
+        periodType: 'weekly',
+        title: 'Weekly Review',
+        message: 'No weekly review due yet.'
+      };
+    }
+
+    const lastDate = latest.weekEndDate || (latest.completedAt ? new Date(latest.completedAt).toISOString().split('T')[0] : '');
+    const daysSince = lastDate ? DateUtils.daysBetween(lastDate, today) : 7;
+    const isDue = daysSince >= 7 || ((dayOfWeek === 0 || dayOfWeek === 1) && daysSince >= 5);
+    const daysOverdue = Math.max(0, daysSince - 7);
+
+    return {
+      isDue,
+      daysOverdue,
+      lastReviewDate: lastDate,
+      periodType: 'weekly',
+      title: daysOverdue > 2 ? `Weekly Review Overdue (${daysOverdue}d)` : 'Weekly Synthesis Due',
+      message: `Last completed ${lastDate ? DateUtils.getDayLabel(lastDate) : 'recently'}. Align your focus domains and calibrate commitments.`
+    };
+  } else {
+    // monthly
+    if (!latest) {
+      const isMonthEnd = dayOfMonth >= 27 || dayOfMonth <= 3;
+      return {
+        isDue: isMonthEnd,
+        daysOverdue: 0,
+        periodType: 'monthly',
+        title: 'Monthly Life Audit Due',
+        message: 'Review 30-day macro trajectories, domain milestones, and physical conditioning.'
+      };
+    }
+
+    const lastDate = latest.weekEndDate || (latest.completedAt ? new Date(latest.completedAt).toISOString().split('T')[0] : '');
+    const daysSince = lastDate ? DateUtils.daysBetween(lastDate, today) : 30;
+    const isDue = daysSince >= 30 || ((dayOfMonth >= 27 || dayOfMonth <= 3) && daysSince >= 25);
+    const daysOverdue = Math.max(0, daysSince - 30);
+
+    return {
+      isDue,
+      daysOverdue,
+      lastReviewDate: lastDate,
+      periodType: 'monthly',
+      title: daysOverdue > 3 ? `Monthly Audit Overdue (${daysOverdue}d)` : 'Monthly Life Audit Due',
+      message: `Last monthly synthesis was ${lastDate}. Calibrate long-term goals and habit architectures.`
+    };
+  }
+}
+
+/**
+ * Computes a rolling 4-week daily streak and multi-pillar consistency recap
+ */
+export function computeRollingStreakRecap(state: AppState, daysCount: number = 28): RollingStreakRecap {
+  const resultDays: DayStreakActivity[] = [];
+
+  for (let i = daysCount - 1; i >= 0; i--) {
+    const dStr = DateUtils.daysAgoStr(i);
+    const pillars: string[] = [];
+    let count = 0;
+
+    const hasFocus = (state.connectedTimeBlocks || []).some(
+      tb => tb.date === dStr && (tb.outcome === 'completed' || (tb.actualDurationMinutes || 0) > 0)
+    );
+    const hasReading = (state.readingSessions || []).some(
+      rs => (rs.date || new Date(rs.timestamp).toISOString().split('T')[0]) === dStr
+    );
+    const hasTasks = (state.connectedTasks || []).some(t => {
+      if (t.status !== 'done') return false;
+      const ts = t.completedAt || t.updatedAt;
+      return ts ? new Date(ts).toISOString().split('T')[0] === dStr : false;
+    });
+
+    if (hasFocus || hasReading || hasTasks) {
+      pillars.push('Learn');
+      count += (hasFocus ? 1 : 0) + (hasReading ? 1 : 0) + (hasTasks ? 1 : 0);
+    }
+
+    const hasWorkout = (state.workoutSessions || []).some(
+      w => (w.date || new Date(w.timestamp).toISOString().split('T')[0]) === dStr
+    );
+    if (hasWorkout) {
+      pillars.push('Body');
+      count += 1;
+    }
+
+    const habitEvents = (state.ev || []).filter(e => {
+      const d = e.t ? new Date(e.t).toISOString().split('T')[0] : '';
+      return d === dStr;
+    });
+    if (habitEvents.length > 0) {
+      pillars.push('Habit');
+      count += habitEvents.length;
+    }
+
+    const hasJournal = (state.jr || []).some(j => j.d === dStr);
+    const hasReview = (state.weeklyReviews || []).some(r => {
+      const d = r.weekEndDate || (r.completedAt ? new Date(r.completedAt).toISOString().split('T')[0] : '');
+      return d === dStr;
+    });
+    if (hasJournal || hasReview) {
+      pillars.push('Mind');
+      count += 1;
+    }
+
+    if (pillars.length === 0 && (state.activityRecords || []).some(a => a.date === dStr)) {
+      pillars.push('Activity');
+      count += 1;
+    }
+
+    const pillarCount = pillars.length;
+    let intensity = 0;
+    if (pillarCount >= 3 || count >= 5) intensity = 3;
+    else if (pillarCount >= 2 || count >= 3) intensity = 2;
+    else if (pillarCount >= 1 || count >= 1) intensity = 1;
+
+    resultDays.push({
+      date: dStr,
+      intensity,
+      count,
+      pillars
+    });
+  }
+
+  let currentStreak = 0;
+  let bestStreak = 0;
+  let tempStreak = 0;
+  let activeDaysCount = 0;
+
+  for (let i = 0; i < resultDays.length; i++) {
+    if (resultDays[i].intensity > 0) {
+      activeDaysCount++;
+      tempStreak++;
+      if (tempStreak > bestStreak) bestStreak = tempStreak;
+    } else {
+      tempStreak = 0;
+    }
+  }
+
+  for (let i = resultDays.length - 1; i >= 0; i--) {
+    if (resultDays[i].intensity > 0) {
+      currentStreak++;
+    } else {
+      if (i === resultDays.length - 1) {
+        continue;
+      }
+      break;
+    }
+  }
+
+  const adherencePercent = Math.round((activeDaysCount / daysCount) * 100);
+
+  return {
+    days: resultDays,
+    currentStreak,
+    bestStreak,
+    activeDaysCount,
+    totalDays: daysCount,
+    adherencePercent
+  };
+}

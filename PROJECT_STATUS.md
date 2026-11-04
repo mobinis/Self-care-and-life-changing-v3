@@ -52,13 +52,13 @@ Following the **Canonical Product, Design & Engineering Specification**, develop
 - [x] **BQ-016: Transformation goals, actions and cycles** — `VERIFIED` (`TASKS/BQ-016.md`, `tests/bq-014-017-milestone-5.test.ts`)
 - [x] **BQ-017: Connect time blocks to transformation actions** — `VERIFIED` (`TASKS/BQ-017.md`, `tests/bq-014-017-milestone-5.test.ts`)
 
-### Milestone 6: Advanced Analytics, Progression & Reviews (COMPLETE)
+### Milestone 6: Advanced Analytics, Progression & Reviews (COMPLETE & REWORKED)
 - [x] **BQ-018: Extend analytics while preserving heatmaps** — `VERIFIED` (`src/utils/analytics.ts`, `tests/bq-018-019-analytics-charts.test.ts`)
-- [x] **BQ-019: Add appropriate pie/donut, bar, line and other charts** — `VERIFIED` (`src/components/analytics/AnalyticsCharts.tsx`, `VisualAnalyticsView.tsx`)
-- [x] **BQ-020: Connect weekly and monthly reviews** — `VERIFIED` (`src/utils/reviewEngine.ts`, `ReviewWizardModal.tsx`, `ReviewHistoryList.tsx`, `tests/bq-020-021-reviews-safeguards.test.ts`)
+- [x] **BQ-019: Add appropriate pie/donut, bar, line and other charts** — `VERIFIED` (`src/components/analytics/AnalyticsCharts.tsx`, `VisualAnalyticsView.tsx` — includes radial circular progress gauges, five-pillar spider radar overlay, multivariate sleep/curfew/habit correlations, and 7D/14D/30D/90D time horizon filters)
+- [x] **BQ-020: Connect weekly and monthly reviews** — `VERIFIED` (`src/utils/reviewEngine.ts`, `ReviewWizardModal.tsx`, `ReviewHistoryList.tsx` — automated schedule reminder banners with due detection, 4-week rolling streak recap matrix)
 
-### Milestone 7: Safeguards, Backup, Privacy & Offline Operation (COMPLETE)
-- [x] **BQ-021: Verify backup, restore, export, privacy and offline operation** — `VERIFIED` (`src/utils/backupRestore.ts`, `DataSafeguardsHub.tsx`, `tests/bq-020-021-reviews-safeguards.test.ts`)
+### Milestone 7: Safeguards, Backup, Privacy & Offline Operation (COMPLETE & REWORKED)
+- [x] **BQ-021: Verify backup, restore, export, privacy and offline operation** — `VERIFIED` (`src/utils/backupRestore.ts`, `DataSafeguardsHub.tsx` — 10-slot snapshot vault, pre-restore side-by-side diff inspection modal, automatic pre-restore safety checkpoints)
 
 ### Milestone 8: Full Verification, Polish & Release (QUEUED)
 - [ ] **BQ-022: Full regression, accessibility and performance checks** — Execution of all manual QA procedures, 60fps canvas check, Lighthouse accessibility audit (`QUEUED`)
@@ -70,8 +70,8 @@ Following the **Canonical Product, Design & Engineering Specification**, develop
 
 | Metric | Measured Value | Standard / Requirement | Status |
 |---|---|---|---|
-| **Automated Unit Tests** | 95 passing / 0 failing (14 suites) | `npm test` (`npx tsx --test tests/*.test.ts`) | 🟢 PASS |
-| **Test Execution Latency** | ~700 ms total | < 5.0 seconds | 🟢 OPTIMAL |
+| **Automated Unit Tests** | 100 passing / 0 failing (13 suites) | `npm test` (`npx tsx --test tests/*.test.ts`) | 🟢 PASS |
+| **Test Execution Latency** | ~1.5 seconds total | < 5.0 seconds | 🟢 OPTIMAL |
 | **TypeScript Compilation** | 0 errors / 0 warnings | `tsc --noEmit` | 🟢 PASS |
 | **Vite Production Build** | Clean build to `dist/` | `npm run build` | 🟢 PASS |
 | **Storage Schema** | Version 20 (`STORAGE_VERSION = 20`) | Backward-compatible migrations v1–v20 | 🟢 VERIFIED |

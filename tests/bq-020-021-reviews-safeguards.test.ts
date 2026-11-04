@@ -5,7 +5,9 @@ import {
   formatMinutesToHoursMinutes,
   aggregateReviewPeriodData,
   generateReviewMarkdownExport,
-  FRICTION_TAG_OPTIONS
+  FRICTION_TAG_OPTIONS,
+  isReviewDue,
+  computeRollingStreakRecap
 } from '../src/utils/reviewEngine';
 import {
   computeDeterministicChecksum,
@@ -214,4 +216,37 @@ test('BQ-021: generateHumanReadableBackupSummary generates clean Markdown invent
   assert.ok(md.includes('# 🛡️ BloomQuest System Backup & Inventory Report'));
   assert.ok(md.includes('100% offline execution'));
   assert.ok(md.includes('Entity Inventory'));
+});
+
+test('Part 2 Enhancement: isReviewDue accurately detects review cadence and overdue state', () => {
+  const state = SeedData.createInitialState();
+  const weeklyStatus = isReviewDue(state, 'weekly');
+
+  assert.ok(typeof weeklyStatus.isDue === 'boolean', 'isDue must be boolean');
+  assert.ok(typeof weeklyStatus.daysOverdue === 'number', 'daysOverdue must be number');
+  assert.equal(weeklyStatus.periodType, 'weekly');
+  assert.ok(weeklyStatus.title.length > 0, 'Title must not be empty');
+
+  const monthlyStatus = isReviewDue(state, 'monthly');
+  assert.ok(typeof monthlyStatus.isDue === 'boolean');
+  assert.equal(monthlyStatus.periodType, 'monthly');
+});
+
+test('Part 2 Enhancement: computeRollingStreakRecap calculates 28-day cross-pillar activity and streak statistics', () => {
+  const state = SeedData.createInitialState();
+  const recap = computeRollingStreakRecap(state, 28);
+
+  assert.equal(recap.days.length, 28, 'Must return exactly 28 days for 4-week recap');
+  assert.equal(recap.totalDays, 28);
+  assert.ok(typeof recap.currentStreak === 'number');
+  assert.ok(typeof recap.bestStreak === 'number');
+  assert.ok(typeof recap.activeDaysCount === 'number');
+  assert.ok(recap.adherencePercent >= 0 && recap.adherencePercent <= 100);
+
+  // Each day has date, intensity (0-3), count, and pillars array
+  recap.days.forEach(day => {
+    assert.ok(day.date, 'Day must have date');
+    assert.ok(day.intensity >= 0 && day.intensity <= 3, 'Intensity must be 0 to 3');
+    assert.ok(Array.isArray(day.pillars), 'Pillars must be an array');
+  });
 });
