@@ -87,9 +87,9 @@ Milestone 8: Verification & Release ────────► [BQ-022 -> BQ-02
 
 | Task ID | Task Scope | Status | Deliverables / Dependencies | Target Milestone |
 |---|---|---|---|---|
-| **BQ-018** | Extend analytics while preserving heatmaps | `NOT STARTED` | Audit formulas, preserve 28-day matrix and muscle heatmaps, add verified aggregation queries | Milestone 6 |
-| **BQ-019** | Add appropriate pie/donut, bar, line and other charts | `NOT STARTED` | Clean SVG charts for category distributions, planned vs actual time, and habit-mood uplift | Milestone 6 |
-| **BQ-020** | Connect weekly and monthly reviews | `NOT STARTED` | Guided reflection wizard compiling time spent, completed goals, and domain progression | Milestone 6 |
+| **BQ-018** | Extend analytics while preserving heatmaps | `VERIFIED` | Audit formulas, preserve 28-day matrix and muscle heatmaps, add verified aggregation queries | Milestone 6 |
+| **BQ-019** | Add appropriate pie/donut, bar, line and other charts | `VERIFIED` | Clean SVG charts for category distributions, planned vs actual time, and habit-mood uplift | Milestone 6 |
+| **BQ-020** | Connect weekly and monthly reviews | `VERIFIED` | Guided reflection wizard compiling time spent, completed goals, and domain progression | Milestone 6 |
 
 ---
 
@@ -98,7 +98,7 @@ Milestone 8: Verification & Release ────────► [BQ-022 -> BQ-02
 
 | Task ID | Task Scope | Status | Deliverables / Dependencies | Target Milestone |
 |---|---|---|---|---|
-| **BQ-021** | Verify backup, restore, export, privacy and offline operation | `NOT STARTED` | Full JSON export/import with schema validation, encrypted PIN lock, zero-cloud verification | Milestone 7 |
+| **BQ-021** | Verify backup, restore, export, privacy and offline operation | `VERIFIED` | Full JSON export/import with schema validation, encrypted PIN lock, zero-cloud verification | Milestone 7 |
 
 ---
 

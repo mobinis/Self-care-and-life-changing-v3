@@ -141,7 +141,7 @@ export function aggregateReviewPeriodData(
   }
 
   // 5. Habits Consistency & Streaks
-  const habits = (state.nodes || []).filter(n => n.type === 'habit');
+  const habits = (state.nodes || []).filter(n => n.nature === 'habit' || n.p !== '0');
   const habitEvents = (state.ev || []).filter(e => {
     const d = e.t ? new Date(e.t).toISOString().split('T')[0] : '';
     return d >= startDate && d <= endDate;
@@ -155,10 +155,7 @@ export function aggregateReviewPeriodData(
     ? Math.min(100, Math.round((actualHabitCompletions / totalPossibleHabitCompletions) * 100))
     : actualHabitCompletions > 0 ? 100 : 0;
 
-  const bestHabitStreak = habits.reduce((max, h) => {
-    const streak = h.streak || 0;
-    return streak > max ? streak : max;
-  }, state.dailyThreeStreak?.best || 0);
+  const bestHabitStreak = state.dailyThreeStreak?.best || 0;
 
   // 6. Workout Sessions & Physical Training
   let workoutSessionsCount = 0;
@@ -174,8 +171,8 @@ export function aggregateReviewPeriodData(
         w.exercises.forEach(ex => {
           if (ex.sets) {
             ex.sets.forEach(set => {
-              if (set.completed && set.weight && set.reps) {
-                workoutVolumeKg += set.weight * set.reps;
+              if (set.isCompleted && set.weightKg && set.reps) {
+                workoutVolumeKg += set.weightKg * set.reps;
               }
             });
           }

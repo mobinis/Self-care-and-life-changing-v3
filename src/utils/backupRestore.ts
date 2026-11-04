@@ -64,7 +64,7 @@ export function computeDeterministicChecksum(str: string): string {
  * Compiles database inventory metrics for state inspection
  */
 export function getAppStateInventory(state: AppState): ExportInventorySummary {
-  const habitsCount = (state.nodes || []).filter(n => n.type === 'habit').length;
+  const habitsCount = (state.nodes || []).filter(n => n.nature === 'habit' || n.p !== '0').length;
   const tasksCount = (state.connectedTasks || []).length;
   const goalsCount = (state.connectedGoals || []).length;
   const timeBlocksCount = (state.connectedTimeBlocks || []).length;

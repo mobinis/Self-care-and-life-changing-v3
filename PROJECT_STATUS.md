@@ -3,11 +3,11 @@
 **Project Name:** BloomQuest (formerly Self-Care Hero)  
 **Current Version:** v1.9.0  
 **Data Schema Version:** v20 (`STORAGE_VERSION = 20`)  
-**Active Milestone:** Milestone 6 — Advanced Analytics, Progression & Reviews (Part 1 Completed)  
-**Current Active Task:** `BQ-019` — Add appropriate pie/donut, bar, line and other charts  
+**Active Milestone:** Milestone 7 — Safeguards, Backup, Privacy & Offline Operation (COMPLETE)  
+**Current Active Task:** `BQ-021` — Verify backup, restore, export, privacy and offline operation  
 **Task Status:** `VERIFIED`  
-**Milestones Completed:** Milestone 1, Milestone 2, Milestone 3, Milestone 4, Milestone 5, and Milestone 6 Part 1 (`BQ-001` through `BQ-019` VERIFIED)  
-**Next Single Task:** `BQ-020` — Connect weekly and monthly reviews (Part 2 Scope)  
+**Milestones Completed:** Milestone 1, Milestone 2, Milestone 3, Milestone 4, Milestone 5, Milestone 6, and Milestone 7 (`BQ-001` through `BQ-021` VERIFIED)  
+**Next Single Task:** `BQ-022` — Full regression, accessibility and performance checks (Milestone 8)  
 **Date of Record:** 2026-11-04  
 **Target Formats:** Offline-First Web Application (PWA) / Android APK (via Capacitor 6 & GitHub Actions)  
 **Package Name / App ID:** `com.selfcarehero.app` (Android native: `com.selfcare.hero.core`)  
@@ -52,13 +52,15 @@ Following the **Canonical Product, Design & Engineering Specification**, develop
 - [x] **BQ-016: Transformation goals, actions and cycles** — `VERIFIED` (`TASKS/BQ-016.md`, `tests/bq-014-017-milestone-5.test.ts`)
 - [x] **BQ-017: Connect time blocks to transformation actions** — `VERIFIED` (`TASKS/BQ-017.md`, `tests/bq-014-017-milestone-5.test.ts`)
 
-### Milestone 6: Advanced Analytics, Progression & Reviews (IN PROGRESS - Part 1 Complete)
+### Milestone 6: Advanced Analytics, Progression & Reviews (COMPLETE)
 - [x] **BQ-018: Extend analytics while preserving heatmaps** — `VERIFIED` (`src/utils/analytics.ts`, `tests/bq-018-019-analytics-charts.test.ts`)
 - [x] **BQ-019: Add appropriate pie/donut, bar, line and other charts** — `VERIFIED` (`src/components/analytics/AnalyticsCharts.tsx`, `VisualAnalyticsView.tsx`)
-- [ ] **BQ-020: Connect weekly and monthly reviews** — Guided reflection wizard compiling time spent, completed goals, and domain progression (`QUEUED FOR PART 2`)
+- [x] **BQ-020: Connect weekly and monthly reviews** — `VERIFIED` (`src/utils/reviewEngine.ts`, `ReviewWizardModal.tsx`, `ReviewHistoryList.tsx`, `tests/bq-020-021-reviews-safeguards.test.ts`)
 
-### Milestone 7: Safeguards, Verification & Release (QUEUED FOR PART 2)
-- [ ] **BQ-021: Verify backup, restore, export, privacy and offline operation** — Full JSON export/import with schema validation, encrypted PIN lock, zero-cloud verification (`QUEUED FOR PART 2`)
+### Milestone 7: Safeguards, Backup, Privacy & Offline Operation (COMPLETE)
+- [x] **BQ-021: Verify backup, restore, export, privacy and offline operation** — `VERIFIED` (`src/utils/backupRestore.ts`, `DataSafeguardsHub.tsx`, `tests/bq-020-021-reviews-safeguards.test.ts`)
+
+### Milestone 8: Full Verification, Polish & Release (QUEUED)
 - [ ] **BQ-022: Full regression, accessibility and performance checks** — Execution of all manual QA procedures, 60fps canvas check, Lighthouse accessibility audit (`QUEUED`)
 - [ ] **BQ-023: Final polish, release documentation and handoff** — Final release notes, APK build verification, clean working tree, durable documentation package (`QUEUED`)
 
@@ -68,7 +70,7 @@ Following the **Canonical Product, Design & Engineering Specification**, develop
 
 | Metric | Measured Value | Standard / Requirement | Status |
 |---|---|---|---|
-| **Automated Unit Tests** | 85 passing / 0 failing (14 suites) | `npm test` (`npx tsx --test tests/*.test.ts`) | 🟢 PASS |
+| **Automated Unit Tests** | 95 passing / 0 failing (14 suites) | `npm test` (`npx tsx --test tests/*.test.ts`) | 🟢 PASS |
 | **Test Execution Latency** | ~700 ms total | < 5.0 seconds | 🟢 OPTIMAL |
 | **TypeScript Compilation** | 0 errors / 0 warnings | `tsc --noEmit` | 🟢 PASS |
 | **Vite Production Build** | Clean build to `dist/` | `npm run build` | 🟢 PASS |

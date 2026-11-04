@@ -195,6 +195,20 @@ export const ReflectScreen: React.FC = () => {
         <button
           onClick={() => {
             soundManager.playChime('click');
+            setReflectSubTab('reviews');
+          }}
+          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+            reflectSubTab === 'reviews'
+              ? 'bg-[#3D7D62] text-white shadow-xs'
+              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+          }`}
+        >
+          🪞 Reviews & Synthesis
+        </button>
+
+        <button
+          onClick={() => {
+            soundManager.playChime('click');
             setReflectSubTab('virtues');
           }}
           className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
@@ -234,6 +248,16 @@ export const ReflectScreen: React.FC = () => {
           🤝 Kindness & Deeds
         </button>
       </div>
+
+      {/* 2. SUB-TAB: PERIODIC REVIEWS (WEEKLY / MONTHLY) */}
+      {reflectSubTab === 'reviews' && (
+        <ReviewHistoryList
+          onStartReview={(type) => {
+            setReviewWizardType(type);
+            setIsReviewWizardOpen(true);
+          }}
+        />
+      )}
 
       {/* 3. SUB-TAB: FRANKLIN VIRTUES LEDGER */}
       {reflectSubTab === 'virtues' && <VirtueLedgerCard />}
@@ -521,6 +545,15 @@ export const ReflectScreen: React.FC = () => {
       {/* Full Impact Deed Modal */}
       {isImpactModalOpen && (
         <ImpactDeedModal isOpen={true} onClose={() => setIsImpactModalOpen(false)} />
+      )}
+
+      {/* Periodic Review Wizard Modal (BQ-020) */}
+      {isReviewWizardOpen && (
+        <ReviewWizardModal
+          isOpen={true}
+          onClose={() => setIsReviewWizardOpen(false)}
+          initialPeriodType={reviewWizardType}
+        />
       )}
     </div>
   );
