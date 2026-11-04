@@ -414,24 +414,30 @@ During this reconciliation:
 ## 19. Current known state
 
 **Checkpoint date:** 2026-11-04  
-**Active task:** `BQ-023` VERIFIED (Milestone 8 complete — all 23 canonical roadmap tasks BQ-001 through BQ-023 `VERIFIED`).  
-**Last task verified:** BQ-023 (Final polish, release documentation and handoff).  
-**BQ-022 status:** `VERIFIED` (`tests/bq-022-full-regression-perf.test.ts` — 17 passing tests, REG-01 to REG-15 validated).  
-**BQ-023 status:** `VERIFIED` (`TASKS/BQ-023.md`, version v1.9.0 synchronized).  
-**BQ-024:** Post-roadmap / user-directed enhancements beyond canonical 23 tasks.  
-**Pending GitHub sync:** Staged changes for Milestones 6, 7, and 8 preserved intact in workspace, ready for push approval.  
-**Automated test baseline:** 117/117 tests passing across 15 test suites (`tests/*.test.ts`).  
-**APK / Catbox:** No build or upload authorised.  
-**Next recommended action:** Report project completion of all 8 canonical milestones and present remaining optional post-roadmap directions for user decision.
+**Active task:** Section 13 Portable Continuation & Cross-Account Handoff (`VERIFIED`).  
+**Milestones completed:** Milestones 1 through 14 `COMPLETE & VERIFIED`.  
+- Milestones 1–8: Canonical 23 tasks BQ-001 through BQ-023.
+- Milestone 9: Shared Data Architecture & Schema v21 Migration.
+- Milestone 10: Advanced Reminders, Sounds & Multi-Quiet Hours.
+- Milestone 11: Deep Learning Engine & SM-2 Graphs with Prerequisite Gating.
+- Milestone 12: Things I Want To Do (Explorations / Bucket List vs Learning).
+- Milestone 13: Time Block Multi-Task Stacking & Overlap Detection.
+- Milestone 14: Cumulative Compounding Analytics & Privacy Audit.
+**Storage version:** Schema v21 (`STORAGE_VERSION = 21`).  
+**Automated test baseline:** 138/138 tests passing across 20 test suites (`npm test`).  
+**TypeScript check:** 0 errors / 0 warnings (`tsc --noEmit`).  
+**Production build:** Clean compilation succeeded (`npm run build`).  
+**Section 13 compliance:** Portable, self-contained handoff with copy-paste prompt maintained in `/HANDOFF.md`.  
+**Next recommended action:** Proceed with Chunk 3 (Release Readiness & Final Distribution Packaging).
 
 ## 20. Evidence and limitations
 
-This checkpoint was updated following the execution and verification of Milestone 8:
-- Completed `BQ-022` with dedicated regression test suite `tests/bq-022-full-regression-perf.test.ts`.
-- Reconciled app version to `v1.9.0` in `package.json`.
-- Completed `BQ-023` and updated `TASKS/BQ-022.md`, `TASKS/BQ-023.md`, `PROJECT_STATUS.md`, and `ROADMAP.md`.
-- Executed `npm test`: 117/117 automated unit tests passed across 15 suites in ~2s.
-- Executed `tsc --noEmit`: 0 errors / 0 warnings.
+This checkpoint reflects real repository evidence:
+- Executed `npm test`: 138/138 automated unit tests passed across 20 suites in ~1.9s.
+- Executed `npx tsc --noEmit`: 0 errors / 0 warnings.
+- Executed `compile_applet`: Clean Vite production build succeeded.
+- Verified dual-tier local storage (IndexedDB + LocalStorage fallback) with zero remote telemetry bytes.
+- Appended Section 13 to master specification and established `/HANDOFF.md` as the portable cross-session handoff.
 - Confirmed no unapproved Git push, commit, APK build, or external uploads occurred.
 
 ---

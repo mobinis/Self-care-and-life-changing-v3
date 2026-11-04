@@ -47,10 +47,17 @@ export const WorkoutPlayerModal: React.FC<WorkoutPlayerModalProps> = ({
   // Active workout timer
   const [workoutSeconds, setWorkoutSeconds] = useState(0);
   const [isWorkoutPaused, setIsWorkoutPaused] = useState(false);
+  const [workoutPhase, setWorkoutPhase] = useState<'prep' | 'work' | 'rest' | 'complete'>('work');
 
   // Exercise log array for this live session
   const [exerciseLogs, setExerciseLogs] = useState<WorkoutExerciseLog[]>([]);
   const [activeExerciseIndex, setActiveExerciseIndex] = useState(0);
+
+  // Preparation Countdown Timer state (15s to 120s with 3-2-1 countdown & whistle)
+  const defaultPrepConfig = state.workoutTimerConfig?.preparationSeconds || 15;
+  const [prepSecondsRemaining, setPrepSecondsRemaining] = useState<number | null>(null);
+  const [prepTimerTarget, setPrepTimerTarget] = useState<number>(defaultPrepConfig);
+  const [isPrepTimerActive, setIsPrepTimerActive] = useState(false);
 
   // Rest Timer state
   const [restSecondsRemaining, setRestSecondsRemaining] = useState<number | null>(null);
@@ -76,9 +83,12 @@ export const WorkoutPlayerModal: React.FC<WorkoutPlayerModalProps> = ({
     setWorkoutSeconds(0);
     setIsWorkoutPaused(false);
     setActiveExerciseIndex(0);
+    setPrepSecondsRemaining(null);
+    setIsPrepTimerActive(false);
     setRestSecondsRemaining(null);
     setIsRestTimerActive(false);
     setIsFinishing(false);
+    setWorkoutPhase('work');
 
     if (template && template.exercises.length > 0) {
       const logs: WorkoutExerciseLog[] = template.exercises.map(te => {
@@ -138,6 +148,32 @@ export const WorkoutPlayerModal: React.FC<WorkoutPlayerModalProps> = ({
     return () => clearInterval(interval);
   }, [isOpen, isWorkoutPaused, isFinishing]);
 
+  // Preparation Countdown Ticker with 3-2-1 Audio Pings and Whistle
+  useEffect(() => {
+    if (!isPrepTimerActive || prepSecondsRemaining === null) return;
+    if (prepSecondsRemaining <= 0) {
+      if (soundEnabled) {
+        soundManager.playWhistle();
+      }
+      soundManager.vibrate([60, 40, 80]);
+      setIsPrepTimerActive(false);
+      setPrepSecondsRemaining(null);
+      setWorkoutPhase('work');
+      showToast('🚀 Preparation complete! Begin your set now!');
+      return;
+    }
+
+    if (soundEnabled && (prepSecondsRemaining === 3 || prepSecondsRemaining === 2 || prepSecondsRemaining === 1)) {
+      soundManager.playCountdownPing(prepSecondsRemaining);
+      soundManager.vibrate(25);
+    }
+
+    const interval = setInterval(() => {
+      setPrepSecondsRemaining(prev => (prev !== null && prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [isPrepTimerActive, prepSecondsRemaining, soundEnabled]);
+
   // Rest countdown ticker with procedural Web Audio cues
   useEffect(() => {
     if (!isRestTimerActive || restSecondsRemaining === null) return;
@@ -145,14 +181,17 @@ export const WorkoutPlayerModal: React.FC<WorkoutPlayerModalProps> = ({
       if (soundEnabled) {
         soundManager.playWhistle();
       }
+      soundManager.vibrate([60, 40, 80]);
       setIsRestTimerActive(false);
       setRestSecondsRemaining(0);
+      setWorkoutPhase('work');
       showToast('⏰ Rest complete! Start your set.');
       return;
     }
 
     if (soundEnabled && (restSecondsRemaining === 3 || restSecondsRemaining === 2 || restSecondsRemaining === 1)) {
       soundManager.playCountdownPing(restSecondsRemaining);
+      soundManager.vibrate(25);
     }
 
     const interval = setInterval(() => {
@@ -173,10 +212,35 @@ export const WorkoutPlayerModal: React.FC<WorkoutPlayerModalProps> = ({
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
+  const handleStartPreparation = (seconds?: number) => {
+    const duration = seconds ?? prepTimerTarget ?? 15;
+    const clamped = Math.max(15, Math.min(120, duration));
+    setPrepTimerTarget(clamped);
+    setPrepSecondsRemaining(clamped);
+    setIsPrepTimerActive(true);
+    setWorkoutPhase('prep');
+    soundManager.playChime('click');
+  };
+
+  const handleAdjustPrep = (delta: number) => {
+    setPrepSecondsRemaining(prev => {
+      if (prev === null) return Math.max(15, delta);
+      return Math.max(0, prev + delta);
+    });
+  };
+
+  const handleSkipPrep = () => {
+    setIsPrepTimerActive(false);
+    setPrepSecondsRemaining(null);
+    setWorkoutPhase('work');
+    soundManager.playChime('click');
+  };
+
   const handleStartRest = (seconds: number) => {
     setRestTimerTarget(seconds);
     setRestSecondsRemaining(seconds);
     setIsRestTimerActive(true);
+    setWorkoutPhase('rest');
   };
 
   const handleAdjustRest = (delta: number) => {
@@ -356,7 +420,17 @@ export const WorkoutPlayerModal: React.FC<WorkoutPlayerModalProps> = ({
                   Sets: {totalCompletedSets}/{totalSets}
                 </span>
                 <span>•</span>
-                <span>Vol: {totalVolumeReps} reps</span>
+                <span className={`px-1.5 py-0.2 rounded font-sans font-bold uppercase text-[9px] ${
+                  workoutPhase === 'prep'
+                    ? 'bg-[#38BDF8]/20 text-[#38BDF8] border border-[#38BDF8]/40 animate-pulse'
+                    : workoutPhase === 'rest'
+                    ? 'bg-[#E5A93C]/20 text-[#E5A93C] border border-[#E5A93C]/40 animate-pulse'
+                    : workoutPhase === 'complete'
+                    ? 'bg-[#68D391]/20 text-[#68D391] border border-[#68D391]/40'
+                    : 'bg-[#3D7D62]/20 text-[#68D391] border border-[#3D7D62]/40'
+                }`}>
+                  Phase: {workoutPhase}
+                </span>
               </div>
             </div>
           </div>
@@ -392,6 +466,60 @@ export const WorkoutPlayerModal: React.FC<WorkoutPlayerModalProps> = ({
             </button>
           </div>
         </div>
+
+        {/* PREPARATION COUNTDOWN BANNER (Task M & N) */}
+        {prepSecondsRemaining !== null && (
+          <div className="mt-3 p-3.5 rounded-2xl bg-[#0F172A] border border-[#38BDF8]/60 flex flex-wrap items-center justify-between gap-3 shadow-lg light:bg-[#F0F9FF] light:border-[#38BDF8]">
+            <div className="flex items-center gap-3">
+              <div className="relative w-10 h-10 rounded-xl bg-[#38BDF8]/20 flex items-center justify-center border border-[#38BDF8]/40">
+                <span className="text-xl">⚡</span>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase font-black text-[#38BDF8] tracking-wider flex items-center gap-1.5">
+                  <span>Preparation Interval</span>
+                  <span className="text-[#94A3B8] font-normal">• {activeLog?.exerciseName || 'Upcoming Set'}</span>
+                </div>
+                <div className="text-2xl font-black font-mono tabular-nums text-white light:text-[#0C4A6E] flex items-baseline gap-2">
+                  <span>{prepSecondsRemaining}s</span>
+                  <span className="text-xs text-[#38BDF8] font-sans font-bold">
+                    {prepSecondsRemaining <= 3 ? 'Get Ready!' : 'Assume starting position'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Prep Adjustments */}
+            <div className="flex items-center gap-1.5 ml-auto">
+              <button
+                onClick={() => handleAdjustPrep(-5)}
+                className="px-2 py-1 rounded-lg bg-[#1E293B] text-[11px] font-bold text-[#94A3B8] hover:text-white border border-[#334155] light:bg-white light:border-[#BAE6FD]"
+                title="Decrease 5s"
+              >
+                -5s
+              </button>
+              <button
+                onClick={() => handleAdjustPrep(15)}
+                className="px-2 py-1 rounded-lg bg-[#1E293B] text-[11px] font-bold text-[#94A3B8] hover:text-white border border-[#334155] light:bg-white light:border-[#BAE6FD]"
+                title="Increase 15s"
+              >
+                +15s
+              </button>
+              <button
+                onClick={() => setIsPrepTimerActive(!isPrepTimerActive)}
+                className="p-1.5 rounded-lg bg-[#1E293B] text-[#38BDF8] border border-[#334155] light:bg-white light:border-[#BAE6FD]"
+                title={isPrepTimerActive ? 'Pause preparation' : 'Resume preparation'}
+              >
+                {isPrepTimerActive ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+              </button>
+              <button
+                onClick={handleSkipPrep}
+                className="px-2.5 py-1 rounded-lg bg-[#38BDF8] text-[#0F172A] text-[11px] font-black hover:bg-[#7DD3FC]"
+              >
+                Start Set
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* REST TIMER BANNER (Active Countdown) */}
         {restSecondsRemaining !== null && (
@@ -514,17 +642,29 @@ export const WorkoutPlayerModal: React.FC<WorkoutPlayerModalProps> = ({
                   </div>
                 </div>
 
-                {/* Form tips toggle */}
-                {activeExMeta?.formCues && activeExMeta.formCues.length > 0 && (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {/* Preparation countdown trigger */}
                   <button
-                    onClick={() => setShowFormCues(!showFormCues)}
-                    className="px-2 py-1 rounded-lg bg-[#1B211E] hover:bg-[#384A41]/40 text-[#859A90] hover:text-[#68D391] text-[11px] font-bold flex items-center gap-1 border border-[#384A41]/40 light:bg-white light:border-[#E5E3DA]"
+                    onClick={() => handleStartPreparation(prepTimerTarget)}
+                    className="px-2 py-1 rounded-lg bg-[#38BDF8]/20 hover:bg-[#38BDF8]/30 text-[#38BDF8] text-[11px] font-bold flex items-center gap-1 border border-[#38BDF8]/40 light:bg-[#E0F2FE]"
+                    title={`Start ${prepTimerTarget}s preparation countdown before set`}
                   >
-                    <Info className="w-3 h-3 text-[#3D7D62]" />
-                    <span>Cues</span>
-                    {showFormCues ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                    <FastForward className="w-3 h-3 text-[#38BDF8]" />
+                    <span>Prep ({prepTimerTarget}s)</span>
                   </button>
-                )}
+
+                  {/* Form tips toggle */}
+                  {activeExMeta?.formCues && activeExMeta.formCues.length > 0 && (
+                    <button
+                      onClick={() => setShowFormCues(!showFormCues)}
+                      className="px-2 py-1 rounded-lg bg-[#1B211E] hover:bg-[#384A41]/40 text-[#859A90] hover:text-[#68D391] text-[11px] font-bold flex items-center gap-1 border border-[#384A41]/40 light:bg-white light:border-[#E5E3DA]"
+                    >
+                      <Info className="w-3 h-3 text-[#3D7D62]" />
+                      <span>Cues</span>
+                      {showFormCues ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Form Cues Expandable Tray */}

@@ -17,6 +17,7 @@ import { ApkExportModal } from './components/modals/ApkExportModal';
 import { UniversalQuickAddModal } from './components/modals/UniversalQuickAddModal';
 import { FocusSessionModal } from './components/timeblocking/FocusSessionModal';
 import { OfflineIndicator } from './components/pwa/OfflineIndicator';
+import { HighPriorityAlarmModal } from './components/reminders/HighPriorityAlarmModal';
 import { Lock } from 'lucide-react';
 import { soundManager } from './utils/soundHaptics';
 
@@ -206,6 +207,9 @@ const AppContent: React.FC = () => {
         isOpen={isCopilotOpen}
         onClose={() => setIsCopilotOpen(false)}
       />
+
+      {/* Full-Screen High-Priority Alarm Modal (Milestone 10) */}
+      <HighPriorityAlarmModal />
 
       {/* Unified Downloads & Cloud Backup Hub */}
       <ApkExportModal

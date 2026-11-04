@@ -10,6 +10,8 @@ export interface ExportInventorySummary {
   readingSessionsCount: number;
   journalEntriesCount: number;
   reviewsCount: number;
+  explorationsCount?: number;
+  compoundingCount?: number;
   level: number;
   xp: number;
   coins: number;
@@ -72,6 +74,8 @@ export function getAppStateInventory(state: AppState): ExportInventorySummary {
   const readingSessionsCount = (state.readingSessions || []).length;
   const journalEntriesCount = (state.jr || []).length;
   const reviewsCount = (state.weeklyReviews || []).length;
+  const explorationsCount = (state.explorationItems || (state as any).explorations || []).length;
+  const compoundingCount = (state.compoundingMetrics || []).length;
 
   const rawString = JSON.stringify(state);
   const estimatedSizeBytes = new Blob([rawString]).size;
@@ -91,6 +95,8 @@ export function getAppStateInventory(state: AppState): ExportInventorySummary {
     readingSessionsCount,
     journalEntriesCount,
     reviewsCount,
+    explorationsCount,
+    compoundingCount,
     level: Math.max(1, Math.floor(Math.sqrt(totalXp / 50))),
     xp: totalXp,
     coins: state.coins || 0,
@@ -174,7 +180,9 @@ export function validateBackupPayload(rawJson: string, currentState?: AppState):
       timeBlocks: { current: curInv.timeBlocksCount, incoming: incomingInventory.timeBlocksCount, label: 'Time Blocks' },
       workouts: { current: curInv.workoutsCount, incoming: incomingInventory.workoutsCount, label: 'Workouts' },
       journal: { current: curInv.journalEntriesCount, incoming: incomingInventory.journalEntriesCount, label: 'Journal Entries' },
-      reviews: { current: curInv.reviewsCount, incoming: incomingInventory.reviewsCount, label: 'Reviews' }
+      reviews: { current: curInv.reviewsCount, incoming: incomingInventory.reviewsCount, label: 'Reviews' },
+      explorations: { current: curInv.explorationsCount || 0, incoming: incomingInventory.explorationsCount || 0, label: 'Research & Explorations' },
+      compounding: { current: curInv.compoundingCount || 0, incoming: incomingInventory.compoundingCount || 0, label: 'Compounding Metrics' }
     };
   }
 
@@ -200,7 +208,9 @@ export function verifyOfflineAndPrivacySafeguards(state: AppState): OfflineAudit
     (state.connectedTimeBlocks?.length || 0) +
     (state.jr?.length || 0) +
     (state.workoutSessions?.length || 0) +
-    (state.weeklyReviews?.length || 0);
+    (state.weeklyReviews?.length || 0) +
+    ((state.explorationItems || (state as any).explorations)?.length || 0) +
+    (state.compoundingMetrics?.length || 0);
 
   return {
     isOfflineSafe: true,
@@ -238,6 +248,8 @@ export function generateHumanReadableBackupSummary(state: AppState): string {
   md += `| **Knowledge & Books Read** | ${inv.readingSessionsCount} sessions |\n`;
   md += `| **Journal Reflections** | ${inv.journalEntriesCount} entries |\n`;
   md += `| **Period Reviews (Weekly/Monthly)** | ${inv.reviewsCount} reviews |\n`;
+  md += `| **Research & Explorations** | ${inv.explorationsCount || 0} items |\n`;
+  md += `| **Compounding Metrics** | ${inv.compoundingCount || 0} tracked |\n`;
   md += `| **Estimated Backup Size** | ${(inv.estimatedSizeBytes / 1024).toFixed(1)} KB |\n\n`;
 
   md += `## 🔒 Privacy & Architecture Safeguards\n`;

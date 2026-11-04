@@ -21,7 +21,8 @@ import {
   Link as LinkIcon,
   Archive,
   ArrowUp,
-  ArrowDown
+  ArrowDown,
+  Target
 } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 import { createSchedulePrefillFromRoadmapStep } from '../../utils/recordInterconnectionHelpers';
@@ -40,7 +41,8 @@ export const FutureLearningView: React.FC = () => {
     deleteRoadmapTag,
     awardXp,
     showToast,
-    openQuickAdd
+    openQuickAdd,
+    addConnectedTask
   } = useApp();
 
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
@@ -617,6 +619,29 @@ export const FutureLearningView: React.FC = () => {
                                       {step.plannedDate}
                                     </span>
                                   )}
+
+                                  {/* 1-Tap Convert to Connected Daily Task (Task H) */}
+                                  <button
+                                    onClick={() => {
+                                      soundManager.playChime('success');
+                                      addConnectedTask({
+                                        title: step.title,
+                                        pillar: 'learn',
+                                        priority: 'medium',
+                                        status: 'todo',
+                                        isBacklog: !step.plannedDate,
+                                        scheduledDate: step.plannedDate || null,
+                                        estimatedDurationMinutes: step.durationMinutes || 45,
+                                        tags: ['#roadmap_step'],
+                                        checklist: []
+                                      });
+                                      showToast(`Generated actionable task for "${step.title}"`);
+                                    }}
+                                    className="p-1 rounded-lg text-[#859A90] hover:text-[#34D399] transition-colors"
+                                    title="Create connected task on today's agenda"
+                                  >
+                                    <Target className="w-3.5 h-3.5" />
+                                  </button>
 
                                   {/* Schedule Step */}
                                   <button

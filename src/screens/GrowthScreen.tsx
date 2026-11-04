@@ -12,6 +12,8 @@ import { SkillEditorModal } from '../components/pillars/SkillEditorModal';
 import { GlobalMindMapTree } from '../components/pillars/GlobalMindMapTree';
 import { WorkoutHubView } from '../components/workout/WorkoutHubView';
 import { TransformationStudioView } from '../components/transformation/TransformationStudioView';
+import { ExplorationHubView } from '../components/exploration/ExplorationHubView';
+import { LongTermCompoundingGoalsView } from '../components/goals/LongTermCompoundingGoalsView';
 import {
   Sparkles,
   GitBranch,
@@ -30,7 +32,9 @@ import {
   Flame,
   ArrowRight,
   Layers,
-  Dumbbell
+  Dumbbell,
+  Lightbulb,
+  TrendingUp
 } from 'lucide-react';
 import { NodeItem, LearnItem } from '../types';
 import { soundManager } from '../utils/soundHaptics';
@@ -38,7 +42,7 @@ import { soundManager } from '../utils/soundHaptics';
 export const GrowthScreen: React.FC = () => {
   const { state, activeTab, addSkillNode, deleteSkillNode, toggleHabit, awardXp, showToast } = useApp();
 
-  const [activeSection, setActiveSection] = useState<'skills' | 'studio' | 'body' | 'roadmap' | 'lab' | 'recall' | 'library'>(
+  const [activeSection, setActiveSection] = useState<'skills' | 'studio' | 'body' | 'roadmap' | 'lab' | 'recall' | 'library' | 'exploration' | 'compounding'>(
     activeTab === 'studio' ? 'studio' : (activeTab === 'body' || activeTab === 'workout' ? 'body' : 'skills')
   );
 
@@ -224,6 +228,36 @@ export const GrowthScreen: React.FC = () => {
             <BookOpen className="w-3.5 h-3.5" />
             <span className="text-[11px]">Library</span>
           </button>
+
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              setActiveSection('exploration');
+            }}
+            className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
+              activeSection === 'exploration'
+                ? 'bg-[#87A96B] text-[#121413] shadow-xs'
+                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+            }`}
+          >
+            <Lightbulb className="w-3.5 h-3.5" />
+            <span className="text-[11px]">Exploration</span>
+          </button>
+
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              setActiveSection('compounding');
+            }}
+            className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
+              activeSection === 'compounding'
+                ? 'bg-[#E5A93C] text-[#121413] shadow-xs'
+                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+            }`}
+          >
+            <TrendingUp className="w-3.5 h-3.5" />
+            <span className="text-[11px]">Compounding</span>
+          </button>
         </div>
       </div>
 
@@ -261,6 +295,12 @@ export const GrowthScreen: React.FC = () => {
 
       {/* 3. SECTION: FUTURE LEARNING ROADMAP */}
       {activeSection === 'roadmap' && <FutureLearningView />}
+
+      {/* 4. SECTION: EXPLORATION & RESEARCH HUB ("THINGS I WANT TO DO") */}
+      {activeSection === 'exploration' && <ExplorationHubView />}
+
+      {/* 5. SECTION: LONG-TERM & COMPOUNDING GOALS */}
+      {activeSection === 'compounding' && <LongTermCompoundingGoalsView />}
 
       {/* 3. SECTION: SKILLS (Mind Map & Outline views with Contextual Actions) */}
       {activeSection === 'skills' && (

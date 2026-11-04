@@ -550,3 +550,84 @@ export function syncWorkoutToTimeline(session: {
   }
 }
 
+/**
+ * Milestone 13 — Task L: Advanced Overlap Detection & Dynamic Buffer Analysis
+ */
+export interface TimeBlockOverlap<T = any> {
+  blockAId: string;
+  blockBId: string;
+  blockA?: T;
+  blockB?: T;
+  date?: string;
+  overlapMinutes: number;
+}
+
+export function detectTimeBlockOverlaps<T extends { id: string; date?: string; scheduledTime?: string; startTime?: string; endTime?: string; estimatedDurationMinutes?: number; durationMinutes?: number }>(
+  blocks: T[]
+): TimeBlockOverlap<T>[] {
+  const overlaps: TimeBlockOverlap<T>[] = [];
+  const parsed = blocks.map(b => {
+    const timeStr = b.startTime || b.scheduledTime || '';
+    const startM = parseTimeMinutes(timeStr);
+    const dur = b.estimatedDurationMinutes || b.durationMinutes || 30;
+    const endM = b.endTime ? parseTimeMinutes(b.endTime) : startM + dur;
+    return { raw: b, id: b.id, date: b.date || '', startM, endM };
+  }).filter(b => !isNaN(b.startM) && !isNaN(b.endM));
+
+  for (let i = 0; i < parsed.length; i++) {
+    for (let j = i + 1; j < parsed.length; j++) {
+      const a = parsed[i];
+      const b = parsed[j];
+      // Only compare blocks occurring on the same date (or if both have no date specified)
+      if (a.date && b.date && a.date !== b.date) {
+        continue;
+      }
+      const maxStart = Math.max(a.startM, b.startM);
+      const minEnd = Math.min(a.endM, b.endM);
+      if (minEnd > maxStart) {
+        overlaps.push({
+          blockAId: a.id,
+          blockBId: b.id,
+          blockA: a.raw,
+          blockB: b.raw,
+          date: a.date || b.date,
+          overlapMinutes: minEnd - maxStart
+        });
+      }
+    }
+  }
+  return overlaps;
+}
+
+/**
+ * Milestone 13 — Tasks J & K: Composite Completion Math for Multi-Task Allocation in Time Blocks
+ */
+export function calculateGroupedBlockProgress(
+  allocatedTaskIdsOrBlock: string[] | undefined | { allocatedTaskIds?: string[] },
+  allTasks: Array<{ id: string; status?: string; completed?: boolean }>
+): { totalTasks: number; completedTasks: number; percent: number; percentComplete: number } {
+  let ids: string[] = [];
+  if (Array.isArray(allocatedTaskIdsOrBlock)) {
+    ids = allocatedTaskIdsOrBlock;
+  } else if (allocatedTaskIdsOrBlock && typeof allocatedTaskIdsOrBlock === 'object' && Array.isArray(allocatedTaskIdsOrBlock.allocatedTaskIds)) {
+    ids = allocatedTaskIdsOrBlock.allocatedTaskIds;
+  }
+
+  if (!ids || ids.length === 0) {
+    return { totalTasks: 0, completedTasks: 0, percent: 0, percentComplete: 0 };
+  }
+  const matching = allTasks.filter(t => ids.includes(t.id));
+  if (matching.length === 0) {
+    return { totalTasks: ids.length, completedTasks: 0, percent: 0, percentComplete: 0 };
+  }
+  const doneCount = matching.filter(t => t.status === 'done' || t.completed).length;
+  const percent = Math.round((doneCount / matching.length) * 100);
+  return {
+    totalTasks: matching.length,
+    completedTasks: doneCount,
+    percent,
+    percentComplete: percent
+  };
+}
+
+

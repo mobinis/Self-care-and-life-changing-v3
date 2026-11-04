@@ -1209,6 +1209,105 @@ export const VisualAnalyticsView: React.FC = () => {
           })}
         </div>
       </div>
-    </div>
+
+      {/* 7. Cumulative Compounding Curves & Horizons (Task AA) */}
+      {(() => {
+        const compoundingMetrics = state.compoundingMetrics || [];
+        const connectedGoals = state.connectedGoals || [];
+
+        return (
+          <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-xs flex flex-col gap-3.5 light:bg-white light:border-[#E5E3DA]">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#E5A93C]" />
+                <h3 className="text-sm font-extrabold text-[#F4F7F4] light:text-[#1C221E]">
+                  Cumulative Compounding Curves & Horizons
+                </h3>
+              </div>
+              <span className="text-[10px] font-bold text-[#859A90] light:text-[#5C655E]">
+                {compoundingMetrics.length} Metrics Monitored
+              </span>
+            </div>
+            <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+              Long-term compounding tracks logarithmic and cumulative growth curves over multi-year horizons rather than single-day sprints.
+            </p>
+
+            {compoundingMetrics.length === 0 ? (
+              <div className="p-4 rounded-2xl bg-[#242D29] border border-dashed border-[#384A41] text-center light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+                <span className="text-2xl mb-1 block">🌱</span>
+                <p className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                  No Compounding Horizon Metrics Active Yet
+                </p>
+                <p className="text-[11px] text-[#859A90] mt-1 light:text-[#5C655E]">
+                  Define compounding metrics (e.g. Net Worth, Calisthenics Volume, Coding Repositories, Pages Read) under the Growth &gt; Compounding Goals Hub.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {compoundingMetrics.map(metric => {
+                  const linkedGoal = connectedGoals.find(g => g.id === metric.goalId);
+                  const totalDelta = metric.targetValue - metric.baselineValue;
+                  const achievedDelta = metric.currentValue - metric.baselineValue;
+                  const progressPct = totalDelta > 0 
+                    ? Math.min(100, Math.max(0, Math.round((achievedDelta / totalDelta) * 100))) 
+                    : 0;
+
+                  return (
+                    <div
+                      key={metric.id}
+                      className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] flex flex-col gap-2.5 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                    >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">
+                        {linkedGoal?.title || 'Compounding Metric'}
+                      </h4>
+                      <span className="text-[10px] text-[#859A90] light:text-[#5C655E]">
+                        Baseline: {metric.baselineValue} {metric.unit} • Current: {metric.currentValue} {metric.unit}
+                      </span>
+                    </div>
+                    <span className="text-xs font-mono font-black text-[#68D391]">
+                      {progressPct}%
+                    </span>
+                  </div>
+
+                  {/* Progress Bar */}
+                  <div className="w-full bg-[#1B211E] rounded-full h-2 overflow-hidden light:bg-[#E5E3DA]">
+                    <div
+                      className="bg-linear-to-r from-[#3D7D62] to-[#68D391] h-full rounded-full transition-all duration-500"
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
+
+                  {/* Target & History Summary */}
+                  <div className="grid grid-cols-3 gap-2 pt-1 border-t border-[#384A41]/40 text-center text-[10px] light:border-[#E5E3DA]">
+                    <div>
+                      <span className="text-[#859A90] block">Target Goal</span>
+                      <span className="font-bold font-mono text-[#E5A93C]">
+                        {metric.targetValue} {metric.unit}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[#859A90] block">Gain So Far</span>
+                      <span className="font-bold font-mono text-[#68D391]">
+                        +{achievedDelta > 0 ? achievedDelta : 0} {metric.unit}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[#859A90] block">Logged Points</span>
+                      <span className="font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                        {metric.cumulativeHistory?.length || 0} checks
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  })()}
+</div>
   );
 };

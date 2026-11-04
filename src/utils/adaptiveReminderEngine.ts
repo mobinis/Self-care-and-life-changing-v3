@@ -3,7 +3,9 @@ import {
   AdaptiveReminderItem,
   AdaptiveReminderSettings,
   AdaptiveReminderCategory,
-  AdaptiveUrgency
+  AdaptiveUrgency,
+  QuietHourSchedule,
+  AlertLevel
 } from '../types';
 import { DateUtils } from './dateUtils';
 import { soundManager } from './soundHaptics';
@@ -43,6 +45,55 @@ export function isWithinQuietHours(settings: AdaptiveReminderSettings, now: Date
     return currentMinutes >= startMinutes || currentMinutes <= endMinutes;
   }
   return currentMinutes >= startMinutes && currentMinutes <= endMinutes;
+}
+
+/**
+ * Multi-Schedule Quiet Hours Manager (Task T & U)
+ * Evaluates across multiple quiet hour periods (sleep, afternoon rest, deep work)
+ * with priority rules, category filters, and emergency bypasses.
+ */
+export function isWithinMultiScheduleQuietHours(
+  schedules: QuietHourSchedule[],
+  now: Date = new Date(),
+  alertLevel?: AlertLevel,
+  category?: string
+): { isQuiet: boolean; activeSchedule?: QuietHourSchedule } {
+  if (!schedules || schedules.length === 0) return { isQuiet: false };
+  const dayOfWeek = now.getDay(); // 0=Sun .. 6=Sat
+  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+  for (const schedule of schedules) {
+    if (!schedule.enabled) continue;
+    if (schedule.daysOfWeek && !schedule.daysOfWeek.includes(dayOfWeek)) continue;
+
+    // Check alert level exception (e.g. high_priority allowed to bypass)
+    if (alertLevel && schedule.allowedAlertLevels?.includes(alertLevel)) {
+      continue;
+    }
+
+    // Check category exception (e.g. emergency / workout allowed to bypass)
+    if (category && schedule.allowedCategories?.includes(category)) {
+      continue;
+    }
+
+    const [startH, startM] = schedule.startTime.split(':').map(Number);
+    const [endH, endM] = schedule.endTime.split(':').map(Number);
+    const startMinutes = startH * 60 + (startM || 0);
+    const endMinutes = endH * 60 + (endM || 0);
+
+    let inRange = false;
+    if (startMinutes > endMinutes) {
+      inRange = currentMinutes >= startMinutes || currentMinutes <= endMinutes;
+    } else {
+      inRange = currentMinutes >= startMinutes && currentMinutes <= endMinutes;
+    }
+
+    if (inRange) {
+      return { isQuiet: true, activeSchedule: schedule };
+    }
+  }
+
+  return { isQuiet: false };
 }
 
 /**

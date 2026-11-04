@@ -197,6 +197,7 @@ export interface ConnectedTimeBlock {
   outcomeReflection?: string;
   nextAction?: string;
   checklist: TaskChecklistItem[];
+  allocatedTaskIds?: string[];   // Milestone 13: Nested tasks allocated within block
   notes?: string;
   createdAt: number;
   updatedAt: number;
