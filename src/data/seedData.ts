@@ -662,7 +662,7 @@ export const SeedData = {
       habitContracts: this.getInitialHabitContracts(),
       penaltyVaultCoins: 0,
       weeklyQuests: this.getInitialWeeklyQuests(),
-      isDarkMode: true,
+      isDarkMode: false,
       videoResources: this.getInitialVideos(),
       bookResources: this.getInitialBooks(),
       pinLockEnabled: false,

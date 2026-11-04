@@ -709,52 +709,52 @@ export const TimeBlockingView: React.FC = () => {
   return (
     <div className="flex flex-col gap-4 w-full">
       {/* 1. Engine Top Header: Title, Date Stepper, View Switcher & Settings */}
-      <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-lg light:bg-white light:border-[#E5E3DA] flex flex-col gap-3">
+      <div className="p-4 sm:p-5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-sm flex flex-col gap-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#2A5643] border border-[#3D7D62] text-white flex items-center justify-center text-lg shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--accent-sage-light)] border border-[var(--accent-sage)]/30 text-[var(--accent-sage)] flex items-center justify-center text-lg shrink-0">
               ⏱️
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-black text-[#F4F7F4] light:text-[#1C221E] tracking-tight">
+                <h2 className="text-base font-black text-[var(--text-primary)] tracking-tight">
                   Hourly Time Blocking & Visual Engine
                 </h2>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#2A5643] text-[#E8F3ED] font-bold">
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-sage-light)] text-[var(--accent-sage)] font-bold">
                   Customizable Blocks
                 </span>
               </div>
-              <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+              <p className="text-[11px] text-[var(--text-muted)]">
                 Custom start/end times • Visual duration block fill • 100% Offline
               </p>
             </div>
           </div>
 
           {/* Date Stepper Controls */}
-          <div className="flex items-center gap-1.5 self-start sm:self-auto bg-[#242D29] p-1 rounded-2xl border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+          <div className="flex items-center gap-1.5 self-start sm:self-auto bg-[var(--surface-card-warm)] p-1.5 rounded-2xl border border-[var(--border-subtle)]">
             <button
               onClick={handleJumpToday}
-              className="px-2.5 py-1 rounded-xl text-xs font-bold text-[#859A90] hover:text-white transition-colors"
+              className="px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-card)] transition-colors"
             >
               Today
             </button>
 
             <button
               onClick={() => handleNavigateDate('prev')}
-              className="p-1.5 rounded-xl hover:bg-[#384A41] text-[#859A90] hover:text-white transition-all active:scale-90"
+              className="p-2 min-w-[36px] min-h-[36px] rounded-xl hover:bg-[var(--surface-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all active:scale-90 flex items-center justify-center"
               aria-label="Previous day"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
 
-            <div className="flex items-center gap-1.5 px-2 text-xs font-mono font-bold text-[#F4F7F4] light:text-[#1C221E]">
-              <CalendarIcon className="w-3.5 h-3.5 text-[#E5A93C]" />
+            <div className="flex items-center gap-1.5 px-2 text-xs font-mono font-bold text-[var(--text-primary)]">
+              <CalendarIcon className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
               <span>{isToday ? 'Today' : selectedDate}</span>
             </div>
 
             <button
               onClick={() => handleNavigateDate('next')}
-              className="p-1.5 rounded-xl hover:bg-[#384A41] text-[#859A90] hover:text-white transition-all active:scale-90"
+              className="p-2 min-w-[36px] min-h-[36px] rounded-xl hover:bg-[var(--surface-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all active:scale-90 flex items-center justify-center"
               aria-label="Next day"
             >
               <ChevronRight className="w-4 h-4" />
@@ -763,17 +763,17 @@ export const TimeBlockingView: React.FC = () => {
         </div>
 
         {/* View Mode Switcher & Schedule Customizer */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#384A41]/40 light:border-[#E5E3DA]">
-          <div className="flex items-center gap-1 bg-[#242D29] p-1 rounded-2xl border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
+          <div className="flex items-center gap-1 bg-[var(--surface-card-warm)] p-1 rounded-2xl border border-[var(--border-subtle)]">
             <button
               onClick={() => {
                 soundManager.playChime('click');
                 setActiveTab('hourly');
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+              className={`px-3 py-2 min-h-[38px] rounded-xl text-xs font-bold transition-all ${
                 activeTab === 'hourly'
-                  ? 'bg-[#3D7D62] text-white shadow-xs'
-                  : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                  ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               📋 Hourly Blocks
@@ -784,10 +784,10 @@ export const TimeBlockingView: React.FC = () => {
                 soundManager.playChime('click');
                 setActiveTab('calendar');
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+              className={`px-3 py-2 min-h-[38px] rounded-xl text-xs font-bold transition-all ${
                 activeTab === 'calendar'
-                  ? 'bg-[#3D7D62] text-white shadow-xs'
-                  : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                  ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               📅 Calendar Views
@@ -798,27 +798,27 @@ export const TimeBlockingView: React.FC = () => {
                 soundManager.playChime('click');
                 setActiveTab('heatmap');
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+              className={`px-3 py-2 min-h-[38px] rounded-xl text-xs font-bold transition-all ${
                 activeTab === 'heatmap'
-                  ? 'bg-[#3D7D62] text-white shadow-xs'
-                  : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                  ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               📊 Heatmap
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
             {/* Customize Hours Button */}
             <button
               onClick={() => {
                 soundManager.playChime('click');
                 setIsScheduleSettingsOpen(prev => !prev);
               }}
-              className="px-2.5 py-1.5 rounded-xl bg-[#242D29] hover:bg-[#384A41] border border-[#384A41] text-[11px] font-bold text-[#859A90] hover:text-white flex items-center gap-1.5 transition-all light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+              className="px-3 py-2 min-h-[38px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-[11px] font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
               title="Customize Active Hours Range"
             >
-              <Settings className="w-3.5 h-3.5 text-[#E5A93C]" />
+              <Settings className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
               <span>Customize Hours</span>
             </button>
 
@@ -828,7 +828,7 @@ export const TimeBlockingView: React.FC = () => {
                 soundManager.playChime('click');
                 setIsShutdownModalOpen(true);
               }}
-              className="px-2.5 py-1.5 rounded-xl bg-[#242D29] hover:bg-[#384A41] border border-[#384A41] text-[11px] font-bold text-[#E5A93C] flex items-center gap-1.5 transition-all light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+              className="px-3 py-2 min-h-[38px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-[11px] font-bold text-[var(--accent-amber)] flex items-center gap-1.5 transition-all"
             >
               <Moon className="w-3.5 h-3.5" />
               <span>Shutdown</span>
@@ -842,7 +842,7 @@ export const TimeBlockingView: React.FC = () => {
                 setNewTaskDate(selectedDate);
                 setIsNewTaskModalOpen(true);
               }}
-              className="px-3.5 py-1.5 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-xs font-black text-white flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
+              className="px-3.5 py-2 min-h-[38px] rounded-xl bg-[var(--accent-sage)] hover:opacity-90 text-xs font-black text-white flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
             >
               <Plus className="w-3.5 h-3.5 stroke-[3]" />
               <span>Add Block</span>
@@ -852,10 +852,10 @@ export const TimeBlockingView: React.FC = () => {
 
         {/* Customizable Active Hours Settings Bar (Collapsible) */}
         {isScheduleSettingsOpen && (
-          <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] flex flex-wrap items-center justify-between gap-3 text-xs light:bg-[#F7F6F2] animate-slide-down">
+          <div className="p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3 text-xs animate-slide-down">
             <div className="flex items-center gap-2">
-              <span className="font-bold text-[#E5A93C]">Timeline Range:</span>
-              <span className="text-[#859A90]">Start:</span>
+              <span className="font-bold text-[var(--accent-amber)]">Timeline Range:</span>
+              <span className="text-[var(--text-muted)]">Start:</span>
               <select
                 value={currentSettings.startHour}
                 onChange={e =>
@@ -865,7 +865,7 @@ export const TimeBlockingView: React.FC = () => {
                     currentSettings.slotInterval
                   )
                 }
-                className="py-1 px-2 rounded-lg bg-[#1B211E] border border-[#384A41] text-xs text-white"
+                className="py-1 px-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] font-bold min-h-[36px]"
               >
                 {[4, 5, 6, 7, 8, 9].map(h => (
                   <option key={h} value={h}>
@@ -874,7 +874,7 @@ export const TimeBlockingView: React.FC = () => {
                 ))}
               </select>
 
-              <span className="text-[#859A90]">End:</span>
+              <span className="text-[var(--text-muted)]">End:</span>
               <select
                 value={currentSettings.endHour}
                 onChange={e =>
@@ -884,7 +884,7 @@ export const TimeBlockingView: React.FC = () => {
                     currentSettings.slotInterval
                   )
                 }
-                className="py-1 px-2 rounded-lg bg-[#1B211E] border border-[#384A41] text-xs text-white"
+                className="py-1 px-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] font-bold min-h-[36px]"
               >
                 {[20, 21, 22, 23].map(h => (
                   <option key={h} value={h}>
@@ -895,8 +895,8 @@ export const TimeBlockingView: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-[#859A90]">Slot Interval:</span>
-              <div className="flex items-center bg-[#1B211E] p-0.5 rounded-lg border border-[#384A41]">
+              <span className="text-[var(--text-muted)]">Slot Interval:</span>
+              <div className="flex items-center bg-[var(--surface-card)] p-1 rounded-xl border border-[var(--border-subtle)]">
                 <button
                   onClick={() =>
                     handleSaveScheduleSettings(
@@ -905,8 +905,8 @@ export const TimeBlockingView: React.FC = () => {
                       60
                     )
                   }
-                  className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                    currentSettings.slotInterval === 60 ? 'bg-[#3D7D62] text-white' : 'text-[#859A90]'
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                    currentSettings.slotInterval === 60 ? 'bg-[var(--accent-sage)] text-white' : 'text-[var(--text-muted)]'
                   }`}
                 >
                   60 min
@@ -919,8 +919,8 @@ export const TimeBlockingView: React.FC = () => {
                       30
                     )
                   }
-                  className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                    currentSettings.slotInterval === 30 ? 'bg-[#3D7D62] text-white' : 'text-[#859A90]'
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                    currentSettings.slotInterval === 30 ? 'bg-[var(--accent-sage)] text-white' : 'text-[var(--text-muted)]'
                   }`}
                 >
                   30 min
@@ -931,56 +931,57 @@ export const TimeBlockingView: React.FC = () => {
         )}
 
         {/* 4-KPI Metric Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[#384A41]/40 light:border-[#E5E3DA]">
-          <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41]/60 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-            <span className="text-[10px] text-[#859A90] light:text-[#5C655E] uppercase font-bold tracking-wider">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[var(--border-subtle)]">
+          <div className="p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)]">
+            <span className="text-[10px] text-[var(--text-muted)] uppercase font-bold tracking-wider">
               Focus Score
             </span>
-            <div className="text-base font-black font-mono text-[#E5A93C] mt-0.5">
+            <div className="text-base font-black font-mono text-[var(--accent-amber)] mt-0.5">
               {metrics.focusScore}%
             </div>
-            <div className="text-[10px] text-[#859A90]">Daily alignment</div>
+            <div className="text-[10px] text-[var(--text-muted)]">Daily alignment</div>
           </div>
 
-          <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41]/60 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-            <span className="text-[10px] text-[#859A90] light:text-[#5C655E] uppercase font-bold tracking-wider">
+          <div className="p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)]">
+            <span className="text-[10px] text-[var(--text-muted)] uppercase font-bold tracking-wider">
               Completed Hours
             </span>
-            <div className="text-base font-black font-mono text-[#3D7D62] mt-0.5">
+            <div className="text-base font-black font-mono text-[var(--accent-sage)] mt-0.5">
               {metrics.completedHours}h
             </div>
-            <div className="text-[10px] text-[#859A90]">Of {metrics.estimatedHours}h scheduled</div>
+            <div className="text-[10px] text-[var(--text-muted)]">Of {metrics.estimatedHours}h scheduled</div>
           </div>
 
-          <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41]/60 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-            <span className="text-[10px] text-[#859A90] light:text-[#5C655E] uppercase font-bold tracking-wider">
+          <div className="p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)]">
+            <span className="text-[10px] text-[var(--text-muted)] uppercase font-bold tracking-wider">
               Tasks Done
             </span>
-            <div className="text-base font-black font-mono text-[#F4F7F4] light:text-[#1C221E] mt-0.5">
+            <div className="text-base font-black font-mono text-[var(--text-primary)] mt-0.5">
               {metrics.completedTasks}/{metrics.totalTasks}
             </div>
-            <div className="text-[10px] text-[#859A90]">{metrics.unscheduledTasks} in pool</div>
+            <div className="text-[10px] text-[var(--text-muted)]">{metrics.unscheduledTasks} in pool</div>
           </div>
 
-          <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41]/60 light:bg-[#F7F6F2] light:border-[#E5E3DA] flex flex-col justify-between">
-            <span className="text-[10px] text-[#859A90] light:text-[#5C655E] uppercase font-bold tracking-wider">
+          <div className="p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex flex-col justify-between">
+            <span className="text-[10px] text-[var(--text-muted)] uppercase font-bold tracking-wider">
               Auto-Buffer (B1)
             </span>
             <div className="flex items-center justify-between mt-1">
-              <span className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
                 {state.autoBufferEnabled ? '🛡️ Enabled' : 'Off'}
               </span>
               <button
                 onClick={() =>
                   setState(prev => ({ ...prev, autoBufferEnabled: !prev.autoBufferEnabled }))
                 }
-                className={`w-8 h-4.5 rounded-full p-0.5 transition-colors ${
-                  state.autoBufferEnabled ? 'bg-[#3D7D62]' : 'bg-[#384A41]'
+                aria-label="Toggle auto buffer"
+                className={`w-9 h-5 rounded-full p-0.5 transition-colors ${
+                  state.autoBufferEnabled ? 'bg-[var(--accent-sage)]' : 'bg-[var(--border-subtle)]'
                 }`}
               >
                 <div
-                  className={`w-3.5 h-3.5 rounded-full bg-white transition-transform ${
-                    state.autoBufferEnabled ? 'translate-x-3.5' : 'translate-x-0'
+                  className={`w-4 h-4 rounded-full bg-white transition-transform ${
+                    state.autoBufferEnabled ? 'translate-x-4' : 'translate-x-0'
                   }`}
                 />
               </button>
@@ -996,17 +997,17 @@ export const TimeBlockingView: React.FC = () => {
           <div className="lg:col-span-2 flex flex-col gap-2.5">
             <div className="flex items-center justify-between px-1">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-[#859A90] light:text-[#5C655E] uppercase tracking-wider">
+                <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
                   Hourly Schedule ({timelineTasks.length} Scheduled)
                 </span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#2A5643] text-[#E8F3ED] font-bold">
+                <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-[var(--accent-sage-light)] text-[var(--accent-sage)] font-bold">
                   Visual Duration Bars
                 </span>
               </div>
 
               <button
                 onClick={() => setIsTaskDrawerOpen(prev => !prev)}
-                className="lg:hidden text-[11px] font-bold text-[#3D7D62] flex items-center gap-1"
+                className="lg:hidden text-[11px] font-bold text-[var(--accent-sage)] flex items-center gap-1 min-h-[36px]"
               >
                 <Layers className="w-3.5 h-3.5" />
                 <span>{isTaskDrawerOpen ? 'Hide Task Pool' : `Show Task Pool (${poolTasks.length})`}</span>
@@ -1014,7 +1015,7 @@ export const TimeBlockingView: React.FC = () => {
             </div>
 
             {/* The Hourly Rows */}
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2.5">
               {dynamicHourlySlots.map(slot => {
                 const tasksInSlot = tasksBySlot[slot] || [];
                 const isCurrent = isToday && currentSlotStr === slot;
@@ -1025,22 +1026,22 @@ export const TimeBlockingView: React.FC = () => {
                     key={slot}
                     onDragOver={handleDragOver}
                     onDrop={e => handleDropOnSlot(e, slot, selectedDate)}
-                    className={`p-3 rounded-2xl border transition-all ${
+                    className={`p-3.5 rounded-2xl border transition-all ${
                       isCurrent
-                        ? 'bg-[#2A5643]/20 border-[#3D7D62] ring-1 ring-[#3D7D62]/40 light:bg-[#E8F3ED]/40'
+                        ? 'bg-[var(--accent-sage-light)]/40 border-[var(--accent-sage)] ring-1 ring-[var(--accent-sage)]/30'
                         : tasksInSlot.length > 0
-                        ? 'bg-[#1B211E] border-[#384A41] light:bg-white light:border-[#E5E3DA]'
-                        : 'bg-[#1B211E]/50 border-[#384A41]/40 hover:border-[#384A41] light:bg-[#F7F6F2]/50 light:border-[#E5E3DA]/60'
+                        ? 'bg-[var(--surface-card)] border-[var(--border-subtle)] shadow-xs'
+                        : 'bg-[var(--surface-card-warm)]/70 border-[var(--border-subtle)]/60 hover:border-[var(--accent-sage)]/40'
                     }`}
                   >
                     {/* Slot Header */}
-                    <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center justify-between mb-2.5">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono font-black text-[#F4F7F4] light:text-[#1C221E]">
+                        <span className="text-xs font-mono font-black text-[var(--text-primary)]">
                           {formatTimeSlotLabel(slot)}
                         </span>
                         {isCurrent && (
-                          <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-[#3D7D62] text-white font-black uppercase tracking-wider animate-pulse flex items-center gap-1">
+                          <span className="text-[9px] px-2 py-0.5 rounded-md bg-[var(--accent-sage)] text-white font-black uppercase tracking-wider animate-pulse flex items-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-white" />
                             <span>Active Slot</span>
                           </span>
@@ -1048,7 +1049,7 @@ export const TimeBlockingView: React.FC = () => {
                       </div>
 
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] text-[#859A90] light:text-[#5C655E]">
+                        <span className="text-[10px] text-[var(--text-muted)] font-medium">
                           {tasksInSlot.length} task{tasksInSlot.length === 1 ? '' : 's'}
                         </span>
                         <button
@@ -1058,10 +1059,11 @@ export const TimeBlockingView: React.FC = () => {
                             setNewTaskDate(selectedDate);
                             setIsNewTaskModalOpen(true);
                           }}
-                          className="w-7 h-7 rounded-lg bg-[#242D29] hover:bg-[#384A41] text-[#859A90] hover:text-white flex items-center justify-center transition-all light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                          className="w-8 h-8 rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-all border border-[var(--border-subtle)]"
                           title="Add task in this slot"
+                          aria-label={`Add task in slot ${slot}`}
                         >
-                          <Plus className="w-3.5 h-3.5" />
+                          <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                         </button>
                       </div>
                     </div>
@@ -1080,10 +1082,10 @@ export const TimeBlockingView: React.FC = () => {
                               key={task.id}
                               draggable
                               onDragStart={e => handleDragStart(e, task.id)}
-                              className={`p-3 rounded-xl border flex flex-col gap-2 transition-all cursor-grab active:cursor-grabbing ${
+                              className={`p-3 rounded-2xl border flex flex-col gap-2 transition-all cursor-grab active:cursor-grabbing ${
                                 task.completed
-                                  ? 'bg-[#242D29]/50 border-[#3D7D62]/40 opacity-75 light:bg-[#E8F3ED]/30'
-                                  : 'bg-[#242D29] border-[#384A41] hover:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA]'
+                                  ? 'bg-[var(--accent-sage-light)]/25 border-[var(--accent-sage)]/30 opacity-80'
+                                  : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] hover:border-[var(--accent-sage)]/50'
                               }`}
                             >
                               {/* Top Row: Complete Checkbox, Tag, Title, Actions */}
@@ -1091,10 +1093,10 @@ export const TimeBlockingView: React.FC = () => {
                                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                   <button
                                     onClick={() => handleToggleTaskCompletion(task)}
-                                    className={`w-7 h-7 rounded-lg shrink-0 flex items-center justify-center transition-all active:scale-90 ${
+                                    className={`w-8 h-8 rounded-xl shrink-0 flex items-center justify-center transition-all active:scale-90 ${
                                       task.completed
-                                        ? 'bg-[#3D7D62] text-white shadow-xs'
-                                        : 'bg-[#1B211E] border border-[#384A41] text-transparent hover:border-[#3D7D62] light:bg-white light:border-[#E5E3DA]'
+                                        ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                                        : 'bg-[var(--surface-card)] border border-[var(--border-subtle)] text-transparent hover:border-[var(--accent-sage)]'
                                     }`}
                                     aria-label={task.completed ? 'Mark incomplete' : 'Mark complete'}
                                   >
@@ -1110,7 +1112,7 @@ export const TimeBlockingView: React.FC = () => {
                                         <span>{tag.name}</span>
                                       </span>
 
-                                      <span className="text-[10px] font-mono font-bold text-[#E5A93C]">
+                                      <span className="text-[10px] font-mono font-bold text-[var(--accent-amber)]">
                                         {startTime} → {endTime} ({duration}m)
                                       </span>
                                     </div>
@@ -1118,8 +1120,8 @@ export const TimeBlockingView: React.FC = () => {
                                     <div
                                       className={`text-xs font-bold mt-1 truncate ${
                                         task.completed
-                                          ? 'line-through text-[#859A90] light:text-[#5C655E]'
-                                          : 'text-[#F4F7F4] light:text-[#1C221E]'
+                                          ? 'line-through text-[var(--text-muted)]'
+                                          : 'text-[var(--text-primary)]'
                                       }`}
                                     >
                                       {task.title}
@@ -1131,19 +1133,19 @@ export const TimeBlockingView: React.FC = () => {
                                       const hasActualData = task.completed || pva.actualMinutes > 0 || task.outcome;
                                       if (!hasActualData) return null;
                                       return (
-                                        <div className="mt-1 flex items-center gap-1.5 flex-wrap text-[10px]">
-                                          <span className="px-1.5 py-0.5 rounded-md bg-[#1B211E] border border-[#384A41] text-[#859A90] font-mono light:bg-white light:border-[#E5E3DA]">
-                                            Plan: <strong className="text-white light:text-[#1C221E]">{pva.plannedMinutes}m</strong>
+                                        <div className="mt-1.5 flex items-center gap-1.5 flex-wrap text-[10px]">
+                                          <span className="px-1.5 py-0.5 rounded-md bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-muted)] font-mono">
+                                            Plan: <strong className="text-[var(--text-primary)]">{pva.plannedMinutes}m</strong>
                                           </span>
-                                          <span className="px-1.5 py-0.5 rounded-md bg-[#242D29] border border-[#384A41] text-[#859A90] font-mono light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-                                            Actual: <strong className="text-[#34D399]">{pva.actualMinutes}m</strong>
+                                          <span className="px-1.5 py-0.5 rounded-md bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-muted)] font-mono">
+                                            Actual: <strong className="text-[var(--accent-sage)]">{pva.actualMinutes}m</strong>
                                           </span>
                                           <span className={`px-1.5 py-0.5 rounded-md font-mono font-bold border ${
                                             pva.differenceMinutes < 0
-                                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                                              ? 'bg-[var(--accent-sage-light)] text-[var(--accent-sage)] border-[var(--accent-sage)]/30'
                                               : pva.differenceMinutes > 0
-                                              ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                                              : 'bg-blue-500/10 text-blue-400 border-blue-500/20'
+                                              ? 'bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border-[var(--accent-amber)]/30'
+                                              : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
                                           }`}>
                                             {pva.differenceMinutes < 0
                                               ? `−${Math.abs(pva.differenceMinutes)}m under plan`
@@ -1157,7 +1159,7 @@ export const TimeBlockingView: React.FC = () => {
                                               e.stopPropagation();
                                               openTaskInspector(task);
                                             }}
-                                            className="px-1.5 py-0.5 rounded-md bg-[#3D7D62]/20 hover:bg-[#3D7D62]/40 text-[#34D399] font-bold border border-[#3D7D62]/30 flex items-center gap-1 transition-all"
+                                            className="px-2 py-0.5 rounded-md bg-[var(--accent-sage-light)] hover:opacity-80 text-[var(--accent-sage)] font-bold border border-[var(--accent-sage)]/30 flex items-center gap-1 transition-all"
                                             title="Inspect Planned vs Actual execution breakdown"
                                           >
                                             <span>Outcome: {pva.outcome.replace('_', ' ')}</span>
@@ -1170,17 +1172,17 @@ export const TimeBlockingView: React.FC = () => {
                                 </div>
 
                                 {/* Right Quick Action Controls */}
-                                <div className="flex items-center gap-1 shrink-0">
+                                <div className="flex items-center gap-1 shrink-0 flex-wrap justify-end">
                                   <button
                                     onClick={() => handleAdjustDuration(task.id, -15)}
-                                    className="px-2 py-1 rounded-md bg-[#1B211E] hover:bg-[#384A41] text-[10px] font-mono text-[#859A90] hover:text-white transition-all light:bg-white light:border-[#E5E3DA]"
+                                    className="px-2 py-1 rounded-lg bg-[var(--surface-card)] hover:bg-[var(--border-subtle)] text-[10px] font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)] transition-all min-h-[30px]"
                                     title="Decrease actual duration by 15m"
                                   >
                                     -15m
                                   </button>
                                   <button
                                     onClick={() => handleAdjustDuration(task.id, 15)}
-                                    className="px-2 py-1 rounded-md bg-[#1B211E] hover:bg-[#384A41] text-[10px] font-mono text-[#859A90] hover:text-white transition-all light:bg-white light:border-[#E5E3DA]"
+                                    className="px-2 py-1 rounded-lg bg-[var(--surface-card)] hover:bg-[var(--border-subtle)] text-[10px] font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)] transition-all min-h-[30px]"
                                     title="Increase actual duration by 15m"
                                   >
                                     +15m
@@ -1188,7 +1190,7 @@ export const TimeBlockingView: React.FC = () => {
 
                                   <button
                                     onClick={() => openTaskInspector(task)}
-                                    className="px-2 py-1 rounded-md bg-[#3D7D62]/20 hover:bg-[#3D7D62]/35 text-[#34D399] text-[10px] font-bold flex items-center gap-1 border border-[#3D7D62]/40 transition-all light:bg-[#E8F3ED] light:text-[#2D6A4F]"
+                                    className="px-2 py-1 rounded-lg bg-[var(--accent-sage-light)] text-[var(--accent-sage)] text-[10px] font-bold flex items-center gap-1 border border-[var(--accent-sage)]/30 transition-all min-h-[30px]"
                                     title="Compare Planned vs Actual"
                                   >
                                     <SlidersHorizontal className="w-3 h-3" />
@@ -1197,7 +1199,7 @@ export const TimeBlockingView: React.FC = () => {
 
                                   <button
                                     onClick={() => handleStartFocus(task)}
-                                    className="px-2 py-1 rounded-md bg-[#E5A93C]/20 hover:bg-[#E5A93C]/30 text-[#E5A93C] text-[10px] font-bold flex items-center gap-1 border border-[#E5A93C]/40 transition-all"
+                                    className="px-2 py-1 rounded-lg bg-[var(--accent-amber-light)] text-[var(--accent-amber)] text-[10px] font-bold flex items-center gap-1 border border-[var(--accent-amber)]/30 transition-all min-h-[30px]"
                                     title="Start Focus Sprint"
                                   >
                                     <span>🎯</span>
@@ -1206,7 +1208,7 @@ export const TimeBlockingView: React.FC = () => {
 
                                   <button
                                     onClick={() => openEditCustomTimeModal(task)}
-                                    className="p-1.5 rounded-md bg-[#1B211E] hover:bg-[#384A41] text-[#E5A93C] hover:text-white transition-all light:bg-white light:border-[#E5E3DA]"
+                                    className="p-1.5 rounded-lg bg-[var(--surface-card)] hover:bg-[var(--border-subtle)] text-[var(--accent-amber)] border border-[var(--border-subtle)] transition-all min-w-[30px] min-h-[30px] flex items-center justify-center"
                                     title="Customize Exact Time & Duration"
                                   >
                                     <Edit3 className="w-3.5 h-3.5" />
@@ -1214,7 +1216,7 @@ export const TimeBlockingView: React.FC = () => {
 
                                   <button
                                     onClick={() => handleSendToPool(task.id)}
-                                    className="p-1.5 rounded-md bg-[#1B211E] hover:bg-[#384A41] text-[#859A90] hover:text-white transition-all light:bg-white light:border-[#E5E3DA]"
+                                    className="p-1.5 rounded-lg bg-[var(--surface-card)] hover:bg-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)] transition-all min-w-[30px] min-h-[30px] flex items-center justify-center"
                                     title="Move back to Unscheduled Task Pool"
                                   >
                                     <RotateCcw className="w-3.5 h-3.5" />
@@ -1222,7 +1224,7 @@ export const TimeBlockingView: React.FC = () => {
 
                                   <button
                                     onClick={() => handleDeleteTask(task.id)}
-                                    className="p-1.5 rounded-md bg-[#1B211E] hover:bg-red-950/60 text-[#859A90] hover:text-red-400 transition-all light:bg-white light:border-[#E5E3DA]"
+                                    className="p-1.5 rounded-lg bg-[var(--surface-card)] hover:bg-red-50 text-[var(--text-muted)] hover:text-red-500 border border-[var(--border-subtle)] transition-all min-w-[30px] min-h-[30px] flex items-center justify-center"
                                     title="Delete task"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
@@ -1231,51 +1233,37 @@ export const TimeBlockingView: React.FC = () => {
                               </div>
 
                               {/* === ACTUAL VISUAL TIME-BLOCK BAR === */}
-                              <div className="pt-2 border-t border-[#384A41]/40 flex flex-col gap-1.5">
+                              <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-col gap-1.5">
                                 <div className="flex items-center justify-between text-[10px] font-mono">
                                   <div className="flex items-center gap-1.5">
-                                    <span className="text-[#859A90]">Visual Block:</span>
-                                    <span className="text-[#F4F7F4] font-bold">
+                                    <span className="text-[var(--text-muted)]">Visual Block:</span>
+                                    <span className="text-[var(--text-primary)] font-bold">
                                       {duration} mins ({Math.round((duration / 60) * 100)}% of slot)
                                     </span>
                                   </div>
                                   {isCurrent && (
-                                    <span className="text-red-400 font-bold animate-pulse flex items-center gap-1">
-                                      <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
+                                    <span className="text-[var(--accent-amber)] font-bold animate-pulse flex items-center gap-1">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-amber)]" />
                                       <span>{nowMinutesInSlot}m elapsed</span>
                                     </span>
                                   )}
                                 </div>
 
                                 {/* Proportional Timeline Track (with 15m, 30m, 45m guides) */}
-                                <div className="relative w-full h-3.5 rounded-lg bg-[#1B211E] border border-[#384A41] overflow-hidden flex items-center">
+                                <div className="relative w-full h-3.5 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] overflow-hidden flex items-center">
                                   {/* Grid markers */}
                                   <div className="absolute inset-0 flex justify-between pointer-events-none px-1">
-                                    <span className="w-px h-full bg-[#384A41]/50" style={{ left: '25%' }} />
-                                    <span className="w-px h-full bg-[#384A41]/50" style={{ left: '50%' }} />
-                                    <span className="w-px h-full bg-[#384A41]/50" style={{ left: '75%' }} />
+                                    <span className="w-px h-full bg-[var(--border-subtle)]" style={{ left: '25%' }} />
+                                    <span className="w-px h-full bg-[var(--border-subtle)]" style={{ left: '50%' }} />
+                                    <span className="w-px h-full bg-[var(--border-subtle)]" style={{ left: '75%' }} />
                                   </div>
 
                                   {/* The Visual Block Colored Fill */}
                                   <div
                                     className={`h-full rounded-md transition-all duration-300 flex items-center justify-end pr-1 text-[9px] font-mono font-bold ${
                                       task.completed
-                                        ? 'bg-[#3D7D62] text-white shadow-xs'
-                                        : tag.colorClass.includes('emerald')
-                                        ? 'bg-emerald-500/30 text-emerald-300 border-r-2 border-emerald-400'
-                                        : tag.colorClass.includes('purple')
-                                        ? 'bg-purple-500/30 text-purple-300 border-r-2 border-purple-400'
-                                        : tag.colorClass.includes('amber')
-                                        ? 'bg-amber-500/30 text-amber-300 border-r-2 border-amber-400'
-                                        : tag.colorClass.includes('rose')
-                                        ? 'bg-rose-500/30 text-rose-300 border-r-2 border-rose-400'
-                                        : tag.colorClass.includes('indigo')
-                                        ? 'bg-indigo-500/30 text-indigo-300 border-r-2 border-indigo-400'
-                                        : tag.colorClass.includes('teal')
-                                        ? 'bg-teal-500/30 text-teal-300 border-r-2 border-teal-400'
-                                        : tag.colorClass.includes('pink')
-                                        ? 'bg-pink-500/30 text-pink-300 border-r-2 border-pink-400'
-                                        : 'bg-sky-500/30 text-sky-300 border-r-2 border-sky-400'
+                                        ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                                        : 'bg-[var(--accent-sage-light)] text-[var(--accent-sage)] border-r-2 border-[var(--accent-sage)]'
                                     }`}
                                     style={{ width: `${Math.min(100, Math.max(12, (duration / 60) * 100))}%` }}
                                   >
@@ -1285,7 +1273,7 @@ export const TimeBlockingView: React.FC = () => {
                                   {/* Live Now indicator marker */}
                                   {isCurrent && (
                                     <div
-                                      className="absolute top-0 bottom-0 w-1.5 bg-red-500 rounded-full shadow-sm animate-pulse z-10"
+                                      className="absolute top-0 bottom-0 w-1.5 bg-[var(--accent-amber)] rounded-full shadow-xs animate-pulse z-10"
                                       style={{ left: `${Math.min(99, Math.max(1, (nowMinutesInSlot / 60) * 100))}%` }}
                                     />
                                   )}
@@ -1293,16 +1281,16 @@ export const TimeBlockingView: React.FC = () => {
 
                                 {/* Preset Duration Chips for 1-Tap Adjustment */}
                                 <div className="flex items-center justify-between text-[10px]">
-                                  <div className="flex items-center gap-1 text-[#859A90]">
+                                  <div className="flex items-center gap-1 text-[var(--text-muted)] flex-wrap">
                                     <span>Stretch:</span>
                                     {[15, 30, 45, 60, 90].map(mins => (
                                       <button
                                         key={mins}
                                         onClick={() => handleSetDuration(task.id, mins)}
-                                        className={`px-1.5 py-0.5 rounded font-mono transition-colors ${
+                                        className={`px-2 py-0.5 rounded-md font-mono transition-colors min-h-[26px] ${
                                           duration === mins
-                                            ? 'bg-[#3D7D62] text-white font-bold'
-                                            : 'bg-[#1B211E] hover:bg-[#384A41] text-[#859A90] hover:text-white'
+                                            ? 'bg-[var(--accent-sage)] text-white font-bold'
+                                            : 'bg-[var(--surface-card)] hover:bg-[var(--border-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]'
                                         }`}
                                       >
                                         {mins}m
@@ -1312,7 +1300,7 @@ export const TimeBlockingView: React.FC = () => {
 
                                   <button
                                     onClick={() => openEditCustomTimeModal(task)}
-                                    className="text-[#E5A93C] hover:underline font-bold"
+                                    className="text-[var(--accent-amber)] hover:underline font-bold min-h-[26px] flex items-center"
                                   >
                                     Custom Time ✎
                                   </button>
@@ -1323,7 +1311,7 @@ export const TimeBlockingView: React.FC = () => {
                         })}
                       </div>
                     ) : (
-                      <div className="py-2.5 px-3 rounded-xl border border-dashed border-[#384A41]/40 text-center text-[11px] text-[#859A90]/60 light:text-[#5C655E]/60 flex items-center justify-center gap-2">
+                      <div className="py-3 px-3 rounded-xl border border-dashed border-[var(--border-subtle)] text-center text-[11px] text-[var(--text-muted)] flex items-center justify-center gap-2">
                         <span>Drag or drop task here to block {formatTimeSlotLabel(slot)}</span>
                       </div>
                     )}
@@ -1339,15 +1327,15 @@ export const TimeBlockingView: React.FC = () => {
             onDragOver={handleDragOver}
             onDrop={handleDropOnPool}
           >
-            <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-md light:bg-white light:border-[#E5E3DA] sticky top-4">
+            <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-sm sticky top-4">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
                   <span className="text-lg">📥</span>
                   <div>
-                    <h3 className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E] uppercase tracking-wider">
+                    <h3 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider">
                       Task Pool / Brain Dump
                     </h3>
-                    <p className="text-[10px] text-[#859A90] light:text-[#5C655E]">
+                    <p className="text-[10px] text-[var(--text-muted)]">
                       {poolTasks.length} unscheduled tasks
                     </p>
                   </div>
@@ -1360,10 +1348,11 @@ export const TimeBlockingView: React.FC = () => {
                     setNewTaskDate(selectedDate);
                     setIsNewTaskModalOpen(true);
                   }}
-                  className="p-1.5 rounded-xl bg-[#242D29] hover:bg-[#384A41] text-[#E5A93C] transition-all light:bg-[#F7F6F2]"
+                  className="p-2 rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] text-[var(--accent-amber)] border border-[var(--border-subtle)] transition-all min-w-[36px] min-h-[36px] flex items-center justify-center"
                   title="Add brain dump task"
+                  aria-label="Add brain dump task"
                 >
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-4 h-4 stroke-[2.5]" />
                 </button>
               </div>
 
@@ -1394,11 +1383,11 @@ export const TimeBlockingView: React.FC = () => {
                   value={newTaskTitle}
                   onChange={e => setNewTaskTitle(e.target.value)}
                   placeholder="Drop a quick task..."
-                  className="flex-1 py-1.5 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90] focus:border-[#3D7D62] outline-none light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  className="flex-1 py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-sage)] outline-none min-h-[38px]"
                 />
                 <button
                   type="submit"
-                  className="px-2.5 py-1.5 rounded-xl bg-[#3D7D62] text-white text-xs font-bold hover:bg-[#2D6A4F] transition-all shrink-0"
+                  className="px-3 py-2 min-h-[38px] rounded-xl bg-[var(--accent-sage)] text-white text-xs font-bold hover:opacity-90 transition-all shrink-0"
                 >
                   Add
                 </button>
@@ -1415,41 +1404,42 @@ export const TimeBlockingView: React.FC = () => {
                         key={task.id}
                         draggable
                         onDragStart={e => handleDragStart(e, task.id)}
-                        className={`p-2.5 rounded-2xl border transition-all cursor-grab active:cursor-grabbing ${
+                        className={`p-3 rounded-2xl border transition-all cursor-grab active:cursor-grabbing ${
                           task.completed
-                            ? 'bg-[#242D29]/40 border-[#3D7D62]/40 opacity-75 light:bg-[#E8F3ED]/30'
-                            : 'bg-[#242D29] border-[#384A41] hover:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA]'
+                            ? 'bg-[var(--accent-sage-light)]/20 border-[var(--accent-sage)]/30 opacity-75'
+                            : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] hover:border-[var(--accent-sage)]/40'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-start gap-2 min-w-0 flex-1">
+                          <div className="flex items-start gap-2.5 min-w-0 flex-1">
                             <button
                               onClick={() => handleToggleTaskCompletion(task)}
-                              className={`w-6 h-6 rounded-lg mt-0.5 shrink-0 flex items-center justify-center transition-all ${
+                              className={`w-7 h-7 rounded-lg mt-0.5 shrink-0 flex items-center justify-center transition-all ${
                                 task.completed
-                                  ? 'bg-[#3D7D62] text-white'
-                                  : 'bg-[#1B211E] border border-[#384A41] light:bg-white light:border-[#E5E3DA]'
+                                  ? 'bg-[var(--accent-sage)] text-white'
+                                  : 'bg-[var(--surface-card)] border border-[var(--border-subtle)]'
                               }`}
                               title="Complete task (auto-logs to active slot)"
+                              aria-label="Complete task"
                             >
                               <Check className={`w-3.5 h-3.5 stroke-[3] ${task.completed ? 'text-white' : 'opacity-0'}`} />
                             </button>
 
                             <div className="min-w-0 flex-1">
                               <span
-                                className={`text-[9px] px-1.5 py-0.2 rounded border font-bold inline-flex items-center gap-1 ${tag.colorClass}`}
+                                className={`text-[9px] px-1.5 py-0.5 rounded border font-bold inline-flex items-center gap-1 ${tag.colorClass}`}
                               >
                                 <span>{tag.icon}</span>
                                 <span>{tag.name}</span>
                               </span>
                               <div
                                 className={`text-xs font-bold mt-1 break-words ${
-                                  task.completed ? 'line-through text-[#859A90]' : 'text-[#F4F7F4] light:text-[#1C221E]'
+                                  task.completed ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
                                 }`}
                               >
                                 {task.title}
                               </div>
-                              <span className="text-[10px] text-[#859A90] font-mono">
+                              <span className="text-[10px] text-[var(--text-muted)] font-mono">
                                 ~{task.estimatedDurationMinutes}m
                               </span>
                             </div>
@@ -1457,22 +1447,23 @@ export const TimeBlockingView: React.FC = () => {
 
                           <button
                             onClick={() => handleDeleteTask(task.id)}
-                            className="p-1 rounded-md text-[#859A90] hover:text-red-400 transition-all shrink-0"
+                            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-red-500 transition-all shrink-0 min-w-[28px] min-h-[28px] flex items-center justify-center"
                             title="Delete"
+                            aria-label="Delete task"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
 
                         {/* Mobile Tap-To-Assign Slot Selector */}
-                        <div className="mt-2 pt-2 border-t border-[#384A41]/40 flex items-center justify-between">
-                          <span className="text-[10px] text-[#859A90]">Schedule at:</span>
+                        <div className="mt-2 pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between">
+                          <span className="text-[10px] text-[var(--text-muted)]">Schedule at:</span>
                           <button
                             onClick={() => {
                               soundManager.playChime('click');
                               setAssigningTask(task);
                             }}
-                            className="px-2 py-0.5 rounded-lg bg-[#3D7D62]/20 hover:bg-[#3D7D62]/30 text-[#3D7D62] text-[10px] font-bold flex items-center gap-1"
+                            className="px-2.5 py-1 min-h-[30px] rounded-lg bg-[var(--accent-sage-light)] hover:opacity-80 text-[var(--accent-sage)] text-[10px] font-bold flex items-center gap-1 border border-[var(--accent-sage)]/30"
                           >
                             <span>Pick Slot</span>
                             <ArrowRight className="w-3 h-3" />
@@ -1482,7 +1473,7 @@ export const TimeBlockingView: React.FC = () => {
                     );
                   })
                 ) : (
-                  <div className="py-8 text-center text-xs text-[#859A90]">
+                  <div className="py-8 text-center text-xs text-[var(--text-muted)]">
                     Task Pool empty. All clear! ✨
                   </div>
                 )}
@@ -2720,35 +2711,36 @@ export const TimeBlockingView: React.FC = () => {
 
       {/* MODAL: Planned vs Actual Execution Inspector (BQ-024) */}
       {inspectingTask && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-3xl bg-[#1B211E] border border-[#384A41] p-5 pb-6 text-[#F4F7F4] shadow-2xl animate-scale-up light:bg-white light:border-[#E5E3DA] light:text-[#1C221E] flex flex-col gap-4 max-h-[85vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-2 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-5 pb-6 text-[var(--text-primary)] shadow-2xl animate-scale-up flex flex-col gap-4 max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-2.5 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2">
                 <span className="text-xl">⏱️</span>
                 <div>
-                  <h3 className="text-sm font-black uppercase tracking-wider">
+                  <h3 className="text-sm font-black uppercase tracking-wider text-[var(--text-primary)]">
                     Execution Inspector • Planned vs Actual
                   </h3>
-                  <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+                  <p className="text-[11px] text-[var(--text-muted)] truncate max-w-xs">
                     {inspectingTask.title}
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setInspectingTask(null)}
-                className="w-7 h-7 rounded-lg bg-[#242D29] hover:bg-[#384A41] text-[#859A90] hover:text-white flex items-center justify-center transition-all light:bg-[#F7F6F2]"
+                className="w-8 h-8 rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-all border border-[var(--border-subtle)]"
+                aria-label="Close inspector"
               >
                 ✕
               </button>
             </div>
 
             {/* Immutability Guarantee Callout */}
-            <div className="p-3 rounded-2xl bg-[#2A5643]/20 border border-[#3D7D62]/40 text-xs text-[#E8F3ED] flex items-start gap-2.5">
+            <div className="p-3.5 rounded-2xl bg-[var(--accent-sage-light)]/40 border border-[var(--accent-sage)]/30 text-xs flex items-start gap-2.5">
               <span className="text-base shrink-0">🛡️</span>
               <div>
-                <div className="font-bold text-[#34D399]">Planned Schedule Invariance Guarantee</div>
-                <div className="text-[11px] text-[#859A90] mt-0.5">
-                  Planned schedule is preserved immutably at <span className="font-mono text-white font-bold">{inspectingTask.scheduledTime || '09:00'}–{inspectingTask.plannedEndTime || calculateEndTime(inspectingTask.scheduledTime || '09:00', inspectingTask.estimatedDurationMinutes || 60)}</span>. Actual execution ({inspectActualDuration}m) is recorded separately and never rewrites your planned timeline.
+                <div className="font-bold text-[var(--accent-sage)]">Planned Schedule Invariance Guarantee</div>
+                <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                  Planned schedule is preserved immutably at <span className="font-mono text-[var(--text-primary)] font-bold">{inspectingTask.scheduledTime || '09:00'}–{inspectingTask.plannedEndTime || calculateEndTime(inspectingTask.scheduledTime || '09:00', inspectingTask.estimatedDurationMinutes || 60)}</span>. Actual execution ({inspectActualDuration}m) is recorded separately and never rewrites your planned timeline.
                 </div>
               </div>
             </div>
@@ -2756,46 +2748,46 @@ export const TimeBlockingView: React.FC = () => {
             {/* Side-by-Side Comparison Grid */}
             <div className="grid grid-cols-2 gap-3">
               {/* Planned Box */}
-              <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA] flex flex-col gap-2">
-                <div className="text-[10px] uppercase font-bold tracking-wider text-[#859A90] light:text-[#5C655E]">
+              <div className="p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex flex-col gap-2">
+                <div className="text-[10px] uppercase font-bold tracking-wider text-[var(--text-muted)]">
                   Planned Schedule
                 </div>
                 <div>
-                  <div className="text-xs text-[#859A90]">Time Window:</div>
-                  <div className="text-sm font-mono font-black text-[#F4F7F4] light:text-[#1C221E]">
+                  <div className="text-xs text-[var(--text-muted)]">Time Window:</div>
+                  <div className="text-sm font-mono font-black text-[var(--text-primary)]">
                     {inspectingTask.scheduledTime || '09:00'} → {inspectingTask.plannedEndTime || calculateEndTime(inspectingTask.scheduledTime || '09:00', inspectingTask.estimatedDurationMinutes || 60)}
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-[#859A90]">Planned Duration:</div>
-                  <div className="text-lg font-mono font-black text-[#E5A93C]">
+                  <div className="text-xs text-[var(--text-muted)]">Planned Duration:</div>
+                  <div className="text-lg font-mono font-black text-[var(--accent-amber)]">
                     {inspectingTask.estimatedDurationMinutes || 60}m
                   </div>
                 </div>
-                <div className="text-[10px] text-[#859A90]">
+                <div className="text-[10px] text-[var(--text-muted)]">
                   Target Slot: {inspectingTask.date}
                 </div>
               </div>
 
               {/* Actual Box */}
-              <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA] flex flex-col gap-2">
-                <div className="text-[10px] uppercase font-bold tracking-wider text-[#34D399]">
+              <div className="p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex flex-col gap-2">
+                <div className="text-[10px] uppercase font-bold tracking-wider text-[var(--accent-sage)]">
                   Actual Execution
                 </div>
                 <div>
-                  <div className="text-xs text-[#859A90]">Actual Time:</div>
-                  <div className="text-sm font-mono font-black text-[#F4F7F4] light:text-[#1C221E]">
+                  <div className="text-xs text-[var(--text-muted)]">Actual Time:</div>
+                  <div className="text-sm font-mono font-black text-[var(--text-primary)]">
                     {inspectingTask.actualStartTime || inspectingTask.scheduledTime || '09:00'} → {inspectingTask.actualEndTime || calculateEndTime(inspectingTask.actualStartTime || inspectingTask.scheduledTime || '09:00', inspectActualDuration)}
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-[#859A90]">Actual Duration:</div>
-                  <div className="text-lg font-mono font-black text-[#34D399]">
+                  <div className="text-xs text-[var(--text-muted)]">Actual Duration:</div>
+                  <div className="text-lg font-mono font-black text-[var(--accent-sage)]">
                     {inspectActualDuration}m
                   </div>
                 </div>
                 <div className="text-[10px] font-bold">
-                  Variance: <span className={inspectActualDuration - (inspectingTask.estimatedDurationMinutes || 60) < 0 ? 'text-emerald-400' : inspectActualDuration - (inspectingTask.estimatedDurationMinutes || 60) > 0 ? 'text-amber-400' : 'text-blue-400'}>
+                  Variance: <span className={inspectActualDuration - (inspectingTask.estimatedDurationMinutes || 60) < 0 ? 'text-[var(--accent-sage)]' : inspectActualDuration - (inspectingTask.estimatedDurationMinutes || 60) > 0 ? 'text-[var(--accent-amber)]' : 'text-blue-500'}>
                     {inspectActualDuration - (inspectingTask.estimatedDurationMinutes || 60) < 0
                       ? `−${Math.abs(inspectActualDuration - (inspectingTask.estimatedDurationMinutes || 60))}m (under plan)`
                       : inspectActualDuration - (inspectingTask.estimatedDurationMinutes || 60) > 0
@@ -2808,9 +2800,9 @@ export const TimeBlockingView: React.FC = () => {
 
             {/* Adjust Actual Duration Control */}
             <div>
-              <label className="text-[11px] font-bold text-[#859A90] light:text-[#5C655E] flex items-center justify-between">
+              <label className="text-[11px] font-bold text-[var(--text-secondary)] flex items-center justify-between">
                 <span>Adjust Actual Duration:</span>
-                <span className="font-mono text-white font-bold light:text-[#1C221E]">{inspectActualDuration} minutes</span>
+                <span className="font-mono text-[var(--text-primary)] font-bold">{inspectActualDuration} minutes</span>
               </label>
               <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
                 {[15, 25, 30, 45, 60, 90, 120].map(mins => (
@@ -2818,10 +2810,10 @@ export const TimeBlockingView: React.FC = () => {
                     key={mins}
                     type="button"
                     onClick={() => setInspectActualDuration(mins)}
-                    className={`px-2.5 py-1 rounded-xl text-xs font-mono font-bold transition-all ${
+                    className={`px-3 py-1.5 min-h-[32px] rounded-xl text-xs font-mono font-bold transition-all ${
                       inspectActualDuration === mins
-                        ? 'bg-[#3D7D62] text-white shadow-xs'
-                        : 'bg-[#242D29] hover:bg-[#384A41] text-[#859A90] hover:text-white light:bg-[#F7F6F2]'
+                        ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                        : 'bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]'
                     }`}
                   >
                     {mins}m
@@ -2832,27 +2824,27 @@ export const TimeBlockingView: React.FC = () => {
 
             {/* 7 Outcomes Selector */}
             <div>
-              <label className="text-[11px] font-bold text-[#859A90] light:text-[#5C655E] mb-1.5 block">
+              <label className="text-[11px] font-bold text-[var(--text-secondary)] mb-1.5 block">
                 Execution Outcome (7 Distinct States):
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                 {[
-                  { id: 'completed', label: 'Completed', icon: '🏆', color: 'border-emerald-500/40 text-emerald-300' },
-                  { id: 'overran', label: 'Overran', icon: '⏱️', color: 'border-amber-500/40 text-amber-300' },
-                  { id: 'partly_done', label: 'Partly Done', icon: '⏳', color: 'border-yellow-500/40 text-yellow-300' },
-                  { id: 'replaced', label: 'Replaced', icon: '🔀', color: 'border-purple-500/40 text-purple-300' },
-                  { id: 'blocked', label: 'Blocked', icon: '🛑', color: 'border-red-500/40 text-red-300' },
-                  { id: 'postponed', label: 'Postponed', icon: '⏩', color: 'border-sky-500/40 text-sky-300' },
-                  { id: 'abandoned', label: 'Abandoned', icon: '❌', color: 'border-stone-500/40 text-stone-300' }
+                  { id: 'completed', label: 'Completed', icon: '🏆', color: 'border-[var(--accent-sage)]/40 text-[var(--accent-sage)]' },
+                  { id: 'overran', label: 'Overran', icon: '⏱️', color: 'border-[var(--accent-amber)]/40 text-[var(--accent-amber)]' },
+                  { id: 'partly_done', label: 'Partly Done', icon: '⏳', color: 'border-yellow-600/40 text-yellow-700' },
+                  { id: 'replaced', label: 'Replaced', icon: '🔀', color: 'border-purple-500/40 text-purple-700' },
+                  { id: 'blocked', label: 'Blocked', icon: '🛑', color: 'border-red-500/40 text-red-600' },
+                  { id: 'postponed', label: 'Postponed', icon: '⏩', color: 'border-sky-500/40 text-sky-700' },
+                  { id: 'abandoned', label: 'Abandoned', icon: '❌', color: 'border-stone-500/40 text-stone-600' }
                 ].map(opt => (
                   <button
                     key={opt.id}
                     type="button"
                     onClick={() => setInspectOutcome(opt.id as TimeBlockExecutionOutcome)}
-                    className={`p-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all text-left ${
+                    className={`p-2.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all text-left min-h-[38px] ${
                       inspectOutcome === opt.id
-                        ? 'bg-[#3D7D62] text-white border-[#3D7D62] shadow-sm'
-                        : `bg-[#242D29] hover:bg-[#384A41] ${opt.color} light:bg-[#F7F6F2]`
+                        ? 'bg-[var(--accent-sage)] text-white border-[var(--accent-sage)] shadow-xs'
+                        : `bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] ${opt.color}`
                     }`}
                   >
                     <span>{opt.icon}</span>
@@ -2865,13 +2857,13 @@ export const TimeBlockingView: React.FC = () => {
             {/* Conditional input if replaced */}
             {inspectOutcome === 'replaced' && (
               <div>
-                <label className="text-[11px] font-bold text-[#859A90]">Replaced By (What was done instead?):</label>
+                <label className="text-[11px] font-bold text-[var(--text-secondary)]">Replaced By (What was done instead?):</label>
                 <input
                   type="text"
                   value={inspectReplacedBy}
                   onChange={e => setInspectReplacedBy(e.target.value)}
                   placeholder="e.g. Urgent client bug fix"
-                  className="w-full mt-1 py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-white light:bg-[#F7F6F2] light:text-[#1C221E] outline-none"
+                  className="w-full mt-1 py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] outline-none min-h-[38px]"
                 />
               </div>
             )}
@@ -2879,20 +2871,20 @@ export const TimeBlockingView: React.FC = () => {
             {/* Conditional input if blocked */}
             {inspectOutcome === 'blocked' && (
               <div>
-                <label className="text-[11px] font-bold text-[#859A90]">Blocked By (Cause of blockage):</label>
+                <label className="text-[11px] font-bold text-[var(--text-secondary)]">Blocked By (Cause of blockage):</label>
                 <input
                   type="text"
                   value={inspectBlockedBy}
                   onChange={e => setInspectBlockedBy(e.target.value)}
                   placeholder="e.g. Waiting on API credentials"
-                  className="w-full mt-1 py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-white light:bg-[#F7F6F2] light:text-[#1C221E] outline-none"
+                  className="w-full mt-1 py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] outline-none min-h-[38px]"
                 />
               </div>
             )}
 
             {/* Execution Notes */}
             <div>
-              <label className="text-[11px] font-bold text-[#859A90] light:text-[#5C655E]">
+              <label className="text-[11px] font-bold text-[var(--text-secondary)]">
                 Execution Notes & Observations:
               </label>
               <textarea
@@ -2900,23 +2892,23 @@ export const TimeBlockingView: React.FC = () => {
                 onChange={e => setInspectNotes(e.target.value)}
                 placeholder="Add factual context, obstacles, or insights about how this block went..."
                 rows={2}
-                className="w-full mt-1 py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2] light:text-[#1C221E] outline-none focus:border-[#3D7D62]"
+                className="w-full mt-1 py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-sage)]"
               />
             </div>
 
             {/* Modal Actions */}
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#384A41]/60 light:border-[#E5E3DA]">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
               <button
                 type="button"
                 onClick={() => setInspectingTask(null)}
-                className="px-3 py-1.5 rounded-xl bg-[#242D29] text-xs font-bold text-[#859A90] light:bg-[#F7F6F2]"
+                className="px-3.5 py-2 min-h-[38px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] border border-[var(--border-subtle)]"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleSaveInspectorOutcome}
-                className="px-4 py-1.5 rounded-xl bg-[#3D7D62] text-xs font-black text-white hover:bg-[#2D6A4F] flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
+                className="px-4 py-2 min-h-[38px] rounded-xl bg-[var(--accent-sage)] text-xs font-black text-white hover:opacity-90 flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 <span>Save Execution Record</span>

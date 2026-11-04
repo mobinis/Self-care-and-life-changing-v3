@@ -20,16 +20,16 @@ export const StatsScreen: React.FC = () => {
   return (
     <div className="flex flex-col gap-4">
       {/* Sub-Tab Navigation Bar */}
-      <div className="flex items-center gap-1 p-1 rounded-2xl bg-[#1B211E] border border-[#384A41] overflow-x-auto shadow-xs light:bg-white light:border-[#E5E3DA] scrollbar-none">
+      <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] overflow-x-auto shadow-xs scrollbar-none">
         <button
           onClick={() => {
             soundManager.playChime('click');
             setStatsSubTab('radar');
           }}
-          className={`py-2 px-3 rounded-xl text-xs font-black shrink-0 transition-all flex items-center justify-center gap-1.5 ${
+          className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-black shrink-0 transition-all flex items-center justify-center gap-1.5 ${
             statsSubTab === 'radar'
-              ? 'bg-[#3D7D62] text-white shadow-sm'
-              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           <span>🕸️ Radar Balance</span>
@@ -40,10 +40,10 @@ export const StatsScreen: React.FC = () => {
             soundManager.playChime('click');
             setStatsSubTab('matrix');
           }}
-          className={`py-2 px-3 rounded-xl text-xs font-black shrink-0 transition-all flex items-center justify-center gap-1.5 ${
+          className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-black shrink-0 transition-all flex items-center justify-center gap-1.5 ${
             statsSubTab === 'matrix'
-              ? 'bg-[#3D7D62] text-white shadow-sm'
-              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           <span>📊 28-Day Matrix</span>
@@ -54,10 +54,10 @@ export const StatsScreen: React.FC = () => {
             soundManager.playChime('click');
             setStatsSubTab('analytics');
           }}
-          className={`py-2 px-3 rounded-xl text-xs font-black shrink-0 transition-all flex items-center justify-center gap-1.5 ${
+          className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-black shrink-0 transition-all flex items-center justify-center gap-1.5 ${
             statsSubTab === 'analytics'
-              ? 'bg-[#3D7D62] text-white shadow-sm'
-              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           <BarChart3 className="w-3.5 h-3.5" />
@@ -69,10 +69,10 @@ export const StatsScreen: React.FC = () => {
             soundManager.playChime('click');
             setStatsSubTab('alarms');
           }}
-          className={`py-2 px-3 rounded-xl text-xs font-black shrink-0 transition-all flex items-center justify-center gap-1.5 ${
+          className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-black shrink-0 transition-all flex items-center justify-center gap-1.5 ${
             statsSubTab === 'alarms'
-              ? 'bg-[#3D7D62] text-white shadow-sm'
-              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           <span>⏰ Multi-Day Alarms</span>
@@ -83,10 +83,10 @@ export const StatsScreen: React.FC = () => {
             soundManager.playChime('click');
             setStatsSubTab('themes');
           }}
-          className={`py-2 px-3 rounded-xl text-xs font-black shrink-0 transition-all flex items-center justify-center gap-1.5 ${
+          className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-black shrink-0 transition-all flex items-center justify-center gap-1.5 ${
             statsSubTab === 'themes'
-              ? 'bg-[#3D7D62] text-white shadow-sm'
-              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           <Palette className="w-3.5 h-3.5" />
@@ -98,10 +98,10 @@ export const StatsScreen: React.FC = () => {
             soundManager.playChime('click');
             setStatsSubTab('backups');
           }}
-          className={`py-2 px-3 rounded-xl text-xs font-black shrink-0 transition-all flex items-center justify-center gap-1.5 ${
+          className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-black shrink-0 transition-all flex items-center justify-center gap-1.5 ${
             statsSubTab === 'backups'
-              ? 'bg-[#3D7D62] text-white shadow-sm'
-              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           <Database className="w-3.5 h-3.5" />

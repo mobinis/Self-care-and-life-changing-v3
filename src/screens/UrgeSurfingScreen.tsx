@@ -165,41 +165,41 @@ export const UrgeSurfingScreen: React.FC = () => {
       {/* Title */}
       <div className="flex items-center justify-between px-1">
         <div>
-          <h2 className="text-xl font-black text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-2">
+          <h2 className="text-xl font-black font-serif tracking-tight text-[var(--text-primary,#1C221E)] flex items-center gap-2">
             <span>🌊</span> Clinical Urge Surfing Protocol
           </h2>
-          <p className="text-xs text-[#859A90] light:text-[#5C655E]">
-            Urges crest like waves and dissolve in under 10 minutes when observed without judgment
+          <p className="text-xs text-[var(--text-secondary,#5C655E)]">
+            Urges crest like ocean waves and dissolve in under 10 minutes when observed mindfully
           </p>
         </div>
 
         <button
           onClick={handleToggleAmbient}
-          className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors flex items-center gap-1.5 ${
+          className={`px-3.5 py-2 min-h-[44px] rounded-2xl text-xs font-bold border transition-all flex items-center gap-2 shadow-xs active:scale-95 ${
             ambientSound
-              ? 'bg-[#2A5643] border-[#3D7D62] text-[#E8F3ED]'
-              : 'bg-[#1B211E] border-[#384A41] text-[#859A90] light:bg-white light:border-[#E5E3DA]'
+              ? 'bg-[#2D6A4F] text-white border-[#2D6A4F] shadow-sm'
+              : 'bg-white light:bg-white dark:bg-[#1B211E] border-[#E5E3DA] dark:border-[#384A41] text-[var(--text-secondary,#5C655E)] hover:text-[var(--text-primary,#1C221E)]'
           }`}
         >
-          <Waves className="w-3.5 h-3.5" />
+          <Waves className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           <span>{ambientSound ? 'Ambient On' : 'Brown Noise'}</span>
         </button>
       </div>
 
       {/* Wave Timer & Harmonic Canvas Card */}
-      <div className="rounded-2xl bg-[#1B211E] border border-[#384A41] p-6 shadow-md flex flex-col items-center gap-5 light:bg-white light:border-[#E5E3DA]">
+      <div className="rounded-3xl bg-white light:bg-white dark:bg-[#1B211E] border border-[#E5E3DA] dark:border-[#384A41] p-6 shadow-sm flex flex-col items-center gap-5">
         <canvas
           ref={canvasRef}
           width={400}
           height={100}
-          className="w-full max-w-sm h-24 rounded-xl bg-[#242D29] border border-[#384A41]/50 light:bg-[#EFECE6] light:border-[#E5E3DA]"
+          className="w-full max-w-sm h-24 rounded-2xl bg-[#FAF6EF] light:bg-[#FAF6EF] dark:bg-[#242D29] border border-[#EBE4D5] dark:border-[#384A41]/50 shadow-inner"
         />
 
-        <div className="text-5xl font-black font-mono tracking-widest text-[#E5A93C] light:text-[#D97706]">
+        <div className="text-5xl font-black font-mono tracking-widest text-[#D9822B] light:text-[#D9822B] dark:text-[#E5A93C]">
           {formatTimer(secondsRemaining)}
         </div>
 
-        <p className="text-xs text-[#859A90] light:text-[#5C655E] text-center max-w-xs">
+        <p className="text-xs text-[var(--text-secondary,#5C655E)] text-center max-w-xs font-medium">
           Box Breathing Guide: Inhale (4s) • Hold (4s) • Exhale (4s) • Hold (4s)
         </p>
 
@@ -207,7 +207,7 @@ export const UrgeSurfingScreen: React.FC = () => {
         <div className="flex items-center gap-3">
           <button
             onClick={() => setIsRunning(!isRunning)}
-            className="py-3 px-6 rounded-xl bg-[#2D6A4F] text-white font-bold text-sm flex items-center gap-2 hover:bg-[#22533E] transition-all shadow-md active:scale-95"
+            className="py-3 px-6 min-h-[48px] rounded-2xl bg-[#2D6A4F] text-white font-bold text-sm flex items-center gap-2 hover:bg-[#22533E] transition-all shadow-md active:scale-95"
           >
             {isRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
             <span>{isRunning ? 'Pause Wave' : 'Ride The Wave'}</span>
@@ -217,7 +217,7 @@ export const UrgeSurfingScreen: React.FC = () => {
               setIsRunning(false);
               setSecondsRemaining(600);
             }}
-            className="p-3 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#EFECE6] light:border-[#E5E3DA]"
+            className="p-3 min-w-[48px] min-h-[48px] rounded-2xl bg-[#FAF6EF] light:bg-[#FAF6EF] dark:bg-[#242D29] border border-[#EBE4D5] dark:border-[#384A41] text-[var(--text-secondary,#5C655E)] hover:text-[var(--text-primary,#1C221E)] flex items-center justify-center transition-all shadow-xs active:scale-95"
             title="Reset to 10:00"
           >
             <RotateCcw className="w-4 h-4" />
@@ -226,12 +226,12 @@ export const UrgeSurfingScreen: React.FC = () => {
       </div>
 
       {/* Intensity Sliders */}
-      <div className="rounded-2xl bg-[#1B211E] border border-[#384A41] p-4 flex flex-col gap-4 shadow-md light:bg-white light:border-[#E5E3DA]">
+      <div className="rounded-3xl bg-white light:bg-white dark:bg-[#1B211E] border border-[#E5E3DA] dark:border-[#384A41] p-5 flex flex-col gap-4 shadow-sm">
         <div className="grid grid-cols-2 gap-4">
-          <div>
-            <div className="flex justify-between items-center text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] mb-1">
+          <div className="p-3 rounded-2xl bg-[#FAF6EF] light:bg-[#FAF6EF] dark:bg-[#242D29]/60 border border-[#EBE4D5] dark:border-[#384A41]">
+            <div className="flex justify-between items-center text-xs font-bold text-[var(--text-primary,#1C221E)] mb-1.5">
               <span>Pre-Wave Craving</span>
-              <span className="text-[#D95D39] font-mono text-sm">{preIntensity} / 10</span>
+              <span className="text-[#D95D39] font-mono font-black text-sm">{preIntensity} / 10</span>
             </div>
             <input
               type="range"
@@ -239,14 +239,14 @@ export const UrgeSurfingScreen: React.FC = () => {
               max={10}
               value={preIntensity}
               onChange={e => setPreIntensity(Number(e.target.value))}
-              className="w-full accent-[#D95D39]"
+              className="w-full accent-[#D95D39] cursor-pointer"
             />
           </div>
 
-          <div>
-            <div className="flex justify-between items-center text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] mb-1">
+          <div className="p-3 rounded-2xl bg-[#FAF6EF] light:bg-[#FAF6EF] dark:bg-[#242D29]/60 border border-[#EBE4D5] dark:border-[#384A41]">
+            <div className="flex justify-between items-center text-xs font-bold text-[var(--text-primary,#1C221E)] mb-1.5">
               <span>Post-Wave Intensity</span>
-              <span className="text-[#3D7D62] font-mono text-sm">{postIntensity} / 10</span>
+              <span className="text-[#2D6A4F] font-mono font-black text-sm">{postIntensity} / 10</span>
             </div>
             <input
               type="range"
@@ -254,17 +254,17 @@ export const UrgeSurfingScreen: React.FC = () => {
               max={10}
               value={postIntensity}
               onChange={e => setPostIntensity(Number(e.target.value))}
-              className="w-full accent-[#3D7D62]"
+              className="w-full accent-[#2D6A4F] cursor-pointer"
             />
           </div>
         </div>
 
         {/* Somatic Sensation Chips */}
         <div>
-          <label className="text-[11px] font-bold text-[#859A90] uppercase block mb-1.5">
+          <label className="text-[11px] font-bold text-[var(--text-secondary,#5C655E)] uppercase tracking-wider block mb-2">
             Interoceptive Somatic Sensations (Where do you feel it?)
           </label>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {somaticOptions.map(s => {
               const active = selectedSensations.includes(s);
               return (
@@ -272,10 +272,10 @@ export const UrgeSurfingScreen: React.FC = () => {
                   key={s}
                   type="button"
                   onClick={() => toggleSensation(s)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                  className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-semibold border transition-all active:scale-95 ${
                     active
-                      ? 'bg-[#2A5643] border-[#3D7D62] text-[#E8F3ED]'
-                      : 'bg-[#242D29] border-[#384A41] text-[#859A90] light:bg-[#EFECE6] light:border-[#E5E3DA]'
+                      ? 'bg-[#2D6A4F] border-[#2D6A4F] text-white shadow-xs'
+                      : 'bg-[#FAF6EF] light:bg-[#FAF6EF] dark:bg-[#242D29] border-[#EBE4D5] dark:border-[#384A41] text-[var(--text-secondary,#5C655E)] hover:text-[var(--text-primary,#1C221E)]'
                   }`}
                 >
                   {s}
@@ -287,10 +287,10 @@ export const UrgeSurfingScreen: React.FC = () => {
 
         {/* Context / Trigger Tags */}
         <div>
-          <label className="text-[11px] font-bold text-[#859A90] uppercase block mb-1.5">
+          <label className="text-[11px] font-bold text-[var(--text-secondary,#5C655E)] uppercase tracking-wider block mb-2">
             DBT Context / Emotional Triggers
           </label>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {contextOptions.map(t => {
               const active = selectedContextTags.includes(t);
               return (
@@ -298,10 +298,10 @@ export const UrgeSurfingScreen: React.FC = () => {
                   key={t}
                   type="button"
                   onClick={() => toggleContextTag(t)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                  className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-semibold border transition-all active:scale-95 ${
                     active
-                      ? 'bg-[#2E2308] border-[#E5A93C] text-[#E5A93C] light:bg-[#FEF3C7] light:text-[#D97706]'
-                      : 'bg-[#242D29] border-[#384A41] text-[#859A90] light:bg-[#EFECE6] light:border-[#E5E3DA]'
+                      ? 'bg-[#D9822B] border-[#D9822B] text-white shadow-xs'
+                      : 'bg-[#FAF6EF] light:bg-[#FAF6EF] dark:bg-[#242D29] border-[#EBE4D5] dark:border-[#384A41] text-[var(--text-secondary,#5C655E)] hover:text-[var(--text-primary,#1C221E)]'
                   }`}
                 >
                   {t}
@@ -312,34 +312,34 @@ export const UrgeSurfingScreen: React.FC = () => {
         </div>
 
         {/* Reflection Inputs */}
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2.5">
           <input
             type="text"
             placeholder="Compulsive craving want (e.g. snack, doomscrolling)..."
             value={want}
             onChange={e => setWant(e.target.value)}
-            className="w-full p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
+            className="w-full p-3 rounded-2xl bg-[#FAF6EF] light:bg-[#FAF6EF] dark:bg-[#242D29] border border-[#EBE4D5] dark:border-[#384A41] text-xs text-[var(--text-primary,#1C221E)] placeholder-[var(--text-secondary,#859A90)] focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/30"
           />
           <input
             type="text"
             placeholder="Mindful replacement choice taken (e.g. Box Breathing, cold water wash)..."
             value={choice}
             onChange={e => setChoice(e.target.value)}
-            className="w-full p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
+            className="w-full p-3 rounded-2xl bg-[#FAF6EF] light:bg-[#FAF6EF] dark:bg-[#242D29] border border-[#EBE4D5] dark:border-[#384A41] text-xs text-[var(--text-primary,#1C221E)] placeholder-[var(--text-secondary,#859A90)] focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/30"
           />
         </div>
 
         {/* Complete Buttons */}
-        <div className="flex gap-2 pt-2">
+        <div className="flex gap-2.5 pt-2">
           <button
             onClick={() => handleCompleteWave('SURFED')}
-            className="flex-1 py-3 rounded-xl bg-[#2D6A4F] text-white font-bold text-xs hover:bg-[#22533E] transition-colors shadow-md"
+            className="flex-1 py-3.5 min-h-[48px] rounded-2xl bg-[#2D6A4F] text-white font-bold text-xs hover:bg-[#22533E] transition-all shadow-sm active:scale-95"
           >
             Wave Surfed Clean (+35 XP, +15 🪙)
           </button>
           <button
             onClick={() => handleCompleteWave('RESISTED')}
-            className="py-3 px-4 rounded-xl bg-[#242D29] border border-[#384A41] text-[#F4F7F4] font-bold text-xs hover:border-[#3D7D62] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
+            className="py-3.5 px-5 min-h-[48px] rounded-2xl bg-[#FAF6EF] light:bg-[#FAF6EF] dark:bg-[#242D29] border border-[#EBE4D5] dark:border-[#384A41] text-[var(--text-primary,#1C221E)] font-bold text-xs hover:border-[#2D6A4F] transition-all active:scale-95"
           >
             Resisted (+25 XP)
           </button>
@@ -347,51 +347,57 @@ export const UrgeSurfingScreen: React.FC = () => {
       </div>
 
       {/* Urge History Logs */}
-      <div className="flex flex-col gap-2">
-        <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#859A90] px-1">
+      <div className="flex flex-col gap-2.5">
+        <h3 className="text-xs font-black uppercase tracking-wider text-[var(--text-secondary,#5C655E)] px-1">
           Urge Surfing History
         </h3>
 
-        {state.urges.map(urge => {
-          const delta = urge.preIntensity - (urge.postIntensity ?? urge.preIntensity);
+        {state.urges.length === 0 ? (
+          <div className="p-6 rounded-3xl bg-white light:bg-white dark:bg-[#1B211E] border border-dashed border-[#E5E3DA] dark:border-[#384A41] text-center text-xs text-[var(--text-secondary,#859A90)]">
+            No craving waves logged yet. When an urge arises, ride the 10-minute wave here!
+          </div>
+        ) : (
+          state.urges.map(urge => {
+            const delta = urge.preIntensity - (urge.postIntensity ?? urge.preIntensity);
 
-          return (
-            <div
-              key={urge.id}
-              className="p-3 rounded-xl bg-[#1B211E] border border-[#384A41] flex flex-col gap-2 light:bg-white light:border-[#E5E3DA]"
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
-                    {urge.trigger || 'Craving Wave'}
-                  </h4>
-                  <p className="text-[10px] text-[#859A90]">
-                    {urge.d} at {urge.tm} • Choice: {urge.choice}
-                  </p>
-                </div>
+            return (
+              <div
+                key={urge.id}
+                className="p-3.5 rounded-2xl bg-white light:bg-white dark:bg-[#1B211E] border border-[#E5E3DA] dark:border-[#384A41] flex flex-col gap-2 shadow-xs"
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h4 className="text-xs font-bold text-[var(--text-primary,#1C221E)]">
+                      {urge.trigger || 'Craving Wave'}
+                    </h4>
+                    <p className="text-[10px] text-[var(--text-secondary,#859A90)]">
+                      {urge.d} at {urge.tm} • Choice: {urge.choice}
+                    </p>
+                  </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-[#2A5643] text-[#E8F3ED] border border-[#3D7D62]">
-                    ↓ {delta > 0 ? `-${delta}` : '0'} Drop
-                  </span>
-                  <span className="text-[10px] font-extrabold text-[#E5A93C]">
-                    +{urge.coinsEarned}🪙
-                  </span>
-                </div>
-              </div>
-
-              {urge.somaticSensations.length > 0 && (
-                <div className="flex flex-wrap gap-1">
-                  {urge.somaticSensations.map(s => (
-                    <span key={s} className="text-[9px] px-1.5 py-0.2 rounded bg-[#242D29] text-[#859A90] light:bg-[#EFECE6]">
-                      {s}
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-[#2D6A4F]/15 text-[#2D6A4F] border border-[#2D6A4F]/30">
+                      ↓ {delta > 0 ? `-${delta}` : '0'} Drop
                     </span>
-                  ))}
+                    <span className="text-[10px] font-extrabold text-[#D9822B]">
+                      +{urge.coinsEarned}🪙
+                    </span>
+                  </div>
                 </div>
-              )}
-            </div>
-          );
-        })}
+
+                {urge.somaticSensations.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {urge.somaticSensations.map(s => (
+                      <span key={s} className="text-[9px] px-2 py-0.5 rounded-md bg-[#FAF6EF] light:bg-[#FAF6EF] dark:bg-[#242D29] text-[var(--text-secondary,#5C655E)]">
+                        {s}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
       </div>
     </div>
   );

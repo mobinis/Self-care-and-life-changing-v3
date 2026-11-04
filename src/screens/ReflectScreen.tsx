@@ -166,29 +166,29 @@ export const ReflectScreen: React.FC = () => {
   return (
     <div className="flex flex-col gap-4 pb-8">
       {/* 1. Header */}
-      <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-sm light:bg-white light:border-[#E5E3DA]">
+      <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-sm">
         <div className="flex items-center gap-2 mb-1">
           <span className="text-xl">🪞</span>
-          <h2 className="text-base font-black text-[#F4F7F4] light:text-[#1C221E] tracking-tight">
+          <h2 className="text-base font-black text-[var(--text-primary)] tracking-tight">
             Daily Reflection & Mindfulness
           </h2>
         </div>
-        <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+        <p className="text-[11px] text-[var(--text-muted)]">
           Check in with your emotional climate, release tension, and capture gratitude.
         </p>
       </div>
 
       {/* 2. Sub-Navigation Tabs */}
-      <div className="flex items-center gap-1 p-1 rounded-2xl bg-[#1B211E] border border-[#384A41] overflow-x-auto light:bg-white light:border-[#E5E3DA] scrollbar-none">
+      <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] overflow-x-auto scrollbar-none">
         <button
           onClick={() => {
             soundManager.playChime('click');
             setReflectSubTab('journal');
           }}
-          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+          className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 transition-all ${
             reflectSubTab === 'journal'
-              ? 'bg-[#3D7D62] text-white shadow-xs'
-              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           ✍️ Journal & Mood
@@ -199,10 +199,10 @@ export const ReflectScreen: React.FC = () => {
             soundManager.playChime('click');
             setReflectSubTab('reviews');
           }}
-          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+          className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 transition-all ${
             reflectSubTab === 'reviews'
-              ? 'bg-[#3D7D62] text-white shadow-xs'
-              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           🪞 Reviews & Synthesis
@@ -213,10 +213,10 @@ export const ReflectScreen: React.FC = () => {
             soundManager.playChime('click');
             setReflectSubTab('virtues');
           }}
-          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+          className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 transition-all ${
             reflectSubTab === 'virtues'
-              ? 'bg-[#3D7D62] text-white shadow-xs'
-              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           ⚖️ Franklin Virtues
@@ -227,10 +227,10 @@ export const ReflectScreen: React.FC = () => {
             soundManager.playChime('click');
             setReflectSubTab('recall');
           }}
-          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+          className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 transition-all ${
             reflectSubTab === 'recall'
-              ? 'bg-[#3D7D62] text-white shadow-xs'
-              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           🧠 Active Recall Deck
@@ -241,10 +241,10 @@ export const ReflectScreen: React.FC = () => {
             soundManager.playChime('click');
             setReflectSubTab('kindness');
           }}
-          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+          className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 transition-all ${
             reflectSubTab === 'kindness'
-              ? 'bg-[#3D7D62] text-white shadow-xs'
-              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           🤝 Kindness & Deeds
@@ -255,10 +255,10 @@ export const ReflectScreen: React.FC = () => {
             soundManager.playChime('click');
             setReflectSubTab('personalize');
           }}
-          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+          className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 transition-all ${
             reflectSubTab === 'personalize'
-              ? 'bg-[#3D7D62] text-white shadow-xs'
-              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           🎨 Styles & Tags
@@ -269,10 +269,10 @@ export const ReflectScreen: React.FC = () => {
             soundManager.playChime('click');
             setReflectSubTab('safeguards');
           }}
-          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+          className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 transition-all ${
             reflectSubTab === 'safeguards'
-              ? 'bg-[#3D7D62] text-white shadow-xs'
-              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           🛡️ Safeguards
@@ -303,28 +303,28 @@ export const ReflectScreen: React.FC = () => {
 
       {/* 5. SUB-TAB: KINDNESS & SELF-COMPASSION */}
       {reflectSubTab === 'kindness' && (
-        <div className="rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-sm light:bg-white light:border-[#E5E3DA] p-4 flex flex-col gap-3">
+        <div className="rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-sm p-4 flex flex-col gap-3">
           <div className="flex items-center gap-2">
-            <Heart className="w-5 h-5 text-[#E5A93C]" />
+            <Heart className="w-5 h-5 text-[var(--accent-amber)]" />
             <div>
-              <h3 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
+              <h3 className="text-xs font-bold text-[var(--text-primary)]">
                 Kindness & Meaningful Impact
               </h3>
-              <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+              <p className="text-[11px] text-[var(--text-muted)]">
                 Record compassionate actions to cultivate pro-social connection and inner peace.
               </p>
             </div>
           </div>
 
-          <form onSubmit={handleSaveDeed} className="pt-2 border-t border-[#384A41]/50 flex flex-col gap-3">
+          <form onSubmit={handleSaveDeed} className="pt-2 border-t border-[var(--border-subtle)] flex flex-col gap-3">
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => setDeedTarget('others')}
                 className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-all ${
                   deedTarget === 'others'
-                    ? 'bg-[#3D7D62] text-white'
-                    : 'bg-[#242D29] text-[#859A90] light:bg-[#F7F6F2]'
+                    ? 'bg-[var(--accent-sage)] text-white'
+                    : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] border border-[var(--border-subtle)]'
                 }`}
               >
                 🤝 For Others
@@ -334,8 +334,8 @@ export const ReflectScreen: React.FC = () => {
                 onClick={() => setDeedTarget('self')}
                 className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-all ${
                   deedTarget === 'self'
-                    ? 'bg-[#3D7D62] text-white'
-                    : 'bg-[#242D29] text-[#859A90] light:bg-[#F7F6F2]'
+                    ? 'bg-[var(--accent-sage)] text-white'
+                    : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] border border-[var(--border-subtle)]'
                 }`}
               >
                 🌱 For Self
@@ -347,26 +347,26 @@ export const ReflectScreen: React.FC = () => {
               onChange={e => setDeedText(e.target.value)}
               rows={3}
               placeholder="e.g. Listened attentively without interrupting; allowed myself a 15-minute rest..."
-              className="w-full p-3 rounded-xl bg-[#121413] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90] outline-hidden focus:border-[#3D7D62] focus:ring-1 focus:ring-[#3D7D62]/40 leading-[1.6] resize-none light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="w-full p-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-hidden focus:border-[var(--accent-sage)] focus:ring-1 focus:ring-[var(--accent-sage)]/40 leading-[1.6] resize-none"
             />
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-[#384A41]/40">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
               <button
                 type="button"
                 onClick={() => {
                   soundManager.playChime('click');
                   setIsImpactModalOpen(true);
                 }}
-                className="text-[11px] text-[#68D391] hover:underline font-bold flex items-center gap-1 self-start"
+                className="text-[11px] text-[var(--accent-sage)] hover:underline font-bold flex items-center gap-1 self-start min-h-[36px]"
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#E5A93C]" />
+                <Sparkles className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
                 <span>Open Full Deed Logger & Ratings</span>
               </button>
 
               <button
                 type="submit"
                 disabled={!deedText.trim()}
-                className="py-2 px-4 rounded-xl bg-[#E5A93C] text-[#121413] text-xs font-bold disabled:opacity-40 self-end sm:self-auto"
+                className="py-2 px-4 rounded-xl bg-[var(--accent-amber)] text-white text-xs font-bold disabled:opacity-40 self-end sm:self-auto min-h-[36px]"
               >
                 Record Good Deed (+15 XP)
               </button>
@@ -379,13 +379,13 @@ export const ReflectScreen: React.FC = () => {
       {reflectSubTab === 'journal' && (
         <div className="flex flex-col gap-4">
           {/* Daily Mood Check-In */}
-          <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-sm light:bg-white light:border-[#E5E3DA]">
+          <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-sm">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-black text-[#859A90] light:text-[#5C655E] uppercase tracking-wider">
+              <span className="text-xs font-black text-[var(--text-muted)] uppercase tracking-wider">
                 Daily Mood Check-In
               </span>
               {moodSaved && (
-                <span className="text-[10px] text-[#3D7D62] font-bold flex items-center gap-1">
+                <span className="text-[10px] text-[var(--accent-sage)] font-bold flex items-center gap-1">
                   <Check className="w-3 h-3" /> Recorded
                 </span>
               )}
@@ -400,8 +400,8 @@ export const ReflectScreen: React.FC = () => {
                     onClick={() => handleMoodSelect(m.level)}
                     className={`flex flex-col items-center gap-1 py-3 px-1 rounded-2xl border transition-all active:scale-95 ${
                       isSelected
-                        ? 'bg-[#2A5643]/30 border-[#3D7D62] text-[#F4F7F4] shadow-sm scale-102 light:bg-[#E8F3ED] light:text-[#1C221E]'
-                        : 'bg-[#242D29] border-[#384A41]/70 text-[#859A90] hover:border-[#3D7D62]/50 light:bg-[#F7F6F2] light:border-[#E5E3DA]'
+                        ? 'bg-[var(--accent-sage-light)]/40 border-[var(--accent-sage)] text-[var(--text-primary)] shadow-sm scale-102'
+                        : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-sage)]/50'
                     }`}
                   >
                     <span className="text-2xl">{m.emoji}</span>
@@ -415,22 +415,22 @@ export const ReflectScreen: React.FC = () => {
           {/* Polished Journal Editor */}
           <form
             onSubmit={handleSaveJournal}
-            className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-sm light:bg-white light:border-[#E5E3DA] flex flex-col gap-3"
+            className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-sm flex flex-col gap-3"
           >
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div>
-                <span className="text-xs font-black text-[#F4F7F4] uppercase tracking-wider light:text-[#1C221E]">
+                <span className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider">
                   Polished Journal Editor
                 </span>
-                <span className="text-[10px] text-[#859A90] ml-2 light:text-[#5C655E]">• Local & Private</span>
+                <span className="text-[10px] text-[var(--text-muted)] ml-2">• Local & Private</span>
               </div>
               <button
                 type="button"
                 onClick={handleInsertAccomplishments}
-                className="py-1 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[10px] font-bold text-[#E5A93C] hover:text-white flex items-center gap-1.5 transition-all light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                className="py-1 px-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[10px] font-bold text-[var(--accent-amber)] hover:opacity-80 flex items-center gap-1.5 transition-all"
                 title="Compile today's time blocks, habits, and milestones into entry"
               >
-                <Sparkles className="w-3 h-3 text-[#E5A93C]" />
+                <Sparkles className="w-3 h-3 text-[var(--accent-amber)]" />
                 <span>Insert Accomplishments</span>
               </button>
             </div>
@@ -440,13 +440,13 @@ export const ReflectScreen: React.FC = () => {
               onChange={e => setEntryText(e.target.value)}
               rows={4}
               placeholder="What felt challenging today? Where was there a small unexpected win or moment of quiet peace? Write freely..."
-              className="w-full p-3.5 rounded-2xl bg-[#121413] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90]/60 outline-hidden focus:border-[#3D7D62] focus:ring-2 focus:ring-[#3D7D62]/40 transition-all leading-[1.6] resize-none light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="w-full p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-hidden focus:border-[var(--accent-sage)] focus:ring-2 focus:ring-[var(--accent-sage)]/30 transition-all leading-[1.6] resize-none"
             />
 
             {/* Quick Domain Tag Suggestions */}
             {(state.connectedDomains || []).length > 0 && (
               <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
-                <span className="text-[#859A90] font-bold">Tag Domain:</span>
+                <span className="text-[var(--text-muted)] font-bold">Tag Domain:</span>
                 {(state.connectedDomains || []).slice(0, 5).map(d => (
                   <button
                     key={d.id}
@@ -457,7 +457,7 @@ export const ReflectScreen: React.FC = () => {
                         setTagInput(prev => prev ? `${prev}, ${tag}` : tag);
                       }
                     }}
-                    className="px-2 py-0.5 rounded-lg bg-[#242D29] border border-[#384A41] text-[#34D399] hover:bg-[#2A5643] transition-colors light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                    className="px-2 py-0.5 rounded-lg bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--accent-sage)] hover:bg-[var(--accent-sage-light)] transition-colors"
                   >
                     {d.icon} {d.name}
                   </button>
@@ -467,20 +467,20 @@ export const ReflectScreen: React.FC = () => {
 
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 flex-1 max-w-xs">
-                <Tag className="w-3.5 h-3.5 text-[#859A90]" />
+                <Tag className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                 <input
                   type="text"
                   value={tagInput}
                   onChange={e => setTagInput(e.target.value)}
                   placeholder="#tags..."
-                  className="w-full py-1.5 px-2.5 rounded-xl bg-[#121413] border border-[#384A41] text-[11px] text-[#F4F7F4] outline-hidden focus:border-[#3D7D62] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  className="w-full py-1.5 px-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-primary)] outline-hidden focus:border-[var(--accent-sage)]"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={!entryText.trim()}
-                className="py-2.5 px-4 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed shadow-md transition-all flex items-center gap-1.5 light:bg-[#2D6A4F]"
+                className="py-2.5 px-4 min-h-[38px] rounded-xl bg-[var(--accent-sage)] hover:opacity-90 text-white text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed shadow-xs transition-all flex items-center gap-1.5"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>Save Reflection (+20 XP)</span>
@@ -491,7 +491,7 @@ export const ReflectScreen: React.FC = () => {
           {/* Somatic & Distress Tolerance Exercises */}
           <div>
             <div className="px-1 mb-2">
-              <span className="text-xs font-black text-[#859A90] light:text-[#5C655E] uppercase tracking-wider">
+              <span className="text-xs font-black text-[var(--text-muted)] uppercase tracking-wider">
                 Somatic & Distress Tolerance Exercises
               </span>
             </div>
@@ -503,13 +503,13 @@ export const ReflectScreen: React.FC = () => {
                   soundManager.playChime('click');
                   setIsBreathModalOpen(true);
                 }}
-                className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] cursor-pointer transition-all active:scale-98 light:bg-white light:border-[#E5E3DA]"
+                className="p-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] cursor-pointer transition-all active:scale-98 shadow-xs"
               >
-                <div className="w-9 h-9 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center mb-2">
+                <div className="w-9 h-9 rounded-xl bg-teal-500/10 text-teal-600 flex items-center justify-center mb-2 border border-teal-500/20">
                   <Wind className="w-5 h-5" />
                 </div>
-                <h4 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">Box Breathing</h4>
-                <p className="text-[10px] text-[#859A90] light:text-[#5C655E] mt-0.5">
+                <h4 className="text-xs font-bold text-[var(--text-primary)]">Box Breathing</h4>
+                <p className="text-[10px] text-[var(--text-muted)] mt-0.5">
                   4-4-4-4 Navy SEAL calm pacer
                 </p>
               </div>
@@ -520,13 +520,13 @@ export const ReflectScreen: React.FC = () => {
                   soundManager.playChime('click');
                   setActiveTab('urge');
                 }}
-                className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] cursor-pointer transition-all active:scale-98 light:bg-white light:border-[#E5E3DA]"
+                className="p-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] cursor-pointer transition-all active:scale-98 shadow-xs"
               >
-                <div className="w-9 h-9 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center mb-2">
+                <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center mb-2 border border-blue-500/20">
                   <Waves className="w-5 h-5" />
                 </div>
-                <h4 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">Urge Surfing</h4>
-                <p className="text-[10px] text-[#859A90] light:text-[#5C655E] mt-0.5">
+                <h4 className="text-xs font-bold text-[var(--text-primary)]">Urge Surfing</h4>
+                <p className="text-[10px] text-[var(--text-muted)] mt-0.5">
                   10-minute wave craving timer
                 </p>
               </div>
@@ -537,8 +537,8 @@ export const ReflectScreen: React.FC = () => {
 
       {/* 6. Recent Past Reflections */}
       {state.jr.length > 0 && (
-        <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-sm light:bg-white light:border-[#E5E3DA]">
-          <span className="text-xs font-black text-[#859A90] light:text-[#5C655E] uppercase tracking-wider block mb-3">
+        <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-sm">
+          <span className="text-xs font-black text-[var(--text-muted)] uppercase tracking-wider block mb-3">
             Recent Past Reflections
           </span>
 
@@ -546,22 +546,22 @@ export const ReflectScreen: React.FC = () => {
             {state.jr.slice(-4).reverse().map(entry => (
               <div
                 key={entry.id}
-                className="p-3 rounded-2xl bg-[#242D29] border border-[#384A41]/70 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                className="p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)]"
               >
                 <div className="flex items-center justify-between mb-1">
                   <div className="flex items-center gap-1.5">
                     <span className="text-base">{moodLevels[entry.m]?.emoji || '🙂'}</span>
-                    <span className="text-[10px] font-bold text-[#859A90]">
+                    <span className="text-[10px] font-bold text-[var(--text-muted)]">
                       {moodLevels[entry.m]?.label || 'Good'}
                     </span>
                   </div>
-                  <span className="text-[10px] font-mono text-[#859A90]">{entry.d}</span>
+                  <span className="text-[10px] font-mono text-[var(--text-muted)]">{entry.d}</span>
                 </div>
-                <p className="text-xs text-[#F4F7F4] light:text-[#1C221E] whitespace-pre-line">{entry.t}</p>
+                <p className="text-xs text-[var(--text-primary)] whitespace-pre-line">{entry.t}</p>
                 {entry.g.length > 0 && (
                   <div className="flex flex-wrap gap-1 mt-2">
                     {entry.g.map((tag, i) => (
-                      <span key={i} className="text-[9px] px-1.5 py-0.2 rounded-md bg-[#1B211E] text-[#859A90] light:bg-white">
+                      <span key={i} className="text-[9px] px-2 py-0.5 rounded-md bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-subtle)] font-medium">
                         {tag}
                       </span>
                     ))}

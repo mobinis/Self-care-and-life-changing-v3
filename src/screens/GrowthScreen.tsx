@@ -107,15 +107,15 @@ export const GrowthScreen: React.FC = () => {
   return (
     <div className="flex flex-col gap-4 pb-8">
       {/* Growth Hub Header Navigation */}
-      <div className="flex flex-col gap-3 p-3.5 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-sm light:bg-white light:border-[#E5E3DA]">
+      <div className="flex flex-col gap-3 p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-sm">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="text-xl">🌱</span>
             <div>
-              <h2 className="text-base font-black text-[#F4F7F4] light:text-[#1C221E] tracking-tight">
+              <h2 className="text-base font-black text-[var(--text-primary)] tracking-tight">
                 Growth & Learning Hub
               </h2>
-              <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+              <p className="text-[11px] text-[var(--text-muted)]">
                 Skill trees, Body & Calisthenics, Feynman recall, curated library & roadmap
               </p>
             </div>
@@ -123,16 +123,16 @@ export const GrowthScreen: React.FC = () => {
         </div>
 
         {/* Secondary Navigation Segmented Tabs (Organized Growth & Learning Modules) */}
-        <div className="flex items-center gap-1 p-1 rounded-2xl bg-[#242D29] border border-[#384A41]/60 overflow-x-auto scrollbar-none light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+        <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] overflow-x-auto scrollbar-none">
           <button
             onClick={() => {
               soundManager.playChime('click');
               setActiveSection('studio');
             }}
-            className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
+            className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
               activeSection === 'studio'
-                ? 'bg-[#06B6D4] text-[#121413] shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -144,10 +144,10 @@ export const GrowthScreen: React.FC = () => {
               soundManager.playChime('click');
               setActiveSection('skills');
             }}
-            className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
+            className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
               activeSection === 'skills'
-                ? 'bg-[#3D7D62] text-white shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <GitBranch className="w-3.5 h-3.5" />
@@ -159,10 +159,10 @@ export const GrowthScreen: React.FC = () => {
               soundManager.playChime('click');
               setActiveSection('body');
             }}
-            className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
+            className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
               activeSection === 'body'
-                ? 'bg-[#06B6D4] text-[#121413] shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Dumbbell className="w-3.5 h-3.5" />
@@ -174,10 +174,10 @@ export const GrowthScreen: React.FC = () => {
               soundManager.playChime('click');
               setActiveSection('roadmap');
             }}
-            className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
+            className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
               activeSection === 'roadmap'
-                ? 'bg-[#3D7D62] text-white shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Compass className="w-3.5 h-3.5" />
@@ -189,10 +189,10 @@ export const GrowthScreen: React.FC = () => {
               soundManager.playChime('click');
               setActiveSection('lab');
             }}
-            className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
+            className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
               activeSection === 'lab'
-                ? 'bg-[#3D7D62] text-white shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Target className="w-3.5 h-3.5" />
@@ -204,10 +204,10 @@ export const GrowthScreen: React.FC = () => {
               soundManager.playChime('click');
               setActiveSection('recall');
             }}
-            className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
+            className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
               activeSection === 'recall'
-                ? 'bg-[#3D7D62] text-white shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Brain className="w-3.5 h-3.5" />
@@ -219,10 +219,10 @@ export const GrowthScreen: React.FC = () => {
               soundManager.playChime('click');
               setActiveSection('library');
             }}
-            className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
+            className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
               activeSection === 'library'
-                ? 'bg-[#3D7D62] text-white shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" />
@@ -234,10 +234,10 @@ export const GrowthScreen: React.FC = () => {
               soundManager.playChime('click');
               setActiveSection('exploration');
             }}
-            className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
+            className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
               activeSection === 'exploration'
-                ? 'bg-[#87A96B] text-[#121413] shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                ? 'bg-[var(--accent-amber)] text-white shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Lightbulb className="w-3.5 h-3.5" />
@@ -249,10 +249,10 @@ export const GrowthScreen: React.FC = () => {
               soundManager.playChime('click');
               setActiveSection('compounding');
             }}
-            className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
+            className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
               activeSection === 'compounding'
-                ? 'bg-[#E5A93C] text-[#121413] shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                ? 'bg-[var(--accent-amber)] text-white shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <TrendingUp className="w-3.5 h-3.5" />
@@ -265,20 +265,20 @@ export const GrowthScreen: React.FC = () => {
       {activeSection !== 'lab' && activeSection !== 'roadmap' && activeSection !== 'body' && activeSection !== 'studio' && (
         <div
           onClick={() => setActiveSection('lab')}
-          className="flex items-center justify-between p-3 rounded-2xl bg-gradient-to-r from-[#242D29] to-[#1B211E] border border-[#3D7D62]/40 hover:border-[#3D7D62] cursor-pointer transition-all active:scale-99 light:from-[#E8F3ED] light:to-white light:border-[#3D7D62]/30"
+          className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] cursor-pointer transition-all active:scale-99 shadow-xs"
         >
           <div className="flex items-center gap-2.5">
             <span className="text-xl">🎯</span>
             <div>
-              <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
+              <div className="text-xs font-bold text-[var(--text-primary)]">
                 Progression Lab Active
               </div>
-              <div className="text-[10px] text-[#859A90] light:text-[#5C655E]">
+              <div className="text-[10px] text-[var(--text-muted)]">
                 {state.measurableTargets.length} targets • {state.activityRecords.length} records logged
               </div>
             </div>
           </div>
-          <span className="text-xs font-bold text-[#3D7D62] flex items-center gap-1">
+          <span className="text-xs font-bold text-[var(--accent-sage)] flex items-center gap-1">
             Open Lab <ArrowRight className="w-3 h-3" />
           </span>
         </div>
@@ -306,13 +306,13 @@ export const GrowthScreen: React.FC = () => {
       {activeSection === 'skills' && (
         <div className="flex flex-col gap-3">
           {/* 3-Way View Switcher: All Pillars vs Outline vs Mind Map */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 rounded-2xl bg-[#1B211E] border border-[#384A41] light:bg-white light:border-[#E5E3DA]">
-            <span className="text-xs font-bold text-[#859A90] light:text-[#5C655E] uppercase tracking-wider pl-1">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
+            <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider pl-1">
               Skill Tree Views
             </span>
 
             <div className="flex items-center gap-2">
-              <div className="flex items-center rounded-xl bg-[#242D29] border border-[#384A41] p-0.5 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+              <div className="flex items-center rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] p-0.5">
                 <button
                   onClick={() => {
                     soundManager.playChime('click');

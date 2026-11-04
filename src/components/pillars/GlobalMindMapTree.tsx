@@ -451,24 +451,24 @@ export const GlobalMindMapTree: React.FC<{
       {viewMode === 'radial' ? (
         <div
           ref={svgContainerRef}
-          className="relative w-full rounded-3xl bg-[#0D110F] border border-[#2B3530] overflow-hidden select-none touch-none shadow-2xl flex items-center justify-center min-h-[580px] sm:min-h-[660px]"
+          className="relative w-full rounded-3xl bg-[#0D110F] light:bg-[#FAF6EF] border border-[#2B3530] light:border-[#E5E3DA] overflow-hidden select-none touch-none shadow-sm flex items-center justify-center min-h-[580px] sm:min-h-[660px]"
         >
           {/* Radial Canvas Legend & Ring Indicators */}
-          <div className="absolute top-4 left-4 z-10 flex flex-col gap-1.5 pointer-events-none bg-[#121614]/80 backdrop-blur-md p-2.5 rounded-2xl border border-[#384A41]/60">
-            <span className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider">
+          <div className="absolute top-4 left-4 z-10 flex flex-col gap-1.5 pointer-events-none bg-[#121614]/80 light:bg-white/90 backdrop-blur-md p-3 rounded-2xl border border-[#384A41]/60 light:border-[#E5E3DA] shadow-sm">
+            <span className="text-[10px] font-black text-[#859A90] light:text-[#5C655E] uppercase tracking-wider">
               Concentric Mastery Rings
             </span>
-            <div className="flex items-center gap-3 text-[10px]">
-              <span className="flex items-center gap-1 text-slate-400">
-                <span className="w-2 h-2 rounded-full border border-dashed border-emerald-500/60" />
+            <div className="flex items-center gap-3 text-[10px] font-semibold">
+              <span className="flex items-center gap-1 text-emerald-600 dark:text-slate-400">
+                <span className="w-2 h-2 rounded-full border border-dashed border-emerald-500" />
                 <span>Novice (0–3)</span>
               </span>
-              <span className="flex items-center gap-1 text-cyan-400">
-                <span className="w-2 h-2 rounded-full border border-dashed border-cyan-500/60" />
+              <span className="flex items-center gap-1 text-cyan-600 dark:text-cyan-400">
+                <span className="w-2 h-2 rounded-full border border-dashed border-cyan-500" />
                 <span>Practitioner (4–7)</span>
               </span>
-              <span className="flex items-center gap-1 text-amber-400">
-                <span className="w-2 h-2 rounded-full border border-dashed border-amber-500/60" />
+              <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                <span className="w-2 h-2 rounded-full border border-dashed border-amber-500" />
                 <span>Master (8–10)</span>
               </span>
             </div>

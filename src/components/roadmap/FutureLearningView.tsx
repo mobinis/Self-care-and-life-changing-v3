@@ -163,28 +163,28 @@ export const FutureLearningView: React.FC = () => {
   return (
     <div className="flex flex-col gap-4">
       {/* Header Bar & Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-[#1B211E] border border-[#384A41] light:bg-white light:border-[#E5E3DA]">
+      <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
         <div>
-          <h2 className="text-base font-black text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-2">
+          <h2 className="text-base font-black text-[var(--text-primary)] flex items-center gap-2">
             <span>🧭</span> Personal Learning Roadmap
           </h2>
-          <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+          <p className="text-[11px] text-[var(--text-muted)]">
             Organize future skills, prerequisite milestones, and structured study plans
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           {/* View Switcher */}
-          <div className="flex items-center rounded-xl bg-[#242D29] border border-[#384A41] p-0.5 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+          <div className="flex items-center rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] p-1">
             <button
               onClick={() => {
                 soundManager.playChime('click');
                 setViewMode('list');
               }}
-              className={`py-1 px-2 rounded-lg text-xs font-bold transition-all ${
+              className={`py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all min-h-[32px] ${
                 viewMode === 'list'
-                  ? 'bg-[#3D7D62] text-white shadow-xs'
-                  : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                  ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               <List className="w-3.5 h-3.5" />
@@ -194,10 +194,10 @@ export const FutureLearningView: React.FC = () => {
                 soundManager.playChime('click');
                 setViewMode('calendar');
               }}
-              className={`py-1 px-2 rounded-lg text-xs font-bold transition-all ${
+              className={`py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all min-h-[32px] ${
                 viewMode === 'calendar'
-                  ? 'bg-[#3D7D62] text-white shadow-xs'
-                  : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                  ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               <Calendar className="w-3.5 h-3.5" />
@@ -210,9 +210,9 @@ export const FutureLearningView: React.FC = () => {
               soundManager.playChime('click');
               setIsTagManagerOpen(true);
             }}
-            className="py-1.5 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] text-xs font-bold flex items-center gap-1.5 light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#5C655E]"
+            className="py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs font-bold flex items-center gap-1.5 min-h-[36px] transition-all"
           >
-            <TagIcon className="w-3.5 h-3.5" />
+            <TagIcon className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
             <span>Tags</span>
           </button>
 
@@ -223,9 +223,9 @@ export const FutureLearningView: React.FC = () => {
               setEditingGoal(null);
               setIsGoalModalOpen(true);
             }}
-            className="py-1.5 px-3 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition-all light:bg-[#2D6A4F]"
+            className="py-2 px-3.5 rounded-xl bg-[var(--accent-sage)] hover:opacity-90 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs active:scale-95 transition-all min-h-[36px]"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>Add Goal</span>
           </button>
         </div>
@@ -234,13 +234,13 @@ export const FutureLearningView: React.FC = () => {
       {/* Filter and Search Bar */}
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#859A90]" />
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
           <input
             type="text"
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search goals, prerequisites, topics..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90] focus:border-[#3D7D62] focus:outline-none light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+            className="w-full pl-9 pr-3 py-2 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-sage)] focus:outline-none min-h-[38px]"
           />
         </div>
 
@@ -249,7 +249,7 @@ export const FutureLearningView: React.FC = () => {
           <select
             value={selectedStatusFilter}
             onChange={e => setSelectedStatusFilter(e.target.value)}
-            className="py-2 px-2.5 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-none light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+            className="py-2 px-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none min-h-[38px]"
           >
             <option value="all">All Statuses</option>
             <option value="planned">Planned</option>
@@ -263,7 +263,7 @@ export const FutureLearningView: React.FC = () => {
           <select
             value={selectedTagFilter}
             onChange={e => setSelectedTagFilter(e.target.value)}
-            className="py-2 px-2.5 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-none light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+            className="py-2 px-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none min-h-[38px]"
           >
             <option value="all">All Tags</option>
             {state.roadmapTags.map(tag => (
@@ -277,12 +277,12 @@ export const FutureLearningView: React.FC = () => {
 
       {/* Empty State */}
       {filteredGoals.length === 0 && (
-        <div className="p-8 rounded-3xl bg-[#1B211E] border border-[#384A41] text-center light:bg-white light:border-[#E5E3DA]">
-          <div className="w-12 h-12 rounded-2xl bg-[#2A5643]/30 text-[#3D7D62] flex items-center justify-center mx-auto mb-3">
+        <div className="p-8 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-center shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] flex items-center justify-center mx-auto mb-3">
             <Sparkles className="w-6 h-6" />
           </div>
-          <h3 className="text-sm font-bold text-[#F4F7F4] light:text-[#1C221E]">No Learning Goals Found</h3>
-          <p className="text-xs text-[#859A90] light:text-[#5C655E] mt-1 mb-4 max-w-sm mx-auto">
+          <h3 className="text-sm font-bold text-[var(--text-primary)]">No Learning Goals Found</h3>
+          <p className="text-xs text-[var(--text-muted)] mt-1 mb-4 max-w-sm mx-auto">
             Design your future skills trajectory with nested prerequisite steps, study schedules, and notes.
           </p>
           <button
@@ -290,9 +290,9 @@ export const FutureLearningView: React.FC = () => {
               setEditingGoal(null);
               setIsGoalModalOpen(true);
             }}
-            className="py-2 px-4 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-bold shadow-md transition-all inline-flex items-center gap-1.5"
+            className="py-2.5 px-4 rounded-xl bg-[var(--accent-sage)] hover:opacity-90 text-white text-xs font-bold shadow-xs transition-all inline-flex items-center gap-1.5 min-h-[38px]"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>Add Learning Goal</span>
           </button>
         </div>
@@ -300,22 +300,22 @@ export const FutureLearningView: React.FC = () => {
 
       {/* CALENDAR VIEW */}
       {viewMode === 'calendar' && filteredGoals.length > 0 && (
-        <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-sm light:bg-white light:border-[#E5E3DA]">
+        <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-sm">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E] uppercase tracking-wider flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-[#3D7D62]" /> Scheduled Study Dates
+            <h3 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-[var(--accent-sage)]" /> Scheduled Study Dates
             </h3>
-            <span className="text-[11px] text-[#859A90] light:text-[#5C655E]">Tap item to inspect</span>
+            <span className="text-[11px] text-[var(--text-muted)]">Tap item to inspect</span>
           </div>
 
           <div className="flex flex-col gap-3">
             {filteredGoals.map(goal => {
               const goalSteps = state.roadmapSteps.filter(s => s.goalId === goal.id && s.plannedDate);
               return (
-                <div key={goal.id} className="p-3 rounded-2xl bg-[#242D29] border border-[#384A41]/70 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+                <div key={goal.id} className="p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)]">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">{goal.title}</span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#1B211E] text-[#E5A93C] font-mono light:bg-white">
+                    <span className="text-xs font-bold text-[var(--text-primary)]">{goal.title}</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--surface-card)] text-[var(--accent-amber)] font-mono border border-[var(--border-subtle)]">
                       Start: {goal.plannedStartDate || 'Flexible'} {goal.targetCompletionDate ? `→ ${goal.targetCompletionDate}` : ''}
                     </span>
                   </div>
@@ -329,18 +329,18 @@ export const FutureLearningView: React.FC = () => {
                             setNotesModalItem({ type: 'step', item: step });
                             setNotesDraft(step.notes || '');
                           }}
-                          className="flex items-center justify-between p-2 rounded-xl bg-[#1B211E] border border-[#384A41] cursor-pointer hover:border-[#3D7D62] transition-colors light:bg-white light:border-[#E5E3DA]"
+                          className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] cursor-pointer hover:border-[var(--accent-sage)] transition-colors min-h-[38px]"
                         >
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className={`w-2 h-2 rounded-full shrink-0 ${step.isCompleted ? 'bg-[#3D7D62]' : 'bg-[#E5A93C]'}`} />
-                            <span className="text-[11px] font-bold text-[#F4F7F4] light:text-[#1C221E] truncate">{step.title}</span>
+                            <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${step.isCompleted ? 'bg-[var(--accent-sage)]' : 'bg-[var(--accent-amber)]'}`} />
+                            <span className="text-[11px] font-bold text-[var(--text-primary)] truncate">{step.title}</span>
                           </div>
-                          <span className="text-[10px] font-mono text-[#859A90] shrink-0 ml-2">{step.plannedDate}</span>
+                          <span className="text-[10px] font-mono text-[var(--text-muted)] shrink-0 ml-2">{step.plannedDate}</span>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-[11px] text-[#859A90] italic light:text-[#5C655E]">No steps with specific calendar dates yet.</p>
+                    <p className="text-[11px] text-[var(--text-muted)] italic">No steps with specific calendar dates yet.</p>
                   )}
                 </div>
               );
@@ -364,15 +364,15 @@ export const FutureLearningView: React.FC = () => {
             return (
               <div
                 key={goal.id}
-                className="rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-sm overflow-hidden light:bg-white light:border-[#E5E3DA] transition-all"
+                className="rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-sm overflow-hidden transition-all"
               >
                 {/* Main Goal Card Header */}
-                <div className="p-4 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
+                <div className="p-4 border-b border-[var(--border-subtle)]">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-2.5 flex-1 min-w-0">
                       <button
                         onClick={() => toggleGoalExpand(goal.id)}
-                        className="p-1 rounded-lg text-[#859A90] hover:text-[#F4F7F4] mt-0.5 light:text-[#5C655E]"
+                        className="p-1 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] mt-0.5"
                         aria-label="Expand goal"
                       >
                         {isExpanded ? <ChevronDown className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
@@ -380,16 +380,16 @@ export const FutureLearningView: React.FC = () => {
 
                       <div className="flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2 mb-1">
-                          <h3 className="text-sm font-black text-[#F4F7F4] light:text-[#1C221E] truncate">{goal.title}</h3>
+                          <h3 className="text-sm font-black text-[var(--text-primary)] truncate">{goal.title}</h3>
 
                           {/* Status Pill */}
                           <span
                             className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
                               goal.status === 'completed'
-                                ? 'bg-[#2A5643] text-[#E8F3ED]'
+                                ? 'bg-[var(--accent-sage-light)] text-[var(--accent-sage)]'
                                 : goal.status === 'in_progress'
-                                ? 'bg-blue-900/40 text-blue-300 border border-blue-700/40'
-                                : 'bg-[#242D29] text-[#859A90]'
+                                ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                : 'bg-[var(--surface-card-warm)] text-[var(--text-muted)] border border-[var(--border-subtle)]'
                             }`}
                           >
                             {goal.status.replace('_', ' ')}
@@ -397,12 +397,12 @@ export const FutureLearningView: React.FC = () => {
 
                           {/* Priority Pill */}
                           <span
-                            className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold uppercase ${
+                            className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
                               goal.priority === 'urgent'
-                                ? 'bg-red-950/60 text-red-400 border border-red-800/40'
+                                ? 'bg-red-50 text-red-700 border border-red-200'
                                 : goal.priority === 'high'
-                                ? 'bg-amber-950/60 text-amber-400 border border-amber-800/40'
-                                : 'bg-[#242D29] text-[#859A90]'
+                                ? 'bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/30'
+                                : 'bg-[var(--surface-card-warm)] text-[var(--text-muted)] border border-[var(--border-subtle)]'
                             }`}
                           >
                             {goal.priority}

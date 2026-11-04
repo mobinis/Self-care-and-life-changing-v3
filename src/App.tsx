@@ -46,12 +46,12 @@ const FullAppPinLock: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#1E241B] flex flex-col items-center justify-center p-6 text-center">
-      <div className="w-16 h-16 rounded-3xl bg-[#252D22] border border-[#87A96B] text-[#87A96B] flex items-center justify-center text-3xl shadow-xl mb-4">
+    <div className="min-h-screen bg-[var(--bg-canvas)] flex flex-col items-center justify-center p-6 text-center transition-colors">
+      <div className="w-16 h-16 rounded-3xl bg-[var(--surface-card)] border border-[var(--accent-sage)] text-[var(--accent-sage)] flex items-center justify-center text-3xl shadow-xl mb-4">
         <Lock className="w-8 h-8" />
       </div>
-      <h2 className="text-xl font-black text-[#F4F7F2]">SelfCare Hero</h2>
-      <p className="text-xs text-[#859A90] mt-1 mb-6">Enter your 4-digit PIN to access your sanctuary</p>
+      <h2 className="text-xl font-black text-[var(--text-primary)]">BloomQuest</h2>
+      <p className="text-xs text-[var(--text-muted)] mt-1 mb-6">Enter your 4-digit PIN to access your sanctuary</p>
 
       {/* 4 dots */}
       <div className={`flex gap-4 mb-8 ${pinError ? 'animate-shake' : ''}`}>
@@ -62,8 +62,8 @@ const FullAppPinLock: React.FC = () => {
               pinInput.length > idx
                 ? pinError
                   ? 'bg-[#B91C1C] border-[#B91C1C]'
-                  : 'bg-[#87A96B] border-[#87A96B] scale-110 shadow-sm'
-                : 'bg-transparent border-[#33402E]'
+                  : 'bg-[var(--accent-sage)] border-[var(--accent-sage)] scale-110 shadow-sm'
+                : 'bg-transparent border-[var(--border-subtle)]'
             }`}
           />
         ))}
@@ -75,7 +75,7 @@ const FullAppPinLock: React.FC = () => {
           <button
             key={d}
             onClick={() => handleDigit(d)}
-            className="h-14 rounded-2xl bg-[#252D22] border border-[#33402E] text-lg font-bold text-[#F4F7F2] hover:border-[#87A96B] active:scale-95 transition-all"
+            className="h-14 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-lg font-bold text-[var(--text-primary)] hover:border-[var(--accent-sage)] active:scale-95 transition-all shadow-xs"
           >
             {d}
           </button>
@@ -83,13 +83,13 @@ const FullAppPinLock: React.FC = () => {
         <div />
         <button
           onClick={() => handleDigit('0')}
-          className="h-14 rounded-2xl bg-[#252D22] border border-[#33402E] text-lg font-bold text-[#F4F7F2] hover:border-[#87A96B] active:scale-95 transition-all"
+          className="h-14 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-lg font-bold text-[var(--text-primary)] hover:border-[var(--accent-sage)] active:scale-95 transition-all shadow-xs"
         >
           0
         </button>
         <button
           onClick={() => setPinInput(prev => prev.slice(0, -1))}
-          className="h-14 rounded-2xl bg-[#252D22] border border-[#33402E] text-xs font-bold text-[#859A90] active:scale-95 transition-all"
+          className="h-14 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-muted)] active:scale-95 transition-all shadow-xs"
         >
           DEL
         </button>
@@ -141,7 +141,7 @@ const AppContent: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#1E241B] text-[#F4F7F2] pb-24 light:bg-[#F4F7F2] light:text-[#1C221E] transition-colors">
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] pb-24 transition-colors">
       <div className="max-w-2xl mx-auto p-4 flex flex-col gap-4">
         {/* Header Bar */}
         <HeaderBar />
@@ -161,7 +161,7 @@ const AppContent: React.FC = () => {
 
       {/* Global Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-[#252D22] border border-[#87A96B] text-xs font-bold text-[#F4F7F2] shadow-2xl flex items-center gap-2 animate-bounce light:bg-white light:text-[#1C221E]">
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--accent-sage)] text-xs font-bold text-[var(--text-primary)] shadow-2xl flex items-center gap-2 animate-bounce">
           <span>⚡</span>
           <span>{toastMessage}</span>
         </div>

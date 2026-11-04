@@ -164,7 +164,7 @@ export const TodayScreen: React.FC = () => {
     return (
       <button
         onClick={onClick}
-        className="flex flex-col items-center gap-1.5 p-2 rounded-2xl bg-[#1B211E] border border-[#384A41]/60 hover:border-[#3D7D62] transition-all active:scale-95 light:bg-white light:border-[#E5E3DA]"
+        className="flex flex-col items-center gap-1.5 p-2 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] shadow-xs transition-all active:scale-95"
       >
         <div className="relative flex items-center justify-center w-[68px] h-[68px]">
           <svg className="w-full h-full -rotate-90" viewBox={`0 0 ${size} ${size}`}>
@@ -173,7 +173,7 @@ export const TodayScreen: React.FC = () => {
               cx={size / 2}
               cy={size / 2}
               r={radius}
-              className="stroke-[#242D29] light:stroke-[#E5E3DA]"
+              className="stroke-[var(--border-subtle)]"
               strokeWidth={strokeWidth}
               fill="transparent"
             />
@@ -193,12 +193,12 @@ export const TodayScreen: React.FC = () => {
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <span className="text-sm">{icon}</span>
-            <span className="text-[10px] font-mono font-bold text-[#F4F7F4] light:text-[#1C221E]">
+            <span className="text-[11px] font-mono font-bold text-[var(--text-primary)]">
               {percent}%
             </span>
           </div>
         </div>
-        <span className="text-[11px] font-bold text-[#859A90] light:text-[#5C655E]">{label}</span>
+        <span className="text-[11px] font-bold text-[var(--text-secondary)]">{label}</span>
       </button>
     );
   };
@@ -206,16 +206,16 @@ export const TodayScreen: React.FC = () => {
   return (
     <div className="flex flex-col gap-4 pb-6">
       {/* 1. Compact Greeting & Level / XP Summary */}
-      <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] shadow-sm light:bg-white light:border-[#E5E3DA]">
-        <div className="flex items-center justify-between mb-2">
+      <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)]">
+        <div className="flex items-center justify-between mb-2.5">
           <div>
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#3D7D62] animate-pulse" />
-              <h2 className="text-base font-black text-[#F4F7F4] light:text-[#1C221E] tracking-tight">
+              <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent-sage)] animate-pulse" />
+              <h2 className="text-base font-black text-[var(--text-primary)] tracking-tight">
                 Good day, Sentinel
               </h2>
             </div>
-            <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+            <p className="text-[11px] font-medium text-[var(--text-muted)] mt-0.5">
               {rankTitle} • Level {level}
             </p>
           </div>
@@ -223,10 +223,10 @@ export const TodayScreen: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               onClick={toggleLowEnergy}
-              className={`py-1 px-2.5 rounded-xl border text-[11px] font-bold transition-colors ${
+              className={`py-1.5 px-3 min-h-[44px] rounded-xl border text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5 ${
                 state.lowEnergyMode
-                  ? 'bg-[#2A5643] border-[#3D7D62] text-[#E8F3ED]'
-                  : 'bg-[#242D29] border-[#384A41] text-[#859A90] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#5C655E]'
+                  ? 'bg-[var(--accent-sage-light)] border-[var(--accent-sage)] text-[var(--accent-sage)]'
+                  : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {state.lowEnergyMode ? '🌿 Low-Energy' : '⚡ Essentials'}
@@ -235,19 +235,18 @@ export const TodayScreen: React.FC = () => {
         </div>
 
         {/* Level XP Bar */}
-        <div className="flex items-center gap-2 mt-1">
-          <div className="flex-1 h-2 rounded-full bg-[#242D29] light:bg-[#E5E3DA] overflow-hidden">
+        <div className="flex items-center gap-2.5 mt-1.5">
+          <div className="flex-1 h-2 rounded-full bg-[var(--border-subtle)] overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-[#3D7D62] to-[#E5A93C] rounded-full transition-all duration-500"
+              className="h-full bg-gradient-to-r from-[var(--accent-sage)] to-[var(--accent-amber)] rounded-full transition-all duration-500"
               style={{ width: `${Math.min(100, Math.round((currentXp / neededXp) * 100))}%` }}
             />
           </div>
-          <span className="text-[10px] font-mono font-bold text-[#E5A93C]">
+          <span className="text-[11px] font-mono font-bold text-[var(--accent-amber)] tabular-nums">
             {currentXp}/{neededXp} XP
           </span>
         </div>
       </div>
-
 
       {/* On-Device AI Copilot Quick Launcher Bar */}
       <div
@@ -255,38 +254,39 @@ export const TodayScreen: React.FC = () => {
           soundManager.playChime('click');
           setIsCopilotOpen(true);
         }}
-        className="flex items-center justify-between p-3 rounded-2xl bg-gradient-to-r from-[#1B211E] to-[#242D29] border border-[#3D7D62]/40 hover:border-[#3D7D62] cursor-pointer transition-all active:scale-99 shadow-xs light:from-[#E8F3ED] light:to-white light:border-[#3D7D62]/30"
+        className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] cursor-pointer transition-all active:scale-99 shadow-xs"
       >
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-[#3D7D62]/20 text-[#34D399] flex items-center justify-center text-lg font-bold">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] flex items-center justify-center text-lg font-bold shrink-0">
             🤖
           </div>
           <div>
-            <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
+            <div className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
               <span>On-Device AI Copilot</span>
-              <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-[#3D7D62]/30 text-[#34D399] font-mono font-bold">
-                WASM / WebGPU
+              <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-[var(--accent-sage-light)] text-[var(--accent-sage)] font-mono font-bold">
+                100% Offline
               </span>
             </div>
-            <div className="text-[10px] text-[#859A90] light:text-[#5C655E]">
+            <div className="text-[11px] text-[var(--text-muted)]">
               Autonomous offline tool calling: schedule time blocks, log sets & break down goals
             </div>
           </div>
         </div>
-        <span className="text-xs font-bold text-[#34D399] flex items-center gap-1">
-          Open Copilot <ArrowRight className="w-3.5 h-3.5" />
+        <span className="text-xs font-bold text-[var(--accent-sage)] flex items-center gap-1 shrink-0">
+          Open <ArrowRight className="w-3.5 h-3.5" />
         </span>
       </div>
       {/* 2. BQ-013: Cross-Screen Schedule & Focus Widget */}
-      <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-md flex flex-col gap-3 light:bg-white light:border-[#E5E3DA]">
+      {/* 2. BQ-013: Cross-Screen Schedule & Focus Widget */}
+      <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col gap-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-xl">⏱️</span>
+          <div className="flex items-center gap-2.5">
+            <span className="text-xl p-1.5 rounded-xl bg-[var(--accent-amber-light)] text-[var(--accent-amber)]">⏱️</span>
             <div>
-              <h3 className="text-xs font-black text-[#F4F7F4] uppercase tracking-wider light:text-[#1C221E]">
+              <h3 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider">
                 Today's Timeline & Schedule
               </h3>
-              <p className="text-[10px] text-[#859A90]">
+              <p className="text-[11px] text-[var(--text-muted)]">
                 {todayScheduleSummary.totalBlocks > 0
                   ? `${todayScheduleSummary.completedBlocks} of ${todayScheduleSummary.totalBlocks} blocks completed (${todayScheduleSummary.completionPercent}%)`
                   : 'No scheduled blocks yet for today'}
@@ -297,10 +297,10 @@ export const TodayScreen: React.FC = () => {
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => openQuickAdd('timeblock')}
-              className="py-1 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[10px] font-bold text-[#E5A93C] hover:text-white flex items-center gap-1 light:bg-[#F7F6F2]"
+              className="min-h-[44px] py-1.5 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--accent-amber)] hover:border-[var(--accent-amber)] flex items-center gap-1 transition-all"
               title="Add Block"
             >
-              <Plus className="w-3 h-3" />
+              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
               <span>Block</span>
             </button>
             <button
@@ -308,19 +308,19 @@ export const TodayScreen: React.FC = () => {
                 soundManager.playChime('click');
                 setActiveTab('timeblocking');
               }}
-              className="py-1 px-2.5 rounded-xl bg-[#2A5643]/40 border border-[#3D7D62] text-[10px] font-bold text-[#34D399] hover:bg-[#2A5643] flex items-center gap-1"
+              className="min-h-[44px] py-1.5 px-3 rounded-xl bg-[var(--accent-sage-light)] border border-[var(--accent-sage)]/30 text-xs font-bold text-[var(--accent-sage)] hover:bg-[var(--accent-sage)] hover:text-white transition-all flex items-center gap-1"
             >
               <span>View</span>
-              <ArrowRight className="w-3 h-3" />
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
         {/* Progress Bar */}
         {todayScheduleSummary.totalBlocks > 0 && (
-          <div className="w-full h-1.5 rounded-full bg-[#242D29] overflow-hidden light:bg-[#E5E3DA]">
+          <div className="w-full h-2 rounded-full bg-[var(--border-subtle)] overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-[#3D7D62] to-[#34D399] transition-all duration-300"
+              className="h-full bg-gradient-to-r from-[var(--accent-sage)] to-[var(--accent-amber)] transition-all duration-300"
               style={{ width: `${todayScheduleSummary.completionPercent}%` }}
             />
           </div>
@@ -328,15 +328,15 @@ export const TodayScreen: React.FC = () => {
 
         {/* Active Block OR Upcoming Block Spotlight */}
         {todayScheduleSummary.activeBlock ? (
-          <div className="p-3 rounded-2xl bg-gradient-to-r from-emerald-950/40 to-[#242D29] border border-emerald-500/40 flex items-center justify-between gap-3 light:from-emerald-50 light:to-white light:border-emerald-200">
+          <div className="p-3.5 rounded-2xl bg-[var(--surface-card-sunlit)] border border-[var(--accent-amber)]/40 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 font-mono">
+                <span className="w-2 h-2 rounded-full bg-[var(--accent-amber)] animate-pulse" />
+                <span className="text-[10px] font-black uppercase tracking-wider text-[var(--accent-amber)] font-mono">
                   ACTIVE NOW ({todayScheduleSummary.activeBlock.startTime} – {todayScheduleSummary.activeBlock.endTime})
                 </span>
               </div>
-              <h4 className="text-xs font-bold text-white mt-1 truncate light:text-[#1C221E]">
+              <h4 className="text-xs font-bold text-[var(--text-primary)] mt-1 truncate">
                 {todayScheduleSummary.activeBlock.title}
               </h4>
             </div>
@@ -345,18 +345,18 @@ export const TodayScreen: React.FC = () => {
                 soundManager.playChime('click');
                 setActiveTab('timeblocking');
               }}
-              className="px-3 py-1.5 rounded-xl bg-[#3D7D62] text-white text-xs font-bold shadow-md hover:bg-[#2D6A4F] flex items-center gap-1 shrink-0"
+              className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[var(--accent-sage)] text-white text-xs font-bold shadow-xs hover:opacity-90 flex items-center gap-1 shrink-0"
             >
               <span>🎯 Focus</span>
             </button>
           </div>
         ) : todayScheduleSummary.nextUpcomingBlock ? (
-          <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41] flex items-center justify-between gap-3 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+          <div className="p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-[10px] font-mono text-[#E5A93C] font-bold">
+              <div className="text-[10px] font-mono text-[var(--accent-amber)] font-bold">
                 NEXT UP AT {todayScheduleSummary.nextUpcomingBlock.startTime} ({todayScheduleSummary.nextUpcomingBlock.durationMinutes ?? todayScheduleSummary.nextUpcomingBlock.estimatedDurationMinutes ?? 30}m)
               </div>
-              <h4 className="text-xs font-bold text-[#F4F7F4] truncate light:text-[#1C221E] mt-0.5">
+              <h4 className="text-xs font-bold text-[var(--text-primary)] truncate mt-0.5">
                 {todayScheduleSummary.nextUpcomingBlock.title}
               </h4>
             </div>
@@ -365,7 +365,7 @@ export const TodayScreen: React.FC = () => {
                 soundManager.playChime('click');
                 setActiveTab('timeblocking');
               }}
-              className="px-2.5 py-1 rounded-xl bg-[#1B211E] border border-[#384A41] text-[#E5A93C] hover:text-white text-xs font-bold shrink-0 light:bg-white"
+              className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--accent-amber)] hover:border-[var(--accent-amber)] text-xs font-bold shrink-0"
             >
               Open
             </button>
@@ -375,14 +375,14 @@ export const TodayScreen: React.FC = () => {
 
       {/* 2a. Milestone 4 & 5: Active Transformation Focus Card */}
       {activeFocusDomains.length > 0 && (
-        <div className="p-4 rounded-3xl bg-gradient-to-br from-[#1A2620] to-[#121A15] border border-[#3D7D62]/50 shadow-md relative overflow-hidden light:from-[#F0F8F3] light:to-white light:border-[#B7D8C5]">
-          <div className="flex items-center justify-between mb-2">
+        <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] relative overflow-hidden">
+          <div className="flex items-center justify-between mb-2.5">
             <div className="flex items-center gap-2">
-              <span className="py-0.5 px-2 rounded-full bg-[#10B981]/20 border border-[#10B981]/40 text-[10px] font-mono font-bold text-[#10B981] uppercase tracking-wider">
+              <span className="py-0.5 px-2.5 rounded-full bg-[var(--accent-sage-light)] border border-[var(--accent-sage)]/30 text-[10px] font-mono font-bold text-[var(--accent-sage)] uppercase tracking-wider">
                 {activeCycle ? `${activeCycle.cycleDuration === 'custom' ? `${activeCycle.customDays || 30}-Day` : `${activeCycle.cycleDuration}-Day`} Sprint` : 'Personal Transformation Focus'}
               </span>
               {activeCycle && (
-                <span className="text-[10px] text-[#859A90] font-mono">
+                <span className="text-[10px] text-[var(--text-muted)] font-mono">
                   Started {activeCycle.startDate}
                 </span>
               )}
@@ -393,32 +393,32 @@ export const TodayScreen: React.FC = () => {
                 soundManager.playChime('click');
                 setActiveTab('studio');
               }}
-              className="text-[11px] font-bold text-[#10B981] hover:underline flex items-center gap-1"
+              className="text-xs font-bold text-[var(--accent-sage)] hover:underline flex items-center gap-1"
             >
               <span>Studio</span>
-              <ChevronRight className="w-3 h-3" />
+              <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
 
           {/* Active Domains with 1-Tap Quick Action */}
           <div className="flex flex-col gap-2 mt-2">
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+            <div className="flex items-center gap-2.5 overflow-x-auto pb-1 scrollbar-none">
               {activeFocusDomains.map(d => {
                 const presets = getDomainPresets(d.key);
                 const quickPreset = presets[0];
                 return (
                   <div
                     key={d.id}
-                    className="p-2.5 rounded-2xl bg-[#1B211E]/90 border border-[#384A41] shrink-0 flex items-center gap-2.5 light:bg-white light:border-[#E5E3DA] min-w-[210px]"
+                    className="p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] shrink-0 flex items-center gap-2.5 min-w-[220px]"
                   >
-                    <span className="text-xl p-1.5 rounded-xl bg-[#242D29] light:bg-[#EFECE6] shrink-0">
+                    <span className="text-xl p-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shrink-0">
                       {d.icon}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <h4 className="text-xs font-bold text-[#F4F7F4] truncate light:text-[#1C221E]">
+                      <h4 className="text-xs font-bold text-[var(--text-primary)] truncate">
                         {d.name}
                       </h4>
-                      <p className="text-[10px] text-[#859A90] truncate">
+                      <p className="text-[10px] text-[var(--text-muted)] truncate">
                         {d.desiredOutcome || d.vision}
                       </p>
                     </div>
@@ -434,10 +434,10 @@ export const TodayScreen: React.FC = () => {
                             quickPreset.defaultStartTime || '11:00'
                           );
                         }}
-                        className="py-1 px-2 rounded-xl bg-[#2A5643] text-[#34D399] hover:bg-[#3D7D62] hover:text-white transition-all text-[10px] font-bold shrink-0 flex items-center gap-1"
+                        className="py-1 px-2.5 min-h-[36px] rounded-xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] hover:bg-[var(--accent-sage)] hover:text-white transition-all text-[11px] font-bold shrink-0 flex items-center gap-1"
                         title={`Schedule ${quickPreset.title} (${quickPreset.durationMinutes}m)`}
                       >
-                        <Plus className="w-3 h-3" />
+                        <Plus className="w-3 h-3 stroke-[2.5]" />
                         <span>{quickPreset.durationMinutes}m</span>
                       </button>
                     )}
@@ -448,14 +448,14 @@ export const TodayScreen: React.FC = () => {
 
             {/* Today's Transformation Block if scheduled */}
             {todayDomainBlocks.length > 0 && (
-              <div className="p-2.5 rounded-2xl bg-[#242D29]/70 border border-[#3D7D62]/40 flex items-center justify-between gap-2 light:bg-[#EBF5EE] light:border-[#B7D8C5]">
-                <div className="flex items-center gap-2 min-w-0">
+              <div className="p-3 rounded-2xl bg-[var(--accent-sage-light)]/40 border border-[var(--accent-sage)]/30 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <span className="text-sm">🌟</span>
                   <div className="min-w-0">
-                    <span className="text-[10px] font-mono text-[#34D399] font-bold">
+                    <span className="text-[10px] font-mono text-[var(--accent-sage)] font-bold">
                       TODAY'S SCHEDULED PROTOCOL
                     </span>
-                    <h5 className="text-xs font-bold text-white truncate light:text-[#1C221E]">
+                    <h5 className="text-xs font-bold text-[var(--text-primary)] truncate">
                       {todayDomainBlocks[0].title} ({todayDomainBlocks[0].startTime} – {todayDomainBlocks[0].endTime})
                     </h5>
                   </div>
@@ -466,7 +466,7 @@ export const TodayScreen: React.FC = () => {
                     soundManager.playChime('click');
                     setActiveTab('timeblocking');
                   }}
-                  className="py-1 px-2.5 rounded-xl bg-[#3D7D62] text-white text-[10px] font-bold hover:bg-[#2D6A4F] shrink-0"
+                  className="py-1 px-3 min-h-[36px] rounded-xl bg-[var(--accent-sage)] text-white text-[11px] font-bold hover:opacity-90 shrink-0"
                 >
                   View Block
                 </button>
@@ -478,34 +478,34 @@ export const TodayScreen: React.FC = () => {
 
       {/* 2. Today's Focus Card */}
       {focusHabit && (
-        <div className="p-4 rounded-3xl bg-gradient-to-br from-[#1B211E] to-[#242D29] border border-[#3D7D62]/40 shadow-md light:from-white light:to-[#F7F6F2] light:border-[#3D7D62]/30">
+        <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-sm">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs px-2 py-0.5 rounded-full bg-[#2A5643] text-[#E8F3ED] font-black uppercase tracking-wider text-[10px] light:bg-[#E8F3ED] light:text-[#1C3026]">
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-[var(--accent-sage-light)] text-[var(--accent-sage)] font-black uppercase tracking-wider text-[10px]">
                 🎯 Today's Focus
               </span>
               {focusHabit.importance === 'critical' && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-red-950/60 border border-red-800/40 text-red-400 font-bold">
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-amber-light)] border border-[var(--accent-amber)]/30 text-[var(--accent-amber)] font-bold">
                   Critical Anchor
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1 text-[11px] font-bold text-[#E5A93C]">
+            <div className="flex items-center gap-1 text-[11px] font-bold text-[var(--accent-amber)]">
               <Flame className="w-3.5 h-3.5 fill-current" />
               <span>{state.dailyThreeStreak.cur}d streak</span>
             </div>
           </div>
 
           <div className="flex items-center justify-between gap-3 mt-1">
-            <div className="flex items-center gap-3">
-              <span className="text-2xl p-2 rounded-2xl bg-[#242D29] light:bg-[#EFECE6]">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="text-2xl p-2.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] shrink-0">
                 {focusHabit.e}
               </span>
-              <div>
-                <h3 className="text-sm font-black text-[#F4F7F4] light:text-[#1C221E]">
+              <div className="min-w-0">
+                <h3 className="text-sm font-black text-[var(--text-primary)] truncate">
                   {focusHabit.n}
                 </h3>
-                <p className="text-[11px] text-[#859A90] light:text-[#5C655E] mt-0.5">
+                <p className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
                   {focusHabit.ifThenAnchor || 'Anchor into your highest-energy window today'}
                 </p>
               </div>
@@ -516,10 +516,11 @@ export const TodayScreen: React.FC = () => {
                 soundManager.playChime('success');
                 toggleHabit(focusHabit.id);
               }}
-              className={`min-w-[48px] min-h-[48px] rounded-2xl flex items-center justify-center transition-all active:scale-90 ${
+              aria-label={isFocusCompleted ? "Completed focus habit" : "Complete focus habit"}
+              className={`min-w-[48px] min-h-[48px] rounded-2xl flex items-center justify-center transition-all active:scale-95 shrink-0 ${
                 isFocusCompleted
-                  ? 'bg-[#3D7D62] text-white shadow-md'
-                  : 'bg-[#242D29] border border-[#384A41] text-[#859A90] hover:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA]'
+                  ? 'bg-[var(--accent-sage)] text-white shadow-md'
+                  : 'bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:border-[var(--accent-sage)]'
               }`}
             >
               <Check className={`w-6 h-6 stroke-[3] ${isFocusCompleted ? 'scale-110' : 'opacity-40'}`} />
@@ -535,31 +536,31 @@ export const TodayScreen: React.FC = () => {
             soundManager.playChime('click');
             setIsReminderModalOpen(true);
           }}
-          className="p-3.5 rounded-2xl bg-gradient-to-r from-[#242D29] to-[#1B211E] border border-[#E5A93C]/50 hover:border-[#E5A93C] cursor-pointer transition-all flex items-center justify-between gap-3 shadow-xs light:from-white light:to-[#FAF9F5] light:border-[#E5A93C]/40"
+          className="p-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--accent-amber)]/40 hover:border-[var(--accent-amber)] cursor-pointer transition-all flex items-center justify-between gap-3 shadow-xs"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="text-xl p-1.5 rounded-xl bg-[#2E2308] border border-[#E5A93C]/30 text-[#E5A93C]">
+            <span className="text-xl p-2 rounded-xl bg-[var(--accent-amber-light)] border border-[var(--accent-amber)]/30 text-[var(--accent-amber)]">
               {activeReminders[0].icon}
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] truncate">
+                <span className="text-xs font-bold text-[var(--text-primary)] truncate">
                   {activeReminders[0].title}
                 </span>
-                <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-[#E5A93C]/20 text-[#E5A93C] font-extrabold uppercase">
+                <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-[var(--accent-amber-light)] text-[var(--accent-amber)] font-extrabold uppercase">
                   {activeReminders[0].dueTimeLabel}
                 </span>
               </div>
-              <p className="text-[11px] text-[#859A90] light:text-[#5C655E] truncate">
+              <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
                 {activeReminders[0].message}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {activeReminders.length > 1 && (
-              <span className="text-[10px] font-bold text-[#859A90]">+{activeReminders.length - 1}</span>
+              <span className="text-[10px] font-bold text-[var(--text-muted)]">+{activeReminders.length - 1}</span>
             )}
-            <ChevronRight className="w-4 h-4 text-[#859A90]" />
+            <ChevronRight className="w-4 h-4 text-[var(--text-muted)]" />
           </div>
         </div>
       )}
@@ -567,12 +568,12 @@ export const TodayScreen: React.FC = () => {
       {/* 3. Dynamic Pillar Progress Rings */}
       <div>
         <div className="flex items-center justify-between px-1 mb-2">
-          <span className="text-xs font-bold text-[#859A90] light:text-[#5C655E] uppercase tracking-wider">
+          <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
             Pillar Equilibrium ({activePillars.length} Domains)
           </span>
           <button
             onClick={() => setActiveTab('growth')}
-            className="text-[11px] font-bold text-[#3D7D62] hover:underline flex items-center gap-0.5"
+            className="text-[11px] font-bold text-[var(--accent-sage)] hover:underline flex items-center gap-0.5 min-h-[36px] items-center"
           >
             Manage Pillars <ChevronRight className="w-3 h-3" />
           </button>
@@ -600,13 +601,13 @@ export const TodayScreen: React.FC = () => {
       <TodayProgressCard />
 
       {/* 4. Short Daily Habit Checklist */}
-      <div className="p-3.5 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-sm light:bg-white light:border-[#E5E3DA]">
+      <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-sm">
         <div className="flex items-center justify-between mb-3 px-1">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-[#859A90] light:text-[#5C655E] uppercase tracking-wider">
+            <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
               Daily Habits Checklist
             </span>
-            <span className="text-[11px] font-mono text-[#859A90] light:text-[#5C655E]">
+            <span className="text-[11px] font-mono text-[var(--accent-sage)] font-bold">
               {visibleHabits.filter(h => isHabitChecked(h.id)).length}/{visibleHabits.length} Done
             </span>
           </div>
@@ -617,9 +618,9 @@ export const TodayScreen: React.FC = () => {
                 soundManager.playChime('click');
                 openQuickAdd('task');
               }}
-              className="py-1 px-2.5 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-[11px] font-bold flex items-center gap-1 transition-all active:scale-95 shadow-xs"
+              className="py-1.5 px-3 min-h-[38px] rounded-xl bg-[var(--accent-sage)] hover:opacity-90 text-white text-[11px] font-bold flex items-center gap-1 transition-all active:scale-95 shadow-xs"
             >
-              <Plus className="w-3 h-3 stroke-[3]" />
+              <Plus className="w-3.5 h-3.5 stroke-[3]" />
               <span>Quick Add</span>
             </button>
 
@@ -628,10 +629,10 @@ export const TodayScreen: React.FC = () => {
                 soundManager.playChime('click');
                 setIsEditChecklistOpen(true);
               }}
-              className="py-1 px-2.5 rounded-xl bg-[#242D29] hover:bg-[#384A41] border border-[#384A41] text-[11px] font-bold text-[#E5A93C] flex items-center gap-1 transition-all active:scale-95 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+              className="py-1.5 px-3 min-h-[38px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-[11px] font-bold text-[var(--accent-amber)] flex items-center gap-1 transition-all active:scale-95"
             >
-              <Edit3 className="w-3 h-3" />
-              <span>Edit Checklist</span>
+              <Edit3 className="w-3.5 h-3.5" />
+              <span>Edit</span>
             </button>
           </div>
         </div>
@@ -644,10 +645,10 @@ export const TodayScreen: React.FC = () => {
             return (
               <div
                 key={habit.id}
-                className={`flex items-center justify-between p-2.5 rounded-2xl border transition-all ${
+                className={`flex items-center justify-between p-3 rounded-2xl border transition-all ${
                   checked
-                    ? 'bg-[#242D29]/40 border-[#3D7D62]/50 light:bg-[#E8F3ED]/40 light:border-[#3D7D62]/40'
-                    : 'bg-[#242D29] border-[#384A41]/70 hover:border-[#3D7D62]/60 light:bg-[#F7F6F2] light:border-[#E5E3DA]'
+                    ? 'bg-[var(--accent-sage-light)]/40 border-[var(--accent-sage)]/30'
+                    : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] hover:border-[var(--accent-sage)]/40'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0 pr-2">
@@ -655,13 +656,13 @@ export const TodayScreen: React.FC = () => {
                   <div className="min-w-0">
                     <div
                       className={`text-xs font-bold truncate transition-colors ${
-                        checked ? 'line-through text-[#859A90] light:text-[#5C655E]' : 'text-[#F4F7F4] light:text-[#1C221E]'
+                        checked ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
                       }`}
                     >
                       {habit.n}
                     </div>
                     {habit.ifThenAnchor && (
-                      <div className="text-[10px] text-[#859A90] light:text-[#5C655E] truncate">
+                      <div className="text-[10px] text-[var(--text-muted)] truncate mt-0.5">
                         ⚓ {habit.ifThenAnchor}
                       </div>
                     )}
@@ -672,16 +673,18 @@ export const TodayScreen: React.FC = () => {
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       onClick={() => incrementCountHabit(habit.id, -1)}
-                      className="w-10 h-10 rounded-xl bg-[#1B211E] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] flex items-center justify-center active:scale-90 light:bg-white light:border-[#E5E3DA]"
+                      aria-label="Decrease count"
+                      className="w-10 h-10 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center active:scale-90"
                     >
                       <Minus className="w-4 h-4" />
                     </button>
-                    <span className="w-8 text-center text-xs font-mono font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                    <span className="w-8 text-center text-xs font-mono font-bold text-[var(--text-primary)]">
                       {count}/{habit.g}
                     </span>
                     <button
                       onClick={() => incrementCountHabit(habit.id, 1)}
-                      className="w-10 h-10 rounded-xl bg-[#3D7D62] text-white flex items-center justify-center active:scale-90 shadow-sm"
+                      aria-label="Increase count"
+                      className="w-10 h-10 rounded-xl bg-[var(--accent-sage)] text-white flex items-center justify-center active:scale-90 shadow-xs"
                     >
                       <Plus className="w-4 h-4" />
                     </button>
@@ -692,10 +695,11 @@ export const TodayScreen: React.FC = () => {
                       soundManager.playChime('success');
                       toggleHabit(habit.id);
                     }}
+                    aria-label={checked ? "Uncheck habit" : "Check habit"}
                     className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all active:scale-90 ${
                       checked
-                        ? 'bg-[#3D7D62] text-white shadow-sm'
-                        : 'bg-[#1B211E] border border-[#384A41] text-transparent hover:border-[#3D7D62] light:bg-white light:border-[#E5E3DA]'
+                        ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                        : 'bg-[var(--surface-card)] border border-[var(--border-subtle)] text-transparent hover:border-[var(--accent-sage)]'
                     }`}
                   >
                     <Check className={`w-5 h-5 stroke-[3] ${checked ? 'text-white' : 'opacity-0'}`} />
@@ -712,9 +716,9 @@ export const TodayScreen: React.FC = () => {
             soundManager.playChime('click');
             setIsEditChecklistOpen(true);
           }}
-          className="w-full mt-2.5 py-2 px-3 rounded-2xl bg-[#242D29] hover:bg-[#384A41]/60 border border-[#384A41]/60 text-xs font-bold text-[#859A90] hover:text-[#F4F7F4] flex items-center justify-center gap-1.5 transition-all light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+          className="w-full mt-2.5 py-2.5 px-3 min-h-[44px] rounded-2xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center gap-1.5 transition-all"
         >
-          <Settings2 className="w-3.5 h-3.5 text-[#E5A93C]" />
+          <Settings2 className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
           <span>Customize Habits Checklist ({allHabits.length} total)</span>
         </button>
       </div>
@@ -722,7 +726,7 @@ export const TodayScreen: React.FC = () => {
       {/* 5. One Primary Action */}
       <button
         onClick={handleStartPrimaryAction}
-        className="w-full py-3.5 px-4 rounded-2xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-sm font-black shadow-lg shadow-[#3D7D62]/20 flex items-center justify-center gap-2 active:scale-98 transition-all light:bg-[#2D6A4F]"
+        className="w-full py-3.5 px-4 min-h-[48px] rounded-2xl bg-[var(--accent-sage)] hover:opacity-90 text-white text-sm font-black shadow-md flex items-center justify-center gap-2 active:scale-98 transition-all"
       >
         <Play className="w-4 h-4 fill-current" />
         <span>Launch Mindful Routine Ritual (+30 XP)</span>
