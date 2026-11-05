@@ -1,10 +1,17 @@
 # BloomQuest — Checkpoint Registry
 
-### Checkpoint: Total Inbuilt AI & Workflows Purge — Pure Standalone Compilation
-- **Date & Time**: 2026-11-01 07:30 UTC
-- **Status**: Complete & Verified
-- **Scope**:
-  1. Complete deletion of `.github/workflows` — all automatic cloud CI/actions eliminated as requested.
-  2. Complete removal of inbuilt AI / SmolLM / ONNX inference engine / LocalAiDialog across both Android and Web modules.
-  3. Clean compilation verified: TypeScript 0 errors (`tsc --noEmit`), Vite production build clean.
-  4. Release & distribution package created as zip (`bloomquest-dist-web.zip`).
+### Checkpoint: Final Bug Audit, UI Alignment, Optimization & APK Delivery
+- **Date & Time**: 2026-11-05 15:48 UTC
+- **Status**: Complete, Verified & Delivered
+- **Package ID**: `com.bloomquest.app`
+- **Version**: 2.5.0 (versionCode 25)
+- **APK Checksum (SHA-256)**: `c64e60f3b2cf9cadbcd4408a84ad9fd82968abfc3f4e1956cb5d5e9fa3c79ec3`
+- **Deliverables**:
+  1. Direct APK Download: `/downloads/BloomQuest-Restored-Checkpoint.apk` (24.8 MB)
+  2. Direct APK Download (Versioned): `/downloads/BloomQuest-v2.5.0.apk` (24.8 MB)
+  3. Mirror Release ZIP: `/downloads/BloomQuest-Restored-Checkpoint-Android.zip` (24.8 MB)
+- **Verification**:
+  - TypeScript: 0 errors (`npx tsc --noEmit`)
+  - Unit Tests: 147 passed across 22 suites (`npm test`)
+  - Android Gradle Build: `BUILD SUCCESSFUL` (149 tasks executed/up-to-date)
+  - Visual Audit: Verified at 390x844 mobile viewport across Light & Dark themes

@@ -282,13 +282,13 @@ export const TodayScreen: React.FC = () => {
 
         <div className="relative z-10 flex items-start justify-between gap-3 mb-3.5">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-xs font-bold text-[var(--accent-amber)] flex items-center gap-1">
+            <div className="flex items-center gap-2 mb-1 flex-wrap">
+              <span className="text-xs font-bold text-[var(--accent-amber)] flex items-center gap-1 whitespace-nowrap">
                 <Calendar className="w-3.5 h-3.5" />
                 <span>{formattedTodayDate}</span>
               </span>
               <span className="text-[10px] text-[var(--text-muted)]">•</span>
-              <span className="text-xs font-semibold text-[var(--text-muted)]">
+              <span className="text-xs font-semibold text-[var(--text-muted)] whitespace-nowrap">
                 Lv.{level} {rankTitle}
               </span>
             </div>
@@ -499,7 +499,7 @@ export const TodayScreen: React.FC = () => {
                       {block.title}
                     </div>
                     <div className="text-[10px] text-[var(--text-muted)] truncate flex items-center gap-2 mt-0.5">
-                      <span>{block.durationMinutes} min</span>
+                      <span>{block.durationMinutes || block.estimatedDurationMinutes || (block.actualDurationMinutes ?? 30)} min</span>
                       {block.category && (
                         <>
                           <span>•</span>

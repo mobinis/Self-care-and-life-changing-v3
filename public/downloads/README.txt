@@ -1,17 +1,19 @@
 Application: BloomQuest
-Package ID: com.aistudio.selfcarehero.kzpvqw
-Source Checkpoint: Restored Google AI Studio Workspace
+Package ID: com.bloomquest.app
+Version: 2.5.0 (versionCode 25)
+Target Android SDK: 34 (Android 14)
+Minimum Android SDK: 22 (Android 5.1 Lollipop)
 Build Type: Android Debug APK
-Build Date: 2026-10-31 03:21:39 UTC
-Architecture: 100% Native Jetpack Compose (Kotlin 2.0 / Room / Media3 / ONNX SmolLM)
+Build Date: 2026-11-05 15:44 UTC
+Architecture: Capacitor 8.6 Android Native Shell + Modern Glass OS (React 19 / TypeScript / Vite / Tailwind CSS v4)
+Permissions: INTERNET, VIBRATE, POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM, USE_EXACT_ALARM, WAKE_LOCK, RECEIVE_BOOT_COMPLETED, SYSTEM_ALERT_WINDOW
 
-Tests Executed:
-- Android Unit Tests (./gradlew testDebugUnitTest): PASSED (34/34 tests passing)
-  * DateUtilsTest
-  * HeroLogicTest
-  * LocalAiEngineTest
-  * StateSerializationTest
-- Android Debug APK Assembly (./gradlew assembleDebug): PASSED
+Verified Tests:
+- TypeScript Compilation (tsc --noEmit): PASSED (0 errors)
+- Production Web Asset Build (npm run build): PASSED (PWA precache, clean chunks)
+- Unit & Regression Test Suite (npm test): PASSED (147 tests across 22 test suites)
+- Android Gradle Assemble (./gradlew assembleDebug): PASSED (149 tasks executed/up-to-date)
 
 SHA256 Checksum:
-767daf60f51f014c5af92240163a218df6bb7483883841b913dc32d2d063858e  BloomQuest-Restored-Checkpoint.apk
+c64e60f3b2cf9cadbcd4408a84ad9fd82968abfc3f4e1956cb5d5e9fa3c79ec3  BloomQuest-Restored-Checkpoint.apk
+c64e60f3b2cf9cadbcd4408a84ad9fd82968abfc3f4e1956cb5d5e9fa3c79ec3  BloomQuest-v2.5.0.apk

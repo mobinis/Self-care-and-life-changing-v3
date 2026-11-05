@@ -18,18 +18,27 @@ function resolveDeliverable(fileName: string): {
     ? path.resolve(__dirname, 'app/build/outputs/apk/debug/app-debug.apk')
     : path.resolve(__dirname, 'app/build/outputs/apk/debug/BloomQuest-Restored-Checkpoint-Android.zip');
 
-  const candidates = [
-    // 1. Capacitor Hybrid Android build output
-    path.resolve(__dirname, 'android/app/build/outputs/apk/debug/app-debug.apk'),
-    // 2. Primary native Gradle build output
-    primaryBuildPath,
-    // 3. Named release artifact in Gradle output directory
-    path.resolve(__dirname, 'app/build/outputs/apk/debug', fileName),
-    // 4. Public downloads directory
-    path.resolve(__dirname, 'public/downloads', fileName),
-    // 5. Root workspace fallback
-    path.resolve(__dirname, fileName)
-  ];
+  const candidates = isApk
+    ? [
+        // 1. Capacitor Hybrid Android build output
+        path.resolve(__dirname, 'android/app/build/outputs/apk/debug/app-debug.apk'),
+        // 2. Primary native Gradle build output
+        primaryBuildPath,
+        // 3. Named release artifact in Gradle output directory
+        path.resolve(__dirname, 'android/app/build/outputs/apk/debug', fileName),
+        // 4. Public downloads directory
+        path.resolve(__dirname, 'public/downloads', fileName),
+        // 5. Root workspace fallback
+        path.resolve(__dirname, fileName)
+      ]
+    : [
+        // 1. Public downloads directory
+        path.resolve(__dirname, 'public/downloads', fileName),
+        // 2. Root workspace fallback
+        path.resolve(__dirname, fileName),
+        // 3. Public release alias
+        path.resolve(__dirname, 'public/bloomquest-release.zip')
+      ];
 
   const candidateResults = candidates.map(candidatePath => ({
     path: candidatePath,

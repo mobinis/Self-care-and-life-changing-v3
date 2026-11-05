@@ -138,10 +138,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
               </div>
               <div className="text-[11px] font-medium text-[var(--text-muted)] flex items-center gap-1.5 truncate">
                 <span className="truncate">{rankTitle}</span>
-                <span>•</span>
-                <span className="text-[var(--accent-amber)] font-bold shrink-0">🔥 {state.dailyThreeStreak.cur}d</span>
-                <span className="hidden xs:inline">•</span>
-                <span className="hidden xs:inline text-[var(--accent-amber)] font-bold shrink-0">🪙 {state.coins}</span>
+                <span className="hidden sm:inline">•</span>
+                <span className="hidden sm:inline text-[var(--accent-amber)] font-bold shrink-0">🔥 {state.dailyThreeStreak.cur}d</span>
+                <span className="hidden md:inline">•</span>
+                <span className="hidden md:inline text-[var(--accent-amber)] font-bold shrink-0">🪙 {state.coins}</span>
               </div>
             </div>
           </div>
