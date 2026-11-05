@@ -7,6 +7,34 @@ All notable changes across sessions are recorded here.
 
 ---
 
+## [Unreleased] - 2026-11-05
+### Phase 6: Today Hybrid Redesign, Dual Reminder System & Android Packaging (BQ-025 Completed)
+- **Today Page Hybrid Direction (`src/screens/TodayScreen.tsx`)**:
+  - Implemented approved Hybrid direction balancing focused daily command centre, practical daily workspace, and restrained life-OS overview.
+  - Added Greeting & Date lockup with active streak counter and low-energy mode indicator.
+  - Added Daily Focus Hero card with 1-tap complete checkbox ($\ge 48 \times 48\text{px}$).
+  - Added 5-button Quick Access navigation bar (Tasks, Time Block, Goals, Learn, Reminders).
+  - Added Today's Agenda timeline with planned-vs-actual status (`1/4 Done`), duration tags, and direct check action.
+  - Added Next Up reminder alert card linking directly to Adaptive Reminder Center.
+  - Added progressive disclosure Daily Habits checklist (compact 4 items vs full expandable list with count +/- steppers).
+  - Added Growth Snapshot with 3 key pillars (Learn, Build, Body) and progress bars.
+  - Added Progression Lab Active Targets widget with 1-tap logging.
+  - Added single primary ritual launcher ("Launch Mindful Routine Ritual (+30 XP)").
+- **Dual Reminder System (Normal vs Intrusive) (`src/types/index.ts`, `src/components/reminders/*`)**:
+  - Added `ReminderDeliveryMode = 'normal' | 'intrusive'` to `AdvancedReminder` schema.
+  - Implemented in-place reminder editing (`editingReminderId`, `Edit3` button, dynamic form population, `updateAdvancedReminder`).
+  - Added "How should this reminder alert you?" selector with Normal Mode (peaceful chime) and Intrusive Alarm (full-screen takeover with continuous tone & snooze).
+  - Implemented `HighPriorityAlarmModal.tsx`: full-screen attention takeover with audio alarm, seconds elapsed stopwatch, snooze presets (5m, 15m, 30m, custom), and single-tap acknowledge & complete (+20 XP).
+  - Implemented `'urgent'` audio chime in `src/utils/soundHaptics.ts` using dual triangle oscillators (880Hz / 1174.66Hz) with pulsating envelope and strong haptic pattern (`[60, 60, 60, 60, 100]`).
+  - Safe migration in `storagePersistence.ts` defaulting legacy reminders to `'normal'` mode without data loss.
+- **Automated Test Suite**:
+  - Added `tests/bq-025-final-redesign-reminders.test.ts` covering delivery modes, safe migration, in-place editing, snooze calculations, and Today hybrid state models.
+  - Verified 147/147 unit tests passing across 22 test suites (`npm run test`).
+- **Build & Packaging**:
+  - Verified `npm run build` and `compile_applet` passed cleanly.
+  - Synced production web build into `android/app/src/main/assets/public/`.
+  - Packaged 32.8 MB complete Android Studio project into `public/downloads/BloomQuest-Restored-Checkpoint-Android.zip`, `public/downloads/BloomQuest-App-Release.zip`, and `public/downloads/bloomquest-release.zip`.
+
 ## [Unreleased] - 2026-11-04
 ### Phase 1: Foundational Design System & Shell Overhaul Completed
 - Configured warm sunlit botanical semantic tokens in `src/index.css` for primary Light theme (`--bg-canvas`: `#FAF6EF`, `--surface-card`: `#FFFFFF`, `--accent-sage`: `#4A6B53`, `--accent-amber`: `#D9822B`) and coordinated Dark alternative (`--bg-canvas`: `#161412`, `--surface-card`: `#231F1C`).

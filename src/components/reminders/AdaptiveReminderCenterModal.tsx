@@ -20,7 +20,8 @@ import {
   Smartphone,
   Plus,
   Trash2,
-  Play
+  Play,
+  Edit3
 } from 'lucide-react';
 import {
   AdaptiveReminderItem,
@@ -78,6 +79,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
 
   // Custom Per-Reminder State (Normal vs Intrusive)
   const [isAddingCustomReminder, setIsAddingCustomReminder] = useState<boolean>(false);
+  const [editingReminderId, setEditingReminderId] = useState<string | null>(null);
   const [customTitle, setCustomTitle] = useState<string>('');
   const [customTime, setCustomTime] = useState<string>('14:00');
   const [customDate, setCustomDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
@@ -950,7 +952,17 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                     </p>
                   </div>
                   <button
-                    onClick={() => setIsAddingCustomReminder(!isAddingCustomReminder)}
+                    onClick={() => {
+                      if (isAddingCustomReminder) {
+                        setIsAddingCustomReminder(false);
+                        setEditingReminderId(null);
+                        setCustomTitle('');
+                      } else {
+                        setIsAddingCustomReminder(true);
+                        setEditingReminderId(null);
+                        setCustomTitle('');
+                      }
+                    }}
                     className="px-3 py-1.5 rounded-xl bg-[#3D7D62] text-white text-xs font-bold flex items-center gap-1 active:scale-95 transition-all shadow-xs"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -976,7 +988,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                   </button>
                 </div>
 
-                {/* Create Custom Reminder Form */}
+                {/* Create or Edit Custom Reminder Form */}
                 {isAddingCustomReminder && (
                   <form
                     onSubmit={e => {
@@ -986,18 +998,32 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                       const targetDate = new Date(customDate);
                       targetDate.setHours(hours || 12, mins || 0, 0, 0);
 
-                      addAdvancedReminder({
-                        title: customTitle.trim(),
-                        linkedEntityId: 'custom_' + Date.now(),
-                        linkedEntityType: 'custom',
-                        scheduledTime: targetDate.getTime(),
-                        alertLevel: customDeliveryMode === 'intrusive' ? 'high_priority' : 'normal',
-                        deliveryMode: customDeliveryMode,
-                        soundPreset: customSoundPreset,
-                        vibrationPattern: customVibration,
-                        snoozeDurationMinutes: customSnoozeMinutes,
-                        status: 'pending'
-                      });
+                      if (editingReminderId) {
+                        updateAdvancedReminder(editingReminderId, {
+                          title: customTitle.trim(),
+                          scheduledTime: targetDate.getTime(),
+                          alertLevel: customDeliveryMode === 'intrusive' ? 'high_priority' : 'normal',
+                          deliveryMode: customDeliveryMode,
+                          soundPreset: customSoundPreset,
+                          vibrationPattern: customVibration,
+                          snoozeDurationMinutes: customSnoozeMinutes
+                        });
+                        showToast(`Updated reminder: "${customTitle.trim()}"`);
+                        setEditingReminderId(null);
+                      } else {
+                        addAdvancedReminder({
+                          title: customTitle.trim(),
+                          linkedEntityId: 'custom_' + Date.now(),
+                          linkedEntityType: 'custom',
+                          scheduledTime: targetDate.getTime(),
+                          alertLevel: customDeliveryMode === 'intrusive' ? 'high_priority' : 'normal',
+                          deliveryMode: customDeliveryMode,
+                          soundPreset: customSoundPreset,
+                          vibrationPattern: customVibration,
+                          snoozeDurationMinutes: customSnoozeMinutes,
+                          status: 'pending'
+                        });
+                      }
 
                       setCustomTitle('');
                       setIsAddingCustomReminder(false);
@@ -1163,7 +1189,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                         type="submit"
                         className="flex-1 py-2.5 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-black shadow-xs active:scale-98 transition-all"
                       >
-                        Save & Schedule Reminder
+                        {editingReminderId ? 'Update Reminder' : 'Save & Schedule Reminder'}
                       </button>
                     </div>
                   </form>
@@ -1220,6 +1246,28 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            onClick={() => {
+                              setEditingReminderId(rem.id);
+                              setCustomTitle(rem.title);
+                              const d = new Date(rem.scheduledTime);
+                              setCustomDate(d.toISOString().split('T')[0]);
+                              const hours = String(d.getHours()).padStart(2, '0');
+                              const minutes = String(d.getMinutes()).padStart(2, '0');
+                              setCustomTime(`${hours}:${minutes}`);
+                              setCustomDeliveryMode(rem.deliveryMode || (rem.alertLevel === 'high_priority' ? 'intrusive' : 'normal'));
+                              setCustomSoundPreset(rem.soundPreset || 'tibetan_bell');
+                              setCustomVibration((rem.vibrationPattern as any) || 'pulse');
+                              setCustomSnoozeMinutes(rem.snoozeDurationMinutes || 10);
+                              setIsAddingCustomReminder(true);
+                              soundManager.playChime('click');
+                            }}
+                            className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#87A96B] light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                            title="Edit reminder"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+
                           <button
                             onClick={() => {
                               if (isIntrusive) {
