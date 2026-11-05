@@ -43,11 +43,31 @@ class SoundHapticsManager {
   }
 
   // Pleasant bell chime for completion (e.g. routine step or wave complete)
-  playChime(type: 'success' | 'step' | 'levelUp' | 'click' | 'timer' | 'reminder' | 'curfew' = 'success') {
+  playChime(type: 'success' | 'step' | 'levelUp' | 'click' | 'timer' | 'reminder' | 'curfew' | 'urgent' = 'success') {
     try {
       this.initCtx();
       if (!this.ctx) return;
       const now = this.ctx.currentTime;
+
+      if (type === 'urgent') {
+        // Urgent pulsating alert tone
+        const freqs = [880, 1174.66, 880, 1174.66];
+        freqs.forEach((freq, idx) => {
+          if (!this.ctx) return;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.1);
+          gain.gain.setValueAtTime(0.25, now + idx * 0.1);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.1 + 0.12);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.1);
+          osc.stop(now + idx * 0.1 + 0.13);
+        });
+        this.vibrate([60, 60, 60, 60, 100]);
+        return;
+      }
 
       if (type === 'reminder') {
         // Warm Tibetan bell double harmonic chime
