@@ -57,7 +57,29 @@ All notable changes across sessions are recorded here.
 - **Clinical Urge Surfing Protocol (`src/screens/UrgeSurfingScreen.tsx`)**:
   - Elevated sine wave timer card with warm ivory parchment canvas, amber clock readout, and box breathing guide.
   - Restyled pre/post-intensity sliders, interoceptive somatic sensation chips, DBT context tags, and wave reflection inputs.
-  - Ensured all buttons and touch targets meet or exceed $\ge 44 \times 44\text{px}$ requirements.
+  ### Phase 5: Final Polish, Header Redesign, Orbital Mind Map Repairs & APK Delivery (Completed)
+- **Context-Aware HeaderBar Overhaul (`src/components/HeaderBar.tsx`)**:
+  - Eliminated cramped header layout across 360px–412px viewports.
+  - Split header behavior into Today Home Mode (full brand lockup, level badge, streak, coins, notifications, theme toggle, options) and Non-Today Mode (back button to Home, screen icon, title, subtitle, and contextual screen utilities).
+  - Removed redundant `+` action button from header since center speed-dial FAB already serves universal quick creation.
+  - Removed duplicate stacked title banners in Time Blocking and Growth Hub screens.
+- **Orbital Mind Map Repairs (`src/components/pillars/GlobalMindMapTree.tsx`)**:
+  - Renamed center node from legacy "SelfCare Hero OS" to "BloomQuest" with `🪷` lotus glyph.
+  - Solved inter-pillar node collisions by implementing alternating dual-ring radial bands (275px inner / 360px outer) and bounded angular sector allocation ($\pm 18^\circ$).
+  - Implemented focused single-pillar galaxy mode: selecting any individual pillar centers the pillar and distributes child skill nodes in an even $360^\circ$ circle.
+  - Added theme-adaptive SVG label pills with rounded glass backgrounds (`<rect rx={8} ...>`), fixing illegible light-theme node text.
+  - Fixed mobile responsive controls so zoom and view buttons wrap properly without clipping.
+- **Verified Deliverables & Packaging**:
+  - Removed third-party Catbox links from `src/components/modals/ApkExportModal.tsx`.
+  - Linked direct device download buttons to verified local endpoints:
+    - `/downloads/BloomQuest-Restored-Checkpoint-Android.zip` (6.0 MB, complete Capacitor Android project + synced assets)
+    - `/downloads/BloomQuest-App-Release.zip` (18.9 MB, production web app distribution)
+  - Synced production web build into `android/app/src/main/assets/public/` for Capacitor Android release.
+- **Verification**:
+  - `bun x tsc --noEmit`: 0 errors
+  - `npm test`: 142/142 unit tests passing across 21 test suites
+  - `npm run build`: Succeeded with PWA service worker precache
+  - Playwright visual inspection: Verified on Today, Time Blocking, Growth Lab, and Orbital Mind Map across light and dark themes.
 - **Global Mind Map Visualizer (`src/components/pillars/GlobalMindMapTree.tsx`)**:
   - Styled radial solar canvas wrapper with warm light ivory parchment support (`light:bg-[#FAF6EF]`) and coordinated dark mode.
   - Enhanced concentric mastery ring legend and zoom/pan controls.

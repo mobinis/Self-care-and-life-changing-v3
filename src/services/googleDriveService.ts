@@ -45,8 +45,9 @@ export const signInWithGoogleDrive = async (): Promise<{ user: User; accessToken
     if (!credential?.accessToken) {
       throw new Error('Failed to acquire Google Drive access token');
     }
-    cachedAccessToken = credential.accessToken;
-    return { user: result.user, accessToken: cachedAccessToken };
+    const token = credential.accessToken;
+    cachedAccessToken = token;
+    return { user: result.user, accessToken: token };
   } catch (error: unknown) {
     console.error('Google Sign-In failed:', error);
     throw error;

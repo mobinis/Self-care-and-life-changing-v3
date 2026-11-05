@@ -57,7 +57,7 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
   const [activeTab, setActiveTab] = useState<'checklist' | 'notes'>('checklist');
   const [newChecklistText, setNewChecklistText] = useState('');
   const [showEndDialog, setShowEndDialog] = useState(false);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Sync when initialTask changes
   useEffect(() => {
@@ -80,7 +80,7 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
       timerRef.current = setInterval(() => {
         setSession(prev => {
           if (prev.remainingSeconds <= 1) {
-            clearInterval(timerRef.current as NodeJS.Timeout);
+            if (timerRef.current) clearInterval(timerRef.current);
             soundManager.playChime('levelUp');
             return {
               ...prev,

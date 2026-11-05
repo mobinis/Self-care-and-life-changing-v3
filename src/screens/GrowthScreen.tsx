@@ -126,24 +126,8 @@ export const GrowthScreen: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      {/* 1. Growth Hub Header Navigation (3 Primary Tabs) */}
-      <div className="flex flex-col gap-3.5 p-4 sm:p-5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)]">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-[var(--accent-sage-light)] border border-[var(--accent-sage)]/25 text-[var(--accent-sage)] flex items-center justify-center text-lg shrink-0 shadow-xs">
-              🌱
-            </div>
-            <div>
-              <h1 className="text-lg font-black tracking-tight text-[var(--text-primary)]">
-                Growth & Learning Hub
-              </h1>
-              <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                Life equilibrium, personal roadmaps & calibrated practice
-              </p>
-            </div>
-          </div>
-        </div>
-
+      {/* 1. Growth Hub Segmented Control (3 Primary Tabs) */}
+      <div className="p-2 sm:p-2.5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)]">
         {/* Primary 3-Tab Segmented Control matching Reference */}
         <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)]">
           <button

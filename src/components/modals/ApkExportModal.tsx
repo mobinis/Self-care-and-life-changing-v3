@@ -155,8 +155,8 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
 
     try {
       const downloadPath = target === 'apk'
-        ? 'https://litter.catbox.moe/padekz.apk'
-        : 'https://litter.catbox.moe/tzysjz.zip';
+        ? '/downloads/BloomQuest-Restored-Checkpoint.apk'
+        : '/downloads/BloomQuest-Restored-Checkpoint-Android.zip';
 
       setUploadProgress({
         percent: 0,
@@ -366,34 +366,30 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <a
-                  href="https://litter.catbox.moe/padekz.apk"
-                  download="BloomQuest.apk"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href="/downloads/BloomQuest-Restored-Checkpoint-Android.zip"
+                  download="BloomQuest-Android-Release.zip"
                   className="flex items-center justify-between p-3.5 rounded-2xl bg-[#2A5643] border border-[#3D7D62] hover:bg-[#3D7D62] text-white transition-all shadow-md group active:scale-95"
                 >
                   <div className="flex items-center gap-2.5">
                     <Smartphone className="w-5 h-5 text-white group-hover:scale-110 transition-transform" />
                     <div className="text-left">
-                      <p className="text-xs font-bold">Android APK (Installable)</p>
-                      <p className="text-[10px] text-[#A5C68A]">31.2 MB • Tap to Install on Android</p>
+                      <p className="text-xs font-bold">Android Release Package</p>
+                      <p className="text-[10px] text-[#A5C68A]">6.0 MB • Full Capacitor + Assets ZIP</p>
                     </div>
                   </div>
                   <Download className="w-4 h-4 text-white" />
                 </a>
 
                 <a
-                  href="https://litter.catbox.moe/tzysjz.zip"
-                  download="bloomquest-source.zip"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href="/downloads/BloomQuest-App-Release.zip"
+                  download="BloomQuest-Web-Dist.zip"
                   className="flex items-center justify-between p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] hover:border-[#E5A93C] text-[#F4F7F4] hover:bg-[#242D29] transition-all group active:scale-95 light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
                 >
                   <div className="flex items-center gap-2.5">
                     <FileArchive className="w-5 h-5 text-[#E5A93C] group-hover:scale-110 transition-transform" />
                     <div className="text-left">
-                      <p className="text-xs font-bold">Source Code ZIP</p>
-                      <p className="text-[10px] text-[#859A90]">12.5 MB • Direct ZIP Archive</p>
+                      <p className="text-xs font-bold">Production Web App ZIP</p>
+                      <p className="text-[10px] text-[#859A90]">6.0 MB • Dist & Offline Bundle</p>
                     </div>
                   </div>
                   <Download className="w-4 h-4 text-[#859A90] group-hover:text-[#F4F7F4]" />

@@ -173,38 +173,12 @@ export const GlobalMindMapTree: React.FC<{
     const connections: { from: { x: number; y: number }; to: { x: number; y: number }; color: string; id: string }[] = [];
 
     // Center Node (Origin: 0, 0)
-    const centerNode: RadialNodeLayout = {
-      id: 'root-center',
-      name: 'SelfCare Hero OS',
-      emoji: '🌱',
-      type: 'center',
-      pillarId: 'center',
-      x: 0,
-      y: 0,
-      level: 10,
-      radius: 42,
-      angle: 0,
-      color: '#3D7D62',
-      glowColor: 'rgba(61, 125, 98, 0.6)'
-    };
-    nodes.push(centerNode);
+    const isSinglePillar = selectedPillarFilter !== 'all';
+    const focusedPillar = isSinglePillar ? rootPillars.find(p => p.id === selectedPillarFilter) : null;
 
-    const activePillarsToRender = rootPillars.filter(
-      p => selectedPillarFilter === 'all' || selectedPillarFilter === p.id
-    );
-
-    const pillarCount = activePillarsToRender.length;
-    if (pillarCount === 0) return { nodes, connections };
-
-    const pillarRadius = 180; // Distance of pillars from center
-    const angleStep = (2 * Math.PI) / pillarCount;
-
-    activePillarsToRender.forEach((pillar, pIdx) => {
-      const pAngle = pIdx * angleStep - Math.PI / 2; // Start from top
-      const px = Math.cos(pAngle) * pillarRadius;
-      const py = Math.sin(pAngle) * pillarRadius;
-
-      const theme = pillarThemeMap[pillar.id] || {
+    if (isSinglePillar && focusedPillar) {
+      // SINGLE PILLAR FOCUSED GALAXY: Focused Pillar at center, all child skills orbiting around it in 360°
+      const pTheme = pillarThemeMap[focusedPillar.id] || {
         bg: '#1A2922',
         border: '#3D7D62',
         text: '#34D399',
@@ -212,79 +186,174 @@ export const GlobalMindMapTree: React.FC<{
         fill: '#3D7D62'
       };
 
-      const pillarLayoutNode: RadialNodeLayout = {
-        id: pillar.id,
-        name: pillar.n,
-        emoji: pillar.e,
+      const centerPillarNode: RadialNodeLayout = {
+        id: focusedPillar.id,
+        name: focusedPillar.n,
+        emoji: focusedPillar.e,
         type: 'pillar',
-        pillarId: pillar.id,
-        x: px,
-        y: py,
-        level: 5,
-        radius: 34,
-        angle: pAngle,
-        color: theme.fill,
-        glowColor: theme.glow,
-        data: pillar,
-        parentPos: { x: 0, y: 0 }
+        pillarId: focusedPillar.id,
+        x: 0,
+        y: 0,
+        level: 10,
+        radius: 44,
+        angle: 0,
+        color: pTheme.fill,
+        glowColor: pTheme.glow,
+        data: focusedPillar
       };
-      nodes.push(pillarLayoutNode);
+      nodes.push(centerPillarNode);
 
-      // Connection from Center to Pillar
-      connections.push({
-        id: `conn-center-${pillar.id}`,
-        from: { x: 0, y: 0 },
-        to: { x: px, y: py },
-        color: theme.fill
-      });
-
-      // Child Skills radiating outward in pillar's arc wedge
-      const childSkills = state.nodes.filter(n => n.p === pillar.id && !n.isArchived);
+      const childSkills = state.nodes.filter(n => n.p === focusedPillar.id && !n.isArchived);
       const childCount = childSkills.length;
 
       if (childCount > 0) {
-        // Sector spread: up to 60 degrees (Math.PI / 3)
-        const spreadAngle = Math.min(Math.PI * 0.7, (Math.PI * 1.8) / pillarCount);
-        const childStep = childCount > 1 ? spreadAngle / (childCount - 1) : 0;
-        const startChildAngle = pAngle - spreadAngle / 2;
-
+        const angleStep = (2 * Math.PI) / childCount;
         childSkills.forEach((skill, cIdx) => {
-          const sAngle = childCount === 1 ? pAngle : startChildAngle + cIdx * childStep;
+          const sAngle = cIdx * angleStep - Math.PI / 2;
           const mastery = skill.masteryLevel ?? 5;
+          // Stagger distance: alternate 220px and 290px so neighboring nodes never overlap
+          const dist = 220 + (cIdx % 2) * 60 + (mastery / 10) * 40;
+          const sx = Math.cos(sAngle) * dist;
+          const sy = Math.sin(sAngle) * dist;
 
-          // Orbit distance based on mastery (Level 0: 290, Level 10: 440)
-          const skillDist = 290 + (mastery / 10) * 150;
-          const sx = Math.cos(sAngle) * skillDist;
-          const sy = Math.sin(sAngle) * skillDist;
-
-          const skillLayoutNode: RadialNodeLayout = {
+          nodes.push({
             id: skill.id,
             name: skill.n,
             emoji: skill.e,
             type: 'skill',
-            pillarId: pillar.id,
+            pillarId: focusedPillar.id,
             x: sx,
             y: sy,
             level: mastery,
-            radius: 26,
+            radius: 28,
             angle: sAngle,
-            color: theme.fill,
-            glowColor: theme.glow,
+            color: pTheme.fill,
+            glowColor: pTheme.glow,
             data: skill,
-            parentPos: { x: px, y: py }
-          };
-          nodes.push(skillLayoutNode);
+            parentPos: { x: 0, y: 0 }
+          });
 
-          // Connection from Pillar to Child Skill
           connections.push({
-            id: `conn-${pillar.id}-${skill.id}`,
-            from: { x: px, y: py },
+            id: `conn-${focusedPillar.id}-${skill.id}`,
+            from: { x: 0, y: 0 },
             to: { x: sx, y: sy },
-            color: theme.fill
+            color: pTheme.fill
           });
         });
       }
-    });
+    } else {
+      // ALL PILLARS SOLAR SYSTEM: BloomQuest Sun at Center, 6 Pillars at Orbit 1, Staggered Child Skills at Orbit 2 & 3
+      const centerNode: RadialNodeLayout = {
+        id: 'root-center',
+        name: 'BloomQuest',
+        emoji: '🪷',
+        type: 'center',
+        pillarId: 'center',
+        x: 0,
+        y: 0,
+        level: 10,
+        radius: 40,
+        angle: 0,
+        color: '#4A6B53',
+        glowColor: 'rgba(74, 107, 83, 0.6)'
+      };
+      nodes.push(centerNode);
+
+      const activePillarsToRender = rootPillars;
+      const pillarCount = activePillarsToRender.length;
+      if (pillarCount === 0) return { nodes, connections };
+
+      const pillarRadius = 175; // Distance of pillars from center
+      const angleStep = (2 * Math.PI) / pillarCount;
+
+      activePillarsToRender.forEach((pillar, pIdx) => {
+        const pAngle = pIdx * angleStep - Math.PI / 2; // Start from top
+        const px = Math.cos(pAngle) * pillarRadius;
+        const py = Math.sin(pAngle) * pillarRadius;
+
+        const theme = pillarThemeMap[pillar.id] || {
+          bg: '#1A2922',
+          border: '#3D7D62',
+          text: '#34D399',
+          glow: 'rgba(61, 125, 98, 0.4)',
+          fill: '#3D7D62'
+        };
+
+        const pillarLayoutNode: RadialNodeLayout = {
+          id: pillar.id,
+          name: pillar.n,
+          emoji: pillar.e,
+          type: 'pillar',
+          pillarId: pillar.id,
+          x: px,
+          y: py,
+          level: 5,
+          radius: 30,
+          angle: pAngle,
+          color: theme.fill,
+          glowColor: theme.glow,
+          data: pillar,
+          parentPos: { x: 0, y: 0 }
+        };
+        nodes.push(pillarLayoutNode);
+
+        // Connection from Center to Pillar
+        connections.push({
+          id: `conn-center-${pillar.id}`,
+          from: { x: 0, y: 0 },
+          to: { x: px, y: py },
+          color: theme.fill
+        });
+
+        // Child Skills radiating outward in pillar's strictly bounded wedge
+        const childSkills = state.nodes.filter(n => n.p === pillar.id && !n.isArchived);
+        const childCount = childSkills.length;
+
+        if (childCount > 0) {
+          // Strictly bound sector to +/- 18 degrees (0.32 rad) so adjacent pillars NEVER collide
+          const maxSpread = Math.min(Math.PI * 0.22, (Math.PI * 1.5) / pillarCount);
+          const childStep = childCount > 1 ? maxSpread / (childCount - 1) : 0;
+          const startChildAngle = pAngle - maxSpread / 2;
+
+          childSkills.forEach((skill, cIdx) => {
+            const sAngle = childCount === 1 ? pAngle : startChildAngle + cIdx * childStep;
+            const mastery = skill.masteryLevel ?? 5;
+
+            // Staggered Radial Bands: Alternate inner band (270px) and outer band (355px)
+            const baseDist = (cIdx % 2 === 0) ? 275 : 360;
+            const skillDist = baseDist + (mastery / 10) * 35;
+            const sx = Math.cos(sAngle) * skillDist;
+            const sy = Math.sin(sAngle) * skillDist;
+
+            const skillLayoutNode: RadialNodeLayout = {
+              id: skill.id,
+              name: skill.n,
+              emoji: skill.e,
+              type: 'skill',
+              pillarId: pillar.id,
+              x: sx,
+              y: sy,
+              level: mastery,
+              radius: 24,
+              angle: sAngle,
+              color: theme.fill,
+              glowColor: theme.glow,
+              data: skill,
+              parentPos: { x: px, y: py }
+            };
+            nodes.push(skillLayoutNode);
+
+            // Connection from Pillar to Child Skill
+            connections.push({
+              id: `conn-${pillar.id}-${skill.id}`,
+              from: { x: px, y: py },
+              to: { x: sx, y: sy },
+              color: theme.fill
+            });
+          });
+        }
+      });
+    }
 
     return { nodes, connections };
   }, [rootPillars, state.nodes, selectedPillarFilter]);
@@ -343,7 +412,7 @@ export const GlobalMindMapTree: React.FC<{
         </div>
 
         {/* View Controls & Zoom Toolbar */}
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
           {/* Layout Mode Switcher */}
           <div className="flex items-center p-1 rounded-2xl bg-[#242D29] border border-[#384A41]/60 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
             <button
@@ -502,9 +571,9 @@ export const GlobalMindMapTree: React.FC<{
             <defs>
               {/* Radial Center Gradient */}
               <radialGradient id="centerCoreGrad" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#3D7D62" stopOpacity="1" />
-                <stop offset="70%" stopColor="#254F3E" stopOpacity="0.9" />
-                <stop offset="100%" stopColor="#12261E" stopOpacity="0.8" />
+                <stop offset="0%" stopColor="#4A6B53" stopOpacity="1" />
+                <stop offset="70%" stopColor="#36503E" stopOpacity="0.9" />
+                <stop offset="100%" stopColor="#1E2E23" stopOpacity="0.8" />
               </radialGradient>
 
               {/* Glowing Branch Filter */}
@@ -523,9 +592,9 @@ export const GlobalMindMapTree: React.FC<{
               <circle
                 cx={0}
                 cy={0}
-                r={180}
+                r={175}
                 fill="none"
-                stroke="#3D7D62"
+                stroke="#4A6B53"
                 strokeWidth={1.5}
                 strokeDasharray="4 4"
                 opacity={0.3}
@@ -533,7 +602,7 @@ export const GlobalMindMapTree: React.FC<{
               <circle
                 cx={0}
                 cy={0}
-                r={290}
+                r={280}
                 fill="none"
                 stroke="#06B6D4"
                 strokeWidth={1}
@@ -543,7 +612,7 @@ export const GlobalMindMapTree: React.FC<{
               <circle
                 cx={0}
                 cy={0}
-                r={440}
+                r={370}
                 fill="none"
                 stroke="#E5A93C"
                 strokeWidth={1}
@@ -614,7 +683,7 @@ export const GlobalMindMapTree: React.FC<{
                     {/* Node Main Circle */}
                     <circle
                       r={node.radius}
-                      fill={isCenter ? 'url(#centerCoreGrad)' : '#18211D'}
+                      fill={isCenter ? 'url(#centerCoreGrad)' : (state.isDarkMode ? '#1B2420' : '#FFFFFF')}
                       stroke={isSelected ? '#FFFFFF' : node.color}
                       strokeWidth={isSelected ? 3.5 : isPillar ? 2.5 : 2}
                       className="shadow-xl"
@@ -623,8 +692,8 @@ export const GlobalMindMapTree: React.FC<{
                     {/* Center / Pillar / Skill Content */}
                     <text
                       textAnchor="middle"
-                      dy={isCenter ? 8 : 7}
-                      fontSize={isCenter ? 26 : isPillar ? 20 : 16}
+                      dy={isCenter ? 9 : 7}
+                      fontSize={isCenter ? 24 : isPillar ? 19 : 15}
                       className="select-none pointer-events-none"
                     >
                       {node.emoji}
@@ -644,38 +713,50 @@ export const GlobalMindMapTree: React.FC<{
                       />
                     )}
 
-                    {/* Node Label Text */}
-                    <text
-                      textAnchor="middle"
-                      dy={node.radius + 15}
-                      fontSize={isCenter ? 12 : isPillar ? 11 : 9}
-                      fontWeight={isPillar || isCenter ? 900 : 700}
-                      fill={isSelected ? '#FFFFFF' : '#E2E8F0'}
-                      className="select-none pointer-events-none drop-shadow-md"
-                    >
-                      {node.name.length > 15 ? `${node.name.slice(0, 14)}…` : node.name}
-                    </text>
+                    {/* Node Label with Rounded Glass Pill Background */}
+                    <g transform={`translate(0, ${node.radius + 14})`}>
+                      <rect
+                        x={-Math.min(75, Math.max(30, (node.name.length * 3.6) + 8))}
+                        y={-8}
+                        width={Math.min(150, Math.max(60, (node.name.length * 7.2) + 16))}
+                        height={16}
+                        rx={8}
+                        fill={state.isDarkMode ? 'rgba(22, 26, 24, 0.88)' : 'rgba(255, 255, 255, 0.94)'}
+                        stroke={isSelected ? node.color : (state.isDarkMode ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)')}
+                        strokeWidth={isSelected ? 1.5 : 1}
+                      />
+                      <text
+                        textAnchor="middle"
+                        dy={3.5}
+                        fontSize={isCenter ? 12 : isPillar ? 11 : 9.5}
+                        fontWeight={isPillar || isCenter ? 900 : 700}
+                        fill={isSelected ? (state.isDarkMode ? '#FFFFFF' : '#0F172A') : (state.isDarkMode ? '#F1F5F9' : '#0F172A')}
+                        className="select-none pointer-events-none"
+                      >
+                        {node.name.length > 20 ? `${node.name.slice(0, 19)}…` : node.name}
+                      </text>
+                    </g>
 
                     {/* Level Badge Underneath Skill Nodes */}
                     {!isCenter && !isPillar && (
-                      <g transform={`translate(0, ${node.radius + 25})`}>
+                      <g transform={`translate(0, ${node.radius + 33})`}>
                         <rect
-                          x={-22}
-                          y={-7}
-                          width={44}
-                          height={14}
-                          rx={7}
-                          fill="#121614"
+                          x={-20}
+                          y={-6}
+                          width={40}
+                          height={12}
+                          rx={6}
+                          fill={state.isDarkMode ? '#141816' : '#FFFFFF'}
                           stroke={node.color}
                           strokeWidth={1}
                         />
                         <text
                           textAnchor="middle"
-                          dy={3.5}
+                          dy={3}
                           fontSize={8}
                           fontFamily="monospace"
                           fontWeight={800}
-                          fill="#E5A93C"
+                          fill={state.isDarkMode ? '#F59E0B' : '#D97706'}
                           className="select-none pointer-events-none"
                         >
                           Lvl {node.level}

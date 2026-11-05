@@ -775,72 +775,12 @@ export const TimeBlockingView: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-4 w-full">
-      {/* 1. Screen Header matching Reference: Title, Controls & Date Stepper */}
-      <div className="p-4 sm:p-5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col gap-3.5">
-        {/* Top Header Row */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-[var(--accent-amber-light)] border border-[var(--accent-amber)]/25 text-[var(--accent-amber)] flex items-center justify-center text-lg shrink-0 shadow-xs">
-              ⏱️
-            </div>
-            <div>
-              <h1 className="text-lg font-black tracking-tight text-[var(--text-primary)]">
-                Time Blocking
-              </h1>
-              <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                Intentional schedules • Planned vs Actual tracking
-              </p>
-            </div>
-          </div>
-
-          {/* Quick Actions in Header */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            {/* Daily Shutdown Button */}
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                setIsShutdownModalOpen(true);
-              }}
-              title="Daily Shutdown Reflection"
-              className="px-2.5 py-1.5 min-h-[38px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
-            >
-              <Moon className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
-              <span className="hidden sm:inline">Shutdown</span>
-            </button>
-
-            {/* Customize Hours Button */}
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                setIsScheduleSettingsOpen(prev => !prev);
-              }}
-              className="p-2 min-w-[38px] min-h-[38px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-all"
-              title="Configure Schedule Range & Interval"
-              aria-label="Settings"
-            >
-              <Settings className="w-4 h-4 text-[var(--text-muted)]" />
-            </button>
-
-            {/* Add Block Button */}
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                setNewTaskSlot('09:00');
-                setNewTaskDate(selectedDate);
-                setIsNewTaskModalOpen(true);
-              }}
-              className="px-3.5 py-2 min-h-[38px] rounded-xl bg-[var(--accent-amber)] hover:opacity-95 text-xs font-black text-white flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
-            >
-              <Plus className="w-4 h-4 stroke-[3]" />
-              <span className="hidden xs:inline">Add Block</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Sub-Navigation & Date Stepper Row */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-[var(--border-subtle)]">
+      {/* 1. View Controls & Date Stepper */}
+      <div className="p-3.5 sm:p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col gap-3">
+        {/* Top Controls Row: View Switcher + Quick Actions */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           {/* Segmented View Switcher: Day | Week | Month | Heatmap */}
-          <div className="flex items-center gap-1 bg-[var(--surface-card-warm)] p-1 rounded-2xl border border-[var(--border-subtle)] self-start sm:self-auto">
+          <div className="flex items-center gap-1 bg-[var(--surface-card-warm)] p-1 rounded-2xl border border-[var(--border-subtle)]">
             <button
               onClick={() => {
                 soundManager.playChime('click');
@@ -899,6 +839,53 @@ export const TimeBlockingView: React.FC = () => {
               Heatmap
             </button>
           </div>
+
+          {/* Quick Actions */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Daily Shutdown Button */}
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setIsShutdownModalOpen(true);
+              }}
+              title="Daily Shutdown Reflection"
+              className="px-2.5 py-1.5 min-h-[36px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
+            >
+              <Moon className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
+              <span>Shutdown</span>
+            </button>
+
+            {/* Customize Hours Button */}
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setIsScheduleSettingsOpen(prev => !prev);
+              }}
+              className="p-2 min-w-[36px] min-h-[36px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-all"
+              title="Configure Schedule Range & Interval"
+              aria-label="Settings"
+            >
+              <Settings className="w-4 h-4 text-[var(--text-muted)]" />
+            </button>
+
+            {/* Add Block Button */}
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setNewTaskSlot('09:00');
+                setNewTaskDate(selectedDate);
+                setIsNewTaskModalOpen(true);
+              }}
+              className="px-3 py-1.5 min-h-[36px] rounded-xl bg-[var(--accent-amber)] hover:opacity-95 text-xs font-black text-white flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>Add Block</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Date Stepper Row */}
+        <div className="flex items-center justify-between gap-2.5 pt-2 border-t border-[var(--border-subtle)]">
 
           {/* Date Stepper Controls */}
           <div className="flex items-center gap-1.5 self-start sm:self-auto bg-[var(--surface-card-warm)] p-1 rounded-2xl border border-[var(--border-subtle)]">

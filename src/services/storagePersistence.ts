@@ -26,12 +26,12 @@ interface StoredPayload {
 
 class StoragePersistenceService {
   private dbPromise: Promise<IDBPDatabase> | null = null;
-  private saveTimeout: NodeJS.Timeout | null = null;
+  private saveTimeout: ReturnType<typeof setTimeout> | null = null;
 
   private getDB(): Promise<IDBPDatabase> {
     if (!this.dbPromise) {
       this.dbPromise = openDB(DB_NAME, DB_VERSION, {
-        upgrade(db) {
+        upgrade(db: IDBPDatabase) {
           if (!db.objectStoreNames.contains(STORE_NAME)) {
             db.createObjectStore(STORE_NAME, { keyPath: 'variantId' });
           }

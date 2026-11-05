@@ -1,10 +1,28 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { Moon, Sun, Lock, Zap, Bell, Layers, Bot, Download, Plus, MoreHorizontal, X } from 'lucide-react';
+import {
+  Moon,
+  Sun,
+  Lock,
+  Zap,
+  Bell,
+  Layers,
+  Bot,
+  Download,
+  MoreHorizontal,
+  X,
+  ChevronLeft
+} from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
 
 interface HeaderBarProps {
   // Optional extension props
+}
+
+interface ScreenMeta {
+  title: string;
+  subtitle: string;
+  emoji: string;
 }
 
 export const HeaderBar: React.FC<HeaderBarProps> = () => {
@@ -14,6 +32,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
     currentXp,
     neededXp,
     rankTitle,
+    activeTab,
+    setActiveTab,
     toggleTheme,
     toggleLowEnergy,
     lockNow,
@@ -22,8 +42,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
     variantConfig,
     setIsVariantModalOpen,
     setIsCopilotOpen,
-    setIsExportModalOpen,
-    openQuickAdd
+    setIsExportModalOpen
   } = useApp();
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -44,53 +63,124 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
 
   const progressPercent = Math.min(100, Math.round((currentXp / neededXp) * 100));
 
+  // Determine current screen metadata for non-today views
+  const getScreenMeta = (): ScreenMeta => {
+    switch (activeTab) {
+      case 'timeblocking':
+        return {
+          title: 'Time Blocking',
+          subtitle: 'Planned vs Actual • 24h Timeline',
+          emoji: '⏱️'
+        };
+      case 'growth':
+      case 'skills':
+      case 'learn':
+      case 'books':
+      case 'videos':
+      case 'studio':
+      case 'body':
+      case 'workout':
+        return {
+          title: 'Growth Lab',
+          subtitle: 'Equilibrium, Skills & Roadmaps',
+          emoji: '🌱'
+        };
+      case 'reflect':
+      case 'journal':
+        return {
+          title: 'Reflect & Journal',
+          subtitle: 'Mindful Introspection & Sanctuary Log',
+          emoji: '🪞'
+        };
+      case 'insights':
+      case 'stats':
+        return {
+          title: 'Insights & Analytics',
+          subtitle: 'Personal Trends & Equilibrium Metrics',
+          emoji: '📊'
+        };
+      case 'urge':
+        return {
+          title: 'Urge Surfing',
+          subtitle: 'Mindful Craving Regulation & Wave Timer',
+          emoji: '🌊'
+        };
+      default:
+        return {
+          title: 'BloomQuest',
+          subtitle: 'Personal Sanctuary',
+          emoji: '🪷'
+        };
+    }
+  };
+
+  const isTodayScreen = activeTab === 'today';
+  const screenMeta = getScreenMeta();
+
   return (
-    <header className="relative z-30 flex flex-col gap-2 p-3.5 sm:p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] transition-colors">
+    <header className="relative z-30 flex flex-col gap-2 p-3 sm:p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] transition-colors">
       {/* Top Single Row Bar */}
-      <div className="flex items-center justify-between gap-3">
-        {/* Brand & Identity Lockup */}
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-10 h-10 rounded-2xl bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/25 flex items-center justify-center text-lg font-black shadow-xs shrink-0">
-            {/* Stylized Lotus Bloom */}
-            <span className="text-xl leading-none select-none">🪷</span>
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 flex-nowrap">
-              <h1 className="text-base sm:text-lg font-black tracking-tight text-[var(--text-primary)] whitespace-nowrap">
-                BloomQuest
-              </h1>
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/30 shrink-0">
-                Lv.{level}
-              </span>
+      <div className="flex items-center justify-between gap-2.5">
+        {/* Left Side: Brand Lockup (Today) OR Contextual Navigation (Sub-screens) */}
+        {isTodayScreen ? (
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/25 flex items-center justify-center text-lg font-black shadow-xs shrink-0">
+              <span className="text-xl leading-none select-none">🪷</span>
             </div>
-            <p className="text-[11px] font-medium text-[var(--text-muted)] flex items-center gap-1.5 truncate">
-              <span className="truncate max-w-[90px] xs:max-w-none">{rankTitle}</span>
-              <span>•</span>
-              <span className="text-[var(--accent-amber)] font-bold shrink-0">🔥 {state.dailyThreeStreak.cur}d</span>
-            </p>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 flex-wrap xs:flex-nowrap">
+                <h1 className="text-base sm:text-lg font-black tracking-tight text-[var(--text-primary)] whitespace-nowrap">
+                  BloomQuest
+                </h1>
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/30 shrink-0">
+                  Lv.{level}
+                </span>
+              </div>
+              <div className="text-[11px] font-medium text-[var(--text-muted)] flex items-center gap-1.5 truncate">
+                <span className="truncate">{rankTitle}</span>
+                <span>•</span>
+                <span className="text-[var(--accent-amber)] font-bold shrink-0">🔥 {state.dailyThreeStreak.cur}d</span>
+                <span className="hidden xs:inline">•</span>
+                <span className="hidden xs:inline text-[var(--accent-amber)] font-bold shrink-0">🪙 {state.coins}</span>
+              </div>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setActiveTab('today');
+              }}
+              aria-label="Back to Home"
+              title="Return to Today"
+              className="w-10 h-10 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all active:scale-95 flex items-center justify-center shrink-0"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <div className="w-10 h-10 rounded-2xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] border border-[var(--accent-sage)]/25 flex items-center justify-center text-lg shrink-0 shadow-xs hidden sm:flex">
+              <span className="select-none">{screenMeta.emoji}</span>
+            </div>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-base sm:text-lg font-black tracking-tight text-[var(--text-primary)] truncate">
+                {screenMeta.title}
+              </h1>
+              <p className="text-[11px] font-medium text-[var(--text-muted)] truncate">
+                {screenMeta.subtitle}
+              </p>
+            </div>
+          </div>
+        )}
 
-        {/* Right Action Icons (Strict 1-Row, Balanced Touch Targets) */}
+        {/* Right Action Icons (Unified, Ergonomic 40x40px Touch Targets) */}
         <div className="flex items-center gap-1.5 shrink-0" ref={menuRef}>
-          {/* Carrot-Coins Pill */}
-          <div className="hidden xs:flex items-center gap-1 px-2.5 py-1.5 min-h-[40px] rounded-xl bg-[var(--accent-amber-light)] border border-[var(--accent-amber)]/25 text-[var(--accent-amber)] text-xs font-black">
-            <span>🪙</span>
-            <span>{state.coins}</span>
-          </div>
-
-          {/* Quick Add Button */}
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              openQuickAdd();
-            }}
-            title="Quick Add (Tasks, Time Blocks, Goals, Habits) [Q]"
-            aria-label="Universal Quick Add"
-            className="w-10 h-10 rounded-xl bg-[var(--accent-amber)] text-white hover:opacity-95 transition-all active:scale-95 flex items-center justify-center shadow-xs"
-          >
-            <Plus className="w-5 h-5 stroke-[2.6]" />
-          </button>
+          {/* Carrot-Coins Badge on mobile (Today screen) */}
+          {isTodayScreen && (
+            <div className="xs:hidden flex items-center gap-1 px-2 py-1 min-h-[36px] rounded-xl bg-[var(--accent-amber-light)] border border-[var(--accent-amber)]/25 text-[var(--accent-amber)] text-xs font-black">
+              <span>🪙</span>
+              <span>{state.coins}</span>
+            </div>
+          )}
 
           {/* Adaptive Reminder Notification Bell */}
           <button
@@ -100,7 +190,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
             }}
             title="Adaptive Reminders & Mindful Cues"
             aria-label="Notifications"
-            className="relative w-10 h-10 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)] transition-colors active:scale-95 flex items-center justify-center"
+            className="relative w-10 h-10 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)] transition-colors active:scale-95 flex items-center justify-center"
           >
             <Bell className="w-4 h-4" />
             {activeReminders.length > 0 && (
@@ -115,9 +205,13 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
             onClick={toggleTheme}
             title={state.isDarkMode ? 'Switch to Warm Sunlit Light Theme' : 'Switch to Coordinated Dark Alternative'}
             aria-label="Toggle Theme"
-            className="w-10 h-10 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)] transition-colors active:scale-95 flex items-center justify-center"
+            className="w-10 h-10 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)] transition-colors active:scale-95 flex items-center justify-center"
           >
-            {state.isDarkMode ? <Sun className="w-4 h-4 text-[var(--accent-amber)]" /> : <Moon className="w-4 h-4 text-[var(--accent-sage)]" />}
+            {state.isDarkMode ? (
+              <Sun className="w-4 h-4 text-[var(--accent-amber)]" />
+            ) : (
+              <Moon className="w-4 h-4 text-[var(--accent-sage)]" />
+            )}
           </button>
 
           {/* More Utilities Menu Trigger */}
@@ -129,7 +223,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
               }}
               title="More Utilities & Tools"
               aria-label="More Options"
-              className={`w-10 h-10 rounded-xl border transition-all active:scale-95 flex items-center justify-center ${
+              className={`w-10 h-10 rounded-2xl border transition-all active:scale-95 flex items-center justify-center ${
                 isMenuOpen
                   ? 'bg-[var(--accent-sage-light)] border-[var(--accent-sage)] text-[var(--accent-sage)]'
                   : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -236,21 +330,23 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
         </div>
       </div>
 
-      {/* Sleek Integrated XP Progress Line */}
-      <div className="flex items-center gap-2.5 px-1 pt-1">
-        <span className="text-[10px] font-bold text-[var(--text-muted)] tracking-wider uppercase shrink-0">
-          Level {level}
-        </span>
-        <div className="flex-1 h-1.5 rounded-full bg-[var(--border-subtle)] overflow-hidden">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-[var(--accent-sage)] to-[var(--accent-amber)] transition-all duration-300"
-            style={{ width: `${progressPercent}%` }}
-          />
+      {/* Sleek Integrated XP Progress Line (Displayed on Today screen) */}
+      {isTodayScreen && (
+        <div className="flex items-center gap-2.5 px-1 pt-0.5">
+          <span className="text-[10px] font-bold text-[var(--text-muted)] tracking-wider uppercase shrink-0">
+            Level {level}
+          </span>
+          <div className="flex-1 h-1.5 rounded-full bg-[var(--border-subtle)] overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[var(--accent-sage)] to-[var(--accent-amber)] transition-all duration-300"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+          <span className="text-[10px] font-mono font-bold text-[var(--accent-amber)] tabular-nums shrink-0">
+            {currentXp}/{neededXp} XP
+          </span>
         </div>
-        <span className="text-[10px] font-mono font-bold text-[var(--accent-amber)] tabular-nums shrink-0">
-          {currentXp}/{neededXp} XP
-        </span>
-      </div>
+      )}
     </header>
   );
 };
