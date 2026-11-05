@@ -37,28 +37,48 @@ import {
   TrendingUp
 } from 'lucide-react';
 import { NodeItem, LearnItem } from '../types';
+import { PillarBalanceRadarChart } from '../components/analytics/PillarBalanceRadarChart';
 import { soundManager } from '../utils/soundHaptics';
 
 export const GrowthScreen: React.FC = () => {
-  const { state, activeTab, addSkillNode, deleteSkillNode, toggleHabit, awardXp, showToast } = useApp();
+  const { state, level, activeTab, addSkillNode, deleteSkillNode, toggleHabit, awardXp, showToast } = useApp();
 
-  const [activeSection, setActiveSection] = useState<'skills' | 'studio' | 'body' | 'roadmap' | 'lab' | 'recall' | 'library' | 'exploration' | 'compounding'>(
-    activeTab === 'studio' ? 'studio' : (activeTab === 'body' || activeTab === 'workout' ? 'body' : 'skills')
-  );
+  // Primary 3-Tab Architecture matching Reference: Domains | Roadmap | Practice & Labs
+  const [primaryTab, setPrimaryTab] = useState<'domains' | 'roadmap' | 'practice'>(() => {
+    if ((activeTab as string) === 'roadmap') return 'roadmap';
+    if (activeTab === 'studio' || activeTab === 'body' || activeTab === 'workout' || activeTab === 'learn' || activeTab === 'books' || activeTab === 'videos') {
+      return 'practice';
+    }
+    return 'domains';
+  });
+
+  const [practiceSection, setPracticeSection] = useState<'body' | 'studio' | 'lab' | 'recall' | 'library' | 'exploration' | 'compounding'>(() => {
+    if (activeTab === 'studio') return 'studio';
+    if (activeTab === 'learn') return 'recall';
+    if (activeTab === 'books' || activeTab === 'videos') return 'library';
+    return 'body';
+  });
 
   useEffect(() => {
-    if (activeTab === 'studio') {
-      setActiveSection('studio');
+    if ((activeTab as string) === 'roadmap') {
+      setPrimaryTab('roadmap');
+    } else if (activeTab === 'studio') {
+      setPrimaryTab('practice');
+      setPracticeSection('studio');
     } else if (activeTab === 'body' || activeTab === 'workout') {
-      setActiveSection('body');
-    } else if (activeTab === 'skills') {
-      setActiveSection('skills');
+      setPrimaryTab('practice');
+      setPracticeSection('body');
     } else if (activeTab === 'learn') {
-      setActiveSection('recall');
+      setPrimaryTab('practice');
+      setPracticeSection('recall');
     } else if (activeTab === 'books' || activeTab === 'videos') {
-      setActiveSection('library');
+      setPrimaryTab('practice');
+      setPracticeSection('library');
+    } else if (activeTab === 'skills' || activeTab === 'growth') {
+      setPrimaryTab('domains');
     }
   }, [activeTab]);
+
   const [skillsViewMode, setSkillsViewMode] = useState<'all' | 'outline' | 'mindmap'>('all');
   const [libraryFilter, setLibraryFilter] = useState<'all' | 'books' | 'videos'>('all');
 
@@ -106,505 +126,465 @@ export const GrowthScreen: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      {/* Growth Hub Header Navigation */}
-      <div className="flex flex-col gap-3 p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-sm">
+      {/* 1. Growth Hub Header Navigation (3 Primary Tabs) */}
+      <div className="flex flex-col gap-3.5 p-4 sm:p-5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)]">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-xl">🌱</span>
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--accent-sage-light)] border border-[var(--accent-sage)]/25 text-[var(--accent-sage)] flex items-center justify-center text-lg shrink-0 shadow-xs">
+              🌱
+            </div>
             <div>
-              <h2 className="text-base font-black text-[var(--text-primary)] tracking-tight">
+              <h1 className="text-lg font-black tracking-tight text-[var(--text-primary)]">
                 Growth & Learning Hub
-              </h2>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                Skill trees, Body & Calisthenics, Feynman recall, curated library & roadmap
+              </h1>
+              <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                Life equilibrium, personal roadmaps & calibrated practice
               </p>
             </div>
           </div>
         </div>
 
-        {/* Secondary Navigation Segmented Tabs (Organized Growth & Learning Modules) */}
-        <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] overflow-x-auto scrollbar-none">
+        {/* Primary 3-Tab Segmented Control matching Reference */}
+        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)]">
           <button
             onClick={() => {
               soundManager.playChime('click');
-              setActiveSection('studio');
+              setPrimaryTab('domains');
             }}
-            className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
-              activeSection === 'studio'
+            className={`py-2 px-2 sm:px-3 min-h-[38px] rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all ${
+              primaryTab === 'domains'
                 ? 'bg-[var(--accent-sage)] text-white shadow-xs'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span className="text-[11px]">Looks & Life</span>
+            <span>🌐</span>
+            <span className="truncate">Domains</span>
           </button>
 
           <button
             onClick={() => {
               soundManager.playChime('click');
-              setActiveSection('skills');
+              setPrimaryTab('roadmap');
             }}
-            className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
-              activeSection === 'skills'
+            className={`py-2 px-2 sm:px-3 min-h-[38px] rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all ${
+              primaryTab === 'roadmap'
                 ? 'bg-[var(--accent-sage)] text-white shadow-xs'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <GitBranch className="w-3.5 h-3.5" />
-            <span className="text-[11px]">Skills Tree</span>
+            <span>🧭</span>
+            <span className="truncate">Roadmap</span>
           </button>
 
           <button
             onClick={() => {
               soundManager.playChime('click');
-              setActiveSection('body');
+              setPrimaryTab('practice');
             }}
-            className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
-              activeSection === 'body'
+            className={`py-2 px-2 sm:px-3 min-h-[38px] rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all ${
+              primaryTab === 'practice'
                 ? 'bg-[var(--accent-sage)] text-white shadow-xs'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <Dumbbell className="w-3.5 h-3.5" />
-            <span className="text-[11px]">Body</span>
-          </button>
-
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              setActiveSection('roadmap');
-            }}
-            className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
-              activeSection === 'roadmap'
-                ? 'bg-[var(--accent-sage)] text-white shadow-xs'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Compass className="w-3.5 h-3.5" />
-            <span className="text-[11px]">Roadmap</span>
-          </button>
-
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              setActiveSection('lab');
-            }}
-            className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
-              activeSection === 'lab'
-                ? 'bg-[var(--accent-sage)] text-white shadow-xs'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Target className="w-3.5 h-3.5" />
-            <span className="text-[11px]">Lab</span>
-          </button>
-
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              setActiveSection('recall');
-            }}
-            className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
-              activeSection === 'recall'
-                ? 'bg-[var(--accent-sage)] text-white shadow-xs'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Brain className="w-3.5 h-3.5" />
-            <span className="text-[11px]">Recall</span>
-          </button>
-
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              setActiveSection('library');
-            }}
-            className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
-              activeSection === 'library'
-                ? 'bg-[var(--accent-sage)] text-white shadow-xs'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span className="text-[11px]">Library</span>
-          </button>
-
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              setActiveSection('exploration');
-            }}
-            className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
-              activeSection === 'exploration'
-                ? 'bg-[var(--accent-amber)] text-white shadow-xs'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Lightbulb className="w-3.5 h-3.5" />
-            <span className="text-[11px]">Exploration</span>
-          </button>
-
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              setActiveSection('compounding');
-            }}
-            className={`py-2 px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all ${
-              activeSection === 'compounding'
-                ? 'bg-[var(--accent-amber)] text-white shadow-xs'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <TrendingUp className="w-3.5 h-3.5" />
-            <span className="text-[11px]">Compounding</span>
+            <span>⚡</span>
+            <span className="truncate">Practice & Lab</span>
           </button>
         </div>
+
+        {/* Secondary Sub-Navigation when inside Practice & Labs */}
+        {primaryTab === 'practice' && (
+          <div className="flex items-center gap-1.5 pt-2 border-t border-[var(--border-subtle)] overflow-x-auto scrollbar-none">
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setPracticeSection('body');
+              }}
+              className={`py-1.5 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+                practiceSection === 'body'
+                  ? 'bg-[var(--accent-amber)] text-white shadow-2xs'
+                  : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
+              }`}
+            >
+              💪 Body & Calisthenics
+            </button>
+
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setPracticeSection('studio');
+              }}
+              className={`py-1.5 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+                practiceSection === 'studio'
+                  ? 'bg-[var(--accent-amber)] text-white shadow-2xs'
+                  : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
+              }`}
+            >
+              ✨ Transformation Studio
+            </button>
+
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setPracticeSection('lab');
+              }}
+              className={`py-1.5 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+                practiceSection === 'lab'
+                  ? 'bg-[var(--accent-amber)] text-white shadow-2xs'
+                  : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
+              }`}
+            >
+              🎯 Progression Lab
+            </button>
+
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setPracticeSection('recall');
+              }}
+              className={`py-1.5 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+                practiceSection === 'recall'
+                  ? 'bg-[var(--accent-amber)] text-white shadow-2xs'
+                  : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
+              }`}
+            >
+              🧠 Feynman Recall
+            </button>
+
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setPracticeSection('library');
+              }}
+              className={`py-1.5 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+                practiceSection === 'library'
+                  ? 'bg-[var(--accent-amber)] text-white shadow-2xs'
+                  : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
+              }`}
+            >
+              📚 Library
+            </button>
+
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setPracticeSection('exploration');
+              }}
+              className={`py-1.5 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+                practiceSection === 'exploration'
+                  ? 'bg-[var(--accent-amber)] text-white shadow-2xs'
+                  : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
+              }`}
+            >
+              💡 Exploration
+            </button>
+
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setPracticeSection('compounding');
+              }}
+              className={`py-1.5 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+                practiceSection === 'compounding'
+                  ? 'bg-[var(--accent-amber)] text-white shadow-2xs'
+                  : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
+              }`}
+            >
+              📈 Compounding
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Prominent Quick-Switch Banner to Lab or Roadmap if viewing other sections */}
-      {activeSection !== 'lab' && activeSection !== 'roadmap' && activeSection !== 'body' && activeSection !== 'studio' && (
-        <div
-          onClick={() => setActiveSection('lab')}
-          className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] cursor-pointer transition-all active:scale-99 shadow-xs"
-        >
-          <div className="flex items-center gap-2.5">
-            <span className="text-xl">🎯</span>
-            <div>
-              <div className="text-xs font-bold text-[var(--text-primary)]">
-                Progression Lab Active
+      {/* 2. TAB 1: DOMAINS & LIFE EQUILIBRIUM (Screen #4 in Reference) */}
+      {primaryTab === 'domains' && (
+        <div className="flex flex-col gap-4">
+          {/* Overall Growth Score Card matching Screen #4 */}
+          <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-[var(--surface-card-warm)] via-[var(--surface-card)] to-[var(--surface-card-warm)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3.5">
+              <div className="w-12 h-12 rounded-2xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] border border-[var(--accent-sage)]/30 flex items-center justify-center text-xl font-black shrink-0 shadow-xs">
+                78%
               </div>
-              <div className="text-[10px] text-[var(--text-muted)]">
-                {state.measurableTargets.length} targets • {state.activityRecords.length} records logged
-              </div>
-            </div>
-          </div>
-          <span className="text-xs font-bold text-[var(--accent-sage)] flex items-center gap-1">
-            Open Lab <ArrowRight className="w-3 h-3" />
-          </span>
-        </div>
-      )}
-
-      {/* 0. SECTION: LOOKS & LIFE MAXING — PERSONAL TRANSFORMATION STUDIO */}
-      {activeSection === 'studio' && <TransformationStudioView />}
-
-      {/* 1. SECTION: BODY & CALISTHENICS HUB (Moved to Growth & Learning Hub) */}
-      {activeSection === 'body' && <WorkoutHubView />}
-
-      {/* 2. SECTION: PROGRESSION LAB */}
-      {activeSection === 'lab' && <ProgressionLabView />}
-
-      {/* 3. SECTION: FUTURE LEARNING ROADMAP */}
-      {activeSection === 'roadmap' && <FutureLearningView />}
-
-      {/* 4. SECTION: EXPLORATION & RESEARCH HUB ("THINGS I WANT TO DO") */}
-      {activeSection === 'exploration' && <ExplorationHubView />}
-
-      {/* 5. SECTION: LONG-TERM & COMPOUNDING GOALS */}
-      {activeSection === 'compounding' && <LongTermCompoundingGoalsView />}
-
-      {/* 3. SECTION: SKILLS (Mind Map & Outline views with Contextual Actions) */}
-      {activeSection === 'skills' && (
-        <div className="flex flex-col gap-3">
-          {/* 3-Way View Switcher: All Pillars vs Outline vs Mind Map */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
-            <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider pl-1">
-              Skill Tree Views
-            </span>
-
-            <div className="flex items-center gap-2">
-              <div className="flex items-center rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] p-0.5">
-                <button
-                  onClick={() => {
-                    soundManager.playChime('click');
-                    setSkillsViewMode('all');
-                  }}
-                  className={`py-1 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
-                    skillsViewMode === 'all'
-                      ? 'bg-[#3D7D62] text-white shadow-xs'
-                      : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
-                  }`}
-                >
-                  <Layers className="w-3.5 h-3.5" />
-                  <span>All Pillars</span>
-                </button>
-                <button
-                  onClick={() => {
-                    soundManager.playChime('click');
-                    setSkillsViewMode('outline');
-                  }}
-                  className={`py-1 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
-                    skillsViewMode === 'outline'
-                      ? 'bg-[#3D7D62] text-white shadow-xs'
-                      : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
-                  }`}
-                >
-                  <List className="w-3.5 h-3.5" />
-                  <span>Outline</span>
-                </button>
-                <button
-                  onClick={() => {
-                    soundManager.playChime('click');
-                    setSkillsViewMode('mindmap');
-                  }}
-                  className={`py-1 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
-                    skillsViewMode === 'mindmap'
-                      ? 'bg-[#3D7D62] text-white shadow-xs'
-                      : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
-                  }`}
-                >
-                  <Network className="w-3.5 h-3.5" />
-                  <span>Mind Map</span>
-                </button>
-              </div>
-
-              {/* Quick Pillar Creation Launcher */}
-              <button
-                onClick={() => {
-                  soundManager.playChime('click');
-                  setPillarToEdit(null);
-                  setIsPillarModalOpen(true);
-                }}
-                className="py-1 px-2.5 rounded-xl bg-[#E5A93C] hover:bg-[#D4982B] text-xs font-bold text-[#121413] shadow-xs flex items-center gap-1 transition-all"
-                title="Create Custom Pillar"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Pillar</span>
-              </button>
-            </div>
-          </div>
-
-          {/* 1. ALL PILLARS OVERVIEW VIEW */}
-          {skillsViewMode === 'all' && (
-            <AllPillarsOverview
-              onOpenCreatePillar={() => {
-                setPillarToEdit(null);
-                setIsPillarModalOpen(true);
-              }}
-              onOpenEditPillar={pillar => {
-                setPillarToEdit(pillar);
-                setIsPillarModalOpen(true);
-              }}
-              onOpenAddRootSkill={pillarId => {
-                setSkillToEdit(null);
-                setDefaultParentForSkill(pillarId);
-                setIsSkillModalOpen(true);
-              }}
-              onOpenEditSkill={skill => {
-                setSkillToEdit(skill);
-                setIsSkillModalOpen(true);
-              }}
-            />
-          )}
-
-          {/* 2. OUTLINE TREE VIEW */}
-          {skillsViewMode === 'outline' && (
-            <div className="flex flex-col gap-3">
-              {rootPillars.map(pillar => {
-                const subNodes = state.nodes.filter(n => n.p === pillar.id);
-                const pillarColor = pillar.color || '#3D7D62';
-                return (
-                  <div
-                    key={pillar.id}
-                    className="p-3.5 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-sm light:bg-white light:border-[#E5E3DA]"
-                  >
-                    <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-xl">{pillar.e}</span>
-                        <h3 className="text-sm font-black text-[#F4F7F4] light:text-[#1C221E] truncate">
-                          {pillar.n}
-                        </h3>
-                        {pillar.isCustom && (
-                          <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-[#242D29] text-[#E5A93C] font-bold">
-                            Custom
-                          </span>
-                        )}
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#242D29] text-[#859A90] font-mono light:bg-[#F7F6F2]">
-                          {subNodes.length} items
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => {
-                            setPillarToEdit(pillar);
-                            setIsPillarModalOpen(true);
-                          }}
-                          className="p-1.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F7F6F2] light:border-[#E5E3DA]"
-                          title="Edit Pillar"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-
-                        <button
-                          onClick={() => {
-                            setSkillToEdit(null);
-                            setDefaultParentForSkill(pillar.id);
-                            setIsSkillModalOpen(true);
-                          }}
-                          className="py-1 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] hover:border-[#3D7D62] text-[11px] font-bold text-[#F4F7F4] flex items-center gap-1 light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
-                        >
-                          <Plus className="w-3 h-3 text-[#3D7D62]" />
-                          <span>Add</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Sub-skill rows with Contextual Action Sheet trigger */}
-                    {subNodes.length === 0 ? (
-                      <div className="p-4 rounded-2xl bg-[#242D29]/50 border border-dashed border-[#384A41] text-center text-xs text-[#859A90]">
-                        No skills in this pillar yet. Tap '+ Add' to create your first root skill.
-                      </div>
-                    ) : (
-                      <div className="flex flex-col gap-1.5">
-                        {subNodes.map(node => {
-                          const checked = isCheckedToday(node.id);
-                          return (
-                            <div
-                              key={node.id}
-                              className={`flex items-center justify-between p-2 rounded-2xl border transition-all ${
-                                checked
-                                  ? 'bg-[#242D29]/50 border-[#3D7D62]/40 light:bg-[#E8F3ED]/30'
-                                  : 'bg-[#242D29] border-[#384A41]/70 hover:border-[#3D7D62]/60 light:bg-[#F7F6F2] light:border-[#E5E3DA]'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2 min-w-0 flex-1">
-                                <span className="text-base shrink-0">{node.e}</span>
-                                <div className="min-w-0">
-                                  <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] truncate">
-                                    {node.n}
-                                  </div>
-                                  <div className="flex items-center gap-1.5 mt-0.5">
-                                    <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-[#1B211E] text-[#859A90] uppercase font-bold light:bg-white">
-                                      {node.nature}
-                                    </span>
-                                    {node.ifThenAnchor && (
-                                      <span className="text-[10px] text-[#859A90] truncate max-w-[120px] light:text-[#5C655E]">
-                                        ⚓ {node.ifThenAnchor}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-
-                              <div className="flex items-center gap-1">
-                                <button
-                                  onClick={() => toggleHabit(node.id)}
-                                  className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all ${
-                                    checked
-                                      ? 'bg-[#3D7D62] text-white'
-                                      : 'bg-[#1B211E] border border-[#384A41] text-[#859A90]'
-                                  }`}
-                                >
-                                  <Check className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  onClick={() => {
-                                    soundManager.playChime('click');
-                                    setSelectedSkillForAction(node);
-                                  }}
-                                  className="p-1.5 rounded-xl bg-[#1B211E] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] active:scale-95 transition-all light:bg-white light:border-[#E5E3DA] light:text-[#5C655E]"
-                                  title="Skill Actions"
-                                >
-                                  <MoreVertical className="w-4 h-4" />
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* 3. MIND MAP VIEW */}
-          {skillsViewMode === 'mindmap' && (
-            <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] light:bg-white light:border-[#E5E3DA] flex flex-col gap-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-xs font-bold text-[#859A90] uppercase tracking-wider">
-                    Mind Map Radial Hub
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base font-black text-[var(--text-primary)]">
+                    Overall Growth Equilibrium
+                  </h3>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-sage-light)] text-[var(--accent-sage)] font-bold">
+                    Balanced
                   </span>
-                  <p className="text-[11px] text-[#859A90]">Select any default or custom pillar to branch</p>
+                </div>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Balanced momentum across mind, body & craft • Level {level} Sanctuary
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+              <span className="text-xs font-bold text-[var(--accent-amber)] px-3 py-1.5 rounded-xl bg-[var(--accent-amber-light)] border border-[var(--accent-amber)]/25 shadow-2xs">
+                🔥 {state.dailyThreeStreak.cur}d streak
+              </span>
+              <span className="text-xs font-bold text-[var(--accent-amber)] px-3 py-1.5 rounded-xl bg-[var(--accent-amber-light)] border border-[var(--accent-amber)]/25 shadow-2xs">
+                🪙 {state.coins} coins
+              </span>
+            </div>
+          </div>
+
+          {/* Hexagonal Radar Chart Visual */}
+          <PillarBalanceRadarChart />
+
+          {/* Interactive Skills Tree Container */}
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
+              <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider pl-1">
+                Pillars & Skill Tree Breakdown
+              </span>
+
+              <div className="flex items-center gap-2">
+                <div className="flex items-center rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] p-0.5">
+                  <button
+                    onClick={() => {
+                      soundManager.playChime('click');
+                      setSkillsViewMode('all');
+                    }}
+                    className={`py-1 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+                      skillsViewMode === 'all'
+                        ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>All Pillars</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      soundManager.playChime('click');
+                      setSkillsViewMode('outline');
+                    }}
+                    className={`py-1 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+                      skillsViewMode === 'outline'
+                        ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <List className="w-3.5 h-3.5" />
+                    <span>Outline</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      soundManager.playChime('click');
+                      setSkillsViewMode('mindmap');
+                    }}
+                    className={`py-1 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+                      skillsViewMode === 'mindmap'
+                        ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <Network className="w-3.5 h-3.5" />
+                    <span>Mind Map</span>
+                  </button>
                 </div>
 
+                {/* Quick Pillar Creation Launcher */}
                 <button
                   onClick={() => {
                     soundManager.playChime('click');
                     setPillarToEdit(null);
                     setIsPillarModalOpen(true);
                   }}
-                  className="py-1 px-2.5 rounded-xl bg-[#E5A93C] text-[#121413] text-xs font-bold flex items-center gap-1"
+                  className="py-1 px-2.5 rounded-xl bg-[var(--accent-amber)] hover:opacity-95 text-xs font-bold text-white shadow-xs flex items-center gap-1 transition-all"
+                  title="Create Custom Pillar"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>+ Pillar</span>
+                  <span className="hidden sm:inline">Pillar</span>
                 </button>
               </div>
+            </div>
 
-              {/* Global Interconnected SVG Mind Map Tree */}
-              <GlobalMindMapTree
-                onOpenAddSkill={(pillarId) => {
+            {/* 1. ALL PILLARS OVERVIEW VIEW */}
+            {skillsViewMode === 'all' && (
+              <AllPillarsOverview
+                onOpenCreatePillar={() => {
+                  setPillarToEdit(null);
+                  setIsPillarModalOpen(true);
+                }}
+                onOpenEditPillar={pillar => {
+                  setPillarToEdit(pillar);
+                  setIsPillarModalOpen(true);
+                }}
+                onOpenAddRootSkill={pillarId => {
+                  setSkillToEdit(null);
                   setDefaultParentForSkill(pillarId);
                   setIsSkillModalOpen(true);
                 }}
+                onOpenEditSkill={skill => {
+                  setSkillToEdit(skill);
+                  setIsSkillModalOpen(true);
+                }}
               />
-            </div>
-          )}
+            )}
+
+            {/* 2. OUTLINE TREE VIEW */}
+            {skillsViewMode === 'outline' && (
+              <div className="flex flex-col gap-3">
+                {rootPillars.map(pillar => {
+                  const subNodes = state.nodes.filter(n => n.p === pillar.id);
+                  return (
+                    <div
+                      key={pillar.id}
+                      className="p-3.5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs"
+                    >
+                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--border-subtle)]">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-xl">{pillar.e}</span>
+                          <h3 className="text-sm font-black text-[var(--text-primary)] truncate">
+                            {pillar.n}
+                          </h3>
+                          {pillar.isCustom && (
+                            <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-[var(--accent-amber-light)] text-[var(--accent-amber)] font-bold">
+                              Custom
+                            </span>
+                          )}
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--surface-card-warm)] text-[var(--text-muted)] font-mono">
+                            {subNodes.length} items
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => {
+                              setPillarToEdit(pillar);
+                              setIsPillarModalOpen(true);
+                            }}
+                            className="p-1.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                            title="Edit Pillar"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+
+                          <button
+                            onClick={() => {
+                              setSkillToEdit(null);
+                              setDefaultParentForSkill(pillar.id);
+                              setIsSkillModalOpen(true);
+                            }}
+                            className="py-1 px-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] text-[11px] font-bold text-[var(--text-primary)] flex items-center gap-1"
+                          >
+                            <Plus className="w-3 h-3 text-[var(--accent-sage)]" />
+                            <span>Add</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-2 pl-2">
+                        {subNodes.map(node => (
+                          <div
+                            key={node.id}
+                            className="flex items-center justify-between p-2 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)]"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span>{node.e}</span>
+                              <span className="text-xs font-bold text-[var(--text-primary)]">{node.n}</span>
+                              <span className="text-[9px] px-1.5 py-0.2 rounded bg-[var(--surface-card)] text-[var(--text-muted)]">
+                                {node.nature}
+                              </span>
+                            </div>
+                            <button
+                              onClick={() => {
+                                setSkillToEdit(node);
+                                setIsSkillModalOpen(true);
+                              }}
+                              className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                            >
+                              <Edit2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* 3. MIND MAP VIEW */}
+            {skillsViewMode === 'mindmap' && (
+              <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="text-xs font-bold text-[var(--text-muted)]">Select Pillar:</span>
+                  <div className="flex items-center gap-1 flex-wrap">
+                    {rootPillars.map(p => (
+                      <button
+                        key={p.id}
+                        onClick={() => setSelectedPillarId(p.id)}
+                        className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all ${
+                          selectedPillarId === p.id
+                            ? 'bg-[var(--accent-sage)] text-white'
+                            : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] border border-[var(--border-subtle)]'
+                        }`}
+                      >
+                        {p.e} {p.n}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <GlobalMindMapTree
+                  onOpenAddSkill={(pillarId) => {
+                    setDefaultParentForSkill(pillarId);
+                    setIsSkillModalOpen(true);
+                  }}
+                />
+              </div>
+            )}
+          </div>
         </div>
       )}
 
-      {/* 3. SECTION: RECALL (Teach-Back & Spaced Repetition) */}
-      {activeSection === 'recall' && <LearnScreen />}
+      {/* 3. TAB 2: LEARNING ROADMAP (Screen #3 in Reference) */}
+      {primaryTab === 'roadmap' && <FutureLearningView />}
 
-      {/* 4. SECTION: LIBRARY (Unified Videos & Books behind simple filters) */}
-      {activeSection === 'library' && (
-        <div className="flex flex-col gap-3">
-          {/* Filter Pills */}
-          <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-[#1B211E] border border-[#384A41] light:bg-white light:border-[#E5E3DA]">
-            <button
-              onClick={() => setLibraryFilter('all')}
-              className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-all ${
-                libraryFilter === 'all'
-                  ? 'bg-[#3D7D62] text-white'
-                  : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
-              }`}
-            >
-              All Resources
-            </button>
-            <button
-              onClick={() => setLibraryFilter('books')}
-              className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-all ${
-                libraryFilter === 'books'
-                  ? 'bg-[#3D7D62] text-white'
-                  : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
-              }`}
-            >
-              📚 Reading Field Guides ({state.bookResources.length})
-            </button>
-            <button
-              onClick={() => setLibraryFilter('videos')}
-              className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-all ${
-                libraryFilter === 'videos'
-                  ? 'bg-[#3D7D62] text-white'
-                  : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
-              }`}
-            >
-              🎥 Masterclasses ({state.videoResources.length})
-            </button>
-          </div>
-
-          {/* Display Sub-library */}
-          {libraryFilter === 'all' && (
-            <div className="flex flex-col gap-4">
-              <BookLibraryScreen />
-              <div className="h-px bg-[#384A41]/60 my-2" />
-              <VideoLibraryScreen />
+      {/* 4. TAB 3: PRACTICE & LABS */}
+      {primaryTab === 'practice' && (
+        <div className="flex flex-col gap-4">
+          {practiceSection === 'body' && <WorkoutHubView />}
+          {practiceSection === 'studio' && <TransformationStudioView />}
+          {practiceSection === 'lab' && <ProgressionLabView />}
+          {practiceSection === 'recall' && <LearnScreen />}
+          {practiceSection === 'library' && (
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-2 p-2 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)]">
+                <button
+                  onClick={() => setLibraryFilter('all')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
+                    libraryFilter === 'all' ? 'bg-[var(--accent-sage)] text-white' : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  All Curations
+                </button>
+                <button
+                  onClick={() => setLibraryFilter('books')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
+                    libraryFilter === 'books' ? 'bg-[var(--accent-sage)] text-white' : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  📖 Books
+                </button>
+                <button
+                  onClick={() => setLibraryFilter('videos')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
+                    libraryFilter === 'videos' ? 'bg-[var(--accent-sage)] text-white' : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  🎬 Videos
+                </button>
+              </div>
+              {libraryFilter !== 'videos' && <BookLibraryScreen />}
+              {libraryFilter !== 'books' && <VideoLibraryScreen />}
             </div>
           )}
-          {libraryFilter === 'books' && <BookLibraryScreen />}
-          {libraryFilter === 'videos' && <VideoLibraryScreen />}
+          {practiceSection === 'exploration' && <ExplorationHubView />}
+          {practiceSection === 'compounding' && <LongTermCompoundingGoalsView />}
         </div>
       )}
 
@@ -612,22 +592,22 @@ export const GrowthScreen: React.FC = () => {
       {selectedSkillForAction && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs">
           <div className="absolute inset-0" onClick={() => setSelectedSkillForAction(null)} />
-          <div className="relative z-10 w-full max-w-md rounded-t-3xl bg-[#1B211E] border-t border-[#384A41] p-5 shadow-2xl light:bg-white light:border-[#E5E3DA] flex flex-col gap-3">
-            <div className="flex items-center justify-between pb-2 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
+          <div className="relative z-10 w-full max-w-md rounded-t-3xl bg-[var(--surface-card)] border-t border-[var(--border-subtle)] p-5 shadow-2xl flex flex-col gap-3">
+            <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2">
                 <span className="text-xl">{selectedSkillForAction.e}</span>
                 <div>
-                  <h3 className="text-sm font-black text-[#F4F7F4] light:text-[#1C221E]">
+                  <h3 className="text-sm font-black text-[var(--text-primary)]">
                     {selectedSkillForAction.n}
                   </h3>
-                  <span className="text-[10px] text-[#859A90] uppercase font-bold">
+                  <span className="text-[10px] text-[var(--text-muted)] uppercase font-bold">
                     {selectedSkillForAction.nature} • {selectedSkillForAction.importance}
                   </span>
                 </div>
               </div>
               <button
                 onClick={() => setSelectedSkillForAction(null)}
-                className="w-8 h-8 rounded-full bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] flex items-center justify-center light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                className="w-8 h-8 rounded-full bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>

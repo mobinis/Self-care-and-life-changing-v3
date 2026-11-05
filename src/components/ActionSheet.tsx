@@ -1,6 +1,6 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { CheckCircle2, Heart, Waves, Wind, Timer, X } from 'lucide-react';
+import { Plus, X, Clock, Dumbbell, BookOpen, Waves, Wind, Bot, Bell, Download, Sparkles } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
 
 interface ActionSheetProps {
@@ -20,161 +20,153 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({ onOpenBreathPacer, onO
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs transition-opacity animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm transition-opacity animate-fade-in">
       {/* Backdrop tap to close */}
       <div className="absolute inset-0" onClick={() => setIsActionSheetOpen(false)} />
 
-      {/* Bottom Sheet */}
-      <div className="relative z-10 w-full max-w-lg bg-[var(--surface-card)] border-t border-[var(--border-subtle)] rounded-t-3xl p-5 shadow-[var(--shadow-elevated)] transition-colors animate-slide-up">
+      {/* Bottom Sheet Modal */}
+      <div className="relative z-10 w-full max-w-lg bg-[var(--surface-card)] border-t border-[var(--border-subtle)] rounded-t-[2rem] p-5 shadow-[var(--shadow-elevated)] transition-colors animate-slide-up max-h-[90vh] overflow-y-auto">
+        {/* Grab Handle */}
+        <div className="w-12 h-1.5 bg-[var(--border-default)] rounded-full mx-auto mb-3" />
+
+        {/* Sheet Header */}
         <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent-amber)] animate-pulse" />
             <h3 className="text-sm font-black text-[var(--text-primary)] uppercase tracking-wider">
-              Quick Action Sheet
+              Quick Actions
             </h3>
           </div>
           <button
             onClick={() => setIsActionSheetOpen(false)}
-            className="w-9 h-9 rounded-full bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors active:scale-95"
+            aria-label="Close action sheet"
+            className="w-8 h-8 rounded-full bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors active:scale-95"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-2.5 mt-4">
-          {/* Action 00: Universal Quick Add */}
+        {/* Hero Primary Action: Universal Quick Add */}
+        <div className="mt-4">
           <button
             onClick={() => handleAction(() => openQuickAdd())}
-            className="flex items-center gap-3.5 p-3 rounded-2xl bg-[var(--accent-sage)] text-white text-left transition-all active:scale-98 shadow-sm hover:opacity-95"
+            className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-gradient-to-r from-[#EA580C] via-[#F97316] to-[#FB923C] text-white shadow-md shadow-orange-500/25 active:scale-98 transition-transform text-left"
           >
-            <div className="w-10 h-10 rounded-xl bg-white/20 text-white flex items-center justify-center shrink-0">
-              <span className="text-xl">⚡</span>
-            </div>
-            <div>
-              <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                <span>Universal Quick Add</span>
-                <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-white text-[var(--accent-sage)] font-bold">New</span>
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white/20 text-white flex items-center justify-center text-lg font-black shrink-0">
+                <Plus className="w-6 h-6 stroke-[3]" />
               </div>
-              <div className="text-[11px] text-white/80">Instant capture: Task, Time Block, Goal, Habit or Skill</div>
+              <div>
+                <div className="text-sm font-black text-white flex items-center gap-2">
+                  <span>Universal Quick Add</span>
+                  <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-white text-orange-600 font-extrabold uppercase">Fast</span>
+                </div>
+                <div className="text-[11px] text-white/90">Instant capture: Task, Time Block, Goal, Habit or Skill</div>
+              </div>
             </div>
+            <Sparkles className="w-5 h-5 text-amber-200 shrink-0 ml-2" />
           </button>
+        </div>
 
-          {/* Action 0: On-Device AI Copilot */}
+        {/* 2-Column Organized Grid of Core Actions */}
+        <div className="grid grid-cols-2 gap-2.5 mt-3.5 pb-2">
+          {/* Action 1: Time Block */}
           <button
-            onClick={() => handleAction(() => setIsCopilotOpen(true))}
-            className="flex items-center gap-3.5 p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] text-left transition-all active:scale-98"
+            onClick={() => handleAction(() => setActiveTab('timeblocking'))}
+            className="flex flex-col p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-amber)] active:scale-98 transition-all text-left group"
           >
-            <div className="w-10 h-10 rounded-xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] flex items-center justify-center shrink-0">
-              <span className="text-xl">🤖</span>
+            <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <Clock className="w-5 h-5 stroke-[2.2]" />
             </div>
-            <div>
-              <div className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                <span>On-Device AI Copilot</span>
-                <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-[var(--accent-sage-light)] text-[var(--accent-sage)] font-mono">100% Offline</span>
-              </div>
-              <div className="text-[11px] text-[var(--text-muted)]">Autonomous offline tool calling (WASM / WebGPU)</div>
-            </div>
+            <div className="text-xs font-bold text-[var(--text-primary)]">Time Block</div>
+            <div className="text-[10px] text-[var(--text-muted)] line-clamp-1 mt-0.5">Plan schedule slots</div>
           </button>
 
-          {/* Action 0b: Downloads & Cloud Hub */}
-          <button
-            onClick={() => handleAction(() => setIsExportModalOpen(true))}
-            className="flex items-center gap-3.5 p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-amber)] text-left transition-all active:scale-98"
-          >
-            <div className="w-10 h-10 rounded-xl bg-[var(--accent-amber-light)] text-[var(--accent-amber)] flex items-center justify-center shrink-0">
-              <span className="text-xl">📥</span>
-            </div>
-            <div>
-              <div className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                <span>Downloads, AI Models & Blueprints</span>
-                <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-[var(--accent-amber-light)] text-[var(--accent-amber)] font-mono">Export</span>
-              </div>
-              <div className="text-[11px] text-[var(--text-muted)]">Download APK, change AI models & export AI suggestions</div>
-            </div>
-          </button>
-
-          {/* Action 1: Log Workout */}
+          {/* Action 2: Workout Session */}
           <button
             onClick={() => handleAction(() => setActiveTab('body'))}
-            className="flex items-center gap-3.5 p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-blue)] text-left transition-all active:scale-98"
+            className="flex flex-col p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-blue)] active:scale-98 transition-all text-left group"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#EBF4FA] dark:bg-[#1E2830] text-[var(--accent-blue)] flex items-center justify-center shrink-0">
-              <span className="text-xl">🏋️</span>
+            <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <Dumbbell className="w-5 h-5 stroke-[2.2]" />
             </div>
-            <div>
-              <div className="text-xs font-bold text-[var(--text-primary)]">Log Calisthenics Workout</div>
-              <div className="text-[11px] text-[var(--text-muted)]">Rep/set logger, muscle heatmap & rest timers</div>
-            </div>
+            <div className="text-xs font-bold text-[var(--text-primary)]">Log Workout</div>
+            <div className="text-[10px] text-[var(--text-muted)] line-clamp-1 mt-0.5">Reps, sets & heatmap</div>
           </button>
 
-          {/* Action 2: Add Time Block */}
-          <button
-            onClick={() => handleAction(() => setActiveTab('today'))}
-            className="flex items-center gap-3.5 p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] text-left transition-all active:scale-98"
-          >
-            <div className="w-10 h-10 rounded-xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] flex items-center justify-center shrink-0">
-              <span className="text-xl">⏱️</span>
-            </div>
-            <div>
-              <div className="text-xs font-bold text-[var(--text-primary)]">Add Energy Time Block</div>
-              <div className="text-[11px] text-[var(--text-muted)]">Hourly blocks, proportional timeline & task engine</div>
-            </div>
-          </button>
-
-          {/* Action 3: Quick Journal Entry */}
+          {/* Action 3: Journal & Reflection */}
           <button
             onClick={() => handleAction(() => setActiveTab('reflect'))}
-            className="flex items-center gap-3.5 p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-amber)] text-left transition-all active:scale-98"
+            className="flex flex-col p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-amber)] active:scale-98 transition-all text-left group"
           >
-            <div className="w-10 h-10 rounded-xl bg-[var(--accent-amber-light)] text-[var(--accent-amber)] flex items-center justify-center shrink-0">
-              <span className="text-xl">✍️</span>
+            <div className="w-9 h-9 rounded-xl bg-orange-100 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <BookOpen className="w-5 h-5 stroke-[2.2]" />
             </div>
-            <div>
-              <div className="text-xs font-bold text-[var(--text-primary)]">Quick Journal & Reflection</div>
-              <div className="text-[11px] text-[var(--text-muted)]">Daily mood check-in & line-height 1.6 journal</div>
-            </div>
+            <div className="text-xs font-bold text-[var(--text-primary)]">Reflect & Journal</div>
+            <div className="text-[10px] text-[var(--text-muted)] line-clamp-1 mt-0.5">Mood & day check-in</div>
           </button>
 
-          {/* Action 4: Log Distraction / Friction Gate */}
-          <button
-            onClick={() => handleAction(() => setActiveTab('urge'))}
-            className="flex items-center gap-3.5 p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-coral)] text-left transition-all active:scale-98"
-          >
-            <div className="w-10 h-10 rounded-xl bg-[#FAECE8] dark:bg-[#36211B] text-[var(--accent-coral)] flex items-center justify-center shrink-0">
-              <span className="text-xl">🛑</span>
-            </div>
-            <div>
-              <div className="text-xs font-bold text-[var(--text-primary)]">Log Distraction / Friction Gate</div>
-              <div className="text-[11px] text-[var(--text-muted)]">30-second pause gate & steady urge surfer wave</div>
-            </div>
-          </button>
-
-          {/* Action 5: Set Multi-Day Alarm */}
-          <button
-            onClick={() => handleAction(() => setActiveTab('insights'))}
-            className="flex items-center gap-3.5 p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-purple)] text-left transition-all active:scale-98"
-          >
-            <div className="w-10 h-10 rounded-xl bg-[#F5EEF8] dark:bg-[#2D2330] text-[var(--accent-purple)] flex items-center justify-center shrink-0">
-              <span className="text-xl">⏰</span>
-            </div>
-            <div>
-              <div className="text-xs font-bold text-[var(--text-primary)]">Set Multi-Day Alarm Schedule</div>
-              <div className="text-[11px] text-[var(--text-muted)]">Multi-alert times, interval gaps & target deadlines</div>
-            </div>
-          </button>
-
-          {/* Somatic Box Breathing Option */}
+          {/* Action 4: Somatic Breath Pacer */}
           <button
             onClick={() => handleAction(() => onOpenBreathPacer())}
-            className="flex items-center gap-3.5 p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] text-left transition-all active:scale-98"
+            className="flex flex-col p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] active:scale-98 transition-all text-left group"
           >
-            <div className="w-10 h-10 rounded-xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] flex items-center justify-center shrink-0">
-              <Wind className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <Wind className="w-5 h-5 stroke-[2.2]" />
             </div>
-            <div>
-              <div className="text-xs font-bold text-[var(--text-primary)]">Somatic Box Breathing</div>
-              <div className="text-[11px] text-[var(--text-muted)]">Visual 4-4-4-4 autonomic vagal calming</div>
+            <div className="text-xs font-bold text-[var(--text-primary)]">Breath Pacer</div>
+            <div className="text-[10px] text-[var(--text-muted)] line-clamp-1 mt-0.5">4-4-4-4 box breathing</div>
+          </button>
+
+          {/* Action 5: Urge Surfing */}
+          <button
+            onClick={() => handleAction(() => setActiveTab('urge'))}
+            className="flex flex-col p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-coral)] active:scale-98 transition-all text-left group"
+          >
+            <div className="w-9 h-9 rounded-xl bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <Waves className="w-5 h-5 stroke-[2.2]" />
             </div>
+            <div className="text-xs font-bold text-[var(--text-primary)]">Urge Surfing</div>
+            <div className="text-[10px] text-[var(--text-muted)] line-clamp-1 mt-0.5">Pause & ride the wave</div>
+          </button>
+
+          {/* Action 6: On-Device AI Copilot */}
+          <button
+            onClick={() => handleAction(() => setIsCopilotOpen(true))}
+            className="flex flex-col p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] active:scale-98 transition-all text-left group"
+          >
+            <div className="w-9 h-9 rounded-xl bg-teal-100 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <Bot className="w-5 h-5 stroke-[2.2]" />
+            </div>
+            <div className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1">
+              <span>AI Copilot</span>
+              <span className="text-[8px] px-1 py-0.2 rounded bg-teal-200/50 dark:bg-teal-900/50 text-teal-700 dark:text-teal-300 font-mono">Offline</span>
+            </div>
+            <div className="text-[10px] text-[var(--text-muted)] line-clamp-1 mt-0.5">Local smart tools</div>
+          </button>
+
+          {/* Action 7: Smart Reminders */}
+          <button
+            onClick={() => handleAction(() => setActiveTab('insights'))}
+            className="flex flex-col p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-purple)] active:scale-98 transition-all text-left group"
+          >
+            <div className="w-9 h-9 rounded-xl bg-purple-100 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <Bell className="w-5 h-5 stroke-[2.2]" />
+            </div>
+            <div className="text-xs font-bold text-[var(--text-primary)]">Reminders</div>
+            <div className="text-[10px] text-[var(--text-muted)] line-clamp-1 mt-0.5">Multi-alert alarms</div>
+          </button>
+
+          {/* Action 8: Downloads & Export */}
+          <button
+            onClick={() => handleAction(() => setIsExportModalOpen(true))}
+            className="flex flex-col p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-amber)] active:scale-98 transition-all text-left group"
+          >
+            <div className="w-9 h-9 rounded-xl bg-stone-100 dark:bg-stone-900 text-stone-600 dark:text-stone-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <Download className="w-5 h-5 stroke-[2.2]" />
+            </div>
+            <div className="text-xs font-bold text-[var(--text-primary)]">Downloads Hub</div>
+            <div className="text-[10px] text-[var(--text-muted)] line-clamp-1 mt-0.5">APK & AI model export</div>
           </button>
         </div>
       </div>
