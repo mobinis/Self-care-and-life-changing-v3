@@ -66,12 +66,25 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
     addQuietHourSchedule,
     updateQuietHourSchedule,
     deleteQuietHourSchedule,
-    toggleQuietHourSchedule
+    toggleQuietHourSchedule,
+    addAdvancedReminder,
+    updateAdvancedReminder,
+    deleteAdvancedReminder
   } = useApp();
 
   const settings = state.adaptiveReminderSettings || DEFAULT_ADAPTIVE_REMINDER_SETTINGS;
-  const [selectedFilter, setSelectedFilter] = useState<'all' | 'routines' | 'targets' | 'relationships' | 'circadian' | 'alarms' | 'quiet_hours' | 'missed' | 'settings'>('all');
+  const [selectedFilter, setSelectedFilter] = useState<'all' | 'custom' | 'routines' | 'targets' | 'relationships' | 'circadian' | 'alarms' | 'quiet_hours' | 'missed' | 'settings'>('all');
   const [snoozeMenuOpenId, setSnoozeMenuOpenId] = useState<string | null>(null);
+
+  // Custom Per-Reminder State (Normal vs Intrusive)
+  const [isAddingCustomReminder, setIsAddingCustomReminder] = useState<boolean>(false);
+  const [customTitle, setCustomTitle] = useState<string>('');
+  const [customTime, setCustomTime] = useState<string>('14:00');
+  const [customDate, setCustomDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
+  const [customDeliveryMode, setCustomDeliveryMode] = useState<'normal' | 'intrusive'>('normal');
+  const [customSoundPreset, setCustomSoundPreset] = useState<string>('tibetan_bell');
+  const [customVibration, setCustomVibration] = useState<'none' | 'subtle' | 'pulse' | 'continuous'>('pulse');
+  const [customSnoozeMinutes, setCustomSnoozeMinutes] = useState<number>(10);
 
   // Quiet Hours Form State
   const [isAddingQuietSchedule, setIsAddingQuietSchedule] = useState(false);
@@ -290,6 +303,16 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
               }`}
             >
               All ({activeReminders.length})
+            </button>
+            <button
+              onClick={() => setSelectedFilter('custom')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all ${
+                selectedFilter === 'custom'
+                  ? 'bg-[#3D7D62] text-white shadow-xs'
+                  : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              }`}
+            >
+              🔔 My Reminders ({(state.advancedReminders || []).length})
             </button>
             <button
               onClick={() => setSelectedFilter('routines')}
@@ -910,6 +933,321 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                     </div>
                   </div>
                 ))}
+              </div>
+            </div>
+          ) : selectedFilter === 'custom' ? (
+            /* Custom Reminders with Per-Reminder Delivery Mode Selection */
+            <div className="space-y-4">
+              {/* Header with Permission Status & New Reminder Button */}
+              <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] light:bg-white light:border-[#E5E3DA] space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-xs font-black uppercase tracking-wider text-[#859A90]">
+                      Custom Scheduled Reminders
+                    </h3>
+                    <p className="text-[11px] text-[#859A90] light:text-[#5C655E] mt-0.5">
+                      Choose between gentle normal notification or intrusive full-screen alarm.
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setIsAddingCustomReminder(!isAddingCustomReminder)}
+                    className="px-3 py-1.5 rounded-xl bg-[#3D7D62] text-white text-xs font-bold flex items-center gap-1 active:scale-95 transition-all shadow-xs"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{isAddingCustomReminder ? 'Cancel' : 'New Reminder'}</span>
+                  </button>
+                </div>
+
+                {/* System Notification Permission Bar */}
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#242D29]/60 light:bg-[#FAF9F5] border border-[#384A41]/40 text-xs">
+                  <div className="flex items-center gap-2">
+                    <Smartphone className="w-4 h-4 text-[#87A96B]" />
+                    <span className="font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                      System Notifications
+                    </span>
+                  </div>
+                  <button
+                    onClick={handleToggleWebNotifications}
+                    className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-[#3D7D62]/20 border border-[#3D7D62]/40 text-[#87A96B] hover:bg-[#3D7D62]/30 transition-all"
+                  >
+                    {typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted'
+                      ? '✓ Active / Granted'
+                      : '⚠️ Tap to Enable'}
+                  </button>
+                </div>
+
+                {/* Create Custom Reminder Form */}
+                {isAddingCustomReminder && (
+                  <form
+                    onSubmit={e => {
+                      e.preventDefault();
+                      if (!customTitle.trim()) return;
+                      const [hours, mins] = customTime.split(':').map(Number);
+                      const targetDate = new Date(customDate);
+                      targetDate.setHours(hours || 12, mins || 0, 0, 0);
+
+                      addAdvancedReminder({
+                        title: customTitle.trim(),
+                        linkedEntityId: 'custom_' + Date.now(),
+                        linkedEntityType: 'custom',
+                        scheduledTime: targetDate.getTime(),
+                        alertLevel: customDeliveryMode === 'intrusive' ? 'high_priority' : 'normal',
+                        deliveryMode: customDeliveryMode,
+                        soundPreset: customSoundPreset,
+                        vibrationPattern: customVibration,
+                        snoozeDurationMinutes: customSnoozeMinutes,
+                        status: 'pending'
+                      });
+
+                      setCustomTitle('');
+                      setIsAddingCustomReminder(false);
+                    }}
+                    className="space-y-3.5 pt-3 border-t border-[#384A41]/50"
+                  >
+                    <div>
+                      <label className="text-[11px] font-bold text-[#859A90]">Reminder Title</label>
+                      <input
+                        type="text"
+                        value={customTitle}
+                        onChange={e => setCustomTitle(e.target.value)}
+                        placeholder="e.g. Afternoon Hydration & Posture Reset"
+                        className="w-full mt-1 px-3 py-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E] focus:outline-hidden focus:border-[#3D7D62]"
+                        required
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[11px] font-bold text-[#859A90]">Date</label>
+                        <input
+                          type="date"
+                          value={customDate}
+                          onChange={e => setCustomDate(e.target.value)}
+                          className="w-full mt-1 px-3 py-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-bold text-[#859A90]">Time</label>
+                        <input
+                          type="time"
+                          value={customTime}
+                          onChange={e => setCustomTime(e.target.value)}
+                          className="w-full mt-1 px-3 py-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    {/* How should this reminder alert you? (Normal vs Intrusive) */}
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-bold text-[#859A90]">
+                        How should this reminder alert you?
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {/* Option 1: Normal Notification */}
+                        <div
+                          onClick={() => setCustomDeliveryMode('normal')}
+                          className={`p-3 rounded-xl border cursor-pointer transition-all flex flex-col gap-1 ${
+                            customDeliveryMode === 'normal'
+                              ? 'bg-[#3D7D62]/20 border-[#3D7D62] text-white light:bg-[#EBF4EE]'
+                              : 'bg-[#242D29] border-[#384A41] text-[#859A90] light:bg-[#FAF9F5] light:border-[#E5E3DA]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-base">🔔</span>
+                            <span className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">Normal Mode</span>
+                          </div>
+                          <span className="text-[10px] leading-tight text-[#859A90] light:text-[#5C655E]">
+                            Standard notification shade & peaceful chime
+                          </span>
+                        </div>
+
+                        {/* Option 2: Intrusive Alarm */}
+                        <div
+                          onClick={() => setCustomDeliveryMode('intrusive')}
+                          className={`p-3 rounded-xl border cursor-pointer transition-all flex flex-col gap-1 ${
+                            customDeliveryMode === 'intrusive'
+                              ? 'bg-rose-950/40 border-rose-600 text-white light:bg-rose-50'
+                              : 'bg-[#242D29] border-[#384A41] text-[#859A90] light:bg-[#FAF9F5] light:border-[#E5E3DA]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-base">🚨</span>
+                            <span className="text-xs font-black text-rose-400 light:text-rose-700">Intrusive Alarm</span>
+                          </div>
+                          <span className="text-[10px] leading-tight text-[#859A90] light:text-[#5C655E]">
+                            Full-screen attention alert, continuous tone & snooze
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Sound, Vibration & Snooze Config */}
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="text-[10px] font-bold text-[#859A90]">Sound Tune</label>
+                        <select
+                          value={customSoundPreset}
+                          onChange={e => setCustomSoundPreset(e.target.value)}
+                          className="w-full mt-1 p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[11px] text-[#F4F7F4] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                        >
+                          <option value="tibetan_bell">Tibetan Bell</option>
+                          <option value="sine_chime">Harmonic Chime</option>
+                          <option value="referee_whistle">Referee Whistle</option>
+                          <option value="digital_siren">Digital Siren</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="text-[10px] font-bold text-[#859A90]">Vibration</label>
+                        <select
+                          value={customVibration}
+                          onChange={e => setCustomVibration(e.target.value as any)}
+                          className="w-full mt-1 p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[11px] text-[#F4F7F4] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                        >
+                          <option value="pulse">Pulse</option>
+                          <option value="subtle">Subtle</option>
+                          <option value="continuous">Continuous</option>
+                          <option value="none">None</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="text-[10px] font-bold text-[#859A90]">Snooze Step</label>
+                        <select
+                          value={customSnoozeMinutes}
+                          onChange={e => setCustomSnoozeMinutes(parseInt(e.target.value) || 10)}
+                          className="w-full mt-1 p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[11px] text-[#F4F7F4] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                        >
+                          <option value="5">5 min</option>
+                          <option value="10">10 min</option>
+                          <option value="15">15 min</option>
+                          <option value="30">30 min</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (customDeliveryMode === 'intrusive') {
+                            triggerAlarmModal({
+                              id: 'preview_intrusive_' + Date.now(),
+                              linkedEntityId: 'preview',
+                              linkedEntityType: 'custom',
+                              title: customTitle.trim() || 'Intrusive Alarm Preview',
+                              scheduledTime: Date.now(),
+                              alertLevel: 'high_priority',
+                              deliveryMode: 'intrusive',
+                              soundPreset: customSoundPreset,
+                              vibrationPattern: customVibration,
+                              snoozeCount: 0,
+                              snoozeDurationMinutes: customSnoozeMinutes,
+                              status: 'triggered'
+                            });
+                          } else {
+                            soundManager.playChime('reminder');
+                            soundManager.vibrate([30, 40, 30]);
+                            showToast(`🔔 Normal Preview: "${customTitle || 'Mindful Reminder'}"`);
+                          }
+                        }}
+                        className="py-2.5 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#859A90] hover:text-white flex items-center gap-1 active:scale-95 transition-all light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <span>Test Alert</span>
+                      </button>
+
+                      <button
+                        type="submit"
+                        className="flex-1 py-2.5 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-black shadow-xs active:scale-98 transition-all"
+                      >
+                        Save & Schedule Reminder
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+
+              {/* List of Scheduled Advanced Reminders */}
+              <div className="space-y-2.5">
+                <h4 className="text-xs font-black uppercase tracking-wider text-[#859A90]">
+                  Configured Reminders ({(state.advancedReminders || []).length})
+                </h4>
+
+                {(!state.advancedReminders || state.advancedReminders.length === 0) ? (
+                  <div className="p-6 rounded-2xl bg-[#1B211E]/40 border border-[#384A41] text-center light:bg-white light:border-[#E5E3DA]">
+                    <Bell className="w-8 h-8 text-[#859A90] mx-auto mb-2 opacity-50" />
+                    <p className="text-xs text-[#859A90]">No custom reminders created yet. Tap "+ New Reminder" above!</p>
+                  </div>
+                ) : (
+                  state.advancedReminders.map(rem => {
+                    const isIntrusive = rem.deliveryMode === 'intrusive' || rem.alertLevel === 'high_priority';
+                    const timeStr = new Date(rem.scheduledTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    const dateStr = new Date(rem.scheduledTime).toLocaleDateString([], { month: 'short', day: 'numeric' });
+
+                    return (
+                      <div
+                        key={rem.id}
+                        className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+                          isIntrusive
+                            ? 'border-rose-700/50 bg-rose-950/20 light:bg-rose-50 light:border-rose-300'
+                            : 'border-[#3D7D62]/40 bg-[#1E2923]/30 light:bg-[#EBF4EE] light:border-[#3D7D62]/30'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">
+                              {rem.title}
+                            </span>
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold flex items-center gap-1 ${
+                              isIntrusive
+                                ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+                                : 'bg-[#3D7D62]/20 text-[#34D399] border border-[#3D7D62]/30'
+                            }`}>
+                              <span>{isIntrusive ? '🚨 Intrusive Alarm' : '🔔 Normal'}</span>
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2 mt-1 text-[10px] text-[#859A90] light:text-[#5C655E] flex-wrap">
+                            <span>🕒 {timeStr} ({dateStr})</span>
+                            <span>•</span>
+                            <span>Tune: {rem.soundPreset || 'Chime'}</span>
+                            <span>•</span>
+                            <span>Snooze: {rem.snoozeDurationMinutes || 10}m</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            onClick={() => {
+                              if (isIntrusive) {
+                                triggerAlarmModal(rem);
+                              } else {
+                                soundManager.playChime('reminder');
+                                soundManager.vibrate([30, 40, 30]);
+                                showToast(`🔔 Normal Notification: "${rem.title}"`);
+                              }
+                            }}
+                            className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-white light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                            title="Test alert immediately"
+                          >
+                            <Play className="w-3.5 h-3.5 fill-current" />
+                          </button>
+
+                          <button
+                            onClick={() => deleteAdvancedReminder(rem.id)}
+                            className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-rose-400 light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                            title="Delete reminder"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
           ) : selectedFilter === 'missed' ? (

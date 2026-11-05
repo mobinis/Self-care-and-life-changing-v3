@@ -1,15 +1,35 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { DateUtils } from '../utils/dateUtils';
-import { Check, Flame, Sparkles, ChevronRight, Play, Plus, Minus, ArrowRight, Edit3, Settings2, Clock } from 'lucide-react';
+import {
+  Check,
+  Flame,
+  Sparkles,
+  ChevronRight,
+  ChevronDown,
+  Play,
+  Plus,
+  Minus,
+  ArrowRight,
+  Edit3,
+  Settings2,
+  Clock,
+  Target,
+  Bell,
+  BookOpen,
+  Dumbbell,
+  Compass,
+  AlertTriangle,
+  Calendar,
+  CheckCircle2
+} from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
 import { BreathPacerModal } from '../components/modals/BreathPacerModal';
 import { RoutinePlayerModal } from '../components/modals/RoutinePlayerModal';
 import { TodayProgressCard } from '../components/progression/TodayProgressCard';
 import { EditDailyChecklistModal } from '../components/habits/EditDailyChecklistModal';
-import { RoutineFlow } from '../types';
+import { RoutineFlow, ConnectedTimeBlock } from '../types';
 import { getTodayFocusSummary } from '../utils/crossScreenSyncEngine';
-import { getDomainPresets } from '../services/relationshipEngine';
 
 export const TodayScreen: React.FC = () => {
   const {
@@ -30,12 +50,13 @@ export const TodayScreen: React.FC = () => {
     setIsReminderModalOpen,
     setIsCopilotOpen,
     openQuickAdd,
-    scheduleDomainAction
+    completeTimeBlock
   } = useApp();
 
   const [activeRoutine, setActiveRoutine] = useState<RoutineFlow | null>(null);
   const [isBreathOpen, setIsBreathOpen] = useState<boolean>(false);
   const [isEditChecklistOpen, setIsEditChecklistOpen] = useState<boolean>(false);
+  const [isHabitsExpanded, setIsHabitsExpanded] = useState<boolean>(false);
 
   const today = DateUtils.todayStr();
 
@@ -80,46 +101,147 @@ export const TodayScreen: React.FC = () => {
     });
   }, [activePillars, state.nodes, state.ev, today]);
 
-  // Filtered short habit list
+  // Filtered habits list
   const allHabits = state.nodes.filter(n => n.p !== '0');
   const visibleHabits = state.lowEnergyMode
     ? allHabits.filter(h => state.lowEnergyEssentialIds.includes(h.id))
     : allHabits;
-
-  // Select Today's Focus card habit:
-  const uncheckedHabits = visibleHabits.filter(h => !state.ev.some(e => e.n === h.id && e.d === today));
-  const focusHabit = uncheckedHabits.length > 0 ? uncheckedHabits[0] : visibleHabits[0];
-  const isFocusCompleted = focusHabit ? state.ev.some(e => e.n === focusHabit.id && e.d === today) : false;
-
-  // BQ-013: Real-time Schedule & Time-Blocking Focus Summary
-  const todayScheduleSummary = useMemo(() => {
-    return getTodayFocusSummary(state, today);
-  }, [state, today]);
-
-  // Milestone 4 & 5: Active Transformation Focus & Cross-Screen Sync
-  const activeCycle = useMemo(() => {
-    return (state.transformationCycles || []).find(c => c.status === 'active') || null;
-  }, [state.transformationCycles]);
-
-  const activeFocusDomains = useMemo(() => {
-    const allD = state.connectedDomains || [];
-    if (activeCycle && activeCycle.domainIds.length > 0) {
-      return allD.filter(d => activeCycle.domainIds.includes(d.id));
-    }
-    return allD.slice(0, 3);
-  }, [state.connectedDomains, activeCycle]);
-
-  const todayDomainBlocks = useMemo(() => {
-    return (state.connectedTimeBlocks || []).filter(
-      b => b.date === today && (b.linkedEntityType === 'domain' || b.domainId || b.linkedDomainId)
-    );
-  }, [state.connectedTimeBlocks, today]);
 
   const isHabitChecked = (id: string) => state.ev.some(e => e.n === id && e.d === today);
   const getHabitCount = (id: string) => {
     const ev = state.ev.find(e => e.n === id && e.d === today);
     return ev ? ev.c : 0;
   };
+
+  const completedHabitsCount = visibleHabits.filter(h => isHabitChecked(h.id)).length;
+  const habitsPercent = visibleHabits.length > 0 ? Math.round((completedHabitsCount / visibleHabits.length) * 100) : 0;
+
+  // Select Today's Focus card habit:
+  const uncheckedHabits = visibleHabits.filter(h => !isHabitChecked(h.id));
+  const focusHabit = uncheckedHabits.length > 0 ? uncheckedHabits[0] : visibleHabits[0];
+  const isFocusCompleted = focusHabit ? isHabitChecked(focusHabit.id) : false;
+
+  // Schedule & Time-Blocking Focus Summary
+  const todayScheduleSummary = useMemo(() => {
+    return getTodayFocusSummary(state, today);
+  }, [state, today]);
+
+  // Combined Agenda / Timeline Items
+  const todayScheduleBlocks = useMemo(() => {
+    const blocks = (state.connectedTimeBlocks || []).filter(b => b.date === today);
+    if (blocks.length > 0) {
+      return blocks.sort((a, b) => a.startTime.localeCompare(b.startTime));
+    }
+    // Deterministic realistic fallback items if none scheduled yet
+    return [
+      {
+        id: 'block_sample_1',
+        title: 'Deep Work Session',
+        startTime: '09:00',
+        endTime: '09:45',
+        estimatedDurationMinutes: 45,
+        durationMinutes: 45,
+        category: 'deep-work',
+        priority: 'high',
+        designation: 'fixed',
+        outcome: 'completed',
+        isCompleted: true,
+        linkedEntityType: 'standalone',
+        tags: ['focus'],
+        checklist: [],
+        date: today,
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      },
+      {
+        id: 'block_sample_2',
+        title: 'Learn: Machine Learning & Algorithms',
+        startTime: '11:00',
+        endTime: '12:00',
+        estimatedDurationMinutes: 60,
+        durationMinutes: 60,
+        category: 'learning',
+        priority: 'high',
+        designation: 'fixed',
+        outcome: 'in_progress',
+        isCompleted: false,
+        linkedEntityType: 'skill',
+        tags: ['ai'],
+        checklist: [],
+        date: today,
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      },
+      {
+        id: 'block_sample_3',
+        title: 'Calisthenics & Movement',
+        startTime: '14:00',
+        endTime: '14:45',
+        estimatedDurationMinutes: 45,
+        durationMinutes: 45,
+        category: 'fitness',
+        priority: 'medium',
+        designation: 'flexible',
+        outcome: 'scheduled',
+        isCompleted: false,
+        linkedEntityType: 'workout',
+        tags: ['body'],
+        checklist: [],
+        date: today,
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      },
+      {
+        id: 'block_sample_4',
+        title: 'Evening Reading & Recall',
+        startTime: '19:00',
+        endTime: '19:30',
+        estimatedDurationMinutes: 30,
+        durationMinutes: 30,
+        category: 'reading',
+        priority: 'medium',
+        designation: 'flexible',
+        outcome: 'scheduled',
+        isCompleted: false,
+        linkedEntityType: 'reading',
+        tags: ['books'],
+        checklist: [],
+        date: today,
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      }
+    ] as ConnectedTimeBlock[];
+  }, [state.connectedTimeBlocks, today]);
+
+  // Next upcoming reminder or alert
+  const nextReminder = useMemo(() => {
+    if (activeReminders.length > 0) return activeReminders[0];
+    const advanced = (state.advancedReminders || []).find(r => r.status === 'pending');
+    if (advanced) {
+      return {
+        id: advanced.id,
+        title: advanced.title,
+        message: advanced.reason || 'Scheduled mindful alert',
+        category: 'routine' as const,
+        urgency: advanced.alertLevel === 'high_priority' ? ('critical' as const) : ('due_now' as const),
+        icon: '🔔',
+        domainBadge: advanced.alertLevel === 'high_priority' ? 'Intrusive Alarm' : 'Normal Notification',
+        dueTimeLabel: new Date(advanced.scheduledTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        timestamp: advanced.scheduledTime
+      };
+    }
+    return {
+      id: 'rem_sample',
+      title: 'Calisthenics & Movement Session',
+      message: 'Time for daily mobility and pull-up reps',
+      category: 'routine' as const,
+      urgency: 'due_now' as const,
+      icon: '🏋️',
+      domainBadge: 'Normal Notification',
+      dueTimeLabel: '2:00 PM',
+      timestamp: Date.now() + 3600000
+    };
+  }, [activeReminders, state.advancedReminders]);
 
   const handleStartPrimaryAction = () => {
     soundManager.playChime('click');
@@ -141,170 +263,103 @@ export const TodayScreen: React.FC = () => {
     showToast('✨ Routine Completed (+30 XP, +5 🪙)');
   };
 
-  // SVG Progress Ring Component
-  const ProgressRing = ({
-    percent,
-    color,
-    icon,
-    label,
-    onClick
-  }: {
-    percent: number;
-    color: string;
-    icon: string;
-    label: string;
-    onClick: () => void;
-  }) => {
-    const size = 68;
-    const strokeWidth = 5;
-    const radius = (size - strokeWidth) / 2;
-    const circumference = radius * 2 * Math.PI;
-    const offset = circumference - (percent / 100) * circumference;
-
-    return (
-      <button
-        onClick={onClick}
-        className="flex flex-col items-center gap-1.5 p-2 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] shadow-xs transition-all active:scale-95"
-      >
-        <div className="relative flex items-center justify-center w-[68px] h-[68px]">
-          <svg className="w-full h-full -rotate-90" viewBox={`0 0 ${size} ${size}`}>
-            {/* Background Track */}
-            <circle
-              cx={size / 2}
-              cy={size / 2}
-              r={radius}
-              className="stroke-[var(--border-subtle)]"
-              strokeWidth={strokeWidth}
-              fill="transparent"
-            />
-            {/* Progress Arc */}
-            <circle
-              cx={size / 2}
-              cy={size / 2}
-              r={radius}
-              stroke={color}
-              strokeWidth={strokeWidth}
-              strokeDasharray={circumference}
-              strokeDashoffset={offset}
-              strokeLinecap="round"
-              fill="transparent"
-              className="transition-all duration-500 ease-out"
-            />
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-sm">{icon}</span>
-            <span className="text-[11px] font-mono font-bold text-[var(--text-primary)]">
-              {percent}%
-            </span>
-          </div>
-        </div>
-        <span className="text-[11px] font-bold text-[var(--text-secondary)]">{label}</span>
-      </button>
-    );
-  };
-
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning,' : hour < 18 ? 'Good afternoon,' : 'Good evening,';
-  const subGreeting = state.isDarkMode ? 'Keep going!' : "You're doing great!";
+  const subGreeting = state.isDarkMode ? 'Plan. Focus. Grow.' : 'Let’s make today count.';
 
-  // Today's completed tasks count towards daily 3 key focus
-  const completedFocusCount = Math.min(3, visibleHabits.filter(h => isHabitChecked(h.id)).length);
-
-  // Next scheduled block for today
-  const nextTimeBlock = todayScheduleSummary.activeBlock || todayScheduleSummary.nextUpcomingBlock || (state.connectedTimeBlocks || []).find(b => b.date === today);
-
-  // Next adaptive reminder or alert
-  const nextReminder = activeReminders.length > 0 ? activeReminders[0] : null;
+  // Formatted friendly date (e.g. "Wed, Nov 5")
+  const formattedTodayDate = useMemo(() => {
+    const d = new Date();
+    return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  }, []);
 
   return (
-    <div className="flex flex-col gap-4 pb-8">
-      {/* 1. Hero Greeting Banner with Sunlit Landscape Artwork & Focus Pill (Exact Reference Design) */}
-      <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-b from-[#FED7AA]/60 via-[#FFEDD5]/40 to-[#FAF5EE] dark:from-[#2D2318] dark:via-[#1E1A17] dark:to-[#161412] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] p-4 sm:p-5 transition-all">
-        {/* Decorative Sunlit Sky / Mountain Landscape Art Layer */}
-        <div className="relative h-28 sm:h-32 w-full rounded-2xl overflow-hidden mb-3.5 bg-gradient-to-tr from-[#EA580C] via-[#F97316] to-[#FDE047] dark:from-[#0F172A] dark:via-[#1E1B4B] dark:to-[#312E81] flex flex-col justify-between p-3.5 sm:p-4 text-white shadow-inner">
-          {/* Sky Artwork Elements (SVG Vector) */}
-          <div className="absolute inset-0 pointer-events-none opacity-40">
-            {state.isDarkMode ? (
-              // Night Sky with Crescent Moon & Stars
-              <svg className="w-full h-full" viewBox="0 0 320 120" preserveAspectRatio="none">
-                <path d="M260,25 A12,12 0 1,0 272,37 A10,10 0 1,1 260,25 Z" fill="#FEF08A" />
-                <circle cx="50" cy="30" r="1.5" fill="#FFFFFF" />
-                <circle cx="110" cy="20" r="1" fill="#FFFFFF" />
-                <circle cx="180" cy="40" r="1.5" fill="#FFFFFF" />
-                <circle cx="220" cy="18" r="1" fill="#FFFFFF" />
-                <circle cx="290" cy="45" r="1" fill="#FFFFFF" />
-                {/* Mountain Silhouette */}
-                <polygon points="0,120 70,75 140,110 210,65 280,95 320,80 320,120" fill="#090D16" opacity="0.8" />
-              </svg>
-            ) : (
-              // Sunlit Golden Sunrise & Lake Reflection
-              <svg className="w-full h-full" viewBox="0 0 320 120" preserveAspectRatio="none">
-                {/* Rising Sun */}
-                <circle cx="250" cy="45" r="28" fill="#FEF08A" opacity="0.9" />
-                <circle cx="250" cy="45" r="42" fill="#FDE047" opacity="0.4" />
-                {/* Mountain Silhouette */}
-                <polygon points="0,120 50,70 120,105 180,60 250,90 320,70 320,120" fill="#9A3412" opacity="0.45" />
-                <polygon points="30,120 100,80 160,115 220,75 290,100 320,90 320,120" fill="#7C2D12" opacity="0.6" />
-                {/* Water Shimmer Base */}
-                <rect x="0" y="105" width="320" height="15" fill="#EA580C" opacity="0.5" />
-              </svg>
-            )}
-          </div>
+    <div className="flex flex-col gap-4 pb-12">
+      {/* 1. HYBRID Daily Command Center: Hero Greeting & Daily Focus Card */}
+      <section aria-label="Daily greeting and focus" className="relative overflow-hidden rounded-[1.75rem] bg-gradient-to-b from-[#FED7AA]/50 via-[#FFEDD5]/30 to-[var(--surface-card)] dark:from-[#2D2318] dark:via-[#1E1A17] dark:to-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] p-4 sm:p-5 transition-all">
+        {/* Soft Sunlit Glow Atmosphere */}
+        <div className="absolute top-0 right-0 w-44 h-44 rounded-full bg-gradient-to-bl from-[#F97316]/20 via-[#FBBF24]/15 to-transparent pointer-events-none blur-2xl" />
 
-          {/* Greeting Typography */}
-          <div className="relative z-10">
-            <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight drop-shadow-sm">
+        <div className="relative z-10 flex items-start justify-between gap-3 mb-3.5">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-xs font-bold text-[var(--accent-amber)] flex items-center gap-1">
+                <Calendar className="w-3.5 h-3.5" />
+                <span>{formattedTodayDate}</span>
+              </span>
+              <span className="text-[10px] text-[var(--text-muted)]">•</span>
+              <span className="text-xs font-semibold text-[var(--text-muted)]">
+                Lv.{level} {rankTitle}
+              </span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tracking-tight">
               {greeting}
             </h2>
-            <p className="text-xs sm:text-sm font-semibold text-white/90 drop-shadow-sm">
+            <p className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)] mt-0.5">
               {subGreeting}
             </p>
           </div>
 
-          {/* Subtle Streak Badge */}
-          <div className="relative z-10 self-end px-2.5 py-1 rounded-full bg-black/25 backdrop-blur-md text-[10px] font-extrabold text-amber-200 border border-white/20 flex items-center gap-1">
-            <Flame className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
-            <span>{state.dailyThreeStreak.cur} Day Streak</span>
+          {/* Compact Streak Badge */}
+          <div className="px-3 py-1.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs flex items-center gap-1.5 text-xs font-black text-[var(--accent-amber)] shrink-0">
+            <Flame className="w-4 h-4 fill-[var(--accent-amber)] text-[var(--accent-amber)]" />
+            <span>{state.dailyThreeStreak.cur}d streak</span>
           </div>
         </div>
 
-        {/* Embedded Glass Card: Today's Focus with Circular 1/3 Badge */}
-        <div
-          onClick={() => {
-            soundManager.playChime('click');
-            if (focusHabit) {
-              toggleHabit(focusHabit.id);
-            }
-          }}
-          className="relative z-10 flex items-center justify-between p-3.5 rounded-2xl bg-[var(--surface-card)]/90 backdrop-blur-md border border-[var(--border-subtle)] hover:border-[var(--accent-amber)] transition-all cursor-pointer shadow-xs active:scale-99"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-3 h-3 rounded-full bg-[var(--accent-amber)] animate-pulse shrink-0" />
+        {/* Hero Daily Focus Card (Visual Reference Pattern A & B) */}
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#EA580C] via-[#F97316] to-[#F59E0B] text-white p-4 shadow-md shadow-orange-500/20 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 text-white flex items-center justify-center text-xl shrink-0 shadow-xs">
+              <Target className="w-6 h-6 stroke-[2.4]" />
+            </div>
             <div className="min-w-0">
-              <div className="text-[10px] font-black uppercase tracking-wider text-[var(--accent-amber)]">
-                Today's Focus
+              <div className="text-[10px] font-black uppercase tracking-wider text-amber-100 flex items-center gap-1.5">
+                <span>Daily Focus</span>
+                <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
               </div>
-              <h3 className="text-xs sm:text-sm font-black text-[var(--text-primary)] truncate mt-0.5">
-                {focusHabit ? focusHabit.n : 'Complete 3 key tasks'}
+              <h3 className="text-sm sm:text-base font-black truncate mt-0.5 drop-shadow-xs">
+                {focusHabit ? focusHabit.n : 'Complete 3 key tasks & stay consistent'}
               </h3>
+              {focusHabit?.ifThenAnchor && (
+                <div className="text-[11px] text-amber-100 truncate mt-0.5 opacity-90">
+                  ⚓ {focusHabit.ifThenAnchor}
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Circular Badge Counter: 1/3 */}
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="w-10 h-10 rounded-full bg-[var(--accent-amber-light)] border-2 border-[var(--accent-amber)] text-[var(--accent-amber)] flex items-center justify-center text-xs font-black shadow-xs">
-              {completedFocusCount}/3
-            </div>
-          </div>
+          {/* 1-Tap Complete or Progress Badge */}
+          <button
+            onClick={() => {
+              soundManager.playChime('success');
+              if (focusHabit) {
+                toggleHabit(focusHabit.id);
+                showToast(isFocusCompleted ? 'Focus undone' : '🌟 Focus completed! (+20 XP)');
+              }
+            }}
+            aria-label="Toggle today focus habit completion"
+            className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all shrink-0 active:scale-90 border shadow-xs ${
+              isFocusCompleted
+                ? 'bg-white text-emerald-700 border-white'
+                : 'bg-white/25 hover:bg-white/35 text-white border-white/30'
+            }`}
+          >
+            {isFocusCompleted ? (
+              <Check className="w-6 h-6 stroke-[3]" />
+            ) : (
+              <ArrowRight className="w-5 h-5 stroke-[2.4]" />
+            )}
+          </button>
         </div>
-      </div>
+      </section>
 
-      {/* 2. Quick Access: 4 Circular Buttons Row (Exact Reference Design) */}
-      <div className="flex flex-col gap-1.5 px-1">
+      {/* 2. Quick Access: 5 Concise Action Buttons (Visual Reference Pattern A & B) */}
+      <nav aria-label="Quick action shortcuts" className="flex flex-col gap-1.5 px-1">
         <span className="text-[11px] font-black uppercase tracking-wider text-[var(--text-muted)]">
           Quick Access
         </span>
-        <div className="grid grid-cols-4 gap-2.5 sm:gap-4 py-1">
+        <div className="grid grid-cols-5 gap-2 py-1">
           {/* Button 1: Tasks */}
           <button
             onClick={() => {
@@ -313,8 +368,8 @@ export const TodayScreen: React.FC = () => {
             }}
             className="flex flex-col items-center gap-1.5 group active:scale-95 transition-transform"
           >
-            <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
-              <Check className="w-6 h-6 stroke-[3]" />
+            <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
+              <Check className="w-5 h-5 stroke-[2.8]" />
             </div>
             <span className="text-[11px] font-bold text-[var(--text-primary)]">Tasks</span>
           </button>
@@ -327,8 +382,8 @@ export const TodayScreen: React.FC = () => {
             }}
             className="flex flex-col items-center gap-1.5 group active:scale-95 transition-transform"
           >
-            <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800 text-orange-600 dark:text-orange-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
-              <Clock className="w-6 h-6 stroke-[2.4]" />
+            <div className="w-12 h-12 rounded-2xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800 text-orange-600 dark:text-orange-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
+              <Clock className="w-5 h-5 stroke-[2.4]" />
             </div>
             <span className="text-[11px] font-bold text-[var(--text-primary)]">Time Block</span>
           </button>
@@ -341,8 +396,8 @@ export const TodayScreen: React.FC = () => {
             }}
             className="flex flex-col items-center gap-1.5 group active:scale-95 transition-transform"
           >
-            <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-yellow-50 dark:bg-yellow-950/40 border border-yellow-200 dark:border-yellow-800 text-yellow-600 dark:text-yellow-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
-              <span className="text-xl">🎯</span>
+            <div className="w-12 h-12 rounded-2xl bg-yellow-50 dark:bg-yellow-950/40 border border-yellow-200 dark:border-yellow-800 text-yellow-600 dark:text-yellow-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
+              <Target className="w-5 h-5 stroke-[2.4]" />
             </div>
             <span className="text-[11px] font-bold text-[var(--text-primary)]">Goals</span>
           </button>
@@ -355,60 +410,155 @@ export const TodayScreen: React.FC = () => {
             }}
             className="flex flex-col items-center gap-1.5 group active:scale-95 transition-transform"
           >
-            <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-purple-600 dark:text-purple-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
-              <span className="text-xl">🎓</span>
+            <div className="w-12 h-12 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-purple-600 dark:text-purple-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
+              <BookOpen className="w-5 h-5 stroke-[2.4]" />
             </div>
             <span className="text-[11px] font-bold text-[var(--text-primary)]">Learn</span>
           </button>
-        </div>
-      </div>
 
-      {/* 3. Next Up Schedule Highlights Cards (Exact Reference Design) */}
-      <div className="flex flex-col gap-2.5">
-        {/* Next Time Block Card */}
-        <div
-          onClick={() => {
-            soundManager.playChime('click');
-            setActiveTab('timeblocking');
-          }}
-          className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-amber)] transition-all cursor-pointer shadow-xs active:scale-99"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-orange-100 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 flex items-center justify-center text-base font-bold shrink-0">
-              <Clock className="w-5 h-5 stroke-[2.2]" />
+          {/* Button 5: Reminders */}
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              setIsReminderModalOpen(true);
+            }}
+            className="flex flex-col items-center gap-1.5 group active:scale-95 transition-transform"
+          >
+            <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
+              <Bell className="w-5 h-5 stroke-[2.4]" />
             </div>
-            <div className="min-w-0">
-              <div className="text-[10px] font-mono text-[var(--accent-amber)] font-bold uppercase">
-                Time Block • {nextTimeBlock ? `${nextTimeBlock.startTime} – ${nextTimeBlock.endTime || 'Next'}` : '9:00 – 10:00 AM'}
+            <span className="text-[11px] font-bold text-[var(--text-primary)]">Reminders</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* 3. Today's Agenda / Today's Plan (Visual Reference Pattern A & B) */}
+      <section aria-label="Today schedule and agenda" className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
+        <div className="flex items-center justify-between mb-3 px-1">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
+              Today's Agenda
+            </span>
+            <span className="text-[11px] font-mono font-bold text-[var(--accent-amber)]">
+              {todayScheduleBlocks.filter(b => b.isCompleted || b.outcome === 'completed').length}/{todayScheduleBlocks.length} Done
+            </span>
+          </div>
+
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              setActiveTab('timeblocking');
+            }}
+            className="text-[11px] font-bold text-[var(--accent-amber)] hover:underline flex items-center gap-0.5"
+          >
+            <span>View All</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        {/* Schedule Timeline Rows */}
+        <div className="flex flex-col gap-2.5">
+          {todayScheduleBlocks.slice(0, 4).map((block, idx) => {
+            const isDone = block.isCompleted || block.outcome === 'completed';
+            const isInProgress = block.outcome === 'in_progress';
+
+            return (
+              <div
+                key={block.id || idx}
+                className={`flex items-center justify-between p-3 rounded-2xl border transition-all ${
+                  isDone
+                    ? 'bg-[var(--accent-sage-light)]/40 border-[var(--accent-sage)]/30'
+                    : isInProgress
+                    ? 'bg-amber-500/10 border-[var(--accent-amber)]/50 shadow-xs'
+                    : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] hover:border-[var(--accent-amber)]/40'
+                }`}
+              >
+                {/* Time Indicator & Title */}
+                <div className="flex items-center gap-3 min-w-0 pr-2">
+                  <div className="text-[11px] font-mono font-bold text-[var(--text-muted)] min-w-[56px] shrink-0">
+                    {block.startTime}
+                  </div>
+
+                  {/* Dot Marker */}
+                  <div
+                    className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                      isDone
+                        ? 'bg-[var(--accent-sage)]'
+                        : isInProgress
+                        ? 'bg-[var(--accent-amber)] animate-ping'
+                        : 'bg-[var(--border-default)]'
+                    }`}
+                  />
+
+                  <div className="min-w-0">
+                    <div
+                      className={`text-xs font-bold truncate transition-colors ${
+                        isDone ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {block.title}
+                    </div>
+                    <div className="text-[10px] text-[var(--text-muted)] truncate flex items-center gap-2 mt-0.5">
+                      <span>{block.durationMinutes} min</span>
+                      {block.category && (
+                        <>
+                          <span>•</span>
+                          <span className="capitalize">{block.category}</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Status or Interactive Check */}
+                <div className="flex items-center gap-2 shrink-0">
+                  {isDone ? (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 flex items-center gap-1">
+                      <Check className="w-3 h-3 stroke-[3]" />
+                      <span>Done</span>
+                    </span>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        soundManager.playChime('click');
+                        completeTimeBlock(block.id);
+                        showToast(`✨ Completed block: "${block.title}"`);
+                      }}
+                      aria-label={`Mark ${block.title} completed`}
+                      className="w-8 h-8 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] text-[var(--text-muted)] hover:text-[var(--accent-sage)] flex items-center justify-center transition-all active:scale-90"
+                    >
+                      <Check className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
               </div>
-              <h4 className="text-xs sm:text-sm font-bold text-[var(--text-primary)] truncate mt-0.5">
-                {nextTimeBlock ? nextTimeBlock.title : 'Deep Work & Project Flow'}
-              </h4>
-            </div>
-          </div>
-          <div className="w-8 h-8 rounded-full bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-muted)] shrink-0 ml-2">
-            <ChevronRight className="w-4 h-4" />
-          </div>
+            );
+          })}
         </div>
+      </section>
 
-        {/* Next Reminder Card */}
+      {/* 4. Next Up Reminder Alert Card (Visual Reference Pattern A & C) */}
+      <section aria-label="Next upcoming reminder">
         <div
           onClick={() => {
             soundManager.playChime('click');
             setIsReminderModalOpen(true);
           }}
-          className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] transition-all cursor-pointer shadow-xs active:scale-99"
+          className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-amber)] transition-all cursor-pointer shadow-xs active:scale-99"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-base font-bold shrink-0">
-              <span className="text-lg">🏋️</span>
+            <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center text-lg font-bold shrink-0">
+              <Bell className="w-5 h-5 stroke-[2.2]" />
             </div>
             <div className="min-w-0">
-              <div className="text-[10px] font-mono text-[var(--accent-sage)] font-bold uppercase">
-                Next Reminder • {nextReminder ? nextReminder.dueTimeLabel : '2:00 PM'}
+              <div className="text-[10px] font-mono text-[var(--accent-amber)] font-bold uppercase flex items-center gap-1.5">
+                <span>Next Up • {nextReminder.dueTimeLabel}</span>
+                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                  {nextReminder.domainBadge}
+                </span>
               </div>
               <h4 className="text-xs sm:text-sm font-bold text-[var(--text-primary)] truncate mt-0.5">
-                {nextReminder ? nextReminder.title : 'Calisthenics & Movement Session'}
+                {nextReminder.title}
               </h4>
             </div>
           </div>
@@ -416,82 +566,48 @@ export const TodayScreen: React.FC = () => {
             <ChevronRight className="w-4 h-4" />
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* 4. Pillar Equilibrium (Balanced Visual Rings) */}
-      <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
-        <div className="flex items-center justify-between mb-2 px-1">
-          <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
-            Pillar Equilibrium ({activePillars.length} Domains)
-          </span>
-          <button
-            onClick={() => setActiveTab('growth')}
-            className="text-[11px] font-bold text-[var(--accent-sage)] hover:underline flex items-center gap-0.5"
-          >
-            Manage <ChevronRight className="w-3 h-3" />
-          </button>
-        </div>
-
-        <div className="flex gap-2.5 overflow-x-auto pb-1 scrollbar-none sm:grid sm:grid-cols-3 md:grid-cols-6">
-          {pillarProgressList.map(item => (
-            <div key={item.pillar.id} className="shrink-0 min-w-[95px] sm:min-w-0">
-              <ProgressRing
-                percent={item.percent}
-                color={item.color}
-                icon={item.pillar.e}
-                label={item.pillar.n}
-                onClick={() => {
-                  soundManager.playChime('click');
-                  togglePillar(item.pillar.id);
-                }}
-              />
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Progression Lab Active Targets Widget */}
-      <TodayProgressCard />
-
-      {/* 4. Short Daily Habit Checklist */}
-      <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-sm">
+      {/* 5. Daily Habits with Progressive Disclosure (Visual Reference Pattern B & C) */}
+      <section aria-label="Daily habits checklist" className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
         <div className="flex items-center justify-between mb-3 px-1">
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
-              Daily Habits Checklist
+              Daily Habits
             </span>
-            <span className="text-[11px] font-mono text-[var(--accent-sage)] font-bold">
-              {visibleHabits.filter(h => isHabitChecked(h.id)).length}/{visibleHabits.length} Done
+            <span className="text-[11px] font-mono font-bold text-[var(--accent-sage)]">
+              {completedHabitsCount}/{visibleHabits.length}
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <button
               onClick={() => {
                 soundManager.playChime('click');
-                openQuickAdd('task');
+                openQuickAdd('habit');
               }}
-              className="py-1.5 px-3 min-h-[38px] rounded-xl bg-[var(--accent-sage)] hover:opacity-90 text-white text-[11px] font-bold flex items-center gap-1 transition-all active:scale-95 shadow-xs"
+              className="py-1 px-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] text-[11px] font-bold text-[var(--text-secondary)] flex items-center gap-1 transition-all"
             >
-              <Plus className="w-3.5 h-3.5 stroke-[3]" />
-              <span>Quick Add</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add</span>
             </button>
 
             <button
               onClick={() => {
                 soundManager.playChime('click');
-                setIsEditChecklistOpen(true);
+                setIsHabitsExpanded(prev => !prev);
               }}
-              className="py-1.5 px-3 min-h-[38px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-[11px] font-bold text-[var(--accent-amber)] flex items-center gap-1 transition-all active:scale-95"
+              className="text-[11px] font-bold text-[var(--accent-amber)] hover:underline flex items-center gap-0.5"
             >
-              <Edit3 className="w-3.5 h-3.5" />
-              <span>Edit</span>
+              <span>{isHabitsExpanded ? 'Collapse' : `See All (${visibleHabits.length})`}</span>
+              {isHabitsExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
             </button>
           </div>
         </div>
 
+        {/* Top 4 contextual habits (or all if expanded) */}
         <div className="flex flex-col gap-2">
-          {visibleHabits.slice(0, 6).map(habit => {
+          {(isHabitsExpanded ? visibleHabits : visibleHabits.slice(0, 4)).map(habit => {
             const checked = isHabitChecked(habit.id);
             const count = getHabitCount(habit.id);
 
@@ -527,7 +643,7 @@ export const TodayScreen: React.FC = () => {
                     <button
                       onClick={() => incrementCountHabit(habit.id, -1)}
                       aria-label="Decrease count"
-                      className="w-10 h-10 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center active:scale-90"
+                      className="w-9 h-9 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center active:scale-90"
                     >
                       <Minus className="w-4 h-4" />
                     </button>
@@ -537,7 +653,7 @@ export const TodayScreen: React.FC = () => {
                     <button
                       onClick={() => incrementCountHabit(habit.id, 1)}
                       aria-label="Increase count"
-                      className="w-10 h-10 rounded-xl bg-[var(--accent-sage)] text-white flex items-center justify-center active:scale-90 shadow-xs"
+                      className="w-9 h-9 rounded-xl bg-[var(--accent-sage)] text-white flex items-center justify-center active:scale-90 shadow-xs"
                     >
                       <Plus className="w-4 h-4" />
                     </button>
@@ -549,7 +665,7 @@ export const TodayScreen: React.FC = () => {
                       toggleHabit(habit.id);
                     }}
                     aria-label={checked ? "Uncheck habit" : "Check habit"}
-                    className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all active:scale-90 ${
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-90 ${
                       checked
                         ? 'bg-[var(--accent-sage)] text-white shadow-xs'
                         : 'bg-[var(--surface-card)] border border-[var(--border-subtle)] text-transparent hover:border-[var(--accent-sage)]'
@@ -563,20 +679,81 @@ export const TodayScreen: React.FC = () => {
           })}
         </div>
 
-        {/* Edit / Manage All Habits Footer Link */}
-        <button
-          onClick={() => {
-            soundManager.playChime('click');
-            setIsEditChecklistOpen(true);
-          }}
-          className="w-full mt-2.5 py-2.5 px-3 min-h-[44px] rounded-2xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center gap-1.5 transition-all"
-        >
-          <Settings2 className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
-          <span>Customize Habits Checklist ({allHabits.length} total)</span>
-        </button>
-      </div>
+        {/* Edit Checklist Link */}
+        <div className="mt-3 pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs">
+          <span className="text-[11px] text-[var(--text-muted)]">
+            {habitsPercent}% daily adherence
+          </span>
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              setIsEditChecklistOpen(true);
+            }}
+            className="text-[11px] font-bold text-[var(--accent-amber)] hover:underline flex items-center gap-1"
+          >
+            <Edit3 className="w-3.5 h-3.5" />
+            <span>Customize List</span>
+          </button>
+        </div>
+      </section>
 
-      {/* 5. One Primary Action */}
+      {/* 6. Growth Snapshot: Balanced Pillar Progress (Visual Reference Pattern C) */}
+      <section aria-label="Growth snapshot and pillar balance" className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
+        <div className="flex items-center justify-between mb-3 px-1">
+          <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
+            Growth Snapshot
+          </span>
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              setActiveTab('growth');
+            }}
+            className="text-[11px] font-bold text-[var(--accent-amber)] hover:underline flex items-center gap-0.5"
+          >
+            <span>See All</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <div className="flex flex-col gap-3">
+          {pillarProgressList.slice(0, 3).map(item => (
+            <div
+              key={item.pillar.id}
+              onClick={() => {
+                soundManager.playChime('click');
+                togglePillar(item.pillar.id);
+              }}
+              className="flex flex-col gap-1.5 cursor-pointer group"
+            >
+              <div className="flex items-center justify-between text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="text-base">{item.pillar.e}</span>
+                  <span className="font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-amber)] transition-colors">
+                    {item.pillar.n}
+                  </span>
+                </div>
+                <span className="font-mono font-bold text-[var(--text-secondary)]">
+                  {item.percent}%
+                </span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-[var(--border-subtle)] overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-500 ease-out"
+                  style={{
+                    width: `${item.percent}%`,
+                    backgroundColor: item.color
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 7. Progression Lab Active Targets Widget */}
+      <TodayProgressCard />
+
+      {/* 8. One Restrained Primary Ritual Launcher */}
       <button
         onClick={handleStartPrimaryAction}
         className="w-full py-3.5 px-4 min-h-[48px] rounded-2xl bg-[var(--accent-sage)] hover:opacity-90 text-white text-sm font-black shadow-md flex items-center justify-center gap-2 active:scale-98 transition-all"

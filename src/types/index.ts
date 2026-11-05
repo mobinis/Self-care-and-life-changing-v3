@@ -607,6 +607,8 @@ export interface QuietHourSchedule {
   allowedCategories: string[];
 }
 
+export type ReminderDeliveryMode = 'normal' | 'intrusive';
+
 export interface AdvancedReminder {
   id: string;
   linkedEntityId: string;
@@ -615,6 +617,7 @@ export interface AdvancedReminder {
   reason?: string;
   scheduledTime: number; // UTC timestamp
   alertLevel: AlertLevel;
+  deliveryMode?: ReminderDeliveryMode; // 'normal' standard notification or 'intrusive' full-screen alarm
   soundPreset: string;
   customAudioKey?: string;
   vibrationPattern: 'none' | 'subtle' | 'pulse' | 'sos' | 'continuous';
@@ -622,6 +625,7 @@ export interface AdvancedReminder {
   maxRepetitions?: number;
   escalateLevel?: boolean;
   snoozeCount: number;
+  snoozeDurationMinutes?: number;
   status: 'pending' | 'triggered' | 'snoozed' | 'acknowledged' | 'missed';
   dismissedAt?: number;
   isAcknowledged?: boolean;
@@ -1117,6 +1121,7 @@ export interface AdaptiveReminderItem {
   message: string;
   category: AdaptiveReminderCategory;
   urgency: AdaptiveUrgency;
+  deliveryMode?: ReminderDeliveryMode;
   icon: string;
   domainBadge: string;
   dueTimeLabel: string;

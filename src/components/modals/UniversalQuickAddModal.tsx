@@ -12,7 +12,10 @@ import {
   Sprout,
   Brain,
   Layers,
-  ArrowRight
+  ArrowRight,
+  Bell,
+  AlertOctagon,
+  Volume2
 } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 import {
@@ -37,12 +40,13 @@ export const UniversalQuickAddModal: React.FC = () => {
     addConnectedGoal,
     addConnectedTimeBlock,
     addSkillNode,
+    addAdvancedReminder,
     showToast,
     awardXp,
     awardCoins
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'task' | 'timeblock' | 'goal' | 'habit' | 'skill'>('task');
+  const [activeTab, setActiveTab] = useState<'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder'>('task');
 
   // Shared / Task Form State
   const [taskTitle, setTaskTitle] = useState('');
@@ -87,6 +91,14 @@ export const UniversalQuickAddModal: React.FC = () => {
   const [skillName, setSkillName] = useState('');
   const [skillPillar, setSkillPillar] = useState<'learn' | 'build' | 'body'>('learn');
 
+  // Reminder Form State
+  const [reminderTitle, setReminderTitle] = useState('');
+  const [reminderDate, setReminderDate] = useState('');
+  const [reminderTime, setReminderTime] = useState('12:00');
+  const [reminderDeliveryMode, setReminderDeliveryMode] = useState<'normal' | 'intrusive'>('normal');
+  const [reminderSound, setReminderSound] = useState('tibetan_bell');
+  const [reminderSnooze, setReminderSnooze] = useState<number>(10);
+
   // Error state
   const [validationError, setValidationError] = useState<string | null>(null);
 
@@ -109,6 +121,10 @@ export const UniversalQuickAddModal: React.FC = () => {
       setBlockStartTime(initialTime);
       setBlockDuration(initialDuration);
       if (quickAddPrefill.title) setBlockTitle(quickAddPrefill.title);
+
+      setReminderDate(initialDate);
+      if (quickAddPrefill.startTime) setReminderTime(quickAddPrefill.startTime);
+      if (quickAddPrefill.title) setReminderTitle(quickAddPrefill.title);
 
       setValidationError(null);
     }
@@ -287,6 +303,42 @@ export const UniversalQuickAddModal: React.FC = () => {
     setIsQuickAddOpen(false);
   };
 
+  // Submit Handler for Reminder
+  const handleReminderSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reminderTitle.trim()) {
+      setValidationError('Reminder title is required.');
+      return;
+    }
+
+    const [hours, minutes] = reminderTime.split(':').map(Number);
+    const scheduledDate = reminderDate ? new Date(reminderDate) : new Date();
+    scheduledDate.setHours(isNaN(hours) ? 12 : hours, isNaN(minutes) ? 0 : minutes, 0, 0);
+
+    addAdvancedReminder({
+      linkedEntityId: 'quick-add-' + Date.now(),
+      linkedEntityType: 'custom',
+      title: reminderTitle.trim(),
+      scheduledTime: scheduledDate.getTime(),
+      alertLevel: reminderDeliveryMode === 'intrusive' ? 'high_priority' : 'normal',
+      deliveryMode: reminderDeliveryMode,
+      soundPreset: reminderSound,
+      vibrationPattern: reminderDeliveryMode === 'intrusive' ? 'sos' : 'subtle',
+      snoozeDurationMinutes: reminderSnooze,
+      status: 'pending'
+    });
+
+    awardXp(10, 'Created reminder');
+    awardCoins(2);
+    soundManager.playChime('success');
+    showToast(
+      reminderDeliveryMode === 'intrusive'
+        ? `🚨 Intrusive alarm set for ${reminderTime} (+10 XP)!`
+        : `🔔 Reminder scheduled for ${reminderTime} (+10 XP)!`
+    );
+    setIsQuickAddOpen(false);
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
       <div className="relative w-full max-w-xl max-h-[92vh] flex flex-col bg-[#1B211E] border border-[#384A41] rounded-3xl shadow-2xl overflow-hidden light:bg-white light:border-[#E5E3DA] animate-scale-up">
@@ -323,7 +375,8 @@ export const UniversalQuickAddModal: React.FC = () => {
             { id: 'timeblock', label: 'Time Block', icon: '⏱️' },
             { id: 'goal', label: 'Goal', icon: '🎯' },
             { id: 'habit', label: 'Habit Anchor', icon: '🌱' },
-            { id: 'skill', label: 'Skill', icon: '🧠' }
+            { id: 'skill', label: 'Skill', icon: '🧠' },
+            { id: 'reminder', label: 'Reminder', icon: '🔔' }
           ].map(tab => (
             <button
               key={tab.id}
@@ -926,6 +979,177 @@ export const UniversalQuickAddModal: React.FC = () => {
               >
                 <Brain className="w-4 h-4 stroke-[2.5]" />
                 <span>Add Skill Focus (+15 XP)</span>
+              </button>
+            </form>
+          )}
+
+          {/* TAB 6: REMINDER FORM (NORMAL VS INTRUSIVE) */}
+          {activeTab === 'reminder' && (
+            <form onSubmit={handleReminderSubmit} className="flex flex-col gap-4">
+              <div>
+                <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                  Reminder Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={reminderTitle}
+                  onChange={e => setReminderTitle(e.target.value)}
+                  placeholder="e.g. Evening Wind Down & Magnesium, Critical Client Sync"
+                  className="w-full py-2.5 px-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] text-sm text-[#F4F7F4] placeholder-[#859A90]/60 focus:border-[#3D7D62] outline-none light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  autoFocus
+                />
+              </div>
+
+              {/* Date & Time */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                    Date
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={reminderDate}
+                    onChange={e => setReminderDate(e.target.value)}
+                    className="w-full py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                    Alert Time
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={reminderTime}
+                    onChange={e => setReminderTime(e.target.value)}
+                    className="w-full py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  />
+                </div>
+              </div>
+
+              {/* PER-REMINDER DELIVERY MODE: Normal vs Intrusive */}
+              <div className="p-3.5 rounded-2xl bg-[#242D29]/90 border border-[#384A41] flex flex-col gap-2.5 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E] uppercase tracking-wider">
+                    How should this reminder alert you?
+                  </span>
+                  <span className="text-[10px] font-mono text-[#E5A93C] font-bold">
+                    PER-REMINDER CHOICE
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {/* Normal Mode */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReminderDeliveryMode('normal');
+                      soundManager.playChime('click');
+                    }}
+                    className={`p-3 rounded-xl border text-left transition-all ${
+                      reminderDeliveryMode === 'normal'
+                        ? 'bg-[#3D7D62]/20 border-[#3D7D62] shadow-sm'
+                        : 'bg-[#1B211E] border-[#384A41] hover:border-[#859A90] light:bg-white light:border-[#E5E3DA]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="text-base">🔔</span>
+                      <span className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                        Normal Mode
+                      </span>
+                      {reminderDeliveryMode === 'normal' && (
+                        <span className="ml-auto text-[10px] bg-[#3D7D62] text-white px-1.5 py-0.5 rounded-md font-bold">
+                          Active
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[#859A90] leading-snug light:text-[#5C655E]">
+                      Standard status banner & gentle notification chime. Never blocks ongoing workflow.
+                    </p>
+                  </button>
+
+                  {/* Intrusive Mode */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReminderDeliveryMode('intrusive');
+                      soundManager.playChime('urgent');
+                    }}
+                    className={`p-3 rounded-xl border text-left transition-all ${
+                      reminderDeliveryMode === 'intrusive'
+                        ? 'bg-red-950/40 border-red-500 shadow-sm'
+                        : 'bg-[#1B211E] border-[#384A41] hover:border-[#859A90] light:bg-white light:border-[#E5E3DA]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="text-base">🚨</span>
+                      <span className="text-xs font-bold text-red-300 light:text-red-700">
+                        Intrusive Alarm
+                      </span>
+                      {reminderDeliveryMode === 'intrusive' && (
+                        <span className="ml-auto text-[10px] bg-red-600 text-white px-1.5 py-0.5 rounded-md font-bold">
+                          Active
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[#859A90] leading-snug light:text-[#5C655E]">
+                      Full-screen takeover alarm that persists until snoozed or dismissed. Unmissable.
+                    </p>
+                  </button>
+                </div>
+              </div>
+
+              {/* Sound & Snooze Preset */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                    Audio Chime Preset
+                  </label>
+                  <select
+                    value={reminderSound}
+                    onChange={e => setReminderSound(e.target.value)}
+                    className="w-full py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  >
+                    <option value="tibetan_bell">🔔 Tibetan Meditation Bell</option>
+                    <option value="sine_chime">✨ Pristine Sine Chime</option>
+                    <option value="referee_whistle">⚡ Energetic Whistle</option>
+                    <option value="digital_siren">🚨 Urgent Digital Alarm</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                    Snooze Duration
+                  </label>
+                  <select
+                    value={reminderSnooze}
+                    onChange={e => setReminderSnooze(parseInt(e.target.value, 10))}
+                    className="w-full py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  >
+                    <option value="5">5 minutes</option>
+                    <option value="10">10 minutes</option>
+                    <option value="15">15 minutes</option>
+                    <option value="30">30 minutes</option>
+                  </select>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className={`w-full py-3 rounded-2xl font-black text-sm flex items-center justify-center gap-2 shadow-lg active:scale-98 transition-all mt-2 text-white ${
+                  reminderDeliveryMode === 'intrusive'
+                    ? 'bg-red-600 hover:bg-red-700'
+                    : 'bg-[#3D7D62] hover:bg-[#2D6A4F]'
+                }`}
+              >
+                <Bell className="w-4 h-4 stroke-[2.5]" />
+                <span>
+                  {reminderDeliveryMode === 'intrusive'
+                    ? 'Set Intrusive Alarm (+10 XP)'
+                    : 'Set Normal Reminder (+10 XP)'}
+                </span>
               </button>
             </form>
           )}

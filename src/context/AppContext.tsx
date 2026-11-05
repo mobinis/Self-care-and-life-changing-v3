@@ -307,10 +307,10 @@ interface AppContextType {
   setIsExportModalOpen: (open: boolean) => void;
   isQuickAddOpen: boolean;
   setIsQuickAddOpen: (open: boolean) => void;
-  quickAddInitialTab: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill';
+  quickAddInitialTab: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder';
   quickAddPrefill: { date?: string; startTime?: string; duration?: number; title?: string };
   openQuickAdd: (
-    tab?: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill',
+    tab?: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder',
     prefill?: { date?: string; startTime?: string; duration?: number; title?: string }
   ) => void;
   showToast: (msg: string) => void;
@@ -382,11 +382,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [isCopilotOpen, setIsCopilotOpen] = useState<boolean>(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState<boolean>(false);
-  const [quickAddInitialTab, setQuickAddInitialTab] = useState<'task' | 'timeblock' | 'goal' | 'habit' | 'skill'>('task');
+  const [quickAddInitialTab, setQuickAddInitialTab] = useState<'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder'>('task');
   const [quickAddPrefill, setQuickAddPrefill] = useState<{ date?: string; startTime?: string; duration?: number; title?: string }>({});
 
   const openQuickAdd = (
-    tab: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' = 'task',
+    tab: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder' = 'task',
     prefill: { date?: string; startTime?: string; duration?: number; title?: string } = {}
   ) => {
     setQuickAddInitialTab(tab);
@@ -3428,6 +3428,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const reminder: AdvancedReminder = {
       ...reminderData,
       id: 'adv_rem_' + now + '_' + Math.random().toString(36).substring(2, 6),
+      deliveryMode: reminderData.deliveryMode || 'normal',
+      snoozeDurationMinutes: reminderData.snoozeDurationMinutes || 10,
       snoozeCount: 0,
       createdAt: now,
       updatedAt: now
@@ -3437,7 +3439,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       advancedReminders: [reminder, ...(prev.advancedReminders || [])]
     }));
     soundManager.playChime('success');
-    showToast(`🔔 Reminder configured: "${reminder.title}"`);
+    showToast(`🔔 ${reminder.deliveryMode === 'intrusive' ? '🚨 Intrusive Alarm' : 'Reminder'} scheduled: "${reminder.title}"`);
     return reminder;
   }, [showToast]);
 

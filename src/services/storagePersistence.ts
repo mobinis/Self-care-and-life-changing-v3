@@ -434,6 +434,16 @@ class StoragePersistenceService {
       // 3. Advanced Reminders
       if (!state.advancedReminders || !Array.isArray(state.advancedReminders)) {
         state.advancedReminders = [];
+      } else {
+        // Safe migration: default existing reminders without deliveryMode to 'normal'
+        state.advancedReminders.forEach(r => {
+          if (!r.deliveryMode) {
+            r.deliveryMode = 'normal';
+          }
+          if (!r.snoozeDurationMinutes) {
+            r.snoozeDurationMinutes = 10;
+          }
+        });
       }
 
       // 4. Things I Want To Do & Research Items
