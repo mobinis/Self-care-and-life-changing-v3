@@ -2368,7 +2368,7 @@ export const TimeBlockingView: React.FC = () => {
                               <span className={`text-[9px] px-1.5 py-0.2 rounded font-bold ${tag.colorClass}`}>
                                 {tag.name}
                               </span>
-                              <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] truncate mt-0.5">
+                              <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] break-words leading-tight mt-0.5">
                                 {task.title}
                               </div>
                               <span className="text-[10px] text-[#859A90] font-mono">

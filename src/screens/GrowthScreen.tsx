@@ -422,7 +422,7 @@ export const GrowthScreen: React.FC = () => {
                       <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--border-subtle)]">
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="text-xl">{pillar.e}</span>
-                          <h3 className="text-sm font-black text-[var(--text-primary)] truncate">
+                          <h3 className="text-sm font-black text-[var(--text-primary)] break-words leading-tight">
                             {pillar.n}
                           </h3>
                           {pillar.isCustom && (

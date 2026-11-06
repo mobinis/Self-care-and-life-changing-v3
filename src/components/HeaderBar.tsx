@@ -128,16 +128,16 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
               <span className="text-xl leading-none select-none">🪷</span>
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 flex-wrap xs:flex-nowrap">
-                <h1 className="text-base sm:text-lg font-black tracking-tight text-[var(--text-primary)] whitespace-nowrap">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <h1 className="text-base sm:text-lg font-black tracking-tight text-[var(--text-primary)] break-words leading-tight">
                   BloomQuest
                 </h1>
                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/30 shrink-0">
                   Lv.{level}
                 </span>
               </div>
-              <div className="text-[11px] font-medium text-[var(--text-muted)] flex items-center gap-1.5 truncate">
-                <span className="truncate">{rankTitle}</span>
+              <div className="text-[11px] font-medium text-[var(--text-muted)] flex items-center gap-1.5 flex-wrap">
+                <span className="break-words font-semibold">{rankTitle}</span>
                 <span className="hidden sm:inline">•</span>
                 <span className="hidden sm:inline text-[var(--accent-amber)] font-bold shrink-0">🔥 {state.dailyThreeStreak.cur}d</span>
                 <span className="hidden md:inline">•</span>

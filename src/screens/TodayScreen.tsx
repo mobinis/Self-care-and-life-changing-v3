@@ -318,11 +318,11 @@ export const TodayScreen: React.FC = () => {
                 <span>Daily Focus</span>
                 <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
               </div>
-              <h3 className="text-sm sm:text-base font-black truncate mt-0.5 drop-shadow-xs">
+              <h3 className="text-sm sm:text-base font-black break-words leading-tight mt-0.5 drop-shadow-xs">
                 {focusHabit ? focusHabit.n : 'Complete 3 key tasks & stay consistent'}
               </h3>
               {focusHabit?.ifThenAnchor && (
-                <div className="text-[11px] text-amber-100 truncate mt-0.5 opacity-90">
+                <div className="text-[11px] text-amber-100 break-words leading-snug mt-0.5 opacity-90">
                   ⚓ {focusHabit.ifThenAnchor}
                 </div>
               )}
@@ -490,15 +490,15 @@ export const TodayScreen: React.FC = () => {
                     }`}
                   />
 
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div
-                      className={`text-xs font-bold truncate transition-colors ${
+                      className={`text-xs font-bold break-words leading-snug transition-colors ${
                         isDone ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
                       }`}
                     >
                       {block.title}
                     </div>
-                    <div className="text-[10px] text-[var(--text-muted)] truncate flex items-center gap-2 mt-0.5">
+                    <div className="text-[10px] text-[var(--text-muted)] flex items-center gap-2 mt-0.5 flex-wrap">
                       <span>{block.durationMinutes || block.estimatedDurationMinutes || (block.actualDurationMinutes ?? 30)} min</span>
                       {block.category && (
                         <>
@@ -557,7 +557,7 @@ export const TodayScreen: React.FC = () => {
                   {nextReminder.domainBadge}
                 </span>
               </div>
-              <h4 className="text-xs sm:text-sm font-bold text-[var(--text-primary)] truncate mt-0.5">
+              <h4 className="text-xs sm:text-sm font-bold text-[var(--text-primary)] break-words leading-tight mt-0.5">
                 {nextReminder.title}
               </h4>
             </div>
@@ -622,16 +622,16 @@ export const TodayScreen: React.FC = () => {
               >
                 <div className="flex items-center gap-2.5 min-w-0 pr-2">
                   <span className="text-xl shrink-0">{habit.e}</span>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div
-                      className={`text-xs font-bold truncate transition-colors ${
+                      className={`text-xs font-bold break-words leading-snug transition-colors ${
                         checked ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
                       }`}
                     >
                       {habit.n}
                     </div>
                     {habit.ifThenAnchor && (
-                      <div className="text-[10px] text-[var(--text-muted)] truncate mt-0.5">
+                      <div className="text-[10px] text-[var(--text-muted)] break-words leading-tight mt-0.5">
                         ⚓ {habit.ifThenAnchor}
                       </div>
                     )}

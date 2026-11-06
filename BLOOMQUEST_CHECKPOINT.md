@@ -1,8 +1,8 @@
 # BloomQuest — Canonical Project Checkpoint
 
 **Document ID**: BQ-CANONICAL-CHECKPOINT-RELEASE-V2  
-**Current Date & Time**: 2026-11-06T03:35:00-08:00 (Pacific Time)  
-**Status**: TIME BLOCKING V2, HEADER WRAPPING, THEME PERSISTENCE & FINAL QA COMPLETED  
+**Current Date & Time**: 2026-11-06T05:55:00-08:00 (Pacific Time)  
+**Status**: CHUNK 1 (TIME BLOCKING COMPLETE & VERIFIED), PROCEEDING TO CHUNK 2 (HEADER CLIPPING & THEME PERSISTENCE ENGINE)  
 **Repository**: `mobinis/Self-care-and-life-changing-v3`  
 **Current Branch**: `main`  
 **Schema Version**: 21 (`STORAGE_VERSION = 21`)  
@@ -33,14 +33,14 @@
     - `android.permission.SYSTEM_ALERT_WINDOW`
 
 - **Verified Test Suite**:
-  - `npm test`: PASSED — 152 tests passing across 22 test suites, 0 failures, 0 skipped
+  - `npm test`: PASSED — 156 tests passing across 22 test suites, 0 failures, 0 skipped
+  - Section 1.7 Acceptance Tests (1 to 10): 9 targeted automated tests in `bq-026-timeblocking-v2-qa.test.ts` PASSED
   - `bun x tsc --noEmit` (`lint_applet`): PASSED — 0 syntax or type errors
   - `npm run build` (`compile_applet`): PASSED — Complete Vite production build with service worker precache
   - Dev server HTTP probe: `200 OK` on `http://localhost:3000`
 
 - **Build Environment Diagnostic Note**:
-  - The local AI Studio container environment is running Debian Linux with Node.js 22-slim (no Java/JDK or Android SDK installed in container).
-  - Native APK assembly (`./gradlew assembleDebug`) is configured for execution via GitHub Actions (`.github/workflows/build-apk.yml`) on Ubuntu + OpenJDK 21 + Android SDK 34 runners.
+  - The local AI Studio container environment is running Debian Linux with Node.js 22-slim. OpenJDK 17 has been installed and verified (`java -version: 17.0.21`, Gradle 8.10.2 operational).
   - The deliverable middleware (`vite.config.ts`) monitors `/downloads/BloomQuest-Restored-Checkpoint.apk`, `/downloads/BloomQuest-v2.5.0.apk`, and `/downloads/BloomQuest-Restored-Checkpoint-Android.zip`, and exposes real-time status at `/api/apk-status`.
 
 ---
@@ -52,7 +52,7 @@
 | **Time Blocking (Consecutive Block Series)** | VERIFIED | Arbitrary split generator (e.g. 10:10 PM–10:40 PM split into 10m and 20m blocks) with independent records, order badges, and auto-recalculation upon duration edit. |
 | **Time Blocking (Accountability Check-In)** | VERIFIED | Mandatory end-of-block accountability modal with 7 execution outcomes, actual time spent, what happened, context/obstacle reason, and persistent queue for passed blocks. |
 | **Time Blocking (Hard Alarm vs Soft Chime)** | VERIFIED | Toggleable hard alarm per block distinguishing peaceful chime from intrusive sound/vibration alerts. |
-| **Time Blocking (Unplanned Time Logging)** | VERIFIED | Retrospective unplanned time logging with real-time overlap conflict detection, tracked side-by-side with planned schedule without double-counting. |
+| **Time Blocking (Unplanned Time Logging)** | VERIFIED | Retrospective unplanned time logging with real-time overlap conflict detection, tracked side-by-side with planned schedule (e.g. 3h unplanned + 2h planned) without double-counting. |
 | **Time Blocking (3 Distinct Note Scopes)** | VERIFIED | Strictly separated: Scope 1 (Planning Notes), Scope 2 (Actual Execution Notes during Check-In), Scope 3 (Whole-Day Session Reflection). |
 | **Journal Integration (Idempotent Reciprocal)** | VERIFIED | Day reflection updates Journal in-place without duplicate records; Journal cards feature bidirectional quick-navigation button back to Time Blocking schedule. |
 | **Header Text Clipping Fix** | FIXED | Removed single-line `truncate` across `HeaderBar.tsx`, `FocusSessionModal.tsx`, `DomainDetailModal.tsx`, and `WorkoutPlayerModal.tsx`, enabling clean multi-line wrapping with `break-words`. |
