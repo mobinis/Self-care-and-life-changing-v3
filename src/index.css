@@ -112,6 +112,73 @@ body.dark {
   border-color: var(--border-active);
 }
 
+/* Layout Density Rules (Priority 3: Visible Layout Scaling) */
+body[data-density="compact"] {
+  font-size: 0.9375rem;
+}
+
+body[data-density="compact"] .p-4 {
+  padding: 0.75rem !important;
+}
+
+body[data-density="compact"] .gap-4 {
+  gap: 0.625rem !important;
+}
+
+body[data-density="compact"] .gap-3 {
+  gap: 0.5rem !important;
+}
+
+body[data-density="compact"] .py-3 {
+  padding-top: 0.5rem !important;
+  padding-bottom: 0.5rem !important;
+}
+
+body[data-density="spacious"] {
+  font-size: 1.03rem;
+}
+
+body[data-density="spacious"] .p-4 {
+  padding: 1.35rem !important;
+}
+
+body[data-density="spacious"] .gap-4 {
+  gap: 1.25rem !important;
+}
+
+body[data-density="spacious"] .gap-3 {
+  gap: 0.95rem !important;
+}
+
+/* Style Preset Aesthetics (Priority 3: Visibly Changes Whole App) */
+body[data-preset="clean_minimal"] .glass-card,
+body[data-preset="clean_minimal"] .rounded-3xl {
+  border-radius: 0.75rem !important;
+  box-shadow: none !important;
+}
+
+body[data-preset="material_sanctuary"] .glass-card,
+body[data-preset="material_sanctuary"] .rounded-3xl {
+  border-radius: 1.5rem !important;
+  box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.22) !important;
+}
+
+body[data-preset="deep_editorial"] {
+  font-family: Georgia, Cambria, "Times New Roman", Times, serif;
+}
+
+body[data-preset="deep_editorial"] .glass-card,
+body[data-preset="deep_editorial"] .rounded-3xl {
+  border-radius: 1rem !important;
+  box-shadow: 0 6px 18px -2px rgba(0, 0, 0, 0.2) !important;
+}
+
+body[data-preset="compact_productivity"] .glass-card,
+body[data-preset="compact_productivity"] .rounded-3xl {
+  border-radius: 0.625rem !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12) !important;
+}
+
 /* Sage Brand Accent Utilities */
 .bg-sage-primary {
   background-color: #87A96B;

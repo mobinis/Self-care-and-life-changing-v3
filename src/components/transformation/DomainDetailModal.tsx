@@ -538,11 +538,11 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                           <span className="text-xl p-1 rounded-xl bg-[#242D29] light:bg-[#EFECE6] shrink-0">
                             {h.e || '✨'}
                           </span>
-                          <div className="min-w-0">
-                            <h4 className="text-xs font-bold truncate text-[#F4F7F4] light:text-[#1C221E]">
+                          <div className="min-w-0 flex-1">
+                            <h4 className="text-xs font-bold break-words leading-tight text-[#F4F7F4] light:text-[#1C221E]">
                               {h.n}
                             </h4>
-                            <p className="text-[10px] text-[#859A90] truncate">
+                            <p className="text-[10px] text-[#859A90] break-words leading-tight">
                               {h.ifThenAnchor || 'Habit Anchor'}
                             </p>
                           </div>
@@ -715,11 +715,11 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0 flex-1">
-                          <h4 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] truncate">
+                          <h4 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] break-words leading-tight">
                             {g.title}
                           </h4>
                           {g.description && (
-                            <p className="text-[10px] text-[#859A90] truncate">
+                            <p className="text-[10px] text-[#859A90] break-words leading-snug mt-0.5">
                               {g.description}
                             </p>
                           )}

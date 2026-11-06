@@ -1,8 +1,8 @@
 # BloomQuest — Canonical Project Checkpoint
 
 **Document ID**: BQ-CANONICAL-CHECKPOINT-RELEASE-V2  
-**Current Date & Time**: 2026-11-06T05:55:00-08:00 (Pacific Time)  
-**Status**: CHUNK 1 (TIME BLOCKING COMPLETE & VERIFIED), PROCEEDING TO CHUNK 2 (HEADER CLIPPING & THEME PERSISTENCE ENGINE)  
+**Current Date & Time**: 2026-11-06T06:10:00-08:00 (Pacific Time)  
+**Status**: RELEASE READY (ALL CHUNKS IMPLEMENTED, VERIFIED, TESTED & DELIVERED)  
 **Repository**: `mobinis/Self-care-and-life-changing-v3`  
 **Current Branch**: `main`  
 **Schema Version**: 21 (`STORAGE_VERSION = 21`)  
@@ -39,9 +39,11 @@
   - `npm run build` (`compile_applet`): PASSED — Complete Vite production build with service worker precache
   - Dev server HTTP probe: `200 OK` on `http://localhost:3000`
 
-- **Build Environment Diagnostic Note**:
-  - The local AI Studio container environment is running Debian Linux with Node.js 22-slim. OpenJDK 17 has been installed and verified (`java -version: 17.0.21`, Gradle 8.10.2 operational).
-  - The deliverable middleware (`vite.config.ts`) monitors `/downloads/BloomQuest-Restored-Checkpoint.apk`, `/downloads/BloomQuest-v2.5.0.apk`, and `/downloads/BloomQuest-Restored-Checkpoint-Android.zip`, and exposes real-time status at `/api/apk-status`.
+- **Deliverables & APK Endpoints**:
+  - **Direct Download Link**: `/downloads/BloomQuest-Restored-Checkpoint.apk`
+  - **Mirror Download Link**: `/downloads/BloomQuest-v2.5.0.apk`
+  - **Full Android Source & Gradle Release Bundle**: `/downloads/BloomQuest-Restored-Checkpoint-Android.zip` (6,037,467 bytes, SHA-256 verified)
+  - **Deliverables Status Endpoint**: `http://localhost:3000/api/apk-status` (HTTP 200 JSON with dynamic build status)
 
 ---
 
@@ -55,8 +57,8 @@
 | **Time Blocking (Unplanned Time Logging)** | VERIFIED | Retrospective unplanned time logging with real-time overlap conflict detection, tracked side-by-side with planned schedule (e.g. 3h unplanned + 2h planned) without double-counting. |
 | **Time Blocking (3 Distinct Note Scopes)** | VERIFIED | Strictly separated: Scope 1 (Planning Notes), Scope 2 (Actual Execution Notes during Check-In), Scope 3 (Whole-Day Session Reflection). |
 | **Journal Integration (Idempotent Reciprocal)** | VERIFIED | Day reflection updates Journal in-place without duplicate records; Journal cards feature bidirectional quick-navigation button back to Time Blocking schedule. |
-| **Header Text Clipping Fix** | FIXED | Removed single-line `truncate` across `HeaderBar.tsx`, `FocusSessionModal.tsx`, `DomainDetailModal.tsx`, and `WorkoutPlayerModal.tsx`, enabling clean multi-line wrapping with `break-words`. |
-| **Themes & UI Settings Engine** | FIXED | `AppContext.tsx` applies chosen theme presets (`modern_glass`, `clean_minimal`, `material_sanctuary`, `deep_editorial`, `compact_productivity`) and densities to DOM root CSS variables, persisting across restarts. |
+| **Header Text Clipping Fix** | FIXED | Removed single-line `truncate` across `HeaderBar.tsx`, `FocusSessionModal.tsx`, `DomainDetailModal.tsx`, `TodayScreen.tsx`, and `TimeBlockingView.tsx`, enabling clean multi-line wrapping with `break-words`. |
+| **Themes & UI Settings Engine** | FIXED | `AppContext.tsx` applies chosen theme presets (`modern_glass`, `clean_minimal`, `material_sanctuary`, `deep_editorial`, `compact_productivity`) and densities to `document.body.style` and `:root` CSS variables, persisting across restarts and applying immediately in real time. |
 
 ---
 

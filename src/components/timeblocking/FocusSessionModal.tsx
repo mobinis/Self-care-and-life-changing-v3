@@ -402,7 +402,7 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
                         >
                           {item.completed && <CheckCircle2 className="w-3 h-3" />}
                         </div>
-                        <span className={`truncate ${item.completed ? 'line-through text-[#859A90]' : 'text-[#F4F7F4] light:text-[#1C221E]'}`}>
+                        <span className={`break-words leading-tight flex-1 ${item.completed ? 'line-through text-[#859A90]' : 'text-[#F4F7F4] light:text-[#1C221E]'}`}>
                           {item.text}
                         </span>
                       </button>

@@ -152,10 +152,10 @@ export default defineConfig({
             return;
           }
 
-          // 2. APK Download Endpoint with Absolute Path Resolution & Specific Fallback Message
-          if (cleanUrl === '/downloads/BloomQuest-Restored-Checkpoint.apk') {
-            const fileName = 'BloomQuest-Restored-Checkpoint.apk';
-            const resolution = resolveDeliverable(fileName);
+          // 2. APK Download Endpoint (Direct & Mirror) with Absolute Path Resolution
+          if (cleanUrl === '/downloads/BloomQuest-Restored-Checkpoint.apk' || cleanUrl === '/downloads/BloomQuest-v2.5.0.apk') {
+            const fileName = cleanUrl.endsWith('BloomQuest-v2.5.0.apk') ? 'BloomQuest-v2.5.0.apk' : 'BloomQuest-Restored-Checkpoint.apk';
+            const resolution = resolveDeliverable('BloomQuest-Restored-Checkpoint.apk');
 
             console.log(`[Deliverable Middleware: Download APK]`);
             console.log(`  Target File: ${fileName}`);

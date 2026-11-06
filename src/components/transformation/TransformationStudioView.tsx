@@ -282,7 +282,7 @@ export const TransformationStudioView: React.FC = () => {
                       <span className="text-[9px] font-bold uppercase tracking-wider text-[#06B6D4] px-1.5 py-0.5 rounded-md bg-[#06B6D4]/10 border border-[#06B6D4]/20">
                         {categoryBadge}
                       </span>
-                      <h3 className="text-xs sm:text-sm font-bold text-[#F4F7F4] light:text-[#1C221E] truncate mt-0.5">
+                      <h3 className="text-xs sm:text-sm font-bold text-[#F4F7F4] light:text-[#1C221E] break-words leading-tight mt-0.5">
                         {domain.name}
                       </h3>
                     </div>

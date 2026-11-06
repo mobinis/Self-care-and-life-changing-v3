@@ -2519,7 +2519,7 @@ export const TimeBlockingView: React.FC = () => {
                                   <span className="font-mono text-[10px]">{t.scheduledTime}</span>
                                   <span>{t.actualDurationMinutes || 30}m</span>
                                 </div>
-                                <div className="font-semibold truncate">{t.title}</div>
+                                <div className="font-semibold break-words leading-tight">{t.title}</div>
                               </div>
                             );
                           })}
@@ -2590,7 +2590,7 @@ export const TimeBlockingView: React.FC = () => {
                               <span className="font-mono text-[10px]">{t.scheduledTime}</span>
                               <span>{t.actualDurationMinutes || 30}m</span>
                             </div>
-                            <div className="font-semibold truncate">{t.title}</div>
+                            <div className="font-semibold break-words leading-tight">{t.title}</div>
                           </div>
                         );
                       })}
@@ -2712,7 +2712,7 @@ export const TimeBlockingView: React.FC = () => {
                                       {tag.name}
                                     </span>
                                   </div>
-                                  <div className={`text-xs font-bold truncate mt-0.5 ${task.completed ? 'line-through text-[#859A90]' : 'text-[#F4F7F4]'}`}>
+                                  <div className={`text-xs font-bold break-words leading-tight mt-0.5 ${task.completed ? 'line-through text-[#859A90]' : 'text-[#F4F7F4]'}`}>
                                     {task.title}
                                   </div>
                                 </div>
@@ -3117,7 +3117,7 @@ export const TimeBlockingView: React.FC = () => {
                 ✕
               </button>
             </div>
-            <p className="text-xs font-bold text-[#E5A93C] mb-3 truncate">{assigningTask.title}</p>
+            <p className="text-xs font-bold text-[#E5A93C] mb-3 break-words leading-tight">{assigningTask.title}</p>
             <div className="grid grid-cols-3 gap-2 max-h-60 overflow-y-auto pr-1">
               {dynamicHourlySlots.map(slot => (
                 <button
