@@ -199,7 +199,9 @@ export function createInitialSeedState(): TimeBlockingState {
       startHour: 6,
       endHour: 23,
       slotInterval: 60
-    }
+    },
+    unplannedTimeLogs: [],
+    daySessions: {}
   };
 }
 
@@ -256,11 +258,20 @@ export function syncTimeBlockingFromAppState(appState: AppState): TimeBlockingSt
     shutdownReports,
     autoBufferEnabled,
     checkpointAlertsEnabled,
-    settings
+    settings,
+    unplannedTimeLogs: appState.unplannedTimeLogs || [],
+    daySessions: appState.timeBlockingDaySessions || {}
   };
 }
 
-export function syncTimeBlockingToAppState(tbTasks: TimeBlockTask[], currentAppState: AppState): AppState {
+export function syncTimeBlockingToAppState(
+  input: TimeBlockTask[] | TimeBlockingState,
+  currentAppState: AppState
+): AppState {
+  const tbTasks = Array.isArray(input) ? input : input.tasks;
+  const unplannedLogs = !Array.isArray(input) && input.unplannedTimeLogs ? input.unplannedTimeLogs : currentAppState.unplannedTimeLogs;
+  const daySessions = !Array.isArray(input) && input.daySessions ? input.daySessions : currentAppState.timeBlockingDaySessions;
+
   const updatedBlocks = [...(currentAppState.connectedTimeBlocks || [])];
   const updatedTasks = [...(currentAppState.connectedTasks || [])];
 
@@ -287,7 +298,9 @@ export function syncTimeBlockingToAppState(tbTasks: TimeBlockTask[], currentAppS
   return {
     ...currentAppState,
     connectedTimeBlocks: updatedBlocks,
-    connectedTasks: updatedTasks
+    connectedTasks: updatedTasks,
+    unplannedTimeLogs: unplannedLogs,
+    timeBlockingDaySessions: daySessions
   };
 }
 
@@ -315,7 +328,9 @@ export function loadTimeBlockingState(appState?: AppState): TimeBlockingState {
             startHour: 6,
             endHour: 23,
             slotInterval: 60
-          }
+          },
+          unplannedTimeLogs: Array.isArray(parsed.unplannedTimeLogs) ? parsed.unplannedTimeLogs : [],
+          daySessions: parsed.daySessions || {}
         };
       }
     }
@@ -692,5 +707,189 @@ export function calculateGroupedBlockProgress(
     percentComplete: percent
   };
 }
+
+// === SECTION 1: CONSECUTIVE TIME RANGE SPLIT & UNPLANNED TIME HELPERS ===
+
+export interface ConsecutiveBlockSegmentInput {
+  id?: string;
+  title: string;
+  durationMinutes: number;
+  category: string;
+  notes?: string;
+  hardAlarmEnabled?: boolean;
+}
+
+/**
+ * Creates genuine, independently tracked consecutive blocks within an overall time period.
+ * Example: 10:10 PM - 10:40 PM split into Block 1 (10m: 10:10-10:20) and Block 2 (20m: 10:20-10:40).
+ */
+export function createConsecutiveBlockSeries(
+  arg1: string | { parentRangeId?: string; startTime?: string; startSlot?: string; date: string; segments: ConsecutiveBlockSegmentInput[] },
+  arg2?: string,
+  arg3?: string,
+  arg4?: ConsecutiveBlockSegmentInput[]
+): TimeBlockTask[] {
+  let parentRangeId: string;
+  let startSlot: string;
+  let date: string;
+  let segments: ConsecutiveBlockSegmentInput[];
+
+  if (typeof arg1 === 'object') {
+    parentRangeId = arg1.parentRangeId || `range_${Date.now()}`;
+    startSlot = arg1.startTime || arg1.startSlot || '09:00';
+    date = arg1.date;
+    segments = arg1.segments;
+  } else {
+    parentRangeId = arg1;
+    startSlot = arg2 || '09:00';
+    date = arg3 || new Date().toISOString().split('T')[0];
+    segments = arg4 || [];
+  }
+
+  let currentStartMinutes = parseTimeMinutes(startSlot);
+  const total = segments.length;
+
+  return segments.map((seg, idx) => {
+    const startH = Math.floor(currentStartMinutes / 60) % 24;
+    const startM = currentStartMinutes % 60;
+    const scheduledTime = `${String(startH).padStart(2, '0')}:${String(startM).padStart(2, '0')}`;
+
+    const dur = seg.durationMinutes;
+    const endMinutes = currentStartMinutes + dur;
+    const endH = Math.floor(endMinutes / 60) % 24;
+    const endM = endMinutes % 60;
+    const plannedEndTime = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
+
+    currentStartMinutes = endMinutes;
+
+    return {
+      id: seg.id || `tb_block_${Date.now()}_${idx}_${Math.random().toString(36).substring(2, 7)}`,
+      title: seg.title.trim() || `Block ${idx + 1}`,
+      category: seg.category || 'deep_work',
+      estimatedDurationMinutes: dur,
+      actualDurationMinutes: dur,
+      scheduledTime,
+      plannedEndTime,
+      date,
+      completed: false,
+      inTimeline: true,
+      notes: seg.notes || '',
+      parentRangeId,
+      orderInSeries: idx + 1,
+      seriesTotalBlocks: total,
+      normalCheckInRequired: true,
+      hardAlarmEnabled: !!seg.hardAlarmEnabled,
+      checkInStatus: 'pending'
+    };
+  });
+}
+
+/**
+ * Recalculates consecutive start and planned end times for a series of blocks when durations or order change.
+ */
+export function recalculateConsecutiveBlockSeries(
+  tasksInSeries: TimeBlockTask[],
+  initialStartTime?: string
+): TimeBlockTask[] {
+  if (tasksInSeries.length === 0) return [];
+  const sorted = [...tasksInSeries].sort((a, b) => (a.orderInSeries ?? 0) - (b.orderInSeries ?? 0));
+  const baseStart = initialStartTime || sorted[0].scheduledTime || '09:00';
+  let curM = parseTimeMinutes(baseStart);
+  const total = sorted.length;
+
+  return sorted.map((task, idx) => {
+    const startH = Math.floor(curM / 60) % 24;
+    const startM = curM % 60;
+    const scheduledTime = `${String(startH).padStart(2, '0')}:${String(startM).padStart(2, '0')}`;
+
+    const dur = task.estimatedDurationMinutes || 15;
+    const endMins = curM + dur;
+    const endH = Math.floor(endMins / 60) % 24;
+    const endM = endMins % 60;
+    const plannedEndTime = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
+
+    curM = endMins;
+
+    return {
+      ...task,
+      scheduledTime,
+      plannedEndTime,
+      orderInSeries: idx + 1,
+      seriesTotalBlocks: total
+    };
+  });
+}
+
+/**
+ * Evaluates whether an unplanned time log overlaps planned timeline blocks on the same date.
+ * Guarantees that planned and unplanned logs remain separate without silent double-counting.
+ */
+export function checkUnplannedTimeOverlap(
+  arg1: { date?: string; startTime: string; endTime?: string; durationMinutes?: number } | string,
+  arg2: TimeBlockTask[] | string,
+  arg3?: TimeBlockTask[],
+  arg4?: string
+): {
+  hasConflict: boolean;
+  hasOverlap: boolean;
+  conflictingTasks: TimeBlockTask[];
+  conflictMessage: string;
+  conflictDetails: string;
+} {
+  let date: string | undefined;
+  let startTime: string;
+  let endTime: string | undefined;
+  let durationMinutes: number | undefined;
+  let plannedTasks: TimeBlockTask[];
+
+  if (typeof arg1 === 'object') {
+    date = arg1.date;
+    startTime = arg1.startTime;
+    endTime = arg1.endTime;
+    durationMinutes = arg1.durationMinutes;
+    plannedTasks = Array.isArray(arg2) ? arg2 : [];
+  } else {
+    startTime = arg1;
+    endTime = typeof arg2 === 'string' ? arg2 : undefined;
+    plannedTasks = Array.isArray(arg3) ? arg3 : (Array.isArray(arg2) ? arg2 : []);
+    date = arg4;
+  }
+
+  const uStart = parseTimeMinutes(startTime);
+  const uEnd = endTime && endTime !== startTime
+    ? parseTimeMinutes(endTime)
+    : uStart + (durationMinutes || 60);
+
+  const sameDayTasks = plannedTasks.filter(t => {
+    if (date && t.date && t.date !== date) return false;
+    return !!t.scheduledTime;
+  });
+
+  const conflicting: TimeBlockTask[] = [];
+
+  for (const t of sameDayTasks) {
+    const tStart = parseTimeMinutes(t.scheduledTime);
+    const dur = t.estimatedDurationMinutes || 30;
+    const tEnd = t.plannedEndTime ? parseTimeMinutes(t.plannedEndTime) : tStart + dur;
+
+    // Standard interval overlap condition
+    if (Math.max(uStart, tStart) < Math.min(uEnd, tEnd)) {
+      conflicting.push(t);
+    }
+  }
+
+  const conflictMessage = conflicting.length > 0
+    ? `Notice: This unplanned period (${startTime}–${endTime || 'end'}) overlaps ${conflicting.length} planned block(s): ${conflicting.map(c => `"${c.title}" (${c.scheduledTime})`).join(', ')}. Both records remain distinct and are not double-counted.`
+    : '';
+
+  return {
+    hasConflict: conflicting.length > 0,
+    hasOverlap: conflicting.length > 0,
+    conflictingTasks: conflicting,
+    conflictMessage,
+    conflictDetails: conflictMessage
+  };
+}
+
 
 

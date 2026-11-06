@@ -146,7 +146,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
             </div>
           </div>
         ) : (
-          <div className="flex items-center gap-2 min-w-0 flex-1">
+          <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1 py-0.5">
             <button
               onClick={() => {
                 soundManager.playChime('click');
@@ -154,7 +154,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
               }}
               aria-label="Back to Home"
               title="Return to Today"
-              className="w-10 h-10 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all active:scale-95 flex items-center justify-center shrink-0"
+              className="w-10 h-10 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all active:scale-95 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
@@ -162,10 +162,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
               <span className="select-none">{screenMeta.emoji}</span>
             </div>
             <div className="min-w-0 flex-1">
-              <h1 className="text-base sm:text-lg font-black tracking-tight text-[var(--text-primary)] truncate">
+              <h1 className="text-base sm:text-lg font-black tracking-tight text-[var(--text-primary)] break-words leading-tight">
                 {screenMeta.title}
               </h1>
-              <p className="text-[11px] font-medium text-[var(--text-muted)] truncate">
+              <p className="text-[11px] font-medium text-[var(--text-muted)] break-words leading-snug mt-0.5">
                 {screenMeta.subtitle}
               </p>
             </div>

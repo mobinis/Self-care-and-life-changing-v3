@@ -107,6 +107,7 @@ interface AppContextType {
   incrementCountHabit: (habitId: string, delta: number) => void;
   updateSliderHabit: (habitId: string, level: number) => void;
   togglePillar: (pillarId: string) => void;
+  claimWeeklyQuest: (questId: string) => void;
   createPillar: (pillarData: {
     name: string;
     emoji: string;
@@ -118,8 +119,12 @@ interface AppContextType {
   reorderPillars: (orderedIds: string[]) => void;
   moveSkillNode: (skillId: string, newParentId: string) => void;
   archivePillar: (id: string, isArchived: boolean) => void;
-  claimWeeklyQuest: (questId: string) => void;
-  saveJournalEntry: (entryText: string, mood: number, tags: string[]) => void;
+  saveJournalEntry: (
+    entryText: string,
+    mood: number,
+    tags: string[],
+    options?: { date?: string; entryId?: string; timeBlockingSessionDate?: string }
+  ) => void;
   addGoodDeed: (target: 'self' | 'others', text: string) => void;
   logUrgeWave: (waveData: {
     trigger: string;
@@ -466,8 +471,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return APP_VARIANTS[currentVariant] || APP_VARIANTS.core;
   }, [currentVariant]);
 
-  // Sync HTML theme class
+  // Sync HTML theme class, style presets, and CSS variables (Per Spec Priority 3)
   useEffect(() => {
+    // 1. Dark vs Light Mode
     if (state.isDarkMode) {
       document.body.classList.remove('light');
       document.body.classList.add('dark');
@@ -475,7 +481,164 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       document.body.classList.remove('dark');
       document.body.classList.add('light');
     }
-  }, [state.isDarkMode]);
+
+    // 2. Active Style Preset and Layout Density
+    const personalization = state.themePersonalization;
+    const presetId: InterfaceStylePreset = personalization?.preset || personalization?.activePreset || 'modern_glass';
+    const densityId: LayoutDensity = personalization?.density || personalization?.layoutDensity || 'comfortable';
+
+    document.body.dataset.preset = presetId;
+    document.body.dataset.density = densityId;
+
+    const root = document.documentElement;
+    const isDark = state.isDarkMode;
+
+    const PRESET_VARS: Record<InterfaceStylePreset, {
+      dark: Record<string, string>;
+      light: Record<string, string>;
+    }> = {
+      modern_glass: {
+        dark: {
+          '--bg-canvas': '#121513',
+          '--bg-canvas-subtle': '#181E19',
+          '--surface-card': '#1B221C',
+          '--surface-card-warm': '#222B23',
+          '--border-subtle': '#283329',
+          '--border-default': '#364537',
+          '--accent-primary': '#87A96B',
+          '--accent-sage': '#87A96B',
+          '--text-primary': '#F4F7F2',
+          '--text-secondary': '#B2C2B5',
+        },
+        light: {
+          '--bg-canvas': '#FAF6EF',
+          '--bg-canvas-subtle': '#F4EFE6',
+          '--surface-card': '#FFFFFF',
+          '--surface-card-warm': '#FFFDF9',
+          '--border-subtle': '#EBE4D5',
+          '--border-default': '#DFD8C8',
+          '--accent-primary': '#4A6B53',
+          '--accent-sage': '#4A6B53',
+          '--text-primary': '#1C241D',
+          '--text-secondary': '#4D5C50',
+        }
+      },
+      clean_minimal: {
+        dark: {
+          '--bg-canvas': '#0E120D',
+          '--bg-canvas-subtle': '#141812',
+          '--surface-card': '#161B14',
+          '--surface-card-warm': '#1D241B',
+          '--border-subtle': '#232B20',
+          '--border-default': '#2D382A',
+          '--accent-primary': '#A3C287',
+          '--accent-sage': '#A3C287',
+          '--text-primary': '#FFFFFF',
+          '--text-secondary': '#C8D4C2',
+        },
+        light: {
+          '--bg-canvas': '#F8FAF7',
+          '--bg-canvas-subtle': '#F0F4EF',
+          '--surface-card': '#FFFFFF',
+          '--surface-card-warm': '#F9FBF8',
+          '--border-subtle': '#E2E8DF',
+          '--border-default': '#CFD8CB',
+          '--accent-primary': '#3D7D62',
+          '--accent-sage': '#3D7D62',
+          '--text-primary': '#111813',
+          '--text-secondary': '#3A483E',
+        }
+      },
+      material_sanctuary: {
+        dark: {
+          '--bg-canvas': '#191F16',
+          '--bg-canvas-subtle': '#20271C',
+          '--surface-card': '#22291E',
+          '--surface-card-warm': '#2B3426',
+          '--border-subtle': '#384333',
+          '--border-default': '#465440',
+          '--accent-primary': '#95B878',
+          '--accent-sage': '#95B878',
+          '--text-primary': '#F5F8F2',
+          '--text-secondary': '#BAC7B4',
+        },
+        light: {
+          '--bg-canvas': '#F4EFE6',
+          '--bg-canvas-subtle': '#ECE5DA',
+          '--surface-card': '#FFFDF9',
+          '--surface-card-warm': '#F7F2E9',
+          '--border-subtle': '#DFD8C8',
+          '--border-default': '#CDC4B2',
+          '--accent-primary': '#557850',
+          '--accent-sage': '#557850',
+          '--text-primary': '#1F261E',
+          '--text-secondary': '#525F51',
+        }
+      },
+      deep_editorial: {
+        dark: {
+          '--bg-canvas': '#1A1814',
+          '--bg-canvas-subtle': '#211E19',
+          '--surface-card': '#24221C',
+          '--surface-card-warm': '#2E2B24',
+          '--border-subtle': '#38342C',
+          '--border-default': '#4A453A',
+          '--accent-primary': '#D4A373',
+          '--accent-sage': '#D4A373',
+          '--text-primary': '#F3EFE6',
+          '--text-secondary': '#C4BCB0',
+        },
+        light: {
+          '--bg-canvas': '#F7F3EB',
+          '--bg-canvas-subtle': '#EFE9DE',
+          '--surface-card': '#FFFDF8',
+          '--surface-card-warm': '#F9F5EC',
+          '--border-subtle': '#E4DCCF',
+          '--border-default': '#D2C8B8',
+          '--accent-primary': '#A26B39',
+          '--accent-sage': '#A26B39',
+          '--text-primary': '#211D17',
+          '--text-secondary': '#5B5244',
+        }
+      },
+      compact_productivity: {
+        dark: {
+          '--bg-canvas': '#141A12',
+          '--bg-canvas-subtle': '#1A2118',
+          '--surface-card': '#1C2219',
+          '--surface-card-warm': '#242D21',
+          '--border-subtle': '#2C3627',
+          '--border-default': '#394633',
+          '--accent-primary': '#7AA35E',
+          '--accent-sage': '#7AA35E',
+          '--text-primary': '#F0F5EE',
+          '--text-secondary': '#A8B8A4',
+        },
+        light: {
+          '--bg-canvas': '#F3F6F2',
+          '--bg-canvas-subtle': '#E8EEE7',
+          '--surface-card': '#FFFFFF',
+          '--surface-card-warm': '#F7FAF6',
+          '--border-subtle': '#D8E0D6',
+          '--border-default': '#C4D0C2',
+          '--accent-primary': '#3A6946',
+          '--accent-sage': '#3A6946',
+          '--text-primary': '#151D17',
+          '--text-secondary': '#415245',
+        }
+      }
+    };
+
+    const currentMap = PRESET_VARS[presetId]?.[isDark ? 'dark' : 'light'] || PRESET_VARS.modern_glass[isDark ? 'dark' : 'light'];
+    Object.entries(currentMap).forEach(([prop, val]) => {
+      root.style.setProperty(prop, val);
+    });
+
+    if (personalization?.customAccentColor) {
+      root.style.setProperty('--accent-primary', personalization.customAccentColor);
+      root.style.setProperty('--accent-sage', personalization.customAccentColor);
+    }
+  }, [state.isDarkMode, state.themePersonalization]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -726,29 +889,63 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }));
   };
 
-  const saveJournalEntry = (entryText: string, mood: number, tags: string[]) => {
-    const newEntry: JournalEntry = {
-      id: 'jr_' + Date.now(),
-      d: DateUtils.todayStr(),
-      m: mood,
-      t: entryText,
-      g: tags
-    };
+  const saveJournalEntry = (
+    entryText: string,
+    mood: number,
+    tags: string[],
+    options?: { date?: string; entryId?: string; timeBlockingSessionDate?: string }
+  ) => {
+    const targetDate = options?.date || options?.timeBlockingSessionDate || DateUtils.todayStr();
+    const tbDate = options?.timeBlockingSessionDate;
+    const targetId = options?.entryId;
+
+    setState(prev => {
+      // Find existing entry: by entryId, or by timeBlockingSessionDate, or by date
+      const existingIdx = prev.jr.findIndex(j =>
+        (targetId && j.id === targetId) ||
+        (tbDate && j.timeBlockingSessionDate === tbDate) ||
+        (options?.date && j.d === options.date)
+      );
+
+      let updatedJr: JournalEntry[];
+      if (existingIdx >= 0) {
+        const existing = prev.jr[existingIdx];
+        const updatedEntry: JournalEntry = {
+          ...existing,
+          t: entryText,
+          m: mood,
+          g: Array.from(new Set([...existing.g, ...tags])),
+          timeBlockingSessionDate: tbDate || existing.timeBlockingSessionDate
+        };
+        updatedJr = [...prev.jr];
+        updatedJr[existingIdx] = updatedEntry;
+      } else {
+        const newEntry: JournalEntry = {
+          id: targetId || 'jr_' + Date.now(),
+          d: targetDate,
+          m: mood,
+          t: entryText,
+          g: tags,
+          timeBlockingSessionDate: tbDate
+        };
+        updatedJr = [newEntry, ...prev.jr];
+      }
+
+      return {
+        ...prev,
+        jr: updatedJr,
+        weeklyQuests: prev.weeklyQuests.map(q => {
+          if (q.questType === 'wisdom') {
+            const nextP = q.currentProgress + 1;
+            return { ...q, currentProgress: nextP, isCompleted: nextP >= q.targetCount };
+          }
+          return q;
+        })
+      };
+    });
 
     awardXp(20, 'Reflection journal deposited');
     awardCoins(2);
-
-    setState(prev => ({
-      ...prev,
-      jr: [newEntry, ...prev.jr],
-      weeklyQuests: prev.weeklyQuests.map(q => {
-        if (q.questType === 'wisdom') {
-          const nextP = q.currentProgress + 1;
-          return { ...q, currentProgress: nextP, isCompleted: nextP >= q.targetCount };
-        }
-        return q;
-      })
-    }));
   };
 
   const addGoodDeed = (target: 'self' | 'others', text: string) => {
@@ -3247,21 +3444,29 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return block;
   }, [state.connectedDomains, showToast]);
 
-  // Next-Phase: Theme Personalization & Interface Styles
+  // Next-Phase: Theme Personalization & Interface Styles (Per Spec Priority 3)
   const updateThemePersonalization = useCallback((updates: Partial<ThemePersonalizationSettings>) => {
     setState(prev => {
       const current = prev.themePersonalization || {
         preset: 'modern_glass',
+        activePreset: 'modern_glass',
         density: 'comfortable',
+        layoutDensity: 'comfortable',
         customAccentColor: null,
         soundTunePreference: 'calm_bell',
         enableHaptics: true,
         enablePersistentAlarmOverlay: true,
         screenOverrides: {}
       };
+      const finalPreset = updates.preset || updates.activePreset || current.preset || current.activePreset || 'modern_glass';
+      const finalDensity = updates.density || updates.layoutDensity || current.density || current.layoutDensity || 'comfortable';
       const updated: ThemePersonalizationSettings = {
         ...current,
         ...updates,
+        preset: finalPreset,
+        activePreset: finalPreset,
+        density: finalDensity,
+        layoutDensity: finalDensity,
         screenOverrides: {
           ...current.screenOverrides,
           ...(updates.screenOverrides || {})

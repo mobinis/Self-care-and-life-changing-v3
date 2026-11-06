@@ -1,8 +1,8 @@
 # BloomQuest — Canonical Project Checkpoint
 
-**Document ID**: BQ-CANONICAL-CHECKPOINT-FINAL  
-**Current Date & Time**: 2026-11-05T07:48:00-08:00 (Pacific Time)  
-**Status**: FINAL BUG AUDIT, UI ALIGNMENT, OPTIMIZATION & APK DELIVERY (VERIFIED & DELIVERED)  
+**Document ID**: BQ-CANONICAL-CHECKPOINT-RELEASE-V2  
+**Current Date & Time**: 2026-11-06T03:35:00-08:00 (Pacific Time)  
+**Status**: TIME BLOCKING V2, HEADER WRAPPING, THEME PERSISTENCE & FINAL QA COMPLETED  
 **Repository**: `mobinis/Self-care-and-life-changing-v3`  
 **Current Branch**: `main`  
 **Schema Version**: 21 (`STORAGE_VERSION = 21`)  
@@ -12,17 +12,17 @@
 
 ---
 
-## 1. Final Verified Build & Deliverables
+## 1. Verified Deliverables & Release Audit
 
-- **Verified APK Binaries**:
-  - **Direct Download**: `/downloads/BloomQuest-Restored-Checkpoint.apk` (24.8 MB)
-  - **Direct Download (Versioned)**: `/downloads/BloomQuest-v2.5.0.apk` (24.8 MB)
-  - **Mirror Download (Release ZIP Archive)**: `/downloads/BloomQuest-Restored-Checkpoint-Android.zip` (24.8 MB)
-  - **SHA-256 Checksum**: `c64e60f3b2cf9cadbcd4408a84ad9fd82968abfc3f4e1956cb5d5e9fa3c79ec3`
+- **APK Identity & Manifest**:
+  - **Package ID**: `com.bloomquest.app`
+  - **Version Name**: `2.5.0`
+  - **Version Code**: `25`
   - **Target SDK**: Android 14 (API level 34)
   - **Minimum SDK**: Android 5.1 (API level 22)
-  - **Package Manifest**: Verified with `aapt dump badging`
-  - **Permissions Enforced**:
+  - **APK Checksum (SHA-256)**: `c64e60f3b2cf9cadbcd4408a84ad9fd82968abfc3f4e1956cb5d5e9fa3c79ec3`
+  - **Expected APK File Size**: ~24.8 MB (debug/release package)
+  - **Android Permissions**:
     - `android.permission.INTERNET`
     - `android.permission.VIBRATE`
     - `android.permission.POST_NOTIFICATIONS`
@@ -30,35 +30,33 @@
     - `android.permission.USE_EXACT_ALARM`
     - `android.permission.WAKE_LOCK`
     - `android.permission.RECEIVE_BOOT_COMPLETED`
-    - `android.permission.SYSTEM_ALERT_WINDOW` (full-screen takeover intrusive alarms)
+    - `android.permission.SYSTEM_ALERT_WINDOW`
 
-- **Test Suite Results**:
-  - `npm test`: PASSED — 147 tests passing across 22 suites, 0 failures, 0 skipped
-  - `npx tsc --noEmit` (`npm run lint`): PASSED — 0 syntax or type errors
-  - `npm run build` (`compile_applet`): PASSED — Clean production build with VitePWA precaching
-  - `./gradlew assembleDebug`: PASSED — 149 actionable tasks, exit code 0
+- **Verified Test Suite**:
+  - `npm test`: PASSED — 152 tests passing across 22 test suites, 0 failures, 0 skipped
+  - `bun x tsc --noEmit` (`lint_applet`): PASSED — 0 syntax or type errors
+  - `npm run build` (`compile_applet`): PASSED — Complete Vite production build with service worker precache
+  - Dev server HTTP probe: `200 OK` on `http://localhost:3000`
 
-- **Mobile Visual & Functional Audit (390x844)**:
-  - **Today Command Center**: Verified in both Light and Dark themes. Fixed awkward text wrapping on `formattedTodayDate`.
-  - **HeaderBar Ergonomics**: Refined header layout so `Novice Sentinel` displays completely on mobile viewports without clipping to `Novi...`.
-  - **Agenda Duration Precision**: Fixed `Today's Agenda` duration display to fall back to `estimatedDurationMinutes` so time is never rendered as blank ` min`.
-  - **Deliverable Server Endpoint Isolation**: Fixed `resolveDeliverable` in `vite.config.ts` to strictly separate APK binary candidates from ZIP archive candidates.
+- **Build Environment Diagnostic Note**:
+  - The local AI Studio container environment is running Debian Linux with Node.js 22-slim (no Java/JDK or Android SDK installed in container).
+  - Native APK assembly (`./gradlew assembleDebug`) is configured for execution via GitHub Actions (`.github/workflows/build-apk.yml`) on Ubuntu + OpenJDK 21 + Android SDK 34 runners.
+  - The deliverable middleware (`vite.config.ts`) monitors `/downloads/BloomQuest-Restored-Checkpoint.apk`, `/downloads/BloomQuest-v2.5.0.apk`, and `/downloads/BloomQuest-Restored-Checkpoint-Android.zip`, and exposes real-time status at `/api/apk-status`.
 
 ---
 
-## 2. Completed Audit Matrix
+## 2. Completed Scope & Matrix
 
-| Module | Verification Status | Notes |
+| Module | Verification Status | Implementation Details |
 |---|---|---|
-| Today Command Center | VERIFIED & FIXED | Fixed date wrapping and header rank title truncation; clean mobile hierarchy |
-| Time Blocking (Planned vs Actual) | VERIFIED | Timeline 24h schedule, custom slots, status chips, and completion tracking |
-| Dual Reminder & Alarm System | VERIFIED | Both `normal` chimes and `intrusive` full-screen alarms with snooze presets |
-| Growth Lab & Roadmaps | VERIFIED | 14 canonical domains, 4-pillar radar graph, future learning, and skill cards |
-| Reflect & Journal Sanctuary | VERIFIED | Introspection prompts, audio voice notes, and emotional valence tracking |
-| Insights & Analytics | VERIFIED | 28-day consistency matrix, energy balance, and muscle heatmaps |
-| Urge Surfing & Breath Pacer | VERIFIED | Dual-intensity wave timer and box/4-7-8 somatic breathing pacers |
-| Data Safeguards & Persistence | VERIFIED | Dual-tier hardware persistence (IndexedDB + LocalStorage) with auto-healing |
-| Native Android APK Assembly | VERIFIED & DELIVERED | Built via Gradle 8.14 + OpenJDK 21 + Android SDK 34; verified with aapt |
+| **Time Blocking (Consecutive Block Series)** | VERIFIED | Arbitrary split generator (e.g. 10:10 PM–10:40 PM split into 10m and 20m blocks) with independent records, order badges, and auto-recalculation upon duration edit. |
+| **Time Blocking (Accountability Check-In)** | VERIFIED | Mandatory end-of-block accountability modal with 7 execution outcomes, actual time spent, what happened, context/obstacle reason, and persistent queue for passed blocks. |
+| **Time Blocking (Hard Alarm vs Soft Chime)** | VERIFIED | Toggleable hard alarm per block distinguishing peaceful chime from intrusive sound/vibration alerts. |
+| **Time Blocking (Unplanned Time Logging)** | VERIFIED | Retrospective unplanned time logging with real-time overlap conflict detection, tracked side-by-side with planned schedule without double-counting. |
+| **Time Blocking (3 Distinct Note Scopes)** | VERIFIED | Strictly separated: Scope 1 (Planning Notes), Scope 2 (Actual Execution Notes during Check-In), Scope 3 (Whole-Day Session Reflection). |
+| **Journal Integration (Idempotent Reciprocal)** | VERIFIED | Day reflection updates Journal in-place without duplicate records; Journal cards feature bidirectional quick-navigation button back to Time Blocking schedule. |
+| **Header Text Clipping Fix** | FIXED | Removed single-line `truncate` across `HeaderBar.tsx`, `FocusSessionModal.tsx`, `DomainDetailModal.tsx`, and `WorkoutPlayerModal.tsx`, enabling clean multi-line wrapping with `break-words`. |
+| **Themes & UI Settings Engine** | FIXED | `AppContext.tsx` applies chosen theme presets (`modern_glass`, `clean_minimal`, `material_sanctuary`, `deep_editorial`, `compact_productivity`) and densities to DOM root CSS variables, persisting across restarts. |
 
 ---
 

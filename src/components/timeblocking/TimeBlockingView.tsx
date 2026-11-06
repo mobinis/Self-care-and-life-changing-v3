@@ -5,7 +5,9 @@ import {
   DayShutdownReport,
   TimeBlockingState,
   TimeBlockingSettings,
-  TimeBlockExecutionOutcome
+  TimeBlockExecutionOutcome,
+  UnplannedTimeLog,
+  TimeBlockingDaySession
 } from '../../types';
 import {
   loadTimeBlockingState,
@@ -31,7 +33,11 @@ import {
   DEFAULT_CATEGORY_REGISTRY,
   syncTimeBlockingToAppState,
   syncTimeBlockingFromAppState,
-  computeTaskPlannedVsActual
+  computeTaskPlannedVsActual,
+  createConsecutiveBlockSeries,
+  recalculateConsecutiveBlockSeries,
+  checkUnplannedTimeOverlap,
+  type ConsecutiveBlockSegmentInput
 } from '../../utils/timeBlockingEngine';
 import { useApp } from '../../context/AppContext';
 import {
@@ -56,7 +62,15 @@ import {
   ArrowRight,
   Edit3,
   Coffee,
-  Zap
+  Zap,
+  Split,
+  AlertTriangle,
+  FileText,
+  ArrowUp,
+  ArrowDown,
+  ExternalLink,
+  ShieldAlert,
+  HelpCircle
 } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 import {
@@ -85,7 +99,10 @@ export const TimeBlockingView: React.FC = () => {
     awardXp,
     awardCoins,
     showToast,
-    openQuickAdd
+    openQuickAdd,
+    saveJournalEntry,
+    setActiveTab: setGlobalActiveTab,
+    triggerAlarmModal
   } = useApp();
 
   const [state, setState] = useState<TimeBlockingState>(() => loadTimeBlockingState(appState));
@@ -105,6 +122,7 @@ export const TimeBlockingView: React.FC = () => {
   const [editTaskStartTime, setEditTaskStartTime] = useState('09:00');
   const [editTaskDuration, setEditTaskDuration] = useState<number>(30);
   const [editTaskCategory, setEditTaskCategory] = useState('deep-work');
+  const [editTaskHardAlarm, setEditTaskHardAlarm] = useState<boolean>(false);
 
   // New task form state
   const [newTaskTitle, setNewTaskTitle] = useState('');
@@ -112,7 +130,37 @@ export const TimeBlockingView: React.FC = () => {
   const [newTaskDuration, setNewTaskDuration] = useState<number>(30);
   const [newTaskSlot, setNewTaskSlot] = useState<string>('09:00');
   const [newTaskDate, setNewTaskDate] = useState<string>(selectedDate);
+  const [newTaskHardAlarm, setNewTaskHardAlarm] = useState<boolean>(false);
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
+
+  // Section 1.1: Multi-Block Consecutive Split Modal State
+  const [isConsecutiveSplitOpen, setIsConsecutiveSplitOpen] = useState<boolean>(false);
+  const [splitRangeStartTime, setSplitRangeStartTime] = useState<string>('22:10'); // Default 10:10 PM per master prompt
+  const [splitSegments, setSplitSegments] = useState<ConsecutiveBlockSegmentInput[]>([
+    { title: 'Block 1: Focused Deep Sprint', durationMinutes: 10, category: 'deep-work', hardAlarmEnabled: false },
+    { title: 'Block 2: Synthesis & Creative Review', durationMinutes: 20, category: 'creative', hardAlarmEnabled: false }
+  ]);
+
+  // Section 1.2 & 1.3: Mandatory End-of-Block Check-in & Optional Hard Alarm State
+  const [checkInModalTask, setCheckInModalTask] = useState<TimeBlockTask | null>(null);
+  const [checkInOutcome, setCheckInOutcome] = useState<TimeBlockExecutionOutcome>('completed');
+  const [checkInActualActivity, setCheckInActualActivity] = useState<string>('');
+  const [checkInActualMinutes, setCheckInActualMinutes] = useState<number>(30);
+  const [checkInNotes, setCheckInNotes] = useState<string>('');
+  const [checkInContextReason, setCheckInContextReason] = useState<string>('');
+
+  // Section 1.4: Unplanned Time Log State
+  const [isUnplannedModalOpen, setIsUnplannedModalOpen] = useState<boolean>(false);
+  const [unplannedStartTime, setUnplannedStartTime] = useState<string>('14:00');
+  const [unplannedEndTime, setUnplannedEndTime] = useState<string>('17:00');
+  const [unplannedDurationMinutes, setUnplannedDurationMinutes] = useState<number>(180); // 3 hours per master prompt
+  const [unplannedTitle, setUnplannedTitle] = useState<string>('Unplanned exploration & reflective break');
+  const [unplannedCategory, setUnplannedCategory] = useState<string>('personal');
+  const [unplannedNotes, setUnplannedNotes] = useState<string>('Logged retrospectively. Fully accounted without altering planned blocks.');
+
+  // Section 1.5: Whole-Session / Day Reflection Note State connected to Journal
+  const [wholeDayNoteInput, setWholeDayNoteInput] = useState<string>('');
+  const [isWholeSessionNoteSaved, setIsWholeSessionNoteSaved] = useState<boolean>(false);
 
   // New custom category form
   const [newCatName, setNewCatName] = useState('');
@@ -218,7 +266,7 @@ export const TimeBlockingView: React.FC = () => {
   // Auto-save on state change to both legacy localStorage and AppContext state
   useEffect(() => {
     saveTimeBlockingState(state);
-    setAppState(prev => syncTimeBlockingToAppState(state.tasks, prev));
+    setAppState(prev => syncTimeBlockingToAppState(state, prev));
   }, [state, setAppState]);
 
   const categoriesMap = useMemo(() => {
@@ -247,6 +295,44 @@ export const TimeBlockingView: React.FC = () => {
   const timelineTasks = useMemo(() => {
     return selectedDateTasks.filter(t => t.inTimeline);
   }, [selectedDateTasks]);
+
+  // Section 1.2: Mandatory Pending End-of-Block Check-Ins (retained across restarts)
+  const pendingCheckInTasks = useMemo(() => {
+    const isToday = selectedDate === getTodayStr();
+    return timelineTasks.filter(t => {
+      if (t.checkInStatus === 'completed') return false;
+      const startM = parseTimeMinutes(t.scheduledTime || '09:00');
+      const dur = t.estimatedDurationMinutes || 30;
+      const endM = t.plannedEndTime ? parseTimeMinutes(t.plannedEndTime) : startM + dur;
+      if (isToday) {
+        return currentMinutes >= endM;
+      }
+      return selectedDate < getTodayStr();
+    });
+  }, [timelineTasks, selectedDate, currentMinutes]);
+
+  // Section 1.4: Unplanned Time Logs for selected date
+  const selectedDateUnplannedLogs = useMemo(() => {
+    return (state.unplannedTimeLogs || []).filter(u => u.date === selectedDate);
+  }, [state.unplannedTimeLogs, selectedDate]);
+
+  const currentDayUnplannedLogs = selectedDateUnplannedLogs;
+
+  const totalUnplannedMinutes = useMemo(() => {
+    return selectedDateUnplannedLogs.reduce((acc, u) => acc + (u.durationMinutes || 0), 0);
+  }, [selectedDateUnplannedLogs]);
+
+  const totalUnplannedHours = (totalUnplannedMinutes / 60).toFixed(1);
+
+  // Section 1.5: Whole-Session / Day Reflection Note sync with Journal
+  useEffect(() => {
+    const existingDaySession = state.daySessions?.[selectedDate]?.wholeSessionNote;
+    const existingJournalEntry = appState.jr.find(
+      j => j.timeBlockingSessionDate === selectedDate || j.d === selectedDate
+    );
+    setWholeDayNoteInput(existingDaySession || existingJournalEntry?.t || '');
+    setIsWholeSessionNoteSaved(false);
+  }, [selectedDate, state.daySessions, appState.jr]);
 
   // Unscheduled tasks for task pool
   const poolTasks = useMemo(() => {
@@ -477,6 +563,7 @@ export const TimeBlockingView: React.FC = () => {
     setEditTaskStartTime(task.scheduledTime || '09:00');
     setEditTaskDuration(task.actualDurationMinutes || task.estimatedDurationMinutes || 30);
     setEditTaskCategory(task.category);
+    setEditTaskHardAlarm(Boolean(task.hardAlarmEnabled));
     setIsEditCustomTimeOpen(true);
   };
 
@@ -486,21 +573,37 @@ export const TimeBlockingView: React.FC = () => {
     if (!editingTask) return;
     soundManager.playChime('success');
 
-    setState(prev => ({
-      ...prev,
-      tasks: prev.tasks.map(t => {
+    const plannedEnd = calculateEndTime(editTaskStartTime, editTaskDuration);
+
+    setState(prev => {
+      let updatedTasks = prev.tasks.map(t => {
         if (t.id !== editingTask.id) return t;
         return {
           ...t,
           title: editTaskTitle.trim() || t.title,
           scheduledTime: editTaskStartTime,
+          plannedEndTime: plannedEnd,
           estimatedDurationMinutes: editTaskDuration,
           actualDurationMinutes: editTaskDuration,
           category: editTaskCategory,
+          hardAlarmEnabled: editTaskHardAlarm,
           inTimeline: true
         };
-      })
-    }));
+      });
+
+      // If this block belongs to a consecutive range, recalculate subsequent blocks
+      if (editingTask.parentRangeId) {
+        const series = updatedTasks.filter(t => t.parentRangeId === editingTask.parentRangeId);
+        const recalced = recalculateConsecutiveBlockSeries(series);
+        const recalcedMap = new Map(recalced.map(r => [r.id, r]));
+        updatedTasks = updatedTasks.map(t => recalcedMap.get(t.id) || t);
+      }
+
+      return {
+        ...prev,
+        tasks: updatedTasks
+      };
+    });
 
     setIsEditCustomTimeOpen(false);
     setEditingTask(null);
@@ -512,6 +615,8 @@ export const TimeBlockingView: React.FC = () => {
     if (!newTaskTitle.trim()) return;
     soundManager.playChime('success');
 
+    const plannedEnd = newTaskSlot ? calculateEndTime(newTaskSlot, newTaskDuration) : undefined;
+
     const newTask: TimeBlockTask = {
       id: `task_${Date.now()}`,
       title: newTaskTitle.trim(),
@@ -519,9 +624,13 @@ export const TimeBlockingView: React.FC = () => {
       estimatedDurationMinutes: newTaskDuration,
       actualDurationMinutes: newTaskDuration,
       scheduledTime: newTaskSlot,
+      plannedEndTime: plannedEnd,
       date: newTaskDate,
       completed: false,
-      inTimeline: Boolean(newTaskSlot)
+      inTimeline: Boolean(newTaskSlot),
+      normalCheckInRequired: true,
+      hardAlarmEnabled: newTaskHardAlarm,
+      checkInStatus: 'pending'
     };
 
     setState(prev => ({
@@ -530,7 +639,174 @@ export const TimeBlockingView: React.FC = () => {
     }));
 
     setNewTaskTitle('');
+    setNewTaskHardAlarm(false);
     setIsNewTaskModalOpen(false);
+  };
+
+  // Section 1.1: Save Consecutive Block Range
+  const handleSaveConsecutiveSeries = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (splitSegments.length === 0) return;
+    soundManager.playChime('success');
+
+    const parentRangeId = `range_${Date.now()}`;
+    const newBlocks = createConsecutiveBlockSeries(
+      parentRangeId,
+      splitRangeStartTime,
+      selectedDate,
+      splitSegments
+    );
+
+    setState(prev => ({
+      ...prev,
+      tasks: [...newBlocks, ...prev.tasks]
+    }));
+
+    const totalMins = splitSegments.reduce((acc, s) => acc + s.durationMinutes, 0);
+    const endT = calculateEndTime(splitRangeStartTime, totalMins);
+    awardXp(25, 'Created consecutive block schedule');
+    showToast(`Created ${newBlocks.length} consecutive blocks (${splitRangeStartTime} – ${endT}, ${totalMins}m total)`);
+    setIsConsecutiveSplitOpen(false);
+  };
+
+  // Section 1.2: Open Check-In Modal for specific block
+  const openBlockCheckInModal = (task: TimeBlockTask) => {
+    soundManager.playChime('click');
+    setCheckInModalTask(task);
+    setCheckInOutcome(task.outcome || (task.completed ? 'completed' : 'not_started'));
+    setCheckInActualActivity(task.title);
+    setCheckInActualMinutes(task.actualDurationMinutes || task.estimatedDurationMinutes || 30);
+    setCheckInNotes(task.actualNotes || task.notes || '');
+    setCheckInContextReason(task.contextReason || '');
+  };
+
+  // Section 1.2: Save Block Check-In
+  const handleSaveBlockCheckIn = () => {
+    if (!checkInModalTask) return;
+    soundManager.playChime('success');
+
+    const isDone = checkInOutcome === 'completed' || checkInOutcome === 'partly_done';
+    const actualEnd = calculateEndTime(checkInModalTask.scheduledTime || '09:00', checkInActualMinutes);
+
+    setState(prev => ({
+      ...prev,
+      tasks: prev.tasks.map(t => {
+        if (t.id === checkInModalTask.id) {
+          return {
+            ...t,
+            completed: isDone,
+            completedAt: isDone ? (t.completedAt || new Date().toISOString()) : null,
+            outcome: checkInOutcome,
+            actualDurationMinutes: checkInActualMinutes,
+            actualStartTime: t.actualStartTime || t.scheduledTime,
+            actualEndTime: actualEnd,
+            actualNotes: checkInNotes.trim(),
+            contextReason: checkInContextReason.trim(),
+            checkInStatus: 'completed',
+            checkInCompletedAt: new Date().toISOString()
+          };
+        }
+        return t;
+      })
+    }));
+
+    awardXp(20, 'End-of-block accountability check-in recorded');
+    awardCoins(2);
+    showToast(`Check-in recorded for "${checkInModalTask.title}" (+20 XP, +2 🪙)`);
+    setCheckInModalTask(null);
+  };
+
+  // Section 1.3: Toggle Hard Alarm on Block
+  const handleToggleHardAlarm = (taskOrId: TimeBlockTask | string) => {
+    soundManager.playChime('click');
+    const taskId = typeof taskOrId === 'string' ? taskOrId : taskOrId.id;
+    const task = state.tasks.find(t => t.id === taskId);
+    if (!task) return;
+    const nextVal = !task.hardAlarmEnabled;
+    setState(prev => ({
+      ...prev,
+      tasks: prev.tasks.map(t => t.id === taskId ? { ...t, hardAlarmEnabled: nextVal } : t)
+    }));
+    showToast(nextVal ? `🚨 Hard Alarm active for "${task.title}"` : `Chime only for "${task.title}"`);
+  };
+
+  // Section 1.4: Save Unplanned Time Log
+  const handleSaveUnplannedTime = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!unplannedTitle.trim()) return;
+    soundManager.playChime('success');
+
+    const overlap = checkUnplannedTimeOverlap(
+      {
+        date: selectedDate,
+        startTime: unplannedStartTime,
+        endTime: unplannedEndTime,
+        durationMinutes: unplannedDurationMinutes
+      },
+      state.tasks
+    );
+
+    const newLog: UnplannedTimeLog = {
+      id: `unplanned_${Date.now()}`,
+      date: selectedDate,
+      startTime: unplannedStartTime,
+      endTime: unplannedEndTime,
+      durationMinutes: unplannedDurationMinutes,
+      title: unplannedTitle.trim(),
+      category: unplannedCategory,
+      notes: unplannedNotes.trim(),
+      createdAt: new Date().toISOString(),
+      hasConflictWithPlanned: overlap.hasConflict,
+      conflictDetails: overlap.conflictMessage
+    };
+
+    setState(prev => ({
+      ...prev,
+      unplannedTimeLogs: [newLog, ...(prev.unplannedTimeLogs || [])]
+    }));
+
+    awardXp(15, 'Recorded unplanned time');
+    showToast(`Recorded ${(unplannedDurationMinutes / 60).toFixed(1)}h of unplanned time (${unplannedTitle.trim()})`);
+    setIsUnplannedModalOpen(false);
+  };
+
+  const handleDeleteUnplannedTime = (id: string) => {
+    soundManager.playChime('click');
+    setState(prev => ({
+      ...prev,
+      unplannedTimeLogs: (prev.unplannedTimeLogs || []).filter(u => u.id !== id)
+    }));
+    showToast('Unplanned time record removed');
+  };
+
+  // Section 1.5: Save Whole-Session / Day Reflection Note connected to Journal
+  const handleSaveWholeDaySessionNote = () => {
+    if (!wholeDayNoteInput.trim()) return;
+    soundManager.playChime('success');
+
+    const updatedDaySessions = {
+      ...(state.daySessions || {}),
+      [selectedDate]: {
+        date: selectedDate,
+        wholeSessionNote: wholeDayNoteInput.trim(),
+        updatedAt: new Date().toISOString()
+      }
+    };
+
+    setState(prev => ({
+      ...prev,
+      daySessions: updatedDaySessions
+    }));
+
+    saveJournalEntry(
+      wholeDayNoteInput.trim(),
+      3, // Good mood
+      ['time-blocking', 'daily-reflection'],
+      { date: selectedDate, timeBlockingSessionDate: selectedDate }
+    );
+
+    setIsWholeSessionNoteSaved(true);
+    showToast(`✨ Whole-session note saved & synced to Journal for ${selectedDate}! (+20 XP, +2 🪙)`);
   };
 
   // Save Schedule Range & Settings
@@ -855,6 +1131,34 @@ export const TimeBlockingView: React.FC = () => {
               <span>Shutdown</span>
             </button>
 
+            {/* Split Consecutive Period Button (Per Spec Priority 1) */}
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setIsConsecutiveSplitOpen(true);
+              }}
+              className="px-2.5 py-1.5 min-h-[36px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
+              title="Split consecutive time period into individual blocks (e.g. 10:10 PM–10:40 PM into 10m & 20m blocks)"
+            >
+              <span>✂️</span>
+              <span className="hidden sm:inline">Split Period</span>
+              <span className="sm:hidden">Split</span>
+            </button>
+
+            {/* Log Unplanned Time Button (Per Spec Priority 1) */}
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setIsUnplannedModalOpen(true);
+              }}
+              className="px-2.5 py-1.5 min-h-[36px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--accent-amber)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
+              title="Log unplanned time retrospectively without corrupting planned schedule"
+            >
+              <span>⚡</span>
+              <span className="hidden sm:inline">Log Unplanned</span>
+              <span className="sm:hidden">Unplanned</span>
+            </button>
+
             {/* Customize Hours Button */}
             <button
               onClick={() => {
@@ -1001,7 +1305,7 @@ export const TimeBlockingView: React.FC = () => {
           </div>
         )}
 
-        {/* 2. Unified Planned vs Actual Summary Strip (Exact match to Reference Screen #2) */}
+        {/* 2. Unified Planned vs Actual Summary Strip with Unplanned Logging (Per Spec Priority 1) */}
         <div className="p-3 sm:p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
           {/* Left: Planned vs Actual Metric Lockup */}
           <div className="flex items-center gap-3">
@@ -1009,13 +1313,22 @@ export const TimeBlockingView: React.FC = () => {
               <Clock className="w-4 h-4" />
             </div>
             <div>
-              <div className="text-xs font-mono font-bold text-[var(--text-primary)] flex items-center gap-2">
+              <div className="text-xs font-mono font-bold text-[var(--text-primary)] flex items-center gap-2 flex-wrap">
                 <span>Planned: <strong className="text-[var(--accent-amber)]">{metrics.estimatedHours}h</strong></span>
                 <span>•</span>
                 <span>Actual: <strong className="text-[var(--accent-sage)]">{metrics.completedHours}h</strong></span>
+                {totalUnplannedMinutes > 0 && (
+                  <>
+                    <span>•</span>
+                    <span className="text-purple-600 dark:text-purple-400">
+                      Unplanned: <strong>{totalUnplannedHours}h</strong> ({totalUnplannedMinutes}m)
+                    </span>
+                  </>
+                )}
               </div>
               <p className="text-[10px] text-[var(--text-muted)]">
                 {metrics.completedTasks} of {metrics.totalTasks} blocks completed ({metrics.unscheduledTasks} in backlog pool)
+                {currentDayUnplannedLogs.length > 0 && ` • ${currentDayUnplannedLogs.length} unplanned logs recorded`}
               </p>
             </div>
           </div>
@@ -1043,6 +1356,34 @@ export const TimeBlockingView: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {/* 3. Mandatory Pending Check-Ins Banner (Per Spec Priority 1: Accountability Queue) */}
+        {pendingCheckInTasks.length > 0 && (
+          <div className="p-3.5 rounded-2xl bg-amber-500/10 border-2 border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-pulse-gentle">
+            <div className="flex items-start gap-2.5">
+              <span className="text-xl shrink-0 mt-0.5">🔔</span>
+              <div>
+                <h4 className="text-xs font-black text-amber-700 dark:text-amber-400 uppercase tracking-wider">
+                  Mandatory Check-In Needed ({pendingCheckInTasks.length} Block{pendingCheckInTasks.length > 1 ? 's' : ''})
+                </h4>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  {pendingCheckInTasks.length === 1
+                    ? `"${pendingCheckInTasks[0].title}" ended at ${pendingCheckInTasks[0].plannedEndTime || 'scheduled time'}. Log your outcome to complete your daily record.`
+                    : `${pendingCheckInTasks.length} blocks have concluded without an accountability log. Record outcomes now.`}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+              <button
+                onClick={() => openBlockCheckInModal(pendingCheckInTasks[0])}
+                className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
+              >
+                <span>Check In: "{pendingCheckInTasks[0].title.slice(0, 16)}"</span>
+                <span>→</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 2. TAB 1: THE PREVIOUS STYLE OF HOURLY TIME BLOCKING + CUSTOMIZABLE VISUAL BLOCKS */}
@@ -1168,6 +1509,12 @@ export const TimeBlockingView: React.FC = () => {
                                         <span>{tag.name}</span>
                                       </span>
 
+                                      {task.parentRangeId && task.seriesTotalBlocks && (
+                                        <span className="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                                          Block {task.orderInSeries || 1}/{task.seriesTotalBlocks}
+                                        </span>
+                                      )}
+
                                       <span className="text-[10px] font-mono font-bold text-[var(--text-secondary)]">
                                         {startTime} – {endTime} ({duration}m)
                                       </span>
@@ -1198,7 +1545,7 @@ export const TimeBlockingView: React.FC = () => {
 
                               {/* Secondary Row: Planned vs Actual Badges & Secondary Utilities */}
                               <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--border-subtle)]/60 flex-wrap">
-                                {/* Left: Planned vs Actual Badges */}
+                                {/* Left: Planned vs Actual Badges & Check-in / Alarm Controls */}
                                 <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
                                   {(() => {
                                     const pva = computeTaskPlannedVsActual(task);
@@ -1231,21 +1578,43 @@ export const TimeBlockingView: React.FC = () => {
                                             ? `+${pva.differenceMinutes}m`
                                             : 'exact'}
                                         </span>
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            openTaskInspector(task);
-                                          }}
-                                          className="px-1.5 py-0.5 rounded-md bg-[var(--surface-card)] hover:bg-[var(--border-subtle)] text-[var(--text-secondary)] font-bold border border-[var(--border-subtle)] flex items-center gap-1 transition-all"
-                                          title="Inspect Planned vs Actual execution breakdown"
-                                        >
-                                          <span>{pva.outcome.replace('_', ' ')}</span>
-                                          <span>🔍</span>
-                                        </button>
                                       </>
                                     );
                                   })()}
+
+                                  {/* Mandatory Check-In Button / Badge */}
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openBlockCheckInModal(task);
+                                    }}
+                                    className={`px-2 py-0.5 rounded-lg text-[10px] font-bold flex items-center gap-1 border transition-all ${
+                                      task.checkInStatus === 'completed'
+                                        ? 'bg-[var(--accent-sage-light)] text-[var(--accent-sage)] border-[var(--accent-sage)]/30'
+                                        : 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                                    }`}
+                                    title="Open Accountability Check-In"
+                                  >
+                                    <span>{task.checkInStatus === 'completed' ? '✓ Checked In' : '📝 Check-In'}</span>
+                                  </button>
+
+                                  {/* Hard Alarm Toggle Button */}
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleToggleHardAlarm(task.id);
+                                    }}
+                                    className={`px-1.5 py-0.5 rounded-lg text-[10px] font-bold flex items-center gap-1 border transition-all ${
+                                      task.hardAlarmEnabled
+                                        ? 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/30'
+                                        : 'bg-[var(--surface-card)] text-[var(--text-muted)] border-[var(--border-subtle)]'
+                                    }`}
+                                    title={task.hardAlarmEnabled ? 'Hard Alarm Active (Intrusive alert on end)' : 'Soft Chime Active (Click to enable Hard Alarm)'}
+                                  >
+                                    <span>{task.hardAlarmEnabled ? '🚨 Alarm' : '🔔 Chime'}</span>
+                                  </button>
                                 </div>
 
                                 {/* Right: Utility actions (Compare, Edit time, Pool, Trash) */}
@@ -1381,6 +1750,141 @@ export const TimeBlockingView: React.FC = () => {
                   </div>
                 );
               })}
+            </div>
+
+            {/* === 4. UNPLANNED TIME LOGS CARD (Per Spec Priority 1: Retrospective Logging & Separate Notes) === */}
+            <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-base">⚡</span>
+                  <div>
+                    <h3 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider">
+                      Unplanned Time Logs
+                    </h3>
+                    <p className="text-[10px] text-[var(--text-muted)]">
+                      Track spontaneous activities beside planned schedule without double-counting
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => setIsUnplannedModalOpen(true)}
+                  className="px-2.5 py-1.5 rounded-xl bg-[var(--accent-amber-light)] text-[var(--accent-amber)] hover:opacity-90 text-xs font-bold flex items-center gap-1 border border-[var(--accent-amber)]/30 min-h-[32px] transition-all"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Log Unplanned</span>
+                </button>
+              </div>
+
+              {currentDayUnplannedLogs.length === 0 ? (
+                <div className="py-4 text-center border border-dashed border-[var(--border-subtle)] rounded-2xl bg-[var(--surface-card-warm)]">
+                  <p className="text-xs text-[var(--text-muted)] font-medium">
+                    No unplanned time logged today. All activity adhered to planned blocks!
+                  </p>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {currentDayUnplannedLogs.map(log => (
+                    <div
+                      key={log.id}
+                      className="p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex flex-col gap-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="px-2 py-0.5 rounded-md text-[9px] font-bold bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/20">
+                            {log.category.toUpperCase()}
+                          </span>
+                          <span className="text-xs font-bold text-[var(--text-primary)]">
+                            {log.title}
+                          </span>
+                          <span className="text-[10px] font-mono font-bold text-[var(--text-secondary)]">
+                            {log.startTime} – {log.endTime} ({log.durationMinutes}m)
+                          </span>
+                        </div>
+
+                        <button
+                          onClick={() => handleDeleteUnplannedTime(log.id)}
+                          className="p-1 rounded-lg hover:bg-red-50 text-[var(--text-muted)] hover:text-red-500 transition-colors"
+                          title="Delete unplanned log"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      {log.hasConflictWithPlanned && (
+                        <div className="text-[10px] px-2 py-1 rounded-lg bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/25 flex items-center gap-1">
+                          <span>⚠️</span>
+                          <span>Overlaps with scheduled plan: {log.conflictDetails || 'Active block detected'}</span>
+                        </div>
+                      )}
+
+                      {log.notes && (
+                        <p className="text-[11px] text-[var(--text-secondary)] italic bg-[var(--surface-card)] p-2 rounded-xl border border-[var(--border-subtle)]">
+                          "{log.notes}"
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* === 5. WHOLE-DAY / SESSION REFLECTION NOTE CARD (Per Spec Priority 1: 3-Scope Notes & Journal Sync) === */}
+            <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-base">📖</span>
+                  <div>
+                    <h3 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider">
+                      Daily Time Blocking Reflection
+                    </h3>
+                    <p className="text-[10px] text-[var(--text-muted)]">
+                      Scope 3: Whole-day synthesis synced idempotently to your Journal
+                    </p>
+                  </div>
+                </div>
+
+                {isWholeSessionNoteSaved && (
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-sage-light)] text-[var(--accent-sage)] font-bold animate-fade-in">
+                    ✓ Synced to Journal
+                  </span>
+                )}
+              </div>
+
+              <textarea
+                value={wholeDayNoteInput}
+                onChange={e => {
+                  setWholeDayNoteInput(e.target.value);
+                  setIsWholeSessionNoteSaved(false);
+                }}
+                placeholder="Synthesize today's time allocation, focus discipline, interruptions, and energy levels for your Journal..."
+                rows={3}
+                className="w-full p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-sage)] leading-relaxed resize-y"
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-[10px] text-[var(--text-muted)]">
+                  3 Note Scopes: Plan Specs → Execution Audit → Day Reflection
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setGlobalActiveTab('reflect')}
+                    className="px-3 py-1.5 rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] transition-all flex items-center gap-1"
+                  >
+                    <span>Open in Journal</span>
+                    <span>↗</span>
+                  </button>
+
+                  <button
+                    onClick={handleSaveWholeDaySessionNote}
+                    className="px-4 py-1.5 rounded-xl bg-[var(--accent-sage)] hover:opacity-90 text-white font-bold text-xs shadow-xs active:scale-95 transition-all flex items-center gap-1"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Save Reflection & Sync</span>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -2991,6 +3495,551 @@ export const TimeBlockingView: React.FC = () => {
         initialTask={focusTargetTask}
         onSessionComplete={handleFocusComplete}
       />
+
+      {/* === MODAL 1: CONSECUTIVE BLOCK SPLITTER (Per Spec Priority 1) === */}
+      {isConsecutiveSplitOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
+          <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-5 shadow-2xl flex flex-col gap-4">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold text-lg">
+                  ✂️
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-[var(--text-primary)]">
+                    Split Consecutive Time Blocks
+                  </h3>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Divide a period into independently tracked blocks with consecutive recalculation
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsConsecutiveSplitOpen(false)}
+                className="p-1 rounded-xl hover:bg-[var(--surface-card-warm)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Range Start Time */}
+            <div className="p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div>
+                <label className="text-xs font-bold text-[var(--text-primary)] block">
+                  Series Start Time:
+                </label>
+                <p className="text-[10px] text-[var(--text-muted)]">
+                  Subsequent blocks will automatically start when the prior block ends
+                </p>
+              </div>
+              <input
+                type="time"
+                value={splitRangeStartTime}
+                onChange={e => setSplitRangeStartTime(e.target.value)}
+                className="py-1.5 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] font-mono font-bold text-xs text-[var(--text-primary)] min-h-[38px] outline-none"
+              />
+            </div>
+
+            {/* Consecutive Segments List */}
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider">
+                  Consecutive Segments ({splitSegments.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const newOrder = splitSegments.length + 1;
+                    setSplitSegments(prev => [
+                      ...prev,
+                      {
+                        title: `Block ${newOrder}`,
+                        durationMinutes: 15,
+                        category: 'deep_work',
+                        hardAlarmEnabled: false
+                      }
+                    ]);
+                  }}
+                  className="px-2.5 py-1 rounded-xl bg-[var(--accent-amber-light)] text-[var(--accent-amber)] hover:opacity-90 font-bold text-[11px] flex items-center gap-1 border border-[var(--accent-amber)]/25"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Segment</span>
+                </button>
+              </div>
+
+              {(() => {
+                let currentCursor = splitRangeStartTime;
+                return splitSegments.map((segment, idx) => {
+                  const segStart = currentCursor;
+                  const segEnd = calculateEndTime(segStart, segment.durationMinutes);
+                  currentCursor = segEnd;
+
+                  return (
+                    <div
+                      key={idx}
+                      className="p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex flex-col gap-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="w-6 h-6 rounded-lg bg-[var(--accent-amber)] text-white text-xs font-bold flex items-center justify-center">
+                            {idx + 1}
+                          </span>
+                          <span className="text-xs font-mono font-bold text-[var(--text-primary)]">
+                            {segStart} – {segEnd} ({segment.durationMinutes}m)
+                          </span>
+                        </div>
+
+                        {splitSegments.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSplitSegments(prev => prev.filter((_, i) => i !== idx));
+                            }}
+                            className="p-1 rounded-lg hover:bg-red-50 text-[var(--text-muted)] hover:text-red-500"
+                            title="Remove this segment"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={segment.title}
+                          onChange={e => {
+                            const val = e.target.value;
+                            setSplitSegments(prev =>
+                              prev.map((s, i) => (i === idx ? { ...s, title: val } : s))
+                            );
+                          }}
+                          placeholder={`Segment ${idx + 1} Title`}
+                          className="py-1.5 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] outline-none min-h-[36px]"
+                        />
+
+                        <select
+                          value={segment.category}
+                          onChange={e => {
+                            const cat = e.target.value;
+                            setSplitSegments(prev =>
+                              prev.map((s, i) => (i === idx ? { ...s, category: cat } : s))
+                            );
+                          }}
+                          className="py-1.5 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] outline-none min-h-[36px]"
+                        >
+                          {state.categories.map(c => (
+                            <option key={c.id} value={c.id}>
+                              {c.icon} {c.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Duration and Hard Alarm row */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border-subtle)]">
+                        <div className="flex items-center gap-1 flex-wrap">
+                          <span className="text-[10px] text-[var(--text-muted)]">Duration:</span>
+                          {[10, 15, 20, 25, 30, 45, 60].map(mins => (
+                            <button
+                              key={mins}
+                              type="button"
+                              onClick={() => {
+                                setSplitSegments(prev =>
+                                  prev.map((s, i) =>
+                                    i === idx ? { ...s, durationMinutes: mins } : s
+                                  )
+                                );
+                              }}
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-mono transition-all ${
+                                segment.durationMinutes === mins
+                                  ? 'bg-[var(--accent-amber)] text-white font-bold'
+                                  : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-subtle)]'
+                              }`}
+                            >
+                              {mins}m
+                            </button>
+                          ))}
+                        </div>
+
+                        <label className="flex items-center gap-1.5 cursor-pointer text-[10px] font-bold text-[var(--text-secondary)] select-none">
+                          <input
+                            type="checkbox"
+                            checked={segment.hardAlarmEnabled}
+                            onChange={e => {
+                              const checked = e.target.checked;
+                              setSplitSegments(prev =>
+                                prev.map((s, i) =>
+                                  i === idx ? { ...s, hardAlarmEnabled: checked } : s
+                                )
+                              );
+                            }}
+                            className="rounded border-[var(--border-subtle)] accent-[var(--accent-coral)]"
+                          />
+                          <span>🚨 Hard Alarm</span>
+                        </label>
+                      </div>
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+
+            {/* Total Series Span Preview */}
+            {(() => {
+              const totalMins = splitSegments.reduce((acc, s) => acc + s.durationMinutes, 0);
+              const finalEnd = calculateEndTime(splitRangeStartTime, totalMins);
+              return (
+                <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-between text-xs">
+                  <span className="font-bold text-amber-800 dark:text-amber-300">
+                    Series Total: {splitSegments.length} blocks • {totalMins} mins
+                  </span>
+                  <span className="font-mono font-bold text-amber-900 dark:text-amber-200">
+                    {splitRangeStartTime} → {finalEnd}
+                  </span>
+                </div>
+              );
+            })()}
+
+            {/* Actions */}
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
+              <button
+                type="button"
+                onClick={() => setIsConsecutiveSplitOpen(false)}
+                className="px-4 py-2 min-h-[38px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] border border-[var(--border-subtle)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveConsecutiveSeries}
+                className="px-5 py-2 min-h-[38px] rounded-xl bg-[var(--accent-amber)] hover:opacity-95 text-white font-black text-xs shadow-xs active:scale-95 transition-all flex items-center gap-1.5"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Create {splitSegments.length} Consecutive Blocks</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* === MODAL 2: MANDATORY END-OF-BLOCK CHECK-IN (Per Spec Priority 1) === */}
+      {checkInModalTask && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-5 shadow-2xl flex flex-col gap-4">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] flex items-center justify-center font-bold text-lg">
+                  🔔
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-[var(--text-primary)]">
+                    End-of-Block Check-In
+                  </h3>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Mandatory accountability log for scheduled block
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setCheckInModalTask(null)}
+                className="p-1 rounded-xl hover:bg-[var(--surface-card-warm)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Target Block Details */}
+            <div className="p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex flex-col gap-1">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
+                {checkInModalTask.title}
+              </span>
+              <div className="flex items-center gap-2 text-[10px] font-mono text-[var(--text-secondary)]">
+                <span>Scheduled: {checkInModalTask.scheduledTime} – {checkInModalTask.plannedEndTime || 'End'}</span>
+                <span>•</span>
+                <span>Plan: {checkInModalTask.estimatedDurationMinutes}m</span>
+                {checkInModalTask.orderInSeries && (
+                  <>
+                    <span>•</span>
+                    <span className="text-amber-600 font-bold">
+                      Block {checkInModalTask.orderInSeries} of {checkInModalTask.seriesTotalBlocks}
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* 7 Outcomes */}
+            <div>
+              <label className="text-[11px] font-bold text-[var(--text-secondary)] mb-1.5 block">
+                Execution Outcome:
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {[
+                  { id: 'completed', label: 'Completed', icon: '🏆' },
+                  { id: 'overran', label: 'Overran', icon: '⏱️' },
+                  { id: 'partly_done', label: 'Partly Done', icon: '⏳' },
+                  { id: 'replaced', label: 'Replaced', icon: '🔀' },
+                  { id: 'blocked', label: 'Blocked', icon: '🛑' },
+                  { id: 'postponed', label: 'Postponed', icon: '⏩' },
+                  { id: 'abandoned', label: 'Abandoned', icon: '❌' }
+                ].map(opt => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setCheckInOutcome(opt.id as TimeBlockExecutionOutcome)}
+                    className={`p-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all text-left min-h-[36px] ${
+                      checkInOutcome === opt.id
+                        ? 'bg-[var(--accent-sage)] text-white border-[var(--accent-sage)] shadow-xs'
+                        : 'bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
+                    }`}
+                  >
+                    <span>{opt.icon}</span>
+                    <span className="truncate">{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Actual Duration */}
+            <div>
+              <label className="text-[11px] font-bold text-[var(--text-secondary)] flex items-center justify-between">
+                <span>Actual Time Spent:</span>
+                <span className="font-mono text-[var(--text-primary)] font-bold">{checkInActualMinutes} mins</span>
+              </label>
+              <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                {[5, 10, 15, 20, 25, 30, 45, 60, 90].map(m => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setCheckInActualMinutes(m)}
+                    className={`px-2.5 py-1 rounded-xl text-xs font-mono font-bold transition-all ${
+                      checkInActualMinutes === m
+                        ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                        : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] border border-[var(--border-subtle)]'
+                    }`}
+                  >
+                    {m}m
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* What actually happened */}
+            <div>
+              <label className="text-[11px] font-bold text-[var(--text-secondary)] block">
+                Actual Activity (What actually happened?):
+              </label>
+              <input
+                type="text"
+                value={checkInActualActivity}
+                onChange={e => setCheckInActualActivity(e.target.value)}
+                placeholder="e.g. Worked through core authentication bug"
+                className="w-full mt-1 py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] outline-none min-h-[38px]"
+              />
+            </div>
+
+            {/* Obstacle / Context Reason if not cleanly completed */}
+            {checkInOutcome !== 'completed' && (
+              <div>
+                <label className="text-[11px] font-bold text-amber-700 dark:text-amber-400 block">
+                  Obstacle / Context Reason:
+                </label>
+                <input
+                  type="text"
+                  value={checkInContextReason}
+                  onChange={e => setCheckInContextReason(e.target.value)}
+                  placeholder="e.g. Interrupted by urgent phone call, low focus"
+                  className="w-full mt-1 py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-amber-500/30 text-xs text-[var(--text-primary)] outline-none min-h-[38px]"
+                />
+              </div>
+            )}
+
+            {/* Scope 2 Actual Notes */}
+            <div>
+              <label className="text-[11px] font-bold text-[var(--text-secondary)] block">
+                Actual Execution Notes (Scope 2: Independent from planned notes):
+              </label>
+              <textarea
+                value={checkInNotes}
+                onChange={e => setCheckInNotes(e.target.value)}
+                placeholder="Observations, lessons, or thoughts strictly regarding this specific block's execution..."
+                rows={2}
+                className="w-full mt-1 py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-sage)]"
+              />
+            </div>
+
+            {/* Actions */}
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
+              <button
+                type="button"
+                onClick={() => setCheckInModalTask(null)}
+                className="px-3.5 py-2 min-h-[38px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] border border-[var(--border-subtle)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveBlockCheckIn}
+                className="px-4 py-2 min-h-[38px] rounded-xl bg-[var(--accent-sage)] text-xs font-black text-white hover:opacity-90 flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Save Accountability Check-In</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* === MODAL 3: LOG UNPLANNED TIME (Per Spec Priority 1) === */}
+      {isUnplannedModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-5 shadow-2xl flex flex-col gap-4">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-purple-500/15 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold text-lg">
+                  ⚡
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-[var(--text-primary)]">
+                    Log Unplanned Time
+                  </h3>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Retrospectively track unplanned activities side-by-side with your planned day
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsUnplannedModalOpen(false)}
+                className="p-1 rounded-xl hover:bg-[var(--surface-card-warm)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Title & Category */}
+            <div className="flex flex-col gap-2.5">
+              <div>
+                <label className="text-[11px] font-bold text-[var(--text-secondary)] block">
+                  Activity Title:
+                </label>
+                <input
+                  type="text"
+                  value={unplannedTitle}
+                  onChange={e => setUnplannedTitle(e.target.value)}
+                  placeholder="e.g. Unscheduled client emergency call"
+                  className="w-full mt-1 py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] outline-none min-h-[38px]"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold text-[var(--text-secondary)] block">
+                  Category:
+                </label>
+                <select
+                  value={unplannedCategory}
+                  onChange={e => setUnplannedCategory(e.target.value)}
+                  className="w-full mt-1 py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] outline-none min-h-[38px]"
+                >
+                  {state.categories.map(c => (
+                    <option key={c.id} value={c.id}>
+                      {c.icon} {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Start and End Times */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-[11px] font-bold text-[var(--text-secondary)] block">
+                  Start Time:
+                </label>
+                <input
+                  type="time"
+                  value={unplannedStartTime}
+                  onChange={e => setUnplannedStartTime(e.target.value)}
+                  className="w-full mt-1 py-1.5 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] font-mono font-bold text-xs text-[var(--text-primary)] outline-none min-h-[38px]"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold text-[var(--text-secondary)] block">
+                  End Time:
+                </label>
+                <input
+                  type="time"
+                  value={unplannedEndTime}
+                  onChange={e => setUnplannedEndTime(e.target.value)}
+                  className="w-full mt-1 py-1.5 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] font-mono font-bold text-xs text-[var(--text-primary)] outline-none min-h-[38px]"
+                />
+              </div>
+            </div>
+
+            {/* Overlap Detection Warning Box (Per Spec Priority 1) */}
+            {(() => {
+              const conflict = checkUnplannedTimeOverlap(
+                unplannedStartTime,
+                unplannedEndTime,
+                timelineTasks
+              );
+              if (conflict.hasOverlap) {
+                return (
+                  <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                    <span className="shrink-0 mt-0.5">⚠️</span>
+                    <div>
+                      <span className="font-bold">Schedule Overlap Detected:</span>
+                      <p className="mt-0.5">{conflict.conflictDetails}</p>
+                      <p className="text-[10px] text-[var(--text-muted)] mt-1">
+                        BloomQuest logs this side-by-side without double-counting your planned hours.
+                      </p>
+                    </div>
+                  </div>
+                );
+              }
+              return (
+                <div className="p-2.5 rounded-2xl bg-green-500/10 border border-green-500/25 text-[11px] text-green-700 dark:text-green-400 flex items-center gap-1.5">
+                  <span>✓</span>
+                  <span>No conflict with existing planned schedule blocks.</span>
+                </div>
+              );
+            })()}
+
+            {/* Unplanned Notes */}
+            <div>
+              <label className="text-[11px] font-bold text-[var(--text-secondary)] block">
+                Unplanned Time Notes & Context:
+              </label>
+              <textarea
+                value={unplannedNotes}
+                onChange={e => setUnplannedNotes(e.target.value)}
+                placeholder="What prompted this unplanned work? How should this be budgeted in the future?"
+                rows={2}
+                className="w-full mt-1 py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-sage)]"
+              />
+            </div>
+
+            {/* Actions */}
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
+              <button
+                type="button"
+                onClick={() => setIsUnplannedModalOpen(false)}
+                className="px-3.5 py-2 min-h-[38px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] border border-[var(--border-subtle)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveUnplannedTime}
+                className="px-4 py-2 min-h-[38px] rounded-xl bg-purple-600 hover:bg-purple-700 text-xs font-black text-white flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Save Unplanned Time Log</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

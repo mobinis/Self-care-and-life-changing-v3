@@ -97,6 +97,7 @@ export interface JournalEntry {
   m: number; // 0..4 (Sad, Low, Neutral, Good, Great)
   t: string; // text
   g: string[]; // tags
+  timeBlockingSessionDate?: string; // Stable backlink to Time Blocking session date
 }
 
 export interface StudyTopic {
@@ -590,6 +591,8 @@ export interface AppState {
   workoutTimerConfig?: WorkoutTimerConfig;
   compoundingMetrics?: CompoundingMetric[];
   hierarchicalMilestones?: HierarchicalMilestone[];
+  unplannedTimeLogs?: UnplannedTimeLog[];
+  timeBlockingDaySessions?: Record<string, TimeBlockingDaySession>;
 }
 
 // === NEXT-PHASE MASTER ENTITY DEFINITIONS ===
@@ -854,22 +857,52 @@ export interface TimeBlockTask {
   category: string; // e.g. "deep-work", "admin", "recovery", "personal", "urgent", "creative", "fitness", "social", "buffer", or custom tag id
   estimatedDurationMinutes: number; // Planned duration in minutes
   actualDurationMinutes: number;    // Actual duration in minutes (strictly separate from planned)
-  scheduledTime: string;            // Planned start time e.g. "09:00"
-  plannedEndTime?: string;          // Planned end time e.g. "10:00"
+  scheduledTime: string;            // Planned start time e.g. "09:00" or "22:10"
+  plannedEndTime?: string;          // Planned end time e.g. "10:00" or "22:20"
   actualStartTime?: string;         // Actual start time e.g. "09:00"
   actualEndTime?: string;           // Actual end time e.g. "09:45"
   date: string;                     // Planned date "YYYY-MM-DD"
   completed: boolean;
   completedAt?: string | null;
   inTimeline: boolean;              // true if placed on hourly timeline, false if in unscheduled task pool
-  notes?: string;                   // Planned notes
-  actualNotes?: string;             // Actual execution notes (optional, never fabricated)
+  notes?: string;                   // Planned notes / block-specific note
+  actualNotes?: string;             // Actual execution notes (optional, block-specific)
   outcome?: TimeBlockExecutionOutcome; // Execution outcome
   replacedByActivity?: string;      // If outcome === 'replaced', title of what was done instead
   blockedBy?: string;               // If outcome === 'blocked', cause of blockage
+  contextReason?: string;           // Reason/context for incomplete/interrupted block
   isBuffer?: boolean;
   linkedEntityType?: string;
   linkedEntityId?: string;
+  // BQ Master Specification: Consecutive Blocks, Mandatory Check-In & Hard Alarm
+  parentRangeId?: string;           // Group ID if part of a split consecutive time range
+  orderInSeries?: number;           // Index in the consecutive block series (0, 1, 2...)
+  seriesTotalBlocks?: number;       // Total blocks in series
+  normalCheckInRequired?: boolean;  // Mandatory end-of-block accountability check-in (always true)
+  hardAlarmEnabled?: boolean;       // Individual optional toggle for stronger/harder alarm
+  checkInStatus?: 'pending' | 'completed' | 'snoozed';
+  checkInCompletedAt?: string;
+}
+
+export interface UnplannedTimeLog {
+  id: string;
+  date: string;                     // YYYY-MM-DD
+  startTime: string;                // e.g. "14:00"
+  endTime: string;                  // e.g. "17:00"
+  durationMinutes: number;          // e.g. 180 (3 hours)
+  title: string;                    // Activity description of what was actually done
+  category: string;                 // Category or tag
+  notes?: string;                   // Dedicated note for this unplanned period
+  createdAt: string;
+  hasConflictWithPlanned?: boolean; // True if overlaps any planned blocks
+  conflictDetails?: string;         // Explanatory note of overlap
+}
+
+export interface TimeBlockingDaySession {
+  date: string;                     // YYYY-MM-DD
+  wholeSessionNote?: string;        // Dedicated Whole-Session / Day Reflection Note
+  linkedJournalEntryId?: string;    // Stable reciprocal link to JournalEntry
+  updatedAt: string;
 }
 
 export interface CategoryTag {
@@ -906,6 +939,8 @@ export interface TimeBlockingState {
   autoBufferEnabled: boolean;
   checkpointAlertsEnabled: boolean;
   settings?: TimeBlockingSettings;
+  unplannedTimeLogs?: UnplannedTimeLog[];
+  daySessions?: Record<string, TimeBlockingDaySession>;
 }
 // === DIGITAL WELLBEING & SCREEN-TIME TYPES ===
 export type ScreenTimeCategory = 'social_media' | 'short_video' | 'gaming' | 'news' | 'entertainment' | 'productive';

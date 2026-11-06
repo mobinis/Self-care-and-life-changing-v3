@@ -558,6 +558,19 @@ export const ReflectScreen: React.FC = () => {
                   <span className="text-[10px] font-mono text-[var(--text-muted)]">{entry.d}</span>
                 </div>
                 <p className="text-xs text-[var(--text-primary)] whitespace-pre-line">{entry.t}</p>
+                {entry.timeBlockingSessionDate && (
+                  <button
+                    onClick={() => {
+                      soundManager.playChime('click');
+                      setActiveTab('timeblocking');
+                    }}
+                    className="mt-2 text-[10px] font-bold px-2 py-1 rounded-lg bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/30 hover:opacity-90 flex items-center gap-1.5 transition-all"
+                    title="Navigate to Time Blocking session for this date"
+                  >
+                    <span>⏱️</span>
+                    <span>View Time Blocking Schedule ({entry.timeBlockingSessionDate})</span>
+                  </button>
+                )}
                 {entry.g.length > 0 && (
                   <div className="flex flex-wrap gap-1 mt-2">
                     {entry.g.map((tag, i) => (

@@ -407,7 +407,7 @@ export const WorkoutPlayerModal: React.FC<WorkoutPlayerModalProps> = ({
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-2xl">{template?.icon || activeLog?.icon || '💪'}</span>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-black truncate tracking-tight">
+              <h3 className="text-sm sm:text-base font-black break-words tracking-tight leading-snug">
                 {template?.name || 'Workout Session'}
               </h3>
               <div className="flex items-center gap-2 text-[10px] sm:text-xs text-[#859A90] font-mono">

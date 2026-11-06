@@ -270,7 +270,7 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                   {vitality.momentumLabel} • {vitality.score}% Vitality
                 </span>
               </div>
-              <h2 className="text-base sm:text-lg font-black truncate tracking-tight text-[#F4F7F4] light:text-[#1C221E] mt-0.5">
+              <h2 className="text-base sm:text-lg font-black break-words tracking-tight text-[#F4F7F4] light:text-[#1C221E] mt-0.5 leading-snug">
                 {domain.name}
               </h2>
             </div>

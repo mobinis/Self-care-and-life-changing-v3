@@ -235,7 +235,7 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
         <div className="p-5 flex-1 overflow-y-auto flex flex-col items-center gap-5">
           {/* Title & Presets */}
           <div className="text-center w-full">
-            <h2 className="text-lg font-black text-[#F4F7F4] light:text-[#1C221E] truncate px-4">
+            <h2 className="text-lg font-black text-[#F4F7F4] light:text-[#1C221E] break-words px-4 leading-snug">
               {session.title}
             </h2>
             <div className="flex items-center justify-center gap-1.5 mt-2 flex-wrap">
