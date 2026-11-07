@@ -40,42 +40,63 @@ import { NodeItem, LearnItem } from '../types';
 import { PillarBalanceRadarChart } from '../components/analytics/PillarBalanceRadarChart';
 import { soundManager } from '../utils/soundHaptics';
 
+export type GrowthCategory =
+  | 'domains'
+  | 'roadmap'
+  | 'mindmap'
+  | 'body'
+  | 'studio'
+  | 'lab'
+  | 'recall'
+  | 'library'
+  | 'exploration'
+  | 'compounding';
+
+interface GrowthCategoryItem {
+  id: GrowthCategory;
+  name: string;
+  icon: string;
+}
+
+const GROWTH_CATEGORIES: GrowthCategoryItem[] = [
+  { id: 'domains', name: 'Domains', icon: '🌐' },
+  { id: 'roadmap', name: 'Roadmap', icon: '🧭' },
+  { id: 'mindmap', name: 'Mind Map', icon: '🌿' },
+  { id: 'body', name: 'Calisthenics', icon: '💪' },
+  { id: 'studio', name: 'Transformation', icon: '✨' },
+  { id: 'lab', name: 'Progression Lab', icon: '🎯' },
+  { id: 'recall', name: 'Feynman Recall', icon: '🧠' },
+  { id: 'library', name: 'Library', icon: '📚' },
+  { id: 'exploration', name: 'Explorations', icon: '💡' },
+  { id: 'compounding', name: 'Compounding', icon: '📈' },
+];
+
 export const GrowthScreen: React.FC = () => {
   const { state, level, activeTab, addSkillNode, deleteSkillNode, toggleHabit, awardXp, showToast } = useApp();
 
-  // Primary 3-Tab Architecture matching Reference: Domains | Roadmap | Practice & Labs
-  const [primaryTab, setPrimaryTab] = useState<'domains' | 'roadmap' | 'practice'>(() => {
+  // All 10 Categories Accessible Directly at Once (§4 Spec)
+  const [selectedCategory, setSelectedCategory] = useState<GrowthCategory>(() => {
     if ((activeTab as string) === 'roadmap') return 'roadmap';
-    if (activeTab === 'studio' || activeTab === 'body' || activeTab === 'workout' || activeTab === 'learn' || activeTab === 'books' || activeTab === 'videos') {
-      return 'practice';
-    }
-    return 'domains';
-  });
-
-  const [practiceSection, setPracticeSection] = useState<'body' | 'studio' | 'lab' | 'recall' | 'library' | 'exploration' | 'compounding'>(() => {
     if (activeTab === 'studio') return 'studio';
+    if (activeTab === 'body' || activeTab === 'workout') return 'body';
     if (activeTab === 'learn') return 'recall';
     if (activeTab === 'books' || activeTab === 'videos') return 'library';
-    return 'body';
+    return 'domains';
   });
 
   useEffect(() => {
     if ((activeTab as string) === 'roadmap') {
-      setPrimaryTab('roadmap');
+      setSelectedCategory('roadmap');
     } else if (activeTab === 'studio') {
-      setPrimaryTab('practice');
-      setPracticeSection('studio');
+      setSelectedCategory('studio');
     } else if (activeTab === 'body' || activeTab === 'workout') {
-      setPrimaryTab('practice');
-      setPracticeSection('body');
+      setSelectedCategory('body');
     } else if (activeTab === 'learn') {
-      setPrimaryTab('practice');
-      setPracticeSection('recall');
+      setSelectedCategory('recall');
     } else if (activeTab === 'books' || activeTab === 'videos') {
-      setPrimaryTab('practice');
-      setPracticeSection('library');
+      setSelectedCategory('library');
     } else if (activeTab === 'skills' || activeTab === 'growth') {
-      setPrimaryTab('domains');
+      setSelectedCategory('domains');
     }
   }, [activeTab]);
 
@@ -126,162 +147,50 @@ export const GrowthScreen: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      {/* 1. Growth Hub Segmented Control (3 Primary Tabs) */}
-      <div className="p-2 sm:p-2.5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)]">
-        {/* Primary 3-Tab Segmented Control matching Reference */}
-        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)]">
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              setPrimaryTab('domains');
-            }}
-            className={`py-2 px-2 sm:px-3 min-h-[38px] rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all ${
-              primaryTab === 'domains'
-                ? 'bg-[var(--accent-sage)] text-white shadow-xs'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <span>🌐</span>
-            <span className="truncate">Domains</span>
-          </button>
-
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              setPrimaryTab('roadmap');
-            }}
-            className={`py-2 px-2 sm:px-3 min-h-[38px] rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all ${
-              primaryTab === 'roadmap'
-                ? 'bg-[var(--accent-sage)] text-white shadow-xs'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <span>🧭</span>
-            <span className="truncate">Roadmap</span>
-          </button>
-
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              setPrimaryTab('practice');
-            }}
-            className={`py-2 px-2 sm:px-3 min-h-[38px] rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all ${
-              primaryTab === 'practice'
-                ? 'bg-[var(--accent-sage)] text-white shadow-xs'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <span>⚡</span>
-            <span className="truncate">Practice & Lab</span>
-          </button>
+      {/* 1. Growth Hub At-a-Glance Category Grid (§4: All Categories Visible at Once) */}
+      <div className="p-2.5 sm:p-3 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)]">
+        <div className="flex items-center justify-between pb-2 mb-2 px-1 border-b border-[var(--border-subtle)]">
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-black uppercase tracking-wider text-[var(--text-muted)]">
+              Growth Lab Hubs
+            </span>
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--surface-card-warm)] text-[var(--text-muted)] font-mono">
+              10 Hubs Available
+            </span>
+          </div>
+          <span className="text-[10px] text-[var(--text-muted)] font-medium hidden sm:inline">
+            Direct 1-tap navigation • Zero nested discovery
+          </span>
         </div>
 
-        {/* Secondary Sub-Navigation when inside Practice & Labs - Responsive wrapped layout */}
-        {primaryTab === 'practice' && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--border-subtle)]">
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                setPracticeSection('body');
-              }}
-              className={`py-1.5 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
-                practiceSection === 'body'
-                  ? 'bg-[var(--accent-amber)] text-white shadow-2xs'
-                  : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
-              }`}
-            >
-              💪 Body & Calisthenics
-            </button>
-
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                setPracticeSection('studio');
-              }}
-              className={`py-1.5 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
-                practiceSection === 'studio'
-                  ? 'bg-[var(--accent-amber)] text-white shadow-2xs'
-                  : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
-              }`}
-            >
-              ✨ Transformation Studio
-            </button>
-
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                setPracticeSection('lab');
-              }}
-              className={`py-1.5 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
-                practiceSection === 'lab'
-                  ? 'bg-[var(--accent-amber)] text-white shadow-2xs'
-                  : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
-              }`}
-            >
-              🎯 Progression Lab
-            </button>
-
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                setPracticeSection('recall');
-              }}
-              className={`py-1.5 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
-                practiceSection === 'recall'
-                  ? 'bg-[var(--accent-amber)] text-white shadow-2xs'
-                  : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
-              }`}
-            >
-              🧠 Feynman Recall
-            </button>
-
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                setPracticeSection('library');
-              }}
-              className={`py-1.5 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
-                practiceSection === 'library'
-                  ? 'bg-[var(--accent-amber)] text-white shadow-2xs'
-                  : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
-              }`}
-            >
-              📚 Library
-            </button>
-
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                setPracticeSection('exploration');
-              }}
-              className={`py-1.5 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
-                practiceSection === 'exploration'
-                  ? 'bg-[var(--accent-amber)] text-white shadow-2xs'
-                  : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
-              }`}
-            >
-              💡 Exploration
-            </button>
-
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                setPracticeSection('compounding');
-              }}
-              className={`py-1.5 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
-                practiceSection === 'compounding'
-                  ? 'bg-[var(--accent-amber)] text-white shadow-2xs'
-                  : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
-              }`}
-            >
-              📈 Compounding
-            </button>
-          </div>
-        )}
+        {/* Responsive 10-Item Wrapped Grid: 2 cols on narrow mobile, 5 cols on desktop */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+          {GROWTH_CATEGORIES.map(cat => {
+            const isSelected = selectedCategory === cat.id;
+            return (
+              <button
+                key={cat.id}
+                onClick={() => {
+                  soundManager.playChime('click');
+                  setSelectedCategory(cat.id);
+                }}
+                className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all min-h-[38px] ${
+                  isSelected
+                    ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                    : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-sage)]/40 border border-[var(--border-subtle)]'
+                }`}
+                aria-pressed={isSelected}
+              >
+                <span className="text-base shrink-0">{cat.icon}</span>
+                <span className="truncate text-[11px] font-bold">{cat.name}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* 2. TAB 1: DOMAINS & LIFE EQUILIBRIUM (Screen #4 in Reference) */}
-      {primaryTab === 'domains' && (
+      {selectedCategory === 'domains' && (
         <div className="flex flex-col gap-4">
           {/* Overall Growth Score Card matching Screen #4 */}
           <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-[var(--surface-card-warm)] via-[var(--surface-card)] to-[var(--surface-card-warm)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -525,52 +434,72 @@ export const GrowthScreen: React.FC = () => {
         </div>
       )}
 
-      {/* 3. TAB 2: LEARNING ROADMAP (Screen #3 in Reference) */}
-      {primaryTab === 'roadmap' && <FutureLearningView />}
-
-      {/* 4. TAB 3: PRACTICE & LABS */}
-      {primaryTab === 'practice' && (
-        <div className="flex flex-col gap-4">
-          {practiceSection === 'body' && <WorkoutHubView />}
-          {practiceSection === 'studio' && <TransformationStudioView />}
-          {practiceSection === 'lab' && <ProgressionLabView />}
-          {practiceSection === 'recall' && <LearnScreen />}
-          {practiceSection === 'library' && (
-            <div className="flex flex-col gap-3">
-              <div className="flex items-center gap-2 p-2 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)]">
-                <button
-                  onClick={() => setLibraryFilter('all')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
-                    libraryFilter === 'all' ? 'bg-[var(--accent-sage)] text-white' : 'text-[var(--text-secondary)]'
-                  }`}
-                >
-                  All Curations
-                </button>
-                <button
-                  onClick={() => setLibraryFilter('books')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
-                    libraryFilter === 'books' ? 'bg-[var(--accent-sage)] text-white' : 'text-[var(--text-secondary)]'
-                  }`}
-                >
-                  📖 Books
-                </button>
-                <button
-                  onClick={() => setLibraryFilter('videos')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
-                    libraryFilter === 'videos' ? 'bg-[var(--accent-sage)] text-white' : 'text-[var(--text-secondary)]'
-                  }`}
-                >
-                  🎬 Videos
-                </button>
-              </div>
-              {libraryFilter !== 'videos' && <BookLibraryScreen />}
-              {libraryFilter !== 'books' && <VideoLibraryScreen />}
-            </div>
-          )}
-          {practiceSection === 'exploration' && <ExplorationHubView />}
-          {practiceSection === 'compounding' && <LongTermCompoundingGoalsView />}
+      {/* 2. MIND MAP DIRECT CATEGORY */}
+      {selectedCategory === 'mindmap' && (
+        <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
+          <GlobalMindMapTree
+            onOpenAddSkill={(pillarId) => {
+              setDefaultParentForSkill(pillarId);
+              setIsSkillModalOpen(true);
+            }}
+          />
         </div>
       )}
+
+      {/* 3. LEARNING ROADMAP */}
+      {selectedCategory === 'roadmap' && <FutureLearningView />}
+
+      {/* 4. WORKOUT & CALISTHENICS */}
+      {selectedCategory === 'body' && <WorkoutHubView />}
+
+      {/* 5. TRANSFORMATION STUDIO */}
+      {selectedCategory === 'studio' && <TransformationStudioView />}
+
+      {/* 6. PROGRESSION LAB */}
+      {selectedCategory === 'lab' && <ProgressionLabView />}
+
+      {/* 7. FEYNMAN SPACED RECALL */}
+      {selectedCategory === 'recall' && <LearnScreen />}
+
+      {/* 8. CURATED LIBRARY */}
+      {selectedCategory === 'library' && (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-2 p-2 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)]">
+            <button
+              onClick={() => setLibraryFilter('all')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
+                libraryFilter === 'all' ? 'bg-[var(--accent-sage)] text-white' : 'text-[var(--text-secondary)]'
+              }`}
+            >
+              All Curations
+            </button>
+            <button
+              onClick={() => setLibraryFilter('books')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
+                libraryFilter === 'books' ? 'bg-[var(--accent-sage)] text-white' : 'text-[var(--text-secondary)]'
+              }`}
+            >
+              📖 Books
+            </button>
+            <button
+              onClick={() => setLibraryFilter('videos')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
+                libraryFilter === 'videos' ? 'bg-[var(--accent-sage)] text-white' : 'text-[var(--text-secondary)]'
+              }`}
+            >
+              🎬 Videos
+            </button>
+          </div>
+          {libraryFilter !== 'videos' && <BookLibraryScreen />}
+          {libraryFilter !== 'books' && <VideoLibraryScreen />}
+        </div>
+      )}
+
+      {/* 9. EXPLORATIONS & BUCKET LIST */}
+      {selectedCategory === 'exploration' && <ExplorationHubView />}
+
+      {/* 10. COMPOUNDING GOALS */}
+      {selectedCategory === 'compounding' && <LongTermCompoundingGoalsView />}
 
       {/* CONTEXTUAL ACTION BOTTOM SHEET FOR SKILLS */}
       {selectedSkillForAction && (

@@ -905,20 +905,20 @@ export const GlobalMindMapTree: React.FC<{
                   key={pillar.id}
                   className="flex flex-col gap-3 p-4 rounded-3xl border transition-all"
                   style={{
-                    backgroundColor: theme.bg,
-                    borderColor: theme.border,
-                    boxShadow: `0 4px 20px ${theme.glow}`
+                    backgroundColor: state.isDarkMode ? theme.bg : '#FFFFFF',
+                    borderColor: state.isDarkMode ? theme.border : `${theme.border}40`,
+                    boxShadow: state.isDarkMode ? `0 4px 20px ${theme.glow}` : '0 2px 12px rgba(0, 0, 0, 0.04)'
                   }}
                 >
                   {/* Pillar Branch Header */}
-                  <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                  <div className={`flex items-center justify-between pb-2 border-b ${state.isDarkMode ? 'border-white/10' : 'border-black/5'}`}>
                     <div className="flex items-center gap-2">
                       <span className="text-2xl">{pillar.e}</span>
                       <div>
                         <h4 className="text-xs font-black uppercase tracking-wider" style={{ color: theme.text }}>
                           {pillar.n}
                         </h4>
-                        <span className="text-[10px] text-slate-400">
+                        <span className={`text-[10px] ${state.isDarkMode ? 'text-slate-400' : 'text-slate-500'}`}>
                           {childSkills.length} interconnected skills
                         </span>
                       </div>
@@ -927,7 +927,11 @@ export const GlobalMindMapTree: React.FC<{
                     {onOpenAddSkill && (
                       <button
                         onClick={() => onOpenAddSkill(pillar.id)}
-                        className="w-7 h-7 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-all"
+                        className={`w-7 h-7 rounded-xl flex items-center justify-center transition-all ${
+                          state.isDarkMode
+                            ? 'bg-white/10 hover:bg-white/20 text-white'
+                            : 'bg-black/5 hover:bg-black/10 text-slate-700'
+                        }`}
                         title="Add Skill"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -937,7 +941,9 @@ export const GlobalMindMapTree: React.FC<{
 
                   {/* Connected Skills List */}
                   {childSkills.length === 0 ? (
-                    <div className="p-4 rounded-2xl bg-black/20 border border-dashed border-white/10 text-center text-xs text-slate-400">
+                    <div className={`p-4 rounded-2xl border border-dashed text-center text-xs ${
+                      state.isDarkMode ? 'bg-black/20 border-white/10 text-slate-400' : 'bg-black/5 border-black/10 text-slate-500'
+                    }`}>
                       No skills attached yet. Tap + to attach first skill.
                     </div>
                   ) : (
@@ -949,12 +955,16 @@ export const GlobalMindMapTree: React.FC<{
                         return (
                           <div
                             key={skill.id}
-                            className="p-3 rounded-2xl bg-black/30 border border-white/10 hover:border-white/25 transition-all flex flex-col gap-2 relative overflow-hidden"
+                            className={`p-3 rounded-2xl border transition-all flex flex-col gap-2 relative overflow-hidden ${
+                              state.isDarkMode
+                                ? 'bg-black/30 border-white/10 hover:border-white/25'
+                                : 'bg-[#FAF9F6] border-[#E5E3DA] hover:border-[#3D7D62]/40 shadow-2xs'
+                            }`}
                           >
                             {/* Red-Line Target Deadline Indicator */}
                             {daysLeft !== null && (
                               <div className="flex items-center justify-between pb-1 border-b border-red-500/20">
-                                <div className="flex items-center gap-1 text-[10px] font-bold text-rose-400">
+                                <div className="flex items-center gap-1 text-[10px] font-bold text-rose-500 dark:text-rose-400">
                                   <Clock className="w-3 h-3 text-rose-500" />
                                   <span>Target Deadline:</span>
                                   <span>{skill.targetDeadline}</span>
@@ -962,8 +972,8 @@ export const GlobalMindMapTree: React.FC<{
                                 <span
                                   className={`text-[9px] font-mono font-bold px-1.5 py-0.2 rounded-md ${
                                     daysLeft <= 7
-                                      ? 'bg-rose-500/30 text-rose-300 border border-rose-500/40 animate-pulse'
-                                      : 'bg-amber-500/20 text-amber-300'
+                                      ? 'bg-rose-500/30 text-rose-600 dark:text-rose-300 border border-rose-500/40 animate-pulse'
+                                      : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
                                   }`}
                                 >
                                   {daysLeft < 0 ? 'Overdue' : `${daysLeft}d remaining`}
@@ -976,10 +986,14 @@ export const GlobalMindMapTree: React.FC<{
                               <div className="flex items-center gap-2">
                                 <span className="text-xl">{skill.e}</span>
                                 <div>
-                                  <div className="text-xs font-bold text-white truncate max-w-[150px]">
+                                  <div className={`text-xs font-bold truncate max-w-[150px] ${
+                                    state.isDarkMode ? 'text-white' : 'text-slate-900'
+                                  }`}>
                                     {skill.n}
                                   </div>
-                                  <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-white/10 text-slate-300 uppercase font-bold">
+                                  <span className={`text-[9px] px-1.5 py-0.2 rounded-md uppercase font-bold ${
+                                    state.isDarkMode ? 'bg-white/10 text-slate-300' : 'bg-black/5 text-slate-600'
+                                  }`}>
                                     {skill.nature} • {skill.importance}
                                   </span>
                                 </div>
@@ -987,7 +1001,11 @@ export const GlobalMindMapTree: React.FC<{
 
                               <button
                                 onClick={() => handleOpenMotivationModal(skill)}
-                                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white transition-all flex items-center gap-1 text-[10px] font-bold"
+                                className={`p-1.5 rounded-lg transition-all flex items-center gap-1 text-[10px] font-bold ${
+                                  state.isDarkMode
+                                    ? 'bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white'
+                                    : 'bg-black/5 hover:bg-black/10 text-slate-700'
+                                }`}
                                 title="Edit Motivation & Goals"
                               >
                                 <Edit3 className="w-3 h-3" />
@@ -996,13 +1014,17 @@ export const GlobalMindMapTree: React.FC<{
                             </div>
 
                             {/* Interactive Skill Level Slider (0–10) */}
-                            <div className="flex flex-col gap-1 pt-1 border-t border-white/10">
+                            <div className={`flex flex-col gap-1 pt-1 border-t ${
+                              state.isDarkMode ? 'border-white/10' : 'border-black/5'
+                            }`}>
                               <div className="flex items-center justify-between text-[10px]">
-                                <span className="text-slate-400 flex items-center gap-1">
+                                <span className={`flex items-center gap-1 ${
+                                  state.isDarkMode ? 'text-slate-400' : 'text-slate-500'
+                                }`}>
                                   <Sliders className="w-3 h-3" />
                                   <span>Mastery Slider:</span>
                                 </span>
-                                <span className="font-mono font-bold text-amber-300">
+                                <span className="font-mono font-bold text-amber-600 dark:text-amber-300">
                                   Level {currentLevel} / 10
                                 </span>
                               </div>
@@ -1014,13 +1036,17 @@ export const GlobalMindMapTree: React.FC<{
                                 step="1"
                                 value={currentLevel}
                                 onChange={e => handleSliderChange(skill.id, parseInt(e.target.value, 10))}
-                                className="w-full h-1.5 bg-black/40 rounded-lg appearance-none cursor-pointer accent-[#E5A93C]"
+                                className={`w-full h-1.5 rounded-lg appearance-none cursor-pointer accent-[#E5A93C] ${
+                                  state.isDarkMode ? 'bg-black/40' : 'bg-slate-200'
+                                }`}
                               />
                             </div>
 
                             {/* Motivation Highlights (if present) */}
                             {skill.whyLearn && (
-                              <div className="p-2 rounded-xl bg-white/5 text-[10px] text-slate-300 italic border-l-2 border-[#3D7D62]">
+                              <div className={`p-2 rounded-xl text-[10px] italic border-l-2 border-[#3D7D62] ${
+                                state.isDarkMode ? 'bg-white/5 text-slate-300' : 'bg-black/5 text-slate-600'
+                              }`}>
                                 "{skill.whyLearn}"
                               </div>
                             )}

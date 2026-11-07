@@ -13,18 +13,19 @@ export const MultiHeatMapMatrix: React.FC = () => {
     habitsDone: number;
     virtueMarks: number;
   } | null>(null);
+  const [timeframeDays, setTimeframeDays] = useState<7 | 14 | 28 | 90>(28);
 
-  // Generate last 28 days array (4 weeks x 7 days)
-  const last28Days = useMemo(() => {
+  // Generate days array based on chosen timeframe
+  const matrixDays = useMemo(() => {
     const days: string[] = [];
     const today = new Date();
-    for (let i = 27; i >= 0; i--) {
+    for (let i = timeframeDays - 1; i >= 0; i--) {
       const d = new Date(today);
       d.setDate(today.getDate() - i);
       days.push(d.toISOString().split('T')[0]);
     }
     return days;
-  }, []);
+  }, [timeframeDays]);
 
   // Compute daily metrics for each of the 28 days
   const dailyMatrix = useMemo(() => {
@@ -41,7 +42,7 @@ export const MultiHeatMapMatrix: React.FC = () => {
       } catch (e) {}
     }
 
-    return last28Days.map(dateStr => {
+    return matrixDays.map(dateStr => {
       // 1. Focus hours (minutes / 60)
       let focusMins = 0;
       if (connectedBlocks.length > 0) {
@@ -73,7 +74,7 @@ export const MultiHeatMapMatrix: React.FC = () => {
         virtueMarks
       };
     });
-  }, [last28Days, state.workoutSessions, state.ev, state.virtueRecords]);
+  }, [matrixDays, state.workoutSessions, state.ev, state.virtueRecords]);
 
   // Color intensity helpers with full light/dark theme contrast
   const getFocusColor = (val: number) => {
@@ -108,10 +109,18 @@ export const MultiHeatMapMatrix: React.FC = () => {
     return 'bg-purple-500 border-purple-300 text-white shadow-sm shadow-purple-500/30 light:bg-purple-600';
   };
 
+  const summaryTotals = useMemo(() => {
+    const totalFocus = Math.round(dailyMatrix.reduce((sum, d) => sum + d.focusHours, 0) * 10) / 10;
+    const totalReps = dailyMatrix.reduce((sum, d) => sum + d.workoutReps, 0);
+    const totalHabits = dailyMatrix.reduce((sum, d) => sum + d.habitsDone, 0);
+    const totalVirtues = dailyMatrix.reduce((sum, d) => sum + d.virtueMarks, 0);
+    return { totalFocus, totalReps, totalHabits, totalVirtues };
+  }, [dailyMatrix]);
+
   return (
     <div className="flex flex-col gap-4 p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-lg light:bg-white light:border-[#E5E3DA]">
-      {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
+      {/* Header with Timeframe Filters */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-[#3D7D62]/20 text-[#3D7D62] flex items-center justify-center font-bold text-lg">
             📊
@@ -119,14 +128,54 @@ export const MultiHeatMapMatrix: React.FC = () => {
           <div>
             <h3 className="text-sm font-black text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-2">
               <span>Multi-Heat Map Contribution Matrix</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#242D29] text-[#859A90] font-bold border border-[#384A41]/40 uppercase tracking-wider">
-                28 Days
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#242D29] text-[#859A90] font-bold border border-[#384A41]/40 uppercase tracking-wider light:bg-[#FAF9F6]">
+                {timeframeDays} Days
               </span>
             </h3>
             <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
               GitHub-style density grid tracking daily focus, calisthenics, habits, and virtues
             </p>
           </div>
+        </div>
+
+        {/* Timeframe Filter Buttons */}
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#141816] border border-[#2B3530] light:bg-[#FAF9F6] light:border-[#E5E3DA] self-start sm:self-auto">
+          {([7, 14, 28, 90] as const).map(days => (
+            <button
+              key={days}
+              onClick={() => {
+                soundManager.playChime('click');
+                setTimeframeDays(days);
+              }}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
+                timeframeDays === days
+                  ? 'bg-[#3D7D62] text-white shadow-xs'
+                  : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E] light:hover:text-[#1C221E]'
+              }`}
+            >
+              {days}D
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Summary KPI Ribbon for Selected Period */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-2.5 rounded-2xl bg-[#141816] border border-[#2B3530] light:bg-[#FAF9F6] light:border-[#E5E3DA]">
+        <div className="flex flex-col px-2 py-1">
+          <span className="text-[10px] text-[#859A90] uppercase font-bold">Focus Time</span>
+          <span className="text-sm font-black text-[#34D399] font-mono">{summaryTotals.totalFocus}h</span>
+        </div>
+        <div className="flex flex-col px-2 py-1">
+          <span className="text-[10px] text-[#859A90] uppercase font-bold">Workout Reps</span>
+          <span className="text-sm font-black text-[#38BDF8] font-mono">{summaryTotals.totalReps}</span>
+        </div>
+        <div className="flex flex-col px-2 py-1">
+          <span className="text-[10px] text-[#859A90] uppercase font-bold">Habits Checked</span>
+          <span className="text-sm font-black text-[#FBBF24] font-mono">{summaryTotals.totalHabits}</span>
+        </div>
+        <div className="flex flex-col px-2 py-1">
+          <span className="text-[10px] text-[#859A90] uppercase font-bold">Virtue Marks</span>
+          <span className="text-sm font-black text-[#C084FC] font-mono">{summaryTotals.totalVirtues}</span>
         </div>
       </div>
 
