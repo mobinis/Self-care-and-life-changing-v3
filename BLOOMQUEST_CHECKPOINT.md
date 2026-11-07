@@ -20,8 +20,8 @@
   - **Version Code**: `25`
   - **Target SDK**: Android 14 (API level 34)
   - **Minimum SDK**: Android 5.1 (API level 22)
-  - **APK Checksum (SHA-256)**: `c64e60f3b2cf9cadbcd4408a84ad9fd82968abfc3f4e1956cb5d5e9fa3c79ec3`
-  - **Expected APK File Size**: ~24.8 MB (debug/release package)
+  - **APK Checksum (SHA-256)**: `3cf59bc506086b871eb8e5f399c86f1d9d399cdaa29a717fb3a65d25b86f41bf`
+  - **APK File Size**: 37.2 MB (37,191,040 bytes)
   - **Android Permissions**:
     - `android.permission.INTERNET`
     - `android.permission.VIBRATE`

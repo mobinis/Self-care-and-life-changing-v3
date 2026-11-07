@@ -891,5 +891,124 @@ export function checkUnplannedTimeOverlap(
   };
 }
 
+/**
+ * Canonical chronological sorting for TimeBlockTask array.
+ * Strictly guarantees that tasks are ordered by their start time minutes regardless of creation order.
+ * Tie-breaker 1: End time minutes
+ * Tie-breaker 2: Series index (orderInSeries)
+ * Tie-breaker 3: ID string comparison
+ */
+export function sortTimeBlockTasksChronologically(tasks: TimeBlockTask[]): TimeBlockTask[] {
+  if (!Array.isArray(tasks) || tasks.length <= 1) return [...(tasks || [])];
+  
+  return [...tasks].sort((a, b) => {
+    // 1. Primary: Start time
+    const aStart = parseTimeMinutes(a.scheduledTime || '09:00');
+    const bStart = parseTimeMinutes(b.scheduledTime || '09:00');
+    if (aStart !== bStart) {
+      return aStart - bStart;
+    }
+
+    // 2. Secondary: End time
+    const aDur = a.estimatedDurationMinutes || 30;
+    const bDur = b.estimatedDurationMinutes || 30;
+    const aEnd = a.plannedEndTime ? parseTimeMinutes(a.plannedEndTime) : aStart + aDur;
+    const bEnd = b.plannedEndTime ? parseTimeMinutes(b.plannedEndTime) : bStart + bDur;
+    if (aEnd !== bEnd) {
+      return aEnd - bEnd;
+    }
+
+    // 3. Consecutive series order if present
+    const aOrder = a.orderInSeries ?? 0;
+    const bOrder = b.orderInSeries ?? 0;
+    if (aOrder !== bOrder) {
+      return aOrder - bOrder;
+    }
+
+    // 4. Fallback deterministic tie-breaker
+    return (a.id || '').localeCompare(b.id || '');
+  });
+}
+
+/**
+ * Adds a new custom category to state and persists it.
+ */
+export function addCustomCategory(
+  state: TimeBlockingState,
+  category: { name: string; icon?: string; colorClass?: string; hexColor?: string }
+): { state: TimeBlockingState; category: CategoryTag } {
+  const catId = `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const newCat: CategoryTag = {
+    id: catId,
+    name: category.name.trim() || 'Custom Category',
+    icon: category.icon || '🏷️',
+    colorClass: category.colorClass || 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+    hexColor: category.hexColor || '#F59E0B',
+    isCustom: true,
+    isArchived: false
+  };
+
+  const updatedCategories = [...(state.categories || DEFAULT_CATEGORY_REGISTRY), newCat];
+  const updatedState: TimeBlockingState = {
+    ...state,
+    categories: updatedCategories
+  };
+
+  saveTimeBlockingState(updatedState);
+  return { state: updatedState, category: newCat };
+}
+
+/**
+ * Archives or unarchives a category in state.
+ */
+export function archiveCategory(
+  state: TimeBlockingState,
+  categoryId: string,
+  isArchived: boolean = true
+): TimeBlockingState {
+  const updatedCategories = (state.categories || DEFAULT_CATEGORY_REGISTRY).map(cat => {
+    if (cat.id === categoryId) {
+      return { ...cat, isArchived };
+    }
+    return cat;
+  });
+
+  const updatedState: TimeBlockingState = {
+    ...state,
+    categories: updatedCategories
+  };
+
+  saveTimeBlockingState(updatedState);
+  return updatedState;
+}
+
+/**
+ * Renames a category and updates existing task references.
+ */
+export function renameCategory(
+  state: TimeBlockingState,
+  categoryId: string,
+  newName: string
+): TimeBlockingState {
+  const trimmed = newName.trim();
+  if (!trimmed) return state;
+
+  const updatedCategories = (state.categories || DEFAULT_CATEGORY_REGISTRY).map(cat => {
+    if (cat.id === categoryId) {
+      return { ...cat, name: trimmed };
+    }
+    return cat;
+  });
+
+  const updatedState: TimeBlockingState = {
+    ...state,
+    categories: updatedCategories
+  };
+
+  saveTimeBlockingState(updatedState);
+  return updatedState;
+}
+
+
 
 

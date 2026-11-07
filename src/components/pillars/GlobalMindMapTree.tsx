@@ -575,15 +575,6 @@ export const GlobalMindMapTree: React.FC<{
                 <stop offset="70%" stopColor="#36503E" stopOpacity="0.9" />
                 <stop offset="100%" stopColor="#1E2E23" stopOpacity="0.8" />
               </radialGradient>
-
-              {/* Glowing Branch Filter */}
-              <filter id="glowEffect" x="-50%" y="-50%" width="200%" height="200%">
-                <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
             </defs>
 
             {/* Transform Group for Pan & Zoom */}
@@ -620,7 +611,7 @@ export const GlobalMindMapTree: React.FC<{
                 opacity={0.25}
               />
 
-              {/* Curved Bézier Interconnecting Branches */}
+              {/* Curved Bézier Interconnecting Branches - Optimized without heavy SVG filters */}
               {radialLayout.connections.map(conn => {
                 const isHighlighted =
                   selectedNodeId === null ||
@@ -643,9 +634,8 @@ export const GlobalMindMapTree: React.FC<{
                     fill="none"
                     stroke={conn.color}
                     strokeWidth={isHighlighted ? 2.5 : 1}
-                    opacity={isHighlighted ? 0.8 : 0.2}
-                    filter={isHighlighted ? 'url(#glowEffect)' : undefined}
-                    className="transition-all duration-300"
+                    opacity={isHighlighted ? 0.85 : 0.25}
+                    className="transition-all duration-200"
                   />
                 );
               })}

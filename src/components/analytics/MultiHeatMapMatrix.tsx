@@ -75,37 +75,37 @@ export const MultiHeatMapMatrix: React.FC = () => {
     });
   }, [last28Days, state.workoutSessions, state.ev, state.virtueRecords]);
 
-  // Color intensity helpers
+  // Color intensity helpers with full light/dark theme contrast
   const getFocusColor = (val: number) => {
-    if (val === 0) return 'bg-[#181E1B] border-[#2B3530]';
-    if (val < 1.5) return 'bg-emerald-950 border-emerald-800 text-emerald-300';
-    if (val < 3) return 'bg-emerald-800 border-emerald-600 text-emerald-200';
-    if (val < 5) return 'bg-emerald-600 border-emerald-400 text-white';
-    return 'bg-emerald-500 border-emerald-300 text-white shadow-sm shadow-emerald-500/30';
+    if (val === 0) return 'bg-[#181E1B] border-[#2B3530] light:bg-[#EFECE6] light:border-[#DDD8CE]';
+    if (val < 1.5) return 'bg-emerald-950 border-emerald-800 text-emerald-300 light:bg-emerald-100 light:border-emerald-300 light:text-emerald-800';
+    if (val < 3) return 'bg-emerald-800 border-emerald-600 text-emerald-200 light:bg-emerald-200 light:border-emerald-400 light:text-emerald-900';
+    if (val < 5) return 'bg-emerald-600 border-emerald-400 text-white light:bg-emerald-400 light:border-emerald-500 light:text-emerald-950';
+    return 'bg-emerald-500 border-emerald-300 text-white shadow-sm shadow-emerald-500/30 light:bg-emerald-600';
   };
 
   const getWorkoutColor = (val: number) => {
-    if (val === 0) return 'bg-[#181E1B] border-[#2B3530]';
-    if (val < 30) return 'bg-cyan-950 border-cyan-800 text-cyan-300';
-    if (val < 70) return 'bg-cyan-800 border-cyan-600 text-cyan-200';
-    if (val < 120) return 'bg-cyan-600 border-cyan-400 text-white';
-    return 'bg-cyan-500 border-cyan-300 text-white shadow-sm shadow-cyan-500/30';
+    if (val === 0) return 'bg-[#181E1B] border-[#2B3530] light:bg-[#EFECE6] light:border-[#DDD8CE]';
+    if (val < 30) return 'bg-cyan-950 border-cyan-800 text-cyan-300 light:bg-cyan-100 light:border-cyan-300 light:text-cyan-800';
+    if (val < 70) return 'bg-cyan-800 border-cyan-600 text-cyan-200 light:bg-cyan-200 light:border-cyan-400 light:text-cyan-900';
+    if (val < 120) return 'bg-cyan-600 border-cyan-400 text-white light:bg-cyan-400 light:border-cyan-500 light:text-cyan-950';
+    return 'bg-cyan-500 border-cyan-300 text-white shadow-sm shadow-cyan-500/30 light:bg-cyan-600';
   };
 
   const getHabitColor = (val: number) => {
-    if (val === 0) return 'bg-[#181E1B] border-[#2B3530]';
-    if (val < 3) return 'bg-amber-950 border-amber-800 text-amber-300';
-    if (val < 6) return 'bg-amber-800 border-amber-600 text-amber-200';
-    if (val < 9) return 'bg-amber-600 border-amber-400 text-white';
-    return 'bg-amber-500 border-amber-300 text-white shadow-sm shadow-amber-500/30';
+    if (val === 0) return 'bg-[#181E1B] border-[#2B3530] light:bg-[#EFECE6] light:border-[#DDD8CE]';
+    if (val < 3) return 'bg-amber-950 border-amber-800 text-amber-300 light:bg-amber-100 light:border-amber-300 light:text-amber-800';
+    if (val < 6) return 'bg-amber-800 border-amber-600 text-amber-200 light:bg-amber-200 light:border-amber-400 light:text-amber-900';
+    if (val < 9) return 'bg-amber-600 border-amber-400 text-white light:bg-amber-400 light:border-amber-500 light:text-amber-950';
+    return 'bg-amber-500 border-amber-300 text-white shadow-sm shadow-amber-500/30 light:bg-amber-600';
   };
 
   const getVirtueColor = (val: number) => {
-    if (val === 0) return 'bg-[#181E1B] border-[#2B3530]';
-    if (val < 4) return 'bg-purple-950 border-purple-800 text-purple-300';
-    if (val < 8) return 'bg-purple-800 border-purple-600 text-purple-200';
-    if (val < 11) return 'bg-purple-600 border-purple-400 text-white';
-    return 'bg-purple-500 border-purple-300 text-white shadow-sm shadow-purple-500/30';
+    if (val === 0) return 'bg-[#181E1B] border-[#2B3530] light:bg-[#EFECE6] light:border-[#DDD8CE]';
+    if (val < 4) return 'bg-purple-950 border-purple-800 text-purple-300 light:bg-purple-100 light:border-purple-300 light:text-purple-800';
+    if (val < 8) return 'bg-purple-800 border-purple-600 text-purple-200 light:bg-purple-200 light:border-purple-400 light:text-purple-900';
+    if (val < 11) return 'bg-purple-600 border-purple-400 text-white light:bg-purple-400 light:border-purple-500 light:text-purple-950';
+    return 'bg-purple-500 border-purple-300 text-white shadow-sm shadow-purple-500/30 light:bg-purple-600';
   };
 
   return (
@@ -133,14 +133,20 @@ export const MultiHeatMapMatrix: React.FC = () => {
       {/* The 4 Matrices */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Matrix 1: Focus Hours */}
-        <div className="p-3.5 rounded-2xl bg-[#141816] border border-[#2B3530] flex flex-col gap-2">
+        <div className="p-3.5 rounded-2xl bg-[#141816] border border-[#2B3530] light:bg-[#FAF9F6] light:border-[#E5E3DA] flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-[#34D399] flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5" /> Focus Hours (Time-Blocking)
             </span>
             <span className="text-[10px] text-[#859A90]">Max: 6h+</span>
           </div>
-          <div className="grid grid-cols-7 gap-1.5 pt-1">
+
+          {/* 7-Day Weekday Header */}
+          <div className="grid grid-cols-7 gap-1.5 text-center text-[9px] font-mono font-bold text-[#859A90]">
+            <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+          </div>
+
+          <div className="grid grid-cols-7 gap-1.5 pt-0.5">
             {dailyMatrix.map(item => (
               <div
                 key={item.date}
@@ -155,17 +161,36 @@ export const MultiHeatMapMatrix: React.FC = () => {
               </div>
             ))}
           </div>
+
+          {/* Intensity Legend */}
+          <div className="flex items-center justify-between pt-1 border-t border-white/5 light:border-black/5 text-[9px] text-[#859A90]">
+            <span>Less</span>
+            <div className="flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#181E1B] light:bg-[#EFECE6] border border-[#2B3530] light:border-[#DDD8CE]" title="0h" />
+              <span className="w-2.5 h-2.5 rounded-xs bg-emerald-950 border border-emerald-800" title="<1.5h" />
+              <span className="w-2.5 h-2.5 rounded-xs bg-emerald-800 border border-emerald-600" title="<3h" />
+              <span className="w-2.5 h-2.5 rounded-xs bg-emerald-600 border border-emerald-400" title="<5h" />
+              <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500 border border-emerald-300" title="5h+" />
+            </div>
+            <span>6h+</span>
+          </div>
         </div>
 
         {/* Matrix 2: Workout Volume */}
-        <div className="p-3.5 rounded-2xl bg-[#141816] border border-[#2B3530] flex flex-col gap-2">
+        <div className="p-3.5 rounded-2xl bg-[#141816] border border-[#2B3530] light:bg-[#FAF9F6] light:border-[#E5E3DA] flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-[#38BDF8] flex items-center gap-1.5">
               <Dumbbell className="w-3.5 h-3.5" /> Calisthenics Volume (Reps)
             </span>
             <span className="text-[10px] text-[#859A90]">Max: 120r+</span>
           </div>
-          <div className="grid grid-cols-7 gap-1.5 pt-1">
+
+          {/* 7-Day Weekday Header */}
+          <div className="grid grid-cols-7 gap-1.5 text-center text-[9px] font-mono font-bold text-[#859A90]">
+            <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+          </div>
+
+          <div className="grid grid-cols-7 gap-1.5 pt-0.5">
             {dailyMatrix.map(item => (
               <div
                 key={item.date}
@@ -180,17 +205,36 @@ export const MultiHeatMapMatrix: React.FC = () => {
               </div>
             ))}
           </div>
+
+          {/* Intensity Legend */}
+          <div className="flex items-center justify-between pt-1 border-t border-white/5 light:border-black/5 text-[9px] text-[#859A90]">
+            <span>Less</span>
+            <div className="flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#181E1B] light:bg-[#EFECE6] border border-[#2B3530] light:border-[#DDD8CE]" title="0 reps" />
+              <span className="w-2.5 h-2.5 rounded-xs bg-cyan-950 border border-cyan-800" title="<30 reps" />
+              <span className="w-2.5 h-2.5 rounded-xs bg-cyan-800 border border-cyan-600" title="<70 reps" />
+              <span className="w-2.5 h-2.5 rounded-xs bg-cyan-600 border border-cyan-400" title="<120 reps" />
+              <span className="w-2.5 h-2.5 rounded-xs bg-cyan-500 border border-cyan-300" title="120+ reps" />
+            </div>
+            <span>120r+</span>
+          </div>
         </div>
 
         {/* Matrix 3: Habit Consistency */}
-        <div className="p-3.5 rounded-2xl bg-[#141816] border border-[#2B3530] flex flex-col gap-2">
+        <div className="p-3.5 rounded-2xl bg-[#141816] border border-[#2B3530] light:bg-[#FAF9F6] light:border-[#E5E3DA] flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-[#FBBF24] flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5" /> Daily Habit Marks
             </span>
             <span className="text-[10px] text-[#859A90]">Max: 10+</span>
           </div>
-          <div className="grid grid-cols-7 gap-1.5 pt-1">
+
+          {/* 7-Day Weekday Header */}
+          <div className="grid grid-cols-7 gap-1.5 text-center text-[9px] font-mono font-bold text-[#859A90]">
+            <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+          </div>
+
+          <div className="grid grid-cols-7 gap-1.5 pt-0.5">
             {dailyMatrix.map(item => (
               <div
                 key={item.date}
@@ -205,17 +249,36 @@ export const MultiHeatMapMatrix: React.FC = () => {
               </div>
             ))}
           </div>
+
+          {/* Intensity Legend */}
+          <div className="flex items-center justify-between pt-1 border-t border-white/5 light:border-black/5 text-[9px] text-[#859A90]">
+            <span>Less</span>
+            <div className="flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#181E1B] light:bg-[#EFECE6] border border-[#2B3530] light:border-[#DDD8CE]" title="0 habits" />
+              <span className="w-2.5 h-2.5 rounded-xs bg-amber-950 border border-amber-800" title="<3 habits" />
+              <span className="w-2.5 h-2.5 rounded-xs bg-amber-800 border border-amber-600" title="<6 habits" />
+              <span className="w-2.5 h-2.5 rounded-xs bg-amber-600 border border-amber-400" title="<9 habits" />
+              <span className="w-2.5 h-2.5 rounded-xs bg-amber-500 border border-amber-300" title="10+ habits" />
+            </div>
+            <span>10+</span>
+          </div>
         </div>
 
         {/* Matrix 4: Franklin Virtues */}
-        <div className="p-3.5 rounded-2xl bg-[#141816] border border-[#2B3530] flex flex-col gap-2">
+        <div className="p-3.5 rounded-2xl bg-[#141816] border border-[#2B3530] light:bg-[#FAF9F6] light:border-[#E5E3DA] flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-[#C084FC] flex items-center gap-1.5">
               <Award className="w-3.5 h-3.5" /> Franklin Virtues Upheld
             </span>
             <span className="text-[10px] text-[#859A90]">Max: 13</span>
           </div>
-          <div className="grid grid-cols-7 gap-1.5 pt-1">
+
+          {/* 7-Day Weekday Header */}
+          <div className="grid grid-cols-7 gap-1.5 text-center text-[9px] font-mono font-bold text-[#859A90]">
+            <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+          </div>
+
+          <div className="grid grid-cols-7 gap-1.5 pt-0.5">
             {dailyMatrix.map(item => (
               <div
                 key={item.date}
@@ -229,6 +292,19 @@ export const MultiHeatMapMatrix: React.FC = () => {
                 {item.virtueMarks > 0 ? item.virtueMarks : ''}
               </div>
             ))}
+          </div>
+
+          {/* Intensity Legend */}
+          <div className="flex items-center justify-between pt-1 border-t border-white/5 light:border-black/5 text-[9px] text-[#859A90]">
+            <span>Less</span>
+            <div className="flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#181E1B] light:bg-[#EFECE6] border border-[#2B3530] light:border-[#DDD8CE]" title="0 virtues" />
+              <span className="w-2.5 h-2.5 rounded-xs bg-purple-950 border border-purple-800" title="<4 virtues" />
+              <span className="w-2.5 h-2.5 rounded-xs bg-purple-800 border border-purple-600" title="<8 virtues" />
+              <span className="w-2.5 h-2.5 rounded-xs bg-purple-600 border border-purple-400" title="<11 virtues" />
+              <span className="w-2.5 h-2.5 rounded-xs bg-purple-500 border border-purple-300" title="11+ virtues" />
+            </div>
+            <span>13</span>
           </div>
         </div>
       </div>

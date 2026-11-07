@@ -878,8 +878,12 @@ export interface TimeBlockTask {
   parentRangeId?: string;           // Group ID if part of a split consecutive time range
   orderInSeries?: number;           // Index in the consecutive block series (0, 1, 2...)
   seriesTotalBlocks?: number;       // Total blocks in series
+  reminderEnabled?: boolean;        // Default notification reminder toggle
   normalCheckInRequired?: boolean;  // Mandatory end-of-block accountability check-in (always true)
   hardAlarmEnabled?: boolean;       // Individual optional toggle for stronger/harder alarm
+  actualActivity?: string;          // What was actually done during this block
+  actualCategory?: string;          // Actual category if different from planned category
+  timezone?: string;                // Timezone string
   checkInStatus?: 'pending' | 'completed' | 'snoozed';
   checkInCompletedAt?: string;
 }
@@ -911,6 +915,7 @@ export interface CategoryTag {
   colorClass: string;
   icon: string;
   isCustom?: boolean;
+  isArchived?: boolean;
   hexColor?: string;
 }
 

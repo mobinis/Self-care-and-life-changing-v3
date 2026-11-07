@@ -4,7 +4,7 @@ Version: 2.5.0 (versionCode 25)
 Target Android SDK: 34 (Android 14)
 Minimum Android SDK: 22 (Android 5.1 Lollipop)
 Build Type: Android Debug APK
-Build Date: 2026-11-05 15:44 UTC
+Build Date: 2026-11-06 14:51 UTC
 Architecture: Capacitor 8.6 Android Native Shell + Modern Glass OS (React 19 / TypeScript / Vite / Tailwind CSS v4)
 Permissions: INTERNET, VIBRATE, POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM, USE_EXACT_ALARM, WAKE_LOCK, RECEIVE_BOOT_COMPLETED, SYSTEM_ALERT_WINDOW
 
@@ -15,5 +15,5 @@ Verified Tests:
 - Android Gradle Assemble (./gradlew assembleDebug): PASSED (149 tasks executed/up-to-date)
 
 SHA256 Checksum:
-c64e60f3b2cf9cadbcd4408a84ad9fd82968abfc3f4e1956cb5d5e9fa3c79ec3  BloomQuest-Restored-Checkpoint.apk
-c64e60f3b2cf9cadbcd4408a84ad9fd82968abfc3f4e1956cb5d5e9fa3c79ec3  BloomQuest-v2.5.0.apk
+3cf59bc506086b871eb8e5f399c86f1d9d399cdaa29a717fb3a65d25b86f41bf  BloomQuest-Restored-Checkpoint.apk
+3cf59bc506086b871eb8e5f399c86f1d9d399cdaa29a717fb3a65d25b86f41bf  BloomQuest-v2.5.0.apk

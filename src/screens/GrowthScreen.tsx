@@ -176,9 +176,9 @@ export const GrowthScreen: React.FC = () => {
           </button>
         </div>
 
-        {/* Secondary Sub-Navigation when inside Practice & Labs */}
+        {/* Secondary Sub-Navigation when inside Practice & Labs - Responsive wrapped layout */}
         {primaryTab === 'practice' && (
-          <div className="flex items-center gap-1.5 pt-2 border-t border-[var(--border-subtle)] overflow-x-auto scrollbar-none">
+          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--border-subtle)]">
             <button
               onClick={() => {
                 soundManager.playChime('click');

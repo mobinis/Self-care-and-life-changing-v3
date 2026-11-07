@@ -37,7 +37,11 @@ import {
   createConsecutiveBlockSeries,
   recalculateConsecutiveBlockSeries,
   checkUnplannedTimeOverlap,
-  type ConsecutiveBlockSegmentInput
+  type ConsecutiveBlockSegmentInput,
+  sortTimeBlockTasksChronologically,
+  addCustomCategory,
+  archiveCategory,
+  renameCategory
 } from '../../utils/timeBlockingEngine';
 import { useApp } from '../../context/AppContext';
 import {
@@ -129,9 +133,17 @@ export const TimeBlockingView: React.FC = () => {
   const [newTaskCategory, setNewTaskCategory] = useState('deep-work');
   const [newTaskDuration, setNewTaskDuration] = useState<number>(30);
   const [newTaskSlot, setNewTaskSlot] = useState<string>('09:00');
+  const [newTaskEndTime, setNewTaskEndTime] = useState<string>('09:30');
+  const [newTaskIsPool, setNewTaskIsPool] = useState<boolean>(false);
+  const [newTaskReminderEnabled, setNewTaskReminderEnabled] = useState<boolean>(true);
   const [newTaskDate, setNewTaskDate] = useState<string>(selectedDate);
   const [newTaskHardAlarm, setNewTaskHardAlarm] = useState<boolean>(false);
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
+
+  // Inline custom category creation state for Add Modal
+  const [isAddingCategoryInline, setIsAddingCategoryInline] = useState(false);
+  const [inlineCategoryName, setInlineCategoryName] = useState('');
+  const [inlineCategoryIcon, setInlineCategoryIcon] = useState('🏷️');
 
   // Section 1.1: Multi-Block Consecutive Split Modal State
   const [isConsecutiveSplitOpen, setIsConsecutiveSplitOpen] = useState<boolean>(false);
@@ -145,9 +157,15 @@ export const TimeBlockingView: React.FC = () => {
   const [checkInModalTask, setCheckInModalTask] = useState<TimeBlockTask | null>(null);
   const [checkInOutcome, setCheckInOutcome] = useState<TimeBlockExecutionOutcome>('completed');
   const [checkInActualActivity, setCheckInActualActivity] = useState<string>('');
+  const [checkInActualCategory, setCheckInActualCategory] = useState<string>('deep-work');
   const [checkInActualMinutes, setCheckInActualMinutes] = useState<number>(30);
   const [checkInNotes, setCheckInNotes] = useState<string>('');
   const [checkInContextReason, setCheckInContextReason] = useState<string>('');
+
+  // Inline custom category creation state for Check-in Modal
+  const [isCheckInAddingCategory, setIsCheckInAddingCategory] = useState(false);
+  const [checkInNewCatName, setCheckInNewCatName] = useState('');
+  const [checkInNewCatIcon, setCheckInNewCatIcon] = useState('🏷️');
 
   // Section 1.4: Unplanned Time Log State
   const [isUnplannedModalOpen, setIsUnplannedModalOpen] = useState<boolean>(false);
@@ -286,12 +304,13 @@ export const TimeBlockingView: React.FC = () => {
     );
   }, [currentSettings]);
 
-  // Tasks for current selected date
+  // Tasks for current selected date - ALWAYS canonically sorted by start time
   const selectedDateTasks = useMemo(() => {
-    return state.tasks.filter(t => t.date === selectedDate);
+    const raw = state.tasks.filter(t => t.date === selectedDate);
+    return sortTimeBlockTasksChronologically(raw);
   }, [state.tasks, selectedDate]);
 
-  // Tasks scheduled on timeline
+  // Tasks scheduled on timeline - preserves chronological order
   const timelineTasks = useMemo(() => {
     return selectedDateTasks.filter(t => t.inTimeline);
   }, [selectedDateTasks]);
@@ -339,7 +358,7 @@ export const TimeBlockingView: React.FC = () => {
     return selectedDateTasks.filter(t => !t.inTimeline);
   }, [selectedDateTasks]);
 
-  // Group timeline tasks by scheduled hourly slot
+  // Group timeline tasks by scheduled hourly slot with chronological ordering in each slot
   const tasksBySlot = useMemo(() => {
     const map: Record<string, TimeBlockTask[]> = {};
     dynamicHourlySlots.forEach(slot => {
@@ -355,6 +374,12 @@ export const TimeBlockingView: React.FC = () => {
       }
       map[targetSlot].push(task);
     });
+
+    // Sort every slot's tasks chronologically
+    Object.keys(map).forEach(slotKey => {
+      map[slotKey] = sortTimeBlockTasksChronologically(map[slotKey]);
+    });
+
     return map;
   }, [timelineTasks, dynamicHourlySlots]);
 
@@ -609,38 +634,78 @@ export const TimeBlockingView: React.FC = () => {
     setEditingTask(null);
   };
 
-  // Create new task
+  // Helper: create custom category inline from Add Task modal
+  const handleCreateCategoryInline = () => {
+    if (!inlineCategoryName.trim()) return;
+    const { state: updatedState, category: newCat } = addCustomCategory(state, {
+      name: inlineCategoryName.trim(),
+      icon: inlineCategoryIcon || '🏷️'
+    });
+    setState(updatedState);
+    setNewTaskCategory(newCat.id);
+    setInlineCategoryName('');
+    setIsAddingCategoryInline(false);
+    soundManager.playChime('success');
+    showToast(`Created category "${newCat.name}"`);
+  };
+
+  // Helper: create custom category inline from Check-in modal
+  const handleCheckInCreateCategoryInline = () => {
+    if (!checkInNewCatName.trim()) return;
+    const { state: updatedState, category: newCat } = addCustomCategory(state, {
+      name: checkInNewCatName.trim(),
+      icon: checkInNewCatIcon || '🏷️'
+    });
+    setState(updatedState);
+    setCheckInActualCategory(newCat.id);
+    setCheckInNewCatName('');
+    setIsCheckInAddingCategory(false);
+    soundManager.playChime('success');
+    showToast(`Created category "${newCat.name}"`);
+  };
+
+  // Create new task with exact minute preservation & canonical chronological ordering
   const handleCreateTask = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTaskTitle.trim()) return;
     soundManager.playChime('success');
 
-    const plannedEnd = newTaskSlot ? calculateEndTime(newTaskSlot, newTaskDuration) : undefined;
+    const isScheduled = !newTaskIsPool && Boolean(newTaskSlot);
+    const plannedEnd = isScheduled
+      ? (newTaskEndTime || calculateEndTime(newTaskSlot, newTaskDuration))
+      : undefined;
 
     const newTask: TimeBlockTask = {
-      id: `task_${Date.now()}`,
+      id: `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       title: newTaskTitle.trim(),
       category: newTaskCategory,
       estimatedDurationMinutes: newTaskDuration,
       actualDurationMinutes: newTaskDuration,
-      scheduledTime: newTaskSlot,
+      scheduledTime: isScheduled ? newTaskSlot : '',
       plannedEndTime: plannedEnd,
       date: newTaskDate,
       completed: false,
-      inTimeline: Boolean(newTaskSlot),
+      inTimeline: isScheduled,
+      reminderEnabled: newTaskReminderEnabled,
       normalCheckInRequired: true,
       hardAlarmEnabled: newTaskHardAlarm,
       checkInStatus: 'pending'
     };
 
-    setState(prev => ({
-      ...prev,
-      tasks: [newTask, ...prev.tasks]
-    }));
+    setState(prev => {
+      const nextTasks = sortTimeBlockTasksChronologically([newTask, ...prev.tasks]);
+      const nextState: TimeBlockingState = {
+        ...prev,
+        tasks: nextTasks
+      };
+      saveTimeBlockingState(nextState);
+      return nextState;
+    });
 
     setNewTaskTitle('');
     setNewTaskHardAlarm(false);
     setIsNewTaskModalOpen(false);
+    showToast(`Created block "${newTask.title}" (${newTaskSlot || 'Unscheduled'})`);
   };
 
   // Section 1.1: Save Consecutive Block Range
@@ -657,10 +722,15 @@ export const TimeBlockingView: React.FC = () => {
       splitSegments
     );
 
-    setState(prev => ({
-      ...prev,
-      tasks: [...newBlocks, ...prev.tasks]
-    }));
+    setState(prev => {
+      const nextTasks = sortTimeBlockTasksChronologically([...newBlocks, ...prev.tasks]);
+      const nextState: TimeBlockingState = {
+        ...prev,
+        tasks: nextTasks
+      };
+      saveTimeBlockingState(nextState);
+      return nextState;
+    });
 
     const totalMins = splitSegments.reduce((acc, s) => acc + s.durationMinutes, 0);
     const endT = calculateEndTime(splitRangeStartTime, totalMins);
@@ -674,13 +744,15 @@ export const TimeBlockingView: React.FC = () => {
     soundManager.playChime('click');
     setCheckInModalTask(task);
     setCheckInOutcome(task.outcome || (task.completed ? 'completed' : 'not_started'));
-    setCheckInActualActivity(task.title);
+    setCheckInActualActivity(task.actualActivity || task.title);
+    setCheckInActualCategory(task.actualCategory || task.category);
     setCheckInActualMinutes(task.actualDurationMinutes || task.estimatedDurationMinutes || 30);
     setCheckInNotes(task.actualNotes || task.notes || '');
     setCheckInContextReason(task.contextReason || '');
+    setIsCheckInAddingCategory(false);
   };
 
-  // Section 1.2: Save Block Check-In
+  // Section 1.2: Save Block Check-In (Strict separation of Planned vs Actual)
   const handleSaveBlockCheckIn = () => {
     if (!checkInModalTask) return;
     soundManager.playChime('success');
@@ -688,27 +760,35 @@ export const TimeBlockingView: React.FC = () => {
     const isDone = checkInOutcome === 'completed' || checkInOutcome === 'partly_done';
     const actualEnd = calculateEndTime(checkInModalTask.scheduledTime || '09:00', checkInActualMinutes);
 
-    setState(prev => ({
-      ...prev,
-      tasks: prev.tasks.map(t => {
+    setState(prev => {
+      const updatedTasks = prev.tasks.map(t => {
         if (t.id === checkInModalTask.id) {
           return {
             ...t,
             completed: isDone,
             completedAt: isDone ? (t.completedAt || new Date().toISOString()) : null,
             outcome: checkInOutcome,
+            actualActivity: checkInActualActivity.trim() || t.title,
+            actualCategory: checkInActualCategory || t.category,
             actualDurationMinutes: checkInActualMinutes,
             actualStartTime: t.actualStartTime || t.scheduledTime,
             actualEndTime: actualEnd,
             actualNotes: checkInNotes.trim(),
             contextReason: checkInContextReason.trim(),
-            checkInStatus: 'completed',
+            checkInStatus: 'completed' as const,
             checkInCompletedAt: new Date().toISOString()
           };
         }
         return t;
-      })
-    }));
+      });
+
+      const nextState: TimeBlockingState = {
+        ...prev,
+        tasks: updatedTasks
+      };
+      saveTimeBlockingState(nextState);
+      return nextState;
+    });
 
     awardXp(20, 'End-of-block accountability check-in recorded');
     awardCoins(2);
@@ -2992,28 +3072,31 @@ export const TimeBlockingView: React.FC = () => {
         </div>
       )}
 
-      {/* MODAL 2: Add New Task Form Modal */}
+      {/* MODAL 2: Add New Task Form Modal (Exact Minute Precision & Custom Categories) */}
       {isNewTaskModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleCreateTask}
-            className="w-full max-w-sm rounded-3xl bg-[#1B211E] border border-[#384A41] p-5 text-[#F4F7F4] shadow-2xl animate-scale-up light:bg-white light:border-[#E5E3DA] light:text-[#1C221E] flex flex-col gap-3"
+            className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-3xl bg-[#1B211E] border border-[#384A41] p-5 text-[#F4F7F4] shadow-2xl animate-scale-up light:bg-white light:border-[#E5E3DA] light:text-[#1C221E] flex flex-col gap-3.5"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black">
-                {newTaskSlot ? `Schedule Block for ${formatTimeSlotLabel(newTaskSlot)}` : 'Add to Task Pool'}
-              </h3>
+            <div className="flex items-center justify-between pb-2 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
+              <div className="flex items-center gap-2">
+                <span className="text-base">⏱️</span>
+                <h3 className="text-sm font-black">
+                  {newTaskIsPool ? 'Add to Unscheduled Task Pool' : `Schedule Block (${newTaskSlot || '09:00'})`}
+                </h3>
+              </div>
               <button
                 type="button"
                 onClick={() => setIsNewTaskModalOpen(false)}
-                className="text-xs text-[#859A90] hover:text-white"
+                className="text-xs text-[#859A90] hover:text-white p-1"
               >
                 ✕
               </button>
             </div>
 
             <div>
-              <label className="text-[11px] font-bold text-[#859A90]">Task Title</label>
+              <label className="text-[11px] font-bold text-[#859A90]">Block Title</label>
               <input
                 type="text"
                 required
@@ -3024,81 +3107,209 @@ export const TimeBlockingView: React.FC = () => {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <div>
+            {/* Category with Inline "+ New Category" Creation */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
                 <label className="text-[11px] font-bold text-[#859A90]">Category</label>
+                <button
+                  type="button"
+                  onClick={() => setIsAddingCategoryInline(!isAddingCategoryInline)}
+                  className="text-[10px] font-bold text-[#E5A93C] hover:underline"
+                >
+                  {isAddingCategoryInline ? '− Cancel' : '+ New Category'}
+                </button>
+              </div>
+
+              {isAddingCategoryInline ? (
+                <div className="p-3 rounded-2xl bg-[#242D29] border border-[#E5A93C]/40 flex flex-col gap-2 light:bg-[#FAF6EF]">
+                  <span className="text-[10px] font-bold text-[#E5A93C] uppercase tracking-wider">
+                    Create Custom Category
+                  </span>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Category name..."
+                      value={inlineCategoryName}
+                      onChange={e => setInlineCategoryName(e.target.value)}
+                      className="flex-1 py-1 px-2.5 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs text-[#F4F7F4] outline-none light:bg-white light:text-[#1C221E]"
+                    />
+                    <select
+                      value={inlineCategoryIcon}
+                      onChange={e => setInlineCategoryIcon(e.target.value)}
+                      className="py-1 px-2 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-white light:text-[#1C221E]"
+                    >
+                      {['🏷️', '🎯', '🚀', '📚', '💡', '🧘', '🎨', '💼', '⚡', '🌿'].map(ic => (
+                        <option key={ic} value={ic}>{ic}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCreateCategoryInline}
+                    className="py-1 px-3 rounded-xl bg-[#E5A93C] text-black text-xs font-bold self-end"
+                  >
+                    Save & Select
+                  </button>
+                </div>
+              ) : (
                 <select
                   value={newTaskCategory}
                   onChange={e => setNewTaskCategory(e.target.value)}
-                  className="w-full mt-1 py-2 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] outline-none light:bg-[#F7F6F2] light:text-[#1C221E]"
+                  className="w-full py-2 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] outline-none light:bg-[#F7F6F2] light:text-[#1C221E]"
                 >
                   {state.categories.map(c => (
                     <option key={c.id} value={c.id}>
-                      {c.icon} {c.name}
+                      {c.icon} {c.name} {c.isCustom ? '★' : ''}
                     </option>
                   ))}
                 </select>
-              </div>
-
-              <div>
-                <label className="text-[11px] font-bold text-[#859A90]">Duration</label>
-                <select
-                  value={newTaskDuration}
-                  onChange={e => setNewTaskDuration(parseInt(e.target.value, 10))}
-                  className="w-full mt-1 py-2 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] outline-none light:bg-[#F7F6F2] light:text-[#1C221E]"
-                >
-                  <option value={15}>15 mins</option>
-                  <option value={30}>30 mins</option>
-                  <option value={45}>45 mins</option>
-                  <option value={60}>60 mins (1h)</option>
-                  <option value={90}>90 mins</option>
-                  <option value={120}>120 mins (2h)</option>
-                </select>
-              </div>
+              )}
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="text-[11px] font-bold text-[#859A90]">Date</label>
+            {/* Schedule Type Toggle */}
+            <div className="flex items-center gap-2 p-2 rounded-xl bg-[#242D29]/60 border border-[#384A41]/40 light:bg-[#F7F6F2]">
+              <input
+                type="checkbox"
+                id="poolCheckbox"
+                checked={newTaskIsPool}
+                onChange={e => setNewTaskIsPool(e.target.checked)}
+                className="w-4 h-4 rounded text-[#3D7D62]"
+              />
+              <label htmlFor="poolCheckbox" className="text-xs text-[#859A90] cursor-pointer">
+                Place in unscheduled task pool (no fixed time)
+              </label>
+            </div>
+
+            {!newTaskIsPool && (
+              <>
+                {/* Exact Minute Start & End Times */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[11px] font-bold text-[#859A90]">Start Time (Exact)</label>
+                    <input
+                      type="time"
+                      value={newTaskSlot}
+                      onChange={e => {
+                        const newStart = e.target.value;
+                        setNewTaskSlot(newStart);
+                        setNewTaskEndTime(calculateEndTime(newStart, newTaskDuration));
+                      }}
+                      className="w-full mt-1 py-1.5 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-mono text-[#F4F7F4] outline-none light:bg-[#F7F6F2] light:text-[#1C221E]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-bold text-[#859A90]">End Time (Exact)</label>
+                    <input
+                      type="time"
+                      value={newTaskEndTime}
+                      onChange={e => {
+                        const newEnd = e.target.value;
+                        setNewTaskEndTime(newEnd);
+                        const diff = parseTimeMinutes(newEnd) - parseTimeMinutes(newTaskSlot);
+                        if (diff > 0) {
+                          setNewTaskDuration(diff);
+                        }
+                      }}
+                      className="w-full mt-1 py-1.5 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-mono text-[#F4F7F4] outline-none light:bg-[#F7F6F2] light:text-[#1C221E]"
+                    />
+                  </div>
+                </div>
+
+                {/* Duration Chips & Manual Input */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] font-bold text-[#859A90]">Duration</label>
+                    <span className="text-xs font-mono font-bold text-[#E5A93C]">{newTaskDuration} mins</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {[15, 25, 30, 45, 60, 90, 120].map(mins => (
+                      <button
+                        key={mins}
+                        type="button"
+                        onClick={() => {
+                          setNewTaskDuration(mins);
+                          setNewTaskEndTime(calculateEndTime(newTaskSlot, mins));
+                        }}
+                        className={`px-2 py-1 rounded-lg text-xs font-mono font-bold transition-all ${
+                          newTaskDuration === mins
+                            ? 'bg-[#3D7D62] text-white shadow-xs'
+                            : 'bg-[#242D29] text-[#859A90] border border-[#384A41] hover:text-white light:bg-[#F7F6F2] light:border-[#E5E3DA]'
+                        }`}
+                      >
+                        {mins}m
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
+            <div>
+              <label className="text-[11px] font-bold text-[#859A90]">Date</label>
+              <input
+                type="date"
+                value={newTaskDate}
+                onChange={e => setNewTaskDate(e.target.value)}
+                className="w-full mt-1 py-1.5 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] outline-none light:bg-[#F7F6F2] light:text-[#1C221E]"
+              />
+            </div>
+
+            {/* Notification Reminders & Hard Alarm Toggles */}
+            <div className="flex flex-col gap-2 pt-1 border-t border-[#384A41]/60 light:border-[#E5E3DA]">
+              <label className="flex items-center gap-2 cursor-pointer">
                 <input
-                  type="date"
-                  value={newTaskDate}
-                  onChange={e => setNewTaskDate(e.target.value)}
-                  className="w-full mt-1 py-1.5 px-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] outline-none light:bg-[#F7F6F2] light:text-[#1C221E]"
+                  type="checkbox"
+                  checked={newTaskReminderEnabled}
+                  onChange={e => setNewTaskReminderEnabled(e.target.checked)}
+                  className="w-4 h-4 rounded text-[#3D7D62]"
                 />
-              </div>
+                <span className="text-xs text-[#F4F7F4] light:text-[#1C221E]">
+                  🔔 Notification Reminder (Default Enabled)
+                </span>
+              </label>
 
-              <div>
-                <label className="text-[11px] font-bold text-[#859A90]">Time Slot</label>
-                <select
-                  value={newTaskSlot}
-                  onChange={e => setNewTaskSlot(e.target.value)}
-                  className="w-full mt-1 py-2 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] outline-none light:bg-[#F7F6F2] light:text-[#1C221E]"
-                >
-                  <option value="">Unscheduled Pool</option>
-                  {dynamicHourlySlots.map(slot => (
-                    <option key={slot} value={slot}>
-                      {formatTimeSlotLabel(slot)}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newTaskHardAlarm}
+                  onChange={e => setNewTaskHardAlarm(e.target.checked)}
+                  className="w-4 h-4 rounded text-rose-500"
+                />
+                <span className="text-xs text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1">
+                  <span>🚨 Hard Alarm</span>
+                  <span className="text-[10px] text-[#859A90]">(Intrusive takeover mode)</span>
+                </span>
+              </label>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2">
+            <div className="flex items-center justify-between pt-2 border-t border-[#384A41]/60 light:border-[#E5E3DA]">
               <button
                 type="button"
-                onClick={() => setIsNewTaskModalOpen(false)}
-                className="px-3 py-1.5 rounded-xl bg-[#242D29] text-xs text-[#859A90]"
+                onClick={() => {
+                  setIsNewTaskModalOpen(false);
+                  setIsConsecutiveSplitOpen(true);
+                }}
+                className="text-[11px] text-[#E5A93C] hover:underline"
               >
-                Cancel
+                Split Consecutive Series ↗
               </button>
-              <button
-                type="submit"
-                className="px-4 py-1.5 rounded-xl bg-[#3D7D62] text-xs font-bold text-white hover:bg-[#2D6A4F]"
-              >
-                Add Block
-              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsNewTaskModalOpen(false)}
+                  className="px-3.5 py-1.5 rounded-xl bg-[#242D29] text-xs text-[#859A90] hover:text-white light:bg-[#F7F6F2]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 rounded-xl bg-[#3D7D62] text-xs font-bold text-white hover:bg-[#2D6A4F] shadow-sm"
+                >
+                  Create Block
+                </button>
+              </div>
             </div>
           </form>
         </div>
@@ -3748,124 +3959,265 @@ export const TimeBlockingView: React.FC = () => {
               </button>
             </div>
 
-            {/* Target Block Details */}
-            <div className="p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex flex-col gap-1">
-              <span className="text-xs font-bold text-[var(--text-primary)]">
+            {/* === SECTION 1: WHAT I PLANNED (Read-Only) === */}
+            <div className="p-4 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-black uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1">
+                  <span>📋</span> What I Planned
+                </span>
+                {(() => {
+                  const plannedTag = getCategoryTag(checkInModalTask.category);
+                  return (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                      {plannedTag?.icon} {plannedTag?.name}
+                    </span>
+                  );
+                })()}
+              </div>
+
+              <span className="text-sm font-black text-[var(--text-primary)]">
                 {checkInModalTask.title}
               </span>
-              <div className="flex items-center gap-2 text-[10px] font-mono text-[var(--text-secondary)]">
-                <span>Scheduled: {checkInModalTask.scheduledTime} – {checkInModalTask.plannedEndTime || 'End'}</span>
+
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[var(--text-secondary)] pt-1 border-t border-[var(--border-subtle)]/60">
+                <span className="font-bold text-[var(--text-primary)]">
+                  {checkInModalTask.scheduledTime || 'Unscheduled'} – {checkInModalTask.plannedEndTime || calculateEndTime(checkInModalTask.scheduledTime, checkInModalTask.estimatedDurationMinutes)}
+                </span>
                 <span>•</span>
-                <span>Plan: {checkInModalTask.estimatedDurationMinutes}m</span>
+                <span>Planned: {checkInModalTask.estimatedDurationMinutes}m</span>
                 {checkInModalTask.orderInSeries && (
                   <>
                     <span>•</span>
-                    <span className="text-amber-600 font-bold">
+                    <span className="text-amber-600 dark:text-amber-400 font-bold">
                       Block {checkInModalTask.orderInSeries} of {checkInModalTask.seriesTotalBlocks}
                     </span>
                   </>
                 )}
               </div>
+
+              {checkInModalTask.notes && (
+                <div className="text-[11px] text-[var(--text-muted)] italic pt-1">
+                  "{checkInModalTask.notes}"
+                </div>
+              )}
             </div>
 
-            {/* 7 Outcomes */}
-            <div>
-              <label className="text-[11px] font-bold text-[var(--text-secondary)] mb-1.5 block">
-                Execution Outcome:
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                {[
-                  { id: 'completed', label: 'Completed', icon: '🏆' },
-                  { id: 'overran', label: 'Overran', icon: '⏱️' },
-                  { id: 'partly_done', label: 'Partly Done', icon: '⏳' },
-                  { id: 'replaced', label: 'Replaced', icon: '🔀' },
-                  { id: 'blocked', label: 'Blocked', icon: '🛑' },
-                  { id: 'postponed', label: 'Postponed', icon: '⏩' },
-                  { id: 'abandoned', label: 'Abandoned', icon: '❌' }
-                ].map(opt => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setCheckInOutcome(opt.id as TimeBlockExecutionOutcome)}
-                    className={`p-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all text-left min-h-[36px] ${
-                      checkInOutcome === opt.id
-                        ? 'bg-[var(--accent-sage)] text-white border-[var(--accent-sage)] shadow-xs'
-                        : 'bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
-                    }`}
-                  >
-                    <span>{opt.icon}</span>
-                    <span className="truncate">{opt.label}</span>
-                  </button>
-                ))}
+            {/* === SECTION 2: WHAT I ACTUALLY DID (Editable) === */}
+            <div className="flex flex-col gap-3.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-black uppercase tracking-wider text-[var(--accent-sage)] flex items-center gap-1">
+                  <span>✍️</span> What I Actually Did
+                </span>
               </div>
-            </div>
 
-            {/* Actual Duration */}
-            <div>
-              <label className="text-[11px] font-bold text-[var(--text-secondary)] flex items-center justify-between">
-                <span>Actual Time Spent:</span>
-                <span className="font-mono text-[var(--text-primary)] font-bold">{checkInActualMinutes} mins</span>
-              </label>
-              <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                {[5, 10, 15, 20, 25, 30, 45, 60, 90].map(m => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setCheckInActualMinutes(m)}
-                    className={`px-2.5 py-1 rounded-xl text-xs font-mono font-bold transition-all ${
-                      checkInActualMinutes === m
-                        ? 'bg-[var(--accent-sage)] text-white shadow-xs'
-                        : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] border border-[var(--border-subtle)]'
-                    }`}
-                  >
-                    {m}m
-                  </button>
-                ))}
-              </div>
-            </div>
+              {/* Fast 1-Tap "Same as planned" button */}
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.playChime('click');
+                  setCheckInActualActivity(checkInModalTask.title);
+                  setCheckInActualCategory(checkInModalTask.category);
+                  setCheckInActualMinutes(checkInModalTask.estimatedDurationMinutes);
+                  setCheckInOutcome('completed');
+                  showToast('Prefilled: Same as planned');
+                }}
+                className="w-full py-2.5 px-3 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white border border-emerald-500/30 text-xs font-black flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+              >
+                <span>⚡</span>
+                <span>Same as planned (1-tap complete)</span>
+              </button>
 
-            {/* What actually happened */}
-            <div>
-              <label className="text-[11px] font-bold text-[var(--text-secondary)] block">
-                Actual Activity (What actually happened?):
-              </label>
-              <input
-                type="text"
-                value={checkInActualActivity}
-                onChange={e => setCheckInActualActivity(e.target.value)}
-                placeholder="e.g. Worked through core authentication bug"
-                className="w-full mt-1 py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] outline-none min-h-[38px]"
-              />
-            </div>
-
-            {/* Obstacle / Context Reason if not cleanly completed */}
-            {checkInOutcome !== 'completed' && (
+              {/* 7 Outcomes */}
               <div>
-                <label className="text-[11px] font-bold text-amber-700 dark:text-amber-400 block">
-                  Obstacle / Context Reason:
+                <label className="text-[11px] font-bold text-[var(--text-secondary)] mb-1.5 block">
+                  Execution Outcome:
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {[
+                    { id: 'completed', label: 'Completed', icon: '🏆' },
+                    { id: 'overran', label: 'Overran', icon: '⏱️' },
+                    { id: 'partly_done', label: 'Partly Done', icon: '⏳' },
+                    { id: 'replaced', label: 'Replaced', icon: '🔀' },
+                    { id: 'blocked', label: 'Blocked', icon: '🛑' },
+                    { id: 'postponed', label: 'Postponed', icon: '⏩' },
+                    { id: 'abandoned', label: 'Abandoned', icon: '❌' }
+                  ].map(opt => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setCheckInOutcome(opt.id as TimeBlockExecutionOutcome)}
+                      className={`p-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all text-left min-h-[36px] ${
+                        checkInOutcome === opt.id
+                          ? 'bg-[var(--accent-sage)] text-white border-[var(--accent-sage)] shadow-xs'
+                          : 'bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
+                      }`}
+                    >
+                      <span>{opt.icon}</span>
+                      <span className="truncate">{opt.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Actual Activity Title */}
+              <div>
+                <label className="text-[11px] font-bold text-[var(--text-secondary)] block">
+                  Actual Activity:
                 </label>
                 <input
                   type="text"
-                  value={checkInContextReason}
-                  onChange={e => setCheckInContextReason(e.target.value)}
-                  placeholder="e.g. Interrupted by urgent phone call, low focus"
-                  className="w-full mt-1 py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-amber-500/30 text-xs text-[var(--text-primary)] outline-none min-h-[38px]"
+                  value={checkInActualActivity}
+                  onChange={e => setCheckInActualActivity(e.target.value)}
+                  placeholder="e.g. Worked through core authentication bug"
+                  className="w-full mt-1 py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] outline-none min-h-[38px] focus:border-[var(--accent-sage)]"
                 />
               </div>
-            )}
 
-            {/* Scope 2 Actual Notes */}
-            <div>
-              <label className="text-[11px] font-bold text-[var(--text-secondary)] block">
-                Actual Execution Notes (Scope 2: Independent from planned notes):
-              </label>
-              <textarea
-                value={checkInNotes}
-                onChange={e => setCheckInNotes(e.target.value)}
-                placeholder="Observations, lessons, or thoughts strictly regarding this specific block's execution..."
-                rows={2}
-                className="w-full mt-1 py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-sage)]"
-              />
+              {/* Actual Category with Inline Custom Category Creator */}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-bold text-[var(--text-secondary)]">Actual Category</label>
+                  <button
+                    type="button"
+                    onClick={() => setIsCheckInAddingCategory(!isCheckInAddingCategory)}
+                    className="text-[10px] font-bold text-[#E5A93C] hover:underline"
+                  >
+                    {isCheckInAddingCategory ? '− Cancel' : '+ New Category'}
+                  </button>
+                </div>
+
+                {isCheckInAddingCategory ? (
+                  <div className="p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[#E5A93C]/40 flex flex-col gap-2">
+                    <span className="text-[10px] font-bold text-[#E5A93C] uppercase tracking-wider">
+                      Add New Category Tag
+                    </span>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="Category name..."
+                        value={checkInNewCatName}
+                        onChange={e => setCheckInNewCatName(e.target.value)}
+                        className="flex-1 py-1 px-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] outline-none"
+                      />
+                      <select
+                        value={checkInNewCatIcon}
+                        onChange={e => setCheckInNewCatIcon(e.target.value)}
+                        className="py-1 px-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)]"
+                      >
+                        {['🏷️', '🎯', '🚀', '📚', '💡', '🧘', '🎨', '💼', '⚡', '🌿'].map(ic => (
+                          <option key={ic} value={ic}>{ic}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleCheckInCreateCategoryInline}
+                      className="py-1 px-3 rounded-xl bg-[#E5A93C] text-black text-xs font-bold self-end"
+                    >
+                      Save & Apply
+                    </button>
+                  </div>
+                ) : (
+                  <select
+                    value={checkInActualCategory}
+                    onChange={e => setCheckInActualCategory(e.target.value)}
+                    className="w-full py-2 px-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] outline-none"
+                  >
+                    {state.categories.map(c => (
+                      <option key={c.id} value={c.id}>
+                        {c.icon} {c.name} {c.isCustom ? '★' : ''}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              {/* Actual Duration & Variance Display */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-[11px] font-bold text-[var(--text-secondary)]">
+                    Actual Time Spent:
+                  </label>
+                  {(() => {
+                    const diff = checkInActualMinutes - checkInModalTask.estimatedDurationMinutes;
+                    return (
+                      <div className="flex items-center gap-1.5 text-xs font-mono font-bold">
+                        <span className="text-[var(--text-primary)]">{checkInActualMinutes} mins</span>
+                        <span className={`px-2 py-0.5 rounded-md text-[10px] ${
+                          diff === 0
+                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                            : diff > 0
+                            ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                            : 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
+                        }`}>
+                          Planned: {checkInModalTask.estimatedDurationMinutes}m ({diff >= 0 ? `+${diff}` : `${diff}`}m)
+                        </span>
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setCheckInActualMinutes(Math.max(5, checkInActualMinutes - 5))}
+                    className="px-2.5 py-1 rounded-xl text-xs font-mono font-black bg-[var(--surface-card-warm)] text-[var(--text-secondary)] border border-[var(--border-subtle)] hover:text-[var(--text-primary)]"
+                  >
+                    −5m
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCheckInActualMinutes(checkInActualMinutes + 5)}
+                    className="px-2.5 py-1 rounded-xl text-xs font-mono font-black bg-[var(--surface-card-warm)] text-[var(--text-secondary)] border border-[var(--border-subtle)] hover:text-[var(--text-primary)]"
+                  >
+                    +5m
+                  </button>
+                  {[5, 10, 15, 20, 25, 30, 45, 60, 90, 120].map(m => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setCheckInActualMinutes(m)}
+                      className={`px-2 py-1 rounded-xl text-xs font-mono font-bold transition-all ${
+                        checkInActualMinutes === m
+                          ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                          : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] border border-[var(--border-subtle)]'
+                      }`}
+                    >
+                      {m}m
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Obstacle / Context Reason if not cleanly completed */}
+              {checkInOutcome !== 'completed' && (
+                <div>
+                  <label className="text-[11px] font-bold text-amber-700 dark:text-amber-400 block">
+                    Obstacle / Context Reason:
+                  </label>
+                  <input
+                    type="text"
+                    value={checkInContextReason}
+                    onChange={e => setCheckInContextReason(e.target.value)}
+                    placeholder="e.g. Interrupted by urgent phone call, low focus"
+                    className="w-full mt-1 py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-amber-500/30 text-xs text-[var(--text-primary)] outline-none min-h-[38px]"
+                  />
+                </div>
+              )}
+
+              {/* Scope 2 Actual Notes */}
+              <div>
+                <label className="text-[11px] font-bold text-[var(--text-secondary)] block">
+                  Actual Execution Notes (Scope 2: Independent from planned notes):
+                </label>
+                <textarea
+                  value={checkInNotes}
+                  onChange={e => setCheckInNotes(e.target.value)}
+                  placeholder="Observations, lessons, or thoughts strictly regarding this specific block's execution..."
+                  rows={2}
+                  className="w-full mt-1 py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-sage)]"
+                />
+              </div>
             </div>
 
             {/* Actions */}
