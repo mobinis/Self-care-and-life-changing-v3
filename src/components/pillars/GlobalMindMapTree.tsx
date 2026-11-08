@@ -25,9 +25,15 @@ import {
   Share2,
   Eye,
   Layers,
-  Compass
+  Compass,
+  Zap
 } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
+import {
+  VirtualizedOrbitalCanvas,
+  FlatMindMapNode,
+  FlatConnection
+} from './VirtualizedOrbitalCanvas';
 
 interface RadialNodeLayout {
   id: string;
@@ -52,7 +58,7 @@ export const GlobalMindMapTree: React.FC<{
   const { state, setState, showToast } = useApp();
 
   // View & Transform States
-  const [viewMode, setViewMode] = useState<'radial' | 'tree'>('radial');
+  const [viewMode, setViewMode] = useState<'canvas' | 'radial' | 'tree'>('canvas');
   const [zoomLevel, setZoomLevel] = useState<number>(1);
   const [panOffset, setPanOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState<boolean>(false);
@@ -423,6 +429,50 @@ export const GlobalMindMapTree: React.FC<{
     soundManager.playChime('click');
   };
 
+  // Flat indexed structures for lightweight 60 FPS Canvas rendering
+  const flatNodes = useMemo<FlatMindMapNode[]>(() => {
+    return radialLayout.nodes.map((node, index) => {
+      let parentIndex = -1;
+      if (node.parentPos) {
+        parentIndex = radialLayout.nodes.findIndex(
+          p => p.x === node.parentPos?.x && p.y === node.parentPos?.y
+        );
+      }
+      return {
+        index,
+        id: node.id,
+        name: node.name,
+        emoji: node.emoji,
+        type: node.type,
+        pillarId: node.pillarId,
+        x: node.x,
+        y: node.y,
+        radius: node.radius,
+        color: node.color,
+        glowColor: node.glowColor,
+        level: node.level,
+        parentIndex,
+        data: node.data
+      };
+    });
+  }, [radialLayout.nodes]);
+
+  const flatConnections = useMemo<FlatConnection[]>(() => {
+    const nodeIndexMap = new Map<string, number>();
+    radialLayout.nodes.forEach((n, idx) => nodeIndexMap.set(n.id, idx));
+
+    return radialLayout.connections.map(c => {
+      const fromNode = radialLayout.nodes.find(n => n.x === c.from.x && n.y === c.from.y);
+      const toNode = radialLayout.nodes.find(n => n.x === c.to.x && n.y === c.to.y);
+      return {
+        id: c.id,
+        fromIndex: fromNode ? nodeIndexMap.get(fromNode.id) ?? 0 : 0,
+        toIndex: toNode ? nodeIndexMap.get(toNode.id) ?? 0 : 0,
+        color: c.color
+      };
+    });
+  }, [radialLayout]);
+
   return (
     <div
       className={`flex flex-col gap-3 transition-all ${
@@ -447,7 +497,7 @@ export const GlobalMindMapTree: React.FC<{
               </span>
             </div>
             <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
-              Interactive SVG solar tree with concentric level rings, curved Bézier links & red-line deadlines
+              Interactive 60 FPS solar canvas & vector tree with concentric mastery rings and red-line deadlines
             </p>
           </div>
         </div>
@@ -456,6 +506,20 @@ export const GlobalMindMapTree: React.FC<{
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
           {/* Layout Mode Switcher */}
           <div className="flex items-center p-1 rounded-2xl bg-[#242D29] border border-[#384A41]/60 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+            <button
+              onClick={() => {
+                setViewMode('canvas');
+                soundManager.playChime('click');
+              }}
+              className={`py-1.5 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+                viewMode === 'canvas'
+                  ? 'bg-[#3D7D62] text-white shadow-xs'
+                  : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5 text-amber-400" />
+              <span>⚡ Canvas (60 FPS)</span>
+            </button>
             <button
               onClick={() => {
                 setViewMode('radial');
@@ -557,8 +621,26 @@ export const GlobalMindMapTree: React.FC<{
         ))}
       </div>
 
-      {/* 3. Main Visualizer: RADIAL ORBIT SVG CANVAS */}
-      {viewMode === 'radial' ? (
+      {/* 3. Main Visualizer: VIRTUALIZED CANVAS OR SVG OR CARDS */}
+      {viewMode === 'canvas' && (
+        <VirtualizedOrbitalCanvas
+          nodes={flatNodes}
+          connections={flatConnections}
+          zoomLevel={zoomLevel}
+          onZoomChange={setZoomLevel}
+          panOffset={panOffset}
+          onPanChange={setPanOffset}
+          selectedNodeId={selectedNodeId}
+          onSelectNode={node => {
+            setSelectedNodeId(node.id);
+            soundManager.playChime('click');
+          }}
+          onOpenMetadata={handleOpenMotivationModal}
+          isFullscreen={isFullscreen}
+        />
+      )}
+
+      {viewMode === 'radial' && (
         <div
           ref={svgContainerRef}
           className="relative w-full rounded-3xl bg-[#0D110F] light:bg-[#FAF6EF] border border-[#2B3530] light:border-[#E5E3DA] overflow-hidden select-none touch-none shadow-sm flex items-center justify-center min-h-[580px] sm:min-h-[660px]"
@@ -929,7 +1011,9 @@ export const GlobalMindMapTree: React.FC<{
             </div>
           )}
         </div>
-      ) : (
+      )}
+
+      {viewMode === 'tree' && (
         /* 5. Alternative View: INTERCONNECTED PILLAR CARDS WITH SLIDERS */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {rootPillars

@@ -7,11 +7,13 @@ import {
   signOut as fbSignOut,
   User
 } from 'firebase/auth';
+import { getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 // Initialize Firebase App singleton
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 export const auth = getAuth(app);
+export const db = getFirestore(app);
 
 // Configure Google Auth Provider with Google Drive file scope
 const driveProvider = new GoogleAuthProvider();

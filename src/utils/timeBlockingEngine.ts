@@ -1,4 +1,5 @@
 import { TimeBlockTask, CategoryTag, DayShutdownReport, TimeBlockingState, AppState } from '../types';
+export type { CategoryTag };
 import {
   connectedTimeBlockToTimeBlockTask,
   timeBlockTaskToConnectedTimeBlock,
@@ -229,8 +230,18 @@ export function syncTimeBlockingFromAppState(appState: AppState): TimeBlockingSt
 
   const tasks: TimeBlockTask[] = Array.from(taskMap.values());
 
-  // Also read stored settings/categories from localStorage mirror if present
+  // Also read stored settings/categories from appState and localStorage mirror if present
   let categories = [...DEFAULT_CATEGORY_REGISTRY];
+  if (Array.isArray(appState.customCategories) && appState.customCategories.length > 0) {
+    const existingIds = new Set(categories.map(c => c.id));
+    for (const customCat of appState.customCategories) {
+      if (!existingIds.has(customCat.id)) {
+        categories.push(customCat);
+        existingIds.add(customCat.id);
+      }
+    }
+  }
+
   let settings: { startHour: number; endHour: number; slotInterval: 30 | 60 } = { startHour: 6, endHour: 23, slotInterval: 60 };
   let autoBufferEnabled = true;
   let checkpointAlertsEnabled = true;
@@ -241,7 +252,9 @@ export function syncTimeBlockingFromAppState(appState: AppState): TimeBlockingSt
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed.categories) && parsed.categories.length > 0) {
-        categories = parsed.categories;
+        const catMap = new Map(categories.map(c => [c.id, c]));
+        parsed.categories.forEach((c: CategoryTag) => catMap.set(c.id, c));
+        categories = Array.from(catMap.values());
       }
       if (parsed.settings) settings = parsed.settings;
       if (parsed.autoBufferEnabled !== undefined) autoBufferEnabled = parsed.autoBufferEnabled;

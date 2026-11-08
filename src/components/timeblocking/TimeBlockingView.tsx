@@ -75,7 +75,8 @@ import {
   ArrowDown,
   ExternalLink,
   ShieldAlert,
-  HelpCircle
+  HelpCircle,
+  Play
 } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 import {
@@ -115,7 +116,7 @@ export const TimeBlockingView: React.FC = () => {
   const [state, setState] = useState<TimeBlockingState>(() => loadTimeBlockingState(appState));
   const [selectedDate, setSelectedDate] = useState<string>(getTodayStr());
   const [activeTab, setActiveTab] = useState<MainViewTab>('hourly');
-  const [daySubView, setDaySubView] = useState<'grid' | 'cards'>('grid');
+  const [daySubView, setDaySubView] = useState<'grid' | 'phone-stream' | 'phone-stack' | 'cards'>('grid');
   const [calendarSubView, setCalendarSubView] = useState<CalendarSubView>('week');
   const [isTaskDrawerOpen, setIsTaskDrawerOpen] = useState<boolean>(true);
   const [isScheduleSettingsOpen, setIsScheduleSettingsOpen] = useState<boolean>(false);
@@ -123,6 +124,31 @@ export const TimeBlockingView: React.FC = () => {
   const [isShutdownModalOpen, setIsShutdownModalOpen] = useState<boolean>(false);
   const [isNewTaskModalOpen, setIsNewTaskModalOpen] = useState<boolean>(false);
   const [isEditCustomTimeOpen, setIsEditCustomTimeOpen] = useState<boolean>(false);
+
+  // System Clock Live Sync & View Customization
+  const [isSyncWithSystem, setIsSyncWithSystem] = useState<boolean>(true);
+  const [systemClockMinutes, setSystemClockMinutes] = useState<number>(() => {
+    const d = new Date();
+    return d.getHours() * 60 + d.getMinutes();
+  });
+  const [systemClockTimeStr, setSystemClockTimeStr] = useState<string>(() => {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  });
+  const [isIdeasDrawerOpen, setIsIdeasDrawerOpen] = useState<boolean>(false);
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
+  const [newTaskCustomColor, setNewTaskCustomColor] = useState<string>('#4A6B53');
+
+  // Live System Clock update
+  useEffect(() => {
+    const tick = () => {
+      const d = new Date();
+      setSystemClockMinutes(d.getHours() * 60 + d.getMinutes());
+      setSystemClockTimeStr(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
+    };
+    const timer = setInterval(tick, 10000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Task being edited in the custom time modal
   const [editingTask, setEditingTask] = useState<TimeBlockTask | null>(null);
@@ -310,13 +336,17 @@ export const TimeBlockingView: React.FC = () => {
 
   // Tasks for current selected date - ALWAYS canonically sorted by start time
   const selectedDateTasks = useMemo(() => {
-    const raw = state.tasks.filter(t => t.date === selectedDate);
+    let raw = state.tasks.filter(t => t.date === selectedDate);
+    if (selectedCategoryFilter !== 'all') {
+      raw = raw.filter(t => t.category === selectedCategoryFilter || t.tags?.includes(selectedCategoryFilter));
+    }
+    // Strict chronological sort by start timestamp
     return sortTimeBlockTasksChronologically(raw);
-  }, [state.tasks, selectedDate]);
+  }, [state.tasks, selectedDate, selectedCategoryFilter, isSyncWithSystem, currentMinutes]);
 
-  // Tasks scheduled on timeline - preserves chronological order
+  // Tasks scheduled on timeline - strictly preserves chronological order
   const timelineTasks = useMemo(() => {
-    return selectedDateTasks.filter(t => t.inTimeline);
+    return sortTimeBlockTasksChronologically(selectedDateTasks.filter(t => t.inTimeline));
   }, [selectedDateTasks]);
 
   // Section 1.2: Mandatory Pending End-of-Block Check-Ins (retained across restarts)
@@ -1159,9 +1189,9 @@ export const TimeBlockingView: React.FC = () => {
     <div className="flex flex-col gap-4 w-full">
       {/* 1. View Controls & Date Stepper */}
       <div className="p-3.5 sm:p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col gap-3">
-        {/* Row 1: View Navigation Tabs + Main Action (+ Add Block) */}
+        {/* Row 1: View Navigation Tabs + Main Action (+ Add Block & Pull Ideas) */}
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          {/* Segmented View Switcher: Day Grid | Day Cards | Week | Month | Heatmap */}
+          {/* Segmented View Switcher: Day Grid | Phone Stream | Phone Stack | Cards | Week | Month | Heatmap */}
           <div className="flex items-center gap-1 bg-[var(--surface-card-warm)] p-1 rounded-2xl border border-[var(--border-subtle)] overflow-x-auto max-w-full">
             <button
               onClick={() => {
@@ -1177,6 +1207,38 @@ export const TimeBlockingView: React.FC = () => {
             >
               <span>📅</span>
               <span>Day (Grid)</span>
+            </button>
+
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setActiveTab('hourly');
+                setDaySubView('phone-stream');
+              }}
+              className={`px-3 py-1.5 min-h-[34px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
+                activeTab === 'hourly' && daySubView === 'phone-stream'
+                  ? 'bg-[var(--accent-amber)] text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <span>📱</span>
+              <span>Phone Stream</span>
+            </button>
+
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setActiveTab('hourly');
+                setDaySubView('phone-stack');
+              }}
+              className={`px-3 py-1.5 min-h-[34px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
+                activeTab === 'hourly' && daySubView === 'phone-stack'
+                  ? 'bg-[var(--accent-amber)] text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <span>📑</span>
+              <span>Phone Stack</span>
             </button>
 
             <button
@@ -1240,27 +1302,46 @@ export const TimeBlockingView: React.FC = () => {
             </button>
           </div>
 
-          {/* Primary Action: Add Block Button (Always visible, prominent, not clipped) */}
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              const nowMins = getReliableCurrentMinutes();
-              const startH = Math.floor(nowMins / 60);
-              const startM = Math.floor((nowMins % 60) / 5) * 5;
-              const timeStr = `${String(startH).padStart(2, '0')}:${String(startM).padStart(2, '0')}`;
-              setNewTaskSlot(timeStr);
-              setNewTaskEndTime(calculateEndTime(timeStr, newTaskDuration));
-              setNewTaskDate(selectedDate);
-              setIsNewTaskModalOpen(true);
-            }}
-            className="px-3.5 py-1.5 min-h-[36px] rounded-xl bg-[var(--accent-amber)] hover:opacity-95 text-xs font-black text-white flex items-center gap-1.5 shadow-xs active:scale-95 transition-all shrink-0 ml-auto"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>+ Add Block</span>
-          </button>
+          {/* Action CTAs: Pull Ideas & Add Block */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setIsIdeasDrawerOpen(!isIdeasDrawerOpen);
+              }}
+              className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all border ${
+                isIdeasDrawerOpen
+                  ? 'bg-[var(--accent-sage)] text-white border-[var(--accent-sage)] shadow-xs'
+                  : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+              title="Pull ideas and tasks from videos, books, and journals"
+            >
+              <span>💡</span>
+              <span className="hidden sm:inline">Pull</span>
+              <span>Ideas</span>
+            </button>
+
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                const nowMins = getReliableCurrentMinutes();
+                const startH = Math.floor(nowMins / 60);
+                const startM = Math.floor((nowMins % 60) / 5) * 5;
+                const timeStr = `${String(startH).padStart(2, '0')}:${String(startM).padStart(2, '0')}`;
+                setNewTaskSlot(timeStr);
+                setNewTaskEndTime(calculateEndTime(timeStr, newTaskDuration));
+                setNewTaskDate(selectedDate);
+                setIsNewTaskModalOpen(true);
+              }}
+              className="px-3.5 py-1.5 min-h-[36px] rounded-xl bg-[var(--accent-amber)] hover:opacity-95 text-xs font-black text-white flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>+ Add Block</span>
+            </button>
+          </div>
         </div>
 
-        {/* Row 2: Date Stepper & Secondary Action Chips */}
+        {/* Row 2: Date Stepper, Sync with System Toggle & Category Filter */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[var(--border-subtle)]">
           {/* Date Stepper Controls */}
           <div className="flex items-center gap-1.5 bg-[var(--surface-card-warm)] p-1 rounded-2xl border border-[var(--border-subtle)] shrink-0">
@@ -1295,84 +1376,261 @@ export const TimeBlockingView: React.FC = () => {
             )}
           </div>
 
-          {/* Secondary Action Tools (Scrollable or flex-wrap, never overlapping) */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {/* Test Alarm Button */}
+          {/* Center & Right Controls: Sync with System Toggle & Category Filter */}
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Sync with System Toggle */}
             <button
-              onClick={handleTestAlarm}
-              title="Test loud intrusive takeover alarm and sirens"
-              className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center gap-1.5 transition-all"
+              type="button"
+              onClick={() => {
+                setIsSyncWithSystem(prev => !prev);
+                soundManager.playChime('click');
+                showToast(!isSyncWithSystem ? '🟢 Timeline strictly synced with system clock' : '⚪ Manual timeline ordering');
+              }}
+              className={`px-2.5 py-1.5 min-h-[34px] rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all border ${
+                isSyncWithSystem
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-[var(--text-muted)]'
+              }`}
+              title="Ensure blocks follow strict chronological order synced with live system clock"
             >
-              <Bell className="w-3.5 h-3.5 animate-bounce" />
-              <span>Test Alarm</span>
+              <span className={`w-2 h-2 rounded-full ${isSyncWithSystem ? 'bg-emerald-500 animate-pulse' : 'bg-gray-400'}`} />
+              <span>{isSyncWithSystem ? `Sync (${systemClockTimeStr})` : 'Sync: Off'}</span>
             </button>
 
-            {/* Daily Shutdown Button */}
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                setIsShutdownModalOpen(true);
-              }}
-              title="Daily Shutdown Reflection"
-              className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
+            {/* Category Filter */}
+            <select
+              value={selectedCategoryFilter}
+              onChange={e => setSelectedCategoryFilter(e.target.value)}
+              className="py-1 px-2.5 min-h-[34px] rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-primary)] outline-none"
             >
-              <Moon className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
-              <span>Shutdown</span>
-            </button>
-
-            {/* Split Consecutive Period Button */}
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                setIsConsecutiveSplitOpen(true);
-              }}
-              className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
-              title="Split consecutive time period into individual blocks"
-            >
-              <Split className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
-              <span>Split</span>
-            </button>
-
-            {/* Log Unplanned Time Button */}
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                setIsUnplannedModalOpen(true);
-              }}
-              className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--accent-amber)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
-              title="Log unplanned time retrospectively"
-            >
-              <Zap className="w-3.5 h-3.5" />
-              <span>Unplanned</span>
-            </button>
-
-            {/* Manage Custom Categories Button */}
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                setIsTagModalOpen(true);
-              }}
-              className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
-              title="Create & manage custom categories"
-            >
-              <span>🏷️</span>
-              <span>Categories</span>
-            </button>
-
-            {/* Customize Hours Button */}
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                setIsScheduleSettingsOpen(prev => !prev);
-              }}
-              className="p-2 min-w-[34px] min-h-[34px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-all"
-              title="Configure Schedule Range & Interval"
-              aria-label="Settings"
-            >
-              <Settings className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-            </button>
+              <option value="all">🏷️ All Categories</option>
+              {state.categories.map(c => (
+                <option key={c.id} value={c.id}>
+                  {c.icon} {c.name} {c.isCustom ? '★' : ''}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
+
+        {/* Row 3: Secondary Tool Actions (Flexbox with Consistent Spacing) */}
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
+          {/* Test Alarm Button */}
+          <button
+            onClick={handleTestAlarm}
+            title="Test loud intrusive takeover alarm and sirens"
+            className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center gap-1.5 transition-all"
+          >
+            <Bell className="w-3.5 h-3.5 animate-bounce" />
+            <span>Test Alarm</span>
+          </button>
+
+          {/* Daily Shutdown Button */}
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              setIsShutdownModalOpen(true);
+            }}
+            title="Daily Shutdown Reflection"
+            className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
+          >
+            <Moon className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
+            <span>Shutdown</span>
+          </button>
+
+          {/* Split Consecutive Period Button */}
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              setIsConsecutiveSplitOpen(true);
+            }}
+            className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
+            title="Split consecutive time period into individual blocks"
+          >
+            <Split className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
+            <span>Split</span>
+          </button>
+
+          {/* Log Unplanned Time Button */}
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              setIsUnplannedModalOpen(true);
+            }}
+            className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--accent-amber)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
+            title="Log unplanned time retrospectively"
+          >
+            <Zap className="w-3.5 h-3.5" />
+            <span>Unplanned</span>
+          </button>
+
+          {/* Manage Custom Categories Button */}
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              setIsTagModalOpen(true);
+            }}
+            className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
+            title="Create & manage custom categories"
+          >
+            <span>🏷️</span>
+            <span>Categories</span>
+          </button>
+
+          {/* Customize Hours Button */}
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              setIsScheduleSettingsOpen(prev => !prev);
+            }}
+            className="p-2 min-w-[34px] min-h-[34px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-all ml-auto"
+            title="Configure Schedule Range & Interval"
+            aria-label="Settings"
+          >
+            <Settings className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+          </button>
+        </div>
+
+        {/* Ideas & Notes Ingestion Drawer (Pulling from Video Notes, Journal, Books, Roadmap) */}
+        {isIdeasDrawerOpen && (
+          <div className="p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex flex-col gap-2.5 animate-slide-down">
+            <div className="flex items-center justify-between pb-1.5 border-b border-[var(--border-subtle)]">
+              <div className="flex items-center gap-2">
+                <span className="text-base">💡</span>
+                <span className="text-xs font-black text-[var(--text-primary)]">
+                  Ingest Ideas & Notes into Time Blocks
+                </span>
+                <span className="text-[10px] text-[var(--text-muted)]">
+                  (Journal • Videos • Books • Roadmap)
+                </span>
+              </div>
+              <button
+                onClick={() => setIsIdeasDrawerOpen(false)}
+                className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-56 overflow-y-auto pr-1">
+              {/* Journal Reflections */}
+              {(appState.jr || []).slice(0, 4).map(j => (
+                <div key={j.id} className="p-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] flex flex-col justify-between gap-1.5 shadow-xs">
+                  <div>
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">
+                      📓 Journal
+                    </span>
+                    <p className="text-xs font-bold text-[var(--text-primary)] mt-1 line-clamp-2">
+                      {j.t || 'Reflection note'}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      soundManager.playChime('click');
+                      setNewTaskTitle(`Journal: ${j.t.slice(0, 30)}`);
+                      setNewTaskCategory('mindfulness-recovery');
+                      setNewTaskSlot(systemClockTimeStr);
+                      setNewTaskDuration(30);
+                      setNewTaskEndTime(calculateEndTime(systemClockTimeStr, 30));
+                      setIsNewTaskModalOpen(true);
+                      setIsIdeasDrawerOpen(false);
+                    }}
+                    className="py-1 px-2 rounded-lg bg-[var(--accent-sage)] text-white text-[10px] font-bold flex items-center justify-center gap-1 active:scale-95 transition-all self-end"
+                  >
+                    <span>+ Block This</span>
+                  </button>
+                </div>
+              ))}
+
+              {/* Video Lessons / Masterclasses */}
+              {(appState.videoResources || []).slice(0, 3).map(v => (
+                <div key={v.id} className="p-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] flex flex-col justify-between gap-1.5 shadow-xs">
+                  <div>
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold">
+                      🎬 Video Masterclass
+                    </span>
+                    <p className="text-xs font-bold text-[var(--text-primary)] mt-1 line-clamp-2">
+                      {v.title}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      soundManager.playChime('click');
+                      setNewTaskTitle(`Watch: ${v.title}`);
+                      setNewTaskCategory('learning-reading');
+                      setNewTaskSlot(systemClockTimeStr);
+                      setNewTaskDuration(45);
+                      setNewTaskEndTime(calculateEndTime(systemClockTimeStr, 45));
+                      setIsNewTaskModalOpen(true);
+                      setIsIdeasDrawerOpen(false);
+                    }}
+                    className="py-1 px-2 rounded-lg bg-[var(--accent-amber)] text-white text-[10px] font-bold flex items-center justify-center gap-1 active:scale-95 transition-all self-end"
+                  >
+                    <span>+ Block This</span>
+                  </button>
+                </div>
+              ))}
+
+              {/* Book Reading Notes */}
+              {(appState.bookResources || []).slice(0, 3).map(b => (
+                <div key={b.id} className="p-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] flex flex-col justify-between gap-1.5 shadow-xs">
+                  <div>
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 font-bold">
+                      📚 Book Study
+                    </span>
+                    <p className="text-xs font-bold text-[var(--text-primary)] mt-1 line-clamp-2">
+                      {b.title} by {b.author}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      soundManager.playChime('click');
+                      setNewTaskTitle(`Read: ${b.title}`);
+                      setNewTaskCategory('learning-reading');
+                      setNewTaskSlot(systemClockTimeStr);
+                      setNewTaskDuration(30);
+                      setNewTaskEndTime(calculateEndTime(systemClockTimeStr, 30));
+                      setIsNewTaskModalOpen(true);
+                      setIsIdeasDrawerOpen(false);
+                    }}
+                    className="py-1 px-2 rounded-lg bg-purple-600 text-white text-[10px] font-bold flex items-center justify-center gap-1 active:scale-95 transition-all self-end"
+                  >
+                    <span>+ Block This</span>
+                  </button>
+                </div>
+              ))}
+
+              {/* Roadmap Milestones */}
+              {(appState.roadmapSteps || []).slice(0, 3).map(s => (
+                <div key={s.id} className="p-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] flex flex-col justify-between gap-1.5 shadow-xs">
+                  <div>
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold">
+                      🗺️ Roadmap Milestone
+                    </span>
+                    <p className="text-xs font-bold text-[var(--text-primary)] mt-1 line-clamp-2">
+                      {s.title}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      soundManager.playChime('click');
+                      setNewTaskTitle(`Roadmap: ${s.title}`);
+                      setNewTaskCategory('deep-work');
+                      setNewTaskSlot(systemClockTimeStr);
+                      setNewTaskDuration(60);
+                      setNewTaskEndTime(calculateEndTime(systemClockTimeStr, 60));
+                      setIsNewTaskModalOpen(true);
+                      setIsIdeasDrawerOpen(false);
+                    }}
+                    className="py-1 px-2 rounded-lg bg-[var(--accent-amber)] text-white text-[10px] font-bold flex items-center justify-center gap-1 active:scale-95 transition-all self-end"
+                  >
+                    <span>+ Block This</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Schedule Range Settings Drawer (Collapsible) */}
         {isScheduleSettingsOpen && (
@@ -1535,10 +1793,10 @@ export const TimeBlockingView: React.FC = () => {
         )}
       </div>
 
-      {/* 2. TAB 1: GOOGLE CALENDAR TIMEBLOCKING GRID OR HOURLY CARDS */}
+      {/* 2. TAB 1: GOOGLE CALENDAR TIMEBLOCKING GRID OR HOURLY CARDS OR PHONE VIEWS */}
       {activeTab === 'hourly' && daySubView === 'grid' && (
         <GoogleCalendarTimeGrid
-          tasks={state.tasks}
+          tasks={sortTimeBlockTasksChronologically(state.tasks)}
           selectedDate={selectedDate}
           isToday={isToday}
           startHour={currentSettings.startHour}
@@ -1557,6 +1815,331 @@ export const TimeBlockingView: React.FC = () => {
           onCheckIn={task => openBlockCheckInModal(task)}
           onTestAlarm={handleTestAlarm}
         />
+      )}
+
+      {/* PHONE VIEW 1: Phone Stream (Chronological Single-Column Feed optimized for Mobile) */}
+      {activeTab === 'hourly' && daySubView === 'phone-stream' && (
+        <div className="flex flex-col gap-3 w-full max-w-2xl mx-auto">
+          {/* Quick Header Banner */}
+          <div className="flex items-center justify-between px-2 py-1">
+            <div className="flex items-center gap-2">
+              <span className="text-sm">📱</span>
+              <span className="text-xs font-black uppercase tracking-wider text-[var(--text-primary)]">
+                Phone Stream Timeline
+              </span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-amber)]/10 text-[var(--accent-amber)] font-bold">
+                {timelineTasks.length} Blocks
+              </span>
+            </div>
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setNewTaskSlot(systemClockTimeStr);
+                setNewTaskEndTime(calculateEndTime(systemClockTimeStr, newTaskDuration));
+                setNewTaskDate(selectedDate);
+                setIsNewTaskModalOpen(true);
+              }}
+              className="px-3 py-1.5 rounded-xl bg-[var(--accent-amber)] text-white text-xs font-bold flex items-center gap-1 active:scale-95 transition-all shadow-xs"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>+ Add at {systemClockTimeStr}</span>
+            </button>
+          </div>
+
+          {timelineTasks.length === 0 ? (
+            <div className="p-8 text-center rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] flex flex-col items-center gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-[var(--surface-card-warm)] flex items-center justify-center text-2xl">
+                ☕
+              </div>
+              <div>
+                <p className="text-sm font-bold text-[var(--text-primary)]">No Blocks Scheduled for Today</p>
+                <p className="text-xs text-[var(--text-muted)] mt-1">Tap below or pull ideas from your notes to build your day.</p>
+              </div>
+              <button
+                onClick={() => {
+                  soundManager.playChime('click');
+                  setNewTaskSlot(systemClockTimeStr);
+                  setNewTaskEndTime(calculateEndTime(systemClockTimeStr, 30));
+                  setNewTaskDate(selectedDate);
+                  setIsNewTaskModalOpen(true);
+                }}
+                className="px-4 py-2 rounded-xl bg-[var(--accent-sage)] text-white text-xs font-bold active:scale-95 transition-all"
+              >
+                + Schedule First Block
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2.5">
+              {sortTimeBlockTasksChronologically(timelineTasks).map((task, index) => {
+                const tag = getCategoryTag(task.category);
+                const duration = task.actualDurationMinutes || task.estimatedDurationMinutes || 30;
+                const startTime = task.scheduledTime || '09:00';
+                const endTime = task.plannedEndTime || calculateEndTime(startTime, duration);
+                const cardStyle = getCategoryCardStyle(task.category);
+                const taskStartMins = parseTimeMinutes(startTime);
+                const taskEndMins = parseTimeMinutes(endTime);
+                const isCurrentLive = isToday && currentMinutes >= taskStartMins && currentMinutes < taskEndMins;
+                const isPast = isToday && currentMinutes >= taskEndMins;
+
+                return (
+                  <div key={task.id} className="flex flex-col gap-1.5">
+                    {/* Live System Clock Now Line before the first upcoming task */}
+                    {isToday && isSyncWithSystem && index === 0 && currentMinutes < taskStartMins && (
+                      <div className="flex items-center gap-2 px-1 py-1 text-rose-500 font-mono text-[10px] font-bold">
+                        <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+                        <span>NOW ({systemClockTimeStr})</span>
+                        <div className="flex-1 h-px bg-rose-500/30" />
+                      </div>
+                    )}
+                    {isToday && isSyncWithSystem && index > 0 && currentMinutes >= parseTimeMinutes(timelineTasks[index - 1].plannedEndTime || '00:00') && currentMinutes < taskStartMins && (
+                      <div className="flex items-center gap-2 px-1 py-1 text-rose-500 font-mono text-[10px] font-bold">
+                        <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+                        <span>NOW ({systemClockTimeStr})</span>
+                        <div className="flex-1 h-px bg-rose-500/30" />
+                      </div>
+                    )}
+
+                    {/* Stream Card */}
+                    <div
+                      className={`p-3.5 rounded-2xl border transition-all flex flex-col gap-2.5 shadow-xs ${
+                        isCurrentLive
+                          ? 'ring-2 ring-[var(--accent-amber)] bg-[var(--surface-card)] border-[var(--accent-amber)]'
+                          : task.completed
+                          ? 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] opacity-75'
+                          : `${cardStyle.cardBg} ${cardStyle.borderColor} border-l-4 ${cardStyle.borderLeft}`
+                      }`}
+                    >
+                      {/* Top Row: Time Badge + Checkbox + Title + Focus CTA */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                          <button
+                            onClick={() => handleToggleTaskCompletion(task)}
+                            className={`w-7 h-7 rounded-xl shrink-0 mt-0.5 flex items-center justify-center transition-all active:scale-90 ${
+                              task.completed
+                                ? 'bg-[var(--accent-sage)] text-white'
+                                : 'border-2 border-[var(--border-subtle)] hover:border-[var(--accent-sage)] text-transparent hover:text-[var(--text-muted)]'
+                            }`}
+                            aria-label={task.completed ? 'Mark incomplete' : 'Mark completed'}
+                          >
+                            <Check className="w-4 h-4 stroke-[3]" />
+                          </button>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-[11px] font-mono font-black px-2 py-0.5 rounded-md bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--accent-amber)]">
+                                {startTime} - {endTime}
+                              </span>
+                              <span className="text-[10px] font-mono text-[var(--text-muted)]">
+                                {duration}m
+                              </span>
+                              {isCurrentLive && (
+                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500 text-white font-black animate-pulse">
+                                  ACTIVE NOW
+                                </span>
+                              )}
+                              {task.tags && task.tags.length > 0 && task.tags.map(tg => (
+                                <span key={tg} className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 font-bold">
+                                  #{tg}
+                                </span>
+                              ))}
+                            </div>
+
+                            <p
+                              onClick={() => openTaskInspector(task)}
+                              className={`text-sm font-bold mt-1 text-[var(--text-primary)] cursor-pointer hover:underline line-clamp-2 ${
+                                task.completed ? 'line-through text-[var(--text-muted)]' : ''
+                              }`}
+                            >
+                              {task.title}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Focus Action Button */}
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            onClick={() => handleStartFocus(task)}
+                            title="Start Focus Session"
+                            className="p-2 min-h-[34px] min-w-[34px] rounded-xl bg-[var(--accent-amber)] hover:opacity-90 text-white flex items-center justify-center shadow-xs active:scale-95 transition-all"
+                          >
+                            <Play className="w-3.5 h-3.5 fill-white stroke-none" />
+                          </button>
+                          <button
+                            onClick={() => openEditCustomTimeModal(task)}
+                            title="Edit block time"
+                            className="p-2 min-h-[34px] min-w-[34px] rounded-xl bg-[var(--surface-card-warm)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)] flex items-center justify-center transition-all"
+                          >
+                            ✎
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Bottom Row: Category Tag Pill + Check-in if needed */}
+                      <div className="flex items-center justify-between text-[11px] pt-1.5 border-t border-[var(--border-subtle)]/60">
+                        <span className="flex items-center gap-1 text-[var(--text-secondary)] font-medium">
+                          <span>{tag.icon}</span>
+                          <span>{tag.name}</span>
+                          {tag.isCustom && <span className="text-amber-500 text-[10px]">★</span>}
+                        </span>
+
+                        <div className="flex items-center gap-1.5">
+                          {task.checkInStatus === 'completed' && (
+                            <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
+                              ✓ Checked in
+                            </span>
+                          )}
+                          {(!task.checkInStatus || task.checkInStatus === 'pending') && isPast && (
+                            <button
+                              onClick={() => openBlockCheckInModal(task)}
+                              className="px-2 py-0.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold text-[10px] hover:bg-amber-500/20 transition-all"
+                            >
+                              Check In 📝
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* PHONE VIEW 2: Phone Stack (Day-Parts Sectioned Accordion for Mobile) */}
+      {activeTab === 'hourly' && daySubView === 'phone-stack' && (
+        <div className="flex flex-col gap-3.5 w-full max-w-2xl mx-auto">
+          {/* Day Part Buckets */}
+          {[
+            { id: 'morning', label: 'Morning', icon: '🌅', range: '05:00 - 11:59', minH: 5, maxH: 11, defaultSlot: '08:00' },
+            { id: 'afternoon', label: 'Afternoon', icon: '☀️', range: '12:00 - 16:59', minH: 12, maxH: 16, defaultSlot: '13:00' },
+            { id: 'evening', label: 'Evening', icon: '🌇', range: '17:00 - 20:59', minH: 17, maxH: 20, defaultSlot: '18:00' },
+            { id: 'night', label: 'Night & Wind Down', icon: '🌙', range: '21:00 - 04:59', minH: 21, maxH: 4, defaultSlot: '21:30' }
+          ].map(bucket => {
+            const bucketTasks = sortTimeBlockTasksChronologically(
+              timelineTasks.filter(t => {
+                const hour = parseInt((t.scheduledTime || '09:00').split(':')[0], 10);
+                if (bucket.id === 'night') {
+                  return hour >= 21 || hour < 5;
+                }
+                return hour >= bucket.minH && hour <= bucket.maxH;
+              })
+            );
+
+            const totalMins = bucketTasks.reduce((acc, t) => acc + (t.actualDurationMinutes || t.estimatedDurationMinutes || 30), 0);
+            const totalHours = (totalMins / 60).toFixed(1);
+
+            return (
+              <div
+                key={bucket.id}
+                className="p-3.5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs flex flex-col gap-3"
+              >
+                {/* Bucket Header */}
+                <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xl">{bucket.icon}</span>
+                    <div>
+                      <h4 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-1.5">
+                        <span>{bucket.label}</span>
+                        <span className="text-[10px] font-normal text-[var(--text-muted)] font-mono">({bucket.range})</span>
+                      </h4>
+                      <p className="text-[10px] text-[var(--text-secondary)] font-mono">
+                        {bucketTasks.length} block{bucketTasks.length === 1 ? '' : 's'} • {totalHours}h
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => {
+                      soundManager.playChime('click');
+                      setNewTaskSlot(bucket.defaultSlot);
+                      setNewTaskEndTime(calculateEndTime(bucket.defaultSlot, newTaskDuration));
+                      setNewTaskDate(selectedDate);
+                      setIsNewTaskModalOpen(true);
+                    }}
+                    className="px-2.5 py-1 rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-[var(--accent-amber)] text-xs font-bold flex items-center gap-1 transition-all active:scale-95"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Add</span>
+                  </button>
+                </div>
+
+                {/* Bucket Task Items */}
+                {bucketTasks.length > 0 ? (
+                  <div className="flex flex-col gap-2">
+                    {bucketTasks.map(task => {
+                      const tag = getCategoryTag(task.category);
+                      const duration = task.actualDurationMinutes || task.estimatedDurationMinutes || 30;
+                      const startTime = task.scheduledTime || bucket.defaultSlot;
+                      const cardStyle = getCategoryCardStyle(task.category);
+
+                      return (
+                        <div
+                          key={task.id}
+                          className={`p-3 rounded-2xl border transition-all flex items-center justify-between gap-2.5 ${
+                            task.completed
+                              ? 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] opacity-75'
+                              : `${cardStyle.cardBg} ${cardStyle.borderColor} border-l-4 ${cardStyle.borderLeft}`
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <button
+                              onClick={() => handleToggleTaskCompletion(task)}
+                              className={`w-6 h-6 rounded-lg shrink-0 flex items-center justify-center transition-all ${
+                                task.completed
+                                  ? 'bg-[var(--accent-sage)] text-white'
+                                  : 'border border-[var(--border-subtle)] text-transparent'
+                              }`}
+                            >
+                              <Check className="w-3.5 h-3.5 stroke-[3]" />
+                            </button>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[10px] font-mono font-black text-[var(--accent-amber)]">
+                                  {startTime}
+                                </span>
+                                <span className="text-[10px] text-[var(--text-muted)] font-mono">
+                                  ({duration}m)
+                                </span>
+                                <span className="text-[10px] text-[var(--text-secondary)]">
+                                  {tag.icon} {tag.name}
+                                </span>
+                              </div>
+                              <p
+                                onClick={() => openTaskInspector(task)}
+                                className={`text-xs font-bold text-[var(--text-primary)] truncate cursor-pointer hover:underline ${
+                                  task.completed ? 'line-through text-[var(--text-muted)]' : ''
+                                }`}
+                              >
+                                {task.title}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              onClick={() => handleStartFocus(task)}
+                              className="p-1.5 rounded-lg bg-[var(--accent-amber)] text-white active:scale-95 transition-all"
+                              title="Start Focus"
+                            >
+                              <Play className="w-3 h-3 fill-white stroke-none" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="py-3 text-center text-[11px] text-[var(--text-muted)] italic">
+                    No blocks planned in {bucket.label.toLowerCase()}.
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       )}
 
       {activeTab === 'hourly' && daySubView === 'cards' && (
@@ -3273,11 +3856,31 @@ export const TimeBlockingView: React.FC = () => {
             </div>
 
             {!newTaskIsPool && (
-              <>
-                {/* Exact Minute Start & End Times */}
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-[11px] font-bold text-[#859A90]">Start Time (Exact)</label>
+              <div className="flex flex-col gap-3 p-3 rounded-2xl bg-[#242D29]/40 border border-[#384A41]/60 light:bg-[#F7F6F2]">
+                {/* Intuitive Start Time Input with Quick Preset Chips */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] font-bold text-[#859A90] flex items-center gap-1">
+                      <span>⏰ Start Time</span>
+                      <span className="text-[10px] font-normal text-[var(--accent-amber)]">(Quick 1-Tap)</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nowMins = getReliableCurrentMinutes();
+                        const h = Math.floor(nowMins / 60);
+                        const m = Math.floor((nowMins % 60) / 5) * 5;
+                        const nowStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+                        setNewTaskSlot(nowStr);
+                        setNewTaskEndTime(calculateEndTime(nowStr, newTaskDuration));
+                      }}
+                      className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-[var(--accent-amber)]/15 text-[var(--accent-amber)] hover:bg-[var(--accent-amber)]/25 transition-all"
+                    >
+                      ⚡ Set to Now ({systemClockTimeStr})
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2">
                     <input
                       type="time"
                       value={newTaskSlot}
@@ -3286,55 +3889,74 @@ export const TimeBlockingView: React.FC = () => {
                         setNewTaskSlot(newStart);
                         setNewTaskEndTime(calculateEndTime(newStart, newTaskDuration));
                       }}
-                      className="w-full mt-1 py-1.5 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-mono text-[#F4F7F4] outline-none light:bg-[#F7F6F2] light:text-[#1C221E]"
+                      className="w-36 py-2 px-3 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs font-mono font-bold text-[#F4F7F4] outline-none focus:border-[#3D7D62] light:bg-white light:text-[#1C221E]"
                     />
+
+                    {/* Calculated Span Pill */}
+                    <div className="flex-1 py-1.5 px-2.5 rounded-xl bg-[#1B211E] border border-[#384A41] text-[11px] font-mono text-[#859A90] flex items-center justify-between light:bg-white light:text-[#1C221E]">
+                      <span>Until:</span>
+                      <strong className="text-[var(--accent-amber)]">{newTaskEndTime || calculateEndTime(newTaskSlot, newTaskDuration)}</strong>
+                      <span className="text-[10px] text-[#859A90]">({newTaskDuration}m)</span>
+                    </div>
                   </div>
 
-                  <div>
-                    <label className="text-[11px] font-bold text-[#859A90]">End Time (Exact)</label>
-                    <input
-                      type="time"
-                      value={newTaskEndTime}
-                      onChange={e => {
-                        const newEnd = e.target.value;
-                        setNewTaskEndTime(newEnd);
-                        const diff = parseTimeMinutes(newEnd) - parseTimeMinutes(newTaskSlot);
-                        if (diff > 0) {
-                          setNewTaskDuration(diff);
-                        }
-                      }}
-                      className="w-full mt-1 py-1.5 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-mono text-[#F4F7F4] outline-none light:bg-[#F7F6F2] light:text-[#1C221E]"
-                    />
-                  </div>
-                </div>
-
-                {/* Duration Chips & Manual Input */}
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-[11px] font-bold text-[#859A90]">Duration</label>
-                    <span className="text-xs font-mono font-bold text-[#E5A93C]">{newTaskDuration} mins</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {[15, 25, 30, 45, 60, 90, 120].map(mins => (
+                  {/* Quick Time Preset Buttons */}
+                  <div className="flex items-center gap-1 mt-2 overflow-x-auto pb-0.5">
+                    {['08:00', '09:00', '10:00', '11:00', '12:00', '14:00', '16:00', '18:00', '20:00'].map(slotTime => (
                       <button
-                        key={mins}
+                        key={slotTime}
                         type="button"
                         onClick={() => {
-                          setNewTaskDuration(mins);
-                          setNewTaskEndTime(calculateEndTime(newTaskSlot, mins));
+                          setNewTaskSlot(slotTime);
+                          setNewTaskEndTime(calculateEndTime(slotTime, newTaskDuration));
                         }}
-                        className={`px-2 py-1 rounded-lg text-xs font-mono font-bold transition-all ${
-                          newTaskDuration === mins
-                            ? 'bg-[#3D7D62] text-white shadow-xs'
-                            : 'bg-[#242D29] text-[#859A90] border border-[#384A41] hover:text-white light:bg-[#F7F6F2] light:border-[#E5E3DA]'
+                        className={`px-2 py-1 rounded-lg text-[10px] font-mono whitespace-nowrap transition-all ${
+                          newTaskSlot === slotTime
+                            ? 'bg-[#3D7D62] text-white font-bold'
+                            : 'bg-[#1B211E] text-[#859A90] border border-[#384A41]/80 hover:text-white light:bg-white light:border-[#E5E3DA]'
                         }`}
                       >
-                        {mins}m
+                        {slotTime}
                       </button>
                     ))}
                   </div>
                 </div>
-              </>
+
+                {/* Duration Presets */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] font-bold text-[#859A90]">Duration Presets</label>
+                    <span className="text-xs font-mono font-bold text-[#E5A93C]">{newTaskDuration} mins</span>
+                  </div>
+                  <div className="grid grid-cols-4 sm:grid-cols-7 gap-1">
+                    {[
+                      { m: 15, label: '15m' },
+                      { m: 25, label: '25m 🍅' },
+                      { m: 30, label: '30m' },
+                      { m: 45, label: '45m' },
+                      { m: 60, label: '1h' },
+                      { m: 90, label: '1.5h' },
+                      { m: 120, label: '2h' }
+                    ].map(({ m, label }) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => {
+                          setNewTaskDuration(m);
+                          setNewTaskEndTime(calculateEndTime(newTaskSlot, m));
+                        }}
+                        className={`py-1 px-1 rounded-lg text-[11px] font-mono font-bold text-center transition-all ${
+                          newTaskDuration === m
+                            ? 'bg-[#3D7D62] text-white shadow-xs'
+                            : 'bg-[#1B211E] text-[#859A90] border border-[#384A41]/80 hover:text-white light:bg-white light:border-[#E5E3DA]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
             )}
 
             <div>

@@ -28,10 +28,12 @@ import {
 } from '../../utils/quickAddHelpers';
 import { CANONICAL_DOMAIN_SEEDS } from '../../services/relationshipEngine';
 import type { TaskPillar, TaskPriority, GoalPriority, TimeBlockDesignation } from '../../types/relationships';
+import type { CategoryTag } from '../../types';
 
 export const UniversalQuickAddModal: React.FC = () => {
   const {
     state,
+    setState,
     isQuickAddOpen,
     setIsQuickAddOpen,
     quickAddInitialTab,
@@ -71,6 +73,25 @@ export const UniversalQuickAddModal: React.FC = () => {
   const [blockPriority, setBlockPriority] = useState<TaskPriority>('medium');
   const [blockDesignation, setBlockDesignation] = useState<TimeBlockDesignation>('flexible');
   const [blockLinkedTask, setBlockLinkedTask] = useState<string>('');
+
+  // Custom Category State for Time Blocks
+  const [isCustomCategoryOpen, setIsCustomCategoryOpen] = useState(false);
+  const [customCategoryName, setCustomCategoryName] = useState('');
+  const [customCategoryIcon, setCustomCategoryIcon] = useState('🏷️');
+  const [customCategoryColor, setCustomCategoryColor] = useState('#D9822B');
+
+  const defaultCategoryList: CategoryTag[] = [
+    { id: 'deep-work', name: 'Deep Work', icon: '⚡', colorClass: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' },
+    { id: 'shallow-work', name: 'Shallow Work', icon: '📋', colorClass: 'bg-slate-500/20 text-slate-400 border-slate-500/30' },
+    { id: 'health-fitness', name: 'Health & Movement', icon: '🏋️', colorClass: 'bg-amber-500/20 text-amber-400 border-amber-500/30' },
+    { id: 'learning-reading', name: 'Learning & Reading', icon: '📘', colorClass: 'bg-blue-500/20 text-blue-400 border-blue-500/30' },
+    { id: 'mindfulness-recovery', name: 'Mindfulness & Rest', icon: '🌿', colorClass: 'bg-teal-500/20 text-teal-400 border-teal-500/30' },
+    { id: 'admin-planning', name: 'Planning & Admin', icon: '📅', colorClass: 'bg-purple-500/20 text-purple-400 border-purple-500/30' },
+  ];
+  const allTimeBlockCategories: CategoryTag[] = [
+    ...defaultCategoryList,
+    ...(state.customCategories || [])
+  ];
 
   // Goal Form State
   const [goalTitle, setGoalTitle] = useState('');
@@ -198,6 +219,12 @@ export const UniversalQuickAddModal: React.FC = () => {
       return;
     }
 
+    const selectedCategoryObj = allTimeBlockCategories.find(c => c.id === blockCategory);
+    const categoryTags = [blockCategory];
+    if (selectedCategoryObj && selectedCategoryObj.name && !categoryTags.includes(selectedCategoryObj.name)) {
+      categoryTags.push(selectedCategoryObj.name);
+    }
+
     const block = createQuickAddTimeBlock({
       title: titleToUse,
       date: blockDate,
@@ -208,7 +235,7 @@ export const UniversalQuickAddModal: React.FC = () => {
       designation: blockDesignation,
       linkedEntityType: blockLinkedTask ? 'task' : 'standalone',
       linkedEntityId: blockLinkedTask || null,
-      tags: [blockCategory]
+      tags: categoryTags
     });
 
     addConnectedTimeBlock(block);
@@ -690,22 +717,98 @@ export const UniversalQuickAddModal: React.FC = () => {
 
               {/* Category & Designation */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
-                    Category Tag
-                  </label>
-                  <select
-                    value={blockCategory}
-                    onChange={e => setBlockCategory(e.target.value)}
-                    className="w-full py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2]"
-                  >
-                    <option value="deep-work">⚡ Deep Work</option>
-                    <option value="shallow-work">📋 Shallow Work</option>
-                    <option value="health-fitness">🏋️ Health & Movement</option>
-                    <option value="learning-reading">📘 Learning & Reading</option>
-                    <option value="mindfulness-recovery">🌿 Mindfulness & Rest</option>
-                    <option value="admin-planning">📅 Planning & Admin</option>
-                  </select>
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider">
+                      Category Tag
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setIsCustomCategoryOpen(!isCustomCategoryOpen)}
+                      className="text-[10px] font-bold text-[#E5A93C] hover:underline flex items-center gap-1"
+                    >
+                      {isCustomCategoryOpen ? 'Cancel' : '+ New Tag'}
+                    </button>
+                  </div>
+
+                  {isCustomCategoryOpen ? (
+                    <div className="p-3 rounded-2xl bg-[#1B211E] border border-[#E5A93C]/40 flex flex-col gap-2 light:bg-[#FAF6EF]">
+                      <span className="text-[10px] font-bold text-[#E5A93C] uppercase tracking-wider">
+                        Define Custom Tag
+                      </span>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          placeholder="Tag name (e.g. Client X, Research)..."
+                          value={customCategoryName}
+                          onChange={e => setCustomCategoryName(e.target.value)}
+                          className="flex-1 py-1.5 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-white light:bg-white light:text-black outline-none"
+                        />
+                        <select
+                          value={customCategoryIcon}
+                          onChange={e => setCustomCategoryIcon(e.target.value)}
+                          className="py-1 px-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-white light:bg-white light:text-black"
+                        >
+                          {['🏷️', '🎯', '🚀', '📚', '💡', '🧘', '🎨', '💼', '⚡', '🌿', '🔬', '🔥', '🏆', '🛠️'].map(ic => (
+                            <option key={ic} value={ic}>{ic}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] text-[#859A90]">Color:</span>
+                          {['#D9822B', '#4A6B53', '#10B981', '#3B82F6', '#8B5CF6', '#EC4899', '#EF4444'].map(clr => (
+                            <button
+                              key={clr}
+                              type="button"
+                              onClick={() => setCustomCategoryColor(clr)}
+                              className={`w-4 h-4 rounded-full transition-transform ${customCategoryColor === clr ? 'scale-125 ring-2 ring-white' : 'opacity-70'}`}
+                              style={{ backgroundColor: clr }}
+                            />
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!customCategoryName.trim()) return;
+                            const newCatId = `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+                            const newCat = {
+                              id: newCatId,
+                              name: customCategoryName.trim(),
+                              icon: customCategoryIcon,
+                              colorClass: 'bg-amber-500/20 text-amber-400 border-amber-500/30',
+                              hexColor: customCategoryColor,
+                              isCustom: true
+                            };
+                            setState(prev => ({
+                              ...prev,
+                              customCategories: [...(prev.customCategories || []), newCat]
+                            }));
+                            setBlockCategory(newCatId);
+                            setCustomCategoryName('');
+                            setIsCustomCategoryOpen(false);
+                            soundManager.playChime('success');
+                            showToast(`🏷️ Custom tag "${newCat.name}" created!`);
+                          }}
+                          className="py-1 px-2.5 rounded-lg bg-[#E5A93C] text-black text-xs font-bold active:scale-95 transition-all"
+                        >
+                          Save Tag
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <select
+                      value={blockCategory}
+                      onChange={e => setBlockCategory(e.target.value)}
+                      className="w-full py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2] outline-none"
+                    >
+                      {allTimeBlockCategories.map(c => (
+                        <option key={c.id} value={c.id}>
+                          {c.icon} {c.name} {c.isCustom ? '★ (Custom)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
 
                 <div>

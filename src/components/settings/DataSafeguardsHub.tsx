@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import {
   ShieldCheck,
   Download,
@@ -18,7 +18,11 @@ import {
   Layers,
   X,
   Sparkles,
-  Clock
+  Clock,
+  Cloud,
+  Key,
+  RefreshCw,
+  Share2
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { BackupSnapshot } from '../../types';
@@ -32,6 +36,15 @@ import {
 } from '../../utils/backupRestore';
 import { hashPin } from '../../utils/pinSecurity';
 import { soundManager } from '../../utils/soundHaptics';
+import {
+  saveEncryptedCloudSlot,
+  loadEncryptedCloudSlot,
+  inspectCloudSlots,
+  exportCloudSyncToken,
+  importCloudSyncToken,
+  CloudSlotMetadata,
+  EncryptedCloudPayload
+} from '../../utils/cloudCryptoBackup';
 
 export const DataSafeguardsHub: React.FC = () => {
   const {
@@ -46,7 +59,37 @@ export const DataSafeguardsHub: React.FC = () => {
   } = useApp();
 
   // Active sub-tab
-  const [activeTab, setActiveTab] = useState<'backup' | 'restore' | 'privacy' | 'reset'>('backup');
+  const [activeTab, setActiveTab] = useState<'backup' | 'restore' | 'cloud' | 'privacy' | 'reset'>('backup');
+
+  // Cloud Encrypted Backup State
+  const [cloudSlots, setCloudSlots] = useState<CloudSlotMetadata[]>([]);
+  const [activePassphraseModal, setActivePassphraseModal] = useState<{
+    action: 'save' | 'restore';
+    slot: 1 | 2;
+  } | null>(null);
+  const [passphraseInput, setPassphraseInput] = useState('');
+  const [passphraseConfirm, setPassphraseConfirm] = useState('');
+  const [slotLabelInput, setSlotLabelInput] = useState('');
+  const [isCloudProcessing, setIsCloudProcessing] = useState(false);
+  const [cloudError, setCloudError] = useState<string | null>(null);
+  const [incomingSyncToken, setIncomingSyncToken] = useState('');
+  const [syncTokenPassphrase, setSyncTokenPassphrase] = useState('');
+
+  // Load cloud slots metadata
+  const refreshCloudSlots = useCallback(async () => {
+    try {
+      const slots = await inspectCloudSlots();
+      setCloudSlots(slots);
+    } catch {
+      // fallback
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === 'cloud') {
+      refreshCloudSlots();
+    }
+  }, [activeTab, refreshCloudSlots]);
 
   // Snapshot Inspection Modal state
   const [inspectingSnapshot, setInspectingSnapshot] = useState<BackupSnapshot | null>(null);
@@ -278,6 +321,20 @@ export const DataSafeguardsHub: React.FC = () => {
           }`}
         >
           📥 Safe Restore
+        </button>
+
+        <button
+          onClick={() => {
+            soundManager.playChime('click');
+            setActiveTab('cloud');
+          }}
+          className={`py-2 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
+            activeTab === 'cloud'
+              ? 'bg-[#3D7D62] text-white shadow-xs'
+              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+          }`}
+        >
+          ☁️ Encrypted Cloud Sync
         </button>
 
         <button

@@ -593,6 +593,8 @@ export interface AppState {
   hierarchicalMilestones?: HierarchicalMilestone[];
   unplannedTimeLogs?: UnplannedTimeLog[];
   timeBlockingDaySessions?: Record<string, TimeBlockingDaySession>;
+  customCategories?: CategoryTag[];
+  activeTimeBlockingViewStyle?: 'grid' | 'phone-stream' | 'phone-stack' | 'cards';
 }
 
 // === NEXT-PHASE MASTER ENTITY DEFINITIONS ===
@@ -886,6 +888,8 @@ export interface TimeBlockTask {
   timezone?: string;                // Timezone string
   checkInStatus?: 'pending' | 'completed' | 'snoozed';
   checkInCompletedAt?: string;
+  tags?: string[];                  // Category tags / idea labels
+  color?: string;                   // Custom block color
 }
 
 export interface UnplannedTimeLog {
