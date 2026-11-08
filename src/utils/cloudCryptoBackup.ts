@@ -347,3 +347,40 @@ export async function getCloudSlotMetadata(slot: 1 | 2): Promise<CloudSlotMetada
     entitySummary
   };
 }
+
+// Aliases for compatibility
+export const saveEncryptedCloudSlot = saveCloudBackupSlot;
+export const loadEncryptedCloudSlot = loadCloudBackupSlot;
+
+/**
+ * Inspects all available cloud backup slots
+ */
+export async function inspectCloudSlots(): Promise<CloudSlotMetadata[]> {
+  const slot1 = await getCloudSlotMetadata(1);
+  const slot2 = await getCloudSlotMetadata(2);
+  return [slot1, slot2];
+}
+
+/**
+ * Encodes an encrypted cloud payload into an opaque base64 sync token
+ */
+export function exportCloudSyncToken(payload: EncryptedCloudPayload): string {
+  try {
+    return btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+  } catch {
+    return JSON.stringify(payload);
+  }
+}
+
+/**
+ * Parses a base64 sync token back into an EncryptedCloudPayload
+ */
+export function importCloudSyncToken(token: string): EncryptedCloudPayload {
+  try {
+    const jsonStr = decodeURIComponent(escape(atob(token.trim())));
+    return JSON.parse(jsonStr) as EncryptedCloudPayload;
+  } catch {
+    return JSON.parse(token.trim()) as EncryptedCloudPayload;
+  }
+}
+
