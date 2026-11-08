@@ -364,36 +364,116 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Host 1: Direct Fast Download Mirrored Binaries */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <a
-                  href="/downloads/BloomQuest-Restored-Checkpoint-Android.zip"
-                  download="BloomQuest-Android-Release.zip"
-                  className="flex items-center justify-between p-3.5 rounded-2xl bg-[#2A5643] border border-[#3D7D62] hover:bg-[#3D7D62] text-white transition-all shadow-md group active:scale-95"
+                  href="/downloads/BloomQuest-Restored-Checkpoint.apk"
+                  download="BloomQuest-v2.5.0.apk"
+                  className="flex flex-col justify-between p-3 rounded-2xl bg-[#2A5643] border border-[#3D7D62] hover:bg-[#3D7D62] text-white transition-all shadow-md group active:scale-95"
                 >
-                  <div className="flex items-center gap-2.5">
-                    <Smartphone className="w-5 h-5 text-white group-hover:scale-110 transition-transform" />
-                    <div className="text-left">
-                      <p className="text-xs font-bold">Android Release Package</p>
-                      <p className="text-[10px] text-[#A5C68A]">6.0 MB • Full Capacitor + Assets ZIP</p>
-                    </div>
+                  <div className="flex items-center gap-2">
+                    <Smartphone className="w-4 h-4 text-[#34D399] group-hover:scale-110 transition-transform" />
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#1B211E]/40 text-white">Direct APK</span>
                   </div>
-                  <Download className="w-4 h-4 text-white" />
+                  <div className="mt-2 text-left">
+                    <p className="text-xs font-bold leading-tight">Installable APK</p>
+                    <p className="text-[10px] text-[#A5C68A]">30.0 MB • Android 5.1–15</p>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-[10px] text-[#A5C68A] pt-1.5 border-t border-white/15">
+                    <span>Host: Applet CDN</span>
+                    <Download className="w-3.5 h-3.5 text-white" />
+                  </div>
                 </a>
 
                 <a
-                  href="/downloads/BloomQuest-App-Release.zip"
-                  download="BloomQuest-Web-Dist.zip"
-                  className="flex items-center justify-between p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] hover:border-[#E5A93C] text-[#F4F7F4] hover:bg-[#242D29] transition-all group active:scale-95 light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  href="/downloads/BloomQuest-Restored-Checkpoint-Android.zip"
+                  download="BloomQuest-Android-Release.zip"
+                  className="flex flex-col justify-between p-3 rounded-2xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] text-[#F4F7F4] hover:bg-[#242D29] transition-all group active:scale-95 light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
                 >
-                  <div className="flex items-center gap-2.5">
-                    <FileArchive className="w-5 h-5 text-[#E5A93C] group-hover:scale-110 transition-transform" />
-                    <div className="text-left">
-                      <p className="text-xs font-bold">Production Web App ZIP</p>
-                      <p className="text-[10px] text-[#859A90]">6.0 MB • Dist & Offline Bundle</p>
-                    </div>
+                  <div className="flex items-center gap-2">
+                    <FileArchive className="w-4 h-4 text-[#3D7D62] group-hover:scale-110 transition-transform" />
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#121614] text-[#859A90]">Full ZIP</span>
                   </div>
-                  <Download className="w-4 h-4 text-[#859A90] group-hover:text-[#F4F7F4]" />
+                  <div className="mt-2 text-left">
+                    <p className="text-xs font-bold leading-tight">Android Project ZIP</p>
+                    <p className="text-[10px] text-[#859A90]">6.0 MB • Source + Assets</p>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-[10px] text-[#859A90] pt-1.5 border-t border-[#384A41]/60">
+                    <span>Host: Applet CDN</span>
+                    <Download className="w-3.5 h-3.5 text-[#859A90] group-hover:text-[#F4F7F4]" />
+                  </div>
                 </a>
+
+                <a
+                  href="/downloads/bloomquest-release.zip"
+                  download="BloomQuest-Offline-Web.zip"
+                  className="flex flex-col justify-between p-3 rounded-2xl bg-[#1B211E] border border-[#384A41] hover:border-[#E5A93C] text-[#F4F7F4] hover:bg-[#242D29] transition-all group active:scale-95 light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                >
+                  <div className="flex items-center gap-2">
+                    <FileArchive className="w-4 h-4 text-[#E5A93C] group-hover:scale-110 transition-transform" />
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#121614] text-[#859A90]">Offline PWA</span>
+                  </div>
+                  <div className="mt-2 text-left">
+                    <p className="text-xs font-bold leading-tight">Web Dist Bundle</p>
+                    <p className="text-[10px] text-[#859A90]">6.0 MB • Self-hostable</p>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-[10px] text-[#859A90] pt-1.5 border-t border-[#384A41]/60">
+                    <span>Host: Applet CDN</span>
+                    <Download className="w-3.5 h-3.5 text-[#859A90] group-hover:text-[#F4F7F4]" />
+                  </div>
+                </a>
+              </div>
+
+              {/* Host 2 & 3: External File Hosts & Repositories */}
+              <div className="pt-2 border-t border-[#384A41]/50 space-y-2">
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#859A90]">
+                  External Mirrors & Cloud Hosts
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <a
+                    href="https://github.com/mobinis/Self-care-and-life-changing-v3/releases"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between p-2.5 rounded-xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] text-xs font-bold text-[#F4F7F4] hover:bg-[#242D29] transition-all light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  >
+                    <div className="flex items-center gap-2">
+                      <ExternalLink className="w-3.5 h-3.5 text-[#34D399]" />
+                      <span>GitHub Releases Host</span>
+                    </div>
+                    <span className="text-[10px] text-[#859A90]">v2.5.0 Tags</span>
+                  </a>
+
+                  <a
+                    href="https://github.com/mobinis/Self-care-and-life-changing-v3/actions"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between p-2.5 rounded-xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] text-xs font-bold text-[#F4F7F4] hover:bg-[#242D29] transition-all light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  >
+                    <div className="flex items-center gap-2">
+                      <ExternalLink className="w-3.5 h-3.5 text-[#38BDF8]" />
+                      <span>GitHub CI Build Artifacts</span>
+                    </div>
+                    <span className="text-[10px] text-[#859A90]">Automated CI</span>
+                  </a>
+                </div>
+
+                {/* SHA-256 Checksum pill */}
+                <div className="p-2.5 rounded-xl bg-[#161C19] border border-[#384A41]/70 flex items-center justify-between gap-2 text-[10px] font-mono text-[#859A90]">
+                  <div className="truncate">
+                    <span className="text-[#34D399] font-bold">SHA-256: </span>
+                    <span>76dc9ddf00e0fa8f3ff9acb368ea02c7fd8b43b6ed410fda12749ba802bb0acf</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText('76dc9ddf00e0fa8f3ff9acb368ea02c7fd8b43b6ed410fda12749ba802bb0acf');
+                      showToast('📋 SHA-256 checksum copied to clipboard');
+                    }}
+                    className="px-2 py-0.5 rounded bg-[#242D29] hover:bg-[#3D7D62] text-white shrink-0 font-bold transition-all text-[9px]"
+                  >
+                    Copy
+                  </button>
+                </div>
               </div>
             </div>
 

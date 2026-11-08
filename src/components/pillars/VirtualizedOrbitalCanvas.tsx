@@ -65,6 +65,10 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
   // Performance telemetry
   const [renderedCount, setRenderedCount] = useState(0);
 
+  // RAF Throttling for 60 FPS mobile drag & pan
+  const rafMoveRef = useRef<number | null>(null);
+  const pendingPanRef = useRef<{ x: number; y: number } | null>(null);
+
   // Pinch-to-zoom tracking for mobile
   const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const initialPinchDistRef = useRef<number | null>(null);
@@ -263,6 +267,15 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
     renderCanvas();
   }, [nodes, connections, zoomLevel, panOffset, selectedNodeId, renderCanvas]);
 
+  // Clean up any pending RAF on unmount
+  useEffect(() => {
+    return () => {
+      if (rafMoveRef.current !== null) {
+        cancelAnimationFrame(rafMoveRef.current);
+      }
+    };
+  }, []);
+
   // Pointer Interaction Handlers
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -339,8 +352,16 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
     const zoom = zoomRef.current;
     const nextPanX = (e.clientX - dragStartRef.current.x) / zoom;
     const nextPanY = (e.clientY - dragStartRef.current.y) / zoom;
+    pendingPanRef.current = { x: nextPanX, y: nextPanY };
 
-    onPanChange({ x: nextPanX, y: nextPanY });
+    if (rafMoveRef.current === null) {
+      rafMoveRef.current = requestAnimationFrame(() => {
+        if (pendingPanRef.current) {
+          onPanChange(pendingPanRef.current);
+        }
+        rafMoveRef.current = null;
+      });
+    }
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -351,6 +372,14 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
 
     if (isDraggingRef.current) {
       isDraggingRef.current = false;
+      if (rafMoveRef.current !== null) {
+        cancelAnimationFrame(rafMoveRef.current);
+        rafMoveRef.current = null;
+      }
+      if (pendingPanRef.current) {
+        onPanChange(pendingPanRef.current);
+        pendingPanRef.current = null;
+      }
     }
 
     const canvas = canvasRef.current;

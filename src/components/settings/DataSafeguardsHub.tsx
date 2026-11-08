@@ -42,9 +42,17 @@ import {
   inspectCloudSlots,
   exportCloudSyncToken,
   importCloudSyncToken,
+  encryptAppState,
+  decryptAppState,
   CloudSlotMetadata,
   EncryptedCloudPayload
 } from '../../utils/cloudCryptoBackup';
+import {
+  auth,
+  signInWithGoogleDrive,
+  signOutDrive
+} from '../../services/googleDriveService';
+
 
 export const DataSafeguardsHub: React.FC = () => {
   const {
@@ -90,6 +98,158 @@ export const DataSafeguardsHub: React.FC = () => {
       refreshCloudSlots();
     }
   }, [activeTab, refreshCloudSlots]);
+
+  // Auth state
+  const [currentUser, setCurrentUser] = useState(() => auth.currentUser);
+  const [isSigningIn, setIsSigningIn] = useState(false);
+  const [showPassphraseChars, setShowPassphraseChars] = useState(false);
+  const [generatedSyncToken, setGeneratedSyncToken] = useState<string | null>(null);
+
+  // Monitor Firebase Auth state
+  useEffect(() => {
+    const unsub = auth.onAuthStateChanged(user => {
+      setCurrentUser(user);
+      refreshCloudSlots();
+    });
+    return () => unsub();
+  }, [refreshCloudSlots]);
+
+  const handleSignInGoogle = async () => {
+    setIsSigningIn(true);
+    setCloudError(null);
+    try {
+      const res = await signInWithGoogleDrive();
+      if (res?.user) {
+        setCurrentUser(res.user);
+        soundManager.playChime('success');
+        showToast(`Connected as ${res.user.displayName || res.user.email}`);
+        await refreshCloudSlots();
+      }
+    } catch (err: unknown) {
+      setCloudError(err instanceof Error ? err.message : 'Google sign-in failed');
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleSignOutGoogle = async () => {
+    await signOutDrive();
+    setCurrentUser(null);
+    soundManager.playChime('click');
+    showToast('Signed out of cloud sync');
+    await refreshCloudSlots();
+  };
+
+  const handleOpenPassphraseModal = (action: 'save' | 'restore', slot: 1 | 2) => {
+    soundManager.playChime('click');
+    setPassphraseInput('');
+    setPassphraseConfirm('');
+    setSlotLabelInput(action === 'save' ? `Device Backup ${new Date().toLocaleDateString()}` : '');
+    setCloudError(null);
+    setActivePassphraseModal({ action, slot });
+  };
+
+  const handleExecuteSaveCloudSlot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activePassphraseModal) return;
+    if (passphraseInput.length < 4) {
+      setCloudError('Passphrase must be at least 4 characters for secure encryption');
+      return;
+    }
+    if (passphraseInput !== passphraseConfirm) {
+      setCloudError('Passphrases do not match. Please verify.');
+      return;
+    }
+
+    setIsCloudProcessing(true);
+    setCloudError(null);
+    try {
+      const res = await saveEncryptedCloudSlot(
+        activePassphraseModal.slot,
+        state,
+        passphraseInput,
+        slotLabelInput.trim() || `Slot ${activePassphraseModal.slot} Backup`
+      );
+      soundManager.playChime('success');
+      showToast(res.message);
+      setActivePassphraseModal(null);
+      await refreshCloudSlots();
+    } catch (err: unknown) {
+      setCloudError(err instanceof Error ? err.message : 'Failed to save encrypted cloud backup');
+    } finally {
+      setIsCloudProcessing(false);
+    }
+  };
+
+  const handleExecuteRestoreCloudSlot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activePassphraseModal) return;
+    if (!passphraseInput) {
+      setCloudError('Please enter your encryption passphrase');
+      return;
+    }
+
+    setIsCloudProcessing(true);
+    setCloudError(null);
+    try {
+      const res = await loadEncryptedCloudSlot(activePassphraseModal.slot, passphraseInput);
+      if (!res.success || !res.state) {
+        setCloudError(res.error || 'Decryption failed. Please verify your passphrase.');
+        return;
+      }
+
+      // Save pre-restore safety checkpoint
+      createBackupSnapshot(`Auto-checkpoint before restoring Cloud Slot ${activePassphraseModal.slot}`);
+      await restoreFromValidatedState(res.state);
+      soundManager.playChime('success');
+      showToast(`☁️ Cloud Slot ${activePassphraseModal.slot} restored successfully!`);
+      setActivePassphraseModal(null);
+    } catch (err: unknown) {
+      setCloudError(err instanceof Error ? err.message : 'Failed to decrypt and restore slot');
+    } finally {
+      setIsCloudProcessing(false);
+    }
+  };
+
+  const handleGenerateSyncToken = async () => {
+    if (!passphraseInput || passphraseInput.length < 4) {
+      showToast('⚠️ Please enter a passphrase (min 4 chars) to encrypt sync token');
+      return;
+    }
+    try {
+      const payload = await encryptAppState(state, passphraseInput, `Air-Gapped Sync ${new Date().toLocaleDateString()}`);
+      const token = exportCloudSyncToken(payload);
+      setGeneratedSyncToken(token);
+      navigator.clipboard.writeText(token);
+      soundManager.playChime('success');
+      showToast('📋 Encrypted sync token copied to clipboard!');
+    } catch (err: unknown) {
+      showToast(`⚠️ Token export failed: ${err instanceof Error ? err.message : 'Error'}`);
+    }
+  };
+
+  const handleImportSyncToken = async () => {
+    if (!incomingSyncToken.trim()) {
+      showToast('⚠️ Please paste an encrypted sync token');
+      return;
+    }
+    if (!syncTokenPassphrase.trim()) {
+      showToast('⚠️ Please enter the passphrase used to encrypt this token');
+      return;
+    }
+    try {
+      const payload = importCloudSyncToken(incomingSyncToken.trim());
+      const decrypted = await decryptAppState(payload, syncTokenPassphrase);
+      createBackupSnapshot(`Auto-checkpoint before air-gapped token restore`);
+      await restoreFromValidatedState(decrypted);
+      soundManager.playChime('success');
+      showToast('📱 Restored successfully from encrypted sync token!');
+      setIncomingSyncToken('');
+      setSyncTokenPassphrase('');
+    } catch (err: unknown) {
+      showToast(`⚠️ Decryption failed: ${err instanceof Error ? err.message : 'Invalid token or passphrase'}`);
+    }
+  };
 
   // Snapshot Inspection Modal state
   const [inspectingSnapshot, setInspectingSnapshot] = useState<BackupSnapshot | null>(null);
@@ -685,6 +845,391 @@ export const DataSafeguardsHub: React.FC = () => {
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {/* SUB-TAB: ENCRYPTED CLOUD SYNC & MULTI-DEVICE ACCOUNT */}
+      {activeTab === 'cloud' && (
+        <div className="flex flex-col gap-4">
+          {/* Security & Architecture Guarantee Banner */}
+          <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-md flex flex-col gap-2.5 light:bg-white light:border-[#E5E3DA]">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Cloud className="w-5 h-5 text-[#34D399]" />
+                <h3 className="text-sm font-extrabold text-[#F4F7F4] light:text-[#1C221E]">
+                  Zero-Knowledge Multi-Device Cloud Sync
+                </h3>
+              </div>
+              <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#2A5643] text-[#34D399] border border-[#3D7D62]">
+                AES-GCM-256
+              </span>
+            </div>
+            <p className="text-xs text-[#859A90] light:text-[#5C655E] leading-relaxed">
+              Your data is encrypted strictly on your device using <strong>PBKDF2 (100,000 rounds)</strong> and authenticated <strong>AES-GCM-256</strong> before transmission. Only someone with your private passphrase can decrypt it. Free, reliable, and completely private across devices.
+            </p>
+          </div>
+
+          {/* Account System Card */}
+          <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-md flex flex-col gap-3 light:bg-white light:border-[#E5E3DA]">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Lock className="w-4 h-4 text-[#E5A93C]" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#859A90] light:text-[#5C655E]">
+                  Cloud Account Connection
+                </h4>
+              </div>
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                currentUser ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/10 text-amber-500'
+              }`}>
+                {currentUser ? 'CONNECTED' : 'LOCAL SOVEREIGN'}
+              </span>
+            </div>
+
+            {currentUser ? (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl bg-[#242D29] border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+                <div className="flex items-center gap-3">
+                  {currentUser.photoURL ? (
+                    <img src={currentUser.photoURL} alt="Avatar" className="w-9 h-9 rounded-full ring-2 ring-[#3D7D62]" />
+                  ) : (
+                    <div className="w-9 h-9 rounded-full bg-[#2A5643] text-white flex items-center justify-center font-bold text-sm">
+                      {currentUser.displayName?.charAt(0) || currentUser.email?.charAt(0) || 'U'}
+                    </div>
+                  )}
+                  <div>
+                    <p className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                      {currentUser.displayName || 'Google Account'}
+                    </p>
+                    <p className="text-[11px] text-[#859A90] font-mono">
+                      {currentUser.email || currentUser.uid}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 self-end sm:self-center">
+                  <button
+                    type="button"
+                    onClick={refreshCloudSlots}
+                    className="py-1.5 px-3 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs text-[#859A90] hover:text-[#F4F7F4] flex items-center gap-1.5 transition-all light:bg-white"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Refresh</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSignOutGoogle}
+                    className="py-1.5 px-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs font-bold text-red-400 hover:bg-red-500/20 transition-all"
+                  >
+                    Sign Out
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+                <div>
+                  <p className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                    Link Free Cloud Storage (Google Account)
+                  </p>
+                  <p className="text-[11px] text-[#859A90] mt-0.5">
+                    Enables instant cross-device backup syncing to your phone and laptop without email spam.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleSignInGoogle}
+                  disabled={isSigningIn}
+                  className="py-2 px-4 rounded-xl bg-white text-gray-900 hover:bg-gray-100 text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 shrink-0 disabled:opacity-50"
+                >
+                  <svg className="w-4 h-4" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                  </svg>
+                  <span>{isSigningIn ? 'Connecting...' : 'Sign in with Google'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Dual Encrypted Cloud Slots (Slot 1 & Slot 2) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {([1, 2] as const).map(slotNum => {
+              const meta = cloudSlots.find(s => s.slot === slotNum);
+              const exists = meta?.exists;
+
+              return (
+                <div
+                  key={slotNum}
+                  className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] flex flex-col justify-between gap-4 shadow-md light:bg-white light:border-[#E5E3DA]"
+                >
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="w-6 h-6 rounded-lg bg-[var(--accent-amber)] text-white text-xs font-bold flex items-center justify-center">
+                          {slotNum}
+                        </span>
+                        <h4 className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">
+                          Cloud Slot {slotNum} {slotNum === 1 ? '• Primary Sync' : '• Secondary Milestone'}
+                        </h4>
+                      </div>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        exists ? 'bg-[#2A5643] text-[#34D399]' : 'bg-[#242D29] text-[#859A90]'
+                      }`}>
+                        {exists ? 'OCCUPIED' : 'EMPTY'}
+                      </span>
+                    </div>
+
+                    {exists ? (
+                      <div className="p-3 rounded-2xl bg-[#242D29] border border-[#384A41]/60 flex flex-col gap-1 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+                        <p className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                          {meta?.label || `Slot ${slotNum} Snapshot`}
+                        </p>
+                        <p className="text-[10px] text-[#859A90] font-mono">
+                          Saved: {meta?.timestamp ? new Date(meta.timestamp).toLocaleString() : 'Recently'} • {meta?.sizeBytes ? (meta.sizeBytes / 1024).toFixed(1) : '12'} KB
+                        </p>
+                        {meta?.entitySummary && (
+                          <p className="text-[10px] text-[#34D399] mt-0.5">
+                            {meta.entitySummary}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="p-3 rounded-2xl bg-[#242D29]/50 border border-dashed border-[#384A41] text-center text-xs text-[#859A90] light:bg-[#F7F6F2]/50">
+                        No snapshot stored in Slot {slotNum} yet.
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-2 border-t border-[#384A41]/40">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenPassphraseModal('save', slotNum)}
+                      className="flex-1 py-2 px-3 rounded-xl bg-[#2D6A4F] hover:bg-[#22533E] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>Save to Slot {slotNum}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleOpenPassphraseModal('restore', slotNum)}
+                      disabled={!exists}
+                      className="flex-1 py-2 px-3 rounded-xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] text-[#F4F7F4] hover:text-white disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 light:bg-[#F7F6F2] light:text-[#1C221E]"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 text-[#34D399]" />
+                      <span>Decrypt & Restore</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Air-Gapped / Offline Cross-Device Sync Token */}
+          <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-md flex flex-col gap-3 light:bg-white light:border-[#E5E3DA]">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Share2 className="w-4 h-4 text-[#E5A93C]" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#859A90] light:text-[#5C655E]">
+                  Air-Gapped Cross-Device Sync Token (No Cloud Account Required)
+                </h4>
+              </div>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#2A5643]/60 text-[#34D399]">
+                PEER-TO-PEER
+              </span>
+            </div>
+            <p className="text-xs text-[#859A90] light:text-[#5C655E]">
+              Generate an encrypted, armored token string to instantly paste into another device, or import a token received from another browser.
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-[#384A41]/40">
+              {/* Export Token Box */}
+              <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] flex flex-col justify-between gap-2.5 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+                <div>
+                  <h5 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
+                    <Download className="w-3.5 h-3.5 text-[#34D399]" />
+                    <span>Export Encrypted Sync Token</span>
+                  </h5>
+                  <p className="text-[10px] text-[#859A90] mt-0.5">
+                    Enter a temporary passphrase to encrypt current state into an exportable string.
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="password"
+                    placeholder="Set token passphrase..."
+                    value={passphraseInput}
+                    onChange={e => setPassphraseInput(e.target.value)}
+                    className="flex-1 py-1.5 px-2.5 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs text-white outline-none light:bg-white light:text-black font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleGenerateSyncToken}
+                    className="py-1.5 px-3 rounded-xl bg-[#3D7D62] text-white text-xs font-bold hover:bg-[#2D6A4F] transition-all whitespace-nowrap active:scale-95"
+                  >
+                    Copy Token
+                  </button>
+                </div>
+                {generatedSyncToken && (
+                  <p className="text-[10px] font-mono text-[#34D399] truncate">
+                    Token ready ({generatedSyncToken.slice(0, 24)}...)
+                  </p>
+                )}
+              </div>
+
+              {/* Import Token Box */}
+              <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] flex flex-col justify-between gap-2.5 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+                <div>
+                  <h5 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
+                    <Upload className="w-3.5 h-3.5 text-[#E5A93C]" />
+                    <span>Import & Decrypt Sync Token</span>
+                  </h5>
+                  <p className="text-[10px] text-[#859A90] mt-0.5">
+                    Paste an encrypted sync token from your other phone or tablet.
+                  </p>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <input
+                    type="text"
+                    placeholder="Paste token here..."
+                    value={incomingSyncToken}
+                    onChange={e => setIncomingSyncToken(e.target.value)}
+                    className="w-full py-1.5 px-2.5 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs text-white outline-none light:bg-white light:text-black font-mono truncate"
+                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="password"
+                      placeholder="Enter token passphrase..."
+                      value={syncTokenPassphrase}
+                      onChange={e => setSyncTokenPassphrase(e.target.value)}
+                      className="flex-1 py-1.5 px-2.5 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs text-white outline-none light:bg-white light:text-black font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleImportSyncToken}
+                      disabled={!incomingSyncToken.trim() || !syncTokenPassphrase.trim()}
+                      className="py-1.5 px-3 rounded-xl bg-[#E5A93C] text-black text-xs font-bold hover:opacity-90 disabled:opacity-40 transition-all whitespace-nowrap active:scale-95"
+                    >
+                      Decrypt & Restore
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cloud Passphrase Modal for Save / Decrypt */}
+      {activePassphraseModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs animate-in fade-in">
+          <form
+            onSubmit={
+              activePassphraseModal.action === 'save'
+                ? handleExecuteSaveCloudSlot
+                : handleExecuteRestoreCloudSlot
+            }
+            className="w-full max-w-sm rounded-3xl bg-[#1B211E] border border-[#384A41] p-5 flex flex-col gap-3.5 text-xs text-[#F4F7F4] shadow-2xl light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-[#384A41]/60">
+              <div className="flex items-center gap-2">
+                <span className="text-base">{activePassphraseModal.action === 'save' ? '🔒' : '🔓'}</span>
+                <h3 className="text-sm font-black">
+                  {activePassphraseModal.action === 'save'
+                    ? `Save Encrypted to Slot ${activePassphraseModal.slot}`
+                    : `Decrypt & Restore Slot ${activePassphraseModal.slot}`}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActivePassphraseModal(null)}
+                className="text-xs text-[#859A90] hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+
+            {activePassphraseModal.action === 'save' && (
+              <div>
+                <label className="text-[11px] font-bold text-[#859A90]">Slot Label</label>
+                <input
+                  type="text"
+                  value={slotLabelInput}
+                  onChange={e => setSlotLabelInput(e.target.value)}
+                  placeholder="e.g. Work PC, Samsung Galaxy S23..."
+                  className="w-full mt-1 py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] outline-none light:bg-[#F7F6F2] light:text-[#1C221E]"
+                />
+              </div>
+            )}
+
+            <div>
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-bold text-[#859A90]">
+                  {activePassphraseModal.action === 'save' ? 'Create Encryption Passphrase' : 'Enter Decryption Passphrase'}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowPassphraseChars(!showPassphraseChars)}
+                  className="text-[10px] text-[#34D399] font-bold"
+                >
+                  {showPassphraseChars ? 'Hide' : 'Show'}
+                </button>
+              </div>
+              <input
+                type={showPassphraseChars ? 'text' : 'password'}
+                required
+                value={passphraseInput}
+                onChange={e => setPassphraseInput(e.target.value)}
+                placeholder="Min 4 characters..."
+                className="w-full mt-1 py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-mono text-[#F4F7F4] outline-none light:bg-[#F7F6F2] light:text-[#1C221E]"
+                autoFocus
+              />
+            </div>
+
+            {activePassphraseModal.action === 'save' && (
+              <div>
+                <label className="text-[11px] font-bold text-[#859A90]">Confirm Passphrase</label>
+                <input
+                  type={showPassphraseChars ? 'text' : 'password'}
+                  required
+                  value={passphraseConfirm}
+                  onChange={e => setPassphraseConfirm(e.target.value)}
+                  placeholder="Repeat passphrase..."
+                  className="w-full mt-1 py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-mono text-[#F4F7F4] outline-none light:bg-[#F7F6F2] light:text-[#1C221E]"
+                />
+              </div>
+            )}
+
+            {cloudError && (
+              <div className="p-2.5 rounded-xl bg-red-950/70 border border-red-500/40 text-red-200 text-xs">
+                ⚠️ {cloudError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#384A41]/40">
+              <button
+                type="button"
+                onClick={() => setActivePassphraseModal(null)}
+                className="py-1.5 px-3 rounded-xl bg-[#242D29] text-xs text-[#859A90]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isCloudProcessing}
+                className="py-2 px-4 rounded-xl bg-[#2D6A4F] text-white text-xs font-bold hover:bg-[#22533E] transition-all disabled:opacity-50 flex items-center gap-1.5 shadow-sm active:scale-95"
+              >
+                {isCloudProcessing ? (
+                  <span>Processing...</span>
+                ) : activePassphraseModal.action === 'save' ? (
+                  <span>🔒 Encrypt & Upload</span>
+                ) : (
+                  <span>🔓 Decrypt & Restore</span>
+                )}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
