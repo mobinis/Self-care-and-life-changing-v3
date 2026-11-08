@@ -30,6 +30,8 @@ import { TodayProgressCard } from '../components/progression/TodayProgressCard';
 import { EditDailyChecklistModal } from '../components/habits/EditDailyChecklistModal';
 import { RoutineFlow, ConnectedTimeBlock } from '../types';
 import { getTodayFocusSummary } from '../utils/crossScreenSyncEngine';
+import { parseTimeMinutes, loadTimeBlockingState } from '../utils/timeBlockingEngine';
+import { timeBlockTaskToConnectedTimeBlock } from '../services/relationshipEngine';
 
 export const TodayScreen: React.FC = () => {
   const {
@@ -126,11 +128,33 @@ export const TodayScreen: React.FC = () => {
     return getTodayFocusSummary(state, today);
   }, [state, today]);
 
-  // Combined Agenda / Timeline Items
+  // Combined Agenda / Timeline Items - Strictly chronologically sorted by minute
   const todayScheduleBlocks = useMemo(() => {
-    const blocks = (state.connectedTimeBlocks || []).filter(b => b.date === today);
+    // 1. Gather all blocks for today across connectedTimeBlocks and timeBlockingState
+    const rawConnected = (state.connectedTimeBlocks || []).filter(b => b.date === today);
+    const tbTasks = loadTimeBlockingState(state).tasks.filter(
+      t => t.date === today && t.inTimeline && t.scheduledTime
+    );
+    const tbAsConnected = tbTasks.map(t => timeBlockTaskToConnectedTimeBlock(t));
+
+    // Deduplicate by id
+    const blockMap = new Map<string, ConnectedTimeBlock>();
+    for (const b of rawConnected) {
+      blockMap.set(b.id, b);
+    }
+    for (const b of tbAsConnected) {
+      blockMap.set(b.id, b);
+    }
+
+    const blocks = Array.from(blockMap.values());
+
     if (blocks.length > 0) {
-      return blocks.sort((a, b) => a.startTime.localeCompare(b.startTime));
+      return blocks.sort((a, b) => {
+        const aMins = parseTimeMinutes(a.startTime);
+        const bMins = parseTimeMinutes(b.startTime);
+        if (aMins !== bMins) return aMins - bMins;
+        return a.title.localeCompare(b.title);
+      });
     }
     // Deterministic realistic fallback items if none scheduled yet
     return [

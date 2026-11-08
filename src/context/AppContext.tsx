@@ -69,7 +69,8 @@ import {
 } from '../config';
 import { storagePersistence } from '../services/storagePersistence';
 import { SM2Algorithm } from '../utils/sm2Algorithm';
-import { syncWorkoutToTimeline } from '../utils/timeBlockingEngine';
+import { syncWorkoutToTimeline, loadTimeBlockingState, parseTimeMinutes } from '../utils/timeBlockingEngine';
+import { getReliableTodayStr, getReliableCurrentMinutes } from '../utils/networkTime';
 import {
   calculateGoalProgress,
   createProgressEvent,
@@ -3850,6 +3851,79 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     soundManager.playChime('click');
     showToast(`Snoozed for ${minutes} min`);
   }, [activeAlarmReminder, updateAdvancedReminder, showToast]);
+
+  // Real-Time Clock & Alarm Checker (Evaluates every 2 seconds for exact minute precision)
+  useEffect(() => {
+    const firedAlertKeys = new Set<string>();
+
+    const checkAlarmsAndReminders = () => {
+      const now = Date.now();
+      const todayStr = getReliableTodayStr();
+      const currentM = getReliableCurrentMinutes();
+
+      // 1. Check Advanced Reminders (High-Priority / Intrusive Alarms)
+      if (Array.isArray(state.advancedReminders)) {
+        for (const rem of state.advancedReminders) {
+          if (rem.status === 'acknowledged' || rem.isAcknowledged) continue;
+          if (rem.snoozedUntil && rem.snoozedUntil > now) continue;
+
+          if (rem.scheduledTime <= now) {
+            const alertKey = `rem_${rem.id}_${Math.floor(now / 60000)}`;
+            if (!firedAlertKeys.has(alertKey)) {
+              firedAlertKeys.add(alertKey);
+              triggerAlarmModal(rem);
+              return;
+            }
+          }
+        }
+      }
+
+      // 2. Check Time Blocking Tasks for exact scheduled start times
+      try {
+        const tbState = loadTimeBlockingState(state);
+        const todayTasks = (tbState.tasks || []).filter(
+          t => t.date === todayStr && t.inTimeline && !t.completed && t.scheduledTime
+        );
+
+        for (const task of todayTasks) {
+          const startM = parseTimeMinutes(task.scheduledTime);
+          if (startM === currentM) {
+            const blockAlertKey = `tb_${task.id}_${todayStr}_${currentM}`;
+            if (!firedAlertKeys.has(blockAlertKey)) {
+              firedAlertKeys.add(blockAlertKey);
+
+              if (task.hardAlarmEnabled) {
+                // LOUD Intrusive Takeover Alarm (Full-screen attention modal + continuous siren)
+                triggerAlarmModal({
+                  id: `alarm_${task.id}_${Date.now()}`,
+                  linkedEntityId: task.id,
+                  linkedEntityType: 'timeblock',
+                  title: `TIME BLOCK STARTING NOW: ${task.title}`,
+                  scheduledTime: Date.now(),
+                  alertLevel: 'high_priority',
+                  deliveryMode: 'intrusive',
+                  soundPreset: 'digital_siren',
+                  vibrationPattern: 'sos',
+                  snoozeCount: 0,
+                  snoozeDurationMinutes: 5,
+                  status: 'pending'
+                });
+              } else if (task.reminderEnabled !== false) {
+                // Normal Peaceful Chime Reminder
+                soundManager.playChime('reminder');
+                showToast(`🔔 Time Block Starting: ${task.title} (${task.scheduledTime})`);
+              }
+            }
+          }
+        }
+      } catch (err) {
+        // fail-safe
+      }
+    };
+
+    const intervalId = setInterval(checkAlarmsAndReminders, 2000);
+    return () => clearInterval(intervalId);
+  }, [state, triggerAlarmModal, showToast]);
 
   const addQuietHourSchedule = useCallback((schedData: Omit<QuietHourSchedule, 'id'>): QuietHourSchedule => {
     const schedule: QuietHourSchedule = {

@@ -61,6 +61,13 @@ export const GlobalMindMapTree: React.FC<{
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
+  // High-performance RAF drag references to eliminate lag & frame drops
+  const isDraggingRef = useRef<boolean>(false);
+  const dragStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const panOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const rafIdRef = useRef<number | null>(null);
+  const transformGroupRef = useRef<SVGGElement>(null);
+
   // Motivation & Metadata Modal Drawer
   const [isMotivationModalOpen, setIsMotivationModalOpen] = useState(false);
   const [editingNode, setEditingNode] = useState<NodeItem | null>(null);
@@ -148,23 +155,57 @@ export const GlobalMindMapTree: React.FC<{
     setIsMotivationModalOpen(false);
   };
 
-  // Pan interaction handlers
+  // Sync panOffsetRef on panOffset change
+  useEffect(() => {
+    panOffsetRef.current = panOffset;
+  }, [panOffset]);
+
+  // High-performance pan interaction handlers with direct transform + RAF throttling
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if ((e.target as HTMLElement).closest('.interactive-node')) return;
+    try {
+      (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    } catch {
+      // fallback
+    }
+    isDraggingRef.current = true;
+    dragStartRef.current = { x: e.clientX - panOffsetRef.current.x, y: e.clientY - panOffsetRef.current.y };
     setIsDragging(true);
-    setDragStart({ x: e.clientX - panOffset.x, y: e.clientY - panOffset.y });
   };
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!isDragging) return;
-    setPanOffset({
-      x: e.clientX - dragStart.x,
-      y: e.clientY - dragStart.y
-    });
+    if (!isDraggingRef.current) return;
+    const nextX = e.clientX - dragStartRef.current.x;
+    const nextY = e.clientY - dragStartRef.current.y;
+    panOffsetRef.current = { x: nextX, y: nextY };
+
+    if (rafIdRef.current === null) {
+      rafIdRef.current = requestAnimationFrame(() => {
+        if (transformGroupRef.current) {
+          transformGroupRef.current.setAttribute(
+            'transform',
+            `translate(${panOffsetRef.current.x}, ${panOffsetRef.current.y}) scale(${zoomLevel})`
+          );
+        }
+        rafIdRef.current = null;
+      });
+    }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!isDraggingRef.current) return;
+    try {
+      (e.currentTarget as Element).releasePointerCapture?.(e.pointerId);
+    } catch {
+      // fallback
+    }
+    isDraggingRef.current = false;
     setIsDragging(false);
+    if (rafIdRef.current !== null) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+    setPanOffset({ ...panOffsetRef.current });
   };
 
   // Calculate Radial Solar Layout
@@ -578,7 +619,10 @@ export const GlobalMindMapTree: React.FC<{
             </defs>
 
             {/* Transform Group for Pan & Zoom */}
-            <g transform={`translate(${panOffset.x}, ${panOffset.y}) scale(${zoomLevel})`}>
+            <g
+              ref={transformGroupRef}
+              transform={`translate(${panOffset.x}, ${panOffset.y}) scale(${zoomLevel})`}
+            >
               {/* Concentric Mastery Orbit Rings */}
               <circle
                 cx={0}

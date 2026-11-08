@@ -32,18 +32,37 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
   const [secondsElapsed, setSecondsElapsed] = useState<number>(0);
   const [customSnoozeMinutes, setCustomSnoozeMinutes] = useState<number>(10);
   const [showCustomSnooze, setShowCustomSnooze] = useState<boolean>(false);
+  const [isMuted, setIsMuted] = useState<boolean>(false);
 
   useEffect(() => {
     if (!reminder) return;
+    // Loud continuous siren alarm sound + strong vibration
+    soundManager.startContinuousAlarm();
+
     const interval = setInterval(() => {
       setSecondsElapsed(prev => prev + 1);
     }, 1000);
-    return () => clearInterval(interval);
+
+    return () => {
+      clearInterval(interval);
+      soundManager.stopContinuousAlarm();
+    };
   }, [reminder]);
 
   if (!reminder) return null;
 
+  const toggleMute = () => {
+    if (isMuted) {
+      soundManager.startContinuousAlarm();
+      setIsMuted(false);
+    } else {
+      soundManager.stopContinuousAlarm();
+      setIsMuted(true);
+    }
+  };
+
   const handleAcknowledge = () => {
+    soundManager.stopContinuousAlarm();
     soundManager.playChime('success');
     awardXp(20, `Acknowledged alarm: ${reminder.title}`);
     awardCoins(2);
@@ -52,6 +71,7 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
   };
 
   const handleSnooze = (minutes: number) => {
+    soundManager.stopContinuousAlarm();
     soundManager.playChime('click');
     if (onClose) onClose();
     else snoozeActiveAlarm(minutes);
@@ -69,22 +89,37 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
   const levelColor = alertLevelColors[reminder.alertLevel] || alertLevelColors.high_priority;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fade-in">
-      <div className="relative w-full max-w-lg rounded-3xl bg-[#141A13] border-2 border-[#87A96B] shadow-2xl overflow-hidden flex flex-col text-white">
-        {/* Glow Accent Bar */}
-        <div className="h-2 w-full bg-linear-to-r from-[#87A96B] via-[#E5A93C] to-[#87A96B] animate-pulse" />
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-fade-in">
+      <div className="relative w-full max-w-lg rounded-3xl bg-[#141A13] border-4 border-rose-500 shadow-2xl overflow-hidden flex flex-col text-white animate-scale-up">
+        {/* Pulsing Alarm Glow Banner */}
+        <div className="h-3 w-full bg-linear-to-r from-rose-500 via-amber-400 to-rose-600 animate-pulse" />
 
         <div className="p-6 flex flex-col gap-6">
-          {/* Header & Alert Level Badge */}
+          {/* Header & Alert Level Badge & Mute Toggle */}
           <div className="flex items-center justify-between">
-            <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider border ${levelColor.bg} ${levelColor.text} ${levelColor.border} flex items-center gap-1.5`}>
+            <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-rose-950 text-rose-300 border border-rose-600 flex items-center gap-1.5 animate-pulse">
               <AlertTriangle className="w-3.5 h-3.5" />
-              <span>{reminder.alertLevel.replace('_', ' ')} Alarm</span>
+              <span>🚨 HIGH-PRIORITY HARD ALARM</span>
             </span>
 
-            <div className="flex items-center gap-2 text-xs font-mono text-[#859A90]">
-              <Clock className="w-3.5 h-3.5" />
-              <span>Active {secondsElapsed}s</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleMute}
+                className={`px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1 border transition-all ${
+                  isMuted
+                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                    : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                }`}
+              >
+                <Volume2 className="w-3.5 h-3.5" />
+                <span>{isMuted ? 'Unmute' : 'Mute Sound'}</span>
+              </button>
+
+              <div className="flex items-center gap-1 text-xs font-mono text-zinc-400">
+                <Clock className="w-3.5 h-3.5" />
+                <span>Active {secondsElapsed}s</span>
+              </div>
             </div>
           </div>
 

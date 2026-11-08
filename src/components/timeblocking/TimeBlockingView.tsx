@@ -7,7 +7,8 @@ import {
   TimeBlockingSettings,
   TimeBlockExecutionOutcome,
   UnplannedTimeLog,
-  TimeBlockingDaySession
+  TimeBlockingDaySession,
+  AdvancedReminder
 } from '../../types';
 import {
   loadTimeBlockingState,
@@ -92,6 +93,8 @@ import {
 } from '../../utils/weekAgendaHelpers';
 import { FocusSessionModal } from './FocusSessionModal';
 import { type FocusSessionOutcome } from '../../utils/focusSessionEngine';
+import { GoogleCalendarTimeGrid } from './GoogleCalendarTimeGrid';
+import { getReliableCurrentMinutes } from '../../utils/networkTime';
 
 type MainViewTab = 'hourly' | 'calendar' | 'heatmap' | 'categories';
 type CalendarSubView = 'day' | '3day' | 'week' | 'month' | 'schedule';
@@ -112,6 +115,7 @@ export const TimeBlockingView: React.FC = () => {
   const [state, setState] = useState<TimeBlockingState>(() => loadTimeBlockingState(appState));
   const [selectedDate, setSelectedDate] = useState<string>(getTodayStr());
   const [activeTab, setActiveTab] = useState<MainViewTab>('hourly');
+  const [daySubView, setDaySubView] = useState<'grid' | 'cards'>('grid');
   const [calendarSubView, setCalendarSubView] = useState<CalendarSubView>('week');
   const [isTaskDrawerOpen, setIsTaskDrawerOpen] = useState<boolean>(true);
   const [isScheduleSettingsOpen, setIsScheduleSettingsOpen] = useState<boolean>(false);
@@ -365,17 +369,17 @@ export const TimeBlockingView: React.FC = () => {
       map[slot] = [];
     });
     timelineTasks.forEach(task => {
-      // Find matching slot or closest hour slot
-      const taskHour = (task.scheduledTime || '09:00').split(':')[0] + ':00';
-      const exactSlot = task.scheduledTime || '09:00';
-      const targetSlot = map[exactSlot] ? exactSlot : map[taskHour] ? taskHour : dynamicHourlySlots[0];
+      // Find matching hour slot with strict 2-digit zero-padding (e.g. '09:00', '12:00')
+      const rawHour = parseInt((task.scheduledTime || '09:00').split(':')[0], 10);
+      const paddedHour = `${String(rawHour).padStart(2, '0')}:00`;
+      const targetSlot = map[paddedHour] !== undefined ? paddedHour : dynamicHourlySlots[0];
       if (!map[targetSlot]) {
         map[targetSlot] = [];
       }
       map[targetSlot].push(task);
     });
 
-    // Sort every slot's tasks chronologically
+    // Sort every slot's tasks strictly chronologically by start minute
     Object.keys(map).forEach(slotKey => {
       map[slotKey] = sortTimeBlockTasksChronologically(map[slotKey]);
     });
@@ -397,9 +401,11 @@ export const TimeBlockingView: React.FC = () => {
     );
   }, [appState.connectedTimeBlocks, selectedDate, currentSettings]);
 
-  // Helper: Get tasks for a specific date
+  // Helper: Get tasks for a specific date - ALWAYS strictly chronologically sorted by minute
   const getTasksForDate = (dateStr: string) => {
-    return state.tasks.filter(t => t.date === dateStr && t.inTimeline);
+    return sortTimeBlockTasksChronologically(
+      state.tasks.filter(t => t.date === dateStr && t.inTimeline)
+    );
   };
 
   // Google Calendar visible dates for the multi-day view
@@ -1129,26 +1135,64 @@ export const TimeBlockingView: React.FC = () => {
     }
   };
 
+  const handleTestAlarm = () => {
+    soundManager.playChime('click');
+    const dummyReminder: AdvancedReminder = {
+      id: `test_alarm_${Date.now()}`,
+      linkedEntityId: `test_block_${Date.now()}`,
+      title: '🚨 Test Urgent Time Block Alarm',
+      scheduledTime: Date.now(),
+      alertLevel: 'high_priority',
+      deliveryMode: 'intrusive',
+      soundPreset: 'digital_siren',
+      vibrationPattern: 'sos',
+      snoozeCount: 0,
+      snoozeDurationMinutes: 5,
+      status: 'pending',
+      linkedEntityType: 'timeblock'
+    };
+    triggerAlarmModal(dummyReminder);
+    showToast('Triggering loud full-screen takeover alarm!');
+  };
+
   return (
     <div className="flex flex-col gap-4 w-full">
       {/* 1. View Controls & Date Stepper */}
       <div className="p-3.5 sm:p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col gap-3">
-        {/* Top Controls Row: View Switcher + Quick Actions */}
+        {/* Row 1: View Navigation Tabs + Main Action (+ Add Block) */}
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          {/* Segmented View Switcher: Day | Week | Month | Heatmap */}
-          <div className="flex items-center gap-1 bg-[var(--surface-card-warm)] p-1 rounded-2xl border border-[var(--border-subtle)]">
+          {/* Segmented View Switcher: Day Grid | Day Cards | Week | Month | Heatmap */}
+          <div className="flex items-center gap-1 bg-[var(--surface-card-warm)] p-1 rounded-2xl border border-[var(--border-subtle)] overflow-x-auto max-w-full">
             <button
               onClick={() => {
                 soundManager.playChime('click');
                 setActiveTab('hourly');
+                setDaySubView('grid');
               }}
-              className={`px-3 py-1.5 min-h-[34px] rounded-xl text-xs font-bold transition-all ${
-                activeTab === 'hourly'
+              className={`px-3 py-1.5 min-h-[34px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
+                activeTab === 'hourly' && daySubView === 'grid'
                   ? 'bg-[var(--accent-amber)] text-white shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              Day
+              <span>📅</span>
+              <span>Day (Grid)</span>
+            </button>
+
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setActiveTab('hourly');
+                setDaySubView('cards');
+              }}
+              className={`px-3 py-1.5 min-h-[34px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
+                activeTab === 'hourly' && daySubView === 'cards'
+                  ? 'bg-[var(--accent-amber)] text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <span>📋</span>
+              <span>Cards</span>
             </button>
 
             <button
@@ -1157,7 +1201,7 @@ export const TimeBlockingView: React.FC = () => {
                 setActiveTab('calendar');
                 setCalendarSubView('week');
               }}
-              className={`px-3 py-1.5 min-h-[34px] rounded-xl text-xs font-bold transition-all ${
+              className={`px-3 py-1.5 min-h-[34px] rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
                 activeTab === 'calendar' && calendarSubView === 'week'
                   ? 'bg-[var(--accent-amber)] text-white shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1172,7 +1216,7 @@ export const TimeBlockingView: React.FC = () => {
                 setActiveTab('calendar');
                 setCalendarSubView('month');
               }}
-              className={`px-3 py-1.5 min-h-[34px] rounded-xl text-xs font-bold transition-all ${
+              className={`px-3 py-1.5 min-h-[34px] rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
                 activeTab === 'calendar' && calendarSubView === 'month'
                   ? 'bg-[var(--accent-amber)] text-white shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1186,7 +1230,7 @@ export const TimeBlockingView: React.FC = () => {
                 soundManager.playChime('click');
                 setActiveTab('heatmap');
               }}
-              className={`px-3 py-1.5 min-h-[34px] rounded-xl text-xs font-bold transition-all ${
+              className={`px-3 py-1.5 min-h-[34px] rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
                 activeTab === 'heatmap'
                   ? 'bg-[var(--accent-amber)] text-white shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1196,83 +1240,30 @@ export const TimeBlockingView: React.FC = () => {
             </button>
           </div>
 
-          {/* Quick Actions */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            {/* Daily Shutdown Button */}
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                setIsShutdownModalOpen(true);
-              }}
-              title="Daily Shutdown Reflection"
-              className="px-2.5 py-1.5 min-h-[36px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
-            >
-              <Moon className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
-              <span>Shutdown</span>
-            </button>
-
-            {/* Split Consecutive Period Button (Per Spec Priority 1) */}
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                setIsConsecutiveSplitOpen(true);
-              }}
-              className="px-2.5 py-1.5 min-h-[36px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
-              title="Split consecutive time period into individual blocks (e.g. 10:10 PM–10:40 PM into 10m & 20m blocks)"
-            >
-              <span>✂️</span>
-              <span className="hidden sm:inline">Split Period</span>
-              <span className="sm:hidden">Split</span>
-            </button>
-
-            {/* Log Unplanned Time Button (Per Spec Priority 1) */}
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                setIsUnplannedModalOpen(true);
-              }}
-              className="px-2.5 py-1.5 min-h-[36px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--accent-amber)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
-              title="Log unplanned time retrospectively without corrupting planned schedule"
-            >
-              <span>⚡</span>
-              <span className="hidden sm:inline">Log Unplanned</span>
-              <span className="sm:hidden">Unplanned</span>
-            </button>
-
-            {/* Customize Hours Button */}
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                setIsScheduleSettingsOpen(prev => !prev);
-              }}
-              className="p-2 min-w-[36px] min-h-[36px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-all"
-              title="Configure Schedule Range & Interval"
-              aria-label="Settings"
-            >
-              <Settings className="w-4 h-4 text-[var(--text-muted)]" />
-            </button>
-
-            {/* Add Block Button */}
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                setNewTaskSlot('09:00');
-                setNewTaskDate(selectedDate);
-                setIsNewTaskModalOpen(true);
-              }}
-              className="px-3 py-1.5 min-h-[36px] rounded-xl bg-[var(--accent-amber)] hover:opacity-95 text-xs font-black text-white flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
-            >
-              <Plus className="w-4 h-4 stroke-[3]" />
-              <span>Add Block</span>
-            </button>
-          </div>
+          {/* Primary Action: Add Block Button (Always visible, prominent, not clipped) */}
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              const nowMins = getReliableCurrentMinutes();
+              const startH = Math.floor(nowMins / 60);
+              const startM = Math.floor((nowMins % 60) / 5) * 5;
+              const timeStr = `${String(startH).padStart(2, '0')}:${String(startM).padStart(2, '0')}`;
+              setNewTaskSlot(timeStr);
+              setNewTaskEndTime(calculateEndTime(timeStr, newTaskDuration));
+              setNewTaskDate(selectedDate);
+              setIsNewTaskModalOpen(true);
+            }}
+            className="px-3.5 py-1.5 min-h-[36px] rounded-xl bg-[var(--accent-amber)] hover:opacity-95 text-xs font-black text-white flex items-center gap-1.5 shadow-xs active:scale-95 transition-all shrink-0 ml-auto"
+          >
+            <Plus className="w-4 h-4 stroke-[3]" />
+            <span>+ Add Block</span>
+          </button>
         </div>
 
-        {/* Date Stepper Row */}
-        <div className="flex items-center justify-between gap-2.5 pt-2 border-t border-[var(--border-subtle)]">
-
+        {/* Row 2: Date Stepper & Secondary Action Chips */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[var(--border-subtle)]">
           {/* Date Stepper Controls */}
-          <div className="flex items-center gap-1.5 self-start sm:self-auto bg-[var(--surface-card-warm)] p-1 rounded-2xl border border-[var(--border-subtle)]">
+          <div className="flex items-center gap-1.5 bg-[var(--surface-card-warm)] p-1 rounded-2xl border border-[var(--border-subtle)] shrink-0">
             <button
               onClick={() => handleNavigateDate('prev')}
               className="p-1.5 min-w-[32px] min-h-[32px] rounded-xl hover:bg-[var(--surface-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all active:scale-90 flex items-center justify-center"
@@ -1302,6 +1293,84 @@ export const TimeBlockingView: React.FC = () => {
                 Today
               </button>
             )}
+          </div>
+
+          {/* Secondary Action Tools (Scrollable or flex-wrap, never overlapping) */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {/* Test Alarm Button */}
+            <button
+              onClick={handleTestAlarm}
+              title="Test loud intrusive takeover alarm and sirens"
+              className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center gap-1.5 transition-all"
+            >
+              <Bell className="w-3.5 h-3.5 animate-bounce" />
+              <span>Test Alarm</span>
+            </button>
+
+            {/* Daily Shutdown Button */}
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setIsShutdownModalOpen(true);
+              }}
+              title="Daily Shutdown Reflection"
+              className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
+            >
+              <Moon className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
+              <span>Shutdown</span>
+            </button>
+
+            {/* Split Consecutive Period Button */}
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setIsConsecutiveSplitOpen(true);
+              }}
+              className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
+              title="Split consecutive time period into individual blocks"
+            >
+              <Split className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
+              <span>Split</span>
+            </button>
+
+            {/* Log Unplanned Time Button */}
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setIsUnplannedModalOpen(true);
+              }}
+              className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--accent-amber)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
+              title="Log unplanned time retrospectively"
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span>Unplanned</span>
+            </button>
+
+            {/* Manage Custom Categories Button */}
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setIsTagModalOpen(true);
+              }}
+              className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
+              title="Create & manage custom categories"
+            >
+              <span>🏷️</span>
+              <span>Categories</span>
+            </button>
+
+            {/* Customize Hours Button */}
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setIsScheduleSettingsOpen(prev => !prev);
+              }}
+              className="p-2 min-w-[34px] min-h-[34px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-all"
+              title="Configure Schedule Range & Interval"
+              aria-label="Settings"
+            >
+              <Settings className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+            </button>
           </div>
         </div>
 
@@ -1466,8 +1535,31 @@ export const TimeBlockingView: React.FC = () => {
         )}
       </div>
 
-      {/* 2. TAB 1: THE PREVIOUS STYLE OF HOURLY TIME BLOCKING + CUSTOMIZABLE VISUAL BLOCKS */}
-      {activeTab === 'hourly' && (
+      {/* 2. TAB 1: GOOGLE CALENDAR TIMEBLOCKING GRID OR HOURLY CARDS */}
+      {activeTab === 'hourly' && daySubView === 'grid' && (
+        <GoogleCalendarTimeGrid
+          tasks={state.tasks}
+          selectedDate={selectedDate}
+          isToday={isToday}
+          startHour={currentSettings.startHour}
+          endHour={currentSettings.endHour}
+          pixelsPerHour={68}
+          categories={state.categories}
+          onSelectTask={task => openTaskInspector(task)}
+          onQuickCreateAtTime={timeStr => {
+            soundManager.playChime('click');
+            setNewTaskSlot(timeStr);
+            setNewTaskEndTime(calculateEndTime(timeStr, newTaskDuration));
+            setNewTaskDate(selectedDate);
+            setIsNewTaskModalOpen(true);
+          }}
+          onOpenFocusSession={task => handleStartFocus(task)}
+          onCheckIn={task => openBlockCheckInModal(task)}
+          onTestAlarm={handleTestAlarm}
+        />
+      )}
+
+      {activeTab === 'hourly' && daySubView === 'cards' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Left Column (2 Cols): Hourly Rows with Visual Block Spans */}
           <div className="lg:col-span-2 flex flex-col gap-2.5">

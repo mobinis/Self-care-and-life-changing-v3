@@ -311,6 +311,24 @@ class SoundHapticsManager {
       // ignore
     }
   }
+
+  private alarmInterval: ReturnType<typeof setInterval> | null = null;
+
+  // Loud continuous alarm loop for time-block hard alarms and urgent reminders
+  startContinuousAlarm() {
+    this.stopContinuousAlarm();
+    this.playChime('urgent');
+    this.alarmInterval = setInterval(() => {
+      this.playChime('urgent');
+    }, 900);
+  }
+
+  stopContinuousAlarm() {
+    if (this.alarmInterval) {
+      clearInterval(this.alarmInterval);
+      this.alarmInterval = null;
+    }
+  }
 }
 
 export const soundManager = new SoundHapticsManager();
