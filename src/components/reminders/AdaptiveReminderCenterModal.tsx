@@ -70,7 +70,10 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
     toggleQuietHourSchedule,
     addAdvancedReminder,
     updateAdvancedReminder,
-    deleteAdvancedReminder
+    deleteAdvancedReminder,
+    nativePermissionStatus,
+    requestExactAlarmPermission,
+    requestNotificationPermission
   } = useApp();
 
   const settings = state.adaptiveReminderSettings || DEFAULT_ADAPTIVE_REMINDER_SETTINGS;
@@ -440,6 +443,112 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                     onChange={e => updateAdaptiveReminderSettings({ soundEnabled: e.target.checked })}
                     className="w-5 h-5 accent-[#3D7D62] cursor-pointer"
                   />
+                </div>
+
+                {/* Default Reminder Intensity: Normal vs Hard */}
+                <div className="flex items-center justify-between pt-2 border-t border-[#384A41]/50">
+                  <div>
+                    <div className="text-sm font-bold text-[#F4F7F4] light:text-[#1C221E]">Default Reminder Intensity</div>
+                    <div className="text-[11px] text-[#859A90]">Global default mode for newly scheduled reminders</div>
+                  </div>
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      onClick={() => updateAdaptiveReminderSettings({ defaultDeliveryMode: 'normal' })}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
+                        settings.defaultDeliveryMode !== 'hard'
+                          ? 'bg-[#3D7D62] text-white shadow-xs'
+                          : 'bg-[#242D29] text-[#859A90]'
+                      }`}
+                    >
+                      Normal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateAdaptiveReminderSettings({ defaultDeliveryMode: 'hard' })}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
+                        settings.defaultDeliveryMode === 'hard'
+                          ? 'bg-rose-900 border border-rose-500 text-rose-200 shadow-xs'
+                          : 'bg-[#242D29] text-[#859A90]'
+                      }`}
+                    >
+                      🚨 Hard
+                    </button>
+                  </div>
+                </div>
+
+                {/* Master Switch: Allow Hard Alarms */}
+                <div className="flex items-center justify-between pt-2 border-t border-[#384A41]/50">
+                  <div>
+                    <div className="text-sm font-bold text-[#F4F7F4] light:text-[#1C221E]">Allow Hard Alarm Takeover</div>
+                    <div className="text-[11px] text-[#859A90]">Enable lockscreen-visible intrusive full-screen alarms</div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={settings.allowHardAlarms !== false}
+                    onChange={e => updateAdaptiveReminderSettings({ allowHardAlarms: e.target.checked })}
+                    className="w-5 h-5 accent-rose-600 cursor-pointer"
+                  />
+                </div>
+              </div>
+
+              {/* Android Native & Background Diagnostics Cockpit */}
+              <div className="p-3.5 rounded-2xl bg-[#141816] border border-[#2B3530] text-xs space-y-2.5 light:bg-[#FAF9F5] light:border-[#E5E3DA]">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
+                    <span>📱 Android Native Scheduler & Permissions</span>
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#3D7D62]/20 text-[#87A96B] border border-[#3D7D62]/40">
+                    {nativePermissionStatus.isNative ? 'Native Bridge Active' : 'Web Audio Emulation'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                  {/* Exact Alarm */}
+                  <div className="p-2.5 rounded-xl bg-[#1B211E] border border-[#2B3530] flex items-center justify-between light:bg-white light:border-[#E5E3DA]">
+                    <div>
+                      <div className="text-[#859A90] font-semibold">Exact Alarms</div>
+                      <div className={`font-bold ${nativePermissionStatus.exactAlarmAllowed ? 'text-emerald-400' : 'text-amber-400'}`}>
+                        {nativePermissionStatus.exactAlarmAllowed ? '✓ Permitted' : '⚠️ Missing Access'}
+                      </div>
+                    </div>
+                    {!nativePermissionStatus.exactAlarmAllowed && (
+                      <button
+                        onClick={requestExactAlarmPermission}
+                        className="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-300 font-bold text-[10px] hover:bg-amber-500/30"
+                      >
+                        Grant
+                      </button>
+                    )}
+                  </div>
+
+                  {/* System Notifications */}
+                  <div className="p-2.5 rounded-xl bg-[#1B211E] border border-[#2B3530] flex items-center justify-between light:bg-white light:border-[#E5E3DA]">
+                    <div>
+                      <div className="text-[#859A90] font-semibold">Notifications</div>
+                      <div className={`font-bold ${nativePermissionStatus.notificationsAllowed ? 'text-emerald-400' : 'text-amber-400'}`}>
+                        {nativePermissionStatus.notificationsAllowed ? '✓ Active' : '⚠️ Disabled'}
+                      </div>
+                    </div>
+                    {!nativePermissionStatus.notificationsAllowed && (
+                      <button
+                        onClick={requestNotificationPermission}
+                        className="px-2 py-1 rounded-lg bg-[#3D7D62] text-white font-bold text-[10px] hover:bg-[#2D6A4F]"
+                      >
+                        Enable
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Full-Screen Intent */}
+                  <div className="p-2.5 rounded-xl bg-[#1B211E] border border-[#2B3530] flex items-center justify-between light:bg-white light:border-[#E5E3DA]">
+                    <div>
+                      <div className="text-[#859A90] font-semibold">Full-Screen Mode</div>
+                      <div className="font-bold text-emerald-400">
+                        {nativePermissionStatus.fullScreenIntentAllowed ? '✓ Eligible' : 'Heads-Up Fallback'}
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
 

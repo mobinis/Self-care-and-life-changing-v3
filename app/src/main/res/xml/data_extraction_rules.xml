@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- Exclude confidential journal, PIN hash, and biometric secrets from unencrypted cloud backup -->
+        <exclude domain="sharedpref" path="self_care_hero_prefs.xml" />
+        <exclude domain="database" path="urge_database" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="self_care_hero_prefs.xml" />
+        <include domain="database" path="urge_database" />
+    </device-transfer>
+</data-extraction-rules>

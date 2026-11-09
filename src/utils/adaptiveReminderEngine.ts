@@ -14,6 +14,8 @@ export const DEFAULT_ADAPTIVE_REMINDER_SETTINGS: AdaptiveReminderSettings = {
   enabled: true,
   webNotificationsEnabled: false,
   soundEnabled: true,
+  defaultDeliveryMode: 'normal',
+  allowHardAlarms: true,
   quietHoursStart: '22:30',
   quietHoursEnd: '07:00',
   channels: {

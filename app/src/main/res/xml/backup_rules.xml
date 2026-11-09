@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Exclude private user database and preferences from legacy adb/cloud backups -->
+    <exclude domain="sharedpref" path="self_care_hero_prefs.xml" />
+    <exclude domain="database" path="urge_database" />
+</full-backup-content>

@@ -775,6 +775,8 @@ export interface MultiDayAlarm {
   startDate: string; // YYYY-MM-DD
   targetDate?: string; // targeted future date
   enabled: boolean;
+  deliveryMode?: 'normal' | 'hard'; // 'normal' standard heads-up or 'hard' full-screen takeover alarm
+  snoozeDurationMinutes?: number;
   soundChime?: boolean;
   vibrate?: boolean;
   customMessage?: string;
@@ -1179,6 +1181,8 @@ export interface AdaptiveReminderSettings {
   enabled: boolean;
   webNotificationsEnabled: boolean;
   soundEnabled: boolean;
+  defaultDeliveryMode: 'normal' | 'hard'; // Global default for newly scheduled reminders
+  allowHardAlarms: boolean; // Global master toggle for hard intrusive alarm takeover
   quietHoursStart: string; // e.g. "22:30"
   quietHoursEnd: string;   // e.g. "07:00"
   channels: {

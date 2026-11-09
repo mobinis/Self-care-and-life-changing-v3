@@ -32,8 +32,13 @@ import com.example.selfcarehero.ui.viewmodel.UrgeSurfViewModel
 import kotlinx.coroutines.delay
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
+import android.provider.Settings
 import android.view.ViewGroup
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -41,23 +46,215 @@ import android.webkit.WebView
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import com.example.selfcarehero.utils.ReminderScheduler
+import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
+    private var webViewInstance: WebView? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
         setContent {
             SelfCareHeroTheme(isDarkMode = true) {
-                BloomQuestWebViewScreen()
+                BloomQuestWebViewScreen(
+                    onWebViewCreated = { wv ->
+                        webViewInstance = wv
+                        handleLaunchIntent(intent, wv)
+                    }
+                )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        webViewInstance?.let { handleLaunchIntent(intent, it) }
+    }
+
+    private fun handleLaunchIntent(intent: Intent, webView: WebView) {
+        val openAlertId = intent.getStringExtra("open_alert_id")
+        if (!openAlertId.isNullOrBlank()) {
+            webView.postDelayed({
+                webView.evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent('bloomquest-open-reminder', { detail: { id: '$openAlertId' } }));",
+                    null
+                )
+            }, 1000)
+        }
+    }
+}
+
+class BloomQuestNativeBridgeHandler(
+    private val context: Context,
+    private val webView: WebView
+) {
+    fun handleCommand(jsonStr: String): String {
+        try {
+            val json = JSONObject(jsonStr)
+            val action = json.optString("action")
+            when (action) {
+                "getPermissions" -> {
+                    val exactAlarmAllowed = ReminderScheduler.canScheduleExactAlarms(context)
+                    val notificationsAllowed = ReminderScheduler.areNotificationsEnabled(context)
+                    val fullScreenIntentAllowed = ReminderScheduler.canUseFullScreenIntent(context)
+                    return JSONObject().apply {
+                        put("status", "ok")
+                        put("exactAlarmAllowed", exactAlarmAllowed)
+                        put("notificationsAllowed", notificationsAllowed)
+                        put("fullScreenIntentAllowed", fullScreenIntentAllowed)
+                    }.toString()
+                }
+
+                "requestExactAlarmPermission" -> {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                        val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                            data = Uri.parse("package:" + context.packageName)
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                        }
+                        context.startActivity(intent)
+                    }
+                    return JSONObject().apply { put("status", "requested") }.toString()
+                }
+
+                "requestNotificationPermission" -> {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                        if (context is ComponentActivity) {
+                            context.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 101)
+                        }
+                    } else {
+                        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                        }
+                        context.startActivity(intent)
+                    }
+                    return JSONObject().apply { put("status", "requested") }.toString()
+                }
+
+                "scheduleReminder" -> {
+                    val alertObj = json.optJSONObject("reminder")
+                        ?: return JSONObject().apply { put("error", "missing reminder") }.toString()
+                    val id = alertObj.optString("id", "")
+                    val name = alertObj.optString("title", "Reminder")
+                    val time = alertObj.optString("time", "09:00")
+                    val mode = alertObj.optString("deliveryMode", "normal")
+                    val type = alertObj.optString("type", "custom")
+                    val daysJson = alertObj.optJSONArray("days")
+                    val daysList = mutableListOf<Int>()
+                    if (daysJson != null) {
+                        for (i in 0 until daysJson.length()) {
+                            daysList.add(daysJson.optInt(i))
+                        }
+                    } else {
+                        daysList.addAll(listOf(0, 1, 2, 3, 4, 5, 6))
+                    }
+
+                    val alertItem = com.example.selfcarehero.model.AlertItem(
+                        id = id,
+                        n = name,
+                        tm = time,
+                        type = type,
+                        active = true,
+                        days = daysList,
+                        deliveryMode = mode
+                    )
+                    ReminderScheduler.scheduleAlert(context, alertItem)
+                    return JSONObject().apply { put("status", "scheduled"); put("id", id) }.toString()
+                }
+
+                "cancelReminder" -> {
+                    val id = json.optString("id")
+                    if (id.isNotBlank()) {
+                        ReminderScheduler.cancelAlert(context, id)
+                    }
+                    return JSONObject().apply { put("status", "cancelled"); put("id", id) }.toString()
+                }
+
+                "snoozeReminder" -> {
+                    val id = json.optString("id")
+                    val name = json.optString("title", "Reminder")
+                    val minutes = json.optInt("minutes", 10)
+                    val mode = json.optString("deliveryMode", "normal")
+                    if (id.isNotBlank()) {
+                        ReminderScheduler.snoozeAlert(
+                            context = context,
+                            alertId = id,
+                            alertName = name,
+                            alertType = "custom",
+                            deliveryMode = mode,
+                            snoozeMinutes = minutes
+                        )
+                    }
+                    return JSONObject().apply { put("status", "snoozed"); put("id", id) }.toString()
+                }
+
+                "syncAllReminders" -> {
+                    val remindersArray = json.optJSONArray("reminders")
+                    if (remindersArray != null) {
+                        val items = mutableListOf<com.example.selfcarehero.model.AlertItem>()
+                        for (i in 0 until remindersArray.length()) {
+                            val r = remindersArray.optJSONObject(i) ?: continue
+                            val id = r.optString("id", "")
+                            if (id.isBlank()) continue
+                            val name = r.optString("title", "Reminder")
+                            val time = r.optString("time", "09:00")
+                            val mode = r.optString("deliveryMode", "normal")
+                            val active = r.optBoolean("enabled", true)
+                            val type = r.optString("type", "custom")
+                            val daysJson = r.optJSONArray("days")
+                            val daysList = mutableListOf<Int>()
+                            if (daysJson != null) {
+                                for (d in 0 until daysJson.length()) daysList.add(daysJson.optInt(d))
+                            } else {
+                                daysList.addAll(listOf(0, 1, 2, 3, 4, 5, 6))
+                            }
+                            items.add(
+                                com.example.selfcarehero.model.AlertItem(
+                                    id = id,
+                                    n = name,
+                                    tm = time,
+                                    type = type,
+                                    active = active,
+                                    days = daysList,
+                                    deliveryMode = mode
+                                )
+                            )
+                        }
+                        ReminderScheduler.scheduleAllReminders(context, items)
+                    }
+                    return JSONObject().apply { put("status", "synced") }.toString()
+                }
+            }
+        } catch (e: Exception) {
+            return JSONObject().apply { put("error", e.message ?: "unknown") }.toString()
+        }
+        return JSONObject().apply { put("status", "unrecognized_command") }.toString()
+    }
+}
+
+class BloomQuestJavascriptInterface(private val handler: BloomQuestNativeBridgeHandler) {
+    @JavascriptInterface
+    fun postMessage(jsonString: String): String {
+        return handler.handleCommand(jsonString)
+    }
+
+    @JavascriptInterface
+    fun getPermissionStatus(): String {
+        return handler.handleCommand("{\"action\":\"getPermissions\"}")
     }
 }
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun BloomQuestWebViewScreen() {
+fun BloomQuestWebViewScreen(
+    onWebViewCreated: (WebView) -> Unit = {}
+) {
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
     BackHandler(enabled = webViewRef?.canGoBack() == true) {
@@ -90,6 +287,27 @@ fun BloomQuestWebViewScreen() {
                     loadWithOverviewMode = true
                 }
 
+                val bridgeHandler = BloomQuestNativeBridgeHandler(context, this)
+
+                // 1. AndroidX WebMessageListener with strict origin check
+                if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+                    val allowedOrigins = setOf("https://appassets.androidplatform.net")
+                    WebViewCompat.addWebMessageListener(
+                        this,
+                        "BloomQuestNativeBridge",
+                        allowedOrigins
+                    ) { _, message, _, _, replyProxy ->
+                        val res = bridgeHandler.handleCommand(message.data ?: "{}")
+                        replyProxy.postMessage(res)
+                    }
+                }
+
+                // 2. High-performance JavascriptInterface fallback
+                addJavascriptInterface(
+                    BloomQuestJavascriptInterface(bridgeHandler),
+                    "BloomQuestNative"
+                )
+
                 webViewClient = object : WebViewClientCompat() {
                     override fun shouldInterceptRequest(
                         view: WebView,
@@ -97,10 +315,28 @@ fun BloomQuestWebViewScreen() {
                     ): WebResourceResponse? {
                         return assetLoader.shouldInterceptRequest(request.url)
                     }
+
+                    override fun shouldOverrideUrlLoading(
+                        view: WebView,
+                        request: WebResourceRequest
+                    ): Boolean {
+                        val urlStr = request.url.toString()
+                        if (!urlStr.startsWith("https://appassets.androidplatform.net")) {
+                            try {
+                                val browserIntent = Intent(Intent.ACTION_VIEW, request.url).apply {
+                                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                                }
+                                context.startActivity(browserIntent)
+                                return true
+                            } catch (_: Exception) {}
+                        }
+                        return false
+                    }
                 }
 
                 loadUrl("https://appassets.androidplatform.net/assets/web/index.html")
                 webViewRef = this
+                onWebViewCreated(this)
             }
         },
         update = { webView ->

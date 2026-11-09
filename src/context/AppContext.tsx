@@ -83,6 +83,7 @@ import {
   linkSkillToDomain,
   unlinkSkillFromDomain
 } from '../services/relationshipEngine';
+import { nativeReminderBridge, NativePermissionStatus } from '../services/nativeReminderBridge';
 
 export type NavigationTab = 'today' | 'timeblocking' | 'body' | 'workout' | 'growth' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio';
 
@@ -276,6 +277,12 @@ interface AppContextType {
   updateMultiDayAlarm: (id: string, updates: Partial<MultiDayAlarm>) => void;
   deleteMultiDayAlarm: (id: string) => void;
   toggleMultiDayAlarm: (id: string) => void;
+
+  // Native Android Alarm Bridge
+  nativePermissionStatus: NativePermissionStatus;
+  requestExactAlarmPermission: () => Promise<void>;
+  requestNotificationPermission: () => Promise<void>;
+  refreshNativePermissions: () => Promise<void>;
 
   // BQ-007: Unified Tasks, Goals & Time Blocks
   addConnectedTask: (task: Omit<ConnectedTask, 'id' | 'createdAt' | 'updatedAt'>) => ConnectedTask;
@@ -2857,6 +2864,46 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [isReminderModalOpen, setIsReminderModalOpen] = useState<boolean>(false);
   const [reminderTick, setReminderTick] = useState<number>(0);
 
+  // Native Android Alarm Bridge State
+  const [nativePermissionStatus, setNativePermissionStatus] = useState<NativePermissionStatus>({
+    isNative: false,
+    exactAlarmAllowed: true,
+    notificationsAllowed: false,
+    fullScreenIntentAllowed: true
+  });
+
+  const refreshNativePermissions = useCallback(async () => {
+    const status = await nativeReminderBridge.getPermissions();
+    setNativePermissionStatus(status);
+  }, []);
+
+  const requestExactAlarmPermission = useCallback(async () => {
+    await nativeReminderBridge.requestExactAlarmPermission();
+    setTimeout(() => refreshNativePermissions(), 1200);
+  }, [refreshNativePermissions]);
+
+  const requestNotificationPermission = useCallback(async () => {
+    await nativeReminderBridge.requestNotificationPermission();
+    setTimeout(() => refreshNativePermissions(), 1200);
+  }, [refreshNativePermissions]);
+
+  // Sync permissions and listen for native alarm actions
+  useEffect(() => {
+    refreshNativePermissions();
+    const unsub = nativeReminderBridge.subscribeToNativeActions(({ action }) => {
+      if (action === 'complete') {
+        awardXp(20, 'Completed native reminder');
+        awardCoins(2);
+        showToast('✓ Native alarm completed & logged (+20 XP)');
+        soundManager.playChime('success');
+      } else if (action === 'snooze') {
+        showToast('⏰ Alarm snoozed for 10 minutes');
+        soundManager.playChime('click');
+      }
+    });
+    return unsub;
+  }, [refreshNativePermissions, awardXp, awardCoins, showToast]);
+
   useEffect(() => {
     const timer = setInterval(() => {
       setReminderTick(t => t + 1);
@@ -2938,30 +2985,64 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     });
   }, []);
 
-  // Multi-Day Alarms Implementation
+  // Multi-Day Alarms Implementation with Native Bridge Sync
   const addMultiDayAlarm = (alarmData: Omit<MultiDayAlarm, 'id'>) => {
+    const defaultMode = state.adaptiveReminderSettings?.defaultDeliveryMode || 'normal';
     const newAlarm: MultiDayAlarm = {
       id: 'alarm_' + Date.now(),
+      deliveryMode: alarmData.deliveryMode || defaultMode,
       ...alarmData
     };
     setState(prev => ({
       ...prev,
       multiDayAlarms: [...(prev.multiDayAlarms || []), newAlarm]
     }));
+
+    // Synchronize to Android Native Scheduler
+    if (newAlarm.enabled) {
+      nativeReminderBridge.scheduleReminder({
+        id: newAlarm.id,
+        title: newAlarm.label,
+        time: newAlarm.times[0] || '09:00',
+        deliveryMode: newAlarm.deliveryMode || defaultMode,
+        days: newAlarm.daysOfWeek,
+        enabled: true
+      });
+    }
+
     soundManager.playChime('success');
-    showToast(`⏰ Alarm "${alarmData.label}" scheduled!`);
+    showToast(`⏰ ${newAlarm.deliveryMode === 'hard' ? '🚨 Hard Alarm' : 'Reminder'} "${alarmData.label}" scheduled!`);
   };
 
   const updateMultiDayAlarm = (id: string, updates: Partial<MultiDayAlarm>) => {
-    setState(prev => ({
-      ...prev,
-      multiDayAlarms: (prev.multiDayAlarms || []).map(a => a.id === id ? { ...a, ...updates } : a)
-    }));
+    setState(prev => {
+      const updatedList = (prev.multiDayAlarms || []).map(a => {
+        if (a.id === id) {
+          const updated = { ...a, ...updates };
+          if (updated.enabled) {
+            nativeReminderBridge.scheduleReminder({
+              id: updated.id,
+              title: updated.label,
+              time: updated.times[0] || '09:00',
+              deliveryMode: updated.deliveryMode || 'normal',
+              days: updated.daysOfWeek,
+              enabled: true
+            });
+          } else {
+            nativeReminderBridge.cancelReminder(id);
+          }
+          return updated;
+        }
+        return a;
+      });
+      return { ...prev, multiDayAlarms: updatedList };
+    });
     soundManager.playChime('click');
     showToast('Alarm updated');
   };
 
   const deleteMultiDayAlarm = (id: string) => {
+    nativeReminderBridge.cancelReminder(id);
     setState(prev => ({
       ...prev,
       multiDayAlarms: (prev.multiDayAlarms || []).filter(a => a.id !== id)
@@ -2971,17 +3052,30 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const toggleMultiDayAlarm = (id: string) => {
-    setState(prev => ({
-      ...prev,
-      multiDayAlarms: (prev.multiDayAlarms || []).map(a => {
+    setState(prev => {
+      const updatedList = (prev.multiDayAlarms || []).map(a => {
         if (a.id === id) {
           const next = !a.enabled;
-          showToast(next ? `⏰ Alarm "${a.label}" active` : `Muted "${a.label}"`);
+          if (next) {
+            nativeReminderBridge.scheduleReminder({
+              id: a.id,
+              title: a.label,
+              time: a.times[0] || '09:00',
+              deliveryMode: a.deliveryMode || 'normal',
+              days: a.daysOfWeek,
+              enabled: true
+            });
+            showToast(`⏰ Alarm "${a.label}" active`);
+          } else {
+            nativeReminderBridge.cancelReminder(a.id);
+            showToast(`Muted "${a.label}"`);
+          }
           return { ...a, enabled: next };
         }
         return a;
-      })
-    }));
+      });
+      return { ...prev, multiDayAlarms: updatedList };
+    });
     soundManager.playChime('click');
   };
 
@@ -4004,6 +4098,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         updateMultiDayAlarm,
         deleteMultiDayAlarm,
         toggleMultiDayAlarm,
+        nativePermissionStatus,
+        requestExactAlarmPermission,
+        requestNotificationPermission,
+        refreshNativePermissions,
         level,
         currentXp,
         neededXp,
