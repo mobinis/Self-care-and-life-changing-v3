@@ -236,7 +236,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
 
           {/* Theme Toggle Button */}
           <button
-            onClick={toggleTheme}
+            onClick={() => {
+              soundManager.playChime('click');
+              toggleTheme();
+            }}
             title={state.isDarkMode ? 'Switch to Warm Sunlit Light Theme' : 'Switch to Coordinated Dark Alternative'}
             aria-label="Toggle Theme"
             className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)] transition-colors active:scale-95 flex items-center justify-center shrink-0"
