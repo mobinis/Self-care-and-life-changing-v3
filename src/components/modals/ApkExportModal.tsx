@@ -367,7 +367,7 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
               {/* Host 1: Direct Fast Download Mirrored Binaries */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <a
-                  href="/downloads/BloomQuest-Restored-Checkpoint.apk"
+                  href="/downloads/BloomQuest-v2.5.0.apk"
                   download="BloomQuest-v2.5.0.apk"
                   className="flex flex-col justify-between p-3 rounded-2xl bg-[#2A5643] border border-[#3D7D62] hover:bg-[#3D7D62] text-white transition-all shadow-md group active:scale-95"
                 >
@@ -376,11 +376,11 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                     <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#1B211E]/40 text-white">Direct APK</span>
                   </div>
                   <div className="mt-2 text-left">
-                    <p className="text-xs font-bold leading-tight">Installable APK</p>
-                    <p className="text-[10px] text-[#A5C68A]">30.0 MB • Android 5.1–15</p>
+                    <p className="text-xs font-bold leading-tight">Installable Native APK</p>
+                    <p className="text-[10px] text-[#A5C68A]">44.0 MB • Android 5.0–15 • Native Dex + Assets</p>
                   </div>
                   <div className="mt-2 flex items-center justify-between text-[10px] text-[#A5C68A] pt-1.5 border-t border-white/15">
-                    <span>Host: Applet CDN</span>
+                    <span>Host: Direct Server</span>
                     <Download className="w-3.5 h-3.5 text-white" />
                   </div>
                 </a>
@@ -396,10 +396,10 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                   </div>
                   <div className="mt-2 text-left">
                     <p className="text-xs font-bold leading-tight">Android Project ZIP</p>
-                    <p className="text-[10px] text-[#859A90]">6.0 MB • Source + Assets</p>
+                    <p className="text-[10px] text-[#859A90]">5.8 MB • Source + Assets</p>
                   </div>
                   <div className="mt-2 flex items-center justify-between text-[10px] text-[#859A90] pt-1.5 border-t border-[#384A41]/60">
-                    <span>Host: Applet CDN</span>
+                    <span>Host: Project Archive</span>
                     <Download className="w-3.5 h-3.5 text-[#859A90] group-hover:text-[#F4F7F4]" />
                   </div>
                 </a>
@@ -415,10 +415,10 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                   </div>
                   <div className="mt-2 text-left">
                     <p className="text-xs font-bold leading-tight">Web Dist Bundle</p>
-                    <p className="text-[10px] text-[#859A90]">6.0 MB • Self-hostable</p>
+                    <p className="text-[10px] text-[#859A90]">5.8 MB • Self-hostable</p>
                   </div>
                   <div className="mt-2 flex items-center justify-between text-[10px] text-[#859A90] pt-1.5 border-t border-[#384A41]/60">
-                    <span>Host: Applet CDN</span>
+                    <span>Host: Offline Web</span>
                     <Download className="w-3.5 h-3.5 text-[#859A90] group-hover:text-[#F4F7F4]" />
                   </div>
                 </a>
@@ -429,7 +429,20 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                 <span className="text-[10px] font-black uppercase tracking-wider text-[#859A90]">
                   External Mirrors & Cloud Hosts
                 </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <a
+                    href="https://tmpfiles.org/dl/w6A8W739KNtC/bloomquest-v2.5.0.apk"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between p-2.5 rounded-xl bg-[#2A5643]/30 border border-[#3D7D62] hover:bg-[#2A5643]/50 text-xs font-bold text-[#34D399] transition-all"
+                  >
+                    <div className="flex items-center gap-2 truncate">
+                      <Download className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">TmpFiles Cloud Mirror</span>
+                    </div>
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#3D7D62]/40 text-white shrink-0">Direct DL</span>
+                  </a>
+
                   <a
                     href="https://github.com/mobinis/Self-care-and-life-changing-v3/releases"
                     target="_blank"
@@ -451,9 +464,9 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                   >
                     <div className="flex items-center gap-2">
                       <ExternalLink className="w-3.5 h-3.5 text-[#38BDF8]" />
-                      <span>GitHub CI Build Artifacts</span>
+                      <span>GitHub CI Build</span>
                     </div>
-                    <span className="text-[10px] text-[#859A90]">Automated CI</span>
+                    <span className="text-[10px] text-[#859A90]">Automated</span>
                   </a>
                 </div>
 
@@ -461,12 +474,12 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                 <div className="p-2.5 rounded-xl bg-[#161C19] border border-[#384A41]/70 flex items-center justify-between gap-2 text-[10px] font-mono text-[#859A90]">
                   <div className="truncate">
                     <span className="text-[#34D399] font-bold">SHA-256: </span>
-                    <span>76dc9ddf00e0fa8f3ff9acb368ea02c7fd8b43b6ed410fda12749ba802bb0acf</span>
+                    <span>9e216dc3e28588f41bab1309ee7327fa6000726e47ee8e8b34a1c12cad6d39e7</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => {
-                      navigator.clipboard.writeText('76dc9ddf00e0fa8f3ff9acb368ea02c7fd8b43b6ed410fda12749ba802bb0acf');
+                      navigator.clipboard.writeText('9e216dc3e28588f41bab1309ee7327fa6000726e47ee8e8b34a1c12cad6d39e7');
                       showToast('📋 SHA-256 checksum copied to clipboard');
                     }}
                     className="px-2 py-0.5 rounded bg-[#242D29] hover:bg-[#3D7D62] text-white shrink-0 font-bold transition-all text-[9px]"
