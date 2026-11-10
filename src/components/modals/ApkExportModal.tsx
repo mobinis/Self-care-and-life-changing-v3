@@ -377,7 +377,7 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                   </div>
                   <div className="mt-2 text-left">
                     <p className="text-xs font-bold leading-tight">Installable Native APK</p>
-                    <p className="text-[10px] text-[#A5C68A]">44.0 MB • Android 5.0–15 • Native Dex + Assets</p>
+                    <p className="text-[10px] text-[#A5C68A]">15.0 MB • Android 5.0–15 • Secure Origin + Native Dex</p>
                   </div>
                   <div className="mt-2 flex items-center justify-between text-[10px] text-[#A5C68A] pt-1.5 border-t border-white/15">
                     <span>Host: Direct Server</span>
@@ -431,7 +431,7 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <a
-                    href="https://tmpfiles.org/dl/w6A8W739KNtC/bloomquest-v2.5.0.apk"
+                    href="https://tmpfiles.org/dl/waAUWhYCL8Ej/bloomquest-v2.5.0.apk"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center justify-between p-2.5 rounded-xl bg-[#2A5643]/30 border border-[#3D7D62] hover:bg-[#2A5643]/50 text-xs font-bold text-[#34D399] transition-all"
@@ -474,12 +474,12 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                 <div className="p-2.5 rounded-xl bg-[#161C19] border border-[#384A41]/70 flex items-center justify-between gap-2 text-[10px] font-mono text-[#859A90]">
                   <div className="truncate">
                     <span className="text-[#34D399] font-bold">SHA-256: </span>
-                    <span>9e216dc3e28588f41bab1309ee7327fa6000726e47ee8e8b34a1c12cad6d39e7</span>
+                    <span>56311d5fd047feae7dae1735d54a47bb4357897cb9e169e38a78036aa533e792</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => {
-                      navigator.clipboard.writeText('9e216dc3e28588f41bab1309ee7327fa6000726e47ee8e8b34a1c12cad6d39e7');
+                      navigator.clipboard.writeText('56311d5fd047feae7dae1735d54a47bb4357897cb9e169e38a78036aa533e792');
                       showToast('📋 SHA-256 checksum copied to clipboard');
                     }}
                     className="px-2 py-0.5 rounded bg-[#242D29] hover:bg-[#3D7D62] text-white shrink-0 font-bold transition-all text-[9px]"

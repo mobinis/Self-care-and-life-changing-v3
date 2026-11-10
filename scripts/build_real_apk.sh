@@ -68,16 +68,30 @@ cat << 'EOF' > "$BUILD_DIR/src/com/bloomquest/sanctuary/MainActivity.java"
 package com.bloomquest.sanctuary;
 
 import android.app.Activity;
+import android.content.res.AssetManager;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.webkit.WebChromeClient;
-import android.view.KeyEvent;
-import android.view.Window;
-import android.view.WindowManager;
+
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
 
 public class MainActivity extends Activity {
+    private static final String TAG = "BloomQuest";
     private WebView mWebView;
 
     @Override
@@ -102,11 +116,114 @@ public class MainActivity extends Activity {
         webSettings.setUseWideViewPort(true);
         webSettings.setLoadWithOverviewMode(true);
         webSettings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        webSettings.setJavaScriptCanOpenWindowsAutomatically(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            webSettings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        }
 
-        mWebView.setWebViewClient(new WebViewClient());
-        mWebView.setWebChromeClient(new WebChromeClient());
+        mWebView.setWebViewClient(new LocalAssetWebViewClient(getAssets()));
+        mWebView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage consoleMessage) {
+                Log.d(TAG, "[WebConsole] " + consoleMessage.message() + " (" + consoleMessage.sourceId() + ":" + consoleMessage.lineNumber() + ")");
+                return true;
+            }
+        });
 
-        mWebView.loadUrl("file:///android_asset/index.html");
+        // Load via secure localhost origin so ES modules, CORS, and WebCrypto execute properly without CORS blocks
+        mWebView.loadUrl("https://localhost/index.html");
+    }
+
+    private static class LocalAssetWebViewClient extends WebViewClient {
+        private final AssetManager mAssetManager;
+
+        public LocalAssetWebViewClient(AssetManager assetManager) {
+            mAssetManager = assetManager;
+        }
+
+        private WebResourceResponse handleIntercept(String urlString) {
+            if (urlString == null) return null;
+            Uri uri = Uri.parse(urlString);
+            String host = uri.getHost();
+            String scheme = uri.getScheme();
+
+            // Intercept localhost or appassets or file:///android_asset/
+            boolean isLocal = "localhost".equalsIgnoreCase(host)
+                    || "appassets.androidplatform.net".equalsIgnoreCase(host)
+                    || ("file".equalsIgnoreCase(scheme) && urlString.contains("/android_asset/"));
+
+            if (isLocal) {
+                String path = uri.getPath();
+                if (path == null || path.isEmpty() || "/".equals(path)) {
+                    path = "index.html";
+                } else if (path.startsWith("/")) {
+                    path = path.substring(1);
+                }
+                if (path.startsWith("android_asset/")) {
+                    path = path.substring("android_asset/".length());
+                }
+
+                try {
+                    InputStream is = mAssetManager.open(path);
+                    String mimeType = getMime(path);
+                    Map<String, String> headers = new HashMap<>();
+                    headers.put("Access-Control-Allow-Origin", "*");
+                    headers.put("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+                    headers.put("Access-Control-Allow-Headers", "*");
+                    headers.put("Cache-Control", "no-cache");
+                    return new WebResourceResponse(mimeType, "UTF-8", 200, "OK", headers, is);
+                } catch (Exception e) {
+                    // SPA route fallback: serve index.html for virtual routes
+                    try {
+                        InputStream is = mAssetManager.open("index.html");
+                        Map<String, String> headers = new HashMap<>();
+                        headers.put("Access-Control-Allow-Origin", "*");
+                        return new WebResourceResponse("text/html", "UTF-8", 200, "OK", headers, is);
+                    } catch (Exception ex) {
+                        Log.e(TAG, "Failed to load asset: " + path, ex);
+                        return null;
+                    }
+                }
+            }
+            return null;
+        }
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            if (request != null && request.getUrl() != null) {
+                WebResourceResponse resp = handleIntercept(request.getUrl().toString());
+                if (resp != null) return resp;
+            }
+            return super.shouldInterceptRequest(view, request);
+        }
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
+            WebResourceResponse resp = handleIntercept(url);
+            if (resp != null) return resp;
+            return super.shouldInterceptRequest(view, url);
+        }
+
+        @Override
+        public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
+            super.onReceivedError(view, errorCode, description, failingUrl);
+            Log.e(TAG, "WebView Error (" + errorCode + "): " + description + " at " + failingUrl);
+        }
+
+        private String getMime(String path) {
+            if (path.endsWith(".html")) return "text/html";
+            if (path.endsWith(".js") || path.endsWith(".mjs")) return "application/javascript";
+            if (path.endsWith(".css")) return "text/css";
+            if (path.endsWith(".json") || path.endsWith(".webmanifest")) return "application/json";
+            if (path.endsWith(".png")) return "image/png";
+            if (path.endsWith(".jpg") || path.endsWith(".jpeg")) return "image/jpeg";
+            if (path.endsWith(".svg")) return "image/svg+xml";
+            if (path.endsWith(".ico")) return "image/x-icon";
+            if (path.endsWith(".woff2")) return "font/woff2";
+            if (path.endsWith(".woff")) return "font/woff";
+            if (path.endsWith(".ttf")) return "font/ttf";
+            return "application/octet-stream";
+        }
     }
 
     @Override
@@ -120,9 +237,11 @@ public class MainActivity extends Activity {
 }
 EOF
 
-# 5. Copy built web assets into assets/
+# 5. Copy built web assets into assets/ (excluding recursive downloads and archive zips)
 echo "Copying web dist into Android assets..."
 cp -r dist/* "$BUILD_DIR/assets/"
+rm -rf "$BUILD_DIR/assets/downloads"
+rm -f "$BUILD_DIR/assets/bloomquest-release.zip"
 
 # 6. Generate R.java with aapt
 echo "Generating R.java..."

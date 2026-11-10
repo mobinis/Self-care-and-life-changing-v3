@@ -28,7 +28,25 @@
     <meta property="og:type" content="website" />
   </head>
   <body class="bg-[#FAF5EE] text-[#26201B] font-['Plus_Jakarta_Sans',sans-serif] antialiased selection:bg-[#FF7A30] selection:text-white">
-    <div id="root"></div>
+    <div id="root">
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;background-color:#161C19;color:#F4F7F4;font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:24px;box-sizing:border-box;">
+        <div style="width:72px;height:72px;border-radius:24px;background:rgba(52,211,153,0.15);border:1.5px solid rgba(52,211,153,0.3);display:flex;align-items:center;justify-content:center;font-size:36px;margin-bottom:18px;box-shadow:0 8px 32px rgba(0,0,0,0.4);">
+          🪷
+        </div>
+        <h1 style="font-size:22px;font-weight:900;letter-spacing:-0.5px;color:#F4F7F4;margin:0 0 6px 0;">BloomQuest</h1>
+        <p style="font-size:12px;font-weight:600;color:#859A90;margin:0 0 28px 0;letter-spacing:0.2px;">Personal Sanctuary & Life Changing System</p>
+        <div style="width:140px;height:4px;border-radius:4px;background:#242D29;overflow:hidden;position:relative;">
+          <div style="position:absolute;top:0;left:0;height:100%;width:50%;background:#34D399;border-radius:4px;animation:bloom_slide 1.2s infinite ease-in-out;"></div>
+        </div>
+        <style>
+          @keyframes bloom_slide {
+            0% { left: -50%; width: 50%; }
+            50% { left: 25%; width: 60%; }
+            100% { left: 100%; width: 40%; }
+          }
+        </style>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
