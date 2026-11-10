@@ -28,36 +28,21 @@ export async function syncNetworkTime(): Promise<boolean> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 3000);
 
-    // Try worldtimeapi or current origin headers
+    // Try current origin headers with short timeout
     let serverTime: number | null = null;
     try {
-      const res = await fetch('https://worldtimeapi.org/api/timezone/Etc/UTC', {
-        method: 'GET',
+      const headRes = await fetch(window.location.href, {
+        method: 'HEAD',
         cache: 'no-store',
         signal: controller.signal
       });
       clearTimeout(timeoutId);
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.datetime) {
-          serverTime = new Date(data.datetime).getTime();
-        }
+      const dateHeader = headRes.headers.get('date');
+      if (dateHeader) {
+        serverTime = new Date(dateHeader).getTime();
       }
     } catch {
-      // Fallback: check current host Date header
-      try {
-        const headRes = await fetch(window.location.href, {
-          method: 'HEAD',
-          cache: 'no-store',
-          signal: controller.signal
-        });
-        const dateHeader = headRes.headers.get('date');
-        if (dateHeader) {
-          serverTime = new Date(dateHeader).getTime();
-        }
-      } catch {
-        // Fallback to device clock
-      }
+      // Fallback directly to device clock
     }
 
     const roundTripTime = performance.now() - startTime;
