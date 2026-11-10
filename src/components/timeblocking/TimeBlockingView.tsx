@@ -12,7 +12,6 @@ import {
 } from '../../types';
 import {
   loadTimeBlockingState,
-  saveTimeBlockingState,
   exportTimeBlockingJson,
   importTimeBlockingJson,
   generateCustomSlots,
@@ -154,6 +153,23 @@ export const TimeBlockingView: React.FC = () => {
     const timer = setInterval(tick, 10000);
     return () => clearInterval(timer);
   }, []);
+
+  // Synchronize timeBlocks from global appState
+  useEffect(() => {
+    if (Array.isArray(appState.timeBlocks) && appState.timeBlocks.length > 0) {
+      setState(prev => {
+        // Compare if tasks differ by id/timestamp/updatedAt
+        if (prev.tasks.length === appState.timeBlocks!.length &&
+            prev.tasks.every((t, i) => t.id === appState.timeBlocks![i].id && t.completed === appState.timeBlocks![i].completed && t.scheduledTime === appState.timeBlocks![i].scheduledTime)) {
+          return prev;
+        }
+        return {
+          ...prev,
+          tasks: sortTimeBlockTasksChronologically(appState.timeBlocks!)
+        };
+      });
+    }
+  }, [appState.timeBlocks]);
 
   // Synchronize custom categories from global appState
   useEffect(() => {
@@ -356,7 +372,6 @@ export const TimeBlockingView: React.FC = () => {
 
   // Auto-save on state change to unified timeBlocks and sync to AppContext state
   useEffect(() => {
-    saveTimeBlockingState(state);
     updateTimeBlocks(state.tasks);
     setAppState(prev => syncTimeBlockingToAppState(state, prev));
   }, [state, setAppState, updateTimeBlocks]);
@@ -790,7 +805,6 @@ export const TimeBlockingView: React.FC = () => {
         ...prev,
         tasks: nextTasks
       };
-      saveTimeBlockingState(nextState);
       return nextState;
     });
 
@@ -829,7 +843,6 @@ export const TimeBlockingView: React.FC = () => {
         ...prev,
         tasks: nextTasks
       };
-      saveTimeBlockingState(nextState);
       return nextState;
     });
 
@@ -887,7 +900,6 @@ export const TimeBlockingView: React.FC = () => {
         ...prev,
         tasks: updatedTasks
       };
-      saveTimeBlockingState(nextState);
       return nextState;
     });
 

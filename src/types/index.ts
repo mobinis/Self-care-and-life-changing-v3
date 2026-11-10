@@ -622,6 +622,10 @@ export interface AppState {
   mvdEssentialTaskIds: string[];
   // === UNIFIED TIME BLOCK STORAGE (SCHEMA v22) ===
   timeBlocks: TimeBlockTask[];
+  // === USER PROFILE & IDENTITY COMPASS ===
+  userSettings?: { name: string; email?: string };
+  identityCompass?: { coreStatement: string; values?: string[] };
+  sprintGoal?: { title: string; targetDate?: string };
 }
 
 // === NEXT-PHASE MASTER ENTITY DEFINITIONS ===

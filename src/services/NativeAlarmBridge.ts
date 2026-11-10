@@ -100,10 +100,24 @@ export const openAlarmSettings = async (): Promise<boolean> => {
  * If the scheduled trigger time is in the past, it rolls to tomorrow at the same time.
  */
 export const scheduleHardAlarm = async (
-  blockId: string,
-  triggerTime: number,
-  title: string
+  blockIdOrOptions: string | { blockId: string; triggerTime: number; title: string },
+  triggerTimeParam?: number,
+  titleParam?: string
 ): Promise<boolean> => {
+  let blockId: string;
+  let triggerTime: number;
+  let title: string;
+
+  if (typeof blockIdOrOptions === 'object' && blockIdOrOptions !== null) {
+    blockId = blockIdOrOptions.blockId;
+    triggerTime = blockIdOrOptions.triggerTime;
+    title = blockIdOrOptions.title || 'BloomQuest Hard Alarm';
+  } else {
+    blockId = blockIdOrOptions;
+    triggerTime = triggerTimeParam !== undefined ? triggerTimeParam : 0;
+    title = titleParam || 'BloomQuest Hard Alarm';
+  }
+
   if (!blockId || !triggerTime) {
     console.warn('[NativeAlarmBridge] Missing blockId or triggerTime for alarm');
     return false;

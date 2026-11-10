@@ -2166,4 +2166,6 @@ export const SeedData = {
   }
 };
 
+export const createInitialState = (): AppState => SeedData.createInitialState();
+
 

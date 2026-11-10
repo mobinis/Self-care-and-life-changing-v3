@@ -92,7 +92,7 @@ export const SettingsScreen: React.FC = () => {
 
   // Clear Placeholder & Demo Tasks (Keep user created progress & habits)
   const handleClearPlaceholderTasks = () => {
-    soundManager.playChime('trash');
+    soundManager.playChime('click');
     setState(prev => {
       // Filter out demo time blocks (IDs with seed or demo tags)
       const cleanedBlocks = (prev.timeBlocks || []).filter(
@@ -145,7 +145,7 @@ export const SettingsScreen: React.FC = () => {
 
   // Available habits and time blocks for MVD selection
   const candidateMvdTasks = [
-    ...state.nodes.filter(n => n.p !== '0').map(h => ({ id: h.id, title: h.t, type: 'habit' })),
+    ...state.nodes.filter(n => n.p !== '0').map(h => ({ id: h.id, title: h.n, type: 'habit' })),
     ...(state.timeBlocks || []).map(tb => ({ id: tb.id, title: tb.title, type: 'block' }))
   ];
   // Deduplicate by id
