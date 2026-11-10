@@ -514,6 +514,27 @@ export interface ActivityRecord {
   coinsEarned?: number;
 }
 
+// === RESILIENCE & FRICTION TYPES (SCHEMA v22) ===
+
+export type FrictionReason =
+  | 'low_energy'
+  | 'hormonal_shift'
+  | 'unexpected_emergency'
+  | 'environment_distraction'
+  | 'overwhelmed'
+  | 'forgot'
+  | 'muscle_memory_autopilot'
+  | 'other';
+
+export interface FrictionLog {
+  id: string;
+  taskId?: string;
+  timeBlockId?: string;
+  timestamp: number;
+  reason: FrictionReason;
+  customNote?: string;
+}
+
 export interface AppState {
   v: number;
   nodes: NodeItem[];
@@ -595,6 +616,12 @@ export interface AppState {
   timeBlockingDaySessions?: Record<string, TimeBlockingDaySession>;
   customCategories?: CategoryTag[];
   activeTimeBlockingViewStyle?: 'grid' | 'phone-stream' | 'phone-stack' | 'cards';
+  // === RESILIENCE & FRICTION (SCHEMA v22) ===
+  frictionLogs: FrictionLog[];
+  mvdModeEnabled: boolean;
+  mvdEssentialTaskIds: string[];
+  // === UNIFIED TIME BLOCK STORAGE (SCHEMA v22) ===
+  timeBlocks: TimeBlockTask[];
 }
 
 // === NEXT-PHASE MASTER ENTITY DEFINITIONS ===
@@ -892,6 +919,9 @@ export interface TimeBlockTask {
   checkInCompletedAt?: string;
   tags?: string[];                  // Category tags / idea labels
   color?: string;                   // Custom block color
+  parentId?: string | null;         // For sub-blocks / hierarchical structure
+  createdAt?: number;
+  updatedAt?: number;
 }
 
 export interface UnplannedTimeLog {

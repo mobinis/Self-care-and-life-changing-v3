@@ -16,13 +16,16 @@ import {
   AppState
 } from '../src/types';
 import { SeedData } from '../src/data/seedData.js';
+import { DateUtils } from '../src/utils/dateUtils.js';
 
 test('BQ-018 & BQ-019: computePlannedVsActualExecution aggregates planned vs actual focus correctly', () => {
+  const today = DateUtils.todayStr();
+  const yesterday = DateUtils.daysAgoStr(1);
   const sampleBlocks: ConnectedTimeBlock[] = [
     {
       id: 'tb_1',
       title: 'Deep Coding',
-      date: '2026-11-04',
+      date: today,
       startTime: '09:00',
       endTime: '10:30',
       durationMinutes: 90,
@@ -31,13 +34,13 @@ test('BQ-018 & BQ-019: computePlannedVsActualExecution aggregates planned vs act
       energyLevel: 'high',
       isCompleted: true,
       subtasks: [],
-      createdAt: '2026-11-04T09:00:00Z',
-      updatedAt: '2026-11-04T10:30:00Z'
+      createdAt: `${today}T09:00:00Z`,
+      updatedAt: `${today}T10:30:00Z`
     },
     {
       id: 'tb_2',
       title: 'Fitness Session',
-      date: '2026-11-04',
+      date: today,
       startTime: '11:00',
       endTime: '11:45',
       durationMinutes: 45,
@@ -46,13 +49,13 @@ test('BQ-018 & BQ-019: computePlannedVsActualExecution aggregates planned vs act
       energyLevel: 'medium',
       isCompleted: true,
       subtasks: [],
-      createdAt: '2026-11-04T11:00:00Z',
-      updatedAt: '2026-11-04T11:45:00Z'
+      createdAt: `${today}T11:00:00Z`,
+      updatedAt: `${today}T11:45:00Z`
     },
     {
       id: 'tb_3',
       title: 'Reading',
-      date: '2026-11-03',
+      date: yesterday,
       startTime: '14:00',
       endTime: '14:30',
       durationMinutes: 30,
@@ -61,8 +64,8 @@ test('BQ-018 & BQ-019: computePlannedVsActualExecution aggregates planned vs act
       energyLevel: 'low',
       isCompleted: false, // Incomplete! Actual should not count toward completed actual minutes
       subtasks: [],
-      createdAt: '2026-11-03T14:00:00Z',
-      updatedAt: '2026-11-03T14:30:00Z'
+      createdAt: `${yesterday}T14:00:00Z`,
+      updatedAt: `${yesterday}T14:30:00Z`
     }
   ];
 
@@ -74,11 +77,11 @@ test('BQ-018 & BQ-019: computePlannedVsActualExecution aggregates planned vs act
   assert.equal(analysis.completionRatePercent, 76, 'Completion rate must be Math.round(125 / 165 * 100) = 76%');
 
   // Verify daily series items
-  const dayNov4 = analysis.dailySeries.find(d => d.date === '2026-11-04');
-  assert.ok(dayNov4, 'Nov 4 point must exist in daily series');
-  assert.equal(dayNov4.plannedMinutes, 135, 'Nov 4 planned minutes must be 90 + 45 = 135');
-  assert.equal(dayNov4.actualMinutes, 125, 'Nov 4 actual minutes must be 80 + 45 = 125');
-  assert.equal(dayNov4.efficiencyRatio, 93, 'Nov 4 efficiency ratio must be Math.round(125/135*100) = 93%');
+  const dayToday = analysis.dailySeries.find(d => d.date === today);
+  assert.ok(dayToday, 'Today point must exist in daily series');
+  assert.equal(dayToday.plannedMinutes, 135, 'Today planned minutes must be 90 + 45 = 135');
+  assert.equal(dayToday.actualMinutes, 125, 'Today actual minutes must be 80 + 45 = 125');
+  assert.equal(dayToday.efficiencyRatio, 93, 'Today efficiency ratio must be Math.round(125/135*100) = 93%');
 });
 
 test('BQ-018 & BQ-019: computeCategoryAllocation properly categorizes time blocks and normalizes percentages', () => {
@@ -206,17 +209,19 @@ test('BQ-018 & BQ-019: computeEnergyAllocation calculates distribution across hi
 });
 
 test('BQ-018 & BQ-019: computeHabitMoodTrendSeries properly links habit checks to mood journals', () => {
+  const today = DateUtils.todayStr();
+  const yesterday = DateUtils.daysAgoStr(1);
   const state: AppState = {
     ...SeedData.createInitialState(),
     ev: [
-      { id: 'ev1', hid: 'h1', d: '2026-11-04', v: 1 },
-      { id: 'ev2', hid: 'h2', d: '2026-11-04', v: 1 },
-      { id: 'ev3', hid: 'h3', d: '2026-11-04', v: 1 },
-      { id: 'ev4', hid: 'h1', d: '2026-11-03', v: 1 }
+      { id: 'ev1', hid: 'h1', d: today, v: 1 },
+      { id: 'ev2', hid: 'h2', d: today, v: 1 },
+      { id: 'ev3', hid: 'h3', d: today, v: 1 },
+      { id: 'ev4', hid: 'h1', d: yesterday, v: 1 }
     ],
     jr: [
-      { id: 'j1', d: '2026-11-04', m: 4, t: 'Great productive day' },
-      { id: 'j2', d: '2026-11-03', m: 2, t: 'Felt tired' }
+      { id: 'j1', d: today, m: 4, t: 'Great productive day' },
+      { id: 'j2', d: yesterday, m: 2, t: 'Felt tired' }
     ]
   };
 
@@ -224,15 +229,15 @@ test('BQ-018 & BQ-019: computeHabitMoodTrendSeries properly links habit checks t
 
   assert.equal(trendSeries.length, 7, 'Must generate 7 trend points for 7-day query');
 
-  const nov4Point = trendSeries.find(p => p.date === '2026-11-04');
-  assert.ok(nov4Point, 'Nov 4 point must exist');
-  assert.equal(nov4Point.habitsCompleted, 3, 'Nov 4 has 3 completed habit check-ins');
-  assert.equal(nov4Point.moodRating, 4, 'Nov 4 journal mood was 4');
+  const todayPoint = trendSeries.find(p => p.date === today);
+  assert.ok(todayPoint, 'Today point must exist');
+  assert.equal(todayPoint.habitsCompleted, 3, 'Today has 3 completed habit check-ins');
+  assert.equal(todayPoint.moodRating, 4, 'Today journal mood was 4');
 
-  const nov3Point = trendSeries.find(p => p.date === '2026-11-03');
-  assert.ok(nov3Point, 'Nov 3 point must exist');
-  assert.equal(nov3Point.habitsCompleted, 1, 'Nov 3 has 1 completed habit check-in');
-  assert.equal(nov3Point.moodRating, 2, 'Nov 3 journal mood was 2');
+  const yesterdayPoint = trendSeries.find(p => p.date === yesterday);
+  assert.ok(yesterdayPoint, 'Yesterday point must exist');
+  assert.equal(yesterdayPoint.habitsCompleted, 1, 'Yesterday has 1 completed habit check-in');
+  assert.equal(yesterdayPoint.moodRating, 2, 'Yesterday journal mood was 2');
 });
 
 test('BQ-018 & BQ-019: computeComparativeMetrics calculates normalized 7d vs 30d variance deltas', () => {

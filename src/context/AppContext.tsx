@@ -50,7 +50,9 @@ import {
   ExplorationItem,
   AdvancedReminder,
   QuietHourSchedule,
-  WorkoutTimerConfig
+  WorkoutTimerConfig,
+  FrictionLog,
+  TimeBlockTask
 } from '../types';
 import { SeedData } from '../data/seedData';
 import { DateUtils } from '../utils/dateUtils';
@@ -358,11 +360,25 @@ interface AppContextType {
 
   // Next-Phase: Workout Preparation Timer
   updateWorkoutTimerConfig: (updates: Partial<WorkoutTimerConfig>) => void;
+
+  // Resilience & Friction System (Schema v22)
+  mvdModeEnabled: boolean;
+  setMvdModeEnabled: (enabled: boolean) => void;
+  toggleMvdMode: () => void;
+  mvdEssentialTaskIds: string[];
+  setMvdEssentialTaskIds: (ids: string[]) => void;
+  frictionLogs: FrictionLog[];
+  logFriction: (friction: Omit<FrictionLog, 'id' | 'timestamp'> & { id?: string; timestamp?: number }) => void;
+
+  // Unified Time Block Storage (Schema v22)
+  timeBlocks: TimeBlockTask[];
+  updateTimeBlocks: (blocks: TimeBlockTask[] | ((prev: TimeBlockTask[]) => TimeBlockTask[])) => void;
+  dispatch: (action: { type: string; payload?: any }) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'bloomquest_state_v21';
+const STORAGE_KEY = 'bloomquest_state_v22';
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [currentVariant, setCurrentVariant] = useState<AppVariantId>(() => getActiveVariantId());
@@ -374,6 +390,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       const variantKey = `selfcare_hero_${activeVar}_hardware_state`;
       const saved = localStorage.getItem(variantKey) ||
                     localStorage.getItem(STORAGE_KEY) ||
+                    localStorage.getItem('bloomquest_state_v21') ||
                     localStorage.getItem('bloomquest_state_v20') ||
                     localStorage.getItem('bloomquest_state_v19');
       if (saved) {
@@ -4081,6 +4098,59 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     showToast('Workout timer settings updated');
   }, [showToast]);
 
+  // === RESILIENCE & FRICTION SYSTEM (SCHEMA v22) ===
+  const mvdModeEnabled = state.mvdModeEnabled || false;
+  const mvdEssentialTaskIds = state.mvdEssentialTaskIds || ['w', 'm1', 'j'];
+  const frictionLogs = state.frictionLogs || [];
+  const timeBlocks = state.timeBlocks || [];
+
+  const setMvdModeEnabled = useCallback((enabled: boolean) => {
+    setState(prev => ({ ...prev, mvdModeEnabled: enabled }));
+    soundManager.playChime('click');
+  }, []);
+
+  const toggleMvdMode = useCallback(() => {
+    setState(prev => {
+      const next = !prev.mvdModeEnabled;
+      return { ...prev, mvdModeEnabled: next };
+    });
+    soundManager.playChime('click');
+  }, []);
+
+  const setMvdEssentialTaskIds = useCallback((ids: string[]) => {
+    setState(prev => ({ ...prev, mvdEssentialTaskIds: ids }));
+  }, []);
+
+  const logFriction = useCallback((friction: Omit<FrictionLog, 'id' | 'timestamp'> & { id?: string; timestamp?: number }) => {
+    const entry: FrictionLog = {
+      id: friction.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `fric_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`),
+      taskId: friction.taskId,
+      timeBlockId: friction.timeBlockId,
+      timestamp: friction.timestamp || Date.now(),
+      reason: friction.reason,
+      customNote: friction.customNote
+    };
+    setState(prev => ({
+      ...prev,
+      frictionLogs: [entry, ...(prev.frictionLogs || [])]
+    }));
+    soundManager.playChime('click');
+  }, []);
+
+  // === UNIFIED TIME BLOCK STORAGE (SCHEMA v22) ===
+  const updateTimeBlocks = useCallback((blocksOrUpdater: TimeBlockTask[] | ((prev: TimeBlockTask[]) => TimeBlockTask[])) => {
+    setState(prev => {
+      const updated = typeof blocksOrUpdater === 'function' ? blocksOrUpdater(prev.timeBlocks || []) : blocksOrUpdater;
+      return { ...prev, timeBlocks: updated };
+    });
+  }, []);
+
+  const dispatch = useCallback((action: { type: string; payload?: any }) => {
+    if (action.type === 'UPDATE_TIME_BLOCKS') {
+      updateTimeBlocks(action.payload);
+    }
+  }, [updateTimeBlocks]);
+
   return (
     <AppContext.Provider
       value={{
@@ -4256,7 +4326,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         updateQuietHourSchedule,
         deleteQuietHourSchedule,
         toggleQuietHourSchedule,
-        updateWorkoutTimerConfig
+        updateWorkoutTimerConfig,
+
+        // Resilience & Friction System (Schema v22)
+        mvdModeEnabled,
+        setMvdModeEnabled,
+        toggleMvdMode,
+        mvdEssentialTaskIds,
+        setMvdEssentialTaskIds,
+        frictionLogs,
+        logFriction,
+
+        // Unified Time Block Storage (Schema v22)
+        timeBlocks,
+        updateTimeBlocks,
+        dispatch
       }}
     >
       {children}
