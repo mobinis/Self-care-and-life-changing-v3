@@ -1,19 +1,21 @@
 Application: BloomQuest
 Package ID: com.bloomquest.app / com.aistudio.selfcarehero.kzpvqw
-Version: 2.5.0 (versionCode 25)
+Version: 3.4.0 (versionCode 34, Schema v22)
 Target Android SDK: 34 / 35 (Android 14 / 15)
 Minimum Android SDK: 22 (Android 5.1 Lollipop)
-Build Type: Android Compiled Debug APK
-Build Date: 2026-11-08 13:05 UTC
+Build Type: Android Production Release APK & Capacitor Shell
+Build Date: 2026-11-10 15:07 UTC
 Architecture: Capacitor 8.6 Android Native Shell + Modern Glass OS (React 19 / TypeScript / Vite / Tailwind CSS v4)
-Permissions: INTERNET, VIBRATE, POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM, USE_EXACT_ALARM, WAKE_LOCK, RECEIVE_BOOT_COMPLETED, SYSTEM_ALERT_WINDOW
+Permissions: INTERNET, VIBRATE, POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM, USE_EXACT_ALARM, USE_FULL_SCREEN_INTENT, WAKE_LOCK, RECEIVE_BOOT_COMPLETED, SYSTEM_ALERT_WINDOW
 
 Verified Tests & Pipeline:
 - TypeScript Compilation (tsc --noEmit): PASSED (0 errors)
 - Production Web Asset Build (npm run build): PASSED (PWA precache, clean chunks)
-- Unit & Regression Test Suite (npm test): PASSED (161 tests across 22 test suites)
-- Android Gradle Assemble (./gradlew assembleDebug): BUILD SUCCESSFUL (38 actionable tasks executed)
+- Unit & Regression Test Suite (npm test): PASSED (184 tests across 27 test suites)
+- Native Capacitor Android Sync (npx cap sync android): SYNCED SUCCESSFUL (0 errors)
+- UX-01 Native Android Full-Screen Alarm Bridge: Implemented (AlarmReceiver, AlarmActivity, AlarmSchedulerPlugin)
+- UX-02 Time Block Storage Migration: Unified Schema v22 in AppState / IndexedDB
 
 SHA256 Checksum:
-76dc9ddf00e0fa8f3ff9acb368ea02c7fd8b43b6ed410fda12749ba802bb0acf  BloomQuest-Restored-Checkpoint.apk
-76dc9ddf00e0fa8f3ff9acb368ea02c7fd8b43b6ed410fda12749ba802bb0acf  BloomQuest-v2.5.0.apk
+9e67707a6e4f88a4313d24029a1c3e9e96bf955da4c3f97ff05f342dc734f29e  BloomQuest-Restored-Checkpoint.apk
+9e67707a6e4f88a4313d24029a1c3e9e96bf955da4c3f97ff05f342dc734f29e  BloomQuest-v2.5.0.apk

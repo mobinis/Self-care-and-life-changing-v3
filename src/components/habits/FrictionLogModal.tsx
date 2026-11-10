@@ -1,241 +1,259 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { FrictionReason } from '../../types';
-import { soundManager } from '../../utils/soundHaptics';
 import {
   X,
-  BatteryLow,
-  Moon,
-  AlertTriangle,
-  Volume2,
-  Brain,
-  HelpCircle,
+  BatteryCharging,
+  Waves,
+  AlertCircle,
+  Smartphone,
+  CloudRain,
+  BrainCircuit,
   Repeat,
-  Sparkles,
-  HeartHandshake,
-  CheckCircle2
+  FileQuestion,
+  ShieldCheck,
+  Check
 } from 'lucide-react';
+import { soundManager } from '../../utils/soundHaptics';
 
-interface Props {
+interface FrictionLogModalProps {
   isOpen: boolean;
   onClose: () => void;
-  taskId?: string;
-  timeBlockId?: string;
-  taskTitle?: string;
-  initialReason?: FrictionReason;
-  onFrictionLogged?: (reason: FrictionReason, note?: string) => void;
+  taskId: string;
+  taskTitle: string;
+  scheduledTime?: string;
+  onLogged?: () => void;
 }
 
-interface FrictionOption {
-  key: FrictionReason;
+const REASONS: Array<{
+  id: FrictionReason;
   label: string;
-  description: string;
   icon: React.ReactNode;
-  emoji: string;
-}
-
-const FRICTION_OPTIONS: FrictionOption[] = [
+  desc: string;
+}> = [
   {
-    key: 'low_energy',
-    label: 'Low Energy & Fatigue',
-    description: 'Exhausted, low physical stamina or depleted cognitive bandwidth',
-    icon: <BatteryLow className="w-4 h-4 text-amber-400" />,
-    emoji: '⚡'
+    id: 'low_energy',
+    label: 'Low Energy',
+    icon: <BatteryCharging className="w-4 h-4 text-amber-400" />,
+    desc: 'Depleted physical or mental battery'
   },
   {
-    key: 'hormonal_shift',
-    label: 'Hormonal & Biological Shift',
-    description: 'Cycle fatigue, hormonal fluctuations, PMS, or somatic pain',
-    icon: <Moon className="w-4 h-4 text-purple-400" />,
-    emoji: '🌙'
+    id: 'hormonal_shift',
+    label: 'Hormonal / Bodily Shift',
+    icon: <Waves className="w-4 h-4 text-purple-400" />,
+    desc: 'Cycle phase, circadian lull, somatic fatigue'
   },
   {
-    key: 'unexpected_emergency',
-    label: 'Unexpected Emergency',
-    description: 'Urgent family demand, work crisis, or sudden external shift',
-    icon: <AlertTriangle className="w-4 h-4 text-rose-400" />,
-    emoji: '🚨'
+    id: 'unexpected_emergency',
+    label: 'Unexpected Priority',
+    icon: <AlertCircle className="w-4 h-4 text-rose-400" />,
+    desc: 'Urgent external demand intervened'
   },
   {
-    key: 'environment_distraction',
-    label: 'Environmental Distraction',
-    description: 'Noisy setting, digital phone pull, interruptions, or clutter',
-    icon: <Volume2 className="w-4 h-4 text-blue-400" />,
-    emoji: '🔊'
+    id: 'environment_distraction',
+    label: 'Environment Distraction',
+    icon: <Smartphone className="w-4 h-4 text-blue-400" />,
+    desc: 'Noise, notifications, or disrupted space'
   },
   {
-    key: 'overwhelmed',
-    label: 'Overwhelm & Decision Fatigue',
-    description: 'Too many competing demands, unclear first step, or paralysis',
-    icon: <Brain className="w-4 h-4 text-amber-500" />,
-    emoji: '🤯'
+    id: 'overwhelmed',
+    label: 'Feeling Overwhelmed',
+    icon: <CloudRain className="w-4 h-4 text-indigo-400" />,
+    desc: 'Cognitive overload or emotional weight'
   },
   {
-    key: 'forgot',
-    label: 'Slipped Mind',
-    description: 'Absence of a timely cue, out of sight, or forgot to review plan',
-    icon: <HelpCircle className="w-4 h-4 text-slate-400" />,
-    emoji: '💭'
+    id: 'forgot',
+    label: 'Simply Forgot',
+    icon: <BrainCircuit className="w-4 h-4 text-emerald-400" />,
+    desc: 'Missed prompt or anchor cue'
   },
   {
-    key: 'muscle_memory_autopilot',
-    label: 'Autopilot Override',
-    description: 'Default habit loop took over before conscious pause kicked in',
-    icon: <Repeat className="w-4 h-4 text-emerald-400" />,
-    emoji: '🔄'
+    id: 'muscle_memory_autopilot',
+    label: 'Autopilot / Routine Slip',
+    icon: <Repeat className="w-4 h-4 text-teal-400" />,
+    desc: 'Slipped into old default behaviors'
   },
   {
-    key: 'other',
-    label: 'Other Context',
-    description: 'Unique situational circumstance or unlisted friction source',
-    icon: <Sparkles className="w-4 h-4 text-teal-400" />,
-    emoji: '✨'
+    id: 'other',
+    label: 'Other Circumstance',
+    icon: <FileQuestion className="w-4 h-4 text-zinc-400" />,
+    desc: 'Unique context or emergent reason'
   }
 ];
 
-export const FrictionLogModal: React.FC<Props> = ({
+export const FrictionLogModal: React.FC<FrictionLogModalProps> = ({
   isOpen,
   onClose,
   taskId,
-  timeBlockId,
   taskTitle,
-  initialReason,
-  onFrictionLogged
+  scheduledTime,
+  onLogged
 }) => {
-  const { logFriction, showToast } = useApp();
-  const [selectedReason, setSelectedReason] = useState<FrictionReason>(initialReason || 'low_energy');
-  const [customNote, setCustomNote] = useState<string>('');
+  const { logFriction, showToast, state, setMvdModeEnabled } = useApp();
+  const [selectedReason, setSelectedReason] = useState<FrictionReason>('low_energy');
+  const [note, setNote] = useState('');
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = () => {
     soundManager.playChime('click');
-
-    const entryId = 'fric_' + Date.now();
     logFriction({
-      id: entryId,
-      taskId: taskId || 'general_friction',
-      timeBlockId: timeBlockId,
+      id: 'fric_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      taskId,
+      taskTitle: taskTitle || 'Scheduled Task',
       reason: selectedReason,
-      customNote: customNote.trim(),
+      note: note.trim() || undefined,
+      scheduledTime,
       timestamp: Date.now()
     });
 
-    if (onFrictionLogged) {
-      onFrictionLogged(selectedReason, customNote.trim());
-    }
-
-    showToast('🌱 Friction recorded with zero guilt. Resistance is data.');
-    setCustomNote('');
+    showToast('🌱 Friction recorded with compassion. Calibrating your sanctuary.');
+    if (onLogged) onLogged();
     onClose();
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
-      <div className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div
+        className="w-full sm:max-w-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-t-3xl sm:rounded-3xl shadow-2xl p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+        onClick={e => e.stopPropagation()}
+      >
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-[var(--border-subtle)] flex items-center justify-between bg-[var(--surface-card-warm)]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/25 flex items-center justify-center text-lg font-bold">
-              <HeartHandshake className="w-5 h-5 text-[var(--accent-amber)]" />
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-xl">🌊</span>
+              <h3 className="text-base sm:text-lg font-black text-[var(--text-primary)]">
+                Friction & Compassion Log
+              </h3>
             </div>
-            <div>
-              <h2 className="text-sm sm:text-base font-black text-[var(--text-primary)] flex items-center gap-1.5">
-                <span>Friction & Resistance Log</span>
-              </h2>
-              <p className="text-[11px] text-[var(--text-muted)] font-medium">
-                {taskTitle ? `Reflecting on "${taskTitle}"` : 'Zero judgment • Friction is data, not failure'}
-              </p>
-            </div>
+            <p className="text-xs text-[var(--text-muted)] mt-1">
+              Friction is not failure — it is vital calibration data for your sanctuary.
+            </p>
           </div>
           <button
-            onClick={() => {
-              soundManager.playChime('click');
-              onClose();
-            }}
-            className="w-8 h-8 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center transition-all"
+            onClick={onClose}
+            aria-label="Close"
+            className="p-1.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-all"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
-          <div className="p-3 rounded-2xl bg-[var(--accent-sage-light)]/40 border border-[var(--accent-sage)]/20 text-xs text-[var(--text-secondary)]">
-            <span className="font-bold text-[var(--accent-sage)]">Compassionate Science:</span> What made this difficult today? Identifying the obstacle removes guilt and reveals where your environment needs adjustment.
-          </div>
-
-          {/* 8 Friction Reasons Grid */}
-          <div className="space-y-2">
-            <label className="text-[11px] font-black uppercase tracking-wider text-[var(--text-muted)] block">
-              Primary Root Cause
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {FRICTION_OPTIONS.map(opt => {
-                const isSelected = selectedReason === opt.key;
-                return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    onClick={() => {
-                      soundManager.playChime('click');
-                      setSelectedReason(opt.key);
-                    }}
-                    className={`p-3 rounded-2xl border text-left transition-all flex items-start gap-2.5 active:scale-98 cursor-pointer ${
-                      isSelected
-                        ? 'border-[var(--accent-amber)] bg-[var(--accent-amber-light)] shadow-xs'
-                        : 'border-[var(--border-subtle)] bg-[var(--surface-card-warm)] hover:border-[var(--border-default)]'
-                    }`}
-                  >
-                    <span className="text-lg leading-none shrink-0 mt-0.5">{opt.emoji}</span>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold text-[var(--text-primary)] flex items-center justify-between">
-                        <span>{opt.label}</span>
-                        {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-amber)]" />}
-                      </div>
-                      <p className="text-[10px] text-[var(--text-muted)] leading-tight mt-0.5">
-                        {opt.description}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
+        {/* Task Context Card */}
+        <div className="p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              Paused / Skipped Item
+            </span>
+            <div className="text-sm font-black text-[var(--text-primary)] truncate">
+              {taskTitle}
             </div>
           </div>
+          {scheduledTime && (
+            <span className="text-xs font-mono font-bold px-2 py-1 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-muted)] shrink-0">
+              {scheduledTime}
+            </span>
+          )}
+        </div>
 
-          {/* Optional Reflection Note */}
-          <div className="space-y-1.5">
-            <label className="text-[11px] font-black uppercase tracking-wider text-[var(--text-muted)] block">
-              Context & Adjustments (Optional)
-            </label>
-            <textarea
-              value={customNote}
-              onChange={e => setCustomNote(e.target.value)}
-              placeholder="e.g. Slept poorly last night, need to scale down expectation or move to tomorrow morning..."
-              rows={3}
-              className="w-full p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-hidden focus:border-[var(--accent-sage)] transition-all resize-none"
-            />
+        {/* 8 Friction Reasons Grid */}
+        <div className="space-y-2">
+          <label className="text-[11px] font-black uppercase tracking-wider text-[var(--text-muted)]">
+            What was the primary source of friction?
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {REASONS.map(r => {
+              const isSelected = selectedReason === r.id;
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => {
+                    soundManager.playChime('click');
+                    setSelectedReason(r.id);
+                  }}
+                  className={`p-2.5 rounded-2xl border text-left transition-all active:scale-98 flex items-start gap-2.5 ${
+                    isSelected
+                      ? 'bg-[var(--accent-amber-light)] border-[var(--accent-amber)] shadow-xs'
+                      : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] hover:border-[var(--border-default)]'
+                  }`}
+                >
+                  <div className="p-1.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shrink-0">
+                    {r.icon}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-bold text-[var(--text-primary)] flex items-center justify-between">
+                      <span>{r.label}</span>
+                      {isSelected && <Check className="w-3.5 h-3.5 text-[var(--accent-amber)]" />}
+                    </div>
+                    <div className="text-[10px] text-[var(--text-muted)] leading-tight mt-0.5">
+                      {r.desc}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
+        </div>
 
-          {/* Action Buttons */}
-          <div className="pt-2 flex items-center gap-2">
+        {/* MVD Suggestion Shortcut when fatigued */}
+        {(selectedReason === 'low_energy' || selectedReason === 'overwhelmed') && !state.mvdModeEnabled && (
+          <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs font-black text-amber-500 flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Switch to Minimum Viable Day?</span>
+              </div>
+              <p className="text-[10px] text-[var(--text-muted)] mt-0.5">
+                Collapse today to only 3 essential non-negotiable micro-wins.
+              </p>
+            </div>
             <button
               type="button"
-              onClick={onClose}
-              className="flex-1 py-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-all"
+              onClick={() => {
+                soundManager.playChime('click');
+                setMvdModeEnabled(true);
+                showToast('🛡️ Minimum Viable Day activated. Low cognitive load engaged.');
+              }}
+              className="px-2.5 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-black shrink-0 active:scale-95 transition-all"
             >
-              Skip Without Logging
-            </button>
-            <button
-              type="submit"
-              className="flex-1 py-3 rounded-2xl bg-[var(--accent-amber)] hover:opacity-90 text-white text-xs font-black shadow-md transition-all active:scale-98 flex items-center justify-center gap-1.5"
-            >
-              <span>🌱</span>
-              <span>Log & Release Guilt</span>
+              Enable MVD
             </button>
           </div>
-        </form>
+        )}
+
+        {/* Notes */}
+        <div className="space-y-1.5">
+          <label className="text-[11px] font-black uppercase tracking-wider text-[var(--text-muted)]">
+            Personal Note (Optional)
+          </label>
+          <textarea
+            value={note}
+            onChange={e => setNote(e.target.value)}
+            rows={2}
+            placeholder="Gentle observations... (e.g. slept poorly, needed unexpected recovery)"
+            className="w-full p-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-hidden focus:border-[var(--accent-amber)]"
+          />
+        </div>
+
+        {/* Actions */}
+        <div className="flex items-center gap-2 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 py-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-primary)] active:scale-98 transition-all"
+          >
+            Skip Logging
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            className="flex-1 py-2.5 rounded-xl bg-[var(--accent-amber)] hover:opacity-90 text-white text-xs font-black shadow-xs active:scale-98 transition-all"
+          >
+            Save & Calibrate
+          </button>
+        </div>
       </div>
     </div>
   );

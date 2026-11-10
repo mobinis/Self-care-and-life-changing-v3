@@ -1229,9 +1229,12 @@ export type FrictionReason =
 export interface FrictionLogEntry {
   id: string;
   taskId: string;
+  taskTitle?: string;
   timeBlockId?: string;
   reason: FrictionReason;
   customNote?: string;
+  note?: string;
+  scheduledTime?: string;
   timestamp: number;
 }
 

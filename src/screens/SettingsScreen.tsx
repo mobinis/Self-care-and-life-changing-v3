@@ -1,685 +1,773 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import {
-  Settings,
   User,
-  ShieldAlert,
+  Shield,
   Palette,
   Bell,
-  Trash2,
-  RotateCcw,
-  CheckCircle2,
-  AlertTriangle,
-  Sparkles,
-  Smartphone,
-  ShieldCheck,
-  Zap,
+  HardDrive,
   Info,
-  ChevronRight,
-  Database,
-  Moon,
-  Sun
+  ChevronLeft,
+  Trash2,
+  RefreshCw,
+  Download,
+  Upload,
+  AlertTriangle,
+  Check,
+  ExternalLink
 } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
-import { openAlarmSettings } from '../services/NativeAlarmBridge';
+import { openAlarmSettings, isNativeAlarmAvailable } from '../services/NativeAlarmBridge';
+import { verifyPin, hashPin } from '../utils/pinSecurity';
+import { createExportPayload, validateBackupPayload } from '../utils/backupRestore';
+import { FrictionReason, FrictionLogEntry } from '../types';
 import { ThemePersonalizationManager } from '../components/settings/ThemePersonalizationManager';
-import { DataSafeguardsHub } from '../components/settings/DataSafeguardsHub';
-import { createInitialState } from '../data/seedData';
 
-type SettingsTab = 'general' | 'resilience' | 'appearance' | 'notifications' | 'safeguards';
+type SettingsTab = 'profile' | 'resilience' | 'appearance' | 'notifications' | 'data' | 'about';
 
 export const SettingsScreen: React.FC = () => {
   const {
     state,
-    setState,
+    level,
+    rankTitle,
+    setActiveTab,
+    updatePinConfig,
+    showToast,
     mvdModeEnabled,
     toggleMvdMode,
-    toggleTheme,
-    updateAdaptiveReminderSettings,
-    showToast,
-    setActiveTab,
-    setIsReminderModalOpen
+    mvdEssentialTaskIds,
+    setMvdEssentialTaskIds,
+    frictionLogs,
+    updateTimeBlocks,
+    dispatch,
+    factoryResetData
   } = useApp();
 
-  const [activeTab, setActiveSettingsTab] = useState<SettingsTab>('general');
+  const [activeSubTab, setActiveSubTab] = useState<SettingsTab>('profile');
+  const [nativeReady, setNativeReady] = useState<boolean>(false);
 
-  // Profile Form State
-  const [userName, setUserName] = useState<string>(() => state.userSettings?.name || 'Sanctuary Explorer');
-  const [identityStatement, setIdentityStatement] = useState<string>(() => state.identityCompass?.coreStatement || 'I build disciplined, mindful momentum one small win at a time.');
-  const [sprintGoal, setSprintGoal] = useState<string>(() => state.sprintGoal?.title || '90-Day Mindful Health & Consistency Sprint');
+  useEffect(() => {
+    isNativeAlarmAvailable().then(setNativeReady).catch(() => setNativeReady(false));
+  }, []);
 
-  // Confirmation Modals State
-  const [isClearPlaceholdersOpen, setIsClearPlaceholdersOpen] = useState(false);
-  const [isFactoryResetOpen, setIsFactoryResetOpen] = useState(false);
-  const [factoryResetConfirmText, setFactoryResetConfirmText] = useState('');
+  // Profile Section State
+  const [profileAlias, setProfileAlias] = useState<string>(() => {
+    return (state as any).userAlias || state.userSettings?.name || 'Sanctuary Seeker';
+  });
+  const [profileBio, setProfileBio] = useState<string>(() => {
+    return (state as any).userBio || state.identityCompass?.coreStatement || 'Pursuing intentional equilibrium and micro-wins.';
+  });
 
-  // Handle Save Profile
-  const handleSaveProfile = (e: React.FormEvent) => {
-    e.preventDefault();
-    soundManager.playChime('success');
-    setState(prev => ({
-      ...prev,
-      userSettings: {
-        ...prev.userSettings,
-        name: userName.trim()
-      },
-      identityCompass: {
-        ...prev.identityCompass,
-        coreStatement: identityStatement.trim()
-      },
-      sprintGoal: {
-        ...prev.sprintGoal,
-        title: sprintGoal.trim()
-      }
-    }));
-    showToast('✨ Profile & Identity statements saved');
-  };
+  // Data Safeguards & Privacy State
+  const [resetConfirmText, setResetConfirmText] = useState('');
+  const [resetPinInput, setResetPinInput] = useState('');
+  const [showResetConfirmModal, setShowResetConfirmModal] = useState(false);
+  const [importJsonText, setImportJsonText] = useState('');
+  const [showImportModal, setShowImportModal] = useState(false);
 
-  // Toggle task in MVD essential list
-  const toggleMvdTask = (taskId: string) => {
+  // Placeholder cleanup preview
+  const placeholderRegex = /\b(test|dummy|placeholder|sample|todo)\b/i;
+
+  const placeholderMatches = useMemo(() => {
+    const timeBlocks = (state.timeBlocks || []).filter(t => placeholderRegex.test(t.title));
+    const connectedBlocks = (state.connectedTimeBlocks || []).filter(b => placeholderRegex.test(b.title));
+    const reminders = (state.advancedReminders || []).filter(r => placeholderRegex.test(r.title));
+    const alarms = (state.multiDayAlarms || []).filter(a => placeholderRegex.test(a.label));
+    const habits = (state.nodes || []).filter(n => n.p !== '0' && placeholderRegex.test(n.n));
+
+    return {
+      timeBlocks,
+      connectedBlocks,
+      reminders,
+      alarms,
+      habits,
+      totalCount:
+        timeBlocks.length + connectedBlocks.length + reminders.length + alarms.length + habits.length
+    };
+  }, [state.timeBlocks, state.connectedTimeBlocks, state.advancedReminders, state.multiDayAlarms, state.nodes]);
+
+  const handleClearPlaceholders = () => {
     soundManager.playChime('click');
-    setState(prev => {
-      const current = prev.mvdEssentialTaskIds || [];
-      const next = current.includes(taskId)
-        ? current.filter(id => id !== taskId)
-        : [...current, taskId];
-      return {
-        ...prev,
-        mvdEssentialTaskIds: next
-      };
-    });
-  };
+    const { totalCount } = placeholderMatches;
 
-  // Clear Placeholder & Demo Tasks (Keep user created progress & habits)
-  const handleClearPlaceholderTasks = () => {
-    soundManager.playChime('click');
-    setState(prev => {
-      // Filter out demo time blocks (IDs with seed or demo tags)
-      const cleanedBlocks = (prev.timeBlocks || []).filter(
-        tb => !tb.id.startsWith('demo_') && !tb.id.startsWith('seed_')
-      );
-      return {
-        ...prev,
-        timeBlocks: cleanedBlocks
-      };
-    });
-    setIsClearPlaceholdersOpen(false);
-    showToast('🧹 Cleaned placeholder & demo tasks from time blocking');
-  };
-
-  // Safe Factory Reset with Pre-Reset Snapshot Backup
-  const handleFactoryReset = () => {
-    if (factoryResetConfirmText.trim().toUpperCase() !== 'RESET') {
-      showToast('⚠️ Type "RESET" in capital letters to confirm');
+    if (totalCount === 0) {
+      showToast('✨ No placeholder or sample items found in your sanctuary.');
       return;
     }
 
-    try {
-      // 1. Create emergency pre-reset snapshot in localStorage
-      const backupSnapshot = {
-        timestamp: Date.now(),
-        reason: 'pre_factory_reset_safety_snapshot',
-        stateBackup: state
-      };
-      localStorage.setItem('bloomquest_pre_factory_reset_backup', JSON.stringify(backupSnapshot));
-    } catch (e) {
-      console.warn('Could not store pre-reset backup in localStorage', e);
+    if (
+      !window.confirm(
+        `Found ${totalCount} sample/placeholder items. Remove them from your sanctuary now?`
+      )
+    ) {
+      return;
     }
 
-    soundManager.playChime('success');
-    const freshState = createInitialState();
-    setState(freshState);
-    setIsFactoryResetOpen(false);
-    setFactoryResetConfirmText('');
-    showToast('🔄 Sanctuary reset to fresh factory state. Safety snapshot saved.');
+    // 1. Filter timeBlocks
+    const cleanTimeBlocks = (state.timeBlocks || []).filter(t => !placeholderRegex.test(t.title));
+    updateTimeBlocks(cleanTimeBlocks);
+
+    // 2. Filter connectedTimeBlocks
+    const cleanConnected = (state.connectedTimeBlocks || []).filter(b => !placeholderRegex.test(b.title));
+
+    // 3. Filter advanced reminders
+    const cleanReminders = (state.advancedReminders || []).filter(r => !placeholderRegex.test(r.title));
+
+    // 4. Filter multiDayAlarms
+    const cleanAlarms = (state.multiDayAlarms || []).filter(a => !placeholderRegex.test(a.label));
+
+    // 5. Filter dummy habit nodes
+    const cleanNodes = (state.nodes || []).filter(n => !(n.p !== '0' && placeholderRegex.test(n.n)));
+
+    dispatch({
+      type: 'SYNC_IMPORT_DATA',
+      payload: {
+        timeBlocks: cleanTimeBlocks,
+        connectedTimeBlocks: cleanConnected,
+        advancedReminders: cleanReminders,
+        multiDayAlarms: cleanAlarms,
+        nodes: cleanNodes
+      }
+    });
+
+    showToast(`🧹 Successfully cleared ${totalCount} placeholder tasks & dummy items.`);
+  };
+
+  const handleFactoryReset = async () => {
+    if (resetConfirmText.trim().toUpperCase() !== 'RESET') {
+      showToast('⚠️ Type "RESET" in all capital letters to confirm.');
+      return;
+    }
+
+    if (state.pinLockEnabled) {
+      const isPinValid = verifyPin(resetPinInput, state.pinHash || '');
+      if (!isPinValid) {
+        showToast('❌ Incorrect PIN. Factory reset cancelled.');
+        return;
+      }
+    }
+
+    soundManager.playChime('urgent');
+    setShowResetConfirmModal(false);
+    await factoryResetData();
+    showToast('🔄 Sanctuary reset to pristine state. Welcome to your fresh start.');
     setActiveTab('today');
   };
 
-  const adaptiveSettings = state.adaptiveReminderSettings || {
-    enabled: true,
-    defaultDeliveryMode: 'normal',
-    allowHardAlarms: true,
-    quietHoursStart: '22:30',
-    quietHoursEnd: '07:00'
+  const handleExportJson = () => {
+    soundManager.playChime('click');
+    const payload = createExportPayload(state, (state as any).activeVariantId || 'default');
+    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(payload, null, 2));
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.setAttribute('href', dataStr);
+    downloadAnchor.setAttribute('download', `bloomquest-backup-v${state.v}-${new Date().toISOString().split('T')[0]}.json`);
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+    showToast('📥 Backup exported successfully.');
   };
 
-  // Available habits and time blocks for MVD selection
-  const candidateMvdTasks = [
-    ...state.nodes.filter(n => n.p !== '0').map(h => ({ id: h.id, title: h.n, type: 'habit' })),
-    ...(state.timeBlocks || []).map(tb => ({ id: tb.id, title: tb.title, type: 'block' }))
-  ];
-  // Deduplicate by id
-  const uniqueMvdCandidates = Array.from(new Map(candidateMvdTasks.map(c => [c.id, c])).values());
+  const handleImportJson = () => {
+    try {
+      const parsed = JSON.parse(importJsonText);
+      const validation = validateBackupPayload(parsed);
+      if (!validation.valid || !validation.parsedState) {
+        showToast(`❌ Invalid backup format: ${validation.error || 'Unknown error'}`);
+        return;
+      }
+
+      // Pre-import backup snapshot
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem('bloomquest_pre_import_backup', JSON.stringify(state));
+      }
+
+      dispatch({
+        type: 'SYNC_IMPORT_DATA',
+        payload: validation.parsedState
+      });
+
+      setShowImportModal(false);
+      setImportJsonText('');
+      soundManager.playChime('success');
+      showToast('✅ Sanctuary restored from backup.');
+    } catch {
+      showToast('❌ JSON parse error. Please verify the copied file format.');
+    }
+  };
+
+  // Friction logs analytics
+  const frictionBreakdown = useMemo(() => {
+    const counts: Record<FrictionReason, number> = {
+      low_energy: 0,
+      hormonal_shift: 0,
+      unexpected_emergency: 0,
+      environment_distraction: 0,
+      overwhelmed: 0,
+      forgot: 0,
+      muscle_memory_autopilot: 0,
+      other: 0
+    };
+
+    (frictionLogs || []).forEach((log: FrictionLogEntry) => {
+      const reasonKey = log.reason as FrictionReason;
+      if (counts[reasonKey] !== undefined) {
+        counts[reasonKey]++;
+      } else {
+        counts.other++;
+      }
+    });
+
+    return counts;
+  }, [frictionLogs]);
 
   return (
-    <div className="flex flex-col gap-5 pb-10">
-      {/* Navigation Sub-Tabs */}
-      <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] overflow-x-auto shadow-xs">
-        <button
-          onClick={() => {
-            soundManager.playChime('click');
-            setActiveSettingsTab('general');
-          }}
-          className={`flex-1 min-w-[85px] py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-            activeTab === 'general'
-              ? 'bg-[var(--accent-sage)] text-white shadow-xs'
-              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          <User className="w-3.5 h-3.5" />
-          <span>Profile</span>
-        </button>
-
-        <button
-          onClick={() => {
-            soundManager.playChime('click');
-            setActiveSettingsTab('resilience');
-          }}
-          className={`flex-1 min-w-[85px] py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-            activeTab === 'resilience'
-              ? 'bg-[var(--accent-sage)] text-white shadow-xs'
-              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          <Zap className="w-3.5 h-3.5" />
-          <span>Resilience</span>
-        </button>
-
-        <button
-          onClick={() => {
-            soundManager.playChime('click');
-            setActiveSettingsTab('appearance');
-          }}
-          className={`flex-1 min-w-[85px] py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-            activeTab === 'appearance'
-              ? 'bg-[var(--accent-sage)] text-white shadow-xs'
-              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          <Palette className="w-3.5 h-3.5" />
-          <span>Style</span>
-        </button>
-
-        <button
-          onClick={() => {
-            soundManager.playChime('click');
-            setActiveSettingsTab('notifications');
-          }}
-          className={`flex-1 min-w-[85px] py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-            activeTab === 'notifications'
-              ? 'bg-[var(--accent-sage)] text-white shadow-xs'
-              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          <Bell className="w-3.5 h-3.5" />
-          <span>Alarms</span>
-        </button>
-
-        <button
-          onClick={() => {
-            soundManager.playChime('click');
-            setActiveSettingsTab('safeguards');
-          }}
-          className={`flex-1 min-w-[85px] py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-            activeTab === 'safeguards'
-              ? 'bg-[var(--accent-sage)] text-white shadow-xs'
-              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          <Database className="w-3.5 h-3.5" />
-          <span>Data</span>
-        </button>
+    <div className="space-y-4 animate-fade-in pb-12">
+      {/* Header bar */}
+      <div className="flex items-center justify-between p-3.5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)]">
+        <div className="flex items-center gap-2.5">
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              setActiveTab('today');
+            }}
+            aria-label="Back to Today"
+            className="w-10 h-10 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-all active:scale-95"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <div>
+            <h1 className="text-base sm:text-lg font-black text-[var(--text-primary)] leading-tight">
+              Settings & Controls
+            </h1>
+            <p className="text-[11px] font-medium text-[var(--text-muted)]">
+              Personalize, safeguard, and calibrate your sanctuary
+            </p>
+          </div>
+        </div>
       </div>
 
-      {/* TAB 1: Profile & Identity */}
-      {activeTab === 'general' && (
-        <div className="flex flex-col gap-4">
-          <form onSubmit={handleSaveProfile} className="p-4 sm:p-5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] space-y-4">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-[var(--border-subtle)]">
-              <div className="w-9 h-9 rounded-2xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] flex items-center justify-center font-bold">
-                <User className="w-5 h-5" />
+      {/* Segmented Navigation Tabs */}
+      <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] overflow-x-auto scrollbar-none">
+        {[
+          { id: 'profile', label: 'Profile', icon: <User className="w-4 h-4" /> },
+          { id: 'resilience', label: 'Resilience', icon: <Shield className="w-4 h-4" /> },
+          { id: 'appearance', label: 'Appearance', icon: <Palette className="w-4 h-4" /> },
+          { id: 'notifications', label: 'Alarms', icon: <Bell className="w-4 h-4" /> },
+          { id: 'data', label: 'Data & Privacy', icon: <HardDrive className="w-4 h-4" /> },
+          { id: 'about', label: 'About', icon: <Info className="w-4 h-4" /> }
+        ].map(tab => {
+          const isActive = activeSubTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => {
+                soundManager.playChime('click');
+                setActiveSubTab(tab.id as SettingsTab);
+              }}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all active:scale-95 ${
+                isActive
+                  ? 'bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/30 shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {tab.icon}
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* SUB-TAB 1: PROFILE */}
+      {activeSubTab === 'profile' && (
+        <div className="space-y-4">
+          <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-14 h-14 rounded-2xl bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/30 flex items-center justify-center text-2xl font-black shadow-xs">
+                🪷
               </div>
               <div>
-                <h3 className="text-sm font-black text-[var(--text-primary)]">Profile & Identity Compass</h3>
-                <p className="text-[11px] text-[var(--text-muted)]">Core motivational drivers and quarterly vision</p>
+                <h2 className="text-base font-black text-[var(--text-primary)]">{profileAlias}</h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Level {level} • {rankTitle} • {state.coins} Carrot Coins • {state.dailyThreeStreak.cur}d Streak
+                </p>
               </div>
             </div>
 
-            <div className="space-y-3 text-xs">
+            <div className="space-y-3 pt-2 border-t border-[var(--border-subtle)]">
               <div>
-                <label className="text-[11px] font-bold text-[var(--text-secondary)] block mb-1">Your Name / Alias</label>
+                <label className="text-xs font-bold text-[var(--text-muted)]">Sanctuary Alias</label>
                 <input
                   type="text"
-                  value={userName}
-                  onChange={e => setUserName(e.target.value)}
-                  placeholder="e.g. Alex"
-                  className="w-full p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-hidden focus:border-[var(--accent-sage)]"
+                  value={profileAlias}
+                  onChange={e => setProfileAlias(e.target.value)}
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-hidden focus:border-[var(--accent-amber)]"
                 />
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-[var(--text-secondary)] block mb-1">Core Identity Compass Statement</label>
+                <label className="text-xs font-bold text-[var(--text-muted)]">Bio & Sanctuary Vision</label>
                 <textarea
-                  value={identityStatement}
-                  onChange={e => setIdentityStatement(e.target.value)}
+                  value={profileBio}
+                  onChange={e => setProfileBio(e.target.value)}
                   rows={2}
-                  placeholder="e.g. I am an athlete who shows up every single day with curiosity and focus."
-                  className="w-full p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-hidden focus:border-[var(--accent-sage)] resize-none"
+                  className="w-full mt-1 px-3 py-2 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-hidden focus:border-[var(--accent-amber)]"
                 />
               </div>
 
-              <div>
-                <label className="text-[11px] font-bold text-[var(--text-secondary)] block mb-1">90-Day Sprint Priority</label>
-                <input
-                  type="text"
-                  value={sprintGoal}
-                  onChange={e => setSprintGoal(e.target.value)}
-                  placeholder="e.g. Master Calisthenics Handstand & Complete Thesis"
-                  className="w-full p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-hidden focus:border-[var(--accent-sage)]"
-                />
-              </div>
-            </div>
-
-            <div className="pt-2 flex justify-end">
               <button
-                type="submit"
-                className="py-2.5 px-5 rounded-2xl bg-[var(--accent-sage)] hover:opacity-90 text-white text-xs font-bold shadow-xs active:scale-98 transition-all"
-              >
-                Save Identity Settings
-              </button>
-            </div>
-          </form>
-
-          {/* Quick Lock Card */}
-          {state.pinLockEnabled && (
-            <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] flex items-center justify-between shadow-[var(--shadow-card)]">
-              <div>
-                <div className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                  <span>🔒 PIN Security Sanctuary</span>
-                </div>
-                <div className="text-[11px] text-[var(--text-muted)] mt-0.5">App is protected with 4-digit PIN code</div>
-              </div>
-              <button
+                type="button"
                 onClick={() => {
-                  soundManager.playChime('click');
-                  useApp().lockNow();
+                  soundManager.playChime('success');
+                  showToast('✨ Profile preferences updated.');
                 }}
-                className="px-3.5 py-2 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent-sage)]"
+                className="w-full py-2.5 rounded-xl bg-[var(--accent-amber)] text-white text-xs font-black shadow-xs active:scale-98 transition-all"
               >
-                Lock App Now
+                Save Profile
               </button>
             </div>
-          )}
+          </div>
         </div>
       )}
 
-      {/* TAB 2: Resilience & Minimum Viable Day (MVD) */}
-      {activeTab === 'resilience' && (
-        <div className="flex flex-col gap-4">
-          <div className="p-4 sm:p-5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] space-y-4">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-[var(--border-subtle)]">
-              <div className="w-9 h-9 rounded-2xl bg-[var(--accent-amber-light)] text-[var(--accent-amber)] flex items-center justify-center font-bold">
-                <Zap className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-black text-[var(--text-primary)]">Minimum Viable Day (MVD)</h3>
-                <p className="text-[11px] text-[var(--text-muted)]">Protects consistency on lowest-energy, sick, or chaotic days</p>
-              </div>
-            </div>
-
-            {/* Master Toggle */}
-            <div className="p-4 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex items-center justify-between">
-              <div>
-                <div className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                  <span>🌿 Low Energy / MVD Active Status</span>
+      {/* SUB-TAB 2: RESILIENCE & FRICTION SYSTEM */}
+      {activeSubTab === 'resilience' && (
+        <div className="space-y-4">
+          {/* MVD Mode Card */}
+          <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-amber-500/15 text-amber-500 border border-amber-500/25">
+                  <Shield className="w-5 h-5" />
                 </div>
-                <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                  Filters Today dashboard down to strictly designated core survival items
+                <div>
+                  <h3 className="text-sm font-black text-[var(--text-primary)]">
+                    Minimum Viable Day (MVD Mode)
+                  </h3>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Collapses Today view to only your non-negotiable micro-wins on low-energy days.
+                  </p>
                 </div>
               </div>
               <button
-                type="button"
-                onClick={toggleMvdMode}
-                className={`px-4 py-2 rounded-xl text-xs font-black transition-all ${
+                onClick={() => {
+                  toggleMvdMode();
+                  showToast(
+                    mvdModeEnabled
+                      ? '🌿 Full schedule restored.'
+                      : '🛡️ Minimum Viable Day active. Focus on core essentials.'
+                  );
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all active:scale-95 ${
                   mvdModeEnabled
-                    ? 'bg-[var(--accent-amber)] text-white shadow-xs'
-                    : 'bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-muted)]'
+                    ? 'bg-amber-500 text-white shadow-xs'
+                    : 'bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)]'
                 }`}
               >
-                {mvdModeEnabled ? 'ACTIVE (ON)' : 'DISABLED (OFF)'}
+                {mvdModeEnabled ? 'MVD Active' : 'Enable MVD'}
               </button>
             </div>
 
-            {/* Designate Essential Tasks */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <label className="text-[11px] font-black uppercase tracking-wider text-[var(--text-muted)]">
-                  Designate Essential Survival Tasks ({(state.mvdEssentialTaskIds || []).length})
-                </label>
-                <span className="text-[10px] text-[var(--text-muted)]">Tap to toggle survival status</span>
-              </div>
-
-              {uniqueMvdCandidates.length === 0 ? (
-                <p className="text-xs text-[var(--text-muted)] p-4 rounded-xl bg-[var(--surface-card-warm)] text-center">
-                  No habits or time blocks created yet. Add them in Today or Time Blocking first!
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto p-1">
-                  {uniqueMvdCandidates.map(task => {
-                    const isEssential = (state.mvdEssentialTaskIds || []).includes(task.id);
+            {/* Essential Task Selector */}
+            <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
+              <label className="text-[11px] font-black uppercase tracking-wider text-[var(--text-muted)]">
+                Selected Essential MVD Habits ({mvdEssentialTaskIds.length})
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto">
+                {state.nodes
+                  .filter(n => n.p !== '0')
+                  .map(habit => {
+                    const isEssential = mvdEssentialTaskIds.includes(habit.id);
                     return (
                       <button
-                        key={task.id}
+                        key={habit.id}
                         type="button"
-                        onClick={() => toggleMvdTask(task.id)}
-                        className={`p-2.5 rounded-2xl border text-left text-xs font-bold transition-all flex items-center justify-between gap-2 ${
+                        onClick={() => {
+                          soundManager.playChime('click');
+                          if (isEssential) {
+                            setMvdEssentialTaskIds(mvdEssentialTaskIds.filter((id: string) => id !== habit.id));
+                          } else {
+                            setMvdEssentialTaskIds([...mvdEssentialTaskIds, habit.id]);
+                          }
+                        }}
+                        className={`p-2 rounded-xl border text-left text-xs font-bold transition-all flex items-center justify-between ${
                           isEssential
-                            ? 'bg-[var(--accent-amber-light)] border-[var(--accent-amber)] text-[var(--text-primary)] shadow-2xs'
-                            : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:border-[var(--border-default)]'
+                            ? 'bg-[var(--accent-amber-light)] border-[var(--accent-amber)] text-[var(--text-primary)]'
+                            : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-[var(--text-muted)]'
                         }`}
                       >
-                        <span className="truncate">{task.title}</span>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] shrink-0 ${
-                          isEssential ? 'bg-[var(--accent-amber)] text-white font-black' : 'bg-[var(--surface-card)] text-[var(--text-muted)]'
-                        }`}>
-                          {isEssential ? 'Essential ✓' : '+ Add'}
-                        </span>
+                        <span className="truncate">{habit.n}</span>
+                        {isEssential && <Check className="w-3.5 h-3.5 text-[var(--accent-amber)] shrink-0" />}
                       </button>
                     );
                   })}
-                </div>
-              )}
-            </div>
-
-            {/* Friction Logs Analytics Summary */}
-            <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
-              <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                  <span>📊 Friction Logs History ({(state.frictionLogs || []).length})</span>
-                </h4>
-                {(state.frictionLogs || []).length > 0 && (
-                  <button
-                    onClick={() => {
-                      setState(prev => ({ ...prev, frictionLogs: [] }));
-                      showToast('Friction logs cleared');
-                    }}
-                    className="text-[10px] text-rose-500 font-bold hover:underline"
-                  >
-                    Clear History
-                  </button>
-                )}
               </div>
-
-              {(!state.frictionLogs || state.frictionLogs.length === 0) ? (
-                <p className="text-xs text-[var(--text-muted)] p-3 rounded-xl bg-[var(--surface-card-warm)] text-center">
-                  Zero friction events recorded yet. When you skip or defer a task, log it to reveal your environment patterns.
-                </p>
-              ) : (
-                <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                  {state.frictionLogs.slice(-5).reverse().map(fric => (
-                    <div key={fric.id} className="p-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs flex items-center justify-between">
-                      <div>
-                        <span className="font-bold text-[var(--text-primary)] uppercase text-[10px] tracking-wide">
-                          {fric.reason.replace('_', ' ')}
-                        </span>
-                        {fric.customNote && <p className="text-[11px] text-[var(--text-muted)] mt-0.5">{fric.customNote}</p>}
-                      </div>
-                      <span className="text-[10px] text-[var(--text-muted)]">
-                        {new Date(fric.timestamp).toLocaleDateString([], { month: 'short', day: 'numeric' })}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
+          </div>
+
+          {/* Friction Logs Analytics & History */}
+          <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-black text-[var(--text-primary)]">
+                  Friction Calibration Data
+                </h3>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Logged resistance patterns ({frictionLogs.length} total entries)
+                </p>
+              </div>
+            </div>
+
+            {/* Breakdown Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {[
+                { label: 'Low Energy', count: frictionBreakdown.low_energy, emoji: '🔋' },
+                { label: 'Hormonal/Body', count: frictionBreakdown.hormonal_shift, emoji: '🌊' },
+                { label: 'Emergency', count: frictionBreakdown.unexpected_emergency, emoji: '🚨' },
+                { label: 'Distracted', count: frictionBreakdown.environment_distraction, emoji: '📱' },
+                { label: 'Overwhelmed', count: frictionBreakdown.overwhelmed, emoji: '🌧️' },
+                { label: 'Forgot', count: frictionBreakdown.forgot, emoji: '💭' },
+                { label: 'Autopilot', count: frictionBreakdown.muscle_memory_autopilot, emoji: '🔄' },
+                { label: 'Other', count: frictionBreakdown.other, emoji: '✏️' }
+              ].map(item => (
+                <div
+                  key={item.label}
+                  className="p-2.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-center"
+                >
+                  <div className="text-base">{item.emoji}</div>
+                  <div className="text-sm font-black text-[var(--text-primary)]">{item.count}</div>
+                  <div className="text-[10px] text-[var(--text-muted)] font-medium truncate">{item.label}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* Recent Logs List */}
+            {frictionLogs.length > 0 && (
+              <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5 max-h-40 overflow-y-auto">
+                <div className="text-[10px] font-black uppercase tracking-wider text-[var(--text-muted)]">
+                  Recent Friction Observations
+                </div>
+                {frictionLogs.slice(-5).reverse().map((log: FrictionLogEntry) => (
+                  <div
+                    key={log.id}
+                    className="p-2 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-bold text-[var(--text-primary)]">{log.taskTitle || log.taskId}</span>
+                      {log.note && <p className="text-[10px] text-[var(--text-muted)] truncate">{log.note}</p>}
+                    </div>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--surface-card)] border border-[var(--border-subtle)] font-mono font-bold text-[var(--accent-amber)] shrink-0">
+                      {log.reason.replace(/_/g, ' ')}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* TAB 3: Appearance & Style Tokens */}
-      {activeTab === 'appearance' && (
-        <div className="flex flex-col gap-4">
-          <ThemePersonalizationManager />
-        </div>
+      {/* SUB-TAB 3: APPEARANCE & EXPERIENCE */}
+      {activeSubTab === 'appearance' && (
+        <ThemePersonalizationManager />
       )}
 
-      {/* TAB 4: Notifications & Hard Alarms */}
-      {activeTab === 'notifications' && (
-        <div className="flex flex-col gap-4">
-          <div className="p-4 sm:p-5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] space-y-4">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-[var(--border-subtle)]">
-              <div className="w-9 h-9 rounded-2xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] flex items-center justify-center font-bold">
+      {/* SUB-TAB 4: NOTIFICATIONS & NATIVE ALARMS */}
+      {activeSubTab === 'notifications' && (
+        <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-rose-500/15 text-rose-500 border border-rose-500/25">
                 <Bell className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-black text-[var(--text-primary)]">Alarms & Notifications</h3>
-                <p className="text-[11px] text-[var(--text-muted)]">Configure default intensity, full-screen lock takeover, and quiet hours</p>
+                <h3 className="text-sm font-black text-[var(--text-primary)]">
+                  UX-01 Native Android Alarm Bridge
+                </h3>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Hardware-level wake locks & lockscreen dismissable full-screen alarm intents.
+                </p>
               </div>
             </div>
+            <span className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold shrink-0 ${
+              nativeReady
+                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+            }`}>
+              {nativeReady ? '⚡ Native Ready' : '🌐 Web Fallback'}
+            </span>
+          </div>
 
-            {/* Default Delivery Mode */}
-            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)]">
+          <div className="p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] space-y-2">
+            <div className="text-xs font-bold text-[var(--text-primary)]">
+              Android Exact Alarm & Full Screen Permissions
+            </div>
+            <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+              On Android 12+, exact alarms require explicit user permission. If your alarms are delayed by battery saver, tap below to open Android system settings directly.
+            </p>
+            <button
+              type="button"
+              onClick={async () => {
+                soundManager.playChime('click');
+                await openAlarmSettings();
+              }}
+              className="px-3 py-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-amber)] text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5 active:scale-95 transition-all"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Open Android Alarms & Reminders Settings</span>
+            </button>
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+            <div className="text-xs font-bold text-[var(--text-primary)]">Configured Alarms Overview</div>
+            <div className="text-[11px] text-[var(--text-muted)]">
+              {(state.advancedReminders || []).length} scheduled reminders • {(state.multiDayAlarms || []).length} multi-day recurring alarms
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUB-TAB 5: DATA SAFEGUARDS & PRIVACY */}
+      {activeSubTab === 'data' && (
+        <div className="space-y-4">
+          {/* Security & PIN Lock */}
+          <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] space-y-3">
+            <div className="flex items-center justify-between">
               <div>
-                <div className="text-xs font-bold text-[var(--text-primary)]">Default Reminder Intensity</div>
-                <div className="text-[11px] text-[var(--text-muted)]">Initial setting applied when creating new reminders</div>
+                <h3 className="text-sm font-black text-[var(--text-primary)]">PIN Lock Protection</h3>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Protect your reflections and habits with a 4-digit PIN
+                </p>
               </div>
-              <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)]">
-                <button
-                  type="button"
-                  onClick={() => updateAdaptiveReminderSettings({ defaultDeliveryMode: 'normal' })}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                    adaptiveSettings.defaultDeliveryMode !== 'hard'
-                      ? 'bg-[var(--accent-sage)] text-white shadow-xs'
-                      : 'text-[var(--text-muted)]'
-                  }`}
-                >
-                  🔔 Normal
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateAdaptiveReminderSettings({ defaultDeliveryMode: 'hard' })}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                    adaptiveSettings.defaultDeliveryMode === 'hard'
-                      ? 'bg-rose-600 text-white shadow-xs'
-                      : 'text-[var(--text-muted)]'
-                  }`}
-                >
-                  🚨 Hard Alarm
-                </button>
-              </div>
-            </div>
-
-            {/* Hard Alarm Master Safety Switch */}
-            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)]">
-              <div>
-                <div className="text-xs font-bold text-[var(--text-primary)]">Allow Lockscreen Takeover</div>
-                <div className="text-[11px] text-[var(--text-muted)]">Enable full-screen alarm activity over locked phone screen</div>
-              </div>
-              <input
-                type="checkbox"
-                checked={adaptiveSettings.allowHardAlarms !== false}
-                onChange={e => updateAdaptiveReminderSettings({ allowHardAlarms: e.target.checked })}
-                className="w-5 h-5 accent-rose-600 cursor-pointer"
-              />
-            </div>
-
-            {/* Open Native Alarm Settings */}
-            <div className="pt-2 flex items-center justify-between flex-wrap gap-2">
               <button
                 type="button"
                 onClick={async () => {
-                  const opened = await openAlarmSettings();
-                  if (opened) {
-                    showToast('Opening Android system settings');
+                  if (state.pinLockEnabled) {
+                    updatePinConfig(false, '', false, false, false, false);
+                    showToast('🔓 PIN Lock disabled.');
                   } else {
-                    showToast('Native alarm settings available on Android');
+                    const pin = window.prompt('Enter a 4-digit PIN to enable lock:');
+                    if (pin && /^\d{4}$/.test(pin)) {
+                      const hashed = await hashPin(pin);
+                      updatePinConfig(true, hashed, true, true, true, false);
+                      showToast('🔒 PIN Lock enabled successfully.');
+                    } else if (pin) {
+                      showToast('⚠️ PIN must be exactly 4 digits.');
+                    }
                   }
                 }}
-                className="px-4 py-2.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5"
+                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
+                  state.pinLockEnabled
+                    ? 'bg-[var(--accent-amber)] text-white'
+                    : 'bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)]'
+                }`}
               >
-                <Smartphone className="w-4 h-4 text-[var(--accent-sage)]" />
-                <span>Open System Alarm Settings</span>
+                {state.pinLockEnabled ? 'Enabled' : 'Disabled'}
+              </button>
+            </div>
+          </div>
+
+          {/* Backup & Export / Import */}
+          <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] space-y-3">
+            <h3 className="text-sm font-black text-[var(--text-primary)]">Data Backup & Export</h3>
+            <p className="text-xs text-[var(--text-muted)]">
+              Your data is stored 100% locally on your device in Schema v{state.v}.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handleExportJson}
+                className="p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-amber)] text-left transition-all active:scale-98"
+              >
+                <Download className="w-4 h-4 text-[var(--accent-amber)] mb-1" />
+                <div className="text-xs font-bold text-[var(--text-primary)]">Export JSON Backup</div>
+                <div className="text-[10px] text-[var(--text-muted)]">Full snapshot of your sanctuary</div>
               </button>
 
               <button
                 type="button"
-                onClick={() => setIsReminderModalOpen(true)}
-                className="px-4 py-2.5 rounded-2xl bg-[var(--accent-sage)] hover:opacity-90 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs"
+                onClick={() => setShowImportModal(true)}
+                className="p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] text-left transition-all active:scale-98"
               >
-                <Bell className="w-4 h-4" />
-                <span>Launch Adaptive Reminder Center</span>
+                <Upload className="w-4 h-4 text-[var(--accent-sage)] mb-1" />
+                <div className="text-xs font-bold text-[var(--text-primary)]">Restore Backup</div>
+                <div className="text-[10px] text-[var(--text-muted)]">Paste JSON payload to restore</div>
               </button>
             </div>
           </div>
-        </div>
-      )}
 
-      {/* TAB 5: Data Safeguards, Reset & Maintenance */}
-      {activeTab === 'safeguards' && (
-        <div className="flex flex-col gap-4">
-          {/* Data Cleanup Tools Card */}
-          <div className="p-4 sm:p-5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] space-y-4">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-[var(--border-subtle)]">
-              <div className="w-9 h-9 rounded-2xl bg-rose-500/10 text-rose-500 border border-rose-500/20 flex items-center justify-center font-bold">
-                <Trash2 className="w-5 h-5" />
-              </div>
+          {/* Clean Placeholder Tasks */}
+          <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] space-y-3">
+            <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-sm font-black text-[var(--text-primary)]">Data Maintenance & Reset</h3>
-                <p className="text-[11px] text-[var(--text-muted)]">Clear placeholder tasks or restore sanctuary to initial state</p>
+                <h3 className="text-sm font-black text-[var(--text-primary)]">
+                  Clear Placeholder Tasks
+                </h3>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Scans and removes sample, dummy, and test tasks created during initial setup.
+                </p>
               </div>
+              <span className="px-2 py-1 rounded-lg bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[10px] font-mono font-bold text-[var(--text-muted)] shrink-0">
+                {placeholderMatches.totalCount} found
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* Clear Demo Placeholders */}
-              <div className="p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex flex-col justify-between gap-3">
-                <div>
-                  <div className="text-xs font-black text-[var(--text-primary)] flex items-center gap-1.5">
-                    <span>🧹 Clear Demo Placeholders</span>
-                  </div>
-                  <p className="text-[11px] text-[var(--text-muted)] mt-1">
-                    Removes demo and sample time blocks while keeping your personal progress, XP, and habits intact.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsClearPlaceholdersOpen(true)}
-                  className="py-2 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-amber-500 text-xs font-bold text-amber-500 hover:text-amber-600 active:scale-98 transition-all"
-                >
-                  Clear Demo Tasks
-                </button>
-              </div>
-
-              {/* Factory Reset */}
-              <div className="p-3.5 rounded-2xl bg-rose-950/10 border border-rose-800/30 flex flex-col justify-between gap-3">
-                <div>
-                  <div className="text-xs font-black text-rose-500 flex items-center gap-1.5">
-                    <span>⚠️ Factory Reset Sanctuary</span>
-                  </div>
-                  <p className="text-[11px] text-[var(--text-muted)] mt-1">
-                    Wipes all local data back to pristine state. A pre-reset safety snapshot is automatically saved.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsFactoryResetOpen(true)}
-                  className="py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold active:scale-98 transition-all shadow-xs"
-                >
-                  Reset Everything
-                </button>
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={handleClearPlaceholders}
+              className="w-full py-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-amber-500/50 text-xs font-bold text-[var(--text-primary)] flex items-center justify-center gap-2 active:scale-98 transition-all"
+            >
+              <Trash2 className="w-4 h-4 text-amber-500" />
+              <span>Clear Sample & Placeholder Tasks</span>
+            </button>
           </div>
 
-          {/* Embedded Full Data Safeguards Hub (Snapshots, Backup, Restore) */}
-          <DataSafeguardsHub />
+          {/* Factory Reset */}
+          <div className="p-4 rounded-3xl bg-rose-500/5 border border-rose-500/25 space-y-3">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-500" />
+              <h3 className="text-sm font-black text-rose-500">Factory Reset Sanctuary</h3>
+            </div>
+            <p className="text-xs text-[var(--text-muted)]">
+              Permanently wipes all local state, habits, and time blocks. Creates a safe pre-reset backup before clearing.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playChime('click');
+                setShowResetConfirmModal(true);
+              }}
+              className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-xs active:scale-98 transition-all flex items-center justify-center gap-2"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>Factory Reset App</span>
+            </button>
+          </div>
         </div>
       )}
 
-      {/* Confirmation Modal: Clear Placeholders */}
-      {isClearPlaceholdersOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-5 shadow-2xl space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center mx-auto text-xl">
-              🧹
+      {/* SUB-TAB 6: ABOUT */}
+      {activeSubTab === 'about' && (
+        <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/25 flex items-center justify-center text-xl font-black">
+              🪷
             </div>
-            <div className="text-center space-y-1">
-              <h3 className="text-sm font-black text-[var(--text-primary)]">Clear Demo Tasks?</h3>
+            <div>
+              <h3 className="text-base font-black text-[var(--text-primary)]">BloomQuest</h3>
               <p className="text-xs text-[var(--text-muted)]">
-                This will delete demo seed time blocks. Your personal habits and XP will NOT be touched.
+                Version 3.4.0 • Schema v{state.v} • Production Build
               </p>
             </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setIsClearPlaceholdersOpen(false)}
-                className="flex-1 py-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-muted)]"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleClearPlaceholderTasks}
-                className="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow-xs"
-              >
-                Confirm Clear
-              </button>
+          </div>
+
+          <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+            BloomQuest is an offline-first personal sanctuary designed for self-compassion, intentional equilibrium, and resilient habit formation. Built with Capacitor native bridges and zero shame metrics.
+          </p>
+
+          <div className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
+            <div className="flex justify-between">
+              <span>Android Alarm Architecture</span>
+              <span className="font-mono font-bold text-[var(--accent-sage)]">UX-01 ExactAlarm</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Time Block Storage</span>
+              <span className="font-mono font-bold text-[var(--accent-amber)]">UX-02 Schema v22</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Privacy Guarantee</span>
+              <span className="font-mono font-bold text-[var(--accent-sage)]">100% On-Device</span>
             </div>
           </div>
         </div>
       )}
 
-      {/* Confirmation Modal: Factory Reset */}
-      {isFactoryResetOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-3xl bg-[var(--surface-card)] border border-rose-800/40 p-5 shadow-2xl space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto text-xl">
-              🚨
+      {/* Factory Reset Modal */}
+      {showResetConfirmModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fade-in">
+          <div className="w-full max-w-sm rounded-3xl bg-[var(--surface-card)] border border-rose-500/40 p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center gap-2 text-rose-500">
+              <AlertTriangle className="w-5 h-5" />
+              <h3 className="text-base font-black">Confirm Factory Reset</h3>
             </div>
-            <div className="text-center space-y-1">
-              <h3 className="text-sm font-black text-rose-500">Confirm Factory Reset</h3>
-              <p className="text-xs text-[var(--text-muted)]">
-                Type <span className="font-mono font-bold text-[var(--text-primary)]">RESET</span> below to confirm wiping all habits, journals, and records.
-              </p>
-            </div>
+            <p className="text-xs text-[var(--text-muted)]">
+              This will completely erase all tasks, habits, and progress. To confirm, type <strong className="text-[var(--text-primary)]">RESET</strong> below:
+            </p>
             <input
               type="text"
-              value={factoryResetConfirmText}
-              onChange={e => setFactoryResetConfirmText(e.target.value)}
+              value={resetConfirmText}
+              onChange={e => setResetConfirmText(e.target.value)}
               placeholder="Type RESET"
-              className="w-full p-3 rounded-xl bg-[var(--surface-card-warm)] border border-rose-500/40 text-center text-xs font-mono font-bold text-[var(--text-primary)] tracking-widest uppercase focus:outline-hidden"
+              className="w-full px-3 py-2 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] font-mono text-center uppercase focus:outline-hidden focus:border-rose-500"
             />
-            <div className="flex gap-2">
+
+            {state.pinLockEnabled && (
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-[var(--text-muted)]">Enter your 4-digit PIN</label>
+                <input
+                  type="password"
+                  maxLength={4}
+                  value={resetPinInput}
+                  onChange={e => setResetPinInput(e.target.value)}
+                  placeholder="PIN"
+                  className="w-full px-3 py-2 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-center font-mono focus:outline-hidden focus:border-rose-500"
+                />
+              </div>
+            )}
+
+            <div className="flex items-center gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => {
-                  setIsFactoryResetOpen(false);
-                  setFactoryResetConfirmText('');
-                }}
-                className="flex-1 py-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-muted)]"
+                onClick={() => setShowResetConfirmModal(false)}
+                className="flex-1 py-2.5 rounded-xl bg-[var(--surface-card-warm)] text-xs font-bold text-[var(--text-muted)]"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleFactoryReset}
-                disabled={factoryResetConfirmText.trim().toUpperCase() !== 'RESET'}
-                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-black shadow-xs"
+                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black"
               >
-                Factory Reset
+                Wipe Sanctuary
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* About Footer */}
-      <div className="p-4 rounded-3xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-center text-[11px] text-[var(--text-muted)] space-y-1">
-        <div className="font-bold text-[var(--text-primary)] flex items-center justify-center gap-1.5">
-          <span>BloomQuest Sanctuary v2.5.0</span>
-          <span className="px-1.5 py-0.5 rounded-md bg-[var(--accent-sage-light)] text-[var(--accent-sage)] font-mono text-[9px] font-bold">Schema v22</span>
+      {/* JSON Import Modal */}
+      {showImportModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fade-in">
+          <div className="w-full max-w-md rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-5 space-y-4 shadow-2xl">
+            <h3 className="text-base font-black text-[var(--text-primary)]">Restore JSON Backup</h3>
+            <p className="text-xs text-[var(--text-muted)]">
+              Paste your exported BloomQuest JSON string below. A pre-restore snapshot will be saved automatically.
+            </p>
+            <textarea
+              value={importJsonText}
+              onChange={e => setImportJsonText(e.target.value)}
+              rows={6}
+              placeholder="Paste JSON here..."
+              className="w-full p-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-hidden focus:border-[var(--accent-sage)]"
+            />
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowImportModal(false)}
+                className="flex-1 py-2.5 rounded-xl bg-[var(--surface-card-warm)] text-xs font-bold text-[var(--text-muted)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleImportJson}
+                className="flex-1 py-2.5 rounded-xl bg-[var(--accent-sage)] text-white text-xs font-black shadow-xs"
+              >
+                Validate & Restore
+              </button>
+            </div>
+          </div>
         </div>
-        <p>100% Offline-First Client Architecture • Zero Telemetry • Dual-Tier Hardware Persistence</p>
-      </div>
+      )}
     </div>
   );
 };

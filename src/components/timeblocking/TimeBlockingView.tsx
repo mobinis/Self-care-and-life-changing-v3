@@ -110,7 +110,8 @@ export const TimeBlockingView: React.FC = () => {
     openQuickAdd,
     saveJournalEntry,
     setActiveTab: setGlobalActiveTab,
-    triggerAlarmModal
+    triggerAlarmModal,
+    updateTimeBlocks
   } = useApp();
 
   const [state, setState] = useState<TimeBlockingState>(() => loadTimeBlockingState(appState));
@@ -349,11 +350,18 @@ export const TimeBlockingView: React.FC = () => {
     return () => clearInterval(timer);
   }, []);
 
-  // Auto-save on state change to both legacy localStorage and AppContext state
+  // Auto-save on state change to AppContext state (UX-02 Schema v22 unified storage)
   useEffect(() => {
-    saveTimeBlockingState(state);
+    updateTimeBlocks(state.tasks);
     setAppState(prev => syncTimeBlockingToAppState(state, prev));
-  }, [state, setAppState]);
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.removeItem('sch_timeblocking_v1');
+      }
+    } catch {
+      // safe fallback in test environments
+    }
+  }, [state, setAppState, updateTimeBlocks]);
 
   const categoriesMap = useMemo(() => {
     const map = new Map<string, CategoryTag>();

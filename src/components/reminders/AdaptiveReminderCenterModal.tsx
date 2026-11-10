@@ -34,6 +34,12 @@ import {
   requestWebNotificationPermission,
   DEFAULT_ADAPTIVE_REMINDER_SETTINGS
 } from '../../utils/adaptiveReminderEngine';
+import {
+  scheduleHardAlarm,
+  cancelHardAlarm,
+  isNativeAlarmAvailable,
+  openAlarmSettings
+} from '../../services/NativeAlarmBridge';
 
 interface Props {
   isOpen: boolean;
@@ -997,6 +1003,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                       const [hours, mins] = customTime.split(':').map(Number);
                       const targetDate = new Date(customDate);
                       targetDate.setHours(hours || 12, mins || 0, 0, 0);
+                      const assignedId = editingReminderId || ('custom_' + Date.now());
 
                       if (editingReminderId) {
                         updateAdvancedReminder(editingReminderId, {
@@ -1013,7 +1020,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                       } else {
                         addAdvancedReminder({
                           title: customTitle.trim(),
-                          linkedEntityId: 'custom_' + Date.now(),
+                          linkedEntityId: assignedId,
                           linkedEntityType: 'custom',
                           scheduledTime: targetDate.getTime(),
                           alertLevel: customDeliveryMode === 'intrusive' ? 'high_priority' : 'normal',
@@ -1023,6 +1030,12 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                           snoozeDurationMinutes: customSnoozeMinutes,
                           status: 'pending'
                         });
+                      }
+
+                      if (customDeliveryMode === 'intrusive') {
+                        scheduleHardAlarm(assignedId, targetDate.getTime(), customTitle.trim()).catch(() => {});
+                      } else if (editingReminderId) {
+                        cancelHardAlarm(editingReminderId).catch(() => {});
                       }
 
                       setCustomTitle('');
@@ -1255,7 +1268,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                               const hours = String(d.getHours()).padStart(2, '0');
                               const minutes = String(d.getMinutes()).padStart(2, '0');
                               setCustomTime(`${hours}:${minutes}`);
-                              setCustomDeliveryMode(rem.deliveryMode || (rem.alertLevel === 'high_priority' ? 'intrusive' : 'normal'));
+                              setCustomDeliveryMode(rem.deliveryMode === 'intrusive' || rem.alertLevel === 'high_priority' ? 'intrusive' : 'normal');
                               setCustomSoundPreset(rem.soundPreset || 'tibetan_bell');
                               setCustomVibration((rem.vibrationPattern as any) || 'pulse');
                               setCustomSnoozeMinutes(rem.snoozeDurationMinutes || 10);
@@ -1285,7 +1298,10 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                           </button>
 
                           <button
-                            onClick={() => deleteAdvancedReminder(rem.id)}
+                            onClick={() => {
+                              cancelHardAlarm(rem.id).catch(() => {});
+                              deleteAdvancedReminder(rem.id);
+                            }}
                             className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-rose-400 light:bg-[#FAF9F5] light:border-[#E5E3DA]"
                             title="Delete reminder"
                           >

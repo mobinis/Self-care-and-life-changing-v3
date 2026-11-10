@@ -32,6 +32,7 @@ import { RoutineFlow, ConnectedTimeBlock } from '../types';
 import { getTodayFocusSummary } from '../utils/crossScreenSyncEngine';
 import { parseTimeMinutes, loadTimeBlockingState } from '../utils/timeBlockingEngine';
 import { timeBlockTaskToConnectedTimeBlock } from '../services/relationshipEngine';
+import { FrictionLogModal } from '../components/habits/FrictionLogModal';
 
 export const TodayScreen: React.FC = () => {
   const {
@@ -44,6 +45,9 @@ export const TodayScreen: React.FC = () => {
     incrementCountHabit,
     togglePillar,
     toggleLowEnergy,
+    mvdModeEnabled,
+    toggleMvdMode,
+    mvdEssentialTaskIds,
     awardXp,
     awardCoins,
     setActiveTab,
@@ -59,6 +63,12 @@ export const TodayScreen: React.FC = () => {
   const [isBreathOpen, setIsBreathOpen] = useState<boolean>(false);
   const [isEditChecklistOpen, setIsEditChecklistOpen] = useState<boolean>(false);
   const [isHabitsExpanded, setIsHabitsExpanded] = useState<boolean>(false);
+  const [isFrictionModalOpen, setIsFrictionModalOpen] = useState<boolean>(false);
+  const [frictionTarget, setFrictionTarget] = useState<{
+    taskId: string;
+    taskTitle: string;
+    scheduledTime?: string;
+  }>({ taskId: '', taskTitle: '' });
 
   const today = DateUtils.todayStr();
 
@@ -103,10 +113,15 @@ export const TodayScreen: React.FC = () => {
     });
   }, [activePillars, state.nodes, state.ev, today]);
 
-  // Filtered habits list
+  // Filtered habits list: check both MVD mode and low energy mode
   const allHabits = state.nodes.filter(n => n.p !== '0');
-  const visibleHabits = state.lowEnergyMode
-    ? allHabits.filter(h => state.lowEnergyEssentialIds.includes(h.id))
+  const isMvdOrLowEnergy = mvdModeEnabled || state.lowEnergyMode;
+  const essentialIds = mvdModeEnabled
+    ? (mvdEssentialTaskIds && mvdEssentialTaskIds.length > 0 ? mvdEssentialTaskIds : state.lowEnergyEssentialIds)
+    : state.lowEnergyEssentialIds;
+
+  const visibleHabits = isMvdOrLowEnergy
+    ? allHabits.filter(h => essentialIds.includes(h.id))
     : allHabits;
 
   const isHabitChecked = (id: string) => state.ev.some(e => e.n === id && e.d === today);
@@ -299,6 +314,35 @@ export const TodayScreen: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-4 pb-12">
+      {/* Minimum Viable Day (MVD) Active Banner */}
+      {mvdModeEnabled && (
+        <div className="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-between gap-3 animate-fade-in shadow-xs">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="text-xl shrink-0">🛡️</span>
+            <div className="min-w-0">
+              <div className="text-xs font-black text-amber-500 flex items-center gap-1.5 flex-wrap">
+                <span>Minimum Viable Day Active</span>
+                <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400 font-mono font-bold">
+                  Low Cognitive Load
+                </span>
+              </div>
+              <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                Focusing strictly on non-negotiable micro-wins. Zero guilt, full self-compassion.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              toggleMvdMode();
+            }}
+            className="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-black shrink-0 active:scale-95 transition-all"
+          >
+            Exit MVD
+          </button>
+        </div>
+      )}
+
       {/* 1. HYBRID Daily Command Center: Hero Greeting & Daily Focus Card */}
       <section aria-label="Daily greeting and focus" className="relative overflow-hidden rounded-[1.75rem] bg-gradient-to-b from-[#FED7AA]/50 via-[#FFEDD5]/30 to-[var(--surface-card)] dark:from-[#2D2318] dark:via-[#1E1A17] dark:to-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] p-4 sm:p-5 transition-all">
         {/* Soft Sunlit Glow Atmosphere */}
@@ -535,24 +579,43 @@ export const TodayScreen: React.FC = () => {
                 </div>
 
                 {/* Status or Interactive Check */}
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
                   {isDone ? (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 flex items-center gap-1">
                       <Check className="w-3 h-3 stroke-[3]" />
                       <span>Done</span>
                     </span>
                   ) : (
-                    <button
-                      onClick={() => {
-                        soundManager.playChime('click');
-                        completeTimeBlock(block.id);
-                        showToast(`✨ Completed block: "${block.title}"`);
-                      }}
-                      aria-label={`Mark ${block.title} completed`}
-                      className="w-8 h-8 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] text-[var(--text-muted)] hover:text-[var(--accent-sage)] flex items-center justify-center transition-all active:scale-90"
-                    >
-                      <Check className="w-4 h-4" />
-                    </button>
+                    <>
+                      <button
+                        onClick={() => {
+                          soundManager.playChime('click');
+                          setFrictionTarget({
+                            taskId: block.id,
+                            taskTitle: block.title,
+                            scheduledTime: block.startTime
+                          });
+                          setIsFrictionModalOpen(true);
+                        }}
+                        aria-label={`Log friction for ${block.title}`}
+                        title="Log pause / friction with self-compassion"
+                        className="w-8 h-8 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-amber-500/50 text-[var(--text-muted)] hover:text-amber-500 flex items-center justify-center transition-all active:scale-90"
+                      >
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          soundManager.playChime('click');
+                          completeTimeBlock(block.id);
+                          showToast(`✨ Completed block: "${block.title}"`);
+                        }}
+                        aria-label={`Mark ${block.title} completed`}
+                        className="w-8 h-8 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] text-[var(--text-muted)] hover:text-[var(--accent-sage)] flex items-center justify-center transition-all active:scale-90"
+                      >
+                        <Check className="w-4 h-4" />
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -804,6 +867,15 @@ export const TodayScreen: React.FC = () => {
       <EditDailyChecklistModal
         isOpen={isEditChecklistOpen}
         onClose={() => setIsEditChecklistOpen(false)}
+      />
+
+      {/* Friction & Compassion Log Modal */}
+      <FrictionLogModal
+        isOpen={isFrictionModalOpen}
+        onClose={() => setIsFrictionModalOpen(false)}
+        taskId={frictionTarget.taskId}
+        taskTitle={frictionTarget.taskTitle}
+        scheduledTime={frictionTarget.scheduledTime}
       />
     </div>
   );

@@ -51,7 +51,8 @@ import {
   AdvancedReminder,
   QuietHourSchedule,
   WorkoutTimerConfig,
-  FrictionLogEntry
+  FrictionLogEntry,
+  TimeBlockTask
 } from '../types';
 import { SeedData } from '../data/seedData';
 import { DateUtils } from '../utils/dateUtils';
@@ -160,7 +161,13 @@ interface AppContextType {
   lockNow: () => void;
   toggleLowEnergy: () => void;
   mvdModeEnabled: boolean;
+  setMvdModeEnabled: (enabled: boolean) => void;
   toggleMvdMode: () => void;
+  mvdEssentialTaskIds: string[];
+  setMvdEssentialTaskIds: (ids: string[]) => void;
+  frictionLogs: FrictionLogEntry[];
+  updateTimeBlocks: (tasks: TimeBlockTask[]) => void;
+  dispatch: (action: any) => void;
   logFriction: (entry: FrictionLogEntry) => void;
   nativePermissions: NativePermissionStatus;
   refreshNativePermissions: () => Promise<void>;
@@ -1285,6 +1292,47 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   }, [showToast]);
 
   const toggleMvdMode = toggleLowEnergy;
+
+  const setMvdModeEnabled = useCallback((enabled: boolean) => {
+    setState(prev => ({
+      ...prev,
+      lowEnergyMode: enabled,
+      mvdModeEnabled: enabled
+    }));
+  }, []);
+
+  const mvdEssentialTaskIds = useMemo(() => {
+    return state.mvdEssentialTaskIds && state.mvdEssentialTaskIds.length > 0
+      ? state.mvdEssentialTaskIds
+      : state.lowEnergyEssentialIds || [];
+  }, [state.mvdEssentialTaskIds, state.lowEnergyEssentialIds]);
+
+  const setMvdEssentialTaskIds = useCallback((ids: string[]) => {
+    setState(prev => ({
+      ...prev,
+      mvdEssentialTaskIds: ids,
+      lowEnergyEssentialIds: ids
+    }));
+  }, []);
+
+  const updateTimeBlocks = useCallback((tasks: TimeBlockTask[]) => {
+    setState(prev => ({
+      ...prev,
+      timeBlocks: tasks
+    }));
+  }, []);
+
+  const frictionLogs = state.frictionLogs || [];
+
+  const dispatch = useCallback((action: any) => {
+    if (action.type === 'SYNC_IMPORT_DATA' && action.payload) {
+      setState(prev => ({
+        ...prev,
+        ...action.payload,
+        updatedAt: Date.now()
+      }));
+    }
+  }, []);
 
   const toggleTheme = () => {
     setState(prev => ({
@@ -4233,7 +4281,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           date: cb.date,
           time: cb.startTime,
           completed: cb.outcome === 'completed',
-          hardAlarmEnabled: cb.designation === 'locked',
+          hardAlarmEnabled: (cb.designation as string) === 'locked',
           reminderEnabled: true,
           notes: cb.notes
         });
@@ -4579,7 +4627,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         lockNow,
         toggleLowEnergy,
         mvdModeEnabled,
+        setMvdModeEnabled,
         toggleMvdMode,
+        mvdEssentialTaskIds,
+        setMvdEssentialTaskIds,
+        frictionLogs,
+        updateTimeBlocks,
+        dispatch,
         logFriction,
         nativePermissions,
         refreshNativePermissions,

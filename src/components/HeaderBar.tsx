@@ -11,7 +11,9 @@ import {
   Download,
   MoreHorizontal,
   X,
-  ChevronLeft
+  ChevronLeft,
+  Settings,
+  Shield
 } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
 
@@ -36,6 +38,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
     setActiveTab,
     toggleTheme,
     toggleLowEnergy,
+    mvdModeEnabled,
+    toggleMvdMode,
     lockNow,
     activeReminders,
     setIsReminderModalOpen,
@@ -104,6 +108,12 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
           title: 'Urge Surfing',
           subtitle: 'Mindful Craving Regulation & Wave Timer',
           emoji: '🌊'
+        };
+      case 'settings':
+        return {
+          title: 'Settings & Controls',
+          subtitle: 'Personalize, safeguard, and calibrate your sanctuary',
+          emoji: '⚙️'
         };
       default:
         return {
@@ -182,6 +192,29 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
             </div>
           )}
 
+          {/* MVD Mode Toggle Button */}
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              toggleMvdMode();
+            }}
+            title={mvdModeEnabled ? 'Minimum Viable Day (MVD) Active — Tap to restore all tasks' : 'Switch to Minimum Viable Day (MVD Mode)'}
+            aria-label="Toggle Minimum Viable Day"
+            className={`relative w-10 h-10 rounded-2xl border transition-all active:scale-95 flex items-center justify-center ${
+              mvdModeEnabled
+                ? 'bg-amber-500/20 border-amber-500 text-amber-500 shadow-xs'
+                : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)]'
+            }`}
+          >
+            <Shield className={`w-4 h-4 ${mvdModeEnabled ? 'stroke-[2.5] text-amber-500 animate-pulse' : ''}`} />
+            {mvdModeEnabled && (
+              <span className="absolute -bottom-1 px-1 rounded-xs bg-amber-500 text-white text-[7px] font-black leading-tight tracking-tighter">
+                MVD
+              </span>
+            )}
+          </button>
+
+
           {/* Adaptive Reminder Notification Bell */}
           <button
             onClick={() => {
@@ -213,6 +246,24 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
               <Moon className="w-4 h-4 text-[var(--accent-sage)]" />
             )}
           </button>
+
+          {/* Settings Screen Gear Trigger */}
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              setActiveTab('settings');
+            }}
+            title="Settings & Sanctuary Controls"
+            aria-label="Settings"
+            className={`w-10 h-10 rounded-2xl border transition-colors active:scale-95 flex items-center justify-center ${
+              activeTab === 'settings'
+                ? 'bg-[var(--accent-amber-light)] border-[var(--accent-amber)] text-[var(--accent-amber)]'
+                : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)]'
+            }`}
+          >
+            <Settings className="w-4 h-4" />
+          </button>
+
 
           {/* More Utilities Menu Trigger */}
           <div className="relative">
