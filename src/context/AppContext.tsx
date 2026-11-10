@@ -50,9 +50,7 @@ import {
   ExplorationItem,
   AdvancedReminder,
   QuietHourSchedule,
-  WorkoutTimerConfig,
-  FrictionLog,
-  TimeBlockTask
+  WorkoutTimerConfig
 } from '../types';
 import { SeedData } from '../data/seedData';
 import { DateUtils } from '../utils/dateUtils';
@@ -85,9 +83,8 @@ import {
   linkSkillToDomain,
   unlinkSkillFromDomain
 } from '../services/relationshipEngine';
-import { nativeReminderBridge, NativePermissionStatus } from '../services/nativeReminderBridge';
 
-export type NavigationTab = 'today' | 'timeblocking' | 'body' | 'workout' | 'growth' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio' | 'settings';
+export type NavigationTab = 'today' | 'timeblocking' | 'body' | 'workout' | 'growth' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio';
 
 interface AppContextType {
   state: AppState;
@@ -275,16 +272,10 @@ interface AppContextType {
   clearReminderSnooze: (reminderId: string) => void;
 
   // Multi-Day Alarms
-  addMultiDayAlarm: (alarm: Omit<MultiDayAlarm, 'id'> & { id?: string }) => MultiDayAlarm;
+  addMultiDayAlarm: (alarm: Omit<MultiDayAlarm, 'id'>) => void;
   updateMultiDayAlarm: (id: string, updates: Partial<MultiDayAlarm>) => void;
   deleteMultiDayAlarm: (id: string) => void;
   toggleMultiDayAlarm: (id: string) => void;
-
-  // Native Android Alarm Bridge
-  nativePermissionStatus: NativePermissionStatus;
-  requestExactAlarmPermission: () => Promise<void>;
-  requestNotificationPermission: () => Promise<void>;
-  refreshNativePermissions: () => Promise<void>;
 
   // BQ-007: Unified Tasks, Goals & Time Blocks
   addConnectedTask: (task: Omit<ConnectedTask, 'id' | 'createdAt' | 'updatedAt'>) => ConnectedTask;
@@ -346,7 +337,7 @@ interface AppContextType {
   convertExplorationToTaskOrGoal: (id: string, type: 'task' | 'goal') => void;
 
   // Next-Phase: Advanced Reminders & Alarms
-  addAdvancedReminder: (reminder: Omit<AdvancedReminder, 'id' | 'createdAt' | 'updatedAt' | 'snoozeCount'> & { id?: string }) => AdvancedReminder;
+  addAdvancedReminder: (reminder: Omit<AdvancedReminder, 'id' | 'createdAt' | 'updatedAt' | 'snoozeCount'>) => AdvancedReminder;
   updateAdvancedReminder: (id: string, updates: Partial<AdvancedReminder>) => void;
   deleteAdvancedReminder: (id: string) => void;
   triggerAlarmModal: (reminder: AdvancedReminder) => void;
@@ -360,25 +351,11 @@ interface AppContextType {
 
   // Next-Phase: Workout Preparation Timer
   updateWorkoutTimerConfig: (updates: Partial<WorkoutTimerConfig>) => void;
-
-  // Resilience & Friction System (Schema v22)
-  mvdModeEnabled: boolean;
-  setMvdModeEnabled: (enabled: boolean) => void;
-  toggleMvdMode: () => void;
-  mvdEssentialTaskIds: string[];
-  setMvdEssentialTaskIds: (ids: string[]) => void;
-  frictionLogs: FrictionLog[];
-  logFriction: (friction: Omit<FrictionLog, 'id' | 'timestamp'> & { id?: string; timestamp?: number }) => void;
-
-  // Unified Time Block Storage (Schema v22)
-  timeBlocks: TimeBlockTask[];
-  updateTimeBlocks: (blocks: TimeBlockTask[] | ((prev: TimeBlockTask[]) => TimeBlockTask[])) => void;
-  dispatch: (action: { type: string; payload?: any }) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'bloomquest_state_v22';
+const STORAGE_KEY = 'bloomquest_state_v21';
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [currentVariant, setCurrentVariant] = useState<AppVariantId>(() => getActiveVariantId());
@@ -390,7 +367,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       const variantKey = `selfcare_hero_${activeVar}_hardware_state`;
       const saved = localStorage.getItem(variantKey) ||
                     localStorage.getItem(STORAGE_KEY) ||
-                    localStorage.getItem('bloomquest_state_v21') ||
                     localStorage.getItem('bloomquest_state_v20') ||
                     localStorage.getItem('bloomquest_state_v19');
       if (saved) {
@@ -2881,46 +2857,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [isReminderModalOpen, setIsReminderModalOpen] = useState<boolean>(false);
   const [reminderTick, setReminderTick] = useState<number>(0);
 
-  // Native Android Alarm Bridge State
-  const [nativePermissionStatus, setNativePermissionStatus] = useState<NativePermissionStatus>({
-    isNative: false,
-    exactAlarmAllowed: true,
-    notificationsAllowed: false,
-    fullScreenIntentAllowed: true
-  });
-
-  const refreshNativePermissions = useCallback(async () => {
-    const status = await nativeReminderBridge.getPermissions();
-    setNativePermissionStatus(status);
-  }, []);
-
-  const requestExactAlarmPermission = useCallback(async () => {
-    await nativeReminderBridge.requestExactAlarmPermission();
-    setTimeout(() => refreshNativePermissions(), 1200);
-  }, [refreshNativePermissions]);
-
-  const requestNotificationPermission = useCallback(async () => {
-    await nativeReminderBridge.requestNotificationPermission();
-    setTimeout(() => refreshNativePermissions(), 1200);
-  }, [refreshNativePermissions]);
-
-  // Sync permissions and listen for native alarm actions
-  useEffect(() => {
-    refreshNativePermissions();
-    const unsub = nativeReminderBridge.subscribeToNativeActions(({ action }) => {
-      if (action === 'complete') {
-        awardXp(20, 'Completed native reminder');
-        awardCoins(2);
-        showToast('✓ Native alarm completed & logged (+20 XP)');
-        soundManager.playChime('success');
-      } else if (action === 'snooze') {
-        showToast('⏰ Alarm snoozed for 10 minutes');
-        soundManager.playChime('click');
-      }
-    });
-    return unsub;
-  }, [refreshNativePermissions, awardXp, awardCoins, showToast]);
-
   useEffect(() => {
     const timer = setInterval(() => {
       setReminderTick(t => t + 1);
@@ -3002,65 +2938,30 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     });
   }, []);
 
-  // Multi-Day Alarms Implementation with Native Bridge Sync
-  const addMultiDayAlarm = (alarmData: Omit<MultiDayAlarm, 'id'> & { id?: string }): MultiDayAlarm => {
-    const defaultMode = state.adaptiveReminderSettings?.defaultDeliveryMode || 'normal';
+  // Multi-Day Alarms Implementation
+  const addMultiDayAlarm = (alarmData: Omit<MultiDayAlarm, 'id'>) => {
     const newAlarm: MultiDayAlarm = {
-      id: alarmData.id || ('alarm_' + Date.now()),
-      deliveryMode: alarmData.deliveryMode || defaultMode,
+      id: 'alarm_' + Date.now(),
       ...alarmData
     };
     setState(prev => ({
       ...prev,
       multiDayAlarms: [...(prev.multiDayAlarms || []), newAlarm]
     }));
-
-    // Synchronize to Android Native Scheduler
-    if (newAlarm.enabled) {
-      nativeReminderBridge.scheduleReminder({
-        id: newAlarm.id,
-        title: newAlarm.label,
-        time: newAlarm.times[0] || '09:00',
-        deliveryMode: newAlarm.deliveryMode || defaultMode,
-        days: newAlarm.daysOfWeek,
-        enabled: true
-      });
-    }
-
     soundManager.playChime('success');
-    showToast(`⏰ ${newAlarm.deliveryMode === 'hard' ? '🚨 Hard Alarm' : 'Reminder'} "${alarmData.label}" scheduled!`);
-    return newAlarm;
+    showToast(`⏰ Alarm "${alarmData.label}" scheduled!`);
   };
 
   const updateMultiDayAlarm = (id: string, updates: Partial<MultiDayAlarm>) => {
-    setState(prev => {
-      const updatedList = (prev.multiDayAlarms || []).map(a => {
-        if (a.id === id) {
-          const updated = { ...a, ...updates };
-          if (updated.enabled) {
-            nativeReminderBridge.scheduleReminder({
-              id: updated.id,
-              title: updated.label,
-              time: updated.times[0] || '09:00',
-              deliveryMode: updated.deliveryMode || 'normal',
-              days: updated.daysOfWeek,
-              enabled: true
-            });
-          } else {
-            nativeReminderBridge.cancelReminder(id);
-          }
-          return updated;
-        }
-        return a;
-      });
-      return { ...prev, multiDayAlarms: updatedList };
-    });
+    setState(prev => ({
+      ...prev,
+      multiDayAlarms: (prev.multiDayAlarms || []).map(a => a.id === id ? { ...a, ...updates } : a)
+    }));
     soundManager.playChime('click');
     showToast('Alarm updated');
   };
 
   const deleteMultiDayAlarm = (id: string) => {
-    nativeReminderBridge.cancelReminder(id);
     setState(prev => ({
       ...prev,
       multiDayAlarms: (prev.multiDayAlarms || []).filter(a => a.id !== id)
@@ -3070,30 +2971,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const toggleMultiDayAlarm = (id: string) => {
-    setState(prev => {
-      const updatedList = (prev.multiDayAlarms || []).map(a => {
+    setState(prev => ({
+      ...prev,
+      multiDayAlarms: (prev.multiDayAlarms || []).map(a => {
         if (a.id === id) {
           const next = !a.enabled;
-          if (next) {
-            nativeReminderBridge.scheduleReminder({
-              id: a.id,
-              title: a.label,
-              time: a.times[0] || '09:00',
-              deliveryMode: a.deliveryMode || 'normal',
-              days: a.daysOfWeek,
-              enabled: true
-            });
-            showToast(`⏰ Alarm "${a.label}" active`);
-          } else {
-            nativeReminderBridge.cancelReminder(a.id);
-            showToast(`Muted "${a.label}"`);
-          }
+          showToast(next ? `⏰ Alarm "${a.label}" active` : `Muted "${a.label}"`);
           return { ...a, enabled: next };
         }
         return a;
-      });
-      return { ...prev, multiDayAlarms: updatedList };
-    });
+      })
+    }));
     soundManager.playChime('click');
   };
 
@@ -3895,11 +3783,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // Next-Phase: Advanced Reminders & Alarms
   const [activeAlarmReminder, setActiveAlarmReminder] = useState<AdvancedReminder | null>(null);
 
-  const addAdvancedReminder = useCallback((reminderData: Omit<AdvancedReminder, 'id' | 'createdAt' | 'updatedAt' | 'snoozeCount'> & { id?: string }): AdvancedReminder => {
+  const addAdvancedReminder = useCallback((reminderData: Omit<AdvancedReminder, 'id' | 'createdAt' | 'updatedAt' | 'snoozeCount'>): AdvancedReminder => {
     const now = Date.now();
     const reminder: AdvancedReminder = {
       ...reminderData,
-      id: reminderData.id || ('adv_rem_' + now + '_' + Math.random().toString(36).substring(2, 6)),
+      id: 'adv_rem_' + now + '_' + Math.random().toString(36).substring(2, 6),
       deliveryMode: reminderData.deliveryMode || 'normal',
       snoozeDurationMinutes: reminderData.snoozeDurationMinutes || 10,
       snoozeCount: 0,
@@ -4099,59 +3987,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     showToast('Workout timer settings updated');
   }, [showToast]);
 
-  // === RESILIENCE & FRICTION SYSTEM (SCHEMA v22) ===
-  const mvdModeEnabled = state.mvdModeEnabled || false;
-  const mvdEssentialTaskIds = state.mvdEssentialTaskIds || ['w', 'm1', 'j'];
-  const frictionLogs = state.frictionLogs || [];
-  const timeBlocks = state.timeBlocks || [];
-
-  const setMvdModeEnabled = useCallback((enabled: boolean) => {
-    setState(prev => ({ ...prev, mvdModeEnabled: enabled }));
-    soundManager.playChime('click');
-  }, []);
-
-  const toggleMvdMode = useCallback(() => {
-    setState(prev => {
-      const next = !prev.mvdModeEnabled;
-      return { ...prev, mvdModeEnabled: next };
-    });
-    soundManager.playChime('click');
-  }, []);
-
-  const setMvdEssentialTaskIds = useCallback((ids: string[]) => {
-    setState(prev => ({ ...prev, mvdEssentialTaskIds: ids }));
-  }, []);
-
-  const logFriction = useCallback((friction: Omit<FrictionLog, 'id' | 'timestamp'> & { id?: string; timestamp?: number }) => {
-    const entry: FrictionLog = {
-      id: friction.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `fric_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`),
-      taskId: friction.taskId,
-      timeBlockId: friction.timeBlockId,
-      timestamp: friction.timestamp || Date.now(),
-      reason: friction.reason,
-      customNote: friction.customNote
-    };
-    setState(prev => ({
-      ...prev,
-      frictionLogs: [entry, ...(prev.frictionLogs || [])]
-    }));
-    soundManager.playChime('click');
-  }, []);
-
-  // === UNIFIED TIME BLOCK STORAGE (SCHEMA v22) ===
-  const updateTimeBlocks = useCallback((blocksOrUpdater: TimeBlockTask[] | ((prev: TimeBlockTask[]) => TimeBlockTask[])) => {
-    setState(prev => {
-      const updated = typeof blocksOrUpdater === 'function' ? blocksOrUpdater(prev.timeBlocks || []) : blocksOrUpdater;
-      return { ...prev, timeBlocks: updated };
-    });
-  }, []);
-
-  const dispatch = useCallback((action: { type: string; payload?: any }) => {
-    if (action.type === 'UPDATE_TIME_BLOCKS') {
-      updateTimeBlocks(action.payload);
-    }
-  }, [updateTimeBlocks]);
-
   return (
     <AppContext.Provider
       value={{
@@ -4169,10 +4004,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         updateMultiDayAlarm,
         deleteMultiDayAlarm,
         toggleMultiDayAlarm,
-        nativePermissionStatus,
-        requestExactAlarmPermission,
-        requestNotificationPermission,
-        refreshNativePermissions,
         level,
         currentXp,
         neededXp,
@@ -4327,21 +4158,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         updateQuietHourSchedule,
         deleteQuietHourSchedule,
         toggleQuietHourSchedule,
-        updateWorkoutTimerConfig,
-
-        // Resilience & Friction System (Schema v22)
-        mvdModeEnabled,
-        setMvdModeEnabled,
-        toggleMvdMode,
-        mvdEssentialTaskIds,
-        setMvdEssentialTaskIds,
-        frictionLogs,
-        logFriction,
-
-        // Unified Time Block Storage (Schema v22)
-        timeBlocks,
-        updateTimeBlocks,
-        dispatch
+        updateWorkoutTimerConfig
       }}
     >
       {children}

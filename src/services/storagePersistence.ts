@@ -11,8 +11,7 @@ import {
 } from './relationshipEngine';
 import type { ConnectedTask } from '../types/relationships';
 
-export const STORAGE_VERSION = 22;
-export const CURRENT_SCHEMA_VERSION = 22;
+export const STORAGE_VERSION = 21;
 
 const DB_NAME = 'SelfCareHeroHardwareDB';
 const DB_VERSION = 1;
@@ -193,9 +192,25 @@ class StoragePersistenceService {
       if (typeof window !== 'undefined') {
         localStorage.setItem(key, jsonStr);
         // Sync canonical storage keys for maximum forward and backward compatibility
-        localStorage.setItem('bloomquest_state_v22', JSON.stringify(state));
         localStorage.setItem('bloomquest_state_v20', JSON.stringify(state));
         localStorage.setItem('bloomquest_state_v19', JSON.stringify(state));
+
+        // Mirror connectedTimeBlocks and connectedTasks into legacy sch_timeblocking_v1
+        try {
+          if (Array.isArray(state.connectedTimeBlocks)) {
+            const rawTb = localStorage.getItem('sch_timeblocking_v1');
+            const tbObj = rawTb ? JSON.parse(rawTb) : {};
+            const tbTasks = state.connectedTimeBlocks.map(connectedTimeBlockToTimeBlockTask);
+            const blockIds = new Set(tbTasks.map(t => t.id));
+            const backlogTasks = (state.connectedTasks || [])
+              .filter(t => t.isBacklog && !blockIds.has(t.id))
+              .map(t => connectedTaskToTimeBlockTask(t));
+            tbObj.tasks = [...tbTasks, ...backlogTasks];
+            localStorage.setItem('sch_timeblocking_v1', JSON.stringify(tbObj));
+          }
+        } catch {
+          // ignore
+        }
       }
     } catch {
       // ignore
@@ -512,128 +527,6 @@ class StoragePersistenceService {
     return state;
   }
 
-  /**
-   * Safe, non-destructive migration pipeline to Schema v22:
-   * - Unified Time Block Storage: migrates isolated localStorage('sch_timeblocking_v1') into state.timeBlocks
-   * - Automatic pre-migration backup snapshot saved to localStorage('bloomquest_pre_v22_migration_backup')
-   * - Resilience & Friction fields initialization (frictionLogs, mvdModeEnabled, mvdEssentialTaskIds)
-   */
-  public migrateToV22(state: AppState): AppState {
-    if (!state.v || state.v < 22) {
-      console.log('[Migration v22] Migrating Time Blocks from LocalStorage to AppState...');
-
-      // 1. Ensure v21 prerequisite collections
-      this.migrateToV21(state);
-
-      const getStorage = () => {
-        if (typeof window !== 'undefined' && window.localStorage) return window.localStorage;
-        if (typeof localStorage !== 'undefined') return localStorage;
-        return null;
-      };
-      const storage = getStorage();
-
-      // 2. Create automatic backup snapshot before migration
-      try {
-        if (storage) {
-          const backupPayload = {
-            version: 21,
-            timestamp: Date.now(),
-            state: JSON.parse(JSON.stringify(state)),
-            migrationNote: 'Auto-backup before v22 time block migration'
-          };
-          storage.setItem('bloomquest_pre_v22_migration_backup', JSON.stringify(backupPayload));
-          console.log('[Migration v22] Created pre-migration backup snapshot');
-        }
-      } catch (backupError) {
-        console.warn('[Migration v22] Failed to create backup snapshot:', backupError);
-      }
-
-      // 3. Migrate legacy localStorage sch_timeblocking_v1
-      try {
-        if (storage) {
-          const legacyTB = storage.getItem('sch_timeblocking_v1');
-
-          if (legacyTB) {
-            const parsedTB = JSON.parse(legacyTB);
-            const blocksList = Array.isArray(parsedTB)
-              ? parsedTB
-              : (parsedTB && Array.isArray(parsedTB.tasks) ? parsedTB.tasks : null);
-
-            if (blocksList) {
-              const existingIds = new Set((state.timeBlocks || []).map(b => b.id));
-              const newBlocks = blocksList.map((block: any) => ({
-                id: block.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `tb_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`),
-                title: block.title || 'Untitled Block',
-                category: block.category || 'general',
-                scheduledTime: block.scheduledTime || '00:00',
-                plannedEndTime: block.plannedEndTime || '00:00',
-                estimatedDurationMinutes: block.estimatedDurationMinutes || 30,
-                actualDurationMinutes: block.actualDurationMinutes || 0,
-                actualStartTime: block.actualStartTime,
-                actualEndTime: block.actualEndTime,
-                date: block.date || new Date().toISOString().split('T')[0],
-                completed: !!block.completed,
-                completedAt: block.completedAt,
-                inTimeline: block.inTimeline !== undefined ? block.inTimeline : true,
-                outcome: block.outcome,
-                notes: block.notes || '',
-                actualNotes: block.actualNotes,
-                hardAlarmEnabled: block.hardAlarmEnabled || false,
-                reminderEnabled: block.reminderEnabled !== undefined ? block.reminderEnabled : true,
-                orderInSeries: block.orderInSeries,
-                seriesTotalBlocks: block.seriesTotalBlocks,
-                parentId: block.parentId || null,
-                createdAt: block.createdAt || Date.now(),
-                updatedAt: block.updatedAt || Date.now(),
-                tags: Array.isArray(block.tags) ? block.tags : (block.category ? [block.category] : [])
-              }));
-
-              state.timeBlocks = state.timeBlocks || [];
-              for (const b of newBlocks) {
-                if (!existingIds.has(b.id)) {
-                  state.timeBlocks.push(b);
-                  existingIds.add(b.id);
-                }
-              }
-
-              console.log(`[Migration v22] Migrated ${state.timeBlocks.length} time blocks`);
-
-              // Safely remove old key after successful parse
-              storage.removeItem('sch_timeblocking_v1');
-              console.log('[Migration v22] Removed legacy localStorage key');
-            } else {
-              console.warn('[Migration v22] Legacy time block data is not an array, skipping migration');
-              state.timeBlocks = state.timeBlocks || [];
-            }
-          } else {
-            console.log('[Migration v22] No legacy time block data found, initializing empty array');
-            state.timeBlocks = state.timeBlocks || [];
-          }
-        } else {
-          state.timeBlocks = state.timeBlocks || [];
-        }
-
-        // Initialize new resilience fields
-        state.frictionLogs = state.frictionLogs || [];
-        state.mvdModeEnabled = state.mvdModeEnabled || false;
-        state.mvdEssentialTaskIds = state.mvdEssentialTaskIds || ['w', 'm1', 'j'];
-
-        state.v = 22;
-        console.log('[Migration v22] Migration successful');
-
-      } catch (e) {
-        console.error('[Migration v22] Time Block migration failed:', e);
-        state.timeBlocks = state.timeBlocks || []; // Fallback to empty array
-        state.frictionLogs = state.frictionLogs || [];
-        state.mvdModeEnabled = state.mvdModeEnabled || false;
-        state.mvdEssentialTaskIds = state.mvdEssentialTaskIds || ['w', 'm1', 'j'];
-        state.v = 22; // Bump version anyway to prevent infinite migration loop
-      }
-    }
-
-    return state;
-  }
-
   public ensureCompleteSchema(state: AppState): AppState {
     if (!state.roadmapGoals) state.roadmapGoals = SeedData.getInitialRoadmapGoals();
     if (!state.roadmapSteps) state.roadmapSteps = SeedData.getInitialRoadmapSteps();
@@ -653,15 +546,9 @@ class StoragePersistenceService {
     // Run version migrations
     this.migrateToV20(state);
     this.migrateToV21(state);
-    this.migrateToV22(state);
 
     return state;
   }
 }
 
 export const storagePersistence = new StoragePersistenceService();
-
-export const migrateState = async (rawState: any): Promise<AppState> => {
-  const service = new StoragePersistenceService();
-  return service.migrateToV22(service.ensureCompleteSchema(rawState as AppState));
-};

@@ -11,8 +11,7 @@ import {
   Download,
   MoreHorizontal,
   X,
-  ChevronLeft,
-  Settings
+  ChevronLeft
 } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
 
@@ -37,7 +36,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
     setActiveTab,
     toggleTheme,
     toggleLowEnergy,
-    toggleMvdMode,
     lockNow,
     activeReminders,
     setIsReminderModalOpen,
@@ -107,12 +105,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
           subtitle: 'Mindful Craving Regulation & Wave Timer',
           emoji: '🌊'
         };
-      case 'settings':
-        return {
-          title: 'Sanctuary Settings',
-          subtitle: 'Resilience, MVD, Appearance & Safeguards',
-          emoji: '⚙️'
-        };
       default:
         return {
           title: 'BloomQuest',
@@ -131,30 +123,30 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
       <div className="flex items-center justify-between gap-2.5">
         {/* Left Side: Brand Lockup (Today) OR Contextual Navigation (Sub-screens) */}
         {isTodayScreen ? (
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/25 flex items-center justify-center text-base sm:text-lg font-black shadow-xs shrink-0">
-              <span className="text-lg sm:text-xl leading-none select-none">🪷</span>
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/25 flex items-center justify-center text-lg font-black shadow-xs shrink-0">
+              <span className="text-xl leading-none select-none">🪷</span>
             </div>
-            <div className="min-w-0 flex-1 overflow-hidden">
-              <div className="flex items-center gap-1.5">
-                <h1 className="text-sm sm:text-base md:text-lg font-black tracking-tight text-[var(--text-primary)] truncate leading-tight">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <h1 className="text-base sm:text-lg font-black tracking-tight text-[var(--text-primary)] break-words leading-tight">
                   BloomQuest
                 </h1>
-                <span className="text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/30 shrink-0">
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/30 shrink-0">
                   Lv.{level}
                 </span>
               </div>
-              <div className="text-[10px] sm:text-[11px] font-medium text-[var(--text-muted)] flex items-center gap-1 sm:gap-1.5 truncate">
-                <span className="font-semibold truncate">{rankTitle}</span>
-                <span>•</span>
-                <span className="text-[var(--accent-amber)] font-bold shrink-0">🔥 {state.dailyThreeStreak.cur}d</span>
-                <span className="hidden xs:inline">•</span>
-                <span className="hidden xs:inline text-[var(--accent-amber)] font-bold shrink-0">🪙 {state.coins}</span>
+              <div className="text-[11px] font-medium text-[var(--text-muted)] flex items-center gap-1.5 flex-wrap">
+                <span className="break-words font-semibold">{rankTitle}</span>
+                <span className="hidden sm:inline">•</span>
+                <span className="hidden sm:inline text-[var(--accent-amber)] font-bold shrink-0">🔥 {state.dailyThreeStreak.cur}d</span>
+                <span className="hidden md:inline">•</span>
+                <span className="hidden md:inline text-[var(--accent-amber)] font-bold shrink-0">🪙 {state.coins}</span>
               </div>
             </div>
           </div>
         ) : (
-          <div className="flex items-center gap-2 min-w-0 flex-1 py-0.5">
+          <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1 py-0.5">
             <button
               onClick={() => {
                 soundManager.playChime('click');
@@ -162,42 +154,33 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
               }}
               aria-label="Back to Home"
               title="Return to Today"
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all active:scale-95 flex items-center justify-center shrink-0"
+              className="w-10 h-10 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all active:scale-95 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0"
             >
-              <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+              <ChevronLeft className="w-5 h-5" />
             </button>
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] border border-[var(--accent-sage)]/25 flex items-center justify-center text-base sm:text-lg shrink-0 shadow-xs hidden sm:flex">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] border border-[var(--accent-sage)]/25 flex items-center justify-center text-lg shrink-0 shadow-xs hidden sm:flex">
               <span className="select-none">{screenMeta.emoji}</span>
             </div>
-            <div className="min-w-0 flex-1 overflow-hidden">
-              <h1 className="text-sm sm:text-base md:text-lg font-black tracking-tight text-[var(--text-primary)] truncate leading-tight">
+            <div className="min-w-0 flex-1">
+              <h1 className="text-base sm:text-lg font-black tracking-tight text-[var(--text-primary)] break-words leading-tight">
                 {screenMeta.title}
               </h1>
-              <p className="text-[10px] sm:text-[11px] font-medium text-[var(--text-muted)] truncate leading-snug">
+              <p className="text-[11px] font-medium text-[var(--text-muted)] break-words leading-snug mt-0.5">
                 {screenMeta.subtitle}
               </p>
             </div>
           </div>
         )}
 
-        {/* Right Action Icons (Unified, Ergonomic 36-40px Touch Targets, Zero Overlap) */}
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0" ref={menuRef}>
-          {/* MVD Mode Quick Toggle Button */}
-          <button
-            onClick={() => {
-              toggleMvdMode();
-            }}
-            title={state.mvdModeEnabled ? 'Minimum Viable Day (MVD) Mode is ACTIVE. Click to deactivate.' : 'Activate Minimum Viable Day (MVD) Mode'}
-            aria-label="Toggle Minimum Viable Day"
-            className={`h-9 px-2 sm:h-10 sm:px-2.5 rounded-xl sm:rounded-2xl border text-xs font-bold transition-all active:scale-95 flex items-center gap-1 sm:gap-1.5 shrink-0 ${
-              state.mvdModeEnabled
-                ? 'bg-[var(--accent-coral-light)] border-[var(--accent-coral)] text-[var(--accent-coral)] animate-pulse shadow-xs'
-                : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)]'
-            }`}
-          >
-            <span className="text-xs sm:text-sm">🌿</span>
-            <span className="text-[10px] sm:text-[11px] font-black">{state.mvdModeEnabled ? 'MVD ON' : 'MVD'}</span>
-          </button>
+        {/* Right Action Icons (Unified, Ergonomic 40x40px Touch Targets) */}
+        <div className="flex items-center gap-1.5 shrink-0" ref={menuRef}>
+          {/* Carrot-Coins Badge on mobile (Today screen) */}
+          {isTodayScreen && (
+            <div className="xs:hidden flex items-center gap-1 px-2 py-1 min-h-[36px] rounded-xl bg-[var(--accent-amber-light)] border border-[var(--accent-amber)]/25 text-[var(--accent-amber)] text-xs font-black">
+              <span>🪙</span>
+              <span>{state.coins}</span>
+            </div>
+          )}
 
           {/* Adaptive Reminder Notification Bell */}
           <button
@@ -207,7 +190,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
             }}
             title="Adaptive Reminders & Mindful Cues"
             aria-label="Notifications"
-            className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)] transition-colors active:scale-95 flex items-center justify-center shrink-0"
+            className="relative w-10 h-10 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)] transition-colors active:scale-95 flex items-center justify-center"
           >
             <Bell className="w-4 h-4" />
             {activeReminders.length > 0 && (
@@ -217,32 +200,12 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
             )}
           </button>
 
-          {/* Settings Screen Trigger - Shown directly on tablet/desktop, in More menu on mobile */}
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              setActiveTab('settings');
-            }}
-            title="Sanctuary Settings, Resilience & Safeguards"
-            aria-label="Settings"
-            className={`hidden md:flex w-10 h-10 rounded-2xl border transition-all active:scale-95 items-center justify-center shrink-0 ${
-              activeTab === 'settings'
-                ? 'bg-[var(--accent-sage-light)] border-[var(--accent-sage)] text-[var(--accent-sage)]'
-                : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)]'
-            }`}
-          >
-            <Settings className="w-4 h-4" />
-          </button>
-
           {/* Theme Toggle Button */}
           <button
-            onClick={() => {
-              soundManager.playChime('click');
-              toggleTheme();
-            }}
+            onClick={toggleTheme}
             title={state.isDarkMode ? 'Switch to Warm Sunlit Light Theme' : 'Switch to Coordinated Dark Alternative'}
             aria-label="Toggle Theme"
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)] transition-colors active:scale-95 flex items-center justify-center shrink-0"
+            className="w-10 h-10 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)] transition-colors active:scale-95 flex items-center justify-center"
           >
             {state.isDarkMode ? (
               <Sun className="w-4 h-4 text-[var(--accent-amber)]" />
@@ -252,7 +215,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
           </button>
 
           {/* More Utilities Menu Trigger */}
-          <div className="relative shrink-0">
+          <div className="relative">
             <button
               onClick={() => {
                 soundManager.playChime('click');
@@ -260,7 +223,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
               }}
               title="More Utilities & Tools"
               aria-label="More Options"
-              className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl border transition-all active:scale-95 flex items-center justify-center ${
+              className={`w-10 h-10 rounded-2xl border transition-all active:scale-95 flex items-center justify-center ${
                 isMenuOpen
                   ? 'bg-[var(--accent-sage-light)] border-[var(--accent-sage)] text-[var(--accent-sage)]'
                   : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -345,22 +308,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
                   <div className="flex-1">
                     <div>Profile Variant: {variantConfig.variantId.toUpperCase()}</div>
                     <div className="text-[10px] font-normal text-[var(--text-muted)]">Manage hardware persistence tiers</div>
-                  </div>
-                </button>
-
-                {/* Sanctuary Settings */}
-                <button
-                  onClick={() => {
-                    soundManager.playChime('click');
-                    setActiveTab('settings');
-                    setIsMenuOpen(false);
-                  }}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--surface-card-warm)] transition-colors"
-                >
-                  <Settings className="w-4 h-4 text-[var(--accent-sage)]" />
-                  <div className="flex-1">
-                    <div>Sanctuary Settings</div>
-                    <div className="text-[10px] font-normal text-[var(--text-muted)]">Resilience, MVD, tokens & safeguards</div>
                   </div>
                 </button>
 

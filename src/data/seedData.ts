@@ -34,7 +34,7 @@ import { DateUtils } from '../utils/dateUtils';
 import { DEFAULT_ADAPTIVE_REMINDER_SETTINGS } from '../utils/adaptiveReminderEngine';
 import { createInitialTransformationDomains } from '../services/relationshipEngine';
 
-export const STORAGE_VERSION = 22;
+export const STORAGE_VERSION = 21;
 
 export const SeedData = {
   getInitialRewards(): RewardItem[] {
@@ -770,13 +770,7 @@ export const SeedData = {
         }
       },
       compoundingMetrics: [],
-      hierarchicalMilestones: [],
-      // === RESILIENCE & FRICTION (SCHEMA v22) ===
-      frictionLogs: [],
-      mvdModeEnabled: false,
-      mvdEssentialTaskIds: ['w', 'm1', 'j'],
-      // === UNIFIED TIME BLOCK STORAGE (SCHEMA v22) ===
-      timeBlocks: []
+      hierarchicalMilestones: []
     };
   },
 
@@ -2165,7 +2159,5 @@ export const SeedData = {
     ];
   }
 };
-
-export const createInitialState = (): AppState => SeedData.createInitialState();
 
 

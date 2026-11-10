@@ -12,6 +12,7 @@ import {
 } from '../../types';
 import {
   loadTimeBlockingState,
+  saveTimeBlockingState,
   exportTimeBlockingJson,
   importTimeBlockingJson,
   generateCustomSlots,
@@ -95,8 +96,6 @@ import { FocusSessionModal } from './FocusSessionModal';
 import { type FocusSessionOutcome } from '../../utils/focusSessionEngine';
 import { GoogleCalendarTimeGrid } from './GoogleCalendarTimeGrid';
 import { getReliableCurrentMinutes } from '../../utils/networkTime';
-import { scheduleHardAlarm, cancelHardAlarm, computeAlarmTriggerTime } from '../../services/NativeAlarmBridge';
-import { FrictionLogModal } from '../habits/FrictionLogModal';
 
 type MainViewTab = 'hourly' | 'calendar' | 'heatmap' | 'categories';
 type CalendarSubView = 'day' | '3day' | 'week' | 'month' | 'schedule';
@@ -105,7 +104,6 @@ export const TimeBlockingView: React.FC = () => {
   const {
     state: appState,
     setState: setAppState,
-    updateTimeBlocks,
     awardXp,
     awardCoins,
     showToast,
@@ -126,8 +124,6 @@ export const TimeBlockingView: React.FC = () => {
   const [isShutdownModalOpen, setIsShutdownModalOpen] = useState<boolean>(false);
   const [isNewTaskModalOpen, setIsNewTaskModalOpen] = useState<boolean>(false);
   const [isEditCustomTimeOpen, setIsEditCustomTimeOpen] = useState<boolean>(false);
-  const [isFrictionModalOpen, setIsFrictionModalOpen] = useState<boolean>(false);
-  const [frictionTargetTask, setFrictionTargetTask] = useState<TimeBlockTask | null>(null);
 
   // System Clock Live Sync & View Customization
   const [isSyncWithSystem, setIsSyncWithSystem] = useState<boolean>(true);
@@ -153,23 +149,6 @@ export const TimeBlockingView: React.FC = () => {
     const timer = setInterval(tick, 10000);
     return () => clearInterval(timer);
   }, []);
-
-  // Synchronize timeBlocks from global appState
-  useEffect(() => {
-    if (Array.isArray(appState.timeBlocks) && appState.timeBlocks.length > 0) {
-      setState(prev => {
-        // Compare if tasks differ by id/timestamp/updatedAt
-        if (prev.tasks.length === appState.timeBlocks!.length &&
-            prev.tasks.every((t, i) => t.id === appState.timeBlocks![i].id && t.completed === appState.timeBlocks![i].completed && t.scheduledTime === appState.timeBlocks![i].scheduledTime)) {
-          return prev;
-        }
-        return {
-          ...prev,
-          tasks: sortTimeBlockTasksChronologically(appState.timeBlocks!)
-        };
-      });
-    }
-  }, [appState.timeBlocks]);
 
   // Synchronize custom categories from global appState
   useEffect(() => {
@@ -370,11 +349,11 @@ export const TimeBlockingView: React.FC = () => {
     return () => clearInterval(timer);
   }, []);
 
-  // Auto-save on state change to unified timeBlocks and sync to AppContext state
+  // Auto-save on state change to both legacy localStorage and AppContext state
   useEffect(() => {
-    updateTimeBlocks(state.tasks);
+    saveTimeBlockingState(state);
     setAppState(prev => syncTimeBlockingToAppState(state, prev));
-  }, [state, setAppState, updateTimeBlocks]);
+  }, [state, setAppState]);
 
   const categoriesMap = useMemo(() => {
     const map = new Map<string, CategoryTag>();
@@ -663,7 +642,6 @@ export const TimeBlockingView: React.FC = () => {
   // Delete task
   const handleDeleteTask = (taskId: string) => {
     soundManager.playChime('click');
-    cancelHardAlarm(taskId);
     setState(prev => ({
       ...prev,
       tasks: prev.tasks.filter(t => t.id !== taskId)
@@ -695,17 +673,6 @@ export const TimeBlockingView: React.FC = () => {
     soundManager.playChime('success');
 
     const plannedEnd = calculateEndTime(editTaskStartTime, editTaskDuration);
-
-    if (editTaskHardAlarm) {
-      const triggerTime = computeAlarmTriggerTime(editingTask.date || selectedDate, editTaskStartTime);
-      scheduleHardAlarm({
-        blockId: editingTask.id,
-        triggerTime,
-        title: editTaskTitle.trim() || editingTask.title
-      });
-    } else if (editingTask.hardAlarmEnabled) {
-      cancelHardAlarm(editingTask.id);
-    }
 
     setState(prev => {
       let updatedTasks = prev.tasks.map(t => {
@@ -805,17 +772,9 @@ export const TimeBlockingView: React.FC = () => {
         ...prev,
         tasks: nextTasks
       };
+      saveTimeBlockingState(nextState);
       return nextState;
     });
-
-    if (newTaskHardAlarm && isScheduled && newTaskSlot) {
-      const triggerTime = computeAlarmTriggerTime(newTaskDate, newTaskSlot);
-      scheduleHardAlarm({
-        blockId: newTask.id,
-        triggerTime,
-        title: newTask.title
-      });
-    }
 
     setNewTaskTitle('');
     setNewTaskHardAlarm(false);
@@ -843,6 +802,7 @@ export const TimeBlockingView: React.FC = () => {
         ...prev,
         tasks: nextTasks
       };
+      saveTimeBlockingState(nextState);
       return nextState;
     });
 
@@ -900,6 +860,7 @@ export const TimeBlockingView: React.FC = () => {
         ...prev,
         tasks: updatedTasks
       };
+      saveTimeBlockingState(nextState);
       return nextState;
     });
 
@@ -910,30 +871,17 @@ export const TimeBlockingView: React.FC = () => {
   };
 
   // Section 1.3: Toggle Hard Alarm on Block
-  const handleToggleHardAlarm = async (taskOrId: TimeBlockTask | string) => {
+  const handleToggleHardAlarm = (taskOrId: TimeBlockTask | string) => {
     soundManager.playChime('click');
     const taskId = typeof taskOrId === 'string' ? taskOrId : taskOrId.id;
     const task = state.tasks.find(t => t.id === taskId);
     if (!task) return;
     const nextVal = !task.hardAlarmEnabled;
-
-    if (nextVal) {
-      const triggerTime = computeAlarmTriggerTime(task.date || selectedDate, task.scheduledTime || '09:00');
-      await scheduleHardAlarm({
-        blockId: task.id,
-        triggerTime,
-        title: task.title
-      });
-      showToast(`🚨 Hard Alarm scheduled for "${task.title}"`);
-    } else {
-      await cancelHardAlarm(task.id);
-      showToast(`Chime only for "${task.title}"`);
-    }
-
     setState(prev => ({
       ...prev,
       tasks: prev.tasks.map(t => t.id === taskId ? { ...t, hardAlarmEnabled: nextVal } : t)
     }));
+    showToast(nextVal ? `🚨 Hard Alarm active for "${task.title}"` : `Chime only for "${task.title}"`);
   };
 
   // Section 1.4: Save Unplanned Time Log
@@ -5000,38 +4948,22 @@ export const TimeBlockingView: React.FC = () => {
             </div>
 
             {/* Actions */}
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
-              {checkInOutcome !== 'completed' ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFrictionTargetTask(checkInModalTask);
-                    setIsFrictionModalOpen(true);
-                  }}
-                  className="px-3 py-2 min-h-[38px] rounded-xl bg-[var(--accent-coral-light)] text-[var(--accent-coral)] border border-[var(--accent-coral)]/30 text-xs font-bold flex items-center gap-1.5 hover:opacity-90 active:scale-95 transition-all"
-                >
-                  <span>🪵</span>
-                  <span>Log Friction</span>
-                </button>
-              ) : <div />}
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setCheckInModalTask(null)}
-                  className="px-3.5 py-2 min-h-[38px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] border border-[var(--border-subtle)]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveBlockCheckIn}
-                  className="px-4 py-2 min-h-[38px] rounded-xl bg-[var(--accent-sage)] text-xs font-black text-white hover:opacity-90 flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Save Accountability Check-In</span>
-                </button>
-              </div>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
+              <button
+                type="button"
+                onClick={() => setCheckInModalTask(null)}
+                className="px-3.5 py-2 min-h-[38px] rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)] border border-[var(--border-subtle)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveBlockCheckIn}
+                className="px-4 py-2 min-h-[38px] rounded-xl bg-[var(--accent-sage)] text-xs font-black text-white hover:opacity-90 flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Save Accountability Check-In</span>
+              </button>
             </div>
           </div>
         </div>
@@ -5187,18 +5119,6 @@ export const TimeBlockingView: React.FC = () => {
           </div>
         </div>
       )}
-
-      {/* Mindful Friction Logging Modal */}
-      <FrictionLogModal
-        isOpen={isFrictionModalOpen}
-        onClose={() => {
-          setIsFrictionModalOpen(false);
-          setFrictionTargetTask(null);
-        }}
-        taskId={frictionTargetTask?.id}
-        timeBlockId={frictionTargetTask?.id}
-        initialReason={frictionTargetTask?.outcome === 'blocked' ? 'environment_distraction' : 'other'}
-      />
     </div>
   );
 };

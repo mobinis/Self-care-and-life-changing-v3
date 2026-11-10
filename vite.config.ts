@@ -135,8 +135,16 @@ export default defineConfig({
             res.end(JSON.stringify({
               apkAvailable: apkResolution.exists,
               apkSize: apkResolution.fileSize,
+              apkResolvedPath: apkResolution.resolvedPath,
+              apkExpectedPrimaryPath: apkResolution.expectedPrimaryPath,
               zipAvailable: zipResolution.exists,
               zipSize: zipResolution.fileSize,
+              zipResolvedPath: zipResolution.resolvedPath,
+              zipExpectedPrimaryPath: zipResolution.expectedPrimaryPath,
+              candidates: {
+                apk: apkResolution.candidatePaths,
+                zip: zipResolution.candidatePaths
+              },
               repoUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3',
               actionsUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/build-apk.yml',
               releasesUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3/releases'

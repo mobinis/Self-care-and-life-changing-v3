@@ -6,20 +6,21 @@ import android.content.Context
 import android.content.Intent
 import com.example.selfcarehero.data.SelfCareRepository
 
-/**
- * Non-exported internal receiver handling alarm triggers, snooze, and mark-done actions.
- */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
         val repository = SelfCareRepository(context.applicationContext)
 
         when (action) {
+            Intent.ACTION_BOOT_COMPLETED -> {
+                val alerts = repository.state.value.rm
+                ReminderScheduler.scheduleAllReminders(context, alerts)
+            }
+
             ReminderScheduler.ACTION_TRIGGER_ALERT -> {
                 val alertId = intent.getStringExtra(ReminderScheduler.EXTRA_ALERT_ID) ?: ""
                 val alertName = intent.getStringExtra(ReminderScheduler.EXTRA_ALERT_NAME) ?: "Reminder"
                 val alertType = intent.getStringExtra(ReminderScheduler.EXTRA_ALERT_TYPE) ?: "custom"
-                val deliveryMode = intent.getStringExtra(ReminderScheduler.EXTRA_DELIVERY_MODE) ?: "normal"
                 val pillsCount = intent.getIntExtra(ReminderScheduler.EXTRA_PILLS_COUNT, -1)
                 val pillsLowThreshold = intent.getIntExtra(ReminderScheduler.EXTRA_PILLS_LOW_THRESHOLD, -1)
                 val linkedSkillId = intent.getStringExtra(ReminderScheduler.EXTRA_LINKED_SKILL_ID)
@@ -31,7 +32,6 @@ class ReminderReceiver : BroadcastReceiver() {
                         alertId = alertId,
                         alertName = alertName,
                         alertType = alertType,
-                        deliveryMode = deliveryMode,
                         pillsCount = pillsCount,
                         pillsLowThreshold = pillsLowThreshold,
                         linkedSkillId = linkedSkillId,

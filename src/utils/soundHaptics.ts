@@ -17,19 +17,17 @@ class SoundHapticsManager {
   }
 
   // Soft tactile haptic feedback via Capacitor native bridge with fallback
-  async vibrate(pattern: number | number[] = 25): Promise<void> {
+  async vibrate(pattern: number | number[] = 25) {
     try {
-      if (typeof window !== 'undefined' && (window as unknown as { Capacitor?: { isPluginAvailable?: (name: string) => boolean } }).Capacitor?.isPluginAvailable?.('Haptics')) {
-        if (typeof pattern === 'number' && pattern <= 30) {
-          await Haptics.impact({ style: ImpactStyle.Light });
-          return;
-        } else if (typeof pattern === 'number' && pattern <= 60) {
-          await Haptics.impact({ style: ImpactStyle.Medium });
-          return;
-        } else if (Array.isArray(pattern) && pattern.length >= 3) {
-          await Haptics.notification({ type: NotificationType.Success });
-          return;
-        }
+      if (typeof pattern === 'number' && pattern <= 30) {
+        await Haptics.impact({ style: ImpactStyle.Light });
+        return;
+      } else if (typeof pattern === 'number' && pattern <= 60) {
+        await Haptics.impact({ style: ImpactStyle.Medium });
+        return;
+      } else if (Array.isArray(pattern) && pattern.length >= 3) {
+        await Haptics.notification({ type: NotificationType.Success });
+        return;
       }
     } catch {
       // Not on native device, use browser navigator.vibrate
@@ -139,7 +137,7 @@ class SoundHapticsManager {
         gain.connect(this.ctx.destination);
         osc.start(now);
         osc.stop(now + 0.055);
-        this.vibrate(15).catch(() => {});
+        this.vibrate(15);
         return;
       }
 

@@ -514,27 +514,6 @@ export interface ActivityRecord {
   coinsEarned?: number;
 }
 
-// === RESILIENCE & FRICTION TYPES (SCHEMA v22) ===
-
-export type FrictionReason =
-  | 'low_energy'
-  | 'hormonal_shift'
-  | 'unexpected_emergency'
-  | 'environment_distraction'
-  | 'overwhelmed'
-  | 'forgot'
-  | 'muscle_memory_autopilot'
-  | 'other';
-
-export interface FrictionLog {
-  id: string;
-  taskId?: string;
-  timeBlockId?: string;
-  timestamp: number;
-  reason: FrictionReason;
-  customNote?: string;
-}
-
 export interface AppState {
   v: number;
   nodes: NodeItem[];
@@ -616,16 +595,6 @@ export interface AppState {
   timeBlockingDaySessions?: Record<string, TimeBlockingDaySession>;
   customCategories?: CategoryTag[];
   activeTimeBlockingViewStyle?: 'grid' | 'phone-stream' | 'phone-stack' | 'cards';
-  // === RESILIENCE & FRICTION (SCHEMA v22) ===
-  frictionLogs: FrictionLog[];
-  mvdModeEnabled: boolean;
-  mvdEssentialTaskIds: string[];
-  // === UNIFIED TIME BLOCK STORAGE (SCHEMA v22) ===
-  timeBlocks: TimeBlockTask[];
-  // === USER PROFILE & IDENTITY COMPASS ===
-  userSettings?: { name: string; email?: string };
-  identityCompass?: { coreStatement: string; values?: string[] };
-  sprintGoal?: { title: string; targetDate?: string };
 }
 
 // === NEXT-PHASE MASTER ENTITY DEFINITIONS ===
@@ -806,8 +775,6 @@ export interface MultiDayAlarm {
   startDate: string; // YYYY-MM-DD
   targetDate?: string; // targeted future date
   enabled: boolean;
-  deliveryMode?: 'normal' | 'hard'; // 'normal' standard heads-up or 'hard' full-screen takeover alarm
-  snoozeDurationMinutes?: number;
   soundChime?: boolean;
   vibrate?: boolean;
   customMessage?: string;
@@ -923,9 +890,6 @@ export interface TimeBlockTask {
   checkInCompletedAt?: string;
   tags?: string[];                  // Category tags / idea labels
   color?: string;                   // Custom block color
-  parentId?: string | null;         // For sub-blocks / hierarchical structure
-  createdAt?: number;
-  updatedAt?: number;
 }
 
 export interface UnplannedTimeLog {
@@ -1215,8 +1179,6 @@ export interface AdaptiveReminderSettings {
   enabled: boolean;
   webNotificationsEnabled: boolean;
   soundEnabled: boolean;
-  defaultDeliveryMode: 'normal' | 'hard'; // Global default for newly scheduled reminders
-  allowHardAlarms: boolean; // Global master toggle for hard intrusive alarm takeover
   quietHoursStart: string; // e.g. "22:30"
   quietHoursEnd: string;   // e.g. "07:00"
   channels: {

@@ -1,21 +1,12 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { MultiDayAlarm } from '../../types';
-import { Bell, Plus, Trash2, Clock, Calendar, Check, Volume2, ShieldCheck, X, AlertTriangle, Smartphone } from 'lucide-react';
+import { Bell, Plus, Trash2, Clock, Calendar, Check, Volume2, ShieldCheck, X } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 import { DateUtils } from '../../utils/dateUtils';
 
 export const MultiDayAlarmManager: React.FC = () => {
-  const {
-    state,
-    addMultiDayAlarm,
-    toggleMultiDayAlarm,
-    deleteMultiDayAlarm,
-    nativePermissionStatus,
-    requestExactAlarmPermission,
-    requestNotificationPermission,
-    showToast
-  } = useApp();
+  const { state, setState, showToast } = useApp();
 
   const alarms: MultiDayAlarm[] = state.multiDayAlarms || [
     {
@@ -25,7 +16,6 @@ export const MultiDayAlarmManager: React.FC = () => {
       intervalDays: 1,
       startDate: DateUtils.todayStr(),
       enabled: true,
-      deliveryMode: 'normal',
       category: 'focus'
     },
     {
@@ -35,7 +25,6 @@ export const MultiDayAlarmManager: React.FC = () => {
       intervalDays: 2,
       startDate: DateUtils.todayStr(),
       enabled: true,
-      deliveryMode: 'hard',
       category: 'fitness'
     },
     {
@@ -45,12 +34,9 @@ export const MultiDayAlarmManager: React.FC = () => {
       intervalDays: 1,
       startDate: DateUtils.todayStr(),
       enabled: true,
-      deliveryMode: 'normal',
       category: 'virtue'
     }
   ];
-
-  const defaultMode = state.adaptiveReminderSettings?.defaultDeliveryMode || 'normal';
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [newLabel, setNewLabel] = useState('');
@@ -58,7 +44,26 @@ export const MultiDayAlarmManager: React.FC = () => {
   const [newInterval, setNewInterval] = useState(1);
   const [newTargetDate, setNewTargetDate] = useState('');
   const [newCategory, setNewCategory] = useState<'focus' | 'fitness' | 'health' | 'virtue' | 'general'>('focus');
-  const [newDeliveryMode, setNewDeliveryMode] = useState<'normal' | 'hard'>(defaultMode);
+
+  const handleToggleAlarm = (id: string) => {
+    soundManager.playChime('click');
+    const updated = alarms.map(a => (a.id === id ? { ...a, enabled: !a.enabled } : a));
+    setState(prev => ({
+      ...prev,
+      multiDayAlarms: updated
+    }));
+    showToast('Alarm schedule toggled');
+  };
+
+  const handleDeleteAlarm = (id: string) => {
+    soundManager.playChime('click');
+    const updated = alarms.filter(a => a.id !== id);
+    setState(prev => ({
+      ...prev,
+      multiDayAlarms: updated
+    }));
+    showToast('Alarm removed');
+  };
 
   const handleCreateAlarm = (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,22 +75,29 @@ export const MultiDayAlarmManager: React.FC = () => {
       .filter(t => /^\d{1,2}:\d{2}$/.test(t))
       .map(t => (t.length === 4 ? `0${t}` : t));
 
-    addMultiDayAlarm({
+    const newAlarm: MultiDayAlarm = {
+      id: 'mda_' + Date.now(),
       label: newLabel.trim(),
       times: times.length > 0 ? times : ['09:00'],
       intervalDays: Math.max(1, newInterval),
       startDate: DateUtils.todayStr(),
       targetDate: newTargetDate || undefined,
       enabled: true,
-      deliveryMode: newDeliveryMode,
       category: newCategory
-    });
+    };
+
+    const updated = [...alarms, newAlarm];
+    setState(prev => ({
+      ...prev,
+      multiDayAlarms: updated
+    }));
 
     setIsAddModalOpen(false);
     setNewLabel('');
     setNewTimesStr('08:00, 14:00');
     setNewTargetDate('');
-    setNewDeliveryMode(defaultMode);
+    soundManager.playChime('success');
+    showToast(`Created alarm: ${newAlarm.label}`);
   };
 
   return (
@@ -101,7 +113,7 @@ export const MultiDayAlarmManager: React.FC = () => {
               <span>Flexible Multi-Day Alarms & Reminders</span>
             </h3>
             <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
-              Multiple alerts per day, multi-day interval gaps (every 2/3 days), and hard intrusive alarms
+              Multiple alerts per day, multi-day interval gaps (every 2/3 days), and targeted deadlines
             </p>
           </div>
         </div>
@@ -115,288 +127,156 @@ export const MultiDayAlarmManager: React.FC = () => {
         </button>
       </div>
 
-      {/* Android Native & Background Diagnostics Cockpit */}
-      <div className="p-3 rounded-2xl bg-[#141816] border border-[#2B3530] text-xs space-y-2 light:bg-[#FAF9F5] light:border-[#E5E3DA]">
-        <div className="flex items-center justify-between">
-          <span className="font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
-            <Smartphone className="w-4 h-4 text-[#87A96B]" />
-            <span>Android AlarmManager & Permissions Status</span>
-          </span>
-          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#3D7D62]/20 text-[#87A96B] border border-[#3D7D62]/40">
-            {nativePermissionStatus.isNative ? 'Android Native Bridge Connected' : 'Web Audio & Notification Mode'}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-[11px]">
-          {/* Exact Alarm Status */}
-          <div className="p-2 rounded-xl bg-[#1B211E] border border-[#2B3530] flex items-center justify-between light:bg-white light:border-[#E5E3DA]">
-            <div>
-              <div className="text-[#859A90]">Exact Alarms</div>
-              <div className={`font-bold ${nativePermissionStatus.exactAlarmAllowed ? 'text-emerald-400' : 'text-amber-400'}`}>
-                {nativePermissionStatus.exactAlarmAllowed ? '✓ Permitted' : '⚠️ Missing Special Access'}
-              </div>
-            </div>
-            {!nativePermissionStatus.exactAlarmAllowed && (
-              <button
-                onClick={requestExactAlarmPermission}
-                className="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-300 font-bold text-[10px] hover:bg-amber-500/30"
-              >
-                Grant
-              </button>
-            )}
-          </div>
-
-          {/* Notifications Status */}
-          <div className="p-2 rounded-xl bg-[#1B211E] border border-[#2B3530] flex items-center justify-between light:bg-white light:border-[#E5E3DA]">
-            <div>
-              <div className="text-[#859A90]">Notifications</div>
-              <div className={`font-bold ${nativePermissionStatus.notificationsAllowed ? 'text-emerald-400' : 'text-amber-400'}`}>
-                {nativePermissionStatus.notificationsAllowed ? '✓ Active' : '⚠️ Disabled'}
-              </div>
-            </div>
-            {!nativePermissionStatus.notificationsAllowed && (
-              <button
-                onClick={requestNotificationPermission}
-                className="px-2 py-1 rounded-lg bg-[#3D7D62] text-white font-bold text-[10px] hover:bg-[#2D6A4F]"
-              >
-                Enable
-              </button>
-            )}
-          </div>
-
-          {/* Full-Screen Intent */}
-          <div className="p-2 rounded-xl bg-[#1B211E] border border-[#2B3530] flex items-center justify-between light:bg-white light:border-[#E5E3DA]">
-            <div>
-              <div className="text-[#859A90]">Full-Screen Takeover</div>
-              <div className="font-bold text-emerald-400">
-                {nativePermissionStatus.fullScreenIntentAllowed ? '✓ Eligible' : 'Heads-Up Fallback'}
-              </div>
-            </div>
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
-          </div>
-        </div>
-      </div>
-
       {/* Alarms List */}
       <div className="space-y-2.5">
-        {alarms.map(alarm => {
-          const isHard = alarm.deliveryMode === 'hard';
-          return (
-            <div
-              key={alarm.id}
-              className={`p-3 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
-                alarm.enabled
-                  ? 'bg-[#181E1B] border-[#384A41] text-[#F4F7F4] light:bg-[#FAFAF8] light:border-[#E5E3DA] light:text-[#1C221E]'
-                  : 'bg-[#141816] border-[#2B3530] opacity-50'
-              }`}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <button
-                  type="button"
-                  onClick={() => toggleMultiDayAlarm(alarm.id)}
-                  className={`w-6 h-6 rounded-lg border flex items-center justify-center transition-all ${
-                    alarm.enabled
-                      ? 'bg-[#3D7D62] border-[#3D7D62] text-white'
-                      : 'border-[#4A5952] bg-transparent text-transparent'
-                  }`}
-                >
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </button>
+        {alarms.map(alarm => (
+          <div
+            key={alarm.id}
+            className={`p-3 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+              alarm.enabled
+                ? 'bg-[#181E1B] border-[#384A41] text-[#F4F7F4] light:bg-[#FAFAF8] light:border-[#E5E3DA] light:text-[#1C221E]'
+                : 'bg-[#141816] border-[#2B3530] opacity-50'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => handleToggleAlarm(alarm.id)}
+                className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-all ${
+                  alarm.enabled
+                    ? 'bg-[#3D7D62]/30 border-[#3D7D62] text-[#34D399]'
+                    : 'bg-[#242D29] border-[#384A41] text-[#859A90]'
+                }`}
+              >
+                <Bell className="w-4 h-4" />
+              </button>
 
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-bold truncate">{alarm.label}</span>
-                    {isHard ? (
-                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-rose-950 text-rose-300 border border-rose-600 flex items-center gap-1 animate-pulse">
-                        <AlertTriangle className="w-2.5 h-2.5" />
-                        <span>Hard Alarm</span>
-                      </span>
-                    ) : (
-                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[#252D22] text-[#87A96B] border border-[#33402E]">
-                        Normal
-                      </span>
-                    )}
-                    <span className="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-[#384A41]/40 text-[#859A90]">
-                      {alarm.category || 'general'}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-3 text-[11px] text-[#859A90] light:text-[#5C655E] mt-1 flex-wrap">
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-[#E5A93C]" />
-                      <span>{alarm.times.join(', ')}</span>
-                    </span>
-                    <span>•</span>
-                    <span>{alarm.intervalDays === 1 ? 'Every day' : `Every ${alarm.intervalDays} days`}</span>
-                    {alarm.targetDate && (
-                      <>
-                        <span>•</span>
-                        <span className="flex items-center gap-1">
-                          <Calendar className="w-3 h-3" />
-                          <span>Target: {alarm.targetDate}</span>
-                        </span>
-                      </>
-                    )}
-                  </div>
+              <div>
+                <div className="text-xs font-bold">{alarm.label}</div>
+                <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[10px] text-[#859A90]">
+                  <span className="flex items-center gap-1 font-mono text-[#E5A93C]">
+                    <Clock className="w-3 h-3" />
+                    {alarm.times.join(' • ')}
+                  </span>
+                  <span>•</span>
+                  <span>
+                    {alarm.intervalDays === 1 ? 'Every Day' : `Every ${alarm.intervalDays} Days`}
+                  </span>
+                  {alarm.targetDate && (
+                    <>
+                      <span>•</span>
+                      <span className="text-rose-400">Until {alarm.targetDate}</span>
+                    </>
+                  )}
                 </div>
               </div>
+            </div>
 
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={alarm.enabled}
+                onChange={() => handleToggleAlarm(alarm.id)}
+                className="w-4 h-4 accent-[#3D7D62] cursor-pointer"
+              />
               <button
-                type="button"
-                onClick={() => deleteMultiDayAlarm(alarm.id)}
-                className="p-1.5 rounded-lg text-[#859A90] hover:text-[#E55353] hover:bg-[#E55353]/10 transition-colors"
+                onClick={() => handleDeleteAlarm(alarm.id)}
+                className="p-1.5 rounded-lg text-[#859A90] hover:text-rose-400 transition-all"
                 title="Delete alarm"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
-          );
-        })}
+          </div>
+        ))}
       </div>
 
       {/* Add Alarm Modal */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
-          <div className="w-full max-w-md p-5 rounded-3xl bg-[#1B211E] border border-[#384A41] text-[#F4F7F4] shadow-2xl space-y-4 light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]">
-            <div className="flex items-center justify-between pb-2 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
-              <h4 className="text-sm font-black flex items-center gap-2">
-                <span>⏰ Configure Multi-Day Alarm</span>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80">
+          <form
+            onSubmit={handleCreateAlarm}
+            className="w-full max-w-md rounded-3xl bg-[#1B211E] border border-[#384A41] p-5 flex flex-col gap-3 shadow-2xl light:bg-white light:border-[#E5E3DA]"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-[#384A41]/60">
+              <h4 className="text-sm font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                Configure Multi-Day Alarm Schedule
               </h4>
               <button
+                type="button"
                 onClick={() => setIsAddModalOpen(false)}
-                className="p-1 text-[#859A90] hover:text-white"
+                className="text-[#859A90] hover:text-white"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateAlarm} className="space-y-3.5 text-xs">
+            <div>
+              <label className="text-[10px] font-bold text-[#859A90] uppercase">Label / Task Name</label>
+              <input
+                type="text"
+                value={newLabel}
+                onChange={e => setNewLabel(e.target.value)}
+                placeholder="e.g. Calisthenics Pushups Session"
+                className="w-full mt-1 p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] outline-hidden focus:border-[#3D7D62] light:bg-[#F7F6F2] light:text-[#1C221E]"
+              />
+            </div>
+
+            <div>
+              <label className="text-[10px] font-bold text-[#859A90] uppercase">
+                Alert Times (comma-separated HH:MM)
+              </label>
+              <input
+                type="text"
+                value={newTimesStr}
+                onChange={e => setNewTimesStr(e.target.value)}
+                placeholder="07:30, 13:00, 19:30"
+                className="w-full mt-1 p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-mono text-[#F4F7F4] outline-hidden focus:border-[#3D7D62] light:bg-[#F7F6F2] light:text-[#1C221E]"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[11px] font-bold text-[#859A90] mb-1">Alarm Title / Habit Cue</label>
+                <label className="text-[10px] font-bold text-[#859A90] uppercase">Repeat Interval</label>
+                <select
+                  value={newInterval}
+                  onChange={e => setNewInterval(parseInt(e.target.value, 10))}
+                  className="w-full mt-1 p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] outline-hidden light:bg-[#F7F6F2] light:text-[#1C221E]"
+                >
+                  <option value={1}>Every Day (Daily)</option>
+                  <option value={2}>Every 2 Days (Alternate)</option>
+                  <option value={3}>Every 3 Days</option>
+                  <option value={7}>Weekly (Every 7 Days)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-[10px] font-bold text-[#859A90] uppercase">Target Future Date</label>
                 <input
-                  type="text"
-                  required
-                  placeholder="e.g. Magnesium Glycinate & Evening Journal"
-                  value={newLabel}
-                  onChange={e => setNewLabel(e.target.value)}
-                  className="w-full p-2.5 rounded-xl bg-[#141816] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-none focus:border-[#3D7D62] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  type="date"
+                  value={newTargetDate}
+                  onChange={e => setNewTargetDate(e.target.value)}
+                  className="w-full mt-1 p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] outline-hidden light:bg-[#F7F6F2] light:text-[#1C221E]"
                 />
               </div>
+            </div>
 
-              {/* Delivery Mode Selection: Normal vs Hard Alarm */}
-              <div>
-                <label className="block text-[11px] font-bold text-[#859A90] mb-1.5">Alert Presentation Intensity</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setNewDeliveryMode('normal')}
-                    className={`p-2.5 rounded-xl border text-left transition-all ${
-                      newDeliveryMode === 'normal'
-                        ? 'bg-[#242D29] border-[#3D7D62] text-white shadow-xs'
-                        : 'bg-[#141816] border-[#2B3530] text-[#859A90]'
-                    }`}
-                  >
-                    <div className="font-bold flex items-center gap-1.5 text-xs">
-                      <span>🔔 Normal Reminder</span>
-                    </div>
-                    <div className="text-[10px] text-[#859A90] mt-0.5">High-importance notification chime</div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setNewDeliveryMode('hard')}
-                    className={`p-2.5 rounded-xl border text-left transition-all ${
-                      newDeliveryMode === 'hard'
-                        ? 'bg-rose-950/60 border-rose-500 text-rose-200 shadow-xs'
-                        : 'bg-[#141816] border-[#2B3530] text-[#859A90]'
-                    }`}
-                  >
-                    <div className="font-bold flex items-center gap-1.5 text-xs text-rose-300">
-                      <span>🚨 Hard Alarm</span>
-                    </div>
-                    <div className="text-[10px] text-[#859A90] mt-0.5">Full-screen takeover + continuous sound</div>
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-[#859A90] mb-1">
-                  Times of Day (Comma-separated 24h, e.g. 08:00, 14:00, 20:00)
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="08:00, 14:00"
-                  value={newTimesStr}
-                  onChange={e => setNewTimesStr(e.target.value)}
-                  className="w-full p-2.5 rounded-xl bg-[#141816] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-none focus:border-[#3D7D62] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-[#859A90] mb-1">Repeat Interval</label>
-                  <select
-                    value={newInterval}
-                    onChange={e => setNewInterval(Number(e.target.value))}
-                    className="w-full p-2.5 rounded-xl bg-[#141816] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-none focus:border-[#3D7D62] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
-                  >
-                    <option value={1}>Every Day (Daily)</option>
-                    <option value={2}>Every 2 Days (Alternate)</option>
-                    <option value={3}>Every 3 Days</option>
-                    <option value={5}>Every 5 Days</option>
-                    <option value={7}>Weekly (Every 7 Days)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-[#859A90] mb-1">Target End Date</label>
-                  <input
-                    type="date"
-                    value={newTargetDate}
-                    onChange={e => setNewTargetDate(e.target.value)}
-                    className="w-full p-2 rounded-xl bg-[#141816] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-none focus:border-[#3D7D62] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-[#859A90] mb-1">Domain Pillar</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['focus', 'fitness', 'health', 'virtue', 'general'] as const).map(cat => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setNewCategory(cat)}
-                      className={`p-2 rounded-xl border text-center font-bold capitalize transition-all ${
-                        newCategory === cat
-                          ? 'bg-[#3D7D62] border-[#3D7D62] text-white'
-                          : 'bg-[#141816] border-[#2B3530] text-[#859A90]'
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsAddModalOpen(false)}
-                  className="flex-1 py-2.5 rounded-xl bg-[#242D29] text-[#859A90] font-bold text-xs"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 py-2.5 rounded-xl bg-[#3D7D62] text-white font-bold text-xs hover:bg-[#2D6A4F] transition-all"
-                >
-                  Schedule Alarm
-                </button>
-              </div>
-            </form>
-          </div>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#384A41]/60">
+              <button
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                className="px-3 py-1.5 rounded-xl text-xs font-bold text-[#859A90]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={!newLabel.trim()}
+                className="px-4 py-2 rounded-xl bg-[#3D7D62] text-white text-xs font-bold disabled:opacity-40"
+              >
+                Save Alarm
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

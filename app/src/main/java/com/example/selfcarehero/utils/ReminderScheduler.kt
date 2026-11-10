@@ -6,21 +6,16 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.media.AudioAttributes
-import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import com.example.selfcarehero.MainActivity
 import com.example.selfcarehero.model.AlertItem
-import com.example.selfcarehero.ui.HardAlarmActivity
 import java.util.Calendar
 
 object ReminderScheduler {
     const val CHANNEL_HABITS = "channel_habits"
     const val CHANNEL_MEDS = "channel_meds"
     const val CHANNEL_PRAYER = "channel_prayer"
-    const val CHANNEL_HARD_ALARM = "channel_hard_alarm"
 
     const val ACTION_TRIGGER_ALERT = "com.example.selfcarehero.ACTION_TRIGGER_ALERT"
     const val ACTION_MARK_DONE = "com.example.selfcarehero.ACTION_MARK_DONE"
@@ -29,7 +24,6 @@ object ReminderScheduler {
     const val EXTRA_ALERT_ID = "extra_alert_id"
     const val EXTRA_ALERT_NAME = "extra_alert_name"
     const val EXTRA_ALERT_TYPE = "extra_alert_type"
-    const val EXTRA_DELIVERY_MODE = "extra_delivery_mode"
     const val EXTRA_PILLS_COUNT = "extra_pills_count"
     const val EXTRA_PILLS_LOW_THRESHOLD = "extra_pills_low_threshold"
     const val EXTRA_LINKED_SKILL_ID = "extra_linked_skill_id"
@@ -67,53 +61,10 @@ object ReminderScheduler {
                 description = "Timely alerts for spiritual pauses and reflections"
             }
 
-            // High-intrusiveness Hard Alarm Channel with Alarm Audio Attributes
-            val alarmSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            val audioAttributes = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build()
-
-            val hardAlarmChannel = NotificationChannel(
-                CHANNEL_HARD_ALARM,
-                "Urgent Hard Alarms",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Dedicated channel for intrusive full-screen alarms requiring active interaction"
-                enableVibration(true)
-                vibrationPattern = longArrayOf(0, 500, 200, 500, 200, 800)
-                setSound(alarmSoundUri, audioAttributes)
-                lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
-                setBypassDnd(false) // Respect system DND policy
-            }
-
             notificationManager.createNotificationChannels(
-                listOf(habitsChannel, medsChannel, prayerChannel, hardAlarmChannel)
+                listOf(habitsChannel, medsChannel, prayerChannel)
             )
         }
-    }
-
-    fun canScheduleExactAlarms(context: Context): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-            alarmManager?.canScheduleExactAlarms() ?: false
-        } else {
-            true
-        }
-    }
-
-    fun canUseFullScreenIntent(context: Context): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            notificationManager?.canUseFullScreenIntent() ?: true
-        } else {
-            true
-        }
-    }
-
-    fun areNotificationsEnabled(context: Context): Boolean {
-        return NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 
     fun scheduleAllReminders(context: Context, alerts: List<AlertItem>) {
@@ -150,7 +101,6 @@ object ReminderScheduler {
                 putExtra(EXTRA_ALERT_ID, alert.id)
                 putExtra(EXTRA_ALERT_NAME, alert.n)
                 putExtra(EXTRA_ALERT_TYPE, alert.type)
-                putExtra(EXTRA_DELIVERY_MODE, alert.deliveryMode)
                 putExtra(EXTRA_PILLS_COUNT, alert.pillsCount ?: -1)
                 putExtra(EXTRA_PILLS_LOW_THRESHOLD, alert.pillsLowThreshold ?: -1)
                 putExtra(EXTRA_LINKED_SKILL_ID, alert.skillId)
@@ -166,7 +116,11 @@ object ReminderScheduler {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            val canExact = canScheduleExactAlarms(context)
+            val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                alarmManager.canScheduleExactAlarms()
+            } else {
+                true
+            }
             try {
                 if (canExact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     alarmManager.setExactAndAllowWhileIdle(
@@ -181,7 +135,7 @@ object ReminderScheduler {
                         pendingIntent
                     )
                 } else {
-                    alarmManager.setAndAllowWhileIdle(
+                    alarmManager.set(
                         AlarmManager.RTC_WAKEUP,
                         nextTriggerTime,
                         pendingIntent
@@ -197,6 +151,10 @@ object ReminderScheduler {
         }
     }
 
+    /**
+     * Computes the next epoch millisecond for an hour and minute matching allowed days of week.
+     * Days in `allowedDays` are 0=Sunday, 1=Monday, ..., 6=Saturday.
+     */
     fun computeNextTriggerTime(hour: Int, minute: Int, allowedDays: List<Int>): Long {
         val daysSet = if (allowedDays.isEmpty()) (0..6).toSet() else allowedDays.toSet()
         val calendar = Calendar.getInstance().apply {
@@ -207,6 +165,7 @@ object ReminderScheduler {
         }
 
         val now = System.currentTimeMillis()
+        val currentDayOfWeek = calendar.get(Calendar.DAY_OF_WEEK) - 1 // Calendar.SUNDAY is 1 -> 0
 
         // If today's time is already past, start searching from tomorrow
         if (calendar.timeInMillis <= now) {
@@ -230,7 +189,6 @@ object ReminderScheduler {
         alertId: String,
         alertName: String,
         alertType: String,
-        deliveryMode: String = "normal",
         pillsCount: Int = -1,
         pillsLowThreshold: Int = -1,
         linkedSkillId: String? = null,
@@ -243,7 +201,6 @@ object ReminderScheduler {
             putExtra(EXTRA_ALERT_ID, alertId)
             putExtra(EXTRA_ALERT_NAME, alertName)
             putExtra(EXTRA_ALERT_TYPE, alertType)
-            putExtra(EXTRA_DELIVERY_MODE, deliveryMode)
             putExtra(EXTRA_PILLS_COUNT, pillsCount)
             putExtra(EXTRA_PILLS_LOW_THRESHOLD, pillsLowThreshold)
             putExtra(EXTRA_LINKED_SKILL_ID, linkedSkillId)
@@ -258,7 +215,11 @@ object ReminderScheduler {
         )
 
         val triggerTime = System.currentTimeMillis() + (snoozeMinutes * 60 * 1000L)
-        val canExact = canScheduleExactAlarms(context)
+        val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            alarmManager.canScheduleExactAlarms()
+        } else {
+            true
+        }
         try {
             if (canExact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 alarmManager.setExactAndAllowWhileIdle(
@@ -267,7 +228,7 @@ object ReminderScheduler {
                     pendingIntent
                 )
             } else {
-                alarmManager.setAndAllowWhileIdle(
+                alarmManager.set(
                     AlarmManager.RTC_WAKEUP,
                     triggerTime,
                     pendingIntent
@@ -308,29 +269,21 @@ object ReminderScheduler {
         alertId: String,
         alertName: String,
         alertType: String,
-        deliveryMode: String = "normal",
-        pillsCount: Int = -1,
-        pillsLowThreshold: Int = -1,
+        pillsCount: Int,
+        pillsLowThreshold: Int,
         linkedSkillId: String? = null,
         linkedSkillName: String? = null
     ) {
         setupNotificationChannels(context)
 
-        val isHardAlarm = deliveryMode.equals("hard", ignoreCase = true) || deliveryMode.equals("intrusive", ignoreCase = true)
-
-        val channelId = if (isHardAlarm) {
-            CHANNEL_HARD_ALARM
-        } else {
-            when (alertType) {
-                "medicine" -> CHANNEL_MEDS
-                "prayer" -> CHANNEL_PRAYER
-                else -> CHANNEL_HABITS
-            }
+        val channelId = when (alertType) {
+            "medicine" -> CHANNEL_MEDS
+            "prayer" -> CHANNEL_PRAYER
+            else -> CHANNEL_HABITS
         }
 
         val tapIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("open_alert_id", alertId)
         }
         val tapPendingIntent = PendingIntent.getActivity(
             context,
@@ -362,7 +315,6 @@ object ReminderScheduler {
             putExtra(EXTRA_ALERT_ID, alertId)
             putExtra(EXTRA_ALERT_NAME, alertName)
             putExtra(EXTRA_ALERT_TYPE, alertType)
-            putExtra(EXTRA_DELIVERY_MODE, deliveryMode)
             putExtra(EXTRA_PILLS_COUNT, pillsCount)
             putExtra(EXTRA_PILLS_LOW_THRESHOLD, pillsLowThreshold)
             putExtra(EXTRA_LINKED_SKILL_ID, linkedSkillId)
@@ -381,7 +333,6 @@ object ReminderScheduler {
             isLowPill -> "⚠️ Low supply: Only $pillsCount pills remaining! Time for $alertName."
             alertType == "medicine" && pillsCount > 0 -> "Time to take $alertName ($pillsCount pills remaining)."
             alertType == "prayer" -> "Time for reflection and spiritual pause ($alertName)."
-            isHardAlarm -> "🚨 TIME-CRITICAL ALARM: $alertName$skillSuffix"
             else -> "Hero reminder: Time for $alertName!$skillSuffix"
         }
 
@@ -389,36 +340,14 @@ object ReminderScheduler {
 
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(if (isHardAlarm) "🚨 $alertName" else if (isLowPill) "⚠️ Refill Alert: $alertName" else alertName)
+            .setContentTitle(if (isLowPill) "⚠️ Refill Alert: $alertName" else alertName)
             .setContentText(contentBody)
             .setStyle(NotificationCompat.BigTextStyle().bigText(contentBody))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(tapPendingIntent)
             .setAutoCancel(true)
             .addAction(android.R.drawable.checkbox_on_background, actionTitle, donePendingIntent)
             .addAction(android.R.drawable.ic_popup_sync, "⏰ Snooze 10m", snoozePendingIntent)
-
-        if (isHardAlarm) {
-            builder.setPriority(NotificationCompat.PRIORITY_MAX)
-            builder.setCategory(NotificationCompat.CATEGORY_ALARM)
-            builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-
-            // Dedicated Full-Screen Intent for Hard Alarm Activity
-            val fullScreenIntent = Intent(context, HardAlarmActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra(EXTRA_ALERT_ID, alertId)
-                putExtra(EXTRA_ALERT_NAME, alertName)
-                putExtra(EXTRA_ALERT_TYPE, alertType)
-            }
-            val fullScreenPendingIntent = PendingIntent.getActivity(
-                context,
-                (alertId + "_fullscreen").hashCode(),
-                fullScreenIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            builder.setFullScreenIntent(fullScreenPendingIntent, true)
-        } else {
-            builder.setPriority(NotificationCompat.PRIORITY_HIGH)
-        }
 
         val notificationManager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
