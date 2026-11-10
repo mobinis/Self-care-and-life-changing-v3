@@ -10,6 +10,7 @@ import {
   TimeBlockDesignation
 } from '../types/relationships';
 import { calculateEndTime } from './timeBlockingEngine';
+import { DateUtils } from './dateUtils';
 
 export interface QuickAddTaskParams {
   title: string;
@@ -106,7 +107,7 @@ export function createQuickAddTask(params: QuickAddTaskParams): {
   const now = Date.now();
   const taskId = `task_${now}_${Math.random().toString(36).substring(2, 7)}`;
   const duration = params.estimatedDurationMinutes || 30;
-  const date = params.scheduledDate || new Date().toISOString().split('T')[0];
+  const date = params.scheduledDate || DateUtils.todayStr();
 
   let blockId: string | null = null;
   let timeBlock: ConnectedTimeBlock | undefined;

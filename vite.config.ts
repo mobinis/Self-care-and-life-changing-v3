@@ -4,69 +4,79 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
-// Helper to resolve and verify deliverable paths across build outputs, public, and workspace
+function computeFileSha256(filePath: string): string {
+  const hash = crypto.createHash('sha256');
+  hash.update(fs.readFileSync(filePath));
+  return hash.digest('hex');
+}
+
+function readMirrorsConfig(): Array<{ name: string; url: string; sha256?: string; verified?: boolean }> {
+  try {
+    const mirrorsPath = path.resolve(__dirname, 'public/downloads/mirrors.json');
+    if (fs.existsSync(mirrorsPath)) {
+      const parsed = JSON.parse(fs.readFileSync(mirrorsPath, 'utf8'));
+      if (Array.isArray(parsed)) return parsed;
+      if (parsed && Array.isArray(parsed.mirrors)) return parsed.mirrors;
+    }
+  } catch {
+    // ignore invalid mirrors.json
+  }
+  return [];
+}
+
 function resolveDeliverable(fileName: string): {
-  resolvedPath: string;
+  resolvedPath: string | null;
   exists: boolean;
   fileSize: number;
-  expectedPrimaryPath: string;
-  candidatePaths: { path: string; exists: boolean }[];
+  sha256: string | null;
 } {
-  const isApk = fileName.endsWith('.apk');
-  const primaryBuildPath = isApk
-    ? path.resolve(__dirname, 'app/build/outputs/apk/debug/app-debug.apk')
-    : path.resolve(__dirname, 'app/build/outputs/apk/debug/BloomQuest-Restored-Checkpoint-Android.zip');
-
+  const safeBase = path.basename(fileName);
+  const isApk = safeBase.endsWith('.apk');
   const candidates = isApk
     ? [
-        // 1. Capacitor Hybrid Android build output
-        path.resolve(__dirname, 'android/app/build/outputs/apk/debug/app-debug.apk'),
-        // 2. Primary native Gradle build output
-        primaryBuildPath,
-        // 3. Named release artifact in Gradle output directory
-        path.resolve(__dirname, 'android/app/build/outputs/apk/debug', fileName),
-        // 4. Public downloads directory
-        path.resolve(__dirname, 'public/downloads', fileName),
-        // 5. Root workspace fallback
-        path.resolve(__dirname, fileName)
+        path.resolve(__dirname, 'app/build/outputs/apk/debug/app-debug.apk'),
+        path.resolve(__dirname, 'app/build/outputs/apk/debug', safeBase),
+        path.resolve(__dirname, 'public/downloads/BloomQuest-v5.apk'),
+        path.resolve(__dirname, 'public/downloads/BloomQuest-Restored-Checkpoint.apk'),
+        path.resolve(__dirname, 'public/downloads', safeBase)
       ]
     : [
-        // 1. Public downloads directory
-        path.resolve(__dirname, 'public/downloads', fileName),
-        // 2. Root workspace fallback
-        path.resolve(__dirname, fileName),
-        // 3. Public release alias
-        path.resolve(__dirname, 'public/bloomquest-release.zip')
+        path.resolve(__dirname, 'public/downloads', safeBase),
+        path.resolve(__dirname, 'app/build/outputs/apk/debug', safeBase)
       ];
 
-  const candidateResults = candidates.map(candidatePath => ({
-    path: candidatePath,
-    exists: fs.existsSync(candidatePath)
-  }));
-
-  const found = candidateResults.find(c => c.exists);
-  if (found) {
-    const stat = fs.statSync(found.path);
-    return {
-      resolvedPath: found.path,
-      exists: true,
-      fileSize: stat.size,
-      expectedPrimaryPath: primaryBuildPath,
-      candidatePaths: candidateResults
-    };
+  for (const candidatePath of candidates) {
+    if (fs.existsSync(candidatePath) && fs.statSync(candidatePath).isFile()) {
+      const stat = fs.statSync(candidatePath);
+      return {
+        resolvedPath: candidatePath,
+        exists: true,
+        fileSize: stat.size,
+        sha256: isApk ? computeFileSha256(candidatePath) : null
+      };
+    }
   }
 
   return {
-    resolvedPath: primaryBuildPath,
+    resolvedPath: null,
     exists: false,
     fileSize: 0,
-    expectedPrimaryPath: primaryBuildPath,
-    candidatePaths: candidateResults
+    sha256: null
   };
 }
 
-// https://vite.dev/config/
+const ALLOWED_DOWNLOAD_FILES = new Set([
+  'BloomQuest-v5.apk',
+  'BloomQuest-Restored-Checkpoint.apk',
+  'BloomQuest-v2.5.0.apk',
+  'BloomQuest-Restored-Checkpoint-Android.zip',
+  'bloomquest-release.zip',
+  'mirrors.json',
+  'README.txt'
+]);
+
 export default defineConfig({
   base: './',
   plugins: [
@@ -77,9 +87,9 @@ export default defineConfig({
       includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png', 'favicon.png'],
       manifest: {
         id: '/',
-        name: 'SelfCare Hero',
-        short_name: 'SelfCareHero',
-        description: 'Offline-first hybrid self-care sanctuary, habit tracker, and somatic mindfulness companion.',
+        name: 'BloomQuest',
+        short_name: 'BloomQuest',
+        description: 'Offline mindful companion for habit mastery, deep focus, skill progression, and personal growth.',
         theme_color: '#87A96B',
         background_color: '#1E241B',
         display: 'standalone',
@@ -108,6 +118,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+        globIgnores: ['**/downloads/*.apk', '**/downloads/*.zip', '**/*.zip', '**/*.apk'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024
       },
       devOptions: {
@@ -121,30 +132,43 @@ export default defineConfig({
         server.middlewares.use((req, res, next) => {
           if (!req.url) return next();
           const cleanUrl = req.url.split('?')[0];
+          const lowerUrl = cleanUrl.toLowerCase();
 
-          // 1. Deliverable Status API with diagnostic path verification logging
+          // Block accidental exposure of secrets/keystores/android internals
+          if (
+            lowerUrl.startsWith('/.env') ||
+            lowerUrl.startsWith('/.git') ||
+            lowerUrl.startsWith('/app/') ||
+            lowerUrl.startsWith('/android/') ||
+            lowerUrl === '/firestore.rules' ||
+            lowerUrl.endsWith('.keystore') ||
+            lowerUrl.endsWith('.jks')
+          ) {
+            res.writeHead(403, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ status: 'forbidden', error: 'Access denied' }));
+            return;
+          }
+
           if (cleanUrl === '/api/apk-status') {
-            const apkResolution = resolveDeliverable('BloomQuest-Restored-Checkpoint.apk');
+            const apkResolution = resolveDeliverable('BloomQuest-v5.apk');
             const zipResolution = resolveDeliverable('BloomQuest-Restored-Checkpoint-Android.zip');
+            const mirrors = readMirrorsConfig();
 
-            console.log('[Deliverable Middleware: /api/apk-status]');
-            console.log(`  APK Primary Path: ${apkResolution.expectedPrimaryPath} (Exists: ${apkResolution.exists}, Size: ${apkResolution.fileSize} bytes)`);
-            console.log(`  ZIP Primary Path: ${zipResolution.expectedPrimaryPath} (Exists: ${zipResolution.exists}, Size: ${zipResolution.fileSize} bytes)`);
-
-            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.writeHead(200, {
+              'Content-Type': 'application/json',
+              'X-Content-Type-Options': 'nosniff',
+              'Cache-Control': 'no-store'
+            });
             res.end(JSON.stringify({
               apkAvailable: apkResolution.exists,
+              apkFileName: 'BloomQuest-v5.apk',
               apkSize: apkResolution.fileSize,
-              apkResolvedPath: apkResolution.resolvedPath,
-              apkExpectedPrimaryPath: apkResolution.expectedPrimaryPath,
+              apkSha256: apkResolution.sha256,
+              apkDownloadUrl: '/downloads/BloomQuest-v5.apk',
+              legacyDownloadUrl: '/downloads/BloomQuest-Restored-Checkpoint.apk',
               zipAvailable: zipResolution.exists,
               zipSize: zipResolution.fileSize,
-              zipResolvedPath: zipResolution.resolvedPath,
-              zipExpectedPrimaryPath: zipResolution.expectedPrimaryPath,
-              candidates: {
-                apk: apkResolution.candidatePaths,
-                zip: zipResolution.candidatePaths
-              },
+              mirrors,
               repoUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3',
               actionsUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/build-apk.yml',
               releasesUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3/releases'
@@ -152,88 +176,41 @@ export default defineConfig({
             return;
           }
 
-          // 2. APK Download Endpoint (Direct & Mirror) with Absolute Path Resolution
-          if (cleanUrl === '/downloads/BloomQuest-Restored-Checkpoint.apk' || cleanUrl === '/downloads/BloomQuest-v2.5.0.apk') {
-            const fileName = cleanUrl.endsWith('BloomQuest-v2.5.0.apk') ? 'BloomQuest-v2.5.0.apk' : 'BloomQuest-Restored-Checkpoint.apk';
-            const resolution = resolveDeliverable('BloomQuest-Restored-Checkpoint.apk');
+          if (cleanUrl.startsWith('/downloads/')) {
+            const requestedBase = path.basename(cleanUrl);
+            if (!ALLOWED_DOWNLOAD_FILES.has(requestedBase)) {
+              res.writeHead(404, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ status: 'error', error: 'Requested deliverable not found' }));
+              return;
+            }
 
-            console.log(`[Deliverable Middleware: Download APK]`);
-            console.log(`  Target File: ${fileName}`);
-            console.log(`  Expected Primary Path: ${resolution.expectedPrimaryPath}`);
-            console.log(`  Resolved Path: ${resolution.resolvedPath}`);
-            console.log(`  File Exists on Disk: ${resolution.exists}`);
-            console.log(`  Evaluated Candidate Paths:\n${resolution.candidatePaths.map(c => `    - ${c.path} [${c.exists ? 'FOUND' : 'NOT FOUND'}]`).join('\n')}`);
-
-            if (resolution.exists) {
+            const resolution = resolveDeliverable(requestedBase);
+            if (resolution.exists && resolution.resolvedPath) {
+              const ext = path.extname(requestedBase).toLowerCase();
+              const contentType = ext === '.apk'
+                ? 'application/vnd.android.package-archive'
+                : ext === '.zip'
+                  ? 'application/zip'
+                  : ext === '.json'
+                    ? 'application/json'
+                    : 'text/plain; charset=utf-8';
               res.writeHead(200, {
-                'Content-Type': 'application/vnd.android.package-archive',
+                'Content-Type': contentType,
                 'Content-Length': resolution.fileSize,
-                'Content-Disposition': `attachment; filename="${fileName}"`
+                'Content-Disposition': ext === '.json' ? 'inline' : `attachment; filename="${requestedBase}"`,
+                'X-Content-Type-Options': 'nosniff'
               });
               fs.createReadStream(resolution.resolvedPath).pipe(res);
               return;
-            } else {
-              const expectedDir = path.dirname(resolution.expectedPrimaryPath);
-              const dirExists = fs.existsSync(expectedDir);
-
-              console.warn(`[Deliverable Middleware: 404 Missing APK] File not found at expected path: ${resolution.expectedPrimaryPath}`);
-
-              res.writeHead(404, { 'Content-Type': 'application/json' });
-              res.end(JSON.stringify({
-                status: 'error',
-                error: 'APK deliverable not found on disk',
-                requestedFile: fileName,
-                expectedAbsolutePath: resolution.expectedPrimaryPath,
-                expectedDirectory: expectedDir,
-                directoryExistsOnDisk: dirExists,
-                evaluatedCandidatePaths: resolution.candidatePaths,
-                resolutionGuidance: 'The 96 MB native Android APK is generated by GitHub Actions (.github/workflows/build-apk.yml) or locally via ./gradlew assembleDebug. Once compiled, the APK must be located at the expectedAbsolutePath indicated above.',
-                ciWorkflowUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/build-apk.yml'
-              }, null, 2));
-              return;
             }
-          }
 
-          // 3. ZIP Download Endpoint with Absolute Path Resolution & Specific Fallback Message
-          if (cleanUrl === '/downloads/BloomQuest-Restored-Checkpoint-Android.zip') {
-            const fileName = 'BloomQuest-Restored-Checkpoint-Android.zip';
-            const resolution = resolveDeliverable(fileName);
-
-            console.log(`[Deliverable Middleware: Download ZIP]`);
-            console.log(`  Target File: ${fileName}`);
-            console.log(`  Expected Primary Path: ${resolution.expectedPrimaryPath}`);
-            console.log(`  Resolved Path: ${resolution.resolvedPath}`);
-            console.log(`  File Exists on Disk: ${resolution.exists}`);
-            console.log(`  Evaluated Candidate Paths:\n${resolution.candidatePaths.map(c => `    - ${c.path} [${c.exists ? 'FOUND' : 'NOT FOUND'}]`).join('\n')}`);
-
-            if (resolution.exists) {
-              res.writeHead(200, {
-                'Content-Type': 'application/zip',
-                'Content-Length': resolution.fileSize,
-                'Content-Disposition': `attachment; filename="${fileName}"`
-              });
-              fs.createReadStream(resolution.resolvedPath).pipe(res);
-              return;
-            } else {
-              const expectedDir = path.dirname(resolution.expectedPrimaryPath);
-              const dirExists = fs.existsSync(expectedDir);
-
-              console.warn(`[Deliverable Middleware: 404 Missing ZIP] File not found at expected path: ${resolution.expectedPrimaryPath}`);
-
-              res.writeHead(404, { 'Content-Type': 'application/json' });
-              res.end(JSON.stringify({
-                status: 'error',
-                error: 'Release ZIP package not found on disk',
-                requestedFile: fileName,
-                expectedAbsolutePath: resolution.expectedPrimaryPath,
-                expectedDirectory: expectedDir,
-                directoryExistsOnDisk: dirExists,
-                evaluatedCandidatePaths: resolution.candidatePaths,
-                resolutionGuidance: 'The 51 MB release ZIP archive is generated by GitHub Actions (.github/workflows/build-apk.yml). Once compiled, the ZIP must be located at the expectedAbsolutePath indicated above.',
-                ciWorkflowUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/build-apk.yml'
-              }, null, 2));
-              return;
-            }
+            res.writeHead(404, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({
+              status: 'error',
+              error: 'Deliverable not found',
+              requestedFile: requestedBase
+            }));
+            return;
           }
 
           next();
@@ -247,3 +224,4 @@ export default defineConfig({
     allowedHosts: true,
   },
 });
+

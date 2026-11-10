@@ -198,6 +198,8 @@ export interface ConnectedTimeBlock {
   nextAction?: string;
   checklist: TaskChecklistItem[];
   allocatedTaskIds?: string[];   // Milestone 13: Nested tasks allocated within block
+  reminderEnabled?: boolean;
+  hardAlarmEnabled?: boolean;
   notes?: string;
   createdAt: number;
   updatedAt: number;

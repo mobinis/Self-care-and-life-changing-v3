@@ -11,7 +11,7 @@ import {
 } from './relationshipEngine';
 import type { ConnectedTask } from '../types/relationships';
 
-export const STORAGE_VERSION = 21;
+export const STORAGE_VERSION = 22;
 
 const DB_NAME = 'SelfCareHeroHardwareDB';
 const DB_VERSION = 1;
@@ -82,10 +82,12 @@ class StoragePersistenceService {
 
     // 2. Check Web LocalStorage (both variant key and canonical keys)
     try {
-      if (typeof window !== 'undefined') {
-        const raw = localStorage.getItem(key) ||
-                    localStorage.getItem('bloomquest_state_v20') ||
-                    localStorage.getItem('bloomquest_state_v19');
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const raw = window.localStorage.getItem(key) ||
+                    window.localStorage.getItem('bloomquest_state_v22') ||
+                    window.localStorage.getItem('bloomquest_state_v21') ||
+                    window.localStorage.getItem('bloomquest_state_v20') ||
+                    window.localStorage.getItem('bloomquest_state_v19');
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && (parsed.data?.v || parsed.v)) {
@@ -189,28 +191,12 @@ class StoragePersistenceService {
     }
 
     try {
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(key, jsonStr);
-        // Sync canonical storage keys for maximum forward and backward compatibility
-        localStorage.setItem('bloomquest_state_v20', JSON.stringify(state));
-        localStorage.setItem('bloomquest_state_v19', JSON.stringify(state));
-
-        // Mirror connectedTimeBlocks and connectedTasks into legacy sch_timeblocking_v1
-        try {
-          if (Array.isArray(state.connectedTimeBlocks)) {
-            const rawTb = localStorage.getItem('sch_timeblocking_v1');
-            const tbObj = rawTb ? JSON.parse(rawTb) : {};
-            const tbTasks = state.connectedTimeBlocks.map(connectedTimeBlockToTimeBlockTask);
-            const blockIds = new Set(tbTasks.map(t => t.id));
-            const backlogTasks = (state.connectedTasks || [])
-              .filter(t => t.isBacklog && !blockIds.has(t.id))
-              .map(t => connectedTaskToTimeBlockTask(t));
-            tbObj.tasks = [...tbTasks, ...backlogTasks];
-            localStorage.setItem('sch_timeblocking_v1', JSON.stringify(tbObj));
-          }
-        } catch {
-          // ignore
-        }
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(key, jsonStr);
+        window.localStorage.setItem('bloomquest_state_v22', JSON.stringify(state));
+        // Mirror canonical storage keys for backward compatibility without recreating removed legacy timeblocking keys
+        window.localStorage.setItem('bloomquest_state_v20', JSON.stringify(state));
+        window.localStorage.setItem('bloomquest_state_v19', JSON.stringify(state));
       }
     } catch {
       // ignore
@@ -527,6 +513,165 @@ class StoragePersistenceService {
     return state;
   }
 
+  /**
+   * Safe, non-destructive migration pipeline to Schema v22:
+   * - Backs up pre-v22 snapshot safely in localStorage('bloomquest_pre_v22_migration_backup')
+   * - Unifies legacy sch_timeblocking_v1 (array OR { tasks: [...] }) into state.timeBlocks + connectedTimeBlocks/connectedTasks
+   * - Removes obsolete sch_timeblocking_v1 key after successful import
+   * - Initializes resilience/MVD/frictionLogs & profile fields safely
+   * - Ensures multiDayAlarms & advancedReminders have safe deliveryMode defaults
+   */
+  public migrateToV22(state: AppState): AppState {
+    if (!state.v || state.v < 22) {
+      const priorVersion = state.v || 0;
+
+      // Save pre-v22 backup snapshot before mutating schema if window.localStorage is available
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          const snapshotPayload = {
+            version: priorVersion,
+            timestamp: Date.now(),
+            state: JSON.parse(JSON.stringify(state))
+          };
+          window.localStorage.setItem('bloomquest_pre_v22_migration_backup', JSON.stringify(snapshotPayload));
+        }
+      } catch (err) {
+        console.warn('[Migration v22] Unable to write pre-v22 backup snapshot:', err);
+      }
+
+      // Ensure prerequisite v20 & v21 migrations have run
+      this.migrateToV21(state);
+
+      if (!Array.isArray(state.timeBlocks)) {
+        state.timeBlocks = [];
+      }
+
+      // Hydrate timeBlocks from connectedTimeBlocks/connectedTasks if timeBlocks is empty
+      const existingBlockMap = new Map(state.timeBlocks.map(tb => [tb.id, tb]));
+      for (const cb of state.connectedTimeBlocks || []) {
+        if (!existingBlockMap.has(cb.id)) {
+          const tb = connectedTimeBlockToTimeBlockTask(cb);
+          state.timeBlocks.push(tb);
+          existingBlockMap.set(tb.id, tb);
+        }
+      }
+      for (const ct of state.connectedTasks || []) {
+        if (ct.isBacklog && !existingBlockMap.has(ct.id)) {
+          const tb = connectedTaskToTimeBlockTask(ct);
+          state.timeBlocks.push(tb);
+          existingBlockMap.set(tb.id, tb);
+        }
+      }
+
+      // Import and clean up legacy sch_timeblocking_v1 (both array and { tasks: [...] } shapes)
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          const rawLegacyTb = window.localStorage.getItem('sch_timeblocking_v1');
+          if (rawLegacyTb) {
+            const parsedLegacy = JSON.parse(rawLegacyTb);
+            const legacyList: any[] = Array.isArray(parsedLegacy)
+              ? parsedLegacy
+              : (parsedLegacy && Array.isArray(parsedLegacy.tasks) ? parsedLegacy.tasks : []);
+
+            for (const item of legacyList) {
+              if (!item || !item.id) continue;
+              if (!existingBlockMap.has(item.id)) {
+                const normalizedTb = {
+                  id: item.id,
+                  title: item.title || 'Untitled Block',
+                  category: item.category || 'deep-work',
+                  estimatedDurationMinutes: item.estimatedDurationMinutes || 30,
+                  actualDurationMinutes: item.actualDurationMinutes ?? item.estimatedDurationMinutes ?? 30,
+                  scheduledTime: item.scheduledTime || '',
+                  plannedEndTime: item.plannedEndTime,
+                  actualStartTime: item.actualStartTime,
+                  actualEndTime: item.actualEndTime,
+                  date: item.date || new Date().toISOString().split('T')[0],
+                  completed: !!item.completed,
+                  completedAt: item.completedAt || null,
+                  inTimeline: item.inTimeline ?? Boolean(item.scheduledTime),
+                  notes: item.notes || '',
+                  actualNotes: item.actualNotes || '',
+                  outcome: item.outcome,
+                  hardAlarmEnabled: Boolean(item.hardAlarmEnabled),
+                  reminderEnabled: item.reminderEnabled ?? true,
+                  isBuffer: Boolean(item.isBuffer)
+                };
+                state.timeBlocks.push(normalizedTb);
+                existingBlockMap.set(normalizedTb.id, normalizedTb);
+
+                if (normalizedTb.inTimeline && !(state.connectedTimeBlocks || []).some(b => b.id === normalizedTb.id)) {
+                  state.connectedTimeBlocks = state.connectedTimeBlocks || [];
+                  state.connectedTimeBlocks.push(timeBlockTaskToConnectedTimeBlock(normalizedTb));
+                }
+              }
+            }
+
+            if (parsedLegacy && !Array.isArray(parsedLegacy)) {
+              if (Array.isArray(parsedLegacy.unplannedTimeLogs) && (!state.unplannedTimeLogs || state.unplannedTimeLogs.length === 0)) {
+                state.unplannedTimeLogs = parsedLegacy.unplannedTimeLogs;
+              }
+              if (parsedLegacy.daySessions && (!state.timeBlockingDaySessions || Object.keys(state.timeBlockingDaySessions).length === 0)) {
+                state.timeBlockingDaySessions = parsedLegacy.daySessions;
+              }
+            }
+
+            window.localStorage.removeItem('sch_timeblocking_v1');
+          }
+        }
+      } catch (legacyErr) {
+        console.warn('[Migration v22] Failed migrating sch_timeblocking_v1:', legacyErr);
+      }
+
+      // Initialize v22 Resilience, MVD, Reminder & Profile collections
+      if (!Array.isArray(state.frictionLogs)) {
+        state.frictionLogs = [];
+      }
+      if (typeof state.mvdModeEnabled !== 'boolean') {
+        state.mvdModeEnabled = Boolean(state.lowEnergyMode);
+      }
+      if (!Array.isArray(state.mvdEssentialTaskIds) || state.mvdEssentialTaskIds.length === 0) {
+        state.mvdEssentialTaskIds = Array.isArray(state.lowEnergyEssentialIds) && state.lowEnergyEssentialIds.length > 0
+          ? [...state.lowEnergyEssentialIds]
+          : ['w', 'm1', 'j'];
+      }
+      if (!state.userSettings) {
+        state.userSettings = { name: 'Sanctuary Explorer' };
+      }
+      if (!state.identityCompass) {
+        state.identityCompass = {
+          coreStatement: 'I build disciplined, mindful momentum one small win at a time.'
+        };
+      }
+      if (!state.sprintGoal) {
+        state.sprintGoal = {
+          title: state.activeSprint?.title || '90-Day Mindful Health & Consistency Sprint'
+        };
+      }
+      if (!state.adaptiveReminderSettings) {
+        const defaultSettings = SeedData.createInitialState().adaptiveReminderSettings!;
+        state.adaptiveReminderSettings = { ...defaultSettings };
+      } else {
+        if (!state.adaptiveReminderSettings.defaultDeliveryMode) {
+          state.adaptiveReminderSettings.defaultDeliveryMode = 'normal';
+        }
+        if (typeof state.adaptiveReminderSettings.allowHardAlarms !== 'boolean') {
+          state.adaptiveReminderSettings.allowHardAlarms = true;
+        }
+      }
+      if (Array.isArray(state.multiDayAlarms)) {
+        state.multiDayAlarms.forEach(a => {
+          if (!a.deliveryMode) a.deliveryMode = 'normal';
+          if (!a.snoozeDurationMinutes) a.snoozeDurationMinutes = 10;
+        });
+      }
+
+      state.v = 22;
+    }
+
+    return state;
+  }
+
   public ensureCompleteSchema(state: AppState): AppState {
     if (!state.roadmapGoals) state.roadmapGoals = SeedData.getInitialRoadmapGoals();
     if (!state.roadmapSteps) state.roadmapSteps = SeedData.getInitialRoadmapSteps();
@@ -543,12 +688,18 @@ class StoragePersistenceService {
     if (!state.impactDeeds) state.impactDeeds = SeedData.getInitialImpactDeeds();
     if (!state.relationshipContacts) state.relationshipContacts = SeedData.getInitialRelationshipContacts();
 
-    // Run version migrations
+    // Run sequential version migrations
     this.migrateToV20(state);
     this.migrateToV21(state);
+    this.migrateToV22(state);
 
     return state;
   }
 }
 
 export const storagePersistence = new StoragePersistenceService();
+
+export async function migrateState(state: AppState): Promise<AppState> {
+  return storagePersistence.ensureCompleteSchema(state);
+}
+

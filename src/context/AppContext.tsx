@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from 'react';
 import confetti from 'canvas-confetti';
 import {
   AppState,
@@ -50,7 +50,8 @@ import {
   ExplorationItem,
   AdvancedReminder,
   QuietHourSchedule,
-  WorkoutTimerConfig
+  WorkoutTimerConfig,
+  FrictionLogEntry
 } from '../types';
 import { SeedData } from '../data/seedData';
 import { DateUtils } from '../utils/dateUtils';
@@ -58,8 +59,18 @@ import { soundManager } from '../utils/soundHaptics';
 import { verifyPin } from '../utils/pinSecurity';
 import {
   DEFAULT_ADAPTIVE_REMINDER_SETTINGS,
-  generateAdaptiveReminders
+  generateAdaptiveReminders,
+  isWithinQuietHours,
+  isWithinMultiScheduleQuietHours,
+  sendAdaptiveWebNotification
 } from '../utils/adaptiveReminderEngine';
+import {
+  nativeReminderBridge,
+  normalizeDeliveryMode,
+  NativePermissionStatus,
+  NativeReminderPayload,
+  NativeAlarmActionEvent
+} from '../services/nativeReminderBridge';
 import {
   AppVariantId,
   AppVariantConfig,
@@ -70,7 +81,7 @@ import {
 import { storagePersistence } from '../services/storagePersistence';
 import { SM2Algorithm } from '../utils/sm2Algorithm';
 import { syncWorkoutToTimeline, loadTimeBlockingState, parseTimeMinutes } from '../utils/timeBlockingEngine';
-import { getReliableTodayStr, getReliableCurrentMinutes } from '../utils/networkTime';
+import { getReliableDate, getReliableTodayStr, getReliableCurrentMinutes } from '../utils/networkTime';
 import {
   calculateGoalProgress,
   createProgressEvent,
@@ -84,7 +95,7 @@ import {
   unlinkSkillFromDomain
 } from '../services/relationshipEngine';
 
-export type NavigationTab = 'today' | 'timeblocking' | 'body' | 'workout' | 'growth' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio';
+export type NavigationTab = 'today' | 'timeblocking' | 'body' | 'workout' | 'growth' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio' | 'settings';
 
 interface AppContextType {
   state: AppState;
@@ -148,6 +159,11 @@ interface AppContextType {
   isUnlocked: boolean;
   lockNow: () => void;
   toggleLowEnergy: () => void;
+  mvdModeEnabled: boolean;
+  toggleMvdMode: () => void;
+  logFriction: (entry: FrictionLogEntry) => void;
+  nativePermissions: NativePermissionStatus;
+  refreshNativePermissions: () => Promise<void>;
   toggleTheme: () => void;
   teachBackLearnItem: (id: string, explanation: string, masteryRating: number) => void;
   updateBookChapter: (bookId: string, chapterId: string, read: boolean) => void;
@@ -342,7 +358,7 @@ interface AppContextType {
   deleteAdvancedReminder: (id: string) => void;
   triggerAlarmModal: (reminder: AdvancedReminder) => void;
   activeAlarmReminder: AdvancedReminder | null;
-  dismissActiveAlarm: () => void;
+  dismissActiveAlarm: (awardReward?: boolean) => void;
   snoozeActiveAlarm: (minutes: number) => void;
   addQuietHourSchedule: (schedule: Omit<QuietHourSchedule, 'id'>) => QuietHourSchedule;
   updateQuietHourSchedule: (id: string, updates: Partial<QuietHourSchedule>) => void;
@@ -355,7 +371,7 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'bloomquest_state_v21';
+const STORAGE_KEY = 'bloomquest_state_v22';
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [currentVariant, setCurrentVariant] = useState<AppVariantId>(() => getActiveVariantId());
@@ -367,6 +383,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       const variantKey = `selfcare_hero_${activeVar}_hardware_state`;
       const saved = localStorage.getItem(variantKey) ||
                     localStorage.getItem(STORAGE_KEY) ||
+                    localStorage.getItem('bloomquest_state_v21') ||
                     localStorage.getItem('bloomquest_state_v20') ||
                     localStorage.getItem('bloomquest_state_v19');
       if (saved) {
@@ -382,6 +399,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
     return SeedData.createInitialState();
   });
+
+  const stateRef = useRef<AppState>(state);
+  stateRef.current = state;
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const firedAlertKeysRef = useRef<Set<string>>(new Set());
+  const lastNativeSyncSignatureRef = useRef<string>('');
 
   const [activeTab, setActiveTab] = useState<NavigationTab>('today');
   const [isActionSheetOpen, setIsActionSheetOpen] = useState<boolean>(false);
@@ -799,12 +822,22 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   }, [state.isDarkMode, state.themePersonalization]);
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
     setToastMessage(msg);
-    setTimeout(() => {
+    toastTimerRef.current = setTimeout(() => {
       setToastMessage(null);
+      toastTimerRef.current = null;
     }, 3000);
-  };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   // XP & Level calculations
   const totalXp = state.ev.reduce((sum, e) => sum + e.x, 35);
@@ -1239,13 +1272,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   };
 
-  const toggleLowEnergy = () => {
-    setState(prev => {
-      const next = !prev.lowEnergyMode;
-      showToast(next ? '🌿 Low-Energy Mode: Focus on 3 vital essentials' : '☀️ Standard Mode: Full view restored');
-      return { ...prev, lowEnergyMode: next };
-    });
-  };
+  const mvdModeEnabled = Boolean(state.mvdModeEnabled || state.lowEnergyMode);
+
+  const toggleLowEnergy = useCallback(() => {
+    const next = !(stateRef.current.mvdModeEnabled || stateRef.current.lowEnergyMode);
+    setState(prev => ({
+      ...prev,
+      lowEnergyMode: next,
+      mvdModeEnabled: next
+    }));
+    showToast(next ? '🌿 Minimum Viable Day (Low-Energy) Mode: Focus on vital essentials' : '☀️ Standard Mode: Full view restored');
+  }, [showToast]);
+
+  const toggleMvdMode = toggleLowEnergy;
 
   const toggleTheme = () => {
     setState(prev => ({
@@ -1507,12 +1546,23 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const factoryResetData = async (): Promise<void> => {
+    const preResetSnapshot = JSON.stringify(stateRef.current);
     const fresh = SeedData.createInitialState();
     setState(fresh);
+    setActiveAlarmReminder(null);
+    lastNativeSyncSignatureRef.current = '';
+    try {
+      await nativeReminderBridge.syncAllReminders([]);
+    } catch {
+      // ignore native failure outside container
+    }
     if (typeof window !== 'undefined') {
       try {
         localStorage.clear();
-      } catch {}
+        localStorage.setItem('bloomquest_pre_factory_reset_backup', preResetSnapshot);
+      } catch {
+        // ignore quota errors
+      }
     }
     await Promise.all([
       storagePersistence.saveToLayer1(currentVariant, fresh),
@@ -1673,17 +1723,32 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const toggleLowEnergyEssential = (id: string) => {
     setState(prev => {
-      const exists = prev.lowEnergyEssentialIds.includes(id);
-      const nextIds = exists
-        ? prev.lowEnergyEssentialIds.filter(x => x !== id)
-        : [...prev.lowEnergyEssentialIds, id];
+      const merged = new Set([
+        ...(prev.lowEnergyEssentialIds || []),
+        ...(prev.mvdEssentialTaskIds || [])
+      ]);
+      if (merged.has(id)) {
+        merged.delete(id);
+      } else {
+        merged.add(id);
+      }
+      const nextIds = Array.from(merged);
       return {
         ...prev,
-        lowEnergyEssentialIds: nextIds
+        lowEnergyEssentialIds: nextIds,
+        mvdEssentialTaskIds: nextIds
       };
     });
     soundManager.playChime('click');
   };
+
+  const logFriction = useCallback((entry: FrictionLogEntry) => {
+    setState(prev => ({
+      ...prev,
+      frictionLogs: [entry, ...(prev.frictionLogs || [])].slice(0, 200)
+    }));
+    soundManager.playChime('click');
+  }, []);
 
   // Roadmap Operations
   const addRoadmapGoal = (goalData: Omit<RoadmapGoal, 'id' | 'createdAt' | 'updatedAt'>) => {
@@ -2970,22 +3035,26 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       ...prev,
       multiDayAlarms: (prev.multiDayAlarms || []).filter(a => a.id !== id)
     }));
+    nativeReminderBridge.cancelReminder(id).catch(() => {});
+    for (let i = 1; i <= 5; i++) {
+      nativeReminderBridge.cancelReminder(`${id}__${i}`).catch(() => {});
+    }
     soundManager.playChime('click');
     showToast('Alarm deleted');
   };
 
   const toggleMultiDayAlarm = (id: string) => {
+    const target = (stateRef.current.multiDayAlarms || []).find(a => a.id === id);
+    const nextEnabled = target ? !target.enabled : true;
     setState(prev => ({
       ...prev,
-      multiDayAlarms: (prev.multiDayAlarms || []).map(a => {
-        if (a.id === id) {
-          const next = !a.enabled;
-          showToast(next ? `⏰ Alarm "${a.label}" active` : `Muted "${a.label}"`);
-          return { ...a, enabled: next };
-        }
-        return a;
-      })
+      multiDayAlarms: (prev.multiDayAlarms || []).map(a =>
+        a.id === id ? { ...a, enabled: !a.enabled } : a
+      )
     }));
+    if (target) {
+      showToast(nextEnabled ? `⏰ Alarm "${target.label}" active` : `Muted "${target.label}"`);
+    }
     soundManager.playChime('click');
   };
 
@@ -3306,6 +3375,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setState(prev => ({
       ...prev,
       connectedTimeBlocks: (prev.connectedTimeBlocks || []).filter(b => b.id !== id),
+      timeBlocks: (prev.timeBlocks || []).filter(b => b.id !== id),
       connectedTasks: (prev.connectedTasks || []).map(t => {
         if (t.timeBlockId === id || t.id === id) {
           return { ...t, timeBlockId: null, isBacklog: true, updatedAt: Date.now() };
@@ -3313,6 +3383,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         return t;
       }),
     }));
+    nativeReminderBridge.cancelReminder(`tb_${id}`).catch(() => {});
     soundManager.playChime('click');
     showToast('Time block removed');
   };
@@ -3784,15 +3855,44 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   }, [state.explorationItems, addConnectedTask, addConnectedGoal, updateExplorationItem, showToast]);
 
-  // Next-Phase: Advanced Reminders & Alarms
+  // Next-Phase: Advanced Reminders, Native Android Alarms & Permissions
   const [activeAlarmReminder, setActiveAlarmReminder] = useState<AdvancedReminder | null>(null);
+  const [nativePermissions, setNativePermissions] = useState<NativePermissionStatus>(() => ({
+    isNative: nativeReminderBridge.isNative(),
+    sdkVersion: 0,
+    exactAlarmAllowed: !nativeReminderBridge.isNative(),
+    notificationsAllowed: typeof Notification !== 'undefined' && Notification.permission === 'granted',
+    fullScreenIntentAllowed: !nativeReminderBridge.isNative(),
+    ignoringBatteryOptimizations: !nativeReminderBridge.isNative()
+  }));
+
+  const refreshNativePermissions = useCallback(async () => {
+    const status = await nativeReminderBridge.getPermissions();
+    setNativePermissions(status);
+  }, []);
+
+  useEffect(() => {
+    refreshNativePermissions();
+    const handleVisibilityOrFocus = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        refreshNativePermissions();
+      }
+    };
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    return () => {
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    };
+  }, [refreshNativePermissions]);
 
   const addAdvancedReminder = useCallback((reminderData: Omit<AdvancedReminder, 'id' | 'createdAt' | 'updatedAt' | 'snoozeCount'>): AdvancedReminder => {
     const now = Date.now();
+    const deliveryMode = reminderData.deliveryMode || (reminderData.alertLevel === 'high_priority' ? 'hard' : 'normal');
     const reminder: AdvancedReminder = {
       ...reminderData,
       id: 'adv_rem_' + now + '_' + Math.random().toString(36).substring(2, 6),
-      deliveryMode: reminderData.deliveryMode || 'normal',
+      deliveryMode,
       snoozeDurationMinutes: reminderData.snoozeDurationMinutes || 10,
       snoozeCount: 0,
       createdAt: now,
@@ -3803,7 +3903,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       advancedReminders: [reminder, ...(prev.advancedReminders || [])]
     }));
     soundManager.playChime('success');
-    showToast(`🔔 ${reminder.deliveryMode === 'intrusive' ? '🚨 Intrusive Alarm' : 'Reminder'} scheduled: "${reminder.title}"`);
+    const isHard = normalizeDeliveryMode(reminder.deliveryMode) === 'hard';
+    showToast(`🔔 ${isHard ? '🚨 Hard Alarm' : 'Reminder'} scheduled: "${reminder.title}"`);
     return reminder;
   }, [showToast]);
 
@@ -3814,6 +3915,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         r.id === id ? { ...r, ...updates, updatedAt: Date.now() } : r
       )
     }));
+    if (updates.isAcknowledged || updates.status === 'acknowledged') {
+      nativeReminderBridge.cancelReminder(id).catch(() => {});
+    }
     soundManager.playChime('click');
   }, []);
 
@@ -3822,6 +3926,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       ...prev,
       advancedReminders: (prev.advancedReminders || []).filter(r => r.id !== id)
     }));
+    nativeReminderBridge.cancelReminder(id).catch(() => {});
     soundManager.playChime('click');
     showToast('Reminder deleted');
   }, [showToast]);
@@ -3831,60 +3936,497 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     soundManager.playChime('levelUp');
   }, []);
 
-  const dismissActiveAlarm = useCallback(() => {
+  const dismissActiveAlarm = useCallback((awardReward: boolean = false) => {
     if (activeAlarmReminder) {
-      updateAdvancedReminder(activeAlarmReminder.id, {
+      const targetId = activeAlarmReminder.id;
+      const isTimeBlockAlarm = activeAlarmReminder.linkedEntityType === 'timeblock' && !!activeAlarmReminder.linkedEntityId;
+
+      updateAdvancedReminder(targetId, {
+        status: 'acknowledged',
         isAcknowledged: true,
-        acknowledgedAt: Date.now()
+        acknowledgedAt: Date.now(),
+        dismissedAt: awardReward ? undefined : Date.now()
       });
+
+      nativeReminderBridge.cancelReminder(targetId).catch(() => {});
+      if (isTimeBlockAlarm && activeAlarmReminder.linkedEntityId) {
+        nativeReminderBridge.cancelReminder(`tb_${activeAlarmReminder.linkedEntityId}`).catch(() => {});
+      }
+
+      if (awardReward) {
+        if (isTimeBlockAlarm && activeAlarmReminder.linkedEntityId) {
+          const tbId = activeAlarmReminder.linkedEntityId;
+          setState(prev => ({
+            ...prev,
+            timeBlocks: (prev.timeBlocks || []).map(b => b.id === tbId ? { ...b, completed: true, outcome: 'completed', completedAt: new Date().toISOString() } : b),
+            connectedTimeBlocks: (prev.connectedTimeBlocks || []).map(b => b.id === tbId ? { ...b, outcome: 'completed', updatedAt: Date.now() } : b),
+            connectedTasks: (prev.connectedTasks || []).map(t => (t.id === tbId || t.timeBlockId === tbId) ? { ...t, status: 'done', completedAt: Date.now(), updatedAt: Date.now() } : t)
+          }));
+        }
+        awardXp(20, `Completed: ${activeAlarmReminder.title}`);
+        awardCoins(2);
+      }
     }
     setActiveAlarmReminder(null);
     soundManager.playChime('click');
-    showToast('Alarm dismissed');
-  }, [activeAlarmReminder, updateAdvancedReminder, showToast]);
+    if (!awardReward) {
+      showToast('Alarm dismissed');
+    }
+  }, [activeAlarmReminder, updateAdvancedReminder, awardXp, awardCoins, showToast]);
 
   const snoozeActiveAlarm = useCallback((minutes: number) => {
+    const safeMinutes = Math.min(180, Math.max(1, Math.floor(minutes || 10)));
     if (activeAlarmReminder) {
-      const snoozeUntil = Date.now() + minutes * 60 * 1000;
+      const snoozeUntil = Date.now() + safeMinutes * 60 * 1000;
       updateAdvancedReminder(activeAlarmReminder.id, {
+        status: 'snoozed',
         snoozedUntil: snoozeUntil,
         snoozeCount: (activeAlarmReminder.snoozeCount || 0) + 1
       });
+      nativeReminderBridge.snoozeReminder(
+        activeAlarmReminder.id,
+        activeAlarmReminder.title,
+        safeMinutes,
+        activeAlarmReminder.deliveryMode || 'normal'
+      ).catch(() => {});
     }
     setActiveAlarmReminder(null);
     soundManager.playChime('click');
-    showToast(`Snoozed for ${minutes} min`);
+    showToast(`Snoozed for ${safeMinutes} min`);
   }, [activeAlarmReminder, updateAdvancedReminder, showToast]);
 
-  // Real-Time Clock & Alarm Checker (Evaluates every 2 seconds for exact minute precision)
-  useEffect(() => {
-    const firedAlertKeys = new Set<string>();
+  // Bi-directional native alarm actions (HardAlarmActivity & Notification buttons)
+  const handleNativeAlarmAction = useCallback((event: NativeAlarmActionEvent) => {
+    if (!event || !event.alertId) return;
+    const rawId = event.alertId;
+    const baseMultiDayId = rawId.replace(/__\d+$/, '');
+    const timeBlockId = rawId.startsWith('tb_') ? rawId.slice(3) : null;
+    const curState = stateRef.current;
 
+    const matchedRem = (curState.advancedReminders || []).find(r => r.id === rawId);
+    const matchedMda = (curState.multiDayAlarms || []).find(a => a.id === rawId || a.id === baseMultiDayId);
+    const matchedBlock = timeBlockId
+      ? ((curState.timeBlocks || []).find(b => b.id === timeBlockId) ||
+         (curState.connectedTimeBlocks || []).find(b => b.id === timeBlockId))
+      : undefined;
+
+    if (event.action === 'open') {
+      if (matchedRem) {
+        triggerAlarmModal(matchedRem);
+      } else if (matchedMda) {
+        triggerAlarmModal({
+          id: rawId,
+          linkedEntityId: matchedMda.id,
+          linkedEntityType: 'custom',
+          title: matchedMda.label,
+          scheduledTime: Date.now(),
+          alertLevel: normalizeDeliveryMode(matchedMda.deliveryMode) === 'hard' ? 'high_priority' : 'normal',
+          deliveryMode: matchedMda.deliveryMode || 'hard',
+          soundPreset: matchedMda.soundPreset || 'digital_siren',
+          vibrationPattern: matchedMda.vibrationPattern || 'sos',
+          snoozeCount: 0,
+          snoozeDurationMinutes: matchedMda.snoozeDurationMinutes || 10,
+          status: 'triggered'
+        });
+      } else {
+        triggerAlarmModal({
+          id: rawId,
+          linkedEntityId: timeBlockId || rawId,
+          linkedEntityType: timeBlockId ? 'timeblock' : 'custom',
+          title: matchedBlock?.title || 'BloomQuest Scheduled Alarm',
+          scheduledTime: Date.now(),
+          alertLevel: 'high_priority',
+          deliveryMode: 'hard',
+          soundPreset: 'digital_siren',
+          vibrationPattern: 'sos',
+          snoozeCount: 0,
+          snoozeDurationMinutes: 10,
+          status: 'triggered'
+        });
+      }
+      return;
+    }
+
+    if (event.action === 'complete') {
+      const nowTs = Date.now();
+      if (matchedRem) {
+        updateAdvancedReminder(matchedRem.id, {
+          status: 'acknowledged',
+          isAcknowledged: true,
+          acknowledgedAt: nowTs
+        });
+      } else if (timeBlockId) {
+        setState(prev => ({
+          ...prev,
+          timeBlocks: (prev.timeBlocks || []).map(b => b.id === timeBlockId ? { ...b, completed: true, outcome: 'completed', completedAt: new Date().toISOString() } : b),
+          connectedTimeBlocks: (prev.connectedTimeBlocks || []).map(b => b.id === timeBlockId ? { ...b, outcome: 'completed', updatedAt: nowTs } : b),
+          connectedTasks: (prev.connectedTasks || []).map(t => (t.id === timeBlockId || t.timeBlockId === timeBlockId) ? { ...t, status: 'done', completedAt: nowTs, updatedAt: nowTs } : t)
+        }));
+      }
+      firedAlertKeysRef.current.add(rawId);
+      setActiveAlarmReminder(prev => (prev && (prev.id === rawId || prev.linkedEntityId === timeBlockId) ? null : prev));
+      awardXp(20, matchedRem?.title || matchedBlock?.title || matchedMda?.label || 'Alarm completed');
+      awardCoins(2);
+      nativeReminderBridge.cancelReminder(rawId).catch(() => {});
+      return;
+    }
+
+    if (event.action === 'dismiss') {
+      const nowTs = Date.now();
+      if (matchedRem) {
+        updateAdvancedReminder(matchedRem.id, {
+          status: 'acknowledged',
+          isAcknowledged: true,
+          acknowledgedAt: nowTs,
+          dismissedAt: nowTs
+        });
+      }
+      firedAlertKeysRef.current.add(rawId);
+      setActiveAlarmReminder(prev => (prev && (prev.id === rawId || prev.linkedEntityId === timeBlockId) ? null : prev));
+      nativeReminderBridge.cancelReminder(rawId).catch(() => {});
+      showToast('Alarm dismissed');
+      return;
+    }
+
+    if (event.action === 'snooze') {
+      const safeMinutes = Math.min(180, Math.max(1, Number(event.snoozeMinutes) || 10));
+      const until = Date.now() + safeMinutes * 60 * 1000;
+      if (matchedRem) {
+        updateAdvancedReminder(matchedRem.id, {
+          status: 'snoozed',
+          snoozedUntil: until,
+          snoozeCount: (matchedRem.snoozeCount || 0) + 1
+        });
+      }
+      setActiveAlarmReminder(prev => (prev && (prev.id === rawId || prev.linkedEntityId === timeBlockId) ? null : prev));
+      showToast(`Snoozed for ${safeMinutes}m`);
+    }
+  }, [triggerAlarmModal, updateAdvancedReminder, awardXp, awardCoins, showToast]);
+
+  const handleNativeAlarmActionRef = useRef(handleNativeAlarmAction);
+  handleNativeAlarmActionRef.current = handleNativeAlarmAction;
+
+  useEffect(() => {
+    const flushPending = () => {
+      const pending = nativeReminderBridge.consumePendingNativeActions();
+      for (const act of pending) {
+        handleNativeAlarmActionRef.current(act);
+      }
+    };
+    flushPending();
+    const unsub = nativeReminderBridge.subscribeToNativeActions((ev) => {
+      handleNativeAlarmActionRef.current(ev);
+    });
+    const onResume = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        flushPending();
+      }
+    };
+    window.addEventListener('focus', onResume);
+    document.addEventListener('visibilitychange', onResume);
+    return () => {
+      unsub();
+      window.removeEventListener('focus', onResume);
+      document.removeEventListener('visibilitychange', onResume);
+    };
+  }, []);
+
+  // Reconcile active React reminders, multi-day alarms, and scheduled time blocks with Android AlarmManager
+  useEffect(() => {
+    const allowHardAlarms = state.adaptiveReminderSettings?.allowHardAlarms !== false;
+    const todayStr = DateUtils.todayStr();
+    const payloads: NativeReminderPayload[] = [];
+
+    // 1. Advanced one-shot & snoozed reminders
+    if (Array.isArray(state.advancedReminders)) {
+      for (const rem of state.advancedReminders) {
+        if (rem.isAcknowledged || rem.status === 'acknowledged') continue;
+        const triggerMs = rem.snoozedUntil && rem.snoozedUntil > rem.scheduledTime
+          ? rem.snoozedUntil
+          : rem.scheduledTime;
+        const mode = allowHardAlarms
+          ? normalizeDeliveryMode(rem.deliveryMode || (rem.alertLevel === 'high_priority' ? 'hard' : 'normal'))
+          : 'normal';
+        const d = new Date(triggerMs);
+        const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const timeStr = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        payloads.push({
+          id: rem.id,
+          title: rem.title,
+          date: dateStr,
+          time: timeStr,
+          triggerAtEpochMs: triggerMs,
+          deliveryMode: mode,
+          type: 'reminder',
+          enabled: true,
+          snoozeDurationMinutes: rem.snoozeDurationMinutes || 10,
+          soundPreset: rem.soundPreset || 'default',
+          vibrationPattern: rem.vibrationPattern || (mode === 'hard' ? 'sos' : 'pulse'),
+          note: rem.reason
+        });
+      }
+    }
+
+    // 2. Recurring Multi-Day Alarms
+    if (Array.isArray(state.multiDayAlarms)) {
+      for (const alarm of state.multiDayAlarms) {
+        if (!alarm.enabled) continue;
+        const mode = allowHardAlarms ? normalizeDeliveryMode(alarm.deliveryMode) : 'normal';
+        const times = Array.isArray(alarm.times) && alarm.times.length > 0 ? alarm.times : ['08:00'];
+        times.forEach((tStr, idx) => {
+          payloads.push({
+            id: idx === 0 ? alarm.id : `${alarm.id}__${idx}`,
+            title: alarm.label,
+            time: tStr,
+            days: alarm.daysOfWeek,
+            intervalDays: alarm.intervalDays || 1,
+            startDate: alarm.startDate,
+            date: alarm.targetDate,
+            deliveryMode: mode,
+            type: 'multiday',
+            enabled: true,
+            snoozeDurationMinutes: alarm.snoozeDurationMinutes || 10,
+            soundPreset: alarm.soundPreset || (mode === 'hard' ? 'digital_siren' : 'calm_bell'),
+            vibrationPattern: alarm.vibrationPattern || (mode === 'hard' ? 'sos' : 'pulse'),
+            note: alarm.customMessage
+          });
+        });
+      }
+    }
+
+    // 3. Upcoming Scheduled Time Blocks with alerts or Hard Alarm toggle enabled
+    const seenBlockIds = new Set<string>();
+    const combinedBlocks: Array<{
+      id: string;
+      title: string;
+      date: string;
+      time: string;
+      completed: boolean;
+      hardAlarmEnabled?: boolean;
+      reminderEnabled?: boolean;
+      notes?: string;
+    }> = [];
+
+    for (const tb of state.timeBlocks || []) {
+      if (!tb?.id || seenBlockIds.has(tb.id)) continue;
+      seenBlockIds.add(tb.id);
+      if (tb.scheduledTime && tb.date) {
+        combinedBlocks.push({
+          id: tb.id,
+          title: tb.title,
+          date: tb.date,
+          time: tb.scheduledTime,
+          completed: Boolean(tb.completed || tb.outcome === 'completed'),
+          hardAlarmEnabled: tb.hardAlarmEnabled,
+          reminderEnabled: tb.reminderEnabled,
+          notes: tb.notes
+        });
+      }
+    }
+    for (const cb of state.connectedTimeBlocks || []) {
+      if (!cb?.id || seenBlockIds.has(cb.id)) continue;
+      seenBlockIds.add(cb.id);
+      if (cb.startTime && cb.date) {
+        combinedBlocks.push({
+          id: cb.id,
+          title: cb.title,
+          date: cb.date,
+          time: cb.startTime,
+          completed: cb.outcome === 'completed',
+          hardAlarmEnabled: cb.designation === 'locked',
+          reminderEnabled: true,
+          notes: cb.notes
+        });
+      }
+    }
+
+    for (const blk of combinedBlocks) {
+      if (blk.completed || blk.date < todayStr) continue;
+      if (!blk.hardAlarmEnabled && blk.reminderEnabled === false) continue;
+      const parts = blk.date.split('-').map(Number);
+      const tParts = blk.time.split(':').map(Number);
+      if (parts.length !== 3 || tParts.length < 2) continue;
+      const triggerDate = new Date(parts[0], parts[1] - 1, parts[2], tParts[0] || 0, tParts[1] || 0, 0, 0);
+      const triggerMs = triggerDate.getTime();
+      if (!Number.isFinite(triggerMs) || triggerMs < Date.now() - 60000) continue;
+
+      const mode = allowHardAlarms && blk.hardAlarmEnabled ? 'hard' : 'normal';
+      payloads.push({
+        id: `tb_${blk.id}`,
+        title: `Time Block: ${blk.title}`,
+        date: blk.date,
+        time: blk.time,
+        triggerAtEpochMs: triggerMs,
+        deliveryMode: mode,
+        type: 'timeblock',
+        enabled: true,
+        snoozeDurationMinutes: 5,
+        soundPreset: mode === 'hard' ? 'digital_siren' : 'calm_bell',
+        vibrationPattern: mode === 'hard' ? 'sos' : 'pulse',
+        note: blk.notes
+      });
+    }
+
+    const signature = JSON.stringify(payloads);
+    if (signature !== lastNativeSyncSignatureRef.current) {
+      lastNativeSyncSignatureRef.current = signature;
+      nativeReminderBridge.syncAllReminders(payloads).catch(() => {});
+    }
+  }, [
+    state.advancedReminders,
+    state.multiDayAlarms,
+    state.timeBlocks,
+    state.connectedTimeBlocks,
+    state.adaptiveReminderSettings?.allowHardAlarms
+  ]);
+
+  // Real-Time Clock & Alarm Checker (Uses stateRef so the interval never resets on unrelated UI state updates)
+  useEffect(() => {
     const checkAlarmsAndReminders = () => {
-      const now = Date.now();
+      const currentState = stateRef.current;
+      const reliableNowDate = getReliableDate();
+      const now = reliableNowDate.getTime();
       const todayStr = getReliableTodayStr();
       const currentM = getReliableCurrentMinutes();
+      const settings = currentState.adaptiveReminderSettings || DEFAULT_ADAPTIVE_REMINDER_SETTINGS;
+      const allowHardAlarms = settings.allowHardAlarms !== false;
+      const baseQuiet = isWithinQuietHours(settings, reliableNowDate);
 
-      // 1. Check Advanced Reminders (High-Priority / Intrusive Alarms)
-      if (Array.isArray(state.advancedReminders)) {
-        for (const rem of state.advancedReminders) {
+      // 1. Check Advanced Reminders (both Hard Alarms and Normal Reminders)
+      if (Array.isArray(currentState.advancedReminders)) {
+        for (const rem of currentState.advancedReminders) {
           if (rem.status === 'acknowledged' || rem.isAcknowledged) continue;
-          if (rem.snoozedUntil && rem.snoozedUntil > now) continue;
+          const targetTriggerMs = rem.snoozedUntil && rem.snoozedUntil > rem.scheduledTime
+            ? rem.snoozedUntil
+            : rem.scheduledTime;
+          if (targetTriggerMs > now) continue;
+          // Ignore ancient reminders older than 24h unless snoozed recently
+          if (now - targetTriggerMs > 24 * 60 * 60 * 1000) continue;
 
-          if (rem.scheduledTime <= now) {
-            const alertKey = `rem_${rem.id}_${Math.floor(now / 60000)}`;
-            if (!firedAlertKeys.has(alertKey)) {
-              firedAlertKeys.add(alertKey);
-              triggerAlarmModal(rem);
+          const dedupeKey = `rem_${rem.id}_${rem.snoozeCount || 0}`;
+          if (firedAlertKeysRef.current.has(dedupeKey)) continue;
+
+          const isHard = allowHardAlarms && (
+            rem.deliveryMode === 'hard' ||
+            rem.deliveryMode === 'intrusive' ||
+            rem.alertLevel === 'high_priority'
+          );
+          const multiQuiet = isWithinMultiScheduleQuietHours(
+            currentState.quietHourSchedules || [],
+            reliableNowDate,
+            isHard ? 'high_priority' : rem.alertLevel,
+            rem.linkedEntityType
+          );
+
+          if (!isHard && (baseQuiet || multiQuiet.isQuiet)) {
+            firedAlertKeysRef.current.add(dedupeKey);
+            continue;
+          }
+          if (isHard && multiQuiet.isQuiet) {
+            firedAlertKeysRef.current.add(dedupeKey);
+            continue;
+          }
+
+          firedAlertKeysRef.current.add(dedupeKey);
+          if (isHard) {
+            triggerAlarmModal(rem);
+            sendAdaptiveWebNotification(`🚨 ${rem.title}`, {
+              body: rem.reason || 'High-priority hard alarm triggered.',
+              tag: rem.id,
+              requireInteraction: true
+            });
+            return;
+          } else {
+            if (settings.soundEnabled) soundManager.playChime('reminder');
+            soundManager.vibrate([120, 80, 120]);
+            showToast(`🔔 Reminder: ${rem.title}`);
+            sendAdaptiveWebNotification(`🔔 ${rem.title}`, {
+              body: rem.reason || 'Scheduled reminder due now.',
+              tag: rem.id
+            });
+            setState(prev => ({
+              ...prev,
+              advancedReminders: (prev.advancedReminders || []).map(r =>
+                r.id === rem.id && r.status === 'pending'
+                  ? { ...r, status: 'triggered', updatedAt: Date.now() }
+                  : r
+              )
+            }));
+          }
+        }
+      }
+
+      // 2. Check Recurring Multi-Day Alarms
+      if (Array.isArray(currentState.multiDayAlarms)) {
+        const dayOfWeek = reliableNowDate.getDay();
+        for (const alarm of currentState.multiDayAlarms) {
+          if (!alarm.enabled) continue;
+          if (alarm.targetDate && todayStr > alarm.targetDate) continue;
+          if (Array.isArray(alarm.daysOfWeek) && alarm.daysOfWeek.length > 0 && !alarm.daysOfWeek.includes(dayOfWeek)) {
+            continue;
+          }
+          if (alarm.startDate) {
+            const diffDays = DateUtils.daysBetween(alarm.startDate, todayStr);
+            if (diffDays < 0) continue;
+            const interval = Math.max(1, alarm.intervalDays || 1);
+            if (diffDays % interval !== 0) continue;
+          }
+
+          const isHard = allowHardAlarms && normalizeDeliveryMode(alarm.deliveryMode) === 'hard';
+          for (const tStr of alarm.times || []) {
+            if (parseTimeMinutes(tStr) !== currentM) continue;
+            const mdaKey = `mda_${alarm.id}_${todayStr}_${tStr}`;
+            if (firedAlertKeysRef.current.has(mdaKey)) continue;
+
+            const multiQuiet = isWithinMultiScheduleQuietHours(
+              currentState.quietHourSchedules || [],
+              reliableNowDate,
+              isHard ? 'high_priority' : 'normal',
+              alarm.category
+            );
+            if (!isHard && (baseQuiet || multiQuiet.isQuiet)) {
+              firedAlertKeysRef.current.add(mdaKey);
+              continue;
+            }
+            if (isHard && multiQuiet.isQuiet) {
+              firedAlertKeysRef.current.add(mdaKey);
+              continue;
+            }
+
+            firedAlertKeysRef.current.add(mdaKey);
+            if (isHard) {
+              triggerAlarmModal({
+                id: `${alarm.id}_${todayStr}_${tStr}`,
+                linkedEntityId: alarm.id,
+                linkedEntityType: 'custom',
+                title: alarm.label,
+                reason: alarm.customMessage,
+                scheduledTime: Date.now(),
+                alertLevel: 'high_priority',
+                deliveryMode: 'hard',
+                soundPreset: alarm.soundPreset || 'digital_siren',
+                vibrationPattern: alarm.vibrationPattern || 'sos',
+                snoozeCount: 0,
+                snoozeDurationMinutes: alarm.snoozeDurationMinutes || 10,
+                status: 'triggered'
+              });
               return;
+            } else {
+              if (settings.soundEnabled) soundManager.playChime('reminder');
+              soundManager.vibrate([120, 80, 120]);
+              showToast(`⏰ ${alarm.label} (${tStr})`);
+              sendAdaptiveWebNotification(`⏰ ${alarm.label}`, {
+                body: alarm.customMessage || `Scheduled alarm at ${tStr}`,
+                tag: alarm.id
+              });
             }
           }
         }
       }
 
-      // 2. Check Time Blocking Tasks for exact scheduled start times
+      // 3. Check Time Blocking Tasks for exact scheduled start times
       try {
-        const tbState = loadTimeBlockingState(state);
+        const tbState = loadTimeBlockingState(currentState);
         const todayTasks = (tbState.tasks || []).filter(
           t => t.date === todayStr && t.inTimeline && !t.completed && t.scheduledTime
         );
@@ -3893,11 +4435,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           const startM = parseTimeMinutes(task.scheduledTime);
           if (startM === currentM) {
             const blockAlertKey = `tb_${task.id}_${todayStr}_${currentM}`;
-            if (!firedAlertKeys.has(blockAlertKey)) {
-              firedAlertKeys.add(blockAlertKey);
+            if (!firedAlertKeysRef.current.has(blockAlertKey)) {
+              firedAlertKeysRef.current.add(blockAlertKey);
 
-              if (task.hardAlarmEnabled) {
-                // LOUD Intrusive Takeover Alarm (Full-screen attention modal + continuous siren)
+              if (allowHardAlarms && task.hardAlarmEnabled) {
                 triggerAlarmModal({
                   id: `alarm_${task.id}_${Date.now()}`,
                   linkedEntityId: task.id,
@@ -3905,29 +4446,33 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
                   title: `TIME BLOCK STARTING NOW: ${task.title}`,
                   scheduledTime: Date.now(),
                   alertLevel: 'high_priority',
-                  deliveryMode: 'intrusive',
+                  deliveryMode: 'hard',
                   soundPreset: 'digital_siren',
                   vibrationPattern: 'sos',
                   snoozeCount: 0,
                   snoozeDurationMinutes: 5,
                   status: 'pending'
                 });
-              } else if (task.reminderEnabled !== false) {
-                // Normal Peaceful Chime Reminder
-                soundManager.playChime('reminder');
+                return;
+              } else if (task.reminderEnabled !== false && !baseQuiet) {
+                if (settings.soundEnabled) soundManager.playChime('reminder');
                 showToast(`🔔 Time Block Starting: ${task.title} (${task.scheduledTime})`);
+                sendAdaptiveWebNotification(`🔔 ${task.title}`, {
+                  body: `Focus block starting at ${task.scheduledTime}`,
+                  tag: `tb_${task.id}`
+                });
               }
             }
           }
         }
-      } catch (err) {
+      } catch {
         // fail-safe
       }
     };
 
     const intervalId = setInterval(checkAlarmsAndReminders, 2000);
     return () => clearInterval(intervalId);
-  }, [state, triggerAlarmModal, showToast]);
+  }, [triggerAlarmModal, showToast]);
 
   const addQuietHourSchedule = useCallback((schedData: Omit<QuietHourSchedule, 'id'>): QuietHourSchedule => {
     const schedule: QuietHourSchedule = {
@@ -4033,6 +4578,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         isUnlocked,
         lockNow,
         toggleLowEnergy,
+        mvdModeEnabled,
+        toggleMvdMode,
+        logFriction,
+        nativePermissions,
+        refreshNativePermissions,
         toggleTheme,
         teachBackLearnItem,
         updateBookChapter,

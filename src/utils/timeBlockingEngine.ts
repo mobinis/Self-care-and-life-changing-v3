@@ -54,7 +54,9 @@ export function getTodayStr(): string {
 }
 
 export function getTomorrowStr(dateStr?: string): string {
-  const base = dateStr ? new Date(dateStr) : new Date();
+  const base = dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+    ? parseDateISO(dateStr)
+    : (dateStr ? new Date(dateStr) : new Date());
   const tomorrow = new Date(base);
   tomorrow.setDate(tomorrow.getDate() + 1);
   const year = tomorrow.getFullYear();
@@ -209,15 +211,26 @@ export function createInitialSeedState(): TimeBlockingState {
 export function syncTimeBlockingFromAppState(appState: AppState): TimeBlockingState {
   const taskMap = new Map<string, TimeBlockTask>();
 
-  // 1. Convert connectedTimeBlocks (scheduled timeline items)
-  if (Array.isArray(appState.connectedTimeBlocks)) {
-    for (const block of appState.connectedTimeBlocks) {
-      const tb = connectedTimeBlockToTimeBlockTask(block);
-      taskMap.set(tb.id, tb);
+  // 1. Canonical v22 unified timeBlocks (highest priority)
+  if (Array.isArray(appState.timeBlocks)) {
+    for (const tb of appState.timeBlocks) {
+      if (tb && tb.id) {
+        taskMap.set(tb.id, tb);
+      }
     }
   }
 
-  // 2. Convert connectedTasks (backlog or unscheduled pool items)
+  // 2. Merge any connectedTimeBlocks not already present in canonical timeBlocks
+  if (Array.isArray(appState.connectedTimeBlocks)) {
+    for (const block of appState.connectedTimeBlocks) {
+      if (!taskMap.has(block.id)) {
+        const tb = connectedTimeBlockToTimeBlockTask(block);
+        taskMap.set(tb.id, tb);
+      }
+    }
+  }
+
+  // 3. Merge connectedTasks (backlog or unscheduled pool items)
   if (Array.isArray(appState.connectedTasks)) {
     for (const task of appState.connectedTasks) {
       if (!taskMap.has(task.id)) {
@@ -228,9 +241,9 @@ export function syncTimeBlockingFromAppState(appState: AppState): TimeBlockingSt
     }
   }
 
-  const tasks: TimeBlockTask[] = Array.from(taskMap.values());
+  const tasks: TimeBlockTask[] = sortTimeBlockTasksChronologically(Array.from(taskMap.values()));
 
-  // Also read stored settings/categories from appState and localStorage mirror if present
+  // Read custom categories & preferences
   let categories = [...DEFAULT_CATEGORY_REGISTRY];
   if (Array.isArray(appState.customCategories) && appState.customCategories.length > 0) {
     const existingIds = new Set(categories.map(c => c.id));
@@ -248,7 +261,8 @@ export function syncTimeBlockingFromAppState(appState: AppState): TimeBlockingSt
   let shutdownReports: DayShutdownReport[] = [];
 
   try {
-    const raw = typeof window !== 'undefined' ? localStorage.getItem(TIMEBLOCKING_STORAGE_KEY) : null;
+    const storage = typeof window !== 'undefined' ? window.localStorage : undefined;
+    const raw = storage ? storage.getItem(TIMEBLOCKING_STORAGE_KEY) : null;
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed.categories) && parsed.categories.length > 0) {
@@ -281,58 +295,64 @@ export function syncTimeBlockingToAppState(
   input: TimeBlockTask[] | TimeBlockingState,
   currentAppState: AppState
 ): AppState {
-  const tbTasks = Array.isArray(input) ? input : input.tasks;
+  const tbTasks = sortTimeBlockTasksChronologically(Array.isArray(input) ? input : input.tasks);
   const unplannedLogs = !Array.isArray(input) && input.unplannedTimeLogs ? input.unplannedTimeLogs : currentAppState.unplannedTimeLogs;
   const daySessions = !Array.isArray(input) && input.daySessions ? input.daySessions : currentAppState.timeBlockingDaySessions;
+  const categories = !Array.isArray(input) && Array.isArray(input.categories)
+    ? input.categories.filter(c => c.isCustom)
+    : currentAppState.customCategories;
 
-  const updatedBlocks = [...(currentAppState.connectedTimeBlocks || [])];
-  const updatedTasks = [...(currentAppState.connectedTasks || [])];
+  const existingBlocksMap = new Map((currentAppState.connectedTimeBlocks || []).map(b => [b.id, b]));
+  const existingTasksMap = new Map((currentAppState.connectedTasks || []).map(t => [t.id, t]));
 
-  for (const tb of tbTasks) {
-    if (tb.inTimeline) {
-      const blockIdx = updatedBlocks.findIndex(b => b.id === tb.id);
-      const convertedBlock = timeBlockTaskToConnectedTimeBlock(tb);
-      if (blockIdx >= 0) {
-        updatedBlocks[blockIdx] = { ...updatedBlocks[blockIdx], ...convertedBlock, updatedAt: Date.now() };
-      } else {
-        updatedBlocks.push(convertedBlock);
-      }
-    }
+  const updatedBlocks = tbTasks
+    .filter(tb => tb.inTimeline)
+    .map(tb => {
+      const prev = existingBlocksMap.get(tb.id);
+      const converted = timeBlockTaskToConnectedTimeBlock(tb);
+      return prev
+        ? { ...prev, ...converted, updatedAt: Date.now() }
+        : converted;
+    });
 
-    const taskIdx = updatedTasks.findIndex(t => t.id === tb.id);
-    const convertedTask = timeBlockTaskToConnectedTask(tb);
-    if (taskIdx >= 0) {
-      updatedTasks[taskIdx] = { ...updatedTasks[taskIdx], ...convertedTask, updatedAt: Date.now() };
-    } else {
-      updatedTasks.push(convertedTask);
-    }
-  }
+  const updatedTasks = tbTasks.map(tb => {
+    const prev = existingTasksMap.get(tb.id);
+    const converted = timeBlockTaskToConnectedTask(tb);
+    return prev
+      ? { ...prev, ...converted, updatedAt: Date.now() }
+      : converted;
+  });
 
   return {
     ...currentAppState,
+    timeBlocks: tbTasks,
     connectedTimeBlocks: updatedBlocks,
     connectedTasks: updatedTasks,
     unplannedTimeLogs: unplannedLogs,
-    timeBlockingDaySessions: daySessions
+    timeBlockingDaySessions: daySessions,
+    customCategories: categories
   };
 }
 
 export function loadTimeBlockingState(appState?: AppState): TimeBlockingState {
   if (
     appState &&
-    ((Array.isArray(appState.connectedTimeBlocks) && appState.connectedTimeBlocks.length > 0) ||
-      (Array.isArray(appState.connectedTasks) && appState.connectedTasks.length > 0))
+    ((Array.isArray(appState.timeBlocks) && appState.timeBlocks.length > 0) ||
+      (Array.isArray(appState.connectedTimeBlocks) && appState.connectedTimeBlocks.length > 0) ||
+      (Array.isArray(appState.connectedTasks) && appState.connectedTasks.length > 0) ||
+      (typeof appState.v === 'number' && appState.v >= 22))
   ) {
     return syncTimeBlockingFromAppState(appState);
   }
 
   try {
-    const raw = typeof window !== 'undefined' ? localStorage.getItem(TIMEBLOCKING_STORAGE_KEY) : null;
+    const storage = typeof window !== 'undefined' ? window.localStorage : undefined;
+    const raw = storage ? storage.getItem(TIMEBLOCKING_STORAGE_KEY) : null;
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.tasks) && Array.isArray(parsed.categories)) {
         return {
-          tasks: parsed.tasks,
+          tasks: sortTimeBlockTasksChronologically(parsed.tasks),
           categories: parsed.categories.length > 0 ? parsed.categories : DEFAULT_CATEGORY_REGISTRY,
           shutdownReports: Array.isArray(parsed.shutdownReports) ? parsed.shutdownReports : [],
           autoBufferEnabled: parsed.autoBufferEnabled ?? true,
@@ -357,7 +377,21 @@ export function loadTimeBlockingState(appState?: AppState): TimeBlockingState {
 
 export function saveTimeBlockingState(state: TimeBlockingState): void {
   try {
-    localStorage.setItem(TIMEBLOCKING_STORAGE_KEY, JSON.stringify(state));
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const sanitizedMeta = {
+        categories: state.categories,
+        shutdownReports: state.shutdownReports,
+        autoBufferEnabled: state.autoBufferEnabled,
+        checkpointAlertsEnabled: state.checkpointAlertsEnabled,
+        settings: state.settings
+      };
+      window.localStorage.setItem(TIMEBLOCKING_STORAGE_KEY, JSON.stringify({
+        ...sanitizedMeta,
+        tasks: state.tasks,
+        unplannedTimeLogs: state.unplannedTimeLogs,
+        daySessions: state.daySessions
+      }));
+    }
   } catch (err) {
     console.error('[TimeBlockingEngine] Failed to persist state to localStorage', err);
   }
@@ -373,11 +407,14 @@ export function importTimeBlockingJson(jsonString: string): TimeBlockingState {
     throw new Error('Invalid JSON format: missing tasks array');
   }
   return {
-    tasks: parsed.tasks,
+    tasks: sortTimeBlockTasksChronologically(parsed.tasks),
     categories: Array.isArray(parsed.categories) ? parsed.categories : DEFAULT_CATEGORY_REGISTRY,
     shutdownReports: Array.isArray(parsed.shutdownReports) ? parsed.shutdownReports : [],
     autoBufferEnabled: parsed.autoBufferEnabled ?? true,
-    checkpointAlertsEnabled: parsed.checkpointAlertsEnabled ?? true
+    checkpointAlertsEnabled: parsed.checkpointAlertsEnabled ?? true,
+    settings: parsed.settings || { startHour: 6, endHour: 23, slotInterval: 60 },
+    unplannedTimeLogs: Array.isArray(parsed.unplannedTimeLogs) ? parsed.unplannedTimeLogs : [],
+    daySessions: parsed.daySessions || {}
   };
 }
 
@@ -755,7 +792,7 @@ export function createConsecutiveBlockSeries(
   } else {
     parentRangeId = arg1;
     startSlot = arg2 || '09:00';
-    date = arg3 || new Date().toISOString().split('T')[0];
+    date = arg3 || getTodayStr();
     segments = arg4 || [];
   }
 

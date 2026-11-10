@@ -1,24 +1,43 @@
 /**
  * BloomQuest Native Reminder Bridge Service
  * Safely bridges the React web interface to the Android-native AlarmManager and HardAlarmActivity.
- * When running in standard web browser / AI Studio preview, provides transparent fallback with Web Audio & Notifications.
+ * Supports WebViewCompat WebMessage (BloomQuestWebMessage) and @JavascriptInterface (BloomQuestNative),
+ * with transparent fallback in standard browsers.
  */
 
 export interface NativePermissionStatus {
   isNative: boolean;
+  sdkVersion?: number;
   exactAlarmAllowed: boolean;
   notificationsAllowed: boolean;
   fullScreenIntentAllowed: boolean;
+  ignoringBatteryOptimizations?: boolean;
+  packageName?: string;
 }
 
 export interface NativeReminderPayload {
   id: string;
   title: string;
-  time: string; // "HH:mm"
-  deliveryMode: 'normal' | 'hard';
+  time?: string; // "HH:mm"
+  triggerAtEpochMs?: number; // Explicit epoch timestamp for one-shot reminders / time blocks
+  date?: string; // "YYYY-MM-DD"
+  deliveryMode: 'normal' | 'hard' | 'intrusive';
   days?: number[]; // [0=Sun..6=Sat]
-  type?: string;
+  intervalDays?: number;
+  startDate?: string;
+  type?: string; // 'reminder' | 'timeblock' | 'multiday' | 'alert'
   enabled?: boolean;
+  snoozeDurationMinutes?: number;
+  soundPreset?: string;
+  vibrationPattern?: string;
+  note?: string;
+}
+
+export interface NativeAlarmActionEvent {
+  action: 'complete' | 'snooze' | 'dismiss' | 'open';
+  alertId: string;
+  snoozeMinutes?: number;
+  timestamp?: number;
 }
 
 declare global {
@@ -30,7 +49,64 @@ declare global {
     BloomQuestNativeBridge?: {
       postMessage: (jsonStr: string) => void;
     };
+    BloomQuestWebMessage?: {
+      postMessage: (jsonStr: string) => void;
+      onmessage?: ((event: MessageEvent) => void) | null;
+    };
   }
+}
+
+export function normalizeDeliveryMode(mode?: string | null): 'normal' | 'hard' {
+  return mode === 'hard' || mode === 'intrusive' ? 'hard' : 'normal';
+}
+
+export function validateNativeReminderPayload(raw: NativeReminderPayload): NativeReminderPayload | null {
+  if (!raw || typeof raw.id !== 'string' || !raw.id.trim()) return null;
+  const cleanId = raw.id.trim().slice(0, 128);
+  const cleanTitle = (raw.title || 'BloomQuest Reminder').toString().trim().slice(0, 160) || 'BloomQuest Reminder';
+  const deliveryMode = normalizeDeliveryMode(raw.deliveryMode);
+
+  let cleanTime = typeof raw.time === 'string' && /^\d{1,2}:\d{2}$/.test(raw.time.trim())
+    ? raw.time.trim()
+    : undefined;
+  if (cleanTime) {
+    const [hStr, mStr] = cleanTime.split(':');
+    const h = Math.min(23, Math.max(0, Number(hStr) || 0));
+    const m = Math.min(59, Math.max(0, Number(mStr) || 0));
+    cleanTime = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  }
+
+  const triggerAtEpochMs = typeof raw.triggerAtEpochMs === 'number' && Number.isFinite(raw.triggerAtEpochMs) && raw.triggerAtEpochMs > 0
+    ? Math.floor(raw.triggerAtEpochMs)
+    : undefined;
+
+  if (!cleanTime && !triggerAtEpochMs) {
+    return null;
+  }
+
+  const cleanDays = Array.isArray(raw.days)
+    ? Array.from(new Set(raw.days.map(d => Number(d)).filter(d => Number.isInteger(d) && d >= 0 && d <= 6)))
+    : undefined;
+
+  return {
+    id: cleanId,
+    title: cleanTitle,
+    time: cleanTime,
+    triggerAtEpochMs,
+    date: typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : undefined,
+    deliveryMode,
+    days: cleanDays && cleanDays.length > 0 ? cleanDays : undefined,
+    intervalDays: typeof raw.intervalDays === 'number' && raw.intervalDays >= 1 ? Math.min(365, Math.floor(raw.intervalDays)) : 1,
+    startDate: typeof raw.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.startDate) ? raw.startDate : undefined,
+    type: (raw.type || 'reminder').toString().slice(0, 32),
+    enabled: raw.enabled !== false,
+    snoozeDurationMinutes: typeof raw.snoozeDurationMinutes === 'number'
+      ? Math.min(180, Math.max(1, Math.floor(raw.snoozeDurationMinutes)))
+      : 10,
+    soundPreset: (raw.soundPreset || 'default').toString().slice(0, 40),
+    vibrationPattern: (raw.vibrationPattern || (deliveryMode === 'hard' ? 'sos' : 'pulse')).toString().slice(0, 24),
+    note: raw.note ? raw.note.toString().trim().slice(0, 240) : undefined
+  };
 }
 
 class NativeReminderBridgeService {
@@ -38,20 +114,26 @@ class NativeReminderBridgeService {
    * Returns true if running within BloomQuest's Android WebView container.
    */
   isNative(): boolean {
-    return typeof window !== 'undefined' && (!!window.BloomQuestNative || !!window.BloomQuestNativeBridge);
+    return typeof window !== 'undefined' && (
+      !!window.BloomQuestNative ||
+      !!window.BloomQuestNativeBridge ||
+      !!window.BloomQuestWebMessage
+    );
   }
 
   /**
-   * Query Android runtime permissions for exact alarm, notifications, and full-screen intent.
+   * Query Android runtime permissions for exact alarm, notifications, full-screen intent & battery exemptions.
    */
   async getPermissions(): Promise<NativePermissionStatus> {
     if (!this.isNative()) {
       const browserNotification = typeof Notification !== 'undefined' && Notification.permission === 'granted';
       return {
         isNative: false,
-        exactAlarmAllowed: true, // Browser timers emulate exact dispatch in preview
+        sdkVersion: 0,
+        exactAlarmAllowed: true, // Browser timers emulate dispatch in preview
         notificationsAllowed: browserNotification,
-        fullScreenIntentAllowed: true // Simulated via HighPriorityAlarmModal in preview
+        fullScreenIntentAllowed: true, // Emulated via HighPriorityAlarmModal in preview
+        ignoringBatteryOptimizations: true
       };
     }
 
@@ -61,9 +143,14 @@ class NativeReminderBridgeService {
         const parsed = JSON.parse(raw);
         return {
           isNative: true,
+          sdkVersion: Number(parsed.sdkVersion) || 0,
           exactAlarmAllowed: !!parsed.exactAlarmAllowed,
           notificationsAllowed: !!parsed.notificationsAllowed,
-          fullScreenIntentAllowed: !!parsed.fullScreenIntentAllowed
+          fullScreenIntentAllowed: !!parsed.fullScreenIntentAllowed,
+          ignoringBatteryOptimizations: parsed.ignoringBatteryOptimizations !== undefined
+            ? !!parsed.ignoringBatteryOptimizations
+            : undefined,
+          packageName: parsed.packageName
         };
       }
     } catch (e) {
@@ -78,9 +165,6 @@ class NativeReminderBridgeService {
     };
   }
 
-  /**
-   * Request Android exact alarm special app access in system settings.
-   */
   async requestExactAlarmPermission(): Promise<void> {
     if (!this.isNative()) return;
     try {
@@ -90,9 +174,6 @@ class NativeReminderBridgeService {
     }
   }
 
-  /**
-   * Request Android POST_NOTIFICATIONS runtime permission or open notification channel settings.
-   */
   async requestNotificationPermission(): Promise<void> {
     if (!this.isNative()) {
       if (typeof Notification !== 'undefined' && Notification.requestPermission) {
@@ -107,17 +188,46 @@ class NativeReminderBridgeService {
     }
   }
 
+  async requestFullScreenIntentPermission(): Promise<void> {
+    if (!this.isNative()) return;
+    try {
+      this.sendNativeCommand({ action: 'requestFullScreenIntentPermission' });
+    } catch (e) {
+      console.error('[NativeReminderBridge] requestFullScreenIntentPermission error:', e);
+    }
+  }
+
+  async openBatterySettings(): Promise<void> {
+    if (!this.isNative()) return;
+    try {
+      this.sendNativeCommand({ action: 'openBatterySettings' });
+    } catch (e) {
+      console.error('[NativeReminderBridge] openBatterySettings error:', e);
+    }
+  }
+
+  async openAppAlarmSettings(): Promise<void> {
+    if (!this.isNative()) return;
+    try {
+      this.sendNativeCommand({ action: 'openAlarmSettings' });
+    } catch (e) {
+      console.error('[NativeReminderBridge] openAppAlarmSettings error:', e);
+    }
+  }
+
   /**
    * Schedule a single reminder or hard alarm natively with AlarmManager.
    */
   async scheduleReminder(payload: NativeReminderPayload): Promise<boolean> {
+    const validated = validateNativeReminderPayload(payload);
+    if (!validated) return false;
     if (!this.isNative()) return true;
     try {
       const resp = this.sendNativeCommand({
         action: 'scheduleReminder',
-        reminder: payload
+        reminder: validated
       });
-      return resp?.status === 'scheduled';
+      return resp?.status === 'scheduled' || resp?.status === 'posted';
     } catch (e) {
       console.error('[NativeReminderBridge] scheduleReminder error:', e);
       return false;
@@ -128,13 +238,14 @@ class NativeReminderBridgeService {
    * Cancel a scheduled native reminder or alarm.
    */
   async cancelReminder(id: string): Promise<boolean> {
+    if (!id || typeof id !== 'string') return false;
     if (!this.isNative()) return true;
     try {
       const resp = this.sendNativeCommand({
         action: 'cancelReminder',
-        id
+        id: id.trim().slice(0, 128)
       });
-      return resp?.status === 'cancelled';
+      return resp?.status === 'cancelled' || resp?.status === 'posted';
     } catch (e) {
       console.error('[NativeReminderBridge] cancelReminder error:', e);
       return false;
@@ -144,19 +255,45 @@ class NativeReminderBridgeService {
   /**
    * Snooze a native reminder or hard alarm by N minutes.
    */
-  async snoozeReminder(id: string, title: string, minutes: number, deliveryMode: 'normal' | 'hard' = 'normal'): Promise<boolean> {
+  async snoozeReminder(
+    id: string,
+    title: string,
+    minutes: number,
+    deliveryMode: 'normal' | 'hard' | 'intrusive' = 'normal'
+  ): Promise<boolean> {
+    if (!id || typeof id !== 'string') return false;
+    const safeMinutes = Math.min(180, Math.max(1, Math.floor(Number(minutes) || 10)));
+    const normalizedMode = normalizeDeliveryMode(deliveryMode);
     if (!this.isNative()) return true;
     try {
       const resp = this.sendNativeCommand({
         action: 'snoozeReminder',
-        id,
-        title,
-        minutes,
-        deliveryMode
+        id: id.trim().slice(0, 128),
+        title: (title || 'BloomQuest Reminder').toString().trim().slice(0, 160),
+        minutes: safeMinutes,
+        deliveryMode: normalizedMode
       });
-      return resp?.status === 'snoozed';
+      return resp?.status === 'snoozed' || resp?.status === 'posted';
     } catch (e) {
       console.error('[NativeReminderBridge] snoozeReminder error:', e);
+      return false;
+    }
+  }
+
+  /**
+   * Trigger a test hard alarm or normal notification immediately (after short 2s native delay).
+   */
+  async testReminder(mode: 'normal' | 'hard' = 'hard', title = 'BloomQuest Alarm Test'): Promise<boolean> {
+    if (!this.isNative()) return true;
+    try {
+      const resp = this.sendNativeCommand({
+        action: 'testReminder',
+        deliveryMode: normalizeDeliveryMode(mode),
+        title: title.trim().slice(0, 160)
+      });
+      return resp?.status === 'scheduled' || resp?.status === 'posted';
+    } catch (e) {
+      console.error('[NativeReminderBridge] testReminder error:', e);
       return false;
     }
   }
@@ -165,13 +302,16 @@ class NativeReminderBridgeService {
    * Reconcile and synchronize all active reminders to Android native AlarmManager.
    */
   async syncAllReminders(reminders: NativeReminderPayload[]): Promise<boolean> {
+    const validatedList = (reminders || [])
+      .map(validateNativeReminderPayload)
+      .filter((r): r is NativeReminderPayload => r !== null);
     if (!this.isNative()) return true;
     try {
       const resp = this.sendNativeCommand({
         action: 'syncAllReminders',
-        reminders
+        reminders: validatedList
       });
-      return resp?.status === 'synced';
+      return resp?.status === 'synced' || resp?.status === 'posted';
     } catch (e) {
       console.error('[NativeReminderBridge] syncAllReminders error:', e);
       return false;
@@ -179,20 +319,38 @@ class NativeReminderBridgeService {
   }
 
   /**
-   * Subscribe to native alarm events (such as user pressing Complete or Snooze on HardAlarmActivity).
+   * Consume any pending actions performed in HardAlarmActivity or Notification buttons while WebView was closed/backgrounded.
    */
-  subscribeToNativeActions(callback: (event: { action: string; alertId: string }) => void): () => void {
+  consumePendingNativeActions(): NativeAlarmActionEvent[] {
+    if (!this.isNative()) return [];
+    try {
+      const resp = this.sendNativeCommand({ action: 'consumePendingActions' });
+      if (resp && Array.isArray(resp.actions)) {
+        return resp.actions;
+      }
+    } catch (e) {
+      console.warn('[NativeReminderBridge] consumePendingNativeActions error:', e);
+    }
+    return [];
+  }
+
+  /**
+   * Subscribe to native alarm events (such as user pressing Complete, Dismiss or Snooze on HardAlarmActivity or notifications).
+   */
+  subscribeToNativeActions(callback: (event: NativeAlarmActionEvent) => void): () => void {
     if (typeof window === 'undefined') return () => {};
 
-    const handler = (e: Event) => {
-      const customEvent = e as CustomEvent<{ action: string; alertId: string }>;
-      if (customEvent.detail) {
+    const customHandler = (e: Event) => {
+      const customEvent = e as CustomEvent<NativeAlarmActionEvent>;
+      if (customEvent.detail && customEvent.detail.alertId) {
         callback(customEvent.detail);
       }
     };
 
-    window.addEventListener('bloomquest-native-alarm-action', handler);
-    return () => window.removeEventListener('bloomquest-native-alarm-action', handler);
+    window.addEventListener('bloomquest-native-alarm-action', customHandler);
+    return () => {
+      window.removeEventListener('bloomquest-native-alarm-action', customHandler);
+    };
   }
 
   private sendNativeCommand(payload: Record<string, any>): any {
@@ -207,6 +365,11 @@ class NativeReminderBridgeService {
       }
     }
 
+    if (window.BloomQuestWebMessage?.postMessage) {
+      window.BloomQuestWebMessage.postMessage(jsonStr);
+      return { status: 'posted' };
+    }
+
     if (window.BloomQuestNativeBridge?.postMessage) {
       window.BloomQuestNativeBridge.postMessage(jsonStr);
       return { status: 'posted' };
@@ -217,3 +380,4 @@ class NativeReminderBridgeService {
 }
 
 export const nativeReminderBridge = new NativeReminderBridgeService();
+

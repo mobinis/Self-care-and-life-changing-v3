@@ -4,14 +4,14 @@ import { SeedData } from '../src/data/seedData';
 import { storagePersistence, STORAGE_VERSION } from '../src/services/storagePersistence';
 import type { AppState } from '../src/types';
 
-describe('Milestone 9: Task A — Shared Data Architecture & Schema v21 Migration', () => {
-  it('STORAGE_VERSION constant is 21', () => {
-    assert.equal(STORAGE_VERSION, 21);
+describe('Milestone 9: Task A — Shared Data Architecture & Schema v21+ Migration', () => {
+  it('STORAGE_VERSION constant is at least 21', () => {
+    assert.ok(STORAGE_VERSION >= 21, `STORAGE_VERSION is ${STORAGE_VERSION}`);
   });
 
-  it('SeedData.createInitialState() initializes complete Schema v21 entity graph', () => {
+  it('SeedData.createInitialState() initializes complete Schema v21+ entity graph', () => {
     const state: AppState = SeedData.createInitialState();
-    assert.equal(state.v, 21);
+    assert.equal(state.v, STORAGE_VERSION);
 
     // 1. Quiet Hour Schedules
     assert.ok(Array.isArray(state.quietHourSchedules), 'quietHourSchedules is array');
@@ -81,7 +81,7 @@ describe('Milestone 9: Task A — Shared Data Architecture & Schema v21 Migratio
     assert.ok(migrated.workoutTimerConfig);
   });
 
-  it('ensureCompleteSchema calls both v20 and v21 migrations', () => {
+  it('ensureCompleteSchema upgrades through v20, v21 and current version', () => {
     const barebonesState: any = {
       v: 19,
       nodes: [{ id: 'core', p: '0', e: '🌟', n: 'Core', k: 'check', g: 1, nature: 'skill', importance: 'high' }],
@@ -91,7 +91,7 @@ describe('Milestone 9: Task A — Shared Data Architecture & Schema v21 Migratio
 
     const completed = storagePersistence.ensureCompleteSchema(barebonesState);
 
-    assert.equal(completed.v, 21);
+    assert.equal(completed.v, STORAGE_VERSION);
     assert.ok(Array.isArray(completed.connectedDomains));
     assert.equal(completed.connectedDomains.length, 14);
     assert.ok(Array.isArray(completed.quietHourSchedules));

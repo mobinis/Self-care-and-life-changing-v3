@@ -26,6 +26,7 @@ import type {
   TaskPillar,
 } from '../types/relationships';
 import type { TimeBlockTask } from '../types';
+import { DateUtils } from '../utils/dateUtils';
 
 // ==========================================
 // 1. 14 CANONICAL TRANSFORMATION DOMAINS FACTORY
@@ -290,8 +291,7 @@ export function createProgressEvent(params: {
   dateStr?: string;
   metadata?: Record<string, unknown>;
 }): ProgressEventRecord {
-  const now = new Date();
-  const dateStr = params.dateStr ?? now.toISOString().split('T')[0];
+  const dateStr = params.dateStr ?? DateUtils.todayStr();
   return {
     id: `pe_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     timestamp: Date.now(),
@@ -322,7 +322,7 @@ export function timeBlockTaskToConnectedTimeBlock(task: TimeBlockTask): Connecte
   const totalMinutes = startHour * 60 + startMin + duration;
   const endHour = Math.floor(totalMinutes / 60) % 24;
   const endMin = totalMinutes % 60;
-  const endTime = `${String(endHour).padStart(2, '0')}:${String(endMin).padStart(2, '0')}`;
+  const endTime = task.plannedEndTime || `${String(endHour).padStart(2, '0')}:${String(endMin).padStart(2, '0')}`;
 
   let outcome: TimeBlockOutcome = 'scheduled';
   if (task.completed) {
@@ -346,6 +346,8 @@ export function timeBlockTaskToConnectedTimeBlock(task: TimeBlockTask): Connecte
     bufferMinutes: task.isBuffer ? 15 : 0,
     outcome,
     checklist: [],
+    reminderEnabled: task.reminderEnabled,
+    hardAlarmEnabled: task.hardAlarmEnabled,
     notes: task.notes || '',
     createdAt: Date.now(),
     updatedAt: Date.now(),
@@ -369,6 +371,8 @@ export function connectedTimeBlockToTimeBlockTask(block: ConnectedTimeBlock): Ti
     completed: block.outcome === 'completed',
     completedAt: block.outcome === 'completed' ? new Date().toISOString() : null,
     inTimeline: block.startTime.length > 0,
+    reminderEnabled: block.reminderEnabled,
+    hardAlarmEnabled: block.hardAlarmEnabled,
     notes: block.notes || '',
     actualNotes: block.outcomeReflection || '',
     outcome: (block.outcome === 'partly_done' ? 'partly_done' : block.outcome) as any,
@@ -385,7 +389,7 @@ export function connectedTaskToTimeBlockTask(
 ): TimeBlockTask {
   const isScheduled = !!linkedBlock || (!task.isBacklog && !!task.scheduledDate);
   const scheduledTime = linkedBlock?.startTime || '';
-  const date = linkedBlock?.date || task.scheduledDate || new Date().toISOString().split('T')[0];
+  const date = linkedBlock?.date || task.scheduledDate || DateUtils.todayStr();
   const category = linkedBlock?.category || task.tags[0] || (task.pillar === 'body' ? 'fitness' : task.pillar === 'build' ? 'creative' : 'deep-work');
   const completed = task.status === 'done' || linkedBlock?.outcome === 'completed';
 
@@ -396,10 +400,13 @@ export function connectedTaskToTimeBlockTask(
     estimatedDurationMinutes: task.estimatedDurationMinutes,
     actualDurationMinutes: task.actualDurationMinutes || linkedBlock?.actualDurationMinutes || task.estimatedDurationMinutes,
     scheduledTime,
+    plannedEndTime: linkedBlock?.endTime,
     date,
     completed,
     completedAt: task.completedAt ? new Date(task.completedAt).toISOString() : (completed ? new Date().toISOString() : null),
     inTimeline: isScheduled && scheduledTime.length > 0,
+    reminderEnabled: linkedBlock?.reminderEnabled,
+    hardAlarmEnabled: linkedBlock?.hardAlarmEnabled,
     notes: task.notes || task.description || '',
     isBuffer: linkedBlock?.designation === 'flexible' && (linkedBlock?.bufferMinutes || 0) > 0,
   };
@@ -488,13 +495,13 @@ export function createTransformationCycle(params: {
   startDate?: string;
   reflectionNotes?: string;
 }): TransformationCycle {
-  const now = new Date();
-  const startDateStr = params.startDate || now.toISOString().split('T')[0];
+  const startDateStr = params.startDate || DateUtils.todayStr();
   const days = params.durationDays === 'custom' ? (params.customDays || 30) : params.durationDays;
 
-  const endDate = new Date(startDateStr);
+  const [sy, sm, sd] = startDateStr.split('-').map(Number);
+  const endDate = new Date(sy || 1970, (sm || 1) - 1, sd || 1);
   endDate.setDate(endDate.getDate() + days);
-  const endDateStr = endDate.toISOString().split('T')[0];
+  const endDateStr = `${endDate.getFullYear()}-${String(endDate.getMonth() + 1).padStart(2, '0')}-${String(endDate.getDate()).padStart(2, '0')}`;
 
   return {
     id: `tc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -521,7 +528,7 @@ export function createDomainActionTimeBlock(params: {
   notes?: string;
 }): ConnectedTimeBlock {
   const id = `tb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  const dateStr = params.dateStr || new Date().toISOString().split('T')[0];
+  const dateStr = params.dateStr || DateUtils.todayStr();
   const startTime = params.startTime || '10:00';
 
   const [startH, startM] = startTime.split(':').map((v) => parseInt(v, 10) || 0);
@@ -1203,7 +1210,7 @@ export function calculateDomainVitality(
     nodes?: Array<{ id: string; p?: string; nature?: string }>;
     ev?: Array<{ n: string; d: string; c: number }>;
   },
-  todayStr: string = new Date().toISOString().split('T')[0]
+  todayStr: string = DateUtils.todayStr()
 ): DomainVitalityResult {
   const isBlockFinished = (b: ConnectedTimeBlock) => Boolean(b.isCompleted || b.outcome === 'completed');
 

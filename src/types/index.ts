@@ -595,6 +595,23 @@ export interface AppState {
   timeBlockingDaySessions?: Record<string, TimeBlockingDaySession>;
   customCategories?: CategoryTag[];
   activeTimeBlockingViewStyle?: 'grid' | 'phone-stream' | 'phone-stack' | 'cards';
+  // === SCHEMA v22 EXTENSIONS (UNIFIED TIMEBLOCKS, RESILIENCE & PROFILE) ===
+  timeBlocks?: TimeBlockTask[];
+  frictionLogs?: FrictionLogEntry[];
+  mvdModeEnabled?: boolean;
+  mvdEssentialTaskIds?: string[];
+  userSettings?: {
+    name?: string;
+    [key: string]: any;
+  };
+  identityCompass?: {
+    coreStatement?: string;
+    [key: string]: any;
+  };
+  sprintGoal?: {
+    title?: string;
+    [key: string]: any;
+  };
 }
 
 // === NEXT-PHASE MASTER ENTITY DEFINITIONS ===
@@ -612,7 +629,7 @@ export interface QuietHourSchedule {
   allowedCategories: string[];
 }
 
-export type ReminderDeliveryMode = 'normal' | 'intrusive';
+export type ReminderDeliveryMode = 'normal' | 'hard' | 'intrusive';
 
 export interface AdvancedReminder {
   id: string;
@@ -622,7 +639,7 @@ export interface AdvancedReminder {
   reason?: string;
   scheduledTime: number; // UTC timestamp
   alertLevel: AlertLevel;
-  deliveryMode?: ReminderDeliveryMode; // 'normal' standard notification or 'intrusive' full-screen alarm
+  deliveryMode?: ReminderDeliveryMode; // 'normal' standard notification or 'hard' / 'intrusive' full-screen alarm
   soundPreset: string;
   customAudioKey?: string;
   vibrationPattern: 'none' | 'subtle' | 'pulse' | 'sos' | 'continuous';
@@ -781,6 +798,10 @@ export interface MultiDayAlarm {
   category?: 'health' | 'focus' | 'virtue' | 'fitness' | 'general';
   daysOfWeek?: number[]; // [0 = Sun, 1 = Mon, ..., 6 = Sat]
   presetType?: 'weekdays' | 'weekends' | 'daily' | 'custom';
+  deliveryMode?: ReminderDeliveryMode;
+  snoozeDurationMinutes?: number;
+  soundPreset?: string;
+  vibrationPattern?: 'none' | 'subtle' | 'pulse' | 'sos' | 'continuous';
 }
 
 export interface ActiveRecallPrompt {
@@ -1179,6 +1200,8 @@ export interface AdaptiveReminderSettings {
   enabled: boolean;
   webNotificationsEnabled: boolean;
   soundEnabled: boolean;
+  defaultDeliveryMode?: ReminderDeliveryMode;
+  allowHardAlarms?: boolean;
   quietHoursStart: string; // e.g. "22:30"
   quietHoursEnd: string;   // e.g. "07:00"
   channels: {
@@ -1192,4 +1215,26 @@ export interface AdaptiveReminderSettings {
   snoozedUntil: Record<string, number>; // id -> snoozedUntil timestamp
   dismissedToday: Record<string, string>; // id -> dateStr
 }
+
+export type FrictionReason =
+  | 'low_energy'
+  | 'hormonal_shift'
+  | 'unexpected_emergency'
+  | 'environment_distraction'
+  | 'overwhelmed'
+  | 'forgot'
+  | 'muscle_memory_autopilot'
+  | 'other';
+
+export interface FrictionLogEntry {
+  id: string;
+  taskId: string;
+  timeBlockId?: string;
+  reason: FrictionReason;
+  customNote?: string;
+  timestamp: number;
+}
+
+export type FrictionLog = FrictionLogEntry;
+
 

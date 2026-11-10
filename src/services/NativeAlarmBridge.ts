@@ -188,7 +188,13 @@ export const cancelHardAlarm = async (blockId: string): Promise<boolean> => {
  */
 export const computeAlarmTriggerTime = (timeStr: string, dateStr?: string): number => {
   const [hours, minutes] = timeStr.split(':').map(Number);
-  const target = dateStr ? new Date(dateStr) : new Date();
+  let target: Date;
+  if (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    const [year, month, day] = dateStr.split('-').map(Number);
+    target = new Date(year, (month || 1) - 1, day || 1);
+  } else {
+    target = dateStr ? new Date(dateStr) : new Date();
+  }
   target.setHours(hours || 0, minutes || 0, 0, 0);
 
   let triggerTime = target.getTime();

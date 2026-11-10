@@ -34,7 +34,7 @@ import { DateUtils } from '../utils/dateUtils';
 import { DEFAULT_ADAPTIVE_REMINDER_SETTINGS } from '../utils/adaptiveReminderEngine';
 import { createInitialTransformationDomains } from '../services/relationshipEngine';
 
-export const STORAGE_VERSION = 21;
+export const STORAGE_VERSION = 22;
 
 export const SeedData = {
   getInitialRewards(): RewardItem[] {
@@ -770,7 +770,19 @@ export const SeedData = {
         }
       },
       compoundingMetrics: [],
-      hierarchicalMilestones: []
+      hierarchicalMilestones: [],
+      // Schema v22 unified time blocks, resilience, MVD & profile defaults
+      timeBlocks: [],
+      frictionLogs: [],
+      mvdModeEnabled: false,
+      mvdEssentialTaskIds: ['w', 'm1', 'j'],
+      userSettings: { name: 'Sanctuary Explorer' },
+      identityCompass: {
+        coreStatement: 'I build disciplined, mindful momentum one small win at a time.'
+      },
+      sprintGoal: {
+        title: '90-Day Mindful Health & Consistency Sprint'
+      }
     };
   },
 
@@ -2160,4 +2172,7 @@ export const SeedData = {
   }
 };
 
+export function createInitialState(): AppState {
+  return SeedData.createInitialState();
+}
 

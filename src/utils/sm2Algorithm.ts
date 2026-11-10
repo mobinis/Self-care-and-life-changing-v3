@@ -3,6 +3,8 @@
  * Used for Feynman active recall teach-back cards and wisdom retention
  */
 
+import { DateUtils } from './dateUtils';
+
 export interface SM2State {
   repetitions: number;
   intervalDays: number;
@@ -56,10 +58,8 @@ export class SM2Algorithm {
       intervalDays = 1;
     }
 
-    // 3. Compute next due date
-    const now = new Date();
-    now.setDate(now.getDate() + intervalDays);
-    const nextReviewDate = now.toISOString().split('T')[0];
+    // 3. Compute next due date in local timezone
+    const nextReviewDate = DateUtils.daysFromNowStr(intervalDays);
 
     return {
       repetitions,
@@ -75,7 +75,7 @@ export class SM2Algorithm {
    */
   static isCardDue(nextReviewDate?: string): boolean {
     if (!nextReviewDate) return true;
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = DateUtils.todayStr();
     return nextReviewDate <= todayStr;
   }
 }
