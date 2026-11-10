@@ -1,4 +1,4 @@
-import { W as WebPlugin, I as ImpactStyle, N as NotificationType } from "./index-JD3xMXNf.js";
+import { W as WebPlugin, I as ImpactStyle, N as NotificationType } from "./index-IdaMbxE4.js";
 class HapticsWeb extends WebPlugin {
   constructor() {
     super(...arguments);

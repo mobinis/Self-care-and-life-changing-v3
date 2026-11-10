@@ -11,7 +11,8 @@ import {
   Download,
   MoreHorizontal,
   X,
-  ChevronLeft
+  ChevronLeft,
+  Settings
 } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
 
@@ -36,6 +37,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
     setActiveTab,
     toggleTheme,
     toggleLowEnergy,
+    toggleMvdMode,
     lockNow,
     activeReminders,
     setIsReminderModalOpen,
@@ -104,6 +106,12 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
           title: 'Urge Surfing',
           subtitle: 'Mindful Craving Regulation & Wave Timer',
           emoji: '🌊'
+        };
+      case 'settings':
+        return {
+          title: 'Sanctuary Settings',
+          subtitle: 'Resilience, MVD, Appearance & Safeguards',
+          emoji: '⚙️'
         };
       default:
         return {
@@ -182,6 +190,23 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
             </div>
           )}
 
+          {/* MVD Mode Quick Toggle Button */}
+          <button
+            onClick={() => {
+              toggleMvdMode();
+            }}
+            title={state.mvdModeEnabled ? 'Minimum Viable Day (MVD) Mode is ACTIVE. Click to deactivate.' : 'Activate Minimum Viable Day (MVD) Mode'}
+            aria-label="Toggle Minimum Viable Day"
+            className={`h-10 px-2.5 rounded-2xl border text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5 ${
+              state.mvdModeEnabled
+                ? 'bg-[var(--accent-coral-light)] border-[var(--accent-coral)] text-[var(--accent-coral)] animate-pulse shadow-xs'
+                : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)]'
+            }`}
+          >
+            <span className="text-sm">🌿</span>
+            <span className="text-[11px] font-black">{state.mvdModeEnabled ? 'MVD ON' : 'MVD'}</span>
+          </button>
+
           {/* Adaptive Reminder Notification Bell */}
           <button
             onClick={() => {
@@ -198,6 +223,23 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
                 {activeReminders.length > 9 ? '9+' : activeReminders.length}
               </span>
             )}
+          </button>
+
+          {/* Settings Screen Trigger */}
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              setActiveTab('settings');
+            }}
+            title="Sanctuary Settings, Resilience & Safeguards"
+            aria-label="Settings"
+            className={`w-10 h-10 rounded-2xl border transition-all active:scale-95 flex items-center justify-center ${
+              activeTab === 'settings'
+                ? 'bg-[var(--accent-sage-light)] border-[var(--accent-sage)] text-[var(--accent-sage)]'
+                : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)]'
+            }`}
+          >
+            <Settings className="w-4 h-4" />
           </button>
 
           {/* Theme Toggle Button */}
@@ -308,6 +350,22 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
                   <div className="flex-1">
                     <div>Profile Variant: {variantConfig.variantId.toUpperCase()}</div>
                     <div className="text-[10px] font-normal text-[var(--text-muted)]">Manage hardware persistence tiers</div>
+                  </div>
+                </button>
+
+                {/* Sanctuary Settings */}
+                <button
+                  onClick={() => {
+                    soundManager.playChime('click');
+                    setActiveTab('settings');
+                    setIsMenuOpen(false);
+                  }}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--surface-card-warm)] transition-colors"
+                >
+                  <Settings className="w-4 h-4 text-[var(--accent-sage)]" />
+                  <div className="flex-1">
+                    <div>Sanctuary Settings</div>
+                    <div className="text-[10px] font-normal text-[var(--text-muted)]">Resilience, MVD, tokens & safeguards</div>
                   </div>
                 </button>
 

@@ -19200,7 +19200,7 @@ var NotificationType;
   NotificationType2["Error"] = "ERROR";
 })(NotificationType || (NotificationType = {}));
 const Haptics = registerPlugin("Haptics", {
-  web: () => __vitePreload(() => import("./web-biN5qWSP.js"), true ? [] : void 0, import.meta.url).then((m2) => new m2.HapticsWeb())
+  web: () => __vitePreload(() => import("./web-Bq1_sTfk.js"), true ? [] : void 0, import.meta.url).then((m2) => new m2.HapticsWeb())
 });
 class SoundHapticsManager {
   constructor() {
@@ -19815,7 +19815,7 @@ replaceTraps$1((oldTraps) => ({
   }
 }));
 const Preferences = registerPlugin("Preferences", {
-  web: () => __vitePreload(() => import("./web-DIz2a78V.js"), true ? [] : void 0, import.meta.url).then((m2) => new m2.PreferencesWeb())
+  web: () => __vitePreload(() => import("./web-BhDCSc-e.js"), true ? [] : void 0, import.meta.url).then((m2) => new m2.PreferencesWeb())
 });
 const STORAGE_VERSION = 22;
 const DB_NAME$2 = "SelfCareHeroHardwareDB";
@@ -23595,7 +23595,7 @@ const AppProvider = ({ children }) => {
     var _a2;
     const defaultMode = ((_a2 = state.adaptiveReminderSettings) == null ? void 0 : _a2.defaultDeliveryMode) || "normal";
     const newAlarm = {
-      id: "alarm_" + Date.now(),
+      id: alarmData.id || "alarm_" + Date.now(),
       deliveryMode: alarmData.deliveryMode || defaultMode,
       ...alarmData
     };
@@ -23615,6 +23615,7 @@ const AppProvider = ({ children }) => {
     }
     soundManager.playChime("success");
     showToast(`⏰ ${newAlarm.deliveryMode === "hard" ? "🚨 Hard Alarm" : "Reminder"} "${alarmData.label}" scheduled!`);
+    return newAlarm;
   };
   const updateMultiDayAlarm = (id, updates) => {
     setState((prev) => {
@@ -24389,7 +24390,7 @@ const AppProvider = ({ children }) => {
     const now = Date.now();
     const reminder = {
       ...reminderData,
-      id: "adv_rem_" + now + "_" + Math.random().toString(36).substring(2, 6),
+      id: reminderData.id || "adv_rem_" + now + "_" + Math.random().toString(36).substring(2, 6),
       deliveryMode: reminderData.deliveryMode || "normal",
       snoozeDurationMinutes: reminderData.snoozeDurationMinutes || 10,
       snoozeCount: 0,
@@ -94116,6 +94117,91 @@ const UrgeSurfingScreen = () => {
     ] })
   ] });
 };
+const NativeAlarmBridge = registerPlugin("AlarmScheduler");
+const webScheduledAlarms = /* @__PURE__ */ new Map();
+const openAlarmSettings = async () => {
+  if (!Capacitor.isNativePlatform()) {
+    console.log("[NativeAlarmBridge Web Fallback] openAlarmSettings invoked on web platform");
+    if (typeof Notification !== "undefined" && Notification.requestPermission) {
+      await Notification.requestPermission();
+    }
+    return true;
+  }
+  try {
+    const result = await NativeAlarmBridge.openAlarmSettings();
+    return !!result.opened;
+  } catch (error) {
+    console.error("[NativeAlarmBridge] openAlarmSettings failed:", error);
+    return false;
+  }
+};
+const scheduleHardAlarm = async (blockId, triggerTime, title) => {
+  if (!blockId || !triggerTime) {
+    console.warn("[NativeAlarmBridge] Missing blockId or triggerTime for alarm");
+    return false;
+  }
+  let resolvedTriggerTime = triggerTime;
+  if (resolvedTriggerTime <= Date.now()) {
+    resolvedTriggerTime += 24 * 60 * 60 * 1e3;
+  }
+  if (!Capacitor.isNativePlatform()) {
+    console.log(
+      `[NativeAlarmBridge Web Fallback] Scheduled alarm for "${title}" (${blockId}) at ${new Date(
+        resolvedTriggerTime
+      ).toLocaleString()}`
+    );
+    const existing = webScheduledAlarms.get(blockId);
+    if (existing == null ? void 0 : existing.timerId) {
+      clearTimeout(existing.timerId);
+    }
+    webScheduledAlarms.set(blockId, {
+      triggerTime: resolvedTriggerTime,
+      title
+    });
+    return true;
+  }
+  try {
+    const result = await NativeAlarmBridge.scheduleExactAlarm({
+      blockId,
+      triggerTime: resolvedTriggerTime,
+      title: title || "Time Block Hard Alarm"
+    });
+    return !!result.success;
+  } catch (error) {
+    console.error("[NativeAlarmBridge] Failed to schedule hard alarm:", error);
+    return false;
+  }
+};
+const cancelHardAlarm = async (blockId) => {
+  if (!blockId) return false;
+  if (!Capacitor.isNativePlatform()) {
+    console.log(`[NativeAlarmBridge Web Fallback] Cancelled alarm for ${blockId}`);
+    const existing = webScheduledAlarms.get(blockId);
+    if (existing == null ? void 0 : existing.timerId) {
+      clearTimeout(existing.timerId);
+    }
+    webScheduledAlarms.delete(blockId);
+    return true;
+  }
+  try {
+    const result = await NativeAlarmBridge.cancelAlarm({ blockId });
+    return !!result.success;
+  } catch (error) {
+    console.error("[NativeAlarmBridge] Failed to cancel hard alarm:", error);
+    return false;
+  }
+};
+const computeAlarmTriggerTime = (timeStr, dateStr) => {
+  const [hours, minutes] = timeStr.split(":").map(Number);
+  const target = dateStr ? new Date(dateStr) : /* @__PURE__ */ new Date();
+  target.setHours(hours || 0, minutes || 0, 0, 0);
+  let triggerTime = target.getTime();
+  if (triggerTime <= Date.now() && !dateStr) {
+    target.setDate(target.getDate() + 1);
+    triggerTime = target.getTime();
+  }
+  return triggerTime;
+};
 const AdaptiveReminderCenterModal = ({
   isOpen,
   onClose,
@@ -94170,6 +94256,19 @@ const AdaptiveReminderCenterModal = ({
   const [newAlarmPreset, setNewAlarmPreset] = reactExports.useState("weekdays");
   const [newAlarmInterval, setNewAlarmInterval] = reactExports.useState(1);
   const [isAddingAlarm, setIsAddingAlarm] = reactExports.useState(false);
+  const [newAlarmDeliveryMode, setNewAlarmDeliveryMode] = reactExports.useState("normal");
+  const handleHardAlarmToggle = async (blockId, enabled, scheduledTime, title, dateStr) => {
+    {
+      const triggerTime = computeAlarmTriggerTime(scheduledTime, dateStr);
+      const success = await scheduleHardAlarm(blockId, triggerTime, title);
+      if (success) {
+        showToast(`🚨 Hard alarm scheduled: "${title}"`);
+      } else {
+        showToast("⚠️ Failed to schedule hard alarm. Check exact alarm permissions.");
+      }
+      return success;
+    }
+  };
   const playAlarmPreviewSound = () => {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -94548,7 +94647,26 @@ const AdaptiveReminderCenterModal = ({
               /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "text-[#859A90] font-semibold", children: "Full-Screen Mode" }),
               /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "font-bold text-emerald-400", children: nativePermissionStatus.fullScreenIntentAllowed ? "✓ Eligible" : "Heads-Up Fallback" })
             ] }) })
-          ] })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex items-center justify-end pt-1", children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "button",
+            {
+              type: "button",
+              onClick: async () => {
+                const opened = await openAlarmSettings();
+                if (opened) {
+                  showToast("Opened System Alarm Settings");
+                } else {
+                  showToast("System Alarm Settings available on Android devices");
+                }
+              },
+              className: "px-3 py-1.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] hover:border-[#3D7D62] text-[11px] font-bold flex items-center gap-1.5 transition-all light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(Settings, { className: "w-3.5 h-3.5" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "Open Android Alarm Settings" })
+              ]
+            }
+          ) })
         ] }),
         /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] light:bg-white light:border-[#E5E3DA] space-y-3", children: [
           /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "text-xs font-black uppercase tracking-wider text-[#859A90]", children: "Quiet Hours (Do Not Disturb)" }),
@@ -94745,19 +94863,27 @@ const AdaptiveReminderCenterModal = ({
           isAddingAlarm && /* @__PURE__ */ jsxRuntimeExports.jsxs(
             "form",
             {
-              onSubmit: (e2) => {
+              onSubmit: async (e2) => {
                 e2.preventDefault();
                 if (!newAlarmLabel.trim()) return;
+                const alarmId = "alarm_" + Date.now();
                 addMultiDayAlarm({
+                  id: alarmId,
                   label: newAlarmLabel.trim(),
                   times: [newAlarmTime],
                   intervalDays: newAlarmInterval,
                   startDate: (/* @__PURE__ */ new Date()).toISOString().split("T")[0],
                   enabled: true,
                   soundChime: true,
+                  deliveryMode: newAlarmDeliveryMode,
                   presetType: newAlarmPreset,
                   daysOfWeek: newAlarmPreset === "weekdays" ? [1, 2, 3, 4, 5] : newAlarmPreset === "weekends" ? [0, 6] : newAlarmPreset === "daily" ? [0, 1, 2, 3, 4, 5, 6] : void 0
                 });
+                if (newAlarmDeliveryMode === "hard") {
+                  await handleHardAlarmToggle(alarmId, true, newAlarmTime, newAlarmLabel.trim());
+                } else {
+                  showToast(`Alarm scheduled: "${newAlarmLabel.trim()}"`);
+                }
                 setNewAlarmLabel("");
                 setIsAddingAlarm(false);
               },
@@ -94823,6 +94949,35 @@ const AdaptiveReminderCenterModal = ({
                     }
                   )
                 ] }),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("label", { className: "text-[11px] font-bold text-[#859A90]", children: "Alarm Delivery Mode" }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "grid grid-cols-2 gap-2 mt-1", children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                      "button",
+                      {
+                        type: "button",
+                        onClick: () => setNewAlarmDeliveryMode("normal"),
+                        className: `py-2 px-3 rounded-xl text-xs font-bold transition-all border flex items-center justify-center gap-1.5 ${newAlarmDeliveryMode === "normal" ? "bg-[#3D7D62]/20 border-[#3D7D62] text-white light:bg-[#EBF4EE] light:text-[#1C221E]" : "bg-[#242D29] border-[#384A41] text-[#859A90] light:bg-[#FAF9F5] light:border-[#E5E3DA]"}`,
+                        children: [
+                          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "🔔" }),
+                          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "Normal" })
+                        ]
+                      }
+                    ),
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                      "button",
+                      {
+                        type: "button",
+                        onClick: () => setNewAlarmDeliveryMode("hard"),
+                        className: `py-2 px-3 rounded-xl text-xs font-bold transition-all border flex items-center justify-center gap-1.5 ${newAlarmDeliveryMode === "hard" ? "bg-rose-950/40 border-rose-600 text-rose-300 light:bg-rose-50 light:text-rose-700" : "bg-[#242D29] border-[#384A41] text-[#859A90] light:bg-[#FAF9F5] light:border-[#E5E3DA]"}`,
+                        children: [
+                          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "🚨" }),
+                          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "Hard Alarm" })
+                        ]
+                      }
+                    )
+                  ] })
+                ] }),
                 /* @__PURE__ */ jsxRuntimeExports.jsx(
                   "button",
                   {
@@ -94844,64 +94999,102 @@ const AdaptiveReminderCenterModal = ({
           !state.multiDayAlarms || state.multiDayAlarms.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "p-6 rounded-2xl bg-[#1B211E]/40 border border-[#384A41] text-center light:bg-white light:border-[#E5E3DA]", children: [
             /* @__PURE__ */ jsxRuntimeExports.jsx(Clock, { className: "w-8 h-8 text-[#859A90] mx-auto mb-2 opacity-50" }),
             /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-[#859A90]", children: "No alarms scheduled yet. Tap a quick preset above to start!" })
-          ] }) : state.multiDayAlarms.map((alarm) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
-            "div",
-            {
-              className: `p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${alarm.enabled ? "border-[#3D7D62]/60 bg-[#1E2923]/40 light:bg-[#EBF4EE] light:border-[#3D7D62]/40" : "border-[#384A41]/40 bg-[#1B211E]/30 opacity-60 light:bg-white light:border-[#E5E3DA]"}`,
-              children: [
-                /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0 flex-1", children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2 flex-wrap", children: [
-                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs font-black text-[#F4F7F4] light:text-[#1C221E]", children: alarm.label }),
-                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#3D7D62]/20 text-[#34D399] border border-[#3D7D62]/30", children: alarm.times.join(", ") })
-                  ] }),
-                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2 mt-1.5 text-[10px] text-[#859A90] light:text-[#5C655E] flex-wrap", children: [
-                    alarm.presetType === "weekdays" && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "📅 Mon – Fri" }),
-                    alarm.presetType === "weekends" && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "📅 Sat & Sun" }),
-                    alarm.presetType === "daily" && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "☀️ Every Single Day" }),
-                    alarm.presetType === "custom" && /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
-                      "🔄 Every ",
-                      alarm.intervalDays,
-                      " Days"
+          ] }) : state.multiDayAlarms.map((alarm) => {
+            const isHard = alarm.deliveryMode === "hard";
+            return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              "div",
+              {
+                className: `p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${alarm.enabled ? isHard ? "border-rose-600/60 bg-rose-950/20 light:bg-rose-50 light:border-rose-300" : "border-[#3D7D62]/60 bg-[#1E2923]/40 light:bg-[#EBF4EE] light:border-[#3D7D62]/40" : "border-[#384A41]/40 bg-[#1B211E]/30 opacity-60 light:bg-white light:border-[#E5E3DA]"}`,
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0 flex-1", children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2 flex-wrap", children: [
+                      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs font-black text-[#F4F7F4] light:text-[#1C221E]", children: alarm.label }),
+                      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#3D7D62]/20 text-[#34D399] border border-[#3D7D62]/30", children: alarm.times.join(", ") }),
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(
+                        "button",
+                        {
+                          type: "button",
+                          onClick: async () => {
+                            const nextMode = isHard ? "normal" : "hard";
+                            updateMultiDayAlarm(alarm.id, { deliveryMode: nextMode });
+                            if (nextMode === "hard" && alarm.enabled) {
+                              await handleHardAlarmToggle(alarm.id, true, alarm.times[0] || "08:00", alarm.label);
+                            } else {
+                              await cancelHardAlarm(alarm.id);
+                              showToast(`Switched "${alarm.label}" to Normal notification`);
+                            }
+                          },
+                          className: `px-2 py-0.5 rounded text-[10px] font-mono font-bold flex items-center gap-1 cursor-pointer transition-all ${isHard ? "bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30" : "bg-[#242D29] text-[#859A90] border border-[#384A41] hover:text-white"}`,
+                          title: "Click to toggle Normal ↔ Hard Alarm",
+                          children: /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: isHard ? "🚨 Hard Alarm" : "🔔 Normal" })
+                        }
+                      )
                     ] }),
-                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "•" }),
-                    /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
-                      "Starts: ",
-                      alarm.startDate
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2 mt-1.5 text-[10px] text-[#859A90] light:text-[#5C655E] flex-wrap", children: [
+                      alarm.presetType === "weekdays" && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "📅 Mon – Fri" }),
+                      alarm.presetType === "weekends" && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "📅 Sat & Sun" }),
+                      alarm.presetType === "daily" && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "☀️ Every Single Day" }),
+                      alarm.presetType === "custom" && /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
+                        "🔄 Every ",
+                        alarm.intervalDays,
+                        " Days"
+                      ] }),
+                      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "•" }),
+                      /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
+                        "Starts: ",
+                        alarm.startDate
+                      ] })
                     ] })
+                  ] }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2 shrink-0", children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(
+                      "button",
+                      {
+                        onClick: playAlarmPreviewSound,
+                        className: "p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#34D399] light:bg-[#FAF9F5] light:border-[#E5E3DA]",
+                        title: "Preview sound",
+                        children: /* @__PURE__ */ jsxRuntimeExports.jsx(Play, { className: "w-3.5 h-3.5 fill-current" })
+                      }
+                    ),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(
+                      "button",
+                      {
+                        onClick: async () => {
+                          const willEnable = !alarm.enabled;
+                          toggleMultiDayAlarm(alarm.id);
+                          if (isHard) {
+                            if (willEnable) {
+                              await handleHardAlarmToggle(alarm.id, true, alarm.times[0] || "08:00", alarm.label);
+                            } else {
+                              await cancelHardAlarm(alarm.id);
+                            }
+                          }
+                        },
+                        className: `px-3 py-1.5 rounded-xl text-xs font-black transition-all ${alarm.enabled ? isHard ? "bg-rose-600 text-white shadow-xs" : "bg-[#3D7D62] text-white shadow-xs" : "bg-[#242D29] text-[#859A90] light:bg-[#FAF9F5] light:border light:border-[#E5E3DA]"}`,
+                        children: alarm.enabled ? "ON" : "OFF"
+                      }
+                    ),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(
+                      "button",
+                      {
+                        onClick: async () => {
+                          if (isHard) {
+                            await cancelHardAlarm(alarm.id);
+                          }
+                          deleteMultiDayAlarm(alarm.id);
+                          showToast(`Deleted alarm: "${alarm.label}"`);
+                        },
+                        className: "p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-red-400 light:bg-[#FAF9F5] light:border-[#E5E3DA]",
+                        title: "Delete alarm",
+                        children: /* @__PURE__ */ jsxRuntimeExports.jsx(Trash, { className: "w-3.5 h-3.5" })
+                      }
+                    )
                   ] })
-                ] }),
-                /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2 shrink-0", children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx(
-                    "button",
-                    {
-                      onClick: playAlarmPreviewSound,
-                      className: "p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#34D399] light:bg-[#FAF9F5] light:border-[#E5E3DA]",
-                      title: "Preview sound",
-                      children: /* @__PURE__ */ jsxRuntimeExports.jsx(Play, { className: "w-3.5 h-3.5 fill-current" })
-                    }
-                  ),
-                  /* @__PURE__ */ jsxRuntimeExports.jsx(
-                    "button",
-                    {
-                      onClick: () => toggleMultiDayAlarm(alarm.id),
-                      className: `px-3 py-1.5 rounded-xl text-xs font-black transition-all ${alarm.enabled ? "bg-[#3D7D62] text-white shadow-xs" : "bg-[#242D29] text-[#859A90] light:bg-[#FAF9F5] light:border light:border-[#E5E3DA]"}`,
-                      children: alarm.enabled ? "ON" : "OFF"
-                    }
-                  ),
-                  /* @__PURE__ */ jsxRuntimeExports.jsx(
-                    "button",
-                    {
-                      onClick: () => deleteMultiDayAlarm(alarm.id),
-                      className: "p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-red-400 light:bg-[#FAF9F5] light:border-[#E5E3DA]",
-                      title: "Delete alarm",
-                      children: /* @__PURE__ */ jsxRuntimeExports.jsx(Trash, { className: "w-3.5 h-3.5" })
-                    }
-                  )
-                ] })
-              ]
-            },
-            alarm.id
-          ))
+                ]
+              },
+              alarm.id
+            );
+          })
         ] })
       ] })
     ) : selectedFilter === "quiet_hours" ? (
@@ -95102,12 +95295,13 @@ const AdaptiveReminderCenterModal = ({
           isAddingCustomReminder && /* @__PURE__ */ jsxRuntimeExports.jsxs(
             "form",
             {
-              onSubmit: (e2) => {
+              onSubmit: async (e2) => {
                 e2.preventDefault();
                 if (!customTitle.trim()) return;
                 const [hours, mins] = customTime.split(":").map(Number);
                 const targetDate = new Date(customDate);
                 targetDate.setHours(hours || 12, mins || 0, 0, 0);
+                const reminderId = editingReminderId || "custom_" + Date.now();
                 if (editingReminderId) {
                   updateAdvancedReminder(editingReminderId, {
                     title: customTitle.trim(),
@@ -95118,12 +95312,12 @@ const AdaptiveReminderCenterModal = ({
                     vibrationPattern: customVibration,
                     snoozeDurationMinutes: customSnoozeMinutes
                   });
-                  showToast(`Updated reminder: "${customTitle.trim()}"`);
                   setEditingReminderId(null);
                 } else {
                   addAdvancedReminder({
+                    id: reminderId,
                     title: customTitle.trim(),
-                    linkedEntityId: "custom_" + Date.now(),
+                    linkedEntityId: reminderId,
                     linkedEntityType: "custom",
                     scheduledTime: targetDate.getTime(),
                     alertLevel: customDeliveryMode === "intrusive" ? "high_priority" : "normal",
@@ -95133,6 +95327,12 @@ const AdaptiveReminderCenterModal = ({
                     snoozeDurationMinutes: customSnoozeMinutes,
                     status: "pending"
                   });
+                }
+                if (customDeliveryMode === "intrusive") {
+                  await handleHardAlarmToggle(reminderId, true, customTime, customTitle.trim(), customDate);
+                } else {
+                  await cancelHardAlarm(reminderId);
+                  showToast(`Saved reminder: "${customTitle.trim()}"`);
                 }
                 setCustomTitle("");
                 setIsAddingCustomReminder(false);
@@ -95335,7 +95535,31 @@ const AdaptiveReminderCenterModal = ({
                   /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0 flex-1", children: [
                     /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2 flex-wrap", children: [
                       /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs font-black text-[#F4F7F4] light:text-[#1C221E]", children: rem.title }),
-                      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: `px-2 py-0.5 rounded text-[10px] font-mono font-bold flex items-center gap-1 ${isIntrusive ? "bg-rose-500/20 text-rose-400 border border-rose-500/30" : "bg-[#3D7D62]/20 text-[#34D399] border border-[#3D7D62]/30"}`, children: /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: isIntrusive ? "🚨 Intrusive Alarm" : "🔔 Normal" }) })
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(
+                        "button",
+                        {
+                          type: "button",
+                          onClick: async () => {
+                            const nextMode = isIntrusive ? "normal" : "intrusive";
+                            updateAdvancedReminder(rem.id, {
+                              deliveryMode: nextMode,
+                              alertLevel: nextMode === "intrusive" ? "high_priority" : "normal"
+                            });
+                            if (nextMode === "intrusive") {
+                              const d = new Date(rem.scheduledTime);
+                              const timeString = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+                              const dateString = d.toISOString().split("T")[0];
+                              await handleHardAlarmToggle(rem.id, true, timeString, rem.title, dateString);
+                            } else {
+                              await cancelHardAlarm(rem.id);
+                              showToast(`Switched "${rem.title}" to Normal notification`);
+                            }
+                          },
+                          className: `px-2 py-0.5 rounded text-[10px] font-mono font-bold flex items-center gap-1 cursor-pointer transition-all ${isIntrusive ? "bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30" : "bg-[#3D7D62]/20 text-[#34D399] border border-[#3D7D62]/30 hover:bg-[#3D7D62]/30"}`,
+                          title: "Click to toggle Normal ↔ Hard Alarm",
+                          children: /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: isIntrusive ? "🚨 Hard Alarm" : "🔔 Normal" })
+                        }
+                      )
                     ] }),
                     /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2 mt-1 text-[10px] text-[#859A90] light:text-[#5C655E] flex-wrap", children: [
                       /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
@@ -95402,7 +95626,11 @@ const AdaptiveReminderCenterModal = ({
                     /* @__PURE__ */ jsxRuntimeExports.jsx(
                       "button",
                       {
-                        onClick: () => deleteAdvancedReminder(rem.id),
+                        onClick: async () => {
+                          await cancelHardAlarm(rem.id);
+                          deleteAdvancedReminder(rem.id);
+                          showToast(`Deleted reminder: "${rem.title}"`);
+                        },
                         className: "p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-rose-400 light:bg-[#FAF9F5] light:border-[#E5E3DA]",
                         title: "Delete reminder",
                         children: /* @__PURE__ */ jsxRuntimeExports.jsx(Trash, { className: "w-3.5 h-3.5" })

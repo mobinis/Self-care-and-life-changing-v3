@@ -3060,6 +3060,16 @@
     border-color: var(--color-rose-600);
   }
 
+  .border-rose-600\/60 {
+    border-color: #e7004499;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .border-rose-600\/60 {
+      border-color: color-mix(in oklab, var(--color-rose-600) 60%, transparent);
+    }
+  }
+
   .border-rose-700\/50 {
     border-color: #c2003980;
   }
@@ -7952,6 +7962,16 @@
     @supports (color: color-mix(in lab, red, red)) {
       .hover\:bg-rose-500\/20:hover {
         background-color: color-mix(in oklab, var(--color-rose-500) 20%, transparent);
+      }
+    }
+
+    .hover\:bg-rose-500\/30:hover {
+      background-color: #ff23574d;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-rose-500\/30:hover {
+        background-color: color-mix(in oklab, var(--color-rose-500) 30%, transparent);
       }
     }
 

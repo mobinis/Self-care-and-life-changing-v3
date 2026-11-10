@@ -87,7 +87,7 @@ import {
 } from '../services/relationshipEngine';
 import { nativeReminderBridge, NativePermissionStatus } from '../services/nativeReminderBridge';
 
-export type NavigationTab = 'today' | 'timeblocking' | 'body' | 'workout' | 'growth' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio';
+export type NavigationTab = 'today' | 'timeblocking' | 'body' | 'workout' | 'growth' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio' | 'settings';
 
 interface AppContextType {
   state: AppState;
@@ -275,7 +275,7 @@ interface AppContextType {
   clearReminderSnooze: (reminderId: string) => void;
 
   // Multi-Day Alarms
-  addMultiDayAlarm: (alarm: Omit<MultiDayAlarm, 'id'>) => void;
+  addMultiDayAlarm: (alarm: Omit<MultiDayAlarm, 'id'> & { id?: string }) => MultiDayAlarm;
   updateMultiDayAlarm: (id: string, updates: Partial<MultiDayAlarm>) => void;
   deleteMultiDayAlarm: (id: string) => void;
   toggleMultiDayAlarm: (id: string) => void;
@@ -346,7 +346,7 @@ interface AppContextType {
   convertExplorationToTaskOrGoal: (id: string, type: 'task' | 'goal') => void;
 
   // Next-Phase: Advanced Reminders & Alarms
-  addAdvancedReminder: (reminder: Omit<AdvancedReminder, 'id' | 'createdAt' | 'updatedAt' | 'snoozeCount'>) => AdvancedReminder;
+  addAdvancedReminder: (reminder: Omit<AdvancedReminder, 'id' | 'createdAt' | 'updatedAt' | 'snoozeCount'> & { id?: string }) => AdvancedReminder;
   updateAdvancedReminder: (id: string, updates: Partial<AdvancedReminder>) => void;
   deleteAdvancedReminder: (id: string) => void;
   triggerAlarmModal: (reminder: AdvancedReminder) => void;
@@ -3003,10 +3003,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   }, []);
 
   // Multi-Day Alarms Implementation with Native Bridge Sync
-  const addMultiDayAlarm = (alarmData: Omit<MultiDayAlarm, 'id'>) => {
+  const addMultiDayAlarm = (alarmData: Omit<MultiDayAlarm, 'id'> & { id?: string }): MultiDayAlarm => {
     const defaultMode = state.adaptiveReminderSettings?.defaultDeliveryMode || 'normal';
     const newAlarm: MultiDayAlarm = {
-      id: 'alarm_' + Date.now(),
+      id: alarmData.id || ('alarm_' + Date.now()),
       deliveryMode: alarmData.deliveryMode || defaultMode,
       ...alarmData
     };
@@ -3029,6 +3029,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
     soundManager.playChime('success');
     showToast(`⏰ ${newAlarm.deliveryMode === 'hard' ? '🚨 Hard Alarm' : 'Reminder'} "${alarmData.label}" scheduled!`);
+    return newAlarm;
   };
 
   const updateMultiDayAlarm = (id: string, updates: Partial<MultiDayAlarm>) => {
@@ -3894,11 +3895,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // Next-Phase: Advanced Reminders & Alarms
   const [activeAlarmReminder, setActiveAlarmReminder] = useState<AdvancedReminder | null>(null);
 
-  const addAdvancedReminder = useCallback((reminderData: Omit<AdvancedReminder, 'id' | 'createdAt' | 'updatedAt' | 'snoozeCount'>): AdvancedReminder => {
+  const addAdvancedReminder = useCallback((reminderData: Omit<AdvancedReminder, 'id' | 'createdAt' | 'updatedAt' | 'snoozeCount'> & { id?: string }): AdvancedReminder => {
     const now = Date.now();
     const reminder: AdvancedReminder = {
       ...reminderData,
-      id: 'adv_rem_' + now + '_' + Math.random().toString(36).substring(2, 6),
+      id: reminderData.id || ('adv_rem_' + now + '_' + Math.random().toString(36).substring(2, 6)),
       deliveryMode: reminderData.deliveryMode || 'normal',
       snoozeDurationMinutes: reminderData.snoozeDurationMinutes || 10,
       snoozeCount: 0,

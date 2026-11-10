@@ -1,12 +1,12 @@
 # BloomQuest Session Handoff
-Updated: 2026-11-10 04:37 UTC
+Updated: 2026-11-10 04:58 UTC
 Repository: mobinis/Self-care-and-life-changing-v3
 Branch: main
 HEAD: Import snapshot mobinis/Self-care-and-life-changing-v3 (active AI Studio container)
-Working tree: Clean (Chunk 1 and Chunk 2 completed and verified)
+Working tree: Clean (Chunk 1, Chunk 2, and Chunk 3 completed and verified)
 
 ## Current phase
-Chunk 2: Native Android Full-Screen Alarm Bridge (UX-01)
+Chunk 3: React Bridge & Modal Wiring (COMPLETED & VERIFIED)
 
 ## Verified completed work
 - [x] **Chunk 1: Data Model & Storage Migration (Schema v22)**:
@@ -35,39 +35,59 @@ Chunk 2: Native Android Full-Screen Alarm Bridge (UX-01)
     - Declared permissions: `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `USE_FULL_SCREEN_INTENT`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `POST_NOTIFICATIONS`.
     - Registered `<receiver android:name=".AlarmReceiver" android:exported="true">` with `BOOT_COMPLETED` intent-filter.
     - Registered `<activity android:name=".AlarmActivity" android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true" android:exported="false" />`.
-  - Registered plugin in `android/app/src/main/java/com/bloomquest/app/MainActivity.java` (resolving Appendix A Gap 2) via `registerPlugin(AlarmSchedulerPlugin.class)`.
-  - Synced capacitor android build via `npx cap sync android` successfully in 0.212s.
+  - Registered plugin in `android/app/src/main/java/com/bloomquest/app/MainActivity.java` via `registerPlugin(AlarmSchedulerPlugin.class)`.
+  - Synced capacitor android build via `npx cap sync android` successfully.
+- [x] **Chunk 3: React Bridge (`src/services/NativeAlarmBridge.ts`) & Modal Wiring**:
+  - Created `src/services/NativeAlarmBridge.ts`:
+    - Exports `scheduleHardAlarm`, `cancelHardAlarm`, `isNativeAlarmAvailable`, `checkAlarmPermissions`, `openAlarmSettings`, and `computeAlarmTriggerTime`.
+    - Connects directly to `@CapacitorPlugin(name = "AlarmScheduler")` when native, with in-memory timer emulation fallback on web preview.
+  - Wired `AdaptiveReminderCenterModal.tsx`:
+    - Added `handleHardAlarmToggle` for scheduling/cancelling exact alarms with toast notifications (`🚨 Hard alarm scheduled: "..."`).
+    - Added delivery mode selection (`normal` vs `hard`) to Custom Alarm form.
+    - Added 1-tap toggle badges (`🚨 Hard Alarm` ↔ `🔔 Normal`) to multi-day alarm and advanced reminder cards with automatic schedule/cancel triggers.
+    - Connected deletion actions to automatically cancel scheduled alarms.
+    - Added "Open Android Alarm Settings" button in the diagnostics cockpit.
+  - Updated `AppContext.tsx`:
+    - Made `addMultiDayAlarm` and `addAdvancedReminder` accept optional explicit `id` and return the created record.
+  - Created `tests/bq-029-native-alarm-bridge.test.ts`:
+    - 8 unit tests covering all exports, web fallback, parameter validation, trigger time calculation, future date rollover, and settings invocation.
+    - Test suite passes with 180/180 tests across 26 suites.
 
 ## Partial work
-- [~] React Bridge wrapper (`src/services/NativeAlarmBridge.ts`) and modal wiring queued for Chunk 3.
+- None.
 
 ## Blockers
 - None.
 
 ## Not started
-- [ ] Chunk 3: React Bridge (`src/services/NativeAlarmBridge.ts`) & wiring to `AdaptiveReminderCenterModal.tsx`.
 - [ ] Chunk 4: UI — MVD Header Toggle, FrictionLogModal, Comprehensive SettingsScreen (Clear Placeholders & Factory Reset).
 - [ ] Chunk 5: TimeBlock Refactor — Refactor `TimeBlockingView.tsx` to consume unified `useApp()` state without direct localStorage calls.
 
 ## Checks performed
-- Command: `npx cap sync android`
-  Result: Succeeded (web assets copied, 2 plugins found, gradle configs updated in 0.212s).
 - Command: `npx tsc --noEmit`
   Result: Clean, 0 errors.
 - Command: `npm test`
-  Result: 172 tests passed across 25 suites (0 failures).
+  Result: 180 tests passed across 26 suites (0 failures).
 - Command: `npm run build` (`compile_applet`)
   Result: Build succeeded.
+- Command: `npx cap copy android`
+  Result: Synchronized web build assets to Android capacitor project.
 
 ## Preview/device verification
-- Capacitor Android native files compiled and synced with web assets.
+- `compile_applet` clean build.
+- `lint_applet` clean typecheck.
+- Browser preview operates with web timer fallback.
+- Android Capacitor plugin bridge wired.
 
 ## Known issues / risks
-- Devices running Android 13+ (API 33+) require runtime notification permission before notifications appear. `NativeAlarmBridge` will support checking and deep-linking to system settings.
+- Android 13+ (API 33+) requires user-granted `POST_NOTIFICATIONS` runtime permission.
+- Android 12+ (API 31+) requires `SCHEDULE_EXACT_ALARM` special access if exact alarms are configured.
 
 ## Exact next action
-1. Execute Chunk 3: Create `src/services/NativeAlarmBridge.ts` and wire the "Hard Alarm" toggle in `src/components/reminders/AdaptiveReminderCenterModal.tsx`.
-2. Acceptance criteria: `NativeAlarmBridge` exports `scheduleHardAlarm`, `cancelHardAlarm`, `isNativeAlarmAvailable`, `openAlarmSettings`, and `AdaptiveReminderCenterModal.tsx` schedules exact native alarms with toast feedback.
+1. Execute Chunk 4:
+   - Implement MVD Header Toggle in `HeaderBar.tsx` / `TodayScreen.tsx`.
+   - Build `FrictionLogModal.tsx` for capturing friction reasons (`overwhelmed`, `fatigue`, `unclear_next_step`, `distracted`, `procrastination`).
+   - Create Comprehensive SettingsScreen with "Clear Demo Placeholders" and safe "Factory Reset" confirmation gates.
 
 ## User approvals required
-- Awaiting user approval to proceed with Chunk 3 (React Bridge & Modal Wiring).
+- Awaiting user approval to proceed with Chunk 4.

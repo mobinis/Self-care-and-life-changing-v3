@@ -209,6 +209,13 @@ export function createInitialSeedState(): TimeBlockingState {
 export function syncTimeBlockingFromAppState(appState: AppState): TimeBlockingState {
   const taskMap = new Map<string, TimeBlockTask>();
 
+  // 0. Direct TimeBlockTask[] storage (Schema v22)
+  if (Array.isArray(appState.timeBlocks)) {
+    for (const tb of appState.timeBlocks) {
+      taskMap.set(tb.id, tb);
+    }
+  }
+
   // 1. Convert connectedTimeBlocks (scheduled timeline items)
   if (Array.isArray(appState.connectedTimeBlocks)) {
     for (const block of appState.connectedTimeBlocks) {
@@ -310,6 +317,7 @@ export function syncTimeBlockingToAppState(
 
   return {
     ...currentAppState,
+    timeBlocks: tbTasks,
     connectedTimeBlocks: updatedBlocks,
     connectedTasks: updatedTasks,
     unplannedTimeLogs: unplannedLogs,
@@ -320,7 +328,8 @@ export function syncTimeBlockingToAppState(
 export function loadTimeBlockingState(appState?: AppState): TimeBlockingState {
   if (
     appState &&
-    ((Array.isArray(appState.connectedTimeBlocks) && appState.connectedTimeBlocks.length > 0) ||
+    ((Array.isArray(appState.timeBlocks) && appState.timeBlocks.length > 0) ||
+      (Array.isArray(appState.connectedTimeBlocks) && appState.connectedTimeBlocks.length > 0) ||
       (Array.isArray(appState.connectedTasks) && appState.connectedTasks.length > 0))
   ) {
     return syncTimeBlockingFromAppState(appState);

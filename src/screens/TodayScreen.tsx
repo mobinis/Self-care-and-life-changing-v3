@@ -28,6 +28,7 @@ import { BreathPacerModal } from '../components/modals/BreathPacerModal';
 import { RoutinePlayerModal } from '../components/modals/RoutinePlayerModal';
 import { TodayProgressCard } from '../components/progression/TodayProgressCard';
 import { EditDailyChecklistModal } from '../components/habits/EditDailyChecklistModal';
+import { FrictionLogModal } from '../components/habits/FrictionLogModal';
 import { RoutineFlow, ConnectedTimeBlock } from '../types';
 import { getTodayFocusSummary } from '../utils/crossScreenSyncEngine';
 import { parseTimeMinutes, loadTimeBlockingState } from '../utils/timeBlockingEngine';
@@ -44,6 +45,7 @@ export const TodayScreen: React.FC = () => {
     incrementCountHabit,
     togglePillar,
     toggleLowEnergy,
+    toggleMvdMode,
     awardXp,
     awardCoins,
     setActiveTab,
@@ -58,6 +60,7 @@ export const TodayScreen: React.FC = () => {
   const [activeRoutine, setActiveRoutine] = useState<RoutineFlow | null>(null);
   const [isBreathOpen, setIsBreathOpen] = useState<boolean>(false);
   const [isEditChecklistOpen, setIsEditChecklistOpen] = useState<boolean>(false);
+  const [isFrictionModalOpen, setIsFrictionModalOpen] = useState<boolean>(false);
   const [isHabitsExpanded, setIsHabitsExpanded] = useState<boolean>(false);
 
   const today = DateUtils.todayStr();
@@ -103,11 +106,21 @@ export const TodayScreen: React.FC = () => {
     });
   }, [activePillars, state.nodes, state.ev, today]);
 
-  // Filtered habits list
-  const allHabits = state.nodes.filter(n => n.p !== '0');
-  const visibleHabits = state.lowEnergyMode
-    ? allHabits.filter(h => state.lowEnergyEssentialIds.includes(h.id))
-    : allHabits;
+  // Filtered habits list (supports Minimum Viable Day and Low-Energy Mode)
+  const allHabits = useMemo(() => state.nodes.filter(n => n.p !== '0'), [state.nodes]);
+  const visibleHabits = useMemo(() => {
+    if (state.mvdModeEnabled) {
+      const essentialIds = state.mvdEssentialTaskIds && state.mvdEssentialTaskIds.length > 0
+        ? state.mvdEssentialTaskIds
+        : ['w', 'm1', 'j'];
+      const filtered = allHabits.filter(h => essentialIds.includes(h.id));
+      return filtered.length > 0 ? filtered : allHabits.slice(0, 3);
+    }
+    if (state.lowEnergyMode) {
+      return allHabits.filter(h => state.lowEnergyEssentialIds.includes(h.id));
+    }
+    return allHabits;
+  }, [allHabits, state.mvdModeEnabled, state.mvdEssentialTaskIds, state.lowEnergyMode, state.lowEnergyEssentialIds]);
 
   const isHabitChecked = (id: string) => state.ev.some(e => e.n === id && e.d === today);
   const getHabitCount = (id: string) => {
@@ -299,6 +312,42 @@ export const TodayScreen: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-4 pb-12">
+      {/* Minimum Viable Day (MVD) Active Banner */}
+      {state.mvdModeEnabled && (
+        <section aria-label="Minimum Viable Day Notice" className="rounded-2xl bg-[var(--accent-coral-light)] border border-[var(--accent-coral)]/40 p-4 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-fade-in">
+          <div className="flex items-start gap-3">
+            <span className="text-2xl select-none shrink-0 mt-0.5">🌿</span>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-black uppercase tracking-wider text-[var(--accent-coral)]">
+                  Minimum Viable Day Active
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--accent-coral)] text-white">
+                  Compassion Baseline
+                </span>
+              </div>
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
+                Filtered to your essential survival habits. Zero guilt, zero friction. Protect your baseline energy.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+            <button
+              onClick={() => setActiveTab('settings')}
+              className="px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent-coral)] transition-colors"
+            >
+              Configure
+            </button>
+            <button
+              onClick={toggleMvdMode}
+              className="px-3 py-1.5 rounded-xl bg-[var(--accent-coral)] text-white text-xs font-bold hover:opacity-90 active:scale-95 transition-all shadow-xs"
+            >
+              Exit MVD
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* 1. HYBRID Daily Command Center: Hero Greeting & Daily Focus Card */}
       <section aria-label="Daily greeting and focus" className="relative overflow-hidden rounded-[1.75rem] bg-gradient-to-b from-[#FED7AA]/50 via-[#FFEDD5]/30 to-[var(--surface-card)] dark:from-[#2D2318] dark:via-[#1E1A17] dark:to-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] p-4 sm:p-5 transition-all">
         {/* Soft Sunlit Glow Atmosphere */}
@@ -604,7 +653,19 @@ export const TodayScreen: React.FC = () => {
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 flex-wrap justify-end">
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setIsFrictionModalOpen(true);
+              }}
+              title="Record resistance or obstacles mindfully"
+              className="py-1 px-2 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-coral)] text-[11px] font-bold text-[var(--accent-coral)] flex items-center gap-1 transition-all"
+            >
+              <span>🪵</span>
+              <span className="hidden xs:inline">Friction</span>
+            </button>
+
             <button
               onClick={() => {
                 soundManager.playChime('click');
@@ -804,6 +865,12 @@ export const TodayScreen: React.FC = () => {
       <EditDailyChecklistModal
         isOpen={isEditChecklistOpen}
         onClose={() => setIsEditChecklistOpen(false)}
+      />
+
+      {/* Mindful Friction Logging Modal */}
+      <FrictionLogModal
+        isOpen={isFrictionModalOpen}
+        onClose={() => setIsFrictionModalOpen(false)}
       />
     </div>
   );
