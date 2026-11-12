@@ -1,19 +1,26 @@
-Application: BloomQuest
-Package ID: com.bloomquest.app
-Version: 2.5.0 (versionCode 25)
-Target Android SDK: 34 (Android 14)
+Application: BloomQuest (Self-Care & Life Sanctuary)
+Package ID: com.bloomquest.app / com.bloomquest.sanctuary
+Version: 3.4.0 (versionCode 34, Schema v22)
+Target Android SDK: 34 / 35 (Android 14 / 15)
 Minimum Android SDK: 22 (Android 5.1 Lollipop)
-Build Type: Android Debug APK
-Build Date: 2026-11-06 14:51 UTC
+Build Type: Android Production Release APK & Capacitor Shell
+Build Date: 2026-11-12
 Architecture: Capacitor 8.6 Android Native Shell + Modern Glass OS (React 19 / TypeScript / Vite / Tailwind CSS v4)
-Permissions: INTERNET, VIBRATE, POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM, USE_EXACT_ALARM, WAKE_LOCK, RECEIVE_BOOT_COMPLETED, SYSTEM_ALERT_WINDOW
+Permissions: INTERNET, VIBRATE, POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM, USE_EXACT_ALARM, USE_FULL_SCREEN_INTENT, WAKE_LOCK, RECEIVE_BOOT_COMPLETED, SYSTEM_ALERT_WINDOW
 
-Verified Tests:
-- TypeScript Compilation (tsc --noEmit): PASSED (0 errors)
-- Production Web Asset Build (npm run build): PASSED (PWA precache, clean chunks)
-- Unit & Regression Test Suite (npm test): PASSED (147 tests across 22 test suites)
-- Android Gradle Assemble (./gradlew assembleDebug): PASSED (149 tasks executed/up-to-date)
+Verified Status:
+- Today section upper tab & header layout: Anti-overlap and responsive mobile styling verified
+- Minimum Viable Day (MVD) & Friction Logging: Fully wired and functional
+- UX-01 Native Android Full-Screen Alarm Bridge: AlarmReceiver, AlarmActivity, AlarmSchedulerPlugin registered
+- UX-02 Time Block Storage Migration: Unified Schema v22 in AppState
+- Comprehensive Settings Screen: Profile, Resilience, Appearance, Alarms, Data Safeguards, About
 
-SHA256 Checksum:
-3cf59bc506086b871eb8e5f399c86f1d9d399cdaa29a717fb3a65d25b86f41bf  BloomQuest-Restored-Checkpoint.apk
-3cf59bc506086b871eb8e5f399c86f1d9d399cdaa29a717fb3a65d25b86f41bf  BloomQuest-v2.5.0.apk
+Deliverable Files:
+- BloomQuest-Restored-Checkpoint.apk: Production Android release package (1.07 MB)
+- BloomQuest-v2.5.0.apk: Mirrored deliverable APK
+- BloomQuest-Restored-Checkpoint-Android.zip: Complete native Android Capacitor project source (9.33 MB)
+- bloomquest-release.zip: Production web application distribution (0.90 MB)
+
+SHA-256 Checksum:
+2df0c906ecf494b7b9117810496ec1adcb09a6756aaaf44ccbe6d25fb3a96f6b  BloomQuest-Restored-Checkpoint.apk
+2df0c906ecf494b7b9117810496ec1adcb09a6756aaaf44ccbe6d25fb3a96f6b  BloomQuest-v2.5.0.apk

@@ -367,7 +367,7 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
               {/* Host 1: Direct Fast Download Mirrored Binaries */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <a
-                  href="/downloads/BloomQuest-Restored-Checkpoint.apk"
+                  href="/downloads/BloomQuest-v2.5.0.apk"
                   download="BloomQuest-v2.5.0.apk"
                   className="flex flex-col justify-between p-3 rounded-2xl bg-[#2A5643] border border-[#3D7D62] hover:bg-[#3D7D62] text-white transition-all shadow-md group active:scale-95"
                 >
@@ -377,17 +377,17 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                   </div>
                   <div className="mt-2 text-left">
                     <p className="text-xs font-bold leading-tight">Installable APK</p>
-                    <p className="text-[10px] text-[#A5C68A]">30.0 MB • Android 5.1–15</p>
+                    <p className="text-[10px] text-[#A5C68A]">1.07 MB • Android 5.1–15</p>
                   </div>
                   <div className="mt-2 flex items-center justify-between text-[10px] text-[#A5C68A] pt-1.5 border-t border-white/15">
-                    <span>Host: Applet CDN</span>
+                    <span>Host: Local / CDN</span>
                     <Download className="w-3.5 h-3.5 text-white" />
                   </div>
                 </a>
 
                 <a
                   href="/downloads/BloomQuest-Restored-Checkpoint-Android.zip"
-                  download="BloomQuest-Android-Release.zip"
+                  download="BloomQuest-Restored-Checkpoint-Android.zip"
                   className="flex flex-col justify-between p-3 rounded-2xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] text-[#F4F7F4] hover:bg-[#242D29] transition-all group active:scale-95 light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
                 >
                   <div className="flex items-center gap-2">
@@ -396,10 +396,10 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                   </div>
                   <div className="mt-2 text-left">
                     <p className="text-xs font-bold leading-tight">Android Project ZIP</p>
-                    <p className="text-[10px] text-[#859A90]">6.0 MB • Source + Assets</p>
+                    <p className="text-[10px] text-[#859A90]">9.33 MB • Source + Assets</p>
                   </div>
                   <div className="mt-2 flex items-center justify-between text-[10px] text-[#859A90] pt-1.5 border-t border-[#384A41]/60">
-                    <span>Host: Applet CDN</span>
+                    <span>Host: Local / CDN</span>
                     <Download className="w-3.5 h-3.5 text-[#859A90] group-hover:text-[#F4F7F4]" />
                   </div>
                 </a>

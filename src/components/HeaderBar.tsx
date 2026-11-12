@@ -13,7 +13,8 @@ import {
   X,
   ChevronLeft,
   Settings,
-  Shield
+  Shield,
+  Smartphone
 } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
 
@@ -336,6 +337,23 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
                   </div>
                 </button>
 
+                {/* 1-Tap Direct APK Download */}
+                <a
+                  href="/downloads/BloomQuest-v2.5.0.apk"
+                  download="BloomQuest-v2.5.0.apk"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-bold text-white bg-[var(--accent-sage)] hover:opacity-90 transition-all shadow-xs"
+                >
+                  <Smartphone className="w-4 h-4 text-emerald-200" />
+                  <div className="flex-1">
+                    <div className="flex items-center justify-between">
+                      <span>Download APK (v2.5.0)</span>
+                      <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-black/20 text-white font-mono font-bold">1.07 MB</span>
+                    </div>
+                    <div className="text-[10px] text-emerald-100/90 font-normal">Direct Android installable binary</div>
+                  </div>
+                </a>
+
                 {/* Downloads & APK Hub */}
                 <button
                   onClick={() => {
@@ -347,8 +365,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
                 >
                   <Download className="w-4 h-4 text-[var(--accent-amber)]" />
                   <div className="flex-1">
-                    <div>Downloads & APK Hub</div>
-                    <div className="text-[10px] font-normal text-[var(--text-muted)]">Android APK packages & AI models</div>
+                    <div>Downloads & Cloud Hub</div>
+                    <div className="text-[10px] font-normal text-[var(--text-muted)]">Source code, mirrors & AI models</div>
                   </div>
                 </button>
 

@@ -621,10 +621,14 @@ export interface LearnedItem {
   title: string;
   pillarId: string;
   category?: string;
+  domain?: string;
   takeaway: string;
+  keyTakeaway?: string;
   sourceTitle?: string;
+  sourceContext?: string;
   sourceType?: 'book' | 'video' | 'article' | 'experience' | 'other';
   tags: string[];
+  emoji?: string;
   recallPrompt?: string;
   recallAnswer?: string;
   repetitions: number;
@@ -632,6 +636,8 @@ export interface LearnedItem {
   intervalDays: number;
   nextReviewDate: string; // YYYY-MM-DD
   lastReviewedAt?: number;
+  lastReviewedDate?: string;
+  reviewCount?: number;
   masteryLevel: 'seedling' | 'familiar' | 'retained' | 'deep' | 'mastered';
   isFavorite: boolean;
   createdAt: number;

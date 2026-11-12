@@ -16,11 +16,11 @@ Verified Status:
 - Comprehensive Settings Screen: Profile, Resilience, Appearance, Alarms, Data Safeguards, About
 
 Deliverable Files:
-- BloomQuest-Restored-Checkpoint.apk: Production Android release package (1.15 MB)
+- BloomQuest-Restored-Checkpoint.apk: Production Android release package (1.07 MB)
 - BloomQuest-v2.5.0.apk: Mirrored deliverable APK
-- BloomQuest-Restored-Checkpoint-Android.zip: Complete native Android Capacitor project source (9.41 MB)
-- bloomquest-release.zip: Production web application distribution (0.98 MB)
+- BloomQuest-Restored-Checkpoint-Android.zip: Complete native Android Capacitor project source (9.33 MB)
+- bloomquest-release.zip: Production web application distribution (0.90 MB)
 
 SHA-256 Checksum:
-c142412c1b097dcc18eb4fee0bda2f29977ae26fab984ab171ebcac49708c9c7  BloomQuest-Restored-Checkpoint.apk
-c142412c1b097dcc18eb4fee0bda2f29977ae26fab984ab171ebcac49708c9c7  BloomQuest-v2.5.0.apk
+1aa315a014977a3f53741a1770faaf4010a9931761a213fbab788936fbd24b9c  BloomQuest-Restored-Checkpoint.apk
+1aa315a014977a3f53741a1770faaf4010a9931761a213fbab788936fbd24b9c  BloomQuest-v2.5.0.apk

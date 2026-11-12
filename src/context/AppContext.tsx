@@ -169,7 +169,7 @@ interface AppContextType {
   setMvdEssentialTaskIds: (ids: string[]) => void;
   frictionLogs: FrictionLogEntry[];
   learnedItems: LearnedItem[];
-  addLearnedItem: (item: Omit<LearnedItem, 'id' | 'createdAt' | 'updatedAt'>) => void;
+  addLearnedItem: (item: Partial<LearnedItem> & { title: string; takeaway: string }) => void;
   updateLearnedItem: (id: string, updates: Partial<LearnedItem>) => void;
   deleteLearnedItem: (id: string) => void;
   reviewLearnedItem: (id: string, grade: number) => void;
@@ -344,10 +344,10 @@ interface AppContextType {
   setIsExportModalOpen: (open: boolean) => void;
   isQuickAddOpen: boolean;
   setIsQuickAddOpen: (open: boolean) => void;
-  quickAddInitialTab: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder';
+  quickAddInitialTab: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder' | 'wisdom';
   quickAddPrefill: { date?: string; startTime?: string; duration?: number; title?: string };
   openQuickAdd: (
-    tab?: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder',
+    tab?: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder' | 'wisdom',
     prefill?: { date?: string; startTime?: string; duration?: number; title?: string }
   ) => void;
   showToast: (msg: string) => void;
@@ -426,11 +426,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [isCopilotOpen, setIsCopilotOpen] = useState<boolean>(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState<boolean>(false);
-  const [quickAddInitialTab, setQuickAddInitialTab] = useState<'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder'>('task');
+  const [quickAddInitialTab, setQuickAddInitialTab] = useState<'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder' | 'wisdom'>('task');
   const [quickAddPrefill, setQuickAddPrefill] = useState<{ date?: string; startTime?: string; duration?: number; title?: string }>({});
 
   const openQuickAdd = (
-    tab: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder' = 'task',
+    tab: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder' | 'wisdom' = 'task',
     prefill: { date?: string; startTime?: string; duration?: number; title?: string } = {}
   ) => {
     setQuickAddInitialTab(tab);
@@ -1809,7 +1809,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // Things I Learned Knowledge Archive Operations
   const learnedItems = useMemo(() => state.learnedItems || [], [state.learnedItems]);
 
-  const addLearnedItem = useCallback((itemData: Omit<LearnedItem, 'id' | 'createdAt' | 'updatedAt'>) => {
+  const addLearnedItem = useCallback((itemData: Partial<LearnedItem> & { title: string; takeaway: string }) => {
     const newItem = createDefaultLearnedItem(itemData);
     setState(prev => ({
       ...prev,

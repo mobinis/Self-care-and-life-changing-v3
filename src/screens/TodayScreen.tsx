@@ -896,12 +896,12 @@ export const TodayScreen: React.FC = () => {
           <div className="p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex flex-col gap-2.5">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                <span className="text-2xl shrink-0 mt-0.5">{featuredWisdom.emoji}</span>
+                <span className="text-2xl shrink-0 mt-0.5">{featuredWisdom.emoji || '💎'}</span>
                 <div className="min-w-0 flex-1">
                   <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5 flex-wrap">
                     <span>{featuredWisdom.pillarId}</span>
                     <span>·</span>
-                    <span>{featuredWisdom.domain}</span>
+                    <span>{featuredWisdom.domain || featuredWisdom.category || 'Wisdom'}</span>
                     {featuredWisdom.isFavorite && <span>· ⭐</span>}
                   </div>
                   <h4 className="text-sm font-black text-[var(--text-primary)] leading-snug mt-0.5">
@@ -918,7 +918,7 @@ export const TodayScreen: React.FC = () => {
             </div>
 
             <p className="text-xs text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
-              "{featuredWisdom.keyTakeaway}"
+              "{featuredWisdom.keyTakeaway || featuredWisdom.takeaway}"
             </p>
 
             <div className="pt-2 border-t border-[var(--border-subtle)]/70 flex items-center justify-between gap-2 flex-wrap">
@@ -927,7 +927,7 @@ export const TodayScreen: React.FC = () => {
                 <span>·</span>
                 <span>Interval: <span className="font-mono font-bold text-[var(--text-secondary)]">{featuredWisdom.intervalDays}d</span></span>
                 <span>·</span>
-                <span>Reps: <span className="font-mono font-bold text-[var(--text-secondary)]">{featuredWisdom.reviewCount}</span></span>
+                <span>Reps: <span className="font-mono font-bold text-[var(--text-secondary)]">{featuredWisdom.reviewCount ?? featuredWisdom.repetitions ?? 0}</span></span>
               </div>
 
               <button

@@ -723,6 +723,10 @@ class StoragePersistenceService {
 
 export const storagePersistence = new StoragePersistenceService();
 
+export function migrateToV23(state: AppState): AppState {
+  return storagePersistence.migrateToV23(state);
+}
+
 export async function migrateState(state: AppState): Promise<AppState> {
   return storagePersistence.ensureCompleteSchema(state);
 }

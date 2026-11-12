@@ -43,12 +43,13 @@ export const UniversalQuickAddModal: React.FC = () => {
     addConnectedTimeBlock,
     addSkillNode,
     addAdvancedReminder,
+    addLearnedItem,
     showToast,
     awardXp,
     awardCoins
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder'>('task');
+  const [activeTab, setActiveTab] = useState<'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder' | 'wisdom'>('task');
 
   // Shared / Task Form State
   const [taskTitle, setTaskTitle] = useState('');
@@ -119,6 +120,16 @@ export const UniversalQuickAddModal: React.FC = () => {
   const [reminderDeliveryMode, setReminderDeliveryMode] = useState<'normal' | 'intrusive'>('normal');
   const [reminderSound, setReminderSound] = useState('tibetan_bell');
   const [reminderSnooze, setReminderSnooze] = useState<number>(10);
+
+  // Wisdom / Things I Learned Form State
+  const [wisdomTitle, setWisdomTitle] = useState('');
+  const [wisdomTakeaway, setWisdomTakeaway] = useState('');
+  const [wisdomRecallPrompt, setWisdomRecallPrompt] = useState('');
+  const [wisdomRecallAnswer, setWisdomRecallAnswer] = useState('');
+  const [wisdomPillar, setWisdomPillar] = useState<'learn' | 'build' | 'body' | 'mind' | 'care' | 'faith' | 'system'>('mind');
+  const [wisdomDomain, setWisdomDomain] = useState('Mind & Mental Models');
+  const [wisdomEmoji, setWisdomEmoji] = useState('💡');
+  const [wisdomTags, setWisdomTags] = useState('insight, mental-model');
 
   // Error state
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -366,6 +377,35 @@ export const UniversalQuickAddModal: React.FC = () => {
     setIsQuickAddOpen(false);
   };
 
+  const handleWisdomSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!wisdomTitle.trim() || !wisdomTakeaway.trim()) {
+      setValidationError('Title and Key Takeaway are required for Wisdom entries.');
+      return;
+    }
+
+    addLearnedItem({
+      title: wisdomTitle.trim(),
+      takeaway: wisdomTakeaway.trim(),
+      keyTakeaway: wisdomTakeaway.trim(),
+      recallPrompt: wisdomRecallPrompt.trim() || wisdomTitle.trim(),
+      recallAnswer: wisdomRecallAnswer.trim() || wisdomTakeaway.trim(),
+      pillarId: wisdomPillar,
+      category: wisdomDomain.trim() || 'General Wisdom',
+      domain: wisdomDomain.trim() || 'General Wisdom',
+      emoji: wisdomEmoji || '💡',
+      tags: wisdomTags.split(',').map(t => t.trim()).filter(Boolean),
+      sourceContext: 'Universal Quick Add',
+      isFavorite: false
+    });
+
+    awardXp(15, 'Captured wisdom insight');
+    awardCoins(3);
+    soundManager.playChime('success');
+    showToast('💎 Wisdom captured with Active Recall (+15 XP, +3 🪙)!');
+    setIsQuickAddOpen(false);
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
       <div className="relative w-full max-w-xl max-h-[92vh] flex flex-col bg-[#1B211E] border border-[#384A41] rounded-3xl shadow-2xl overflow-hidden light:bg-white light:border-[#E5E3DA] animate-scale-up">
@@ -403,6 +443,7 @@ export const UniversalQuickAddModal: React.FC = () => {
             { id: 'goal', label: 'Goal', icon: '🎯' },
             { id: 'habit', label: 'Habit Anchor', icon: '🌱' },
             { id: 'skill', label: 'Skill', icon: '🧠' },
+            { id: 'wisdom', label: 'Wisdom', icon: '💎' },
             { id: 'reminder', label: 'Reminder', icon: '🔔' }
           ].map(tab => (
             <button
@@ -1253,6 +1294,135 @@ export const UniversalQuickAddModal: React.FC = () => {
                     ? 'Set Intrusive Alarm (+10 XP)'
                     : 'Set Normal Reminder (+10 XP)'}
                 </span>
+              </button>
+            </form>
+          )}
+
+          {/* TAB 7: WISDOM / THINGS I LEARNED FORM */}
+          {activeTab === 'wisdom' && (
+            <form onSubmit={handleWisdomSubmit} className="flex flex-col gap-4">
+              <div>
+                <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                  Concept / Insight Title *
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={wisdomEmoji}
+                    onChange={e => setWisdomEmoji(e.target.value)}
+                    maxLength={2}
+                    className="w-12 text-center p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-base light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                    title="Emoji icon"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={wisdomTitle}
+                    onChange={e => setWisdomTitle(e.target.value)}
+                    placeholder="e.g. Parkinson's Law, Progressive Overload..."
+                    className="flex-1 p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#5C655E] focus:outline-none focus:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                  Key Takeaway / Core Principle *
+                </label>
+                <textarea
+                  required
+                  rows={2}
+                  value={wisdomTakeaway}
+                  onChange={e => setWisdomTakeaway(e.target.value)}
+                  placeholder="The timeless synthesis of what you learned and why it matters..."
+                  className="w-full p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#5C655E] focus:outline-none focus:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                />
+              </div>
+
+              <div className="p-3 rounded-2xl bg-[#242D29]/60 border border-[#384A41]/60 flex flex-col gap-2.5 light:bg-[#F7F6F2]">
+                <div className="text-[11px] font-bold text-[#3D7D62] dark:text-emerald-400 flex items-center gap-1.5">
+                  <Brain className="w-3.5 h-3.5" />
+                  <span>Spaced Active Recall Card (SM-2)</span>
+                </div>
+
+                <div>
+                  <label className="text-[10px] font-mono uppercase text-[#859A90] block mb-1">
+                    Question / Flashcard Prompt (optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={wisdomRecallPrompt}
+                    onChange={e => setWisdomRecallPrompt(e.target.value)}
+                    placeholder="Leave blank to use title as flashcard question"
+                    className="w-full p-2 rounded-lg bg-[#1B211E] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[10px] font-mono uppercase text-[#859A90] block mb-1">
+                    Answer / Back of Card (optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={wisdomRecallAnswer}
+                    onChange={e => setWisdomRecallAnswer(e.target.value)}
+                    placeholder="Leave blank to use takeaway as flashcard answer"
+                    className="w-full p-2 rounded-lg bg-[#1B211E] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                    Life Pillar
+                  </label>
+                  <select
+                    value={wisdomPillar}
+                    onChange={e => setWisdomPillar(e.target.value as any)}
+                    className="w-full py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  >
+                    <option value="learn">🧠 Learn (Craft & Skill)</option>
+                    <option value="build">⚡ Build (Work & Career)</option>
+                    <option value="body">💪 Body (Health & Fitness)</option>
+                    <option value="mind">🧘 Mind (Psychology & Clarity)</option>
+                    <option value="care">❤️ Care (Relationships)</option>
+                    <option value="faith">✨ Faith (Purpose & Spirit)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                    Sub-Domain
+                  </label>
+                  <input
+                    type="text"
+                    value={wisdomDomain}
+                    onChange={e => setWisdomDomain(e.target.value)}
+                    placeholder="e.g. Cognitive Biases, Physiology..."
+                    className="w-full py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                  Tags (comma separated)
+                </label>
+                <input
+                  type="text"
+                  value={wisdomTags}
+                  onChange={e => setWisdomTags(e.target.value)}
+                  placeholder="e.g. productivity, focus, habit"
+                  className="w-full p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-2xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg active:scale-98 transition-all mt-2"
+              >
+                <span>💎 Capture Learned Insight (+15 XP)</span>
               </button>
             </form>
           )}

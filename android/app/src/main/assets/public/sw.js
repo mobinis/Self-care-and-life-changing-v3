@@ -96,7 +96,7 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "revision": "c734670df4fcce0d4e553bb7b44b60ac"
   }, {
     "url": "index.html",
-    "revision": "b2c8c7e02cff15346da357e40d8d2e8b"
+    "revision": "c87aecb6c5cf8488e3ce80c0a165196f"
   }, {
     "url": "icon.svg",
     "revision": "529c5dc956fd677f0bbb9d54102be793"
@@ -107,16 +107,16 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "url": "apple-touch-icon.png",
     "revision": "643329d661faf3c84accdb3a4b9c7674"
   }, {
-    "url": "assets/web-BnNkudqb.js",
+    "url": "assets/web-ibWaDRZa.js",
     "revision": null
   }, {
-    "url": "assets/web-Bj3l3DLa.js",
+    "url": "assets/web-Csii0TCP.js",
     "revision": null
   }, {
-    "url": "assets/index-J4ZnH2QO.css",
+    "url": "assets/index-iRDCkhlO.js",
     "revision": null
   }, {
-    "url": "assets/index-CVFB9T-_.js",
+    "url": "assets/index-VoNypqSC.css",
     "revision": null
   }, {
     "url": "assets/aistudio/Screenshot_20261105-215230_Chrome_6fef5985.png",
@@ -225,7 +225,7 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "revision": "88630dc3c629bbcda649b7e2b4870ddf"
   }, {
     "url": "manifest.webmanifest",
-    "revision": "ddaed871cf43fafafed129df3b2b39af"
+    "revision": "701cb17e07d26418ebc440db8497b90d"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html")));

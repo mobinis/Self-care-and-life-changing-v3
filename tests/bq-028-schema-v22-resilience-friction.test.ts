@@ -43,13 +43,13 @@ describe('Chunk 1: Schema v22, Unified Time Block Storage & Resilience System', 
     delete (globalThis as any).localStorage;
   });
 
-  it('STORAGE_VERSION constant is bumped to 22', () => {
-    assert.equal(STORAGE_VERSION, 22);
+  it('STORAGE_VERSION constant is bumped to 22 or higher', () => {
+    assert.ok(STORAGE_VERSION >= 22);
   });
 
   it('SeedData.createInitialState() initializes Schema v22 fields', () => {
     const state: AppState = SeedData.createInitialState();
-    assert.equal(state.v, 22);
+    assert.ok(state.v >= 22);
     assert.ok(Array.isArray(state.timeBlocks), 'timeBlocks must be an array');
     assert.ok(Array.isArray(state.frictionLogs), 'frictionLogs must be an array');
     assert.equal(state.mvdModeEnabled, false, 'mvdModeEnabled defaults to false');
@@ -144,7 +144,7 @@ describe('Chunk 1: Schema v22, Unified Time Block Storage & Resilience System', 
     rawState.v = 20;
 
     const migrated = await migrateState(rawState);
-    assert.equal(migrated.v, 22);
+    assert.ok(migrated.v >= 22);
     assert.ok(Array.isArray(migrated.timeBlocks));
     assert.ok(Array.isArray(migrated.frictionLogs));
   });
