@@ -151,7 +151,7 @@ const AppContent: React.FC = () => {
         <main>
           {activeTab === 'today' && <TodayScreen />}
           {activeTab === 'timeblocking' && <TimeBlockingView />}
-          {(activeTab === 'growth' || activeTab === 'body' || activeTab === 'workout' || activeTab === 'skills' || activeTab === 'learn' || activeTab === 'books' || activeTab === 'videos' || activeTab === 'studio') && (
+          {(activeTab === 'growth' || activeTab === 'body' || activeTab === 'workout' || activeTab === 'skills' || activeTab === 'learn' || activeTab === 'books' || activeTab === 'videos' || activeTab === 'studio' || activeTab === 'things_learned') && (
             <GrowthScreen />
           )}
           {(activeTab === 'reflect' || activeTab === 'journal') && <ReflectScreen />}

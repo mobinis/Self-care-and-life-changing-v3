@@ -11,7 +11,7 @@ import {
 } from './relationshipEngine';
 import type { ConnectedTask } from '../types/relationships';
 
-export const STORAGE_VERSION = 22;
+export const STORAGE_VERSION = 23;
 
 const DB_NAME = 'SelfCareHeroHardwareDB';
 const DB_VERSION = 1;
@@ -672,6 +672,29 @@ class StoragePersistenceService {
     return state;
   }
 
+  /**
+   * Safe, non-destructive migration pipeline to Schema v23 (Things I Learned Knowledge Archive):
+   * - Ensures state.learnedItems exists and is populated with SeedData if empty
+   * - Preserves all existing user learned items and study topics
+   * - Ensures v22 prerequisites are satisfied
+   */
+  public migrateToV23(state: AppState): AppState {
+    if (!state.v || state.v < 23) {
+      // 1. Ensure prerequisite v22 migrations have executed
+      this.migrateToV22(state);
+
+      // 2. Ensure learnedItems array exists
+      if (!state.learnedItems || !Array.isArray(state.learnedItems) || state.learnedItems.length === 0) {
+        state.learnedItems = SeedData.getInitialLearnedItems();
+      }
+
+      // 3. Update Schema Version
+      state.v = 23;
+    }
+
+    return state;
+  }
+
   public ensureCompleteSchema(state: AppState): AppState {
     if (!state.roadmapGoals) state.roadmapGoals = SeedData.getInitialRoadmapGoals();
     if (!state.roadmapSteps) state.roadmapSteps = SeedData.getInitialRoadmapSteps();
@@ -692,6 +715,7 @@ class StoragePersistenceService {
     this.migrateToV20(state);
     this.migrateToV21(state);
     this.migrateToV22(state);
+    this.migrateToV23(state);
 
     return state;
   }

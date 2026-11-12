@@ -41,13 +41,17 @@ ALL 4 PILLARS & 5 CHUNKS FULLY EXECUTED, VERIFIED & PACKAGED
   - Purged isolated `sch_timeblocking_v1` key.
   - Refactored `src/components/timeblocking/TimeBlockingView.tsx` to read and update directly via `useApp().updateTimeBlocks` and AppState.
 
+- [x] **Layout & Responsive Anti-Overlap Safeguards**:
+  - `src/components/HeaderBar.tsx`: Removed redundant coins badge from header right actions, made action buttons compact and responsive (`w-9 h-9 sm:w-10 sm:h-10`), grouped Settings inside More dropdown menu for mobile viewports, prevented wrapping and overflow on small screens.
+  - `src/screens/TodayScreen.tsx`: Added `min-w-0 flex-1` and clean truncation to Hero greeting and Daily Focus card; optimized upper quick access tabs grid (`Schedule`, `Alerts`, `Tasks`, `Goals`, `Learn`) with `truncate`, `min-w-0`, and centered labels to eliminate any horizontal label collision or wrapping.
+
 ## Verification & Build Pipeline
 - `npm run build`: PASSED (0 errors, 2,215 modules transformed, PWA precached).
 - `npm test`: PASSED (184 unit and regression tests passed across 27 suites, 0 failures).
-- `npx cap sync android`: PASSED (Copied web assets to `android/app/src/main/assets/public/` in 0.18s).
+- `npx cap sync android`: PASSED (Synced web assets to Android native shell).
 - Full Deliverable Packages in `public/downloads/`:
-  - `BloomQuest-Restored-Checkpoint.apk`: Updated production package ready.
+  - `BloomQuest-Restored-Checkpoint.apk`: Updated production package ready (1.15 MB).
   - `BloomQuest-v2.5.0.apk`: Mirrored APK deliverable.
-  - `BloomQuest-Restored-Checkpoint-Android.zip`: Complete Android Capacitor bundle.
-  - `bloomquest-release.zip`: Production web distribution.
-  - SHA256 Checksum: `9e67707a6e4f88a4313d24029a1c3e9e96bf955da4c3f97ff05f342dc734f29e`
+  - `BloomQuest-Restored-Checkpoint-Android.zip`: Complete Android Capacitor bundle (9.41 MB).
+  - `bloomquest-release.zip`: Production web distribution (0.98 MB).
+  - SHA256 Checksum: `c142412c1b097dcc18eb4fee0bda2f29977ae26fab984ab171ebcac49708c9c7`

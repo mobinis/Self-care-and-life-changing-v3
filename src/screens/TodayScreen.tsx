@@ -21,7 +21,9 @@ import {
   Compass,
   AlertTriangle,
   Calendar,
-  CheckCircle2
+  CheckCircle2,
+  Brain,
+  Lightbulb
 } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
 import { BreathPacerModal } from '../components/modals/BreathPacerModal';
@@ -33,6 +35,7 @@ import { getTodayFocusSummary } from '../utils/crossScreenSyncEngine';
 import { parseTimeMinutes, loadTimeBlockingState } from '../utils/timeBlockingEngine';
 import { timeBlockTaskToConnectedTimeBlock } from '../services/relationshipEngine';
 import { FrictionLogModal } from '../components/habits/FrictionLogModal';
+import { getDueLearnedItems, getMasteryMetadata } from '../utils/spacedRepetitionEngine';
 
 export const TodayScreen: React.FC = () => {
   const {
@@ -312,6 +315,21 @@ export const TodayScreen: React.FC = () => {
     return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   }, []);
 
+  // Things I Learned & Active Recall state
+  const learnedItems = state.learnedItems || [];
+  const dueLearnedItems = useMemo(() => {
+    return getDueLearnedItems(learnedItems, today);
+  }, [learnedItems, today]);
+
+  const featuredWisdom = useMemo(() => {
+    if (dueLearnedItems.length > 0) return dueLearnedItems[0];
+    if (learnedItems.length > 0) {
+      const fav = learnedItems.find(i => i.isFavorite);
+      return fav || learnedItems[0];
+    }
+    return null;
+  }, [dueLearnedItems, learnedItems]);
+
   return (
     <div className="flex flex-col gap-4 pb-12">
       {/* Minimum Viable Day (MVD) Active Banner */}
@@ -349,48 +367,48 @@ export const TodayScreen: React.FC = () => {
         <div className="absolute top-0 right-0 w-44 h-44 rounded-full bg-gradient-to-bl from-[#F97316]/20 via-[#FBBF24]/15 to-transparent pointer-events-none blur-2xl" />
 
         <div className="relative z-10 flex items-start justify-between gap-3 mb-3.5">
-          <div>
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 mb-1 flex-wrap">
               <span className="text-xs font-bold text-[var(--accent-amber)] flex items-center gap-1 whitespace-nowrap">
                 <Calendar className="w-3.5 h-3.5" />
                 <span>{formattedTodayDate}</span>
               </span>
               <span className="text-[10px] text-[var(--text-muted)]">•</span>
-              <span className="text-xs font-semibold text-[var(--text-muted)] whitespace-nowrap">
+              <span className="text-xs font-semibold text-[var(--text-muted)] truncate">
                 Lv.{level} {rankTitle}
               </span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tracking-tight truncate">
               {greeting}
             </h2>
-            <p className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)] mt-0.5">
+            <p className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)] mt-0.5 truncate">
               {subGreeting}
             </p>
           </div>
 
           {/* Compact Streak Badge */}
-          <div className="px-3 py-1.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs flex items-center gap-1.5 text-xs font-black text-[var(--accent-amber)] shrink-0">
+          <div className="px-2.5 sm:px-3 py-1.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs flex items-center gap-1.5 text-xs font-black text-[var(--accent-amber)] shrink-0">
             <Flame className="w-4 h-4 fill-[var(--accent-amber)] text-[var(--accent-amber)]" />
             <span>{state.dailyThreeStreak.cur}d streak</span>
           </div>
         </div>
 
         {/* Hero Daily Focus Card (Visual Reference Pattern A & B) */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#EA580C] via-[#F97316] to-[#F59E0B] text-white p-4 shadow-md shadow-orange-500/20 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 text-white flex items-center justify-center text-xl shrink-0 shadow-xs">
-              <Target className="w-6 h-6 stroke-[2.4]" />
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#EA580C] via-[#F97316] to-[#F59E0B] text-white p-3.5 sm:p-4 shadow-md shadow-orange-500/20 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 sm:gap-3.5 min-w-0 flex-1">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 text-white flex items-center justify-center text-xl shrink-0 shadow-xs">
+              <Target className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.4]" />
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="text-[10px] font-black uppercase tracking-wider text-amber-100 flex items-center gap-1.5">
                 <span>Daily Focus</span>
                 <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
               </div>
-              <h3 className="text-sm sm:text-base font-black break-words leading-tight mt-0.5 drop-shadow-xs">
+              <h3 className="text-sm sm:text-base font-black truncate leading-tight mt-0.5 drop-shadow-xs">
                 {focusHabit ? focusHabit.n : 'Complete 3 key tasks & stay consistent'}
               </h3>
               {focusHabit?.ifThenAnchor && (
-                <div className="text-[11px] text-amber-100 break-words leading-snug mt-0.5 opacity-90">
+                <div className="text-[11px] text-amber-100 truncate leading-snug mt-0.5 opacity-90">
                   ⚓ {focusHabit.ifThenAnchor}
                 </div>
               )}
@@ -407,14 +425,14 @@ export const TodayScreen: React.FC = () => {
               }
             }}
             aria-label="Toggle today focus habit completion"
-            className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all shrink-0 active:scale-90 border shadow-xs ${
+            className={`w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center transition-all shrink-0 active:scale-90 border shadow-xs ${
               isFocusCompleted
                 ? 'bg-white text-emerald-700 border-white'
                 : 'bg-white/25 hover:bg-white/35 text-white border-white/30'
             }`}
           >
             {isFocusCompleted ? (
-              <Check className="w-6 h-6 stroke-[3]" />
+              <Check className="w-5 h-5 sm:w-6 sm:h-6 stroke-[3]" />
             ) : (
               <ArrowRight className="w-5 h-5 stroke-[2.4]" />
             )}
@@ -427,33 +445,37 @@ export const TodayScreen: React.FC = () => {
         <span className="text-[11px] font-black uppercase tracking-wider text-[var(--text-muted)]">
           Quick Access
         </span>
-        <div className="grid grid-cols-5 gap-2 py-1">
+        <div className="grid grid-cols-5 gap-1.5 sm:gap-2 py-1">
           {/* Button 1: Tasks */}
           <button
             onClick={() => {
               soundManager.playChime('click');
               openQuickAdd('task');
             }}
-            className="flex flex-col items-center gap-1.5 group active:scale-95 transition-transform"
+            className="flex flex-col items-center gap-1 group active:scale-95 transition-transform min-w-0"
           >
-            <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
               <Check className="w-5 h-5 stroke-[2.8]" />
             </div>
-            <span className="text-[11px] font-bold text-[var(--text-primary)]">Tasks</span>
+            <span className="text-[10px] sm:text-[11px] font-bold text-[var(--text-primary)] text-center leading-tight truncate w-full px-0.5">
+              Tasks
+            </span>
           </button>
 
-          {/* Button 2: Time Block */}
+          {/* Button 2: Time Block (Schedule) */}
           <button
             onClick={() => {
               soundManager.playChime('click');
               setActiveTab('timeblocking');
             }}
-            className="flex flex-col items-center gap-1.5 group active:scale-95 transition-transform"
+            className="flex flex-col items-center gap-1 group active:scale-95 transition-transform min-w-0"
           >
-            <div className="w-12 h-12 rounded-2xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800 text-orange-600 dark:text-orange-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800 text-orange-600 dark:text-orange-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
               <Clock className="w-5 h-5 stroke-[2.4]" />
             </div>
-            <span className="text-[11px] font-bold text-[var(--text-primary)]">Time Block</span>
+            <span className="text-[10px] sm:text-[11px] font-bold text-[var(--text-primary)] text-center leading-tight truncate w-full px-0.5">
+              Schedule
+            </span>
           </button>
 
           {/* Button 3: Goals */}
@@ -462,12 +484,14 @@ export const TodayScreen: React.FC = () => {
               soundManager.playChime('click');
               setActiveTab('growth');
             }}
-            className="flex flex-col items-center gap-1.5 group active:scale-95 transition-transform"
+            className="flex flex-col items-center gap-1 group active:scale-95 transition-transform min-w-0"
           >
-            <div className="w-12 h-12 rounded-2xl bg-yellow-50 dark:bg-yellow-950/40 border border-yellow-200 dark:border-yellow-800 text-yellow-600 dark:text-yellow-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-yellow-50 dark:bg-yellow-950/40 border border-yellow-200 dark:border-yellow-800 text-yellow-600 dark:text-yellow-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
               <Target className="w-5 h-5 stroke-[2.4]" />
             </div>
-            <span className="text-[11px] font-bold text-[var(--text-primary)]">Goals</span>
+            <span className="text-[10px] sm:text-[11px] font-bold text-[var(--text-primary)] text-center leading-tight truncate w-full px-0.5">
+              Goals
+            </span>
           </button>
 
           {/* Button 4: Learn */}
@@ -476,26 +500,30 @@ export const TodayScreen: React.FC = () => {
               soundManager.playChime('click');
               setActiveTab('learn');
             }}
-            className="flex flex-col items-center gap-1.5 group active:scale-95 transition-transform"
+            className="flex flex-col items-center gap-1 group active:scale-95 transition-transform min-w-0"
           >
-            <div className="w-12 h-12 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-purple-600 dark:text-purple-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-purple-600 dark:text-purple-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
               <BookOpen className="w-5 h-5 stroke-[2.4]" />
             </div>
-            <span className="text-[11px] font-bold text-[var(--text-primary)]">Learn</span>
+            <span className="text-[10px] sm:text-[11px] font-bold text-[var(--text-primary)] text-center leading-tight truncate w-full px-0.5">
+              Learn
+            </span>
           </button>
 
-          {/* Button 5: Reminders */}
+          {/* Button 5: Alerts / Reminders */}
           <button
             onClick={() => {
               soundManager.playChime('click');
               setIsReminderModalOpen(true);
             }}
-            className="flex flex-col items-center gap-1.5 group active:scale-95 transition-transform"
+            className="flex flex-col items-center gap-1 group active:scale-95 transition-transform min-w-0"
           >
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
               <Bell className="w-5 h-5 stroke-[2.4]" />
             </div>
-            <span className="text-[11px] font-bold text-[var(--text-primary)]">Reminders</span>
+            <span className="text-[10px] sm:text-[11px] font-bold text-[var(--text-primary)] text-center leading-tight truncate w-full px-0.5">
+              Alerts
+            </span>
           </button>
         </div>
       </nav>
@@ -837,7 +865,104 @@ export const TodayScreen: React.FC = () => {
         </div>
       </section>
 
-      {/* 7. Progression Lab Active Targets Widget */}
+      {/* 7. Daily Wisdom Insight & Spaced Recall Review */}
+      <section aria-label="Daily wisdom insight" className="p-4 rounded-3xl bg-gradient-to-br from-[var(--surface-card)] via-[var(--surface-card)] to-[var(--surface-card-warm)] border border-[var(--border-subtle)] shadow-xs flex flex-col gap-3">
+        <div className="flex items-center justify-between px-1">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider flex items-center gap-1.5">
+              <Brain className="w-3.5 h-3.5 text-purple-400" />
+              <span>Daily Wisdom & Recall</span>
+            </span>
+            {dueLearnedItems.length > 0 && (
+              <span className="text-[10px] font-mono font-bold text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
+                {dueLearnedItems.length} due
+              </span>
+            )}
+          </div>
+
+          <button
+            onClick={() => {
+              soundManager.playChime('click');
+              setActiveTab('things_learned');
+            }}
+            className="text-[11px] font-bold text-[var(--accent-amber)] hover:underline flex items-center gap-0.5"
+          >
+            <span>Wisdom Deck</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        {featuredWisdom ? (
+          <div className="p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex flex-col gap-2.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                <span className="text-2xl shrink-0 mt-0.5">{featuredWisdom.emoji}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5 flex-wrap">
+                    <span>{featuredWisdom.pillarId}</span>
+                    <span>·</span>
+                    <span>{featuredWisdom.domain}</span>
+                    {featuredWisdom.isFavorite && <span>· ⭐</span>}
+                  </div>
+                  <h4 className="text-sm font-black text-[var(--text-primary)] leading-snug mt-0.5">
+                    {featuredWisdom.title}
+                  </h4>
+                </div>
+              </div>
+
+              {dueLearnedItems.some(i => i.id === featuredWisdom.id) && (
+                <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-mono font-black bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25">
+                  Due Today
+                </span>
+              )}
+            </div>
+
+            <p className="text-xs text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
+              "{featuredWisdom.keyTakeaway}"
+            </p>
+
+            <div className="pt-2 border-t border-[var(--border-subtle)]/70 flex items-center justify-between gap-2 flex-wrap">
+              <div className="text-[10px] text-[var(--text-muted)] flex items-center gap-2">
+                <span>Mastery: <span className="font-bold text-[var(--text-secondary)] capitalize">{featuredWisdom.masteryLevel}</span></span>
+                <span>·</span>
+                <span>Interval: <span className="font-mono font-bold text-[var(--text-secondary)]">{featuredWisdom.intervalDays}d</span></span>
+                <span>·</span>
+                <span>Reps: <span className="font-mono font-bold text-[var(--text-secondary)]">{featuredWisdom.reviewCount}</span></span>
+              </div>
+
+              <button
+                onClick={() => {
+                  soundManager.playChime('click');
+                  setActiveTab('things_learned');
+                }}
+                className="py-1 px-3 rounded-xl bg-[var(--accent-sage)] hover:opacity-90 text-white text-xs font-bold shadow-2xs flex items-center gap-1.5 transition-all"
+              >
+                <span>{dueLearnedItems.length > 0 ? `Review (${dueLearnedItems.length})` : 'Practice Flashcard'}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="p-4 rounded-2xl bg-[var(--surface-card-warm)] border border-dashed border-[var(--border-subtle)] text-center flex flex-col items-center gap-2">
+            <span className="text-2xl">🌱</span>
+            <div className="text-xs font-bold text-[var(--text-primary)]">No learned insights captured yet</div>
+            <p className="text-[11px] text-[var(--text-muted)] max-w-sm">
+              Capture your first life insight, mental model, or habit rule into your Knowledge Archive with active recall.
+            </p>
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setActiveTab('things_learned');
+              }}
+              className="mt-1 py-1 px-3 rounded-xl bg-[var(--accent-sage)] text-white text-xs font-bold"
+            >
+              Open Things I Learned
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* 8. Progression Lab Active Targets Widget */}
       <TodayProgressCard />
 
       {/* 8. One Restrained Primary Ritual Launcher */}

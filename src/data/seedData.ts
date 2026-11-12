@@ -28,13 +28,14 @@ import {
   ScreenTimeSessionRecord,
   ImpactDeedRecord,
   RelationshipContact,
-  AdaptiveReminderSettings
+  AdaptiveReminderSettings,
+  LearnedItem
 } from '../types';
 import { DateUtils } from '../utils/dateUtils';
 import { DEFAULT_ADAPTIVE_REMINDER_SETTINGS } from '../utils/adaptiveReminderEngine';
 import { createInitialTransformationDomains } from '../services/relationshipEngine';
 
-export const STORAGE_VERSION = 22;
+export const STORAGE_VERSION = 23;
 
 export const SeedData = {
   getInitialRewards(): RewardItem[] {
@@ -782,8 +783,105 @@ export const SeedData = {
       },
       sprintGoal: {
         title: '90-Day Mindful Health & Consistency Sprint'
-      }
+      },
+      // Schema v23 Things I Learned Knowledge Archive
+      learnedItems: SeedData.getInitialLearnedItems()
     };
+  },
+
+  getInitialLearnedItems(): LearnedItem[] {
+    const today = DateUtils.todayStr();
+    const yesterday = DateUtils.addDays(today, -1);
+    const tomorrow = DateUtils.addDays(today, 1);
+    const in3Days = DateUtils.addDays(today, 3);
+    const now = Date.now();
+
+    return [
+      {
+        id: 'learn_seed_1',
+        title: 'The 2-Minute Habit Rule',
+        pillarId: 'build',
+        category: 'Productivity & Habits',
+        takeaway: 'When establishing a new habit, it should take less than two minutes to do. Scale down the entry ritual until friction disappears, then optimize for starting over finishing.',
+        sourceTitle: 'Atomic Habits by James Clear',
+        sourceType: 'book',
+        tags: ['habits', 'friction', 'momentum'],
+        recallPrompt: 'What is the core principle of the 2-Minute Habit Rule?',
+        recallAnswer: 'Scale any new ritual down so the entry barrier takes under 2 minutes, mastering the art of showing up before optimizing duration.',
+        repetitions: 2,
+        easeFactor: 2.6,
+        intervalDays: 6,
+        nextReviewDate: tomorrow,
+        lastReviewedAt: now - 86400000 * 2,
+        masteryLevel: 'retained',
+        isFavorite: true,
+        createdAt: now - 86400000 * 8,
+        updatedAt: now - 86400000 * 2
+      },
+      {
+        id: 'learn_seed_2',
+        title: 'Attention Residue in Deep Work',
+        pillarId: 'learn',
+        category: 'Cognitive Science',
+        takeaway: 'When you switch from Task A to Task B, your attention does not immediately follow. A cognitive residue remains stuck thinking about Task A, diminishing processing bandwidth on Task B.',
+        sourceTitle: 'Deep Work by Cal Newport',
+        sourceType: 'book',
+        tags: ['focus', 'cognition', 'deep-work'],
+        recallPrompt: 'What is attention residue and how does it harm cognitive performance?',
+        recallAnswer: 'A cognitive lag where fragmented focus remains stuck on an interrupted prior task, reducing mental clarity and executive function on the current task.',
+        repetitions: 1,
+        easeFactor: 2.5,
+        intervalDays: 3,
+        nextReviewDate: today,
+        lastReviewedAt: now - 86400000 * 3,
+        masteryLevel: 'familiar',
+        isFavorite: true,
+        createdAt: now - 86400000 * 6,
+        updatedAt: now - 86400000 * 3
+      },
+      {
+        id: 'learn_seed_3',
+        title: 'Mechanical Tension for Hypertrophy',
+        pillarId: 'body',
+        category: 'Physical Resilience',
+        takeaway: 'Muscular adaptation and strength growth are primarily stimulated by high mechanical tension on muscle fibers during the final 3-4 repetitions before technical failure, not sheer volume.',
+        sourceTitle: 'Scientific Principles of Hypertrophy Training (Dr. Mike Israetel)',
+        sourceType: 'book',
+        tags: ['fitness', 'calisthenics', 'biology'],
+        recallPrompt: 'What biological stimulus triggers muscle hypertrophy most effectively?',
+        recallAnswer: 'High mechanical tension placed on recruited muscle fibers when performing high-effort reps approaching 1-3 reps in reserve (RIR).',
+        repetitions: 3,
+        easeFactor: 2.7,
+        intervalDays: 14,
+        nextReviewDate: in3Days,
+        lastReviewedAt: now - 86400000 * 4,
+        masteryLevel: 'deep',
+        isFavorite: false,
+        createdAt: now - 86400000 * 18,
+        updatedAt: now - 86400000 * 4
+      },
+      {
+        id: 'learn_seed_4',
+        title: 'The Stoic Dichotomy of Control',
+        pillarId: 'mind',
+        category: 'Mental Equilibrium',
+        takeaway: 'Some things are within our power (our beliefs, impulses, desires, and aversions) while others are not (body, possessions, reputation, external outcomes). True peace comes from decoupling emotional energy from the external.',
+        sourceTitle: 'Enchiridion by Epictetus',
+        sourceType: 'book',
+        tags: ['stoicism', 'mindfulness', 'clarity'],
+        recallPrompt: 'What is the Stoic Dichotomy of Control?',
+        recallAnswer: 'The fundamental division between what is under our direct influence (thoughts, responses, actions) versus externals (outcomes, others’ behavior), focusing 100% of energy strictly on the former.',
+        repetitions: 5,
+        easeFactor: 2.8,
+        intervalDays: 35,
+        nextReviewDate: today,
+        lastReviewedAt: now - 86400000 * 10,
+        masteryLevel: 'mastered',
+        isFavorite: true,
+        createdAt: now - 86400000 * 45,
+        updatedAt: now - 86400000 * 10
+      }
+    ];
   },
 
   getInitialRoadmapTags(): RoadmapTag[] {

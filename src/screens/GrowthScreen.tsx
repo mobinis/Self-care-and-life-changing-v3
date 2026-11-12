@@ -14,6 +14,7 @@ import { WorkoutHubView } from '../components/workout/WorkoutHubView';
 import { TransformationStudioView } from '../components/transformation/TransformationStudioView';
 import { ExplorationHubView } from '../components/exploration/ExplorationHubView';
 import { LongTermCompoundingGoalsView } from '../components/goals/LongTermCompoundingGoalsView';
+import { ThingsILearnedView } from '../components/knowledge/ThingsILearnedView';
 import {
   Sparkles,
   GitBranch,
@@ -42,6 +43,7 @@ import { soundManager } from '../utils/soundHaptics';
 
 export type GrowthCategory =
   | 'domains'
+  | 'things_learned'
   | 'roadmap'
   | 'mindmap'
   | 'body'
@@ -60,6 +62,7 @@ interface GrowthCategoryItem {
 
 const GROWTH_CATEGORIES: GrowthCategoryItem[] = [
   { id: 'domains', name: 'Domains', icon: '🌐' },
+  { id: 'things_learned', name: 'Things I Learned', icon: '💎' },
   { id: 'roadmap', name: 'Roadmap', icon: '🧭' },
   { id: 'mindmap', name: 'Mind Map', icon: '🌿' },
   { id: 'body', name: 'Calisthenics', icon: '💪' },
@@ -74,8 +77,9 @@ const GROWTH_CATEGORIES: GrowthCategoryItem[] = [
 export const GrowthScreen: React.FC = () => {
   const { state, level, activeTab, addSkillNode, deleteSkillNode, toggleHabit, awardXp, showToast } = useApp();
 
-  // All 10 Categories Accessible Directly at Once (§4 Spec)
+  // All 11 Categories Accessible Directly at Once (§4 Spec)
   const [selectedCategory, setSelectedCategory] = useState<GrowthCategory>(() => {
+    if ((activeTab as string) === 'things_learned') return 'things_learned';
     if ((activeTab as string) === 'roadmap') return 'roadmap';
     if (activeTab === 'studio') return 'studio';
     if (activeTab === 'body' || activeTab === 'workout') return 'body';
@@ -85,7 +89,9 @@ export const GrowthScreen: React.FC = () => {
   });
 
   useEffect(() => {
-    if ((activeTab as string) === 'roadmap') {
+    if ((activeTab as string) === 'things_learned') {
+      setSelectedCategory('things_learned');
+    } else if ((activeTab as string) === 'roadmap') {
       setSelectedCategory('roadmap');
     } else if (activeTab === 'studio') {
       setSelectedCategory('studio');
@@ -433,6 +439,9 @@ export const GrowthScreen: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* THINGS I LEARNED KNOWLEDGE ARCHIVE & ACTIVE RECALL */}
+      {selectedCategory === 'things_learned' && <ThingsILearnedView />}
 
       {/* 2. MIND MAP DIRECT CATEGORY */}
       {selectedCategory === 'mindmap' && (

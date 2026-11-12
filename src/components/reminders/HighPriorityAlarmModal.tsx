@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { AdvancedReminder, AlertLevel } from '../../types';
 import { soundManager } from '../../utils/soundHaptics';
+import confetti from 'canvas-confetti';
+import { FrictionLogModal } from '../habits/FrictionLogModal';
 import {
   Bell,
   Clock,
@@ -33,6 +35,7 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
   const [customSnoozeMinutes, setCustomSnoozeMinutes] = useState<number>(10);
   const [showCustomSnooze, setShowCustomSnooze] = useState<boolean>(false);
   const [isMuted, setIsMuted] = useState<boolean>(false);
+  const [isFrictionOpen, setIsFrictionOpen] = useState<boolean>(false);
 
   useEffect(() => {
     if (!reminder) return;
@@ -64,6 +67,7 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
   const handleAcknowledge = () => {
     soundManager.stopContinuousAlarm();
     soundManager.playChime('success');
+    confetti({ particleCount: 40, spread: 60, origin: { y: 0.6 } });
     awardXp(20, `Acknowledged alarm: ${reminder.title}`);
     awardCoins(2);
     if (onClose) onClose();
@@ -205,30 +209,47 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
               </button>
             </div>
 
-            {/* Custom Snooze Row */}
-            {showCustomSnooze && (
-              <div className="flex items-center gap-2 p-3 rounded-xl bg-[#1C2419] border border-[#2B3827] animate-fade-in">
-                <span className="text-xs text-[#859A90]">Snooze:</span>
-                <input
-                  type="number"
-                  min="1"
-                  max="180"
-                  value={customSnoozeMinutes}
-                  onChange={e => setCustomSnoozeMinutes(Math.max(1, parseInt(e.target.value) || 1))}
-                  className="w-16 px-2 py-1 rounded-lg bg-[#252D22] border border-[#33402E] text-center text-xs font-bold text-white focus:outline-none focus:border-[#87A96B]"
-                />
-                <span className="text-xs text-[#859A90]">minutes</span>
-                <button
-                  onClick={() => handleSnooze(customSnoozeMinutes)}
-                  className="ml-auto px-3 py-1 rounded-lg bg-[#87A96B] text-[#141A13] text-xs font-bold hover:bg-[#97B97B]"
-                >
-                  Apply
-                </button>
-              </div>
-            )}
+            {/* Secondary Actions: Log Friction / Skip & Mindful Dismiss */}
+            <div className="flex items-center gap-2 pt-1 border-t border-[#2B3827]">
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.stopContinuousAlarm();
+                  setIsFrictionOpen(true);
+                }}
+                className="flex-1 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-xs font-bold text-amber-400 hover:bg-amber-500/25 active:scale-95 transition-all flex items-center justify-center gap-1.5"
+              >
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span>Log Friction / Skip</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.stopContinuousAlarm();
+                  if (onClose) onClose();
+                  else dismissActiveAlarm();
+                }}
+                className="py-2 px-3 rounded-xl border border-zinc-700 text-xs font-bold text-zinc-400 hover:text-white active:scale-95 transition-all"
+              >
+                Dismiss
+              </button>
+            </div>
           </div>
         </div>
       </div>
+
+      {/* Friction Modal mounted if user chooses to log friction */}
+      <FrictionLogModal
+        isOpen={isFrictionOpen}
+        onClose={() => {
+          setIsFrictionOpen(false);
+          if (onClose) onClose();
+          else dismissActiveAlarm();
+        }}
+        taskId={reminder.id}
+        taskTitle={reminder.title}
+      />
     </div>
   );
 };

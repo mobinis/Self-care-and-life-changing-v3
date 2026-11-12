@@ -52,11 +52,13 @@ import {
   QuietHourSchedule,
   WorkoutTimerConfig,
   FrictionLogEntry,
-  TimeBlockTask
+  TimeBlockTask,
+  LearnedItem
 } from '../types';
 import { SeedData } from '../data/seedData';
 import { DateUtils } from '../utils/dateUtils';
 import { soundManager } from '../utils/soundHaptics';
+import { calculateSM2, createDefaultLearnedItem } from '../utils/spacedRepetitionEngine';
 import { verifyPin } from '../utils/pinSecurity';
 import {
   DEFAULT_ADAPTIVE_REMINDER_SETTINGS,
@@ -96,7 +98,7 @@ import {
   unlinkSkillFromDomain
 } from '../services/relationshipEngine';
 
-export type NavigationTab = 'today' | 'timeblocking' | 'body' | 'workout' | 'growth' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio' | 'settings';
+export type NavigationTab = 'today' | 'timeblocking' | 'body' | 'workout' | 'growth' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio' | 'settings' | 'things_learned';
 
 interface AppContextType {
   state: AppState;
@@ -166,6 +168,12 @@ interface AppContextType {
   mvdEssentialTaskIds: string[];
   setMvdEssentialTaskIds: (ids: string[]) => void;
   frictionLogs: FrictionLogEntry[];
+  learnedItems: LearnedItem[];
+  addLearnedItem: (item: Omit<LearnedItem, 'id' | 'createdAt' | 'updatedAt'>) => void;
+  updateLearnedItem: (id: string, updates: Partial<LearnedItem>) => void;
+  deleteLearnedItem: (id: string) => void;
+  reviewLearnedItem: (id: string, grade: number) => void;
+  triggerAlarmPreview: (title?: string) => void;
   updateTimeBlocks: (tasks: TimeBlockTask[]) => void;
   dispatch: (action: any) => void;
   logFriction: (entry: FrictionLogEntry) => void;
@@ -1796,6 +1804,96 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       frictionLogs: [entry, ...(prev.frictionLogs || [])].slice(0, 200)
     }));
     soundManager.playChime('click');
+  }, []);
+
+  // Things I Learned Knowledge Archive Operations
+  const learnedItems = useMemo(() => state.learnedItems || [], [state.learnedItems]);
+
+  const addLearnedItem = useCallback((itemData: Omit<LearnedItem, 'id' | 'createdAt' | 'updatedAt'>) => {
+    const newItem = createDefaultLearnedItem(itemData);
+    setState(prev => ({
+      ...prev,
+      learnedItems: [newItem, ...(prev.learnedItems || [])]
+    }));
+    soundManager.playChime('success');
+    awardXp(25, `Wisdom captured: ${newItem.title}`);
+    awardCoins(3);
+    showToast(`🌱 Saved: "${newItem.title}" (+25 XP, +3 🪙)`);
+  }, [awardXp, awardCoins, showToast]);
+
+  const updateLearnedItem = useCallback((id: string, updates: Partial<LearnedItem>) => {
+    const now = Date.now();
+    setState(prev => ({
+      ...prev,
+      learnedItems: (prev.learnedItems || []).map(item =>
+        item.id === id ? { ...item, ...updates, updatedAt: now } : item
+      )
+    }));
+    soundManager.playChime('click');
+    showToast('✨ Insight updated');
+  }, [showToast]);
+
+  const deleteLearnedItem = useCallback((id: string) => {
+    setState(prev => ({
+      ...prev,
+      learnedItems: (prev.learnedItems || []).filter(item => item.id !== id)
+    }));
+    soundManager.playChime('click');
+    showToast('Insight archived');
+  }, [showToast]);
+
+  const reviewLearnedItem = useCallback((id: string, grade: number) => {
+    setState(prev => {
+      const items = prev.learnedItems || [];
+      const target = items.find(i => i.id === id);
+      if (!target) return prev;
+
+      const output = calculateSM2({
+        grade,
+        repetitions: target.repetitions,
+        easeFactor: target.easeFactor,
+        intervalDays: target.intervalDays
+      });
+
+      const updated = items.map(item => {
+        if (item.id !== id) return item;
+        return {
+          ...item,
+          ...output,
+          lastReviewedAt: Date.now(),
+          updatedAt: Date.now()
+        };
+      });
+
+      return {
+        ...prev,
+        learnedItems: updated
+      };
+    });
+
+    confetti({ particleCount: 35, spread: 60, origin: { y: 0.7 } });
+    soundManager.playChime('success');
+    awardXp(15, 'Active Recall Review Completed');
+    awardCoins(2);
+    showToast('🧠 Active recall recorded (+15 XP, +2 🪙)');
+  }, [awardXp, awardCoins, showToast]);
+
+  const triggerAlarmPreview = useCallback((title?: string) => {
+    const mockAlarm: AdvancedReminder = {
+      id: `alarm_preview_${Date.now()}`,
+      linkedEntityId: 'custom_alarm',
+      linkedEntityType: 'custom',
+      title: title || 'Scheduled Mindful Ritual & Deep Focus Block',
+      scheduledTime: Date.now(),
+      alertLevel: 'high_priority',
+      deliveryMode: 'intrusive',
+      soundPreset: 'tibetan_singing_bowl',
+      vibrationPattern: 'pulse',
+      status: 'pending',
+      snoozeCount: 0,
+      createdAt: Date.now()
+    };
+    setActiveAlarmReminder(mockAlarm);
   }, []);
 
   // Roadmap Operations
@@ -4632,6 +4730,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         mvdEssentialTaskIds,
         setMvdEssentialTaskIds,
         frictionLogs,
+        learnedItems,
+        addLearnedItem,
+        updateLearnedItem,
+        deleteLearnedItem,
+        reviewLearnedItem,
+        triggerAlarmPreview,
         updateTimeBlocks,
         dispatch,
         logFriction,

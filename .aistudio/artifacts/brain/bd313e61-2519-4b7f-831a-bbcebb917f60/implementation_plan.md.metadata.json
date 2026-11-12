@@ -1,6 +1,0 @@
-{
-  "summary":  "Implementation plan to package the modern React 19 web preview directly into the Android APK using an offline, hardware-accelerated WebView with WebViewAssetLoader, ensuring 100% feature and visual parity between the AI Studio preview and the installed APK.",
-  "updatedAt":  "2026-10-30T13:00:13.904859728Z",
-  "requestFeedback":  true,
-  "userFacing":  true
-}

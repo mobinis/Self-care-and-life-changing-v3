@@ -32,6 +32,20 @@ export const DateUtils = {
     return `${year}-${month}-${day}`;
   },
 
+  addDays(dateStr: string, days: number): string {
+    try {
+      const p = dateStr.split('-').map(Number);
+      const d = new Date(p[0], p[1] - 1, p[2]);
+      d.setDate(d.getDate() + days);
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    } catch {
+      return dateStr;
+    }
+  },
+
   getDayLabel(dateStr: string): string {
     try {
       const parts = dateStr.split('-');

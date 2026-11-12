@@ -612,6 +612,30 @@ export interface AppState {
     title?: string;
     [key: string]: any;
   };
+  // === SCHEMA v23 EXTENSIONS (THINGS I LEARNED KNOWLEDGE ARCHIVE) ===
+  learnedItems?: LearnedItem[];
+}
+
+export interface LearnedItem {
+  id: string;
+  title: string;
+  pillarId: string;
+  category?: string;
+  takeaway: string;
+  sourceTitle?: string;
+  sourceType?: 'book' | 'video' | 'article' | 'experience' | 'other';
+  tags: string[];
+  recallPrompt?: string;
+  recallAnswer?: string;
+  repetitions: number;
+  easeFactor: number;
+  intervalDays: number;
+  nextReviewDate: string; // YYYY-MM-DD
+  lastReviewedAt?: number;
+  masteryLevel: 'seedling' | 'familiar' | 'retained' | 'deep' | 'mastered';
+  isFavorite: boolean;
+  createdAt: number;
+  updatedAt: number;
 }
 
 // === NEXT-PHASE MASTER ENTITY DEFINITIONS ===
