@@ -23,19 +23,25 @@ import {
   Calendar,
   CheckCircle2,
   Brain,
-  Lightbulb
+  Lightbulb,
+  Trash2,
+  MapPin
 } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
 import { BreathPacerModal } from '../components/modals/BreathPacerModal';
 import { RoutinePlayerModal } from '../components/modals/RoutinePlayerModal';
 import { TodayProgressCard } from '../components/progression/TodayProgressCard';
 import { EditDailyChecklistModal } from '../components/habits/EditDailyChecklistModal';
-import { RoutineFlow, ConnectedTimeBlock } from '../types';
+import { RoutineFlow, ConnectedTimeBlock, FutureHorizonPlan } from '../types';
 import { getTodayFocusSummary } from '../utils/crossScreenSyncEngine';
 import { parseTimeMinutes, loadTimeBlockingState } from '../utils/timeBlockingEngine';
 import { timeBlockTaskToConnectedTimeBlock } from '../services/relationshipEngine';
 import { FrictionLogModal } from '../components/habits/FrictionLogModal';
 import { getDueLearnedItems, getMasteryMetadata } from '../utils/spacedRepetitionEngine';
+import { FutureHorizonPlanningModal } from '../components/planning/FutureHorizonPlanningModal';
+import { EntityIcon } from '../components/common/EntityIcon';
+import { parseLocalDateTime, formatOffsetLabel } from '../utils/horizonPlanningEngine';
+
 
 export const TodayScreen: React.FC = () => {
   const {
@@ -59,7 +65,10 @@ export const TodayScreen: React.FC = () => {
     setIsReminderModalOpen,
     setIsCopilotOpen,
     openQuickAdd,
-    completeTimeBlock
+    completeTimeBlock,
+    futureHorizonPlans,
+    deleteFutureHorizonPlan,
+    toggleHorizonChecklistItem
   } = useApp();
 
   const [activeRoutine, setActiveRoutine] = useState<RoutineFlow | null>(null);
@@ -67,11 +76,14 @@ export const TodayScreen: React.FC = () => {
   const [isEditChecklistOpen, setIsEditChecklistOpen] = useState<boolean>(false);
   const [isHabitsExpanded, setIsHabitsExpanded] = useState<boolean>(false);
   const [isFrictionModalOpen, setIsFrictionModalOpen] = useState<boolean>(false);
+  const [isHorizonModalOpen, setIsHorizonModalOpen] = useState<boolean>(false);
+  const [horizonToEdit, setHorizonToEdit] = useState<FutureHorizonPlan | null>(null);
   const [frictionTarget, setFrictionTarget] = useState<{
     taskId: string;
     taskTitle: string;
     scheduledTime?: string;
   }>({ taskId: '', taskTitle: '' });
+
 
   const today = DateUtils.todayStr();
 
@@ -362,7 +374,7 @@ export const TodayScreen: React.FC = () => {
       )}
 
       {/* 1. HYBRID Daily Command Center: Hero Greeting & Daily Focus Card */}
-      <section aria-label="Daily greeting and focus" className="relative overflow-hidden rounded-[1.75rem] bg-gradient-to-b from-[#FED7AA]/50 via-[#FFEDD5]/30 to-[var(--surface-card)] dark:from-[#2D2318] dark:via-[#1E1A17] dark:to-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] p-4 sm:p-5 transition-all">
+      <section aria-label="Daily greeting and focus" className="glass-card relative overflow-hidden rounded-[1.75rem] bg-gradient-to-b from-[#FED7AA]/50 via-[#FFEDD5]/30 to-[var(--surface-card)] dark:from-[#2D2318] dark:via-[#1E1A17] dark:to-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] p-4 sm:p-5 transition-all">
         {/* Soft Sunlit Glow Atmosphere */}
         <div className="absolute top-0 right-0 w-44 h-44 rounded-full bg-gradient-to-bl from-[#F97316]/20 via-[#FBBF24]/15 to-transparent pointer-events-none blur-2xl" />
 
@@ -529,7 +541,7 @@ export const TodayScreen: React.FC = () => {
       </nav>
 
       {/* 3. Today's Agenda / Today's Plan (Visual Reference Pattern A & B) */}
-      <section aria-label="Today schedule and agenda" className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
+      <section aria-label="Today schedule and agenda" className="glass-card p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
         <div className="flex items-center justify-between mb-3 px-1">
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
@@ -540,17 +552,31 @@ export const TodayScreen: React.FC = () => {
             </span>
           </div>
 
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              setActiveTab('timeblocking');
-            }}
-            className="text-[11px] font-bold text-[var(--accent-amber)] hover:underline flex items-center gap-0.5"
-          >
-            <span>View All</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setHorizonToEdit(null);
+                setIsHorizonModalOpen(true);
+              }}
+              className="text-[11px] font-bold text-emerald-500 hover:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1 rounded-xl border border-emerald-500/30 flex items-center gap-1 active:scale-95 transition-all"
+            >
+              <Compass className="w-3 h-3" />
+              <span>Future Horizons</span>
+            </button>
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setActiveTab('timeblocking');
+              }}
+              className="text-[11px] font-bold text-[var(--accent-amber)] hover:underline flex items-center gap-0.5"
+            >
+              <span>View All</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
+
 
         {/* Schedule Timeline Rows */}
         <div className="flex flex-col gap-2.5">
@@ -683,8 +709,158 @@ export const TodayScreen: React.FC = () => {
         </div>
       </section>
 
+      {/* 4b. Future Horizons & Upcoming Plans */}
+      <section aria-label="Future horizons and advance plans" className="glass-card p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
+        <div className="flex items-center justify-between mb-3 px-1 gap-2 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Compass className="w-4 h-4 text-[var(--accent-sage)]" />
+            <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
+              Future Horizons ({futureHorizonPlans.length})
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playChime('click');
+              setHorizonToEdit(null);
+              setIsHorizonModalOpen(true);
+            }}
+            className="py-1 px-2.5 rounded-xl bg-[var(--accent-sage-light)] border border-[var(--accent-sage)]/30 text-[11px] font-bold text-[var(--accent-sage)] flex items-center gap-1 active:scale-95 transition-all"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Plan Horizon</span>
+          </button>
+        </div>
+
+        {futureHorizonPlans.length === 0 ? (
+          <div className="p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-dashed border-[var(--border-subtle)] flex items-center justify-between gap-3 flex-wrap">
+            <div className="text-xs text-[var(--text-muted)]">
+              Plan trips (e.g. 13th–18th next month), cooking/learning milestones, or walks with advance alarms.
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playChime('click');
+                setHorizonToEdit(null);
+                setIsHorizonModalOpen(true);
+              }}
+              className="px-3 py-1.5 rounded-xl bg-[var(--accent-sage)] text-white text-xs font-bold shrink-0"
+            >
+              + Create Plan
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2.5">
+            {futureHorizonPlans.map(plan => {
+              const targetDate = parseLocalDateTime(plan.startDate, plan.startTime || '09:00');
+              const diffDays = Math.ceil((targetDate.getTime() - Date.now()) / 86400000);
+              const enabledOffsets = (plan.advanceReminders || []).filter(o => o.enabled);
+
+              return (
+                <div
+                  key={plan.id}
+                  className="p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex flex-col gap-2.5"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                      <div className="w-10 h-10 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0 overflow-hidden">
+                        <EntityIcon icon={plan.customLogoUrl || '✈️'} alt={plan.title} sizeClass="w-10 h-10" textClass="text-xl" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="text-xs sm:text-sm font-black text-[var(--text-primary)] truncate">
+                            {plan.title}
+                          </h4>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[var(--accent-sage-light)] text-[var(--accent-sage)]">
+                            {diffDays > 0 ? `In ${diffDays}d` : diffDays === 0 ? 'Today' : `${Math.abs(diffDays)}d ago`}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)] mt-0.5 flex-wrap">
+                          <span className="flex items-center gap-1">
+                            <Calendar className="w-3 h-3" />
+                            <span>
+                              {plan.startDate}
+                              {plan.isRange && plan.endDate ? ` → ${plan.endDate}` : ''}
+                              {plan.startTime ? ` @ ${plan.startTime}` : ''}
+                            </span>
+                          </span>
+                          {plan.location && (
+                            <span className="flex items-center gap-1">
+                              <MapPin className="w-3 h-3" />
+                              <span>{plan.location}</span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundManager.playChime('click');
+                          setHorizonToEdit(plan);
+                          setIsHorizonModalOpen(true);
+                        }}
+                        aria-label={`Edit ${plan.title}`}
+                        className="p-1.5 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteFutureHorizonPlan(plan.id)}
+                        aria-label={`Delete ${plan.title}`}
+                        className="p-1.5 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-rose-500"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {enabledOffsets.length > 0 && (
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {enabledOffsets.map(o => (
+                        <span
+                          key={o.id}
+                          className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border ${
+                            o.intensity === 'hard'
+                              ? 'bg-rose-500/10 text-rose-500 border-rose-500/30'
+                              : 'bg-[var(--surface-card)] text-[var(--text-muted)] border-[var(--border-subtle)]'
+                          }`}
+                        >
+                          {o.intensity === 'hard' ? '🚨' : '🔔'} {formatOffsetLabel(o.offsetValue, o.offsetUnit)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {plan.checklistItems && plan.checklistItems.length > 0 && (
+                    <div className="flex flex-col gap-1 pt-1.5 border-t border-[var(--border-subtle)]">
+                      {plan.checklistItems.map(item => (
+                        <label key={item.id} className="flex items-center gap-2 text-[11px] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={item.completed}
+                            onChange={() => toggleHorizonChecklistItem(plan.id, item.id)}
+                            className="w-3.5 h-3.5 rounded accent-[var(--accent-sage)]"
+                          />
+                          <span className={item.completed ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-secondary)]'}>
+                            {item.text}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
       {/* 5. Daily Habits with Progressive Disclosure (Visual Reference Pattern B & C) */}
-      <section aria-label="Daily habits checklist" className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
+      <section aria-label="Daily habits checklist" className="glass-card p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
         <div className="flex items-center justify-between mb-3 px-1">
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
@@ -736,7 +912,9 @@ export const TodayScreen: React.FC = () => {
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                  <span className="text-xl shrink-0">{habit.e}</span>
+                  <span className="shrink-0">
+                    <EntityIcon icon={habit.e} sizeClass="w-7 h-7" textClass="text-xl" />
+                  </span>
                   <div className="min-w-0 flex-1">
                     <div
                       className={`text-xs font-bold break-words leading-snug transition-colors ${
@@ -813,7 +991,7 @@ export const TodayScreen: React.FC = () => {
       </section>
 
       {/* 6. Growth Snapshot: Balanced Pillar Progress (Visual Reference Pattern C) */}
-      <section aria-label="Growth snapshot and pillar balance" className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
+      <section aria-label="Growth snapshot and pillar balance" className="glass-card p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
         <div className="flex items-center justify-between mb-3 px-1">
           <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
             Growth Snapshot
@@ -842,7 +1020,7 @@ export const TodayScreen: React.FC = () => {
             >
               <div className="flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
-                  <span className="text-base">{item.pillar.e}</span>
+                  <EntityIcon icon={item.pillar.e} sizeClass="w-5 h-5" textClass="text-base" />
                   <span className="font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-amber)] transition-colors">
                     {item.pillar.n}
                   </span>
@@ -866,7 +1044,7 @@ export const TodayScreen: React.FC = () => {
       </section>
 
       {/* 7. Daily Wisdom Insight & Spaced Recall Review */}
-      <section aria-label="Daily wisdom insight" className="p-4 rounded-3xl bg-gradient-to-br from-[var(--surface-card)] via-[var(--surface-card)] to-[var(--surface-card-warm)] border border-[var(--border-subtle)] shadow-xs flex flex-col gap-3">
+      <section aria-label="Daily wisdom insight" className="glass-card p-4 rounded-3xl bg-gradient-to-br from-[var(--surface-card)] via-[var(--surface-card)] to-[var(--surface-card-warm)] border border-[var(--border-subtle)] shadow-xs flex flex-col gap-3">
         <div className="flex items-center justify-between px-1">
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider flex items-center gap-1.5">
@@ -1002,6 +1180,18 @@ export const TodayScreen: React.FC = () => {
         taskTitle={frictionTarget.taskTitle}
         scheduledTime={frictionTarget.scheduledTime}
       />
+
+      {/* Future Horizon Planning Modal */}
+      <FutureHorizonPlanningModal
+        isOpen={isHorizonModalOpen}
+        planToEdit={horizonToEdit}
+        onClose={() => {
+          setIsHorizonModalOpen(false);
+          setHorizonToEdit(null);
+        }}
+      />
     </div>
   );
 };
+
+

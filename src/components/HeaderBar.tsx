@@ -337,22 +337,25 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
                   </div>
                 </button>
 
-                {/* 1-Tap Direct APK Download */}
-                <a
-                  href="/downloads/BloomQuest-v2.5.0.apk"
-                  download="BloomQuest-v2.5.0.apk"
-                  onClick={() => setIsMenuOpen(false)}
+                {/* Android Build & APK Hub */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playChime('click');
+                    setIsExportModalOpen(true);
+                    setIsMenuOpen(false);
+                  }}
                   className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-bold text-white bg-[var(--accent-sage)] hover:opacity-90 transition-all shadow-xs"
                 >
                   <Smartphone className="w-4 h-4 text-emerald-200" />
                   <div className="flex-1">
                     <div className="flex items-center justify-between">
-                      <span>Download APK (v2.5.0)</span>
-                      <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-black/20 text-white font-mono font-bold">1.07 MB</span>
+                      <span>Android APK & Source Hub</span>
+                      <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-black/20 text-white font-mono font-bold">CI / ZIP</span>
                     </div>
-                    <div className="text-[10px] text-emerald-100/90 font-normal">Direct Android installable binary</div>
+                    <div className="text-[10px] text-emerald-100/90 font-normal">Live build status, project ZIP & mirrors</div>
                   </div>
-                </a>
+                </button>
 
                 {/* Downloads & APK Hub */}
                 <button

@@ -4,6 +4,7 @@
  * Supports WebViewCompat WebMessage (BloomQuestWebMessage) and @JavascriptInterface (BloomQuestNative),
  * with transparent fallback in standard browsers.
  */
+import { resolveMediaUri } from './mediaStore';
 
 export interface NativePermissionStatus {
   isNative: boolean;
@@ -25,18 +26,23 @@ export interface NativeReminderPayload {
   days?: number[]; // [0=Sun..6=Sat]
   intervalDays?: number;
   startDate?: string;
-  type?: string; // 'reminder' | 'timeblock' | 'multiday' | 'alert'
+  type?: string; // 'reminder' | 'timeblock' | 'multiday' | 'alert' | 'horizon'
   enabled?: boolean;
   snoozeDurationMinutes?: number;
   soundPreset?: string;
+  customSoundUri?: string;
+  name?: string;
+  timeSlots?: string[];
   vibrationPattern?: string;
   note?: string;
 }
+
 
 export interface NativeAlarmActionEvent {
   action: 'complete' | 'snooze' | 'dismiss' | 'open';
   alertId: string;
   snoozeMinutes?: number;
+  frictionReason?: string;
   timestamp?: number;
 }
 
@@ -104,6 +110,9 @@ export function validateNativeReminderPayload(raw: NativeReminderPayload): Nativ
       ? Math.min(180, Math.max(1, Math.floor(raw.snoozeDurationMinutes)))
       : 10,
     soundPreset: (raw.soundPreset || 'default').toString().slice(0, 40),
+    customSoundUri: typeof raw.customSoundUri === 'string' && raw.customSoundUri.trim()
+      ? raw.customSoundUri.trim().slice(0, 7340032)
+      : undefined,
     vibrationPattern: (raw.vibrationPattern || (deliveryMode === 'hard' ? 'sos' : 'pulse')).toString().slice(0, 24),
     note: raw.note ? raw.note.toString().trim().slice(0, 240) : undefined
   };
@@ -165,53 +174,64 @@ class NativeReminderBridgeService {
     };
   }
 
-  async requestExactAlarmPermission(): Promise<void> {
-    if (!this.isNative()) return;
+  async requestExactAlarmPermission(): Promise<boolean> {
+    if (!this.isNative()) return false;
     try {
       this.sendNativeCommand({ action: 'requestExactAlarmPermission' });
+      return true;
     } catch (e) {
       console.error('[NativeReminderBridge] requestExactAlarmPermission error:', e);
+      return false;
     }
   }
 
-  async requestNotificationPermission(): Promise<void> {
+  async requestNotificationPermission(): Promise<boolean> {
     if (!this.isNative()) {
       if (typeof Notification !== 'undefined' && Notification.requestPermission) {
-        await Notification.requestPermission();
+        const res = await Notification.requestPermission();
+        return res === 'granted';
       }
-      return;
+      return false;
     }
     try {
       this.sendNativeCommand({ action: 'requestNotificationPermission' });
+      return true;
     } catch (e) {
       console.error('[NativeReminderBridge] requestNotificationPermission error:', e);
+      return false;
     }
   }
 
-  async requestFullScreenIntentPermission(): Promise<void> {
-    if (!this.isNative()) return;
+  async requestFullScreenIntentPermission(): Promise<boolean> {
+    if (!this.isNative()) return false;
     try {
       this.sendNativeCommand({ action: 'requestFullScreenIntentPermission' });
+      return true;
     } catch (e) {
       console.error('[NativeReminderBridge] requestFullScreenIntentPermission error:', e);
+      return false;
     }
   }
 
-  async openBatterySettings(): Promise<void> {
-    if (!this.isNative()) return;
+  async openBatterySettings(): Promise<boolean> {
+    if (!this.isNative()) return false;
     try {
       this.sendNativeCommand({ action: 'openBatterySettings' });
+      return true;
     } catch (e) {
       console.error('[NativeReminderBridge] openBatterySettings error:', e);
+      return false;
     }
   }
 
-  async openAppAlarmSettings(): Promise<void> {
-    if (!this.isNative()) return;
+  async openAppAlarmSettings(): Promise<boolean> {
+    if (!this.isNative()) return false;
     try {
       this.sendNativeCommand({ action: 'openAlarmSettings' });
+      return true;
     } catch (e) {
       console.error('[NativeReminderBridge] openAppAlarmSettings error:', e);
+      return false;
     }
   }
 
@@ -223,6 +243,9 @@ class NativeReminderBridgeService {
     if (!validated) return false;
     if (!this.isNative()) return true;
     try {
+      if (validated.customSoundUri) {
+        validated.customSoundUri = await resolveMediaUri(validated.customSoundUri);
+      }
       const resp = this.sendNativeCommand({
         action: 'scheduleReminder',
         reminder: validated
@@ -259,19 +282,22 @@ class NativeReminderBridgeService {
     id: string,
     title: string,
     minutes: number,
-    deliveryMode: 'normal' | 'hard' | 'intrusive' = 'normal'
+    deliveryMode: 'normal' | 'hard' | 'intrusive' = 'normal',
+    customSoundUri?: string
   ): Promise<boolean> {
     if (!id || typeof id !== 'string') return false;
     const safeMinutes = Math.min(180, Math.max(1, Math.floor(Number(minutes) || 10)));
     const normalizedMode = normalizeDeliveryMode(deliveryMode);
     if (!this.isNative()) return true;
     try {
+      const resolvedAudio = customSoundUri ? await resolveMediaUri(customSoundUri) : undefined;
       const resp = this.sendNativeCommand({
         action: 'snoozeReminder',
         id: id.trim().slice(0, 128),
         title: (title || 'BloomQuest Reminder').toString().trim().slice(0, 160),
         minutes: safeMinutes,
-        deliveryMode: normalizedMode
+        deliveryMode: normalizedMode,
+        ...(resolvedAudio ? { customSoundUri: resolvedAudio } : {})
       });
       return resp?.status === 'snoozed' || resp?.status === 'posted';
     } catch (e) {
@@ -307,6 +333,13 @@ class NativeReminderBridgeService {
       .filter((r): r is NativeReminderPayload => r !== null);
     if (!this.isNative()) return true;
     try {
+      await Promise.all(
+        validatedList.map(async item => {
+          if (item.customSoundUri) {
+            item.customSoundUri = await resolveMediaUri(item.customSoundUri);
+          }
+        })
+      );
       const resp = this.sendNativeCommand({
         action: 'syncAllReminders',
         reminders: validatedList

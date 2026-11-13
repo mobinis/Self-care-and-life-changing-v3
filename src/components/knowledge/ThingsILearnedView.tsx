@@ -106,7 +106,7 @@ export const ThingsILearnedView: React.FC = () => {
   return (
     <div className="flex flex-col gap-4 pb-12 animate-fade-in text-[var(--text-primary)]">
       {/* 1. Header Banner & Mode Selector */}
-      <section className="p-4 sm:p-5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col gap-4">
+      <section className="glass-card p-4 sm:p-5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] border border-[var(--accent-sage)]/25 flex items-center justify-center text-xl shadow-xs shrink-0">

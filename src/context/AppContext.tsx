@@ -53,8 +53,10 @@ import {
   WorkoutTimerConfig,
   FrictionLogEntry,
   TimeBlockTask,
-  LearnedItem
+  LearnedItem,
+  FutureHorizonPlan
 } from '../types';
+
 import { SeedData } from '../data/seedData';
 import { DateUtils } from '../utils/dateUtils';
 import { soundManager } from '../utils/soundHaptics';
@@ -97,6 +99,11 @@ import {
   linkSkillToDomain,
   unlinkSkillFromDomain
 } from '../services/relationshipEngine';
+import {
+  calculateAdvanceReminderTimestamp,
+  formatOffsetLabel,
+  parseLocalDateTime
+} from '../utils/horizonPlanningEngine';
 
 export type NavigationTab = 'today' | 'timeblocking' | 'body' | 'workout' | 'growth' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio' | 'settings' | 'things_learned';
 
@@ -169,7 +176,13 @@ interface AppContextType {
   setMvdEssentialTaskIds: (ids: string[]) => void;
   frictionLogs: FrictionLogEntry[];
   learnedItems: LearnedItem[];
+  futureHorizonPlans: FutureHorizonPlan[];
+  addFutureHorizonPlan: (plan: FutureHorizonPlan) => void;
+  updateFutureHorizonPlan: (plan: FutureHorizonPlan) => void;
+  deleteFutureHorizonPlan: (planId: string) => void;
+  toggleHorizonChecklistItem: (planId: string, itemId: string) => void;
   addLearnedItem: (item: Partial<LearnedItem> & { title: string; takeaway: string }) => void;
+
   updateLearnedItem: (id: string, updates: Partial<LearnedItem>) => void;
   deleteLearnedItem: (id: string) => void;
   reviewLearnedItem: (id: string, grade: number) => void;
@@ -1806,8 +1819,115 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     soundManager.playChime('click');
   }, []);
 
+  // Future Horizon & Advance Planning Operations
+  const futureHorizonPlans = useMemo(() => state.futureHorizonPlans || [], [state.futureHorizonPlans]);
+
+  const addFutureHorizonPlan = useCallback((plan: FutureHorizonPlan) => {
+    setState(prev => ({
+      ...prev,
+      futureHorizonPlans: [plan, ...(prev.futureHorizonPlans || [])]
+    }));
+
+    // Register active advance reminders with native Android AlarmManager / Bridge using exact local calendar math
+    const targetTimeMs = parseLocalDateTime(plan.startDate, plan.startTime || '09:00').getTime();
+    plan.advanceReminders.filter(r => r.enabled).forEach(reminder => {
+      const triggerTimeMs = calculateAdvanceReminderTimestamp(
+        targetTimeMs,
+        reminder.offsetValue,
+        reminder.offsetUnit
+      );
+
+      if (triggerTimeMs > Date.now()) {
+        const dt = new Date(triggerTimeMs);
+        const dateStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        const timeStr = `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+        nativeReminderBridge.scheduleReminder({
+          id: `${plan.id}_${reminder.id}`,
+          title: `Horizon (${formatOffsetLabel(reminder.offsetValue, reminder.offsetUnit)}): ${plan.title}`,
+          name: `Horizon Advance: ${plan.title}`,
+          date: dateStr,
+          time: timeStr,
+          triggerAtEpochMs: triggerTimeMs,
+          type: 'horizon',
+          timeSlots: [timeStr],
+          deliveryMode: reminder.intensity,
+          customSoundUri: plan.customAudioUrl
+        }).catch(() => {});
+      }
+    });
+
+    if (targetTimeMs > Date.now()) {
+      nativeReminderBridge.scheduleReminder({
+        id: plan.id,
+        title: `Horizon Today: ${plan.title}`,
+        name: plan.title,
+        date: plan.startDate,
+        time: plan.startTime || '09:00',
+        triggerAtEpochMs: targetTimeMs,
+        type: 'horizon',
+        deliveryMode: 'normal',
+        customSoundUri: plan.customAudioUrl
+      }).catch(() => {});
+    }
+
+    soundManager.playChime('success');
+    showToast(`✈️ Scheduled Horizon: "${plan.title}"`);
+  }, [showToast]);
+
+  const updateFutureHorizonPlan = useCallback((plan: FutureHorizonPlan) => {
+    const previousPlan = (stateRef.current.futureHorizonPlans || []).find(p => p.id === plan.id);
+    if (previousPlan) {
+      nativeReminderBridge.cancelReminder(previousPlan.id).catch(() => {});
+      (previousPlan.advanceReminders || []).forEach(r => {
+        nativeReminderBridge.cancelReminder(`${previousPlan.id}_${r.id}`).catch(() => {});
+      });
+    }
+
+    setState(prev => ({
+      ...prev,
+      futureHorizonPlans: (prev.futureHorizonPlans || []).map(p => p.id === plan.id ? plan : p)
+    }));
+    soundManager.playChime('click');
+    showToast(`Updated horizon: "${plan.title}"`);
+  }, [showToast]);
+
+  const deleteFutureHorizonPlan = useCallback((planId: string) => {
+    const existingPlan = (stateRef.current.futureHorizonPlans || []).find(p => p.id === planId);
+    setState(prev => ({
+      ...prev,
+      futureHorizonPlans: (prev.futureHorizonPlans || []).filter(p => p.id !== planId)
+    }));
+    nativeReminderBridge.cancelReminder(planId).catch(() => {});
+    if (existingPlan) {
+      (existingPlan.advanceReminders || []).forEach(r => {
+        nativeReminderBridge.cancelReminder(`${planId}_${r.id}`).catch(() => {});
+      });
+    }
+    soundManager.playChime('click');
+    showToast('Horizon plan removed');
+  }, [showToast]);
+
+  const toggleHorizonChecklistItem = useCallback((planId: string, itemId: string) => {
+    setState(prev => ({
+      ...prev,
+      futureHorizonPlans: (prev.futureHorizonPlans || []).map(plan =>
+        plan.id !== planId
+          ? plan
+          : {
+              ...plan,
+              updatedAt: Date.now(),
+              checklistItems: (plan.checklistItems || []).map(item =>
+                item.id === itemId ? { ...item, completed: !item.completed } : item
+              )
+            }
+      )
+    }));
+    soundManager.playChime('click');
+  }, []);
+
   // Things I Learned Knowledge Archive Operations
   const learnedItems = useMemo(() => state.learnedItems || [], [state.learnedItems]);
+
 
   const addLearnedItem = useCallback((itemData: Partial<LearnedItem> & { title: string; takeaway: string }) => {
     const newItem = createDefaultLearnedItem(itemData);
@@ -4133,7 +4253,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         activeAlarmReminder.id,
         activeAlarmReminder.title,
         safeMinutes,
-        activeAlarmReminder.deliveryMode || 'normal'
+        activeAlarmReminder.deliveryMode || 'normal',
+        activeAlarmReminder.customAudioUrl || activeAlarmReminder.customAudioKey
       ).catch(() => {});
     }
     setActiveAlarmReminder(null);
@@ -4219,6 +4340,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
     if (event.action === 'dismiss') {
       const nowTs = Date.now();
+      if (event.frictionReason) {
+        logFriction({
+          id: `fric_native_${nowTs}`,
+          taskId: rawId,
+          taskTitle: matchedRem?.title || matchedBlock?.title || matchedMda?.label || 'Native Alarm',
+          reason: event.frictionReason as any,
+          actionTaken: 'dismiss',
+          timestamp: nowTs
+        });
+      }
       if (matchedRem) {
         updateAdvancedReminder(matchedRem.id, {
           status: 'acknowledged',
@@ -4236,7 +4367,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
     if (event.action === 'snooze') {
       const safeMinutes = Math.min(180, Math.max(1, Number(event.snoozeMinutes) || 10));
-      const until = Date.now() + safeMinutes * 60 * 1000;
+      const nowTs = Date.now();
+      const until = nowTs + safeMinutes * 60 * 1000;
+      if (event.frictionReason) {
+        logFriction({
+          id: `fric_native_${nowTs}`,
+          taskId: rawId,
+          taskTitle: matchedRem?.title || matchedBlock?.title || matchedMda?.label || 'Native Alarm',
+          reason: event.frictionReason as any,
+          actionTaken: 'snooze',
+          snoozeDurationMinutes: safeMinutes,
+          timestamp: nowTs
+        });
+      }
       if (matchedRem) {
         updateAdvancedReminder(matchedRem.id, {
           status: 'snoozed',
@@ -4247,7 +4390,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       setActiveAlarmReminder(prev => (prev && (prev.id === rawId || prev.linkedEntityId === timeBlockId) ? null : prev));
       showToast(`Snoozed for ${safeMinutes}m`);
     }
-  }, [triggerAlarmModal, updateAdvancedReminder, awardXp, awardCoins, showToast]);
+  }, [triggerAlarmModal, updateAdvancedReminder, awardXp, awardCoins, showToast, logFriction]);
 
   const handleNativeAlarmActionRef = useRef(handleNativeAlarmAction);
   handleNativeAlarmActionRef.current = handleNativeAlarmAction;
@@ -4307,6 +4450,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           enabled: true,
           snoozeDurationMinutes: rem.snoozeDurationMinutes || 10,
           soundPreset: rem.soundPreset || 'default',
+          customSoundUri: rem.customAudioUrl || rem.customAudioKey,
           vibrationPattern: rem.vibrationPattern || (mode === 'hard' ? 'sos' : 'pulse'),
           note: rem.reason
         });
@@ -4333,6 +4477,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             enabled: true,
             snoozeDurationMinutes: alarm.snoozeDurationMinutes || 10,
             soundPreset: alarm.soundPreset || (mode === 'hard' ? 'digital_siren' : 'calm_bell'),
+            customSoundUri: alarm.customAudioUrl,
             vibrationPattern: alarm.vibrationPattern || (mode === 'hard' ? 'sos' : 'pulse'),
             note: alarm.customMessage
           });
@@ -4413,6 +4558,62 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       });
     }
 
+    // 4. Future Horizon Plans & Multi-Tiered Advance Reminders
+    if (Array.isArray(state.futureHorizonPlans)) {
+      for (const plan of state.futureHorizonPlans) {
+        if (plan.status === 'completed' || plan.status === 'cancelled') continue;
+        const targetTimeMs = parseLocalDateTime(plan.startDate, plan.startTime || '09:00').getTime();
+        if (!Number.isFinite(targetTimeMs)) continue;
+
+        for (const offset of plan.advanceReminders || []) {
+          if (!offset.enabled) continue;
+          const advMs = calculateAdvanceReminderTimestamp(targetTimeMs, offset.offsetValue, offset.offsetUnit);
+          if (!Number.isFinite(advMs) || advMs < Date.now() - 60000) continue;
+          const dt = new Date(advMs);
+          const dateStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+          const timeStr = `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+          const mode = allowHardAlarms && offset.intensity === 'hard' ? 'hard' : 'normal';
+          payloads.push({
+            id: `${plan.id}_${offset.id}`,
+            title: `Horizon (${formatOffsetLabel(offset.offsetValue, offset.offsetUnit)}): ${plan.title}`,
+            date: dateStr,
+            time: timeStr,
+            triggerAtEpochMs: advMs,
+            deliveryMode: mode,
+            type: 'horizon',
+            enabled: true,
+            snoozeDurationMinutes: 10,
+            soundPreset: plan.customAudioUrl && !plan.customAudioUrl.startsWith('media://') && !plan.customAudioUrl.startsWith('data:')
+              ? plan.customAudioUrl
+              : mode === 'hard' ? 'urgent_beacon' : 'zen_bell',
+            customSoundUri: plan.customAudioUrl,
+            vibrationPattern: mode === 'hard' ? 'sos' : 'pulse',
+            note: plan.description || plan.location
+          });
+        }
+
+        if (targetTimeMs >= Date.now() - 60000) {
+          payloads.push({
+            id: plan.id,
+            title: `Horizon Event: ${plan.title}`,
+            date: plan.startDate,
+            time: plan.startTime || '09:00',
+            triggerAtEpochMs: targetTimeMs,
+            deliveryMode: 'normal',
+            type: 'horizon',
+            enabled: true,
+            snoozeDurationMinutes: 10,
+            soundPreset: plan.customAudioUrl && !plan.customAudioUrl.startsWith('media://') && !plan.customAudioUrl.startsWith('data:')
+              ? plan.customAudioUrl
+              : 'zen_bell',
+            customSoundUri: plan.customAudioUrl,
+            vibrationPattern: 'pulse',
+            note: plan.description || plan.location
+          });
+        }
+      }
+    }
+
     const signature = JSON.stringify(payloads);
     if (signature !== lastNativeSyncSignatureRef.current) {
       lastNativeSyncSignatureRef.current = signature;
@@ -4423,6 +4624,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     state.multiDayAlarms,
     state.timeBlocks,
     state.connectedTimeBlocks,
+    state.futureHorizonPlans,
     state.adaptiveReminderSettings?.allowHardAlarms
   ]);
 
@@ -4437,6 +4639,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       const settings = currentState.adaptiveReminderSettings || DEFAULT_ADAPTIVE_REMINDER_SETTINGS;
       const allowHardAlarms = settings.allowHardAlarms !== false;
       const baseQuiet = isWithinQuietHours(settings, reliableNowDate);
+      let hardModalTriggered = false;
 
       // 1. Check Advanced Reminders (both Hard Alarms and Normal Reminders)
       if (Array.isArray(currentState.advancedReminders)) {
@@ -4473,16 +4676,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             continue;
           }
 
-          firedAlertKeysRef.current.add(dedupeKey);
           if (isHard) {
+            if (hardModalTriggered) continue;
+            firedAlertKeysRef.current.add(dedupeKey);
+            hardModalTriggered = true;
             triggerAlarmModal(rem);
             sendAdaptiveWebNotification(`🚨 ${rem.title}`, {
               body: rem.reason || 'High-priority hard alarm triggered.',
               tag: rem.id,
               requireInteraction: true
             });
-            return;
           } else {
+            firedAlertKeysRef.current.add(dedupeKey);
             if (settings.soundEnabled) soundManager.playChime('reminder');
             soundManager.vibrate([120, 80, 120]);
             showToast(`🔔 Reminder: ${rem.title}`);
@@ -4539,8 +4744,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
               continue;
             }
 
-            firedAlertKeysRef.current.add(mdaKey);
             if (isHard) {
+              if (hardModalTriggered) continue;
+              firedAlertKeysRef.current.add(mdaKey);
+              hardModalTriggered = true;
               triggerAlarmModal({
                 id: `${alarm.id}_${todayStr}_${tStr}`,
                 linkedEntityId: alarm.id,
@@ -4551,14 +4758,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
                 alertLevel: 'high_priority',
                 deliveryMode: 'hard',
                 soundPreset: alarm.soundPreset || 'digital_siren',
+                customAudioUrl: alarm.customAudioUrl,
                 vibrationPattern: alarm.vibrationPattern || 'sos',
                 snoozeCount: 0,
                 snoozeDurationMinutes: alarm.snoozeDurationMinutes || 10,
                 status: 'triggered'
               });
-              return;
             } else {
-              if (settings.soundEnabled) soundManager.playChime('reminder');
+              firedAlertKeysRef.current.add(mdaKey);
+              if (settings.soundEnabled) {
+                if (alarm.customAudioUrl && (alarm.customAudioUrl.startsWith('media://') || alarm.customAudioUrl.startsWith('data:audio'))) {
+                  soundManager.playCustomAudio(alarm.customAudioUrl, false);
+                } else {
+                  soundManager.playChime('reminder');
+                }
+              }
               soundManager.vibrate([120, 80, 120]);
               showToast(`⏰ ${alarm.label} (${tStr})`);
               sendAdaptiveWebNotification(`⏰ ${alarm.label}`, {
@@ -4582,9 +4796,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           if (startM === currentM) {
             const blockAlertKey = `tb_${task.id}_${todayStr}_${currentM}`;
             if (!firedAlertKeysRef.current.has(blockAlertKey)) {
-              firedAlertKeysRef.current.add(blockAlertKey);
-
               if (allowHardAlarms && task.hardAlarmEnabled) {
+                if (hardModalTriggered) continue;
+                firedAlertKeysRef.current.add(blockAlertKey);
+                hardModalTriggered = true;
                 triggerAlarmModal({
                   id: `alarm_${task.id}_${Date.now()}`,
                   linkedEntityId: task.id,
@@ -4599,8 +4814,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
                   snoozeDurationMinutes: 5,
                   status: 'pending'
                 });
-                return;
               } else if (task.reminderEnabled !== false && !baseQuiet) {
+                firedAlertKeysRef.current.add(blockAlertKey);
                 if (settings.soundEnabled) soundManager.playChime('reminder');
                 showToast(`🔔 Time Block Starting: ${task.title} (${task.scheduledTime})`);
                 sendAdaptiveWebNotification(`🔔 ${task.title}`, {
@@ -4613,6 +4828,96 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         }
       } catch {
         // fail-safe
+      }
+
+      // 4. Evaluate Future Horizon Plans & Multi-Tiered Advance Reminders
+      if (Array.isArray(currentState.futureHorizonPlans)) {
+        for (const plan of currentState.futureHorizonPlans) {
+          if (plan.status === 'completed' || plan.status === 'cancelled') continue;
+          const targetMs = parseLocalDateTime(plan.startDate, plan.startTime || '09:00').getTime();
+          if (!Number.isFinite(targetMs)) continue;
+
+          for (const offset of plan.advanceReminders || []) {
+            if (!offset.enabled) continue;
+            const advMs = calculateAdvanceReminderTimestamp(targetMs, offset.offsetValue, offset.offsetUnit);
+            if (advMs > now) continue;
+            if (now - advMs > 24 * 60 * 60 * 1000) continue;
+
+            const advKey = `horizon_${plan.id}_${offset.id}`;
+            if (firedAlertKeysRef.current.has(advKey)) continue;
+
+            const isHard = allowHardAlarms && offset.intensity === 'hard';
+            if (!isHard && baseQuiet) {
+              firedAlertKeysRef.current.add(advKey);
+              continue;
+            }
+
+            if (isHard) {
+              if (hardModalTriggered) continue;
+              firedAlertKeysRef.current.add(advKey);
+              hardModalTriggered = true;
+              triggerAlarmModal({
+                id: advKey,
+                linkedEntityId: plan.id,
+                linkedEntityType: 'custom',
+                title: `${plan.title} (${formatOffsetLabel(offset.offsetValue, offset.offsetUnit)})`,
+                reason: plan.description || (plan.location ? `Location: ${plan.location}` : 'Upcoming planned horizon'),
+                scheduledTime: advMs,
+                alertLevel: 'high_priority',
+                deliveryMode: 'hard',
+                soundPreset: plan.customAudioUrl && !plan.customAudioUrl.startsWith('media://') && !plan.customAudioUrl.startsWith('data:')
+                  ? plan.customAudioUrl
+                  : 'urgent_beacon',
+                customAudioUrl: plan.customAudioUrl,
+                vibrationPattern: 'sos',
+                snoozeCount: 0,
+                snoozeDurationMinutes: 10,
+                status: 'triggered'
+              });
+              sendAdaptiveWebNotification(`🚨 Horizon Alert: ${plan.title}`, {
+                body: `${formatOffsetLabel(offset.offsetValue, offset.offsetUnit)} (${plan.startDate})`,
+                tag: advKey,
+                requireInteraction: true
+              });
+            } else {
+              firedAlertKeysRef.current.add(advKey);
+              if (settings.soundEnabled) {
+                if (plan.customAudioUrl && (plan.customAudioUrl.startsWith('media://') || plan.customAudioUrl.startsWith('data:audio'))) {
+                  soundManager.playCustomAudio(plan.customAudioUrl, false);
+                } else {
+                  soundManager.playChime('reminder');
+                }
+              }
+              soundManager.vibrate([120, 80, 120]);
+              showToast(`🗓️ Horizon Reminder (${formatOffsetLabel(offset.offsetValue, offset.offsetUnit)}): ${plan.title}`);
+              sendAdaptiveWebNotification(`🗓️ ${plan.title}`, {
+                body: `${formatOffsetLabel(offset.offsetValue, offset.offsetUnit)} — Scheduled for ${plan.startDate}`,
+                tag: advKey
+              });
+            }
+          }
+
+          // Main Horizon Start Alert
+          if (targetMs <= now && now - targetMs <= 24 * 60 * 60 * 1000) {
+            const startKey = `horizon_start_${plan.id}`;
+            if (!firedAlertKeysRef.current.has(startKey) && !baseQuiet) {
+              firedAlertKeysRef.current.add(startKey);
+              if (settings.soundEnabled) {
+                if (plan.customAudioUrl && (plan.customAudioUrl.startsWith('media://') || plan.customAudioUrl.startsWith('data:audio'))) {
+                  soundManager.playCustomAudio(plan.customAudioUrl, false);
+                } else {
+                  soundManager.playChime('reminder');
+                }
+              }
+              soundManager.vibrate([140, 80, 140]);
+              showToast(`✈️ Horizon Starting Now: ${plan.title}`);
+              sendAdaptiveWebNotification(`✈️ ${plan.title}`, {
+                body: plan.description || 'Your planned horizon begins now!',
+                tag: startKey
+              });
+            }
+          }
+        }
       }
     };
 
@@ -4730,7 +5035,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         mvdEssentialTaskIds,
         setMvdEssentialTaskIds,
         frictionLogs,
+        futureHorizonPlans,
+        addFutureHorizonPlan,
+        updateFutureHorizonPlan,
+        deleteFutureHorizonPlan,
+        toggleHorizonChecklistItem,
         learnedItems,
+
         addLearnedItem,
         updateLearnedItem,
         deleteLearnedItem,

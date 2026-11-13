@@ -730,28 +730,19 @@ export function getSmartModelRecommendation(hw: HardwareCapabilityInfo): {
 }
 
 /**
- * Simulates progressive on-device model weight caching (indexed chunk storage).
+ * Verifies whether a selected AI model ID can execute directly in the browser runtime.
+ * Only the built-in heuristic/vector dispatcher runs natively without external WebGPU/WASM model weights.
  */
-export function downloadOrCacheAiModel(
+export async function downloadOrCacheAiModel(
   modelId: string,
-  onProgress: (pct: number) => void
+  onProgress?: (pct: number) => void
 ): Promise<boolean> {
-  return new Promise(resolve => {
-    let currentPct = 5;
-    onProgress(currentPct);
-
-    const interval = setInterval(() => {
-      currentPct += Math.floor(Math.random() * 15) + 12;
-      if (currentPct >= 100) {
-        currentPct = 100;
-        clearInterval(interval);
-        onProgress(100);
-        setTimeout(() => resolve(true), 300);
-      } else {
-        onProgress(currentPct);
-      }
-    }, 200);
-  });
+  if (modelId === 'heuristic-vector') {
+    onProgress?.(100);
+    return true;
+  }
+  onProgress?.(0);
+  return false;
 }
 
 /**

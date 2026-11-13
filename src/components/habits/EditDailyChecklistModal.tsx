@@ -17,6 +17,8 @@ import {
   Save
 } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
+import { CustomMediaPicker } from '../common/CustomMediaPicker';
+import { EntityIcon } from '../common/EntityIcon';
 
 interface EditDailyChecklistModalProps {
   isOpen: boolean;
@@ -235,30 +237,23 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
                 </button>
               </div>
 
-              {/* Emoji Picker */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider">
-                  Habit Icon
-                </label>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {EMOJI_PRESETS.map(em => (
-                    <button
-                      key={em}
-                      type="button"
-                      onClick={() => {
-                        soundManager.playChime('click');
-                        setFormEmoji(em);
-                      }}
-                      className={`w-8 h-8 rounded-xl text-base flex items-center justify-center transition-all ${
-                        formEmoji === em
-                          ? 'bg-[#3D7D62] scale-110 shadow-xs border border-[#68D391]'
-                          : 'bg-[#1B211E] border border-[#384A41] hover:bg-[#2D3631] light:bg-white light:border-[#E5E3DA]'
-                      }`}
-                    >
-                      {em}
-                    </button>
-                  ))}
+              {/* Emoji Picker & Custom Logo Upload */}
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider">
+                    Habit Icon / Custom Logo
+                  </label>
+                  <EntityIcon icon={formEmoji || '✨'} sizeClass="w-7 h-7" textClass="text-lg" />
                 </div>
+                <CustomMediaPicker
+                  showIconPicker={true}
+                  showAudioPicker={false}
+                  currentIconUrl={formEmoji}
+                  onSelectIcon={(url) => {
+                    soundManager.playChime('click');
+                    setFormEmoji(url);
+                  }}
+                />
               </div>
 
               {/* Name & Pillar */}
@@ -431,8 +426,8 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="text-2xl shrink-0 p-1 rounded-xl bg-[#1B211E] border border-[#384A41] light:bg-white light:border-[#E5E3DA]">
-                      {habit.e || '✨'}
+                    <span className="shrink-0 p-1 rounded-xl bg-[#1B211E] border border-[#384A41] light:bg-white light:border-[#E5E3DA]">
+                      <EntityIcon icon={habit.e || '✨'} sizeClass="w-7 h-7" textClass="text-2xl" />
                     </span>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">

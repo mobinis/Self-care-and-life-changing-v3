@@ -21,6 +21,7 @@ import {
 import { NodeItem } from '../../types';
 import { soundManager } from '../../utils/soundHaptics';
 import { DateUtils } from '../../utils/dateUtils';
+import { EntityIcon } from '../common/EntityIcon';
 
 interface AllPillarsOverviewProps {
   onOpenCreatePillar: () => void;
@@ -248,7 +249,7 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
           return (
             <div
               key={pillar.id}
-              className={`rounded-3xl bg-[#1B211E] border transition-all light:bg-white shadow-xs ${
+              className={`glass-card rounded-3xl bg-[#1B211E] border transition-all light:bg-white shadow-xs ${
                 pillar.isCustom
                   ? 'border-[#384A41] hover:border-[#3D7D62]'
                   : 'border-[#384A41] light:border-[#E5E3DA]'
@@ -261,10 +262,10 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div
-                    className="w-10 h-10 rounded-2xl flex items-center justify-center text-xl shrink-0 shadow-xs"
+                    className="w-10 h-10 rounded-2xl flex items-center justify-center text-xl shrink-0 shadow-xs overflow-hidden"
                     style={{ backgroundColor: `${pillarColor}25`, border: `1.5px solid ${pillarColor}` }}
                   >
-                    <span>{pillar.e}</span>
+                    <EntityIcon icon={pillar.e} sizeClass="w-10 h-10" textClass="text-xl" />
                   </div>
 
                   <div className="min-w-0">
@@ -383,7 +384,9 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
                             {/* Skill Main Row */}
                             <div className="flex items-center justify-between gap-2.5">
                               <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                                <span className="text-lg shrink-0">{skill.e}</span>
+                                <span className="shrink-0">
+                                  <EntityIcon icon={skill.e} sizeClass="w-6 h-6" textClass="text-lg" />
+                                </span>
 
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -488,7 +491,10 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
                                       className="flex items-center justify-between p-1.5 px-2.5 rounded-xl bg-[#1B211E] border border-[#384A41]/60 text-xs light:bg-white light:border-[#E5E3DA]"
                                     >
                                       <div className="flex items-center gap-2 min-w-0">
-                                        <span className="text-sm shrink-0">↳ {child.e}</span>
+                                        <span className="text-sm shrink-0 flex items-center gap-1">
+                                          <span>↳</span>
+                                          <EntityIcon icon={child.e} sizeClass="w-4 h-4" textClass="text-sm" />
+                                        </span>
                                         <span className="font-bold text-[#F4F7F4] light:text-[#1C221E] truncate">
                                           {child.n}
                                         </span>

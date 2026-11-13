@@ -1,571 +1,395 @@
 package com.example.selfcarehero
 
-import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.*
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.example.selfcarehero.data.FirestoreSyncRepository
-import com.example.selfcarehero.data.SelfCareRepository
-import com.example.selfcarehero.ui.components.HeaderBar
-import com.example.selfcarehero.ui.dialogs.*
-import com.example.selfcarehero.ui.screens.*
-import com.example.selfcarehero.ui.theme.*
-import com.example.selfcarehero.ui.viewmodel.SelfCareViewModel
-import com.example.selfcarehero.ui.viewmodel.TabType
-import com.example.selfcarehero.utils.SoundHapticsManager
-import com.example.selfcarehero.data.UrgeSurfRepository
-import com.example.selfcarehero.ui.viewmodel.UrgeSurfViewModel
-import kotlinx.coroutines.delay
-
+import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import android.view.ViewGroup
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import com.example.selfcarehero.ui.theme.SelfCareHeroTheme
+import com.example.selfcarehero.utils.ReminderScheduler
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
+    private var webViewInstance: WebView? = null
+    private var pendingAlarmOpenJson: String? = null
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        // Permission state will be re-read by JS via getPermissionStatus()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        ReminderScheduler.setupNotificationChannels(applicationContext)
+        captureAlarmIntent(intent)
 
         setContent {
             SelfCareHeroTheme(isDarkMode = true) {
-                BloomQuestWebViewScreen()
-            }
-        }
-    }
-}
-
-@SuppressLint("SetJavaScriptEnabled")
-@Composable
-fun BloomQuestWebViewScreen() {
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
-
-    BackHandler(enabled = webViewRef?.canGoBack() == true) {
-        webViewRef?.goBack()
-    }
-
-    AndroidView(
-        modifier = Modifier.fillMaxSize(),
-        factory = { context ->
-            val assetLoader = WebViewAssetLoader.Builder()
-                .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
-                .build()
-
-            WebView(context).apply {
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
+                BloomQuestWebViewScreen(
+                    onWebViewCreated = { wv ->
+                        webViewInstance = wv
+                    },
+                    onPageLoaded = {
+                        dispatchPendingAlarmIntent()
+                    }
                 )
-                setBackgroundColor(Color.parseColor("#121413"))
-
-                settings.apply {
-                    javaScriptEnabled = true
-                    domStorageEnabled = true
-                    databaseEnabled = true
-                    allowFileAccess = false
-                    allowContentAccess = false
-                    mediaPlaybackRequiresUserGesture = false
-                    cacheMode = WebSettings.LOAD_DEFAULT
-                    useWideViewPort = true
-                    loadWithOverviewMode = true
-                }
-
-                webViewClient = object : WebViewClientCompat() {
-                    override fun shouldInterceptRequest(
-                        view: WebView,
-                        request: WebResourceRequest
-                    ): WebResourceResponse? {
-                        return assetLoader.shouldInterceptRequest(request.url)
-                    }
-                }
-
-                loadUrl("https://appassets.androidplatform.net/assets/web/index.html")
-                webViewRef = this
-            }
-        },
-        update = { webView ->
-            webViewRef = webView
-        }
-    )
-}
-
-@Composable
-fun MainApp(
-    viewModel: SelfCareViewModel,
-    urgeSurfViewModel: UrgeSurfViewModel
-) {
-    val currentTab by viewModel.currentTab.collectAsState()
-    val state by viewModel.state.collectAsState()
-    val toastMessage by viewModel.toast.collectAsState()
-    val showUrgeScreen by viewModel.showUrgeSurfingScreen.collectAsState()
-    val isPinUnlocked by viewModel.isPinSessionUnlocked.collectAsState()
-
-    if (showUrgeScreen) {
-        if (state.pinLockEnabled && state.lockUrges && !isPinUnlocked) {
-            com.example.selfcarehero.ui.components.PinProtectedScreen(
-                sectionName = "Urge Surfing Protocol",
-                sectionIcon = "🌊",
-                viewModel = viewModel,
-                onDismiss = { viewModel.closeUrgeSurfingScreen() }
-            )
-        } else {
-            UrgeSurfingScreen(
-                viewModel = urgeSurfViewModel,
-                onBack = { viewModel.closeUrgeSurfingScreen() }
-            )
-        }
-    } else if (state.pinLockEnabled && state.lockAppLaunch && !isPinUnlocked) {
-        com.example.selfcarehero.ui.components.PinProtectedScreen(
-            sectionName = "BloomQuest",
-            sectionIcon = "🛡️",
-            viewModel = viewModel
-        )
-    } else {
-        // Back handling: If on secondary tab, return to TODAY
-        if (currentTab != TabType.TODAY) {
-            BackHandler {
-                viewModel.selectTab(TabType.TODAY)
             }
         }
+    }
 
-        // Auto-dismiss toast
-        LaunchedEffect(toastMessage) {
-            if (toastMessage != null) {
-                delay(2500L)
-                viewModel.clearToast()
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureAlarmIntent(intent)
+        dispatchPendingAlarmIntent()
+    }
+
+    private fun captureAlarmIntent(intent: Intent?) {
+        val alertId = intent?.getStringExtra("open_alert_id") ?: return
+        if (alertId.isBlank()) return
+        val action = intent.getStringExtra("open_alert_action") ?: "open"
+        val json = JSONObject().apply {
+            put("action", action)
+            put("alertId", alertId)
+            put("timestamp", System.currentTimeMillis())
+        }.toString()
+        pendingAlarmOpenJson = json
+    }
+
+    private fun dispatchPendingAlarmIntent() {
+        val json = pendingAlarmOpenJson ?: return
+        val wv = webViewInstance ?: return
+        pendingAlarmOpenJson = null
+        val script = "window.dispatchEvent(new CustomEvent('bloomquest-native-alarm-action', { detail: $json }));"
+        wv.post {
+            wv.evaluateJavascript(script, null)
+        }
+    }
+
+    internal inner class BloomQuestJsInterface {
+        @JavascriptInterface
+        fun getPermissionStatus(): String {
+            val ctx = applicationContext
+            val alarmManager = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val notificationManager = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val powerManager = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+
+            val exactAllowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                alarmManager.canScheduleExactAlarms()
+            } else {
+                true
             }
+
+            val notifAllowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) ==
+                    PackageManager.PERMISSION_GRANTED
+            } else {
+                notificationManager.areNotificationsEnabled()
+            }
+
+            val fullScreenAllowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                notificationManager.canUseFullScreenIntent()
+            } else {
+                true
+            }
+
+            val ignoringBattery = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                powerManager.isIgnoringBatteryOptimizations(ctx.packageName)
+            } else {
+                true
+            }
+
+            return JSONObject().apply {
+                put("isNative", true)
+                put("sdkVersion", Build.VERSION.SDK_INT)
+                put("exactAlarmAllowed", exactAllowed)
+                put("notificationsAllowed", notifAllowed)
+                put("fullScreenIntentAllowed", fullScreenAllowed)
+                put("ignoringBatteryOptimizations", ignoringBattery)
+                put("packageName", ctx.packageName)
+            }.toString()
         }
 
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            Column {
-                Spacer(modifier = Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-                HeaderBar(viewModel = viewModel)
-            }
-        },
-        bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                tonalElevation = 6.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("bottom_nav_bar")
-            ) {
-                TabType.entries.forEach { tab ->
-                    val isSelected = currentTab == tab
-                    NavigationBarItem(
-                        selected = isSelected,
-                        onClick = { viewModel.selectTab(tab) },
-                        alwaysShowLabel = false,
-                        icon = {
-                            Text(
-                                text = tab.iconEmoji,
-                                fontSize = if (isSelected) 18.sp else 15.sp
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = tab.label,
-                                fontSize = 9.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        ),
-                        modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}")
-                    )
-                }
-            }
+        @JavascriptInterface
+        fun postMessage(jsonStr: String): String {
+            return handleBridgeMessage(jsonStr)
         }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            // Screen Switching with smooth transitions
-            when (currentTab) {
-                TabType.TODAY -> TodayScreen(viewModel = viewModel)
-                TabType.SKILLS -> SkillsScreen(viewModel = viewModel)
-                TabType.LEARN -> LearnScreen(viewModel = viewModel)
-                TabType.VIDEOS -> VideoLibraryScreen(viewModel = viewModel)
-                TabType.STUDY -> StudyScreen(viewModel = viewModel)
-                TabType.JOURNAL -> {
-                    if (state.pinLockEnabled && state.lockJournal && !isPinUnlocked) {
-                        com.example.selfcarehero.ui.components.PinProtectedScreen(
-                            sectionName = "Confidential Journal & Reflections",
-                            sectionIcon = "✍️",
-                            viewModel = viewModel
-                        )
+    }
+
+    internal fun handleBridgeMessage(jsonStr: String): String {
+        return try {
+            val payload = JSONObject(jsonStr)
+            when (val action = payload.optString("action", "")) {
+                "scheduleReminder" -> {
+                    val rem = payload.optJSONObject("reminder")
+                    if (rem != null && ReminderScheduler.scheduleWebReminder(applicationContext, rem)) {
+                        JSONObject().put("status", "scheduled").toString()
                     } else {
-                        JournalScreen(viewModel = viewModel)
+                        JSONObject().put("status", "error").toString()
                     }
                 }
-                TabType.ALERTS -> AlertsScreen(viewModel = viewModel)
-                TabType.STATS -> StatsScreen(viewModel = viewModel)
-            }
-
-            // Toast Floating Notification
-            AnimatedVisibility(
-                visible = toastMessage != null,
-                enter = fadeIn() + slideInVertically(initialOffsetY = { -40 }),
-                exit = fadeOut() + slideOutVertically(targetOffsetY = { -40 }),
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 16.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(PastelApricotAmber)
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                ) {
-                    Text(
-                        text = toastMessage ?: "",
-                        color = LightTextEspresso,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
-                    )
+                "cancelReminder" -> {
+                    val id = payload.optString("id", "")
+                    if (id.isNotBlank()) {
+                        ReminderScheduler.cancelAlert(applicationContext, id)
+                        ReminderScheduler.removeWebReminder(applicationContext, id)
+                        JSONObject().put("status", "cancelled").toString()
+                    } else {
+                        JSONObject().put("status", "error").toString()
+                    }
+                }
+                "syncAllReminders" -> {
+                    val reminders = payload.optJSONArray("reminders")
+                    ReminderScheduler.syncWebReminders(applicationContext, reminders)
+                    JSONObject().put("status", "synced").toString()
+                }
+                "snoozeReminder" -> {
+                    val id = payload.optString("id", "")
+                    val title = payload.optString("title", "BloomQuest Reminder")
+                    val minutes = payload.optInt("minutes", 10).coerceIn(1, 180)
+                    val deliveryMode = payload.optString("deliveryMode", "normal")
+                    val customSoundUri = payload.optString("customSoundUri", "").ifBlank { null }
+                    if (id.isNotBlank()) {
+                        ReminderScheduler.snoozeAlert(
+                            context = applicationContext,
+                            alertId = id,
+                            alertName = title,
+                            alertType = if (deliveryMode == "hard") "hard" else "custom",
+                            snoozeMinutes = minutes,
+                            deliveryMode = deliveryMode,
+                            customSoundUri = customSoundUri
+                        )
+                        JSONObject().put("status", "snoozed").toString()
+                    } else {
+                        JSONObject().put("status", "error").toString()
+                    }
+                }
+                "testReminder" -> {
+                    val mode = payload.optString("deliveryMode", "hard")
+                    val title = payload.optString("title", "BloomQuest Alarm Test")
+                    ReminderScheduler.testReminder(applicationContext, mode, title)
+                    JSONObject().put("status", "scheduled").toString()
+                }
+                "consumePendingActions" -> {
+                    ReminderScheduler.consumePendingActionsJson(applicationContext)
+                }
+                "requestExactAlarmPermission", "openAlarmSettings" -> {
+                    runOnUiThread {
+                        openExactAlarmSettingsScreen()
+                    }
+                    JSONObject().put("status", "opened").toString()
+                }
+                "requestNotificationPermission" -> {
+                    runOnUiThread {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            openAppNotificationSettingsScreen()
+                        }
+                    }
+                    JSONObject().put("status", "requested").toString()
+                }
+                "requestFullScreenIntentPermission" -> {
+                    runOnUiThread {
+                        openFullScreenIntentSettingsScreen()
+                    }
+                    JSONObject().put("status", "opened").toString()
+                }
+                "openBatterySettings" -> {
+                    runOnUiThread {
+                        openBatteryOptimizationScreen()
+                    }
+                    JSONObject().put("status", "opened").toString()
+                }
+                else -> {
+                    JSONObject().put("status", "unknown_action").put("action", action).toString()
                 }
             }
+        } catch (e: Exception) {
+            JSONObject().put("status", "error").put("message", e.message ?: "unknown").toString()
         }
     }
 
-    // Modal Overlays
-    val showCloudSync by viewModel.showCloudSyncDialog.collectAsState()
-    if (showCloudSync) {
-        CloudSyncDialog(
-            viewModel = viewModel,
-            onDismiss = { viewModel.showCloudSyncDialog.value = false }
-        )
+    private fun openExactAlarmSettingsScreen() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+                return
+            }
+        } catch (_: Exception) {}
+        openAppDetailsScreen()
     }
 
-    val showEditNode by viewModel.showEditNodeDialog.collectAsState()
-    val editingNode by viewModel.editingNode.collectAsState()
-    if (showEditNode) {
-        SkillEditDialog(
-            node = editingNode,
-            viewModel = viewModel,
-            onDismiss = { viewModel.showEditNodeDialog.value = false }
-        )
+    private fun openFullScreenIntentSettingsScreen() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+                return
+            }
+        } catch (_: Exception) {}
+        openAppDetailsScreen()
     }
 
-    val showFocusTimer by viewModel.showFocusTimerDialog.collectAsState()
-    if (showFocusTimer) {
-        FocusTimerDialog(
-            viewModel = viewModel,
-            onDismiss = { viewModel.showFocusTimerDialog.value = false }
-        )
+    private fun openAppNotificationSettingsScreen() {
+        try {
+            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            openAppDetailsScreen()
+        }
     }
 
-    val showUrge by viewModel.showUrgeDialog.collectAsState()
-    if (showUrge) {
-        UrgeSurfingDialog(
-            viewModel = viewModel,
-            onDismiss = { viewModel.showUrgeDialog.value = false }
-        )
+    private fun openBatteryOptimizationScreen() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                startActivity(intent)
+                return
+            }
+        } catch (_: Exception) {}
+        openAppDetailsScreen()
     }
 
-    val showRewardShop by viewModel.showRewardShopDialog.collectAsState()
-    if (showRewardShop) {
-        RewardShopDialog(
-            viewModel = viewModel,
-            onDismiss = { viewModel.showRewardShopDialog.value = false }
-        )
+    private fun openAppDetailsScreen() {
+        try {
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:$packageName")
+            }
+            startActivity(intent)
+        } catch (_: Exception) {}
     }
 
-    val showAddLearn by viewModel.showAddLearnDialog.collectAsState()
-    if (showAddLearn) {
-        AddLearnDialog(
-            viewModel = viewModel,
-            onDismiss = { viewModel.showAddLearnDialog.value = false }
-        )
-    }
+    @SuppressLint("SetJavaScriptEnabled")
+    @Composable
+    fun BloomQuestWebViewScreen(
+        onWebViewCreated: (WebView) -> Unit,
+        onPageLoaded: () -> Unit
+    ) {
+        var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
-    val showTeachBack by viewModel.showTeachBackDialog.collectAsState()
-    val teachBackTarget by viewModel.teachBackTargetItem.collectAsState()
-    if (showTeachBack && teachBackTarget != null) {
-        com.example.selfcarehero.ui.dialogs.TeachBackDialog(
-            item = teachBackTarget!!,
-            viewModel = viewModel,
-            onDismiss = {
-                viewModel.showTeachBackDialog.value = false
-                viewModel.teachBackTargetItem.value = null
+        BackHandler(enabled = webViewRef?.canGoBack() == true) {
+            webViewRef?.goBack()
+        }
+
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                val assetLoader = WebViewAssetLoader.Builder()
+                    .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
+                    .build()
+
+                WebView(context).apply {
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    setBackgroundColor(Color.parseColor("#121413"))
+
+                    settings.apply {
+                        javaScriptEnabled = true
+                        domStorageEnabled = true
+                        databaseEnabled = true
+                        allowFileAccess = false
+                        allowContentAccess = false
+                        mediaPlaybackRequiresUserGesture = false
+                        cacheMode = WebSettings.LOAD_DEFAULT
+                        useWideViewPort = true
+                        loadWithOverviewMode = true
+                    }
+
+                    val jsBridge = BloomQuestJsInterface()
+                    addJavascriptInterface(jsBridge, "BloomQuestNative")
+
+                    if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+                        WebViewCompat.addWebMessageListener(
+                            this,
+                            "BloomQuestWebMessage",
+                            setOf("https://appassets.androidplatform.net")
+                        ) { _, message, _, _, replyProxy ->
+                            val raw = message.data ?: return@addWebMessageListener
+                            val resp = handleBridgeMessage(raw)
+                            replyProxy.postMessage(resp)
+                        }
+                    }
+
+                    webViewClient = object : WebViewClientCompat() {
+                        override fun shouldInterceptRequest(
+                            view: WebView,
+                            request: WebResourceRequest
+                        ): WebResourceResponse? {
+                            return assetLoader.shouldInterceptRequest(request.url)
+                        }
+
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView,
+                            request: WebResourceRequest
+                        ): Boolean {
+                            val url = request.url.toString()
+                            if (url.startsWith("https://appassets.androidplatform.net")) {
+                                return false
+                            }
+                            return try {
+                                val externalIntent = Intent(Intent.ACTION_VIEW, request.url)
+                                context.startActivity(externalIntent)
+                                true
+                            } catch (_: Exception) {
+                                true
+                            }
+                        }
+
+                        override fun onPageFinished(view: WebView, url: String) {
+                            super.onPageFinished(view, url)
+                            onPageLoaded()
+                        }
+                    }
+
+                    loadUrl("https://appassets.androidplatform.net/assets/web/index.html")
+                    webViewRef = this
+                    onWebViewCreated(this)
+                }
+            },
+            update = { webView ->
+                webViewRef = webView
+                onWebViewCreated(webView)
             }
         )
-    }
-
-    val showAddTopic by viewModel.showAddTopicDialog.collectAsState()
-    if (showAddTopic) {
-        AddTopicDialog(
-            viewModel = viewModel,
-            onDismiss = { viewModel.showAddTopicDialog.value = false }
-        )
-    }
-
-    val showAddAlert by viewModel.showAddAlertDialog.collectAsState()
-    if (showAddAlert) {
-        AddAlertDialog(
-            viewModel = viewModel,
-            onDismiss = { viewModel.showAddAlertDialog.value = false }
-        )
-    }
-
-    // Weekly Review Dialog
-    val showWeeklyReview by viewModel.showWeeklyReviewDialog.collectAsState()
-    if (showWeeklyReview) {
-        WeeklyReviewDialog(
-            viewModel = viewModel,
-            onDismiss = { viewModel.showWeeklyReviewDialog.value = false }
-        )
-    }
-
-    // Confirm Restore Dialog with 'CONFIRM' safety guard
-    val showConfirmRestore by viewModel.showConfirmRestoreDialog.collectAsState()
-    val pendingSnapshot by viewModel.pendingRestoreSnapshot.collectAsState()
-    if (showConfirmRestore && pendingSnapshot != null) {
-        ConfirmRestoreDialog(
-            snapshot = pendingSnapshot,
-            onConfirm = { viewModel.executeConfirmedRestore() },
-            onDismiss = {
-                viewModel.showConfirmRestoreDialog.value = false
-                viewModel.pendingRestoreSnapshot.value = null
-            }
-        )
-    }
-
-    // Reset Hero Guard Dialog
-    val showResetHero by viewModel.showResetHeroDialog.collectAsState()
-    if (showResetHero) {
-        ResetHeroDialog(
-            onConfirm = { viewModel.executeResetHero() },
-            onDismiss = { viewModel.showResetHeroDialog.value = false }
-        )
-    }
-
-    // Celebration Gold Shimmer Modal
-    val showCelebration by viewModel.showCelebration.collectAsState()
-    val celebrationTitle by viewModel.celebrationTitle.collectAsState()
-    val celebrationSubtitle by viewModel.celebrationSubtitle.collectAsState()
-    if (showCelebration) {
-        CelebrationDialog(
-            title = celebrationTitle,
-            subtitle = celebrationSubtitle,
-            onDismiss = { viewModel.showCelebration.value = false }
-        )
-    }
-
-    // Comeback Bonus Welcome Dialog
-    if (state.comebackBonus != null && state.comebackBonus?.pending == true) {
-        ComebackBonusDialog(
-            bonus = state.comebackBonus!!,
-            onDismiss = { viewModel.dismissComebackBonus() }
-        )
-    }
-
-    // Guided Routine Player Dialog
-    val showRoutinePlayer by viewModel.showRoutinePlayerDialog.collectAsState()
-    val activeRoutine by viewModel.activeRoutine.collectAsState()
-    if (showRoutinePlayer && activeRoutine != null) {
-        RoutinePlayerDialog(
-            routine = activeRoutine!!,
-            viewModel = viewModel,
-            onDismiss = {
-                viewModel.showRoutinePlayerDialog.value = false
-                viewModel.activeRoutine.value = null
-            }
-        )
-    }
-
-    // Somatic Breath Pacer Dialog
-    val showBreathPacer by viewModel.showBreathPacerDialog.collectAsState()
-    if (showBreathPacer) {
-        BreathPacerDialog(
-            viewModel = viewModel,
-            onDismiss = { viewModel.showBreathPacerDialog.value = false }
-        )
-    }
-
-
-    // Executive Monthly Recap Dialog
-    val showMonthlyRecap by viewModel.showMonthlyRecapDialog.collectAsState()
-    if (showMonthlyRecap) {
-        MonthlyRecapDialog(
-            viewModel = viewModel,
-            onDismiss = { viewModel.showMonthlyRecapDialog.value = false }
-        )
-    }
-
-    // Anti-Goal Edit Dialog
-    val showEditAntiGoal by viewModel.showEditAntiGoalDialog.collectAsState()
-    val editingAntiGoal by viewModel.editingAntiGoal.collectAsState()
-    if (showEditAntiGoal) {
-        com.example.selfcarehero.ui.dialogs.AntiGoalEditDialog(
-            item = editingAntiGoal,
-            viewModel = viewModel,
-            onDismiss = {
-                viewModel.showEditAntiGoalDialog.value = false
-                viewModel.editingAntiGoal.value = null
-            }
-        )
-    }
-
-    // 90-Day Life Sprint Dialog
-    val showSprintGoal by viewModel.showSprintGoalDialog.collectAsState()
-    if (showSprintGoal) {
-        com.example.selfcarehero.ui.dialogs.SprintGoalDialog(
-            goal = state.activeSprint,
-            viewModel = viewModel,
-            onDismiss = { viewModel.showSprintGoalDialog.value = false }
-        )
-    }
-
-    // Circadian Sleep Settings Dialog
-    val showCircadianSettings by viewModel.showCircadianSettingsDialog.collectAsState()
-    if (showCircadianSettings) {
-        com.example.selfcarehero.ui.dialogs.CircadianSettingsDialog(
-            config = state.circadianConfig,
-            viewModel = viewModel,
-            onDismiss = { viewModel.showCircadianSettingsDialog.value = false }
-        )
-    }
-
-    // Carrot-Coin Habit Staking Dialog
-    val showHabitContract by viewModel.showHabitContractDialog.collectAsState()
-    if (showHabitContract) {
-        com.example.selfcarehero.ui.dialogs.HabitContractDialog(
-            viewModel = viewModel,
-            onDismiss = { viewModel.showHabitContractDialog.value = false }
-        )
-    }
-
-    // Streak Break Rescue Dialog
-    val showRescueContract by viewModel.showRescueContractDialog.collectAsState()
-    val rescueTarget by viewModel.rescueContractTarget.collectAsState()
-    if (showRescueContract && rescueTarget != null) {
-        com.example.selfcarehero.ui.dialogs.StreakBreakRescueDialog(
-            contract = rescueTarget!!,
-            viewModel = viewModel,
-            onDismiss = {
-                viewModel.showRescueContractDialog.value = false
-                viewModel.rescueContractTarget.value = null
-            }
-        )
-    }
-
-    // Book & EQ Guide In-App Reader Modal
-    val selectedBookForReading by viewModel.selectedBookForReading.collectAsState()
-    if (selectedBookForReading != null) {
-        BookReaderDialog(
-            book = selectedBookForReading!!,
-            viewModel = viewModel,
-            onDismiss = { viewModel.closeBookReader() }
-        )
-    }
-
-    // Add Custom Book / PDF Dialog
-    val showAddBook by viewModel.showAddBookDialog.collectAsState()
-    if (showAddBook) {
-        AddBookDialog(
-            viewModel = viewModel,
-            onDismiss = { viewModel.showAddBookDialog.value = false }
-        )
-    }
-
-    // AI Progression Export / Import Dialog
-    val showAiExportImport by viewModel.showAiExportImportDialog.collectAsState()
-    if (showAiExportImport) {
-        ProgressionExportImportDialog(
-            viewModel = viewModel,
-            onDismiss = { viewModel.showAiExportImportDialog.value = false }
-        )
-    }
-
-    // PIN Settings & Verification Dialogs (Phase 3, Feature 12)
-    val showPinSettings by viewModel.showPinSettingsDialog.collectAsState()
-    if (showPinSettings) {
-        com.example.selfcarehero.ui.dialogs.PinSettingsDialog(
-            viewModel = viewModel,
-            onDismiss = { viewModel.showPinSettingsDialog.value = false }
-        )
-    }
-
-    val showPinVerification by viewModel.showPinVerificationDialog.collectAsState()
-    val pinTitle by viewModel.pinVerificationTitle.collectAsState()
-    val pinSubtitle by viewModel.pinVerificationSubtitle.collectAsState()
-    if (showPinVerification) {
-        com.example.selfcarehero.ui.dialogs.PinVerificationDialog(
-            viewModel = viewModel,
-            title = pinTitle,
-            subtitle = pinSubtitle,
-            onDismiss = { viewModel.showPinVerificationDialog.value = false }
-        )
-    }
-
-    // Future Learning Roadmap Dialogs
-    val showAddRoadmapGoal by viewModel.showAddRoadmapGoalDialog.collectAsState()
-    val editingRoadmapGoal by viewModel.editingRoadmapGoal.collectAsState()
-    if (showAddRoadmapGoal) {
-        RoadmapGoalDialog(
-            goal = editingRoadmapGoal,
-            viewModel = viewModel,
-            onDismiss = {
-                viewModel.showAddRoadmapGoalDialog.value = false
-                viewModel.editingRoadmapGoal.value = null
-            }
-        )
-    }
-
-    val showAddRoadmapStep by viewModel.showAddRoadmapStepDialog.collectAsState()
-    val editingRoadmapStep by viewModel.editingRoadmapStep.collectAsState()
-    val roadmapStepGoalId by viewModel.roadmapStepGoalId.collectAsState()
-    val roadmapStepParentId by viewModel.roadmapStepParentId.collectAsState()
-    if (showAddRoadmapStep) {
-        RoadmapStepDialog(
-            step = editingRoadmapStep,
-            goalId = roadmapStepGoalId,
-            parentId = roadmapStepParentId,
-            viewModel = viewModel,
-            onDismiss = {
-                viewModel.showAddRoadmapStepDialog.value = false
-                viewModel.editingRoadmapStep.value = null
-            }
-        )
-    }
-
-    val showRoadmapTagDialog by viewModel.showRoadmapTagDialog.collectAsState()
-    if (showRoadmapTagDialog) {
-        RoadmapTagDialog(
-            viewModel = viewModel,
-            onDismiss = { viewModel.showRoadmapTagDialog.value = false }
-        )
-    }
     }
 }

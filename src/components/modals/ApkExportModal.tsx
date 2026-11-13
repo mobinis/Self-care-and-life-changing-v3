@@ -35,7 +35,6 @@ import {
 import { useApp } from '../../context/AppContext';
 import {
   getAvailableAiModels,
-  downloadOrCacheAiModel,
   AI_SUGGESTED_RESOURCES,
   downloadSuggestedResource,
   exportCopilotSession,
@@ -45,6 +44,20 @@ import {
 } from '../../utils/copilotEngine';
 import { soundManager } from '../../utils/soundHaptics';
 import { AiModelOption, AiSuggestedDownloadResource } from '../../types';
+
+interface ApkStatusResponse {
+  apkAvailable: boolean;
+  apkFileName: string;
+  apkSize: number;
+  apkSha256: string | null;
+  apkDownloadUrl: string;
+  legacyDownloadUrl?: string;
+  zipAvailable: boolean;
+  zipSize: number;
+  repoUrl?: string;
+  actionsUrl?: string;
+  releasesUrl?: string;
+}
 
 interface ApkExportModalProps {
   isOpen: boolean;
@@ -75,15 +88,31 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
     fileSizeMb: number;
   } | null>(null);
 
-  // Model download progress
-  const [downloadingModelId, setDownloadingModelId] = useState<string | null>(null);
-  const [downloadProgress, setDownloadProgress] = useState<number>(0);
   const [hardwareInfo, setHardwareInfo] = useState<HardwareCapabilityInfo | null>(null);
+  const [apkStatus, setApkStatus] = useState<ApkStatusResponse | null>(null);
+  const [isLoadingStatus, setIsLoadingStatus] = useState(false);
 
   useEffect(() => {
-    if (isOpen) {
-      setHardwareInfo(checkHardwareCapability());
-    }
+    if (!isOpen) return;
+    setHardwareInfo(checkHardwareCapability());
+    let active = true;
+    setIsLoadingStatus(true);
+    fetch('/api/apk-status', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: ApkStatusResponse | null) => {
+        if (active && data) {
+          setApkStatus(data);
+        }
+      })
+      .catch(() => {
+        if (active) setApkStatus(null);
+      })
+      .finally(() => {
+        if (active) setIsLoadingStatus(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [isOpen]);
 
   useEffect(() => {
@@ -136,10 +165,15 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
       setAuthError('Please sign in with Google first to grant Drive file upload permission.');
       return;
     }
+    if (target === 'apk' && !apkStatus?.apkAvailable) {
+      setUploadError('No compiled .apk binary is currently present on the server disk. Upload the Android Source ZIP or build via GitHub Actions first.');
+      return;
+    }
     const fileName = target === 'apk'
-      ? 'bloomquest-release.zip'
-      : 'bloomquest-source.zip';
-    const fileSizeMb = target === 'apk' ? 31.2 : 12.5;
+      ? (apkStatus?.apkFileName || 'BloomQuest-v5.apk')
+      : 'BloomQuest-Restored-Checkpoint-Android.zip';
+    const rawBytes = target === 'apk' ? (apkStatus?.apkSize || 0) : (apkStatus?.zipSize || 9783000);
+    const fileSizeMb = Number((rawBytes / (1024 * 1024)).toFixed(2)) || (target === 'apk' ? 1.5 : 9.3);
     setPendingConfirmAction({ target, fileName, fileSizeMb });
   };
 
@@ -155,7 +189,7 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
 
     try {
       const downloadPath = target === 'apk'
-        ? '/downloads/BloomQuest-Restored-Checkpoint.apk'
+        ? (apkStatus?.apkDownloadUrl || '/downloads/BloomQuest-v5.apk')
         : '/downloads/BloomQuest-Restored-Checkpoint-Android.zip';
 
       setUploadProgress({
@@ -190,49 +224,16 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
     }
   };
 
-  // Change Active AI Model
+  // Select Built-In AI Engine vs External Weights Notice
   const handleSelectModel = (model: AiModelOption) => {
-    if (model.id === selectedModelId) return;
-    if (!model.downloaded) {
-      handleDownloadModel(model);
+    if (model.id !== 'heuristic-vector') {
+      showToast('External weights are not bundled in this offline package. View specs on Hugging Face or keep the Built-in Instant Engine.');
       return;
     }
+    if (model.id === selectedModelId) return;
     setState(prev => ({ ...prev, selectedAiModelId: model.id }));
     soundManager.playChime('success');
-    showToast(`⚡ Active AI Model Switched to: ${model.name}`);
-  };
-
-  // Download & Cache AI Model Weights
-  const handleDownloadModel = async (model: AiModelOption) => {
-    if (downloadingModelId) return;
-    setDownloadingModelId(model.id);
-    setDownloadProgress(5);
-    soundManager.playChime('click');
-
-    try {
-      await downloadOrCacheAiModel(model.id, pct => {
-        setDownloadProgress(pct);
-      });
-
-      setState(prev => {
-        const existing = prev.downloadedAiModelIds || ['heuristic-vector'];
-        const nextDownloaded = existing.includes(model.id) ? existing : [...existing, model.id];
-        return {
-          ...prev,
-          downloadedAiModelIds: nextDownloaded,
-          selectedAiModelId: model.id
-        };
-      });
-
-      soundManager.playChime('levelUp');
-      showToast(`📦 Downloaded & Cached: ${model.name}!`);
-      awardXp(25, `Downloaded ${model.name}`);
-    } catch {
-      showToast(`⚠️ Could not complete download for ${model.name}`);
-    } finally {
-      setDownloadingModelId(null);
-      setDownloadProgress(0);
-    }
+    showToast(`Active AI Engine Set: ${model.name}`);
   };
 
   // Download AI Generated Resource / Blueprint
@@ -352,38 +353,74 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
 
             {/* Direct Device Download Card */}
             <div className="p-4 rounded-2xl bg-[#121614] border border-[#384A41]/80 space-y-3 light:bg-white light:border-[#E5E3DA]">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Download className="w-4 h-4 text-[#34D399]" />
                   <h3 className="text-xs font-black uppercase tracking-wider text-[#859A90]">
-                    Direct Device Download (Verified Binaries)
+                    Device Deliverables (Live Server Status)
                   </h3>
                 </div>
-                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#2A5643]/60 text-[#34D399]">
-                  Ready to Install
-                </span>
+                {isLoadingStatus ? (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#242D29] text-[#859A90]">
+                    Checking disk...
+                  </span>
+                ) : apkStatus?.apkAvailable ? (
+                  <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#2A5643]/60 text-[#34D399]">
+                    APK Built Locally
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#2E2308] text-[#E5A93C] border border-[#E5A93C]/40">
+                    APK Requires CI / Android SDK
+                  </span>
+                )}
               </div>
 
-              {/* Host 1: Direct Fast Download Mirrored Binaries */}
+              {/* Host 1: Live Verified Deliverables */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <a
-                  href="/downloads/BloomQuest-v2.5.0.apk"
-                  download="BloomQuest-v2.5.0.apk"
-                  className="flex flex-col justify-between p-3 rounded-2xl bg-[#2A5643] border border-[#3D7D62] hover:bg-[#3D7D62] text-white transition-all shadow-md group active:scale-95"
-                >
-                  <div className="flex items-center gap-2">
-                    <Smartphone className="w-4 h-4 text-[#34D399] group-hover:scale-110 transition-transform" />
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#1B211E]/40 text-white">Direct APK</span>
-                  </div>
-                  <div className="mt-2 text-left">
-                    <p className="text-xs font-bold leading-tight">Installable APK</p>
-                    <p className="text-[10px] text-[#A5C68A]">1.07 MB • Android 5.1–15</p>
-                  </div>
-                  <div className="mt-2 flex items-center justify-between text-[10px] text-[#A5C68A] pt-1.5 border-t border-white/15">
-                    <span>Host: Local / CDN</span>
-                    <Download className="w-3.5 h-3.5 text-white" />
-                  </div>
-                </a>
+                {apkStatus?.apkAvailable ? (
+                  <a
+                    href={apkStatus.apkDownloadUrl}
+                    download={apkStatus.apkFileName}
+                    className="flex flex-col justify-between p-3 rounded-2xl bg-[#2A5643] border border-[#3D7D62] hover:bg-[#3D7D62] text-white transition-all shadow-md group active:scale-95"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Smartphone className="w-4 h-4 text-[#34D399] group-hover:scale-110 transition-transform" />
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#1B211E]/40 text-white">Direct APK</span>
+                    </div>
+                    <div className="mt-2 text-left">
+                      <p className="text-xs font-bold leading-tight">{apkStatus.apkFileName}</p>
+                      <p className="text-[10px] text-[#A5C68A]">
+                        {(apkStatus.apkSize / (1024 * 1024)).toFixed(2)} MB • Android 8.0–15
+                      </p>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between text-[10px] text-[#A5C68A] pt-1.5 border-t border-white/15">
+                      <span>Host: Verified Local Disk</span>
+                      <Download className="w-3.5 h-3.5 text-white" />
+                    </div>
+                  </a>
+                ) : (
+                  <a
+                    href={apkStatus?.actionsUrl || 'https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/build-apk.yml'}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex flex-col justify-between p-3 rounded-2xl bg-[#242D29]/80 border border-[#E5A93C]/40 hover:border-[#E5A93C] text-[#F4F7F4] transition-all group light:bg-[#FAF9F5] light:text-[#1C221E]"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Smartphone className="w-4 h-4 text-[#E5A93C]" />
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#2E2308] text-[#E5A93C]">CI Build Needed</span>
+                    </div>
+                    <div className="mt-2 text-left">
+                      <p className="text-xs font-bold leading-tight">No Local APK Binary</p>
+                      <p className="text-[10px] text-[#859A90]">
+                        Android SDK unavailable in container. Build APK via GitHub Actions or Android Studio.
+                      </p>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between text-[10px] text-[#E5A93C] pt-1.5 border-t border-[#384A41]/60">
+                      <span>Open CI Workflow</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </div>
+                  </a>
+                )}
 
                 <a
                   href="/downloads/BloomQuest-Restored-Checkpoint-Android.zip"
@@ -396,10 +433,12 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                   </div>
                   <div className="mt-2 text-left">
                     <p className="text-xs font-bold leading-tight">Android Project ZIP</p>
-                    <p className="text-[10px] text-[#859A90]">9.33 MB • Source + Assets</p>
+                    <p className="text-[10px] text-[#859A90]">
+                      {apkStatus?.zipSize ? `${(apkStatus.zipSize / (1024 * 1024)).toFixed(2)} MB` : 'Source + Assets'}
+                    </p>
                   </div>
                   <div className="mt-2 flex items-center justify-between text-[10px] text-[#859A90] pt-1.5 border-t border-[#384A41]/60">
-                    <span>Host: Local / CDN</span>
+                    <span>Host: Verified Archive</span>
                     <Download className="w-3.5 h-3.5 text-[#859A90] group-hover:text-[#F4F7F4]" />
                   </div>
                 </a>
@@ -415,10 +454,10 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                   </div>
                   <div className="mt-2 text-left">
                     <p className="text-xs font-bold leading-tight">Web Dist Bundle</p>
-                    <p className="text-[10px] text-[#859A90]">6.0 MB • Self-hostable</p>
+                    <p className="text-[10px] text-[#859A90]">Self-hostable static bundle</p>
                   </div>
                   <div className="mt-2 flex items-center justify-between text-[10px] text-[#859A90] pt-1.5 border-t border-[#384A41]/60">
-                    <span>Host: Applet CDN</span>
+                    <span>Host: Applet Server</span>
                     <Download className="w-3.5 h-3.5 text-[#859A90] group-hover:text-[#F4F7F4]" />
                   </div>
                 </a>
@@ -427,11 +466,11 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
               {/* Host 2 & 3: External File Hosts & Repositories */}
               <div className="pt-2 border-t border-[#384A41]/50 space-y-2">
                 <span className="text-[10px] font-black uppercase tracking-wider text-[#859A90]">
-                  External Mirrors & Cloud Hosts
+                  External Mirrors & Cloud CI
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <a
-                    href="https://github.com/mobinis/Self-care-and-life-changing-v3/releases"
+                    href={apkStatus?.releasesUrl || 'https://github.com/mobinis/Self-care-and-life-changing-v3/releases'}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center justify-between p-2.5 rounded-xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] text-xs font-bold text-[#F4F7F4] hover:bg-[#242D29] transition-all light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
@@ -440,40 +479,42 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                       <ExternalLink className="w-3.5 h-3.5 text-[#34D399]" />
                       <span>GitHub Releases Host</span>
                     </div>
-                    <span className="text-[10px] text-[#859A90]">v2.5.0 Tags</span>
+                    <span className="text-[10px] text-[#859A90]">Tags</span>
                   </a>
 
                   <a
-                    href="https://github.com/mobinis/Self-care-and-life-changing-v3/actions"
+                    href={apkStatus?.actionsUrl || 'https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/build-apk.yml'}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center justify-between p-2.5 rounded-xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] text-xs font-bold text-[#F4F7F4] hover:bg-[#242D29] transition-all light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
                   >
                     <div className="flex items-center gap-2">
                       <ExternalLink className="w-3.5 h-3.5 text-[#38BDF8]" />
-                      <span>GitHub CI Build Artifacts</span>
+                      <span>GitHub CI APK Builder</span>
                     </div>
-                    <span className="text-[10px] text-[#859A90]">Automated CI</span>
+                    <span className="text-[10px] text-[#859A90]">build-apk.yml</span>
                   </a>
                 </div>
 
-                {/* SHA-256 Checksum pill */}
-                <div className="p-2.5 rounded-xl bg-[#161C19] border border-[#384A41]/70 flex items-center justify-between gap-2 text-[10px] font-mono text-[#859A90]">
-                  <div className="truncate">
-                    <span className="text-[#34D399] font-bold">SHA-256: </span>
-                    <span>76dc9ddf00e0fa8f3ff9acb368ea02c7fd8b43b6ed410fda12749ba802bb0acf</span>
+                {/* Live SHA-256 Checksum pill only shown when real APK file exists on disk */}
+                {apkStatus?.apkAvailable && apkStatus.apkSha256 && (
+                  <div className="p-2.5 rounded-xl bg-[#161C19] border border-[#384A41]/70 flex items-center justify-between gap-2 text-[10px] font-mono text-[#859A90]">
+                    <div className="truncate">
+                      <span className="text-[#34D399] font-bold">SHA-256: </span>
+                      <span>{apkStatus.apkSha256}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(apkStatus.apkSha256 || '');
+                        showToast('SHA-256 checksum copied to clipboard');
+                      }}
+                      className="px-2 py-0.5 rounded bg-[#242D29] hover:bg-[#3D7D62] text-white shrink-0 font-bold transition-all text-[9px]"
+                    >
+                      Copy
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText('76dc9ddf00e0fa8f3ff9acb368ea02c7fd8b43b6ed410fda12749ba802bb0acf');
-                      showToast('📋 SHA-256 checksum copied to clipboard');
-                    }}
-                    className="px-2 py-0.5 rounded bg-[#242D29] hover:bg-[#3D7D62] text-white shrink-0 font-bold transition-all text-[9px]"
-                  >
-                    Copy
-                  </button>
-                </div>
+                )}
               </div>
             </div>
 
@@ -546,11 +587,11 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <button
                       onClick={() => requestUploadConfirmation('apk')}
-                      disabled={isUploading}
+                      disabled={isUploading || !apkStatus?.apkAvailable}
                       className="flex items-center justify-center gap-2 p-3 rounded-xl bg-[#2A5643] border border-[#3D7D62] text-[#E8F3ED] hover:bg-[#3D7D62] active:scale-95 transition-all text-xs font-bold disabled:opacity-50"
                     >
                       <Smartphone className="w-4 h-4" />
-                      <span>Upload APK to Drive</span>
+                      <span>{apkStatus?.apkAvailable ? 'Upload APK to Drive' : 'APK Unavailable Locally'}</span>
                     </button>
 
                     <button
@@ -685,16 +726,16 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-black uppercase tracking-wider text-[#859A90]">
-                  Select or Download Model Weights
+                  Built-In Engine & External Reference Specs
                 </h3>
                 <span className="text-[11px] text-[#859A90]">
-                  {modelsList.filter(m => m.downloaded).length} of {modelsList.length} Ready
+                  1 Built-In • {modelsList.length - 1} External
                 </span>
               </div>
 
               {modelsList.map(model => {
-                const isDownloadingThis = downloadingModelId === model.id;
-                const isCurrentActive = model.id === selectedModelId;
+                const isBuiltIn = model.id === 'heuristic-vector';
+                const isCurrentActive = model.id === selectedModelId || isBuiltIn;
 
                 return (
                   <div
@@ -711,9 +752,13 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                           <h4 className="text-sm font-black text-[#F4F7F4] light:text-[#1C221E]">
                             {model.name}
                           </h4>
-                          {isCurrentActive && (
+                          {isBuiltIn ? (
                             <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-[#3D7D62] text-white">
-                              Active AI
+                              Active Built-In
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-[#242D29] text-[#E5A93C] border border-[#E5A93C]/30">
+                              External Spec
                             </span>
                           )}
                           <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#242D29] text-[#859A90] border border-[#384A41] light:bg-[#FAF9F5]">
@@ -735,25 +780,6 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                         </div>
                       </div>
                     </div>
-
-                    {/* Download Progress Bar */}
-                    {isDownloadingThis && (
-                      <div className="mt-3 p-2.5 rounded-xl bg-black/30 border border-[#3D7D62]/40 space-y-1.5">
-                        <div className="flex items-center justify-between text-xs font-bold">
-                          <span className="text-[#34D399] flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-[#34D399] animate-ping" />
-                            <span>Downloading & Caching Model Weights...</span>
-                          </span>
-                          <span className="font-mono text-[#F4F7F4]">{downloadProgress}%</span>
-                        </div>
-                        <div className="w-full h-2 rounded-full bg-[#242D29] overflow-hidden">
-                          <div
-                            className="h-full bg-gradient-to-r from-[#3D7D62] to-[#34D399] transition-all duration-200"
-                            style={{ width: `${downloadProgress}%` }}
-                          />
-                        </div>
-                      </div>
-                    )}
 
                     {/* Bottom Action Bar */}
                     <div className="flex items-center justify-between gap-2 mt-3.5 pt-2.5 border-t border-[#384A41]/40 flex-wrap">
@@ -781,28 +807,25 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                       </div>
 
                       <div className="flex items-center gap-2">
-                        {isCurrentActive ? (
-                          <div className="px-3 py-1.5 rounded-xl bg-[#3D7D62]/20 border border-[#3D7D62]/50 text-xs font-black text-[#34D399] flex items-center gap-1.5">
-                            <Check className="w-3.5 h-3.5" />
-                            <span>Currently Active AI</span>
-                          </div>
-                        ) : model.downloaded ? (
+                        {isBuiltIn ? (
                           <button
+                            type="button"
                             onClick={() => handleSelectModel(model)}
-                            className="px-3.5 py-1.5 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
+                            className="px-3 py-1.5 rounded-xl bg-[#3D7D62]/20 border border-[#3D7D62]/50 text-xs font-black text-[#34D399] flex items-center gap-1.5"
                           >
-                            <Zap className="w-3.5 h-3.5" />
-                            <span>Switch to Model</span>
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Running On-Device</span>
                           </button>
                         ) : (
-                          <button
-                            onClick={() => handleDownloadModel(model)}
-                            disabled={downloadingModelId !== null}
-                            className="px-3.5 py-1.5 rounded-xl bg-[#E5A93C] hover:bg-[#D4982B] disabled:opacity-50 text-[#121413] text-xs font-black flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
+                          <a
+                            href={model.huggingFaceUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3.5 py-1.5 rounded-xl bg-[#242D29] hover:bg-[#384A41] border border-[#384A41] text-[#F4F7F4] text-xs font-bold flex items-center gap-1.5 transition-all"
                           >
-                            <Download className="w-3.5 h-3.5" />
-                            <span>Download ({model.sizeLabel})</span>
-                          </button>
+                            <ExternalLink className="w-3.5 h-3.5 text-[#E5A93C]" />
+                            <span>Inspect External Weights</span>
+                          </a>
                         )}
                       </div>
                     </div>

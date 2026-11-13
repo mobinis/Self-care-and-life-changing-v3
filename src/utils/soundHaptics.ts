@@ -1,10 +1,12 @@
 // Audio & Ambient Soundscape Synthesizer via Web Audio API + Capacitor Haptics
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
+import { resolveMediaUri } from '../services/mediaStore';
 
 class SoundHapticsManager {
   private ctx: AudioContext | null = null;
   private ambientSource: AudioNode | null = null;
   private isAmbientPlaying: boolean = false;
+  private activeCustomAudio: HTMLAudioElement | null = null;
 
   private initCtx() {
     if (!this.ctx) {
@@ -314,12 +316,112 @@ class SoundHapticsManager {
 
   private alarmInterval: ReturnType<typeof setInterval> | null = null;
 
+  playPresetPreview(presetId: string) {
+    try {
+      this.initCtx();
+      if (!this.ctx) {
+        this.playChime('reminder');
+        return;
+      }
+      const now = this.ctx.currentTime;
+      const playTone = (freq: number, offset: number, dur: number, type: OscillatorType = 'sine', vol = 0.22) => {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now + offset);
+        gain.gain.setValueAtTime(vol, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + dur + 0.02);
+      };
+
+      switch (presetId) {
+        case 'crystal_chime':
+        case 'sine_chime':
+          playTone(1046.5, 0, 0.35, 'sine');
+          playTone(1318.5, 0.1, 0.45, 'sine');
+          break;
+        case 'gentle_harp':
+          [392, 493.88, 587.33, 783.99].forEach((f, idx) => playTone(f, idx * 0.07, 0.4, 'triangle', 0.18));
+          break;
+        case 'digital_pulse':
+        case 'digital_siren':
+          playTone(920, 0, 0.14, 'square', 0.15);
+          playTone(1180, 0.16, 0.14, 'square', 0.15);
+          break;
+        case 'referee_whistle':
+          this.playWhistle();
+          break;
+        case 'urgent_beacon':
+          this.playChime('urgent');
+          break;
+        case 'zen_bell':
+        case 'tibetan_bell':
+        default:
+          this.playChime('reminder');
+          break;
+      }
+    } catch {
+      // ignore autoplay blocks
+    }
+  }
+
+  async playCustomAudio(uriOrRef?: string, loop: boolean = false, onEnded?: () => void): Promise<boolean> {
+    if (!uriOrRef) return false;
+    const resolved = await resolveMediaUri(uriOrRef);
+    if (!resolved || (!resolved.startsWith('data:audio') && !resolved.startsWith('blob:') && !resolved.startsWith('http'))) {
+      return false;
+    }
+
+    try {
+      if (this.activeCustomAudio) {
+        this.activeCustomAudio.pause();
+        this.activeCustomAudio = null;
+      }
+      const audio = new Audio(resolved);
+      audio.loop = loop;
+      this.activeCustomAudio = audio;
+      if (!loop) {
+        audio.onended = () => {
+          if (this.activeCustomAudio === audio) {
+            this.activeCustomAudio = null;
+          }
+          onEnded?.();
+        };
+        audio.onerror = () => {
+          if (this.activeCustomAudio === audio) {
+            this.activeCustomAudio = null;
+          }
+          onEnded?.();
+        };
+      }
+      await audio.play();
+      return true;
+    } catch {
+      onEnded?.();
+      return false;
+    }
+  }
+
   // Loud continuous alarm loop for time-block hard alarms and urgent reminders
-  startContinuousAlarm() {
+  async startContinuousAlarm(soundPreset?: string, customAudioUri?: string) {
     this.stopContinuousAlarm();
-    this.playChime('urgent');
+
+    if (customAudioUri) {
+      const startedCustom = await this.playCustomAudio(customAudioUri, true);
+      if (startedCustom) {
+        this.vibrate([80, 60, 80, 60, 120]);
+        return;
+      }
+    }
+
+    const activePreset = soundPreset || 'urgent_beacon';
+    this.playPresetPreview(activePreset);
     this.alarmInterval = setInterval(() => {
-      this.playChime('urgent');
+      this.playPresetPreview(activePreset);
     }, 900);
   }
 
@@ -327,6 +429,15 @@ class SoundHapticsManager {
     if (this.alarmInterval) {
       clearInterval(this.alarmInterval);
       this.alarmInterval = null;
+    }
+    if (this.activeCustomAudio) {
+      try {
+        this.activeCustomAudio.pause();
+        this.activeCustomAudio.currentTime = 0;
+      } catch {
+        // ignore
+      }
+      this.activeCustomAudio = null;
     }
   }
 }

@@ -32,7 +32,6 @@ import {
   COPILOT_TOOLS,
   getAvailableAiModels,
   getSmartModelRecommendation,
-  downloadOrCacheAiModel,
   AI_SUGGESTED_RESOURCES,
   downloadSuggestedResource,
   exportCopilotSession
@@ -57,10 +56,6 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
   const [inputPrompt, setInputPrompt] = useState<string>('');
   const [hardwareInfo, setHardwareInfo] = useState<HardwareCapabilityInfo | null>(null);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
-
-  // Model download progress state
-  const [downloadingModelId, setDownloadingModelId] = useState<string | null>(null);
-  const [downloadProgress, setDownloadProgress] = useState<number>(0);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -171,49 +166,16 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
     }
   };
 
-  // Switch Active Model
+  // Select Built-in Engine vs External Reference Profile
   const handleSelectModel = (model: AiModelOption) => {
-    if (model.id === selectedModelId) return;
-    if (!model.downloaded) {
-      handleDownloadModel(model);
+    if (model.id !== 'heuristic-vector') {
+      showToast('External neural weights are not bundled in this offline build. View specs on Hugging Face or keep using the Built-in Instant Engine.');
       return;
     }
+    if (model.id === selectedModelId) return;
     setState(prev => ({ ...prev, selectedAiModelId: model.id }));
     soundManager.playChime('success');
-    showToast(`⚡ Active model switched to: ${model.name}`);
-  };
-
-  // Download / Cache Model Weights
-  const handleDownloadModel = async (model: AiModelOption) => {
-    if (downloadingModelId) return;
-    setDownloadingModelId(model.id);
-    setDownloadProgress(5);
-    soundManager.playChime('click');
-
-    try {
-      await downloadOrCacheAiModel(model.id, pct => {
-        setDownloadProgress(pct);
-      });
-
-      setState(prev => {
-        const existing = prev.downloadedAiModelIds || ['heuristic-vector'];
-        const nextDownloaded = existing.includes(model.id) ? existing : [...existing, model.id];
-        return {
-          ...prev,
-          downloadedAiModelIds: nextDownloaded,
-          selectedAiModelId: model.id
-        };
-      });
-
-      soundManager.playChime('levelUp');
-      showToast(`📦 Downloaded & Cached: ${model.name}!`);
-      awardXp(25, `Downloaded ${model.name}`);
-    } catch {
-      showToast(`⚠️ Could not complete download for ${model.name}`);
-    } finally {
-      setDownloadingModelId(null);
-      setDownloadProgress(0);
-    }
+    showToast(`Active engine set to: ${model.name}`);
   };
 
   // Download AI Suggested Resource
@@ -362,16 +324,16 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-black uppercase tracking-wider text-[#859A90]">
-                  Available On-Device Models
+                  Built-In Engine & External Reference Specs
                 </h3>
                 <span className="text-[11px] text-[#859A90]">
-                  {modelsList.filter(m => m.downloaded).length} of {modelsList.length} Ready
+                  1 Built-In • {modelsList.length - 1} External
                 </span>
               </div>
 
               {modelsList.map(model => {
-                const isDownloadingThis = downloadingModelId === model.id;
-                const isCurrentActive = model.id === selectedModelId;
+                const isBuiltIn = model.id === 'heuristic-vector';
+                const isCurrentActive = model.id === selectedModelId || isBuiltIn;
 
                 return (
                   <div
@@ -388,9 +350,13 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
                           <h4 className="text-sm font-black text-[#F4F7F4] light:text-[#1C221E]">
                             {model.name}
                           </h4>
-                          {isCurrentActive && (
+                          {isBuiltIn ? (
                             <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-[#3D7D62] text-white">
-                              Active AI
+                              Active Built-In
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-[#242D29] text-[#E5A93C] border border-[#E5A93C]/30">
+                              External Spec
                             </span>
                           )}
                           <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#242D29] text-[#859A90] border border-[#384A41] light:bg-[#FAF9F5]">
@@ -412,25 +378,6 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
                         </div>
                       </div>
                     </div>
-
-                    {/* Download Progress Bar if downloading */}
-                    {isDownloadingThis && (
-                      <div className="mt-3 p-2.5 rounded-xl bg-black/30 border border-[#3D7D62]/40 space-y-1.5">
-                        <div className="flex items-center justify-between text-xs font-bold">
-                          <span className="text-[#34D399] flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-[#34D399] animate-ping" />
-                            <span>Downloading & Caching Model Weights...</span>
-                          </span>
-                          <span className="font-mono text-[#F4F7F4]">{downloadProgress}%</span>
-                        </div>
-                        <div className="w-full h-2 rounded-full bg-[#242D29] overflow-hidden">
-                          <div
-                            className="h-full bg-gradient-to-r from-[#3D7D62] to-[#34D399] transition-all duration-200"
-                            style={{ width: `${downloadProgress}%` }}
-                          />
-                        </div>
-                      </div>
-                    )}
 
                     {/* Bottom Action Bar */}
                     <div className="flex items-center justify-between gap-2 mt-3.5 pt-2.5 border-t border-[#384A41]/40 flex-wrap">
@@ -458,28 +405,25 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
                       </div>
 
                       <div className="flex items-center gap-2">
-                        {isCurrentActive ? (
-                          <div className="px-3 py-1.5 rounded-xl bg-[#3D7D62]/20 border border-[#3D7D62]/50 text-xs font-black text-[#34D399] flex items-center gap-1.5">
+                        {isBuiltIn ? (
+                          <button
+                            type="button"
+                            onClick={() => handleSelectModel(model)}
+                            className="px-3 py-1.5 rounded-xl bg-[#3D7D62]/20 border border-[#3D7D62]/50 text-xs font-black text-[#34D399] flex items-center gap-1.5"
+                          >
                             <Check className="w-3.5 h-3.5" />
                             <span>Running On-Device</span>
-                          </div>
-                        ) : model.downloaded ? (
-                          <button
-                            onClick={() => handleSelectModel(model)}
-                            className="px-3.5 py-1.5 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
-                          >
-                            <Zap className="w-3.5 h-3.5" />
-                            <span>Switch to Model</span>
                           </button>
                         ) : (
-                          <button
-                            onClick={() => handleDownloadModel(model)}
-                            disabled={downloadingModelId !== null}
-                            className="px-3.5 py-1.5 rounded-xl bg-[#E5A93C] hover:bg-[#D4982B] disabled:opacity-50 text-[#121413] text-xs font-black flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
+                          <a
+                            href={model.huggingFaceUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3.5 py-1.5 rounded-xl bg-[#242D29] hover:bg-[#384A41] border border-[#384A41] text-[#F4F7F4] text-xs font-bold flex items-center gap-1.5 transition-all"
                           >
-                            <Download className="w-3.5 h-3.5" />
-                            <span>Download ({model.sizeLabel})</span>
-                          </button>
+                            <ExternalLink className="w-3.5 h-3.5 text-[#E5A93C]" />
+                            <span>Inspect External Weights</span>
+                          </a>
                         )}
                       </div>
                     </div>

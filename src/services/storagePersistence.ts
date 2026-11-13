@@ -173,6 +173,7 @@ class StoragePersistenceService {
 
   /**
    * Save payload to Layer 2 (Capacitor Preferences & LocalStorage)
+   * Stores a single canonical key per variant and guards against 5MB quota overflow.
    */
   async saveToLayer2(variantId: AppVariantId, state: AppState): Promise<void> {
     const key = this.getStorageKey(variantId);
@@ -182,7 +183,18 @@ class StoragePersistenceService {
       version: state.v || STORAGE_VERSION,
       data: state
     };
-    const jsonStr = JSON.stringify(payload);
+
+    let jsonStr = JSON.stringify(payload);
+    if (jsonStr.length > 3_500_000) {
+      // Strip inline base64 data:image / data:audio payloads in Layer 2 mirror (Layer 1 IndexedDB & mediaStore retain full assets)
+      const lightweightJson = JSON.stringify(payload, (_k, val) => {
+        if (typeof val === 'string' && val.startsWith('data:') && val.length > 2048) {
+          return undefined;
+        }
+        return val;
+      });
+      jsonStr = lightweightJson;
+    }
 
     try {
       await Preferences.set({ key, value: jsonStr });
@@ -192,14 +204,15 @@ class StoragePersistenceService {
 
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
+        // Purge legacy duplicate mirrors to reclaim quota once migrated
+        window.localStorage.removeItem('bloomquest_state_v22');
+        window.localStorage.removeItem('bloomquest_state_v20');
+        window.localStorage.removeItem('bloomquest_state_v19');
+        window.localStorage.removeItem('bloomquest_pre_v22_migration_backup');
         window.localStorage.setItem(key, jsonStr);
-        window.localStorage.setItem('bloomquest_state_v22', JSON.stringify(state));
-        // Mirror canonical storage keys for backward compatibility without recreating removed legacy timeblocking keys
-        window.localStorage.setItem('bloomquest_state_v20', JSON.stringify(state));
-        window.localStorage.setItem('bloomquest_state_v19', JSON.stringify(state));
       }
     } catch {
-      // ignore
+      // Quota exhausted on Layer 2 mirror; Layer 1 IndexedDB retains full state
     }
   }
 

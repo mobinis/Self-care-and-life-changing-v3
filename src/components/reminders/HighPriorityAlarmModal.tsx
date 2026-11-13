@@ -1,19 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { AdvancedReminder, AlertLevel } from '../../types';
+import { AdvancedReminder, FrictionReason } from '../../types';
 import { soundManager } from '../../utils/soundHaptics';
 import confetti from 'canvas-confetti';
-import { FrictionLogModal } from '../habits/FrictionLogModal';
 import {
   Bell,
   Clock,
   CheckCircle2,
   AlertTriangle,
-  RotateCcw,
-  Sparkles,
-  Volume2,
-  Calendar,
-  X
+  Volume2
 } from 'lucide-react';
 
 interface Props {
@@ -21,26 +16,43 @@ interface Props {
   onClose?: () => void;
 }
 
+const FRICTION_REASON_OPTIONS: { id: FrictionReason; label: string }[] = [
+  { id: 'low_energy', label: '⚡ Not enough energy' },
+  { id: 'lack_of_focus', label: '🎯 Lack of focus' },
+  { id: 'unclear_steps', label: '❓ Unclear instructions' },
+  { id: 'environment_distraction', label: '📱 Distraction / Interruption' },
+  { id: 'need_more_time', label: '⏳ Need more time' },
+  { id: 'overwhelmed', label: '🌊 Feeling overwhelmed' }
+];
+
 export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder, onClose }) => {
   const {
     activeAlarmReminder,
     dismissActiveAlarm,
     snoozeActiveAlarm,
     awardXp,
-    awardCoins
+    awardCoins,
+    logFriction,
+    showToast
   } = useApp();
 
   const reminder = propReminder || activeAlarmReminder;
   const [secondsElapsed, setSecondsElapsed] = useState<number>(0);
-  const [customSnoozeMinutes, setCustomSnoozeMinutes] = useState<number>(10);
-  const [showCustomSnooze, setShowCustomSnooze] = useState<boolean>(false);
   const [isMuted, setIsMuted] = useState<boolean>(false);
-  const [isFrictionOpen, setIsFrictionOpen] = useState<boolean>(false);
+  const [selectedFrictionReason, setSelectedFrictionReason] = useState<FrictionReason | null>(null);
+  const [frictionNote, setFrictionNote] = useState<string>('');
+  const [frictionWarning, setFrictionWarning] = useState<boolean>(false);
 
   useEffect(() => {
     if (!reminder) return;
-    // Loud continuous siren alarm sound + strong vibration
-    soundManager.startContinuousAlarm();
+    setSecondsElapsed(0);
+    setIsMuted(false);
+    setSelectedFrictionReason(null);
+    setFrictionNote('');
+    setFrictionWarning(false);
+
+    const customAudio = reminder.customAudioUrl || reminder.customAudioKey;
+    soundManager.startContinuousAlarm(reminder.soundPreset, customAudio);
 
     const interval = setInterval(() => {
       setSecondsElapsed(prev => prev + 1);
@@ -56,7 +68,8 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
 
   const toggleMute = () => {
     if (isMuted) {
-      soundManager.startContinuousAlarm();
+      const customAudio = reminder.customAudioUrl || reminder.customAudioKey;
+      soundManager.startContinuousAlarm(reminder.soundPreset, customAudio);
       setIsMuted(false);
     } else {
       soundManager.stopContinuousAlarm();
@@ -74,33 +87,64 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
     else dismissActiveAlarm();
   };
 
-  const handleSnooze = (minutes: number) => {
+  const confirmSnoozeWithFriction = (minutes: number) => {
+    if (!selectedFrictionReason) {
+      setFrictionWarning(true);
+      soundManager.playChime('click');
+      showToast('⚠️ Select why you need to snooze first.');
+      return;
+    }
+
+    logFriction({
+      id: `fric_${Date.now()}`,
+      taskId: reminder.id,
+      taskTitle: reminder.title,
+      reason: selectedFrictionReason,
+      customNote: frictionNote.trim() || undefined,
+      actionTaken: 'snooze',
+      snoozeDurationMinutes: minutes,
+      timestamp: Date.now()
+    });
+
     soundManager.stopContinuousAlarm();
     soundManager.playChime('click');
     if (onClose) onClose();
     else snoozeActiveAlarm(minutes);
   };
 
-  const alertLevelColors: Record<AlertLevel, { bg: string; text: string; border: string }> = {
-    quiet: { bg: 'bg-slate-800/80', text: 'text-slate-300', border: 'border-slate-700' },
-    normal: { bg: 'bg-[#252D22]', text: 'text-[#87A96B]', border: 'border-[#33402E]' },
-    noticeable: { bg: 'bg-emerald-950/80', text: 'text-emerald-400', border: 'border-emerald-700/60' },
-    strong: { bg: 'bg-amber-950/80', text: 'text-amber-400', border: 'border-amber-700/60' },
-    persistent: { bg: 'bg-orange-950/90', text: 'text-orange-400', border: 'border-orange-600' },
-    high_priority: { bg: 'bg-rose-950/95', text: 'text-rose-400', border: 'border-rose-600' }
+  const confirmDismissWithFriction = () => {
+    if (!selectedFrictionReason) {
+      setFrictionWarning(true);
+      soundManager.playChime('click');
+      showToast('⚠️ Log why this alarm was missed before dismissing.');
+      return;
+    }
+
+    logFriction({
+      id: `fric_${Date.now()}`,
+      taskId: reminder.id,
+      taskTitle: reminder.title,
+      reason: selectedFrictionReason,
+      customNote: frictionNote.trim() || undefined,
+      actionTaken: 'miss',
+      timestamp: Date.now()
+    });
+
+    soundManager.stopContinuousAlarm();
+    soundManager.playChime('click');
+    if (onClose) onClose();
+    else dismissActiveAlarm();
   };
 
-  const levelColor = alertLevelColors[reminder.alertLevel] || alertLevelColors.high_priority;
-
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-fade-in">
-      <div className="relative w-full max-w-lg rounded-3xl bg-[#141A13] border-4 border-rose-500 shadow-2xl overflow-hidden flex flex-col text-white animate-scale-up">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-fade-in overflow-y-auto">
+      <div className="relative w-full max-w-lg my-auto rounded-3xl bg-[#141A13] border-4 border-rose-500 shadow-2xl overflow-hidden flex flex-col text-white animate-scale-up">
         {/* Pulsing Alarm Glow Banner */}
         <div className="h-3 w-full bg-linear-to-r from-rose-500 via-amber-400 to-rose-600 animate-pulse" />
 
-        <div className="p-6 flex flex-col gap-6">
+        <div className="p-5 sm:p-6 flex flex-col gap-5">
           {/* Header & Alert Level Badge & Mute Toggle */}
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-rose-950 text-rose-300 border border-rose-600 flex items-center gap-1.5 animate-pulse">
               <AlertTriangle className="w-3.5 h-3.5" />
               <span>🚨 HIGH-PRIORITY HARD ALARM</span>
@@ -137,6 +181,9 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
               <h2 className="text-2xl font-black text-[#F4F7F2] tracking-tight">
                 {reminder.title}
               </h2>
+              {reminder.reason && (
+                <p className="text-xs text-zinc-300 mt-1">{reminder.reason}</p>
+              )}
               {reminder.snoozeCount > 0 && (
                 <p className="text-xs text-[#E5A93C] font-semibold mt-1">
                   Snoozed {reminder.snoozeCount} {reminder.snoozeCount === 1 ? 'time' : 'times'} previously
@@ -158,7 +205,11 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
               <div className="text-[11px] font-semibold uppercase text-[#859A90] tracking-wider">Sound Tune</div>
               <div className="text-xs font-bold text-[#F4F7F2] capitalize flex items-center justify-center gap-1 mt-1">
                 <Volume2 className="w-3.5 h-3.5 text-[#E5A93C]" />
-                <span>{reminder.soundPreset.replace('_', ' ')}</span>
+                <span>
+                  {(reminder.customAudioUrl || reminder.customAudioKey)
+                    ? 'Device Custom Audio'
+                    : (reminder.soundPreset || 'zen_bell').replace(/_/g, ' ')}
+                </span>
               </div>
             </div>
             <div className="w-px h-8 bg-[#2B3827]" />
@@ -170,86 +221,103 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
             </div>
           </div>
 
-          {/* Action Buttons */}
-          <div className="flex flex-col gap-3">
-            <button
-              onClick={handleAcknowledge}
-              className="w-full py-4 rounded-2xl bg-[#87A96B] text-[#141A13] hover:bg-[#97B97B] font-black text-sm uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 active:scale-98 transition-all"
-            >
-              <CheckCircle2 className="w-5 h-5 stroke-[2.5]" />
-              <span>Acknowledge & Complete (+20 XP)</span>
-            </button>
+          {/* Complete Action */}
+          <button
+            type="button"
+            onClick={handleAcknowledge}
+            className="w-full py-4 rounded-2xl bg-[#87A96B] text-[#141A13] hover:bg-[#97B97B] font-black text-sm uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 active:scale-98 transition-all"
+          >
+            <CheckCircle2 className="w-5 h-5 stroke-[2.5]" />
+            <span>Acknowledge & Complete (+20 XP)</span>
+          </button>
 
-            {/* Snooze Presets Bar */}
-            <div className="flex items-center gap-2">
+          {/* Inline Friction-Logging Selector Required Before Snooze or Miss */}
+          <div className={`p-3.5 rounded-2xl bg-[#1C2419] border flex flex-col gap-2.5 transition-all ${
+            frictionWarning && !selectedFrictionReason ? 'border-amber-400 ring-2 ring-amber-400/30' : 'border-[#2B3827]'
+          }`}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#F4F7F2] uppercase tracking-wider flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                <span>Log Friction Before Snooze or Miss</span>
+              </span>
+              <span className={`text-[10px] font-mono ${selectedFrictionReason ? 'text-emerald-400' : 'text-amber-300'}`}>
+                {selectedFrictionReason ? '✓ Reason selected' : 'Required to snooze/miss'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {FRICTION_REASON_OPTIONS.map((reasonItem) => {
+                const isSelected = selectedFrictionReason === reasonItem.id;
+                return (
+                  <button
+                    key={reasonItem.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedFrictionReason(reasonItem.id);
+                      setFrictionWarning(false);
+                      soundManager.playChime('click');
+                    }}
+                    className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold transition-all text-left truncate ${
+                      isSelected
+                        ? 'bg-amber-500/25 border-amber-400 text-amber-200 ring-1 ring-amber-400/60'
+                        : 'bg-[#252D22] border-[#33402E] text-zinc-300 hover:text-white hover:border-amber-400/60'
+                    }`}
+                  >
+                    {reasonItem.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <input
+              type="text"
+              value={frictionNote}
+              onChange={(e) => setFrictionNote(e.target.value)}
+              placeholder="Optional note (what blocked you right now?)"
+              className="w-full px-3 py-2 rounded-xl bg-[#252D22] border border-[#33402E] text-xs text-white placeholder:text-zinc-500 focus:border-amber-400 focus:outline-hidden"
+            />
+
+            {/* Snooze Presets + Miss Dismiss Bar */}
+            <div className="flex items-center gap-2 pt-2 border-t border-[#2B3827]">
               <button
-                onClick={() => handleSnooze(5)}
-                className="flex-1 py-2.5 rounded-xl bg-[#252D22] border border-[#33402E] text-xs font-bold text-[#F4F7F2] hover:border-[#87A96B] active:scale-95 transition-all"
+                type="button"
+                onClick={() => confirmSnoozeWithFriction(5)}
+                disabled={!selectedFrictionReason}
+                className="flex-1 py-2 rounded-xl bg-[#252D22] border border-[#33402E] text-xs font-bold text-[#F4F7F2] hover:border-[#87A96B] disabled:opacity-45 disabled:cursor-not-allowed active:scale-95 transition-all"
               >
                 Snooze 5m
               </button>
               <button
-                onClick={() => handleSnooze(15)}
-                className="flex-1 py-2.5 rounded-xl bg-[#252D22] border border-[#33402E] text-xs font-bold text-[#F4F7F2] hover:border-[#87A96B] active:scale-95 transition-all"
+                type="button"
+                onClick={() => confirmSnoozeWithFriction(15)}
+                disabled={!selectedFrictionReason}
+                className="flex-1 py-2 rounded-xl bg-[#252D22] border border-[#33402E] text-xs font-bold text-[#F4F7F2] hover:border-[#87A96B] disabled:opacity-45 disabled:cursor-not-allowed active:scale-95 transition-all"
               >
                 Snooze 15m
               </button>
               <button
-                onClick={() => handleSnooze(30)}
-                className="flex-1 py-2.5 rounded-xl bg-[#252D22] border border-[#33402E] text-xs font-bold text-[#F4F7F2] hover:border-[#87A96B] active:scale-95 transition-all"
+                type="button"
+                onClick={() => confirmSnoozeWithFriction(30)}
+                disabled={!selectedFrictionReason}
+                className="flex-1 py-2 rounded-xl bg-[#252D22] border border-[#33402E] text-xs font-bold text-[#F4F7F2] hover:border-[#87A96B] disabled:opacity-45 disabled:cursor-not-allowed active:scale-95 transition-all"
               >
                 Snooze 30m
               </button>
-              <button
-                onClick={() => setShowCustomSnooze(!showCustomSnooze)}
-                className="px-3 py-2.5 rounded-xl bg-[#252D22] border border-[#33402E] text-xs font-bold text-[#859A90] hover:text-[#F4F7F2] active:scale-95 transition-all"
-                title="Custom Snooze"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
             </div>
 
-            {/* Secondary Actions: Log Friction / Skip & Mindful Dismiss */}
-            <div className="flex items-center gap-2 pt-1 border-t border-[#2B3827]">
+            <div className="flex items-center justify-end pt-1">
               <button
                 type="button"
-                onClick={() => {
-                  soundManager.stopContinuousAlarm();
-                  setIsFrictionOpen(true);
-                }}
-                className="flex-1 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-xs font-bold text-amber-400 hover:bg-amber-500/25 active:scale-95 transition-all flex items-center justify-center gap-1.5"
+                onClick={confirmDismissWithFriction}
+                disabled={!selectedFrictionReason}
+                className="py-1.5 px-4 rounded-xl border border-rose-500/40 bg-rose-500/10 text-xs font-bold text-rose-300 hover:bg-rose-500/20 disabled:opacity-45 disabled:cursor-not-allowed active:scale-95 transition-all"
               >
-                <AlertTriangle className="w-3.5 h-3.5" />
-                <span>Log Friction / Skip</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  soundManager.stopContinuousAlarm();
-                  if (onClose) onClose();
-                  else dismissActiveAlarm();
-                }}
-                className="py-2 px-3 rounded-xl border border-zinc-700 text-xs font-bold text-zinc-400 hover:text-white active:scale-95 transition-all"
-              >
-                Dismiss
+                Log Miss & Dismiss
               </button>
             </div>
           </div>
         </div>
       </div>
-
-      {/* Friction Modal mounted if user chooses to log friction */}
-      <FrictionLogModal
-        isOpen={isFrictionOpen}
-        onClose={() => {
-          setIsFrictionOpen(false);
-          if (onClose) onClose();
-          else dismissActiveAlarm();
-        }}
-        taskId={reminder.id}
-        taskTitle={reminder.title}
-      />
     </div>
   );
 };

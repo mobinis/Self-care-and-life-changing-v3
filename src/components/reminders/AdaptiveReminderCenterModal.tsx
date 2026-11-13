@@ -34,12 +34,8 @@ import {
   requestWebNotificationPermission,
   DEFAULT_ADAPTIVE_REMINDER_SETTINGS
 } from '../../utils/adaptiveReminderEngine';
-import {
-  scheduleHardAlarm,
-  cancelHardAlarm,
-  isNativeAlarmAvailable,
-  openAlarmSettings
-} from '../../services/NativeAlarmBridge';
+import { nativeReminderBridge } from '../../services/nativeReminderBridge';
+import { parseLocalDateTime, formatLocalDateStr } from '../../utils/horizonPlanningEngine';
 
 interface Props {
   isOpen: boolean;
@@ -1000,9 +996,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                     onSubmit={e => {
                       e.preventDefault();
                       if (!customTitle.trim()) return;
-                      const [hours, mins] = customTime.split(':').map(Number);
-                      const targetDate = new Date(customDate);
-                      targetDate.setHours(hours || 12, mins || 0, 0, 0);
+                      const targetDate = parseLocalDateTime(customDate, customTime);
                       const assignedId = editingReminderId || ('custom_' + Date.now());
 
                       if (editingReminderId) {
@@ -1033,9 +1027,20 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                       }
 
                       if (customDeliveryMode === 'intrusive') {
-                        scheduleHardAlarm(assignedId, targetDate.getTime(), customTitle.trim()).catch(() => {});
+                        nativeReminderBridge.scheduleReminder({
+                          id: assignedId,
+                          title: customTitle.trim(),
+                          date: customDate,
+                          time: customTime,
+                          triggerAtEpochMs: targetDate.getTime(),
+                          deliveryMode: 'hard',
+                          type: 'reminder',
+                          soundPreset: customSoundPreset,
+                          vibrationPattern: customVibration,
+                          snoozeDurationMinutes: customSnoozeMinutes
+                        }).catch(() => {});
                       } else if (editingReminderId) {
-                        cancelHardAlarm(editingReminderId).catch(() => {});
+                        nativeReminderBridge.cancelReminder(editingReminderId).catch(() => {});
                       }
 
                       setCustomTitle('');
@@ -1264,7 +1269,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                               setEditingReminderId(rem.id);
                               setCustomTitle(rem.title);
                               const d = new Date(rem.scheduledTime);
-                              setCustomDate(d.toISOString().split('T')[0]);
+                              setCustomDate(formatLocalDateStr(d));
                               const hours = String(d.getHours()).padStart(2, '0');
                               const minutes = String(d.getMinutes()).padStart(2, '0');
                               setCustomTime(`${hours}:${minutes}`);
@@ -1299,7 +1304,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
 
                           <button
                             onClick={() => {
-                              cancelHardAlarm(rem.id).catch(() => {});
+                              nativeReminderBridge.cancelReminder(rem.id).catch(() => {});
                               deleteAdvancedReminder(rem.id);
                             }}
                             className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-rose-400 light:bg-[#FAF9F5] light:border-[#E5E3DA]"

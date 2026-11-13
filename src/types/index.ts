@@ -614,7 +614,10 @@ export interface AppState {
   };
   // === SCHEMA v23 EXTENSIONS (THINGS I LEARNED KNOWLEDGE ARCHIVE) ===
   learnedItems?: LearnedItem[];
+  // === SCHEMA v24 EXTENSIONS (FUTURE HORIZON PLANNING & TRIPS) ===
+  futureHorizonPlans?: FutureHorizonPlan[];
 }
+
 
 export interface LearnedItem {
   id: string;
@@ -672,6 +675,7 @@ export interface AdvancedReminder {
   deliveryMode?: ReminderDeliveryMode; // 'normal' standard notification or 'hard' / 'intrusive' full-screen alarm
   soundPreset: string;
   customAudioKey?: string;
+  customAudioUrl?: string;
   vibrationPattern: 'none' | 'subtle' | 'pulse' | 'sos' | 'continuous';
   repeatIntervalMinutes?: number;
   maxRepetitions?: number;
@@ -831,6 +835,7 @@ export interface MultiDayAlarm {
   deliveryMode?: ReminderDeliveryMode;
   snoozeDurationMinutes?: number;
   soundPreset?: string;
+  customAudioUrl?: string;
   vibrationPattern?: 'none' | 'subtle' | 'pulse' | 'sos' | 'continuous';
 }
 
@@ -1248,11 +1253,14 @@ export interface AdaptiveReminderSettings {
 
 export type FrictionReason =
   | 'low_energy'
+  | 'lack_of_focus'
+  | 'unclear_steps'
   | 'hormonal_shift'
   | 'unexpected_emergency'
   | 'environment_distraction'
   | 'overwhelmed'
   | 'forgot'
+  | 'need_more_time'
   | 'muscle_memory_autopilot'
   | 'other';
 
@@ -1266,8 +1274,44 @@ export interface FrictionLogEntry {
   note?: string;
   scheduledTime?: string;
   timestamp: number;
+  actionTaken?: 'snooze' | 'miss' | 'dismiss';
+  snoozeDurationMinutes?: number;
 }
 
 export type FrictionLog = FrictionLogEntry;
+
+export type AdvanceOffsetUnit = 'months' | 'weeks' | 'days' | 'hours';
+
+export interface AdvanceReminderOffset {
+  id: string;
+  offsetUnit: AdvanceOffsetUnit;
+  offsetValue: number;
+  enabled: boolean;
+  intensity: 'normal' | 'hard';
+  customSoundUri?: string;
+  triggered?: boolean;
+}
+
+export interface FutureHorizonPlan {
+  id: string;
+  title: string;
+  description: string;
+  category: 'trip_travel' | 'learning_skill' | 'event_milestone' | 'habit_routine' | 'wellness_walk' | 'other';
+  startDate: string; // ISO date or "YYYY-MM-DD" or timestamp
+  endDate?: string;   // optional range end date "YYYY-MM-DD"
+  startTime?: string; // "HH:mm"
+  endTime?: string;   // "HH:mm"
+  isRange: boolean;
+  status: 'planned' | 'in_progress' | 'completed' | 'cancelled';
+  customLogoUrl?: string; // Data URL or icon identifier
+  customAudioUrl?: string; // Data URL or custom audio file name
+  advanceReminders: AdvanceReminderOffset[];
+  checklistItems: { id: string; text: string; completed: boolean }[];
+  location?: string;
+  notes?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 
 

@@ -7,7 +7,9 @@ import {
   UrgeAnalytics,
   WeeklyTopSkill,
   ConnectedTimeBlock,
-  ConnectedTask
+  ConnectedTask,
+  FrictionLogEntry,
+  FrictionReason
 } from '../types';
 import { DateUtils } from './dateUtils';
 
@@ -911,4 +913,132 @@ export function computeMultiAxisPillarRadar(
     overallSymmetryScore
   };
 }
+
+export interface FrictionReasonStat {
+  reason: FrictionReason;
+  label: string;
+  emoji: string;
+  count: number;
+  percentage: number;
+}
+
+export interface FrictionPatternAnalysis {
+  totalLogs: number;
+  snoozeCount: number;
+  missCount: number;
+  pauseCount: number;
+  topReason: FrictionReasonStat | null;
+  breakdown: FrictionReasonStat[];
+  peakWindow: 'morning' | 'afternoon' | 'evening' | 'night' | 'none';
+  peakWindowLabel: string;
+  recommendation: string;
+}
+
+const FRICTION_LABELS: Record<FrictionReason, { label: string; emoji: string }> = {
+  low_energy: { label: 'Not Enough Energy', emoji: '🔋' },
+  lack_of_focus: { label: 'Lack of Focus', emoji: '🎯' },
+  unclear_steps: { label: 'Unclear Instructions', emoji: '❓' },
+  environment_distraction: { label: 'Distraction / Interruption', emoji: '📱' },
+  need_more_time: { label: 'Behind / Need More Time', emoji: '⏳' },
+  overwhelmed: { label: 'Feeling Overwhelmed', emoji: '🌊' },
+  hormonal_shift: { label: 'Bodily / Circadian Shift', emoji: '🌙' },
+  unexpected_emergency: { label: 'Unexpected Priority', emoji: '🚨' },
+  forgot: { label: 'Missed Cue / Forgot', emoji: '💭' },
+  muscle_memory_autopilot: { label: 'Autopilot Routine Slip', emoji: '🔄' },
+  other: { label: 'Other Context', emoji: '✏️' }
+};
+
+export function analyzeFrictionPatterns(frictionLogs: FrictionLogEntry[] = []): FrictionPatternAnalysis {
+  const logs = Array.isArray(frictionLogs) ? frictionLogs : [];
+  const totalLogs = logs.length;
+
+  if (totalLogs === 0) {
+    return {
+      totalLogs: 0,
+      snoozeCount: 0,
+      missCount: 0,
+      pauseCount: 0,
+      topReason: null,
+      breakdown: [],
+      peakWindow: 'none',
+      peakWindowLabel: 'No data yet',
+      recommendation: 'Log reasons whenever you snooze or pause an alarm to reveal your peak resistance windows.'
+    };
+  }
+
+  let snoozeCount = 0;
+  let missCount = 0;
+  let pauseCount = 0;
+  const counts = new Map<FrictionReason, number>();
+  const windowCounts: Record<'morning' | 'afternoon' | 'evening' | 'night', number> = {
+    morning: 0,
+    afternoon: 0,
+    evening: 0,
+    night: 0
+  };
+
+  for (const log of logs) {
+    const reason = (log.reason && FRICTION_LABELS[log.reason] ? log.reason : 'other') as FrictionReason;
+    counts.set(reason, (counts.get(reason) || 0) + 1);
+
+    if (log.actionTaken === 'snooze') snoozeCount++;
+    else if (log.actionTaken === 'miss') missCount++;
+    else pauseCount++;
+
+    const ts = Number(log.timestamp);
+    if (Number.isFinite(ts) && ts > 0) {
+      const hour = new Date(ts).getHours();
+      if (hour >= 5 && hour < 12) windowCounts.morning++;
+      else if (hour >= 12 && hour < 17) windowCounts.afternoon++;
+      else if (hour >= 17 && hour < 22) windowCounts.evening++;
+      else windowCounts.night++;
+    }
+  }
+
+  const breakdown: FrictionReasonStat[] = Array.from(counts.entries())
+    .map(([reason, count]) => ({
+      reason,
+      label: FRICTION_LABELS[reason].label,
+      emoji: FRICTION_LABELS[reason].emoji,
+      count,
+      percentage: Math.round((count / totalLogs) * 100)
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  const topReason = breakdown[0] || null;
+  const sortedWindows = (Object.entries(windowCounts) as Array<['morning' | 'afternoon' | 'evening' | 'night', number]>)
+    .sort((a, b) => b[1] - a[1]);
+  const topWin = sortedWindows[0]?.[1] > 0 ? sortedWindows[0][0] : 'none';
+  const peakWindowLabels: Record<'morning' | 'afternoon' | 'evening' | 'night' | 'none', string> = {
+    morning: 'Morning (05:00–12:00)',
+    afternoon: 'Afternoon (12:00–17:00)',
+    evening: 'Evening (17:00–22:00)',
+    night: 'Night (22:00–05:00)',
+    none: 'Balanced across hours'
+  };
+
+  let recommendation = 'Track friction after snoozes for 5–7 days to tune your alarm windows.';
+  if (topReason?.reason === 'low_energy' || topReason?.reason === 'hormonal_shift') {
+    recommendation = 'Low energy leads your friction logs — shift heavy blocks earlier or activate Minimum Viable Day (MVD) when fatigued.';
+  } else if (topReason?.reason === 'lack_of_focus' || topReason?.reason === 'environment_distraction') {
+    recommendation = 'Focus/distraction drives most snoozes — try 15m Time Boxing sprints and mute distracting apps before this window.';
+  } else if (topReason?.reason === 'unclear_steps' || topReason?.reason === 'overwhelmed') {
+    recommendation = 'Ambiguity or overwhelm stalls execution — split big tasks into 3 micro-actions (⚡ 3x 15m) ahead of time.';
+  } else if (topReason?.reason === 'need_more_time') {
+    recommendation = 'Tasks frequently overrun — add a 15m Auto-Buffer between blocks or extend block duration.';
+  }
+
+  return {
+    totalLogs,
+    snoozeCount,
+    missCount,
+    pauseCount,
+    topReason,
+    breakdown,
+    peakWindow: topWin,
+    peakWindowLabel: peakWindowLabels[topWin],
+    recommendation
+  };
+}
+
 

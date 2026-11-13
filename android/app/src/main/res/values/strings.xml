@@ -1,7 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="app_name">BloomQuest</string>
-    <string name="title_activity_main">BloomQuest</string>
-    <string name="package_name">com.bloomquest.app</string>
-    <string name="custom_url_scheme">com.bloomquest.app</string>
-</resources>

@@ -1,83 +1,100 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  scheduleHardAlarm,
-  cancelHardAlarm,
-  isNativeAlarmAvailable,
-  checkAlarmPermissions,
-  openAlarmSettings,
-  computeAlarmTriggerTime,
-  NativeAlarmBridge
-} from '../src/services/NativeAlarmBridge';
+  nativeReminderBridge,
+  validateNativeReminderPayload,
+  normalizeDeliveryMode,
+  NativeReminderPayload
+} from '../src/services/nativeReminderBridge';
+import {
+  parseLocalDateTime,
+  formatLocalDateStr,
+  calculateAdvanceReminderTimestamp,
+  createDefaultAdvanceOffsets
+} from '../src/utils/horizonPlanningEngine';
 
-describe('Chunk 3: NativeAlarmBridge & Exact Alarm Scheduling', () => {
-  test('NativeAlarmBridge plugin and exports are properly defined', () => {
-    assert.ok(NativeAlarmBridge, 'NativeAlarmBridge plugin must be registered');
-    assert.equal(typeof scheduleHardAlarm, 'function');
-    assert.equal(typeof cancelHardAlarm, 'function');
-    assert.equal(typeof isNativeAlarmAvailable, 'function');
-    assert.equal(typeof checkAlarmPermissions, 'function');
-    assert.equal(typeof openAlarmSettings, 'function');
-    assert.equal(typeof computeAlarmTriggerTime, 'function');
+describe('Native Reminder Bridge & Local Date Scheduling', () => {
+  test('nativeReminderBridge exports and validation helpers are defined', () => {
+    assert.ok(nativeReminderBridge, 'nativeReminderBridge must be exported');
+    assert.equal(typeof nativeReminderBridge.isNative, 'function');
+    assert.equal(typeof nativeReminderBridge.scheduleReminder, 'function');
+    assert.equal(typeof nativeReminderBridge.cancelReminder, 'function');
+    assert.equal(typeof nativeReminderBridge.getPermissions, 'function');
+    assert.equal(typeof nativeReminderBridge.openAppAlarmSettings, 'function');
+    assert.equal(typeof validateNativeReminderPayload, 'function');
+    assert.equal(typeof normalizeDeliveryMode, 'function');
   });
 
-  test('isNativeAlarmAvailable reports false in web environment without errors', async () => {
-    const available = await isNativeAlarmAvailable();
-    assert.equal(available, false, 'Should safely return false in Node / web preview environment');
+  test('isNative reports false in Node / web preview environment', () => {
+    assert.equal(nativeReminderBridge.isNative(), false);
   });
 
-  test('checkAlarmPermissions returns structured status', async () => {
-    const status = await checkAlarmPermissions();
+  test('getPermissions returns structured fallback status in web environment', async () => {
+    const status = await nativeReminderBridge.getPermissions();
     assert.ok(status !== null && typeof status === 'object');
     assert.equal(status.isNative, false);
-    assert.equal(typeof status.canScheduleExactAlarms, 'boolean');
+    assert.equal(typeof status.exactAlarmAllowed, 'boolean');
+    assert.equal(typeof status.notificationsAllowed, 'boolean');
   });
 
-  test('computeAlarmTriggerTime accurately resolves timestamps', () => {
-    const dateStr = '2026-11-15';
-    const timeStr = '14:30';
-    const computed = computeAlarmTriggerTime(timeStr, dateStr);
-    const dateObj = new Date(computed);
-
-    assert.equal(dateObj.getFullYear(), 2026);
-    assert.equal(dateObj.getMonth(), 10); // Nov is 10
-    assert.equal(dateObj.getDate(), 15);
-    assert.equal(dateObj.getHours(), 14);
-    assert.equal(dateObj.getMinutes(), 30);
+  test('parseLocalDateTime resolves local date and time without UTC shift', () => {
+    const dt = parseLocalDateTime('2026-11-15', '14:30');
+    assert.equal(dt.getFullYear(), 2026);
+    assert.equal(dt.getMonth(), 10);
+    assert.equal(dt.getDate(), 15);
+    assert.equal(dt.getHours(), 14);
+    assert.equal(dt.getMinutes(), 30);
+    assert.equal(formatLocalDateStr(dt), '2026-11-15');
   });
 
-  test('computeAlarmTriggerTime rolls past times to tomorrow if no date is given', () => {
-    // Current time minus 1 hour
-    const now = new Date();
-    const pastHour = (now.getHours() + 23) % 24;
-    const timeStr = `${String(pastHour).padStart(2, '0')}:00`;
+  test('calculateAdvanceReminderTimestamp preserves month-end dates and offsets cleanly', () => {
+    const baseEpoch = parseLocalDateTime('2026-03-31', '09:00').getTime();
+    const oneMonthBefore = new Date(calculateAdvanceReminderTimestamp(baseEpoch, 1, 'months'));
+    assert.equal(oneMonthBefore.getFullYear(), 2026);
+    assert.equal(oneMonthBefore.getMonth(), 1); // February
+    assert.equal(oneMonthBefore.getDate(), 28);
 
-    const computed = computeAlarmTriggerTime(timeStr);
-    assert.ok(computed > Date.now(), 'Trigger time without date must be in future');
+    const offsets = createDefaultAdvanceOffsets();
+    assert.ok(offsets.length >= 2);
   });
 
-  test('scheduleHardAlarm rejects empty parameters safely', async () => {
-    const missingBlock = await scheduleHardAlarm('', Date.now() + 60000, 'Test');
-    assert.equal(missingBlock, false);
+  test('validateNativeReminderPayload rejects invalid payloads and preserves customSoundUri', () => {
+    assert.equal(validateNativeReminderPayload({} as NativeReminderPayload), null);
+    assert.equal(validateNativeReminderPayload({ id: 'x', title: 'Test', triggerAtEpochMs: 0 }), null);
 
-    const missingTime = await scheduleHardAlarm('block_1', 0, 'Test');
-    assert.equal(missingTime, false);
+    const valid = validateNativeReminderPayload({
+      id: 'alarm_1',
+      title: 'Deep Work Focus',
+      date: '2026-12-01',
+      time: '09:00',
+      triggerAtEpochMs: parseLocalDateTime('2026-12-01', '09:00').getTime(),
+      deliveryMode: 'hard',
+      customSoundUri: 'media://aud_sample_1'
+    });
+    assert.ok(valid);
+    assert.equal(valid.deliveryMode, 'hard');
+    assert.equal(valid.customSoundUri, 'media://aud_sample_1');
   });
 
-  test('scheduleHardAlarm and cancelHardAlarm execute cleanly in fallback mode', async () => {
-    const futureTime = Date.now() + 1000 * 60 * 30; // 30 minutes from now
-    const scheduled = await scheduleHardAlarm('timeblock_xyz_123', futureTime, 'Deep Work Focus');
+  test('scheduleReminder and cancelReminder execute cleanly in web fallback', async () => {
+    const futureTime = Date.now() + 30 * 60 * 1000;
+    const scheduled = await nativeReminderBridge.scheduleReminder({
+      id: 'timeblock_xyz_123',
+      title: 'Deep Work Focus',
+      triggerAtEpochMs: futureTime,
+      deliveryMode: 'hard'
+    });
     assert.equal(scheduled, true);
 
-    const cancelled = await cancelHardAlarm('timeblock_xyz_123');
+    const cancelled = await nativeReminderBridge.cancelReminder('timeblock_xyz_123');
     assert.equal(cancelled, true);
 
-    const cancelEmpty = await cancelHardAlarm('');
+    const cancelEmpty = await nativeReminderBridge.cancelReminder('');
     assert.equal(cancelEmpty, false);
   });
 
-  test('openAlarmSettings completes without throwing in fallback environment', async () => {
-    const result = await openAlarmSettings();
-    assert.equal(typeof result, 'boolean');
+  test('openAppAlarmSettings returns boolean without throwing in fallback environment', async () => {
+    const result = await nativeReminderBridge.openAppAlarmSettings();
+    assert.equal(result, false);
   });
 });

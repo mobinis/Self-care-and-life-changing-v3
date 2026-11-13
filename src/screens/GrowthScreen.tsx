@@ -154,7 +154,7 @@ export const GrowthScreen: React.FC = () => {
   return (
     <div className="flex flex-col gap-4 pb-8">
       {/* 1. Growth Hub At-a-Glance Category Grid (§4: All Categories Visible at Once) */}
-      <div className="p-2.5 sm:p-3 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)]">
+      <div className="glass-card p-2.5 sm:p-3 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)]">
         <div className="flex items-center justify-between pb-2 mb-2 px-1 border-b border-[var(--border-subtle)]">
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-black uppercase tracking-wider text-[var(--text-muted)]">
@@ -199,7 +199,7 @@ export const GrowthScreen: React.FC = () => {
       {selectedCategory === 'domains' && (
         <div className="flex flex-col gap-4">
           {/* Overall Growth Score Card matching Screen #4 */}
-          <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-[var(--surface-card-warm)] via-[var(--surface-card)] to-[var(--surface-card-warm)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="glass-card p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-[var(--surface-card-warm)] via-[var(--surface-card)] to-[var(--surface-card-warm)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3.5">
               <div className="w-12 h-12 rounded-2xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] border border-[var(--accent-sage)]/30 flex items-center justify-center text-xl font-black shrink-0 shadow-xs">
                 78%

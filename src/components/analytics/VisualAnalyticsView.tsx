@@ -42,7 +42,8 @@ import {
   computeComparativeMetrics,
   computeRadialGaugeMetrics,
   computeMultiAxisPillarRadar,
-  computeMultivariateCorrelations
+  computeMultivariateCorrelations,
+  analyzeFrictionPatterns
 } from '../../utils/analytics';
 import {
   CategoryDonutChart,
@@ -1303,6 +1304,80 @@ export const VisualAnalyticsView: React.FC = () => {
                 </div>
               );
             })}
+          </div>
+        )}
+      </div>
+    );
+  })()}
+
+  {/* 9. Friction Pattern Analysis & Resistance Calibration */}
+  {(() => {
+    const frictionStats = analyzeFrictionPatterns(state.frictionLogs || []);
+    return (
+      <div className="glass-card p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-xs flex flex-col gap-3.5 light:bg-white light:border-[#E5E3DA]">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2">
+            <span className="text-base">🌊</span>
+            <h3 className="text-sm font-extrabold text-[#F4F7F4] light:text-[#1C221E]">
+              Friction Pattern Analysis (Alarms & Tasks)
+            </h3>
+          </div>
+          <span className="text-[10px] font-mono font-bold text-[#E5A93C]">
+            {frictionStats.totalLogs} logged {frictionStats.totalLogs === 1 ? 'event' : 'events'}
+          </span>
+        </div>
+
+        <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+          {frictionStats.recommendation}
+        </p>
+
+        {frictionStats.totalLogs === 0 ? (
+          <div className="p-3.5 rounded-2xl bg-[#242D29] border border-dashed border-[#384A41] text-center text-xs text-[#859A90] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#5C655E]">
+            No alarm snoozes or task friction logged yet. Patterns appear automatically after snoozing or logging resistance.
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+                <div className="text-[10px] text-[#859A90] light:text-[#5C655E]">Top Blocker</div>
+                <div className="text-xs font-black text-[#E5A93C] truncate mt-0.5">
+                  {frictionStats.topReason ? `${frictionStats.topReason.emoji} ${frictionStats.topReason.label}` : '—'}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+                <div className="text-[10px] text-[#859A90] light:text-[#5C655E]">Snooze / Miss</div>
+                <div className="text-xs font-mono font-black text-[#F4F7F4] light:text-[#1C221E] mt-0.5">
+                  {frictionStats.snoozeCount} / {frictionStats.missCount}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+                <div className="text-[10px] text-[#859A90] light:text-[#5C655E]">Peak Window</div>
+                <div className="text-xs font-bold text-[#68D391] truncate mt-0.5">
+                  {frictionStats.peakWindowLabel}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              {frictionStats.breakdown.slice(0, 5).map(item => (
+                <div key={item.reason} className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                      {item.emoji} {item.label}
+                    </span>
+                    <span className="font-mono text-[#859A90] light:text-[#5C655E]">
+                      {item.count} ({item.percentage}%)
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-[#242D29] light:bg-[#E5E3DA] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-linear-to-r from-[#E5A93C] to-[#68D391] transition-all duration-300"
+                      style={{ width: `${item.percentage}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>

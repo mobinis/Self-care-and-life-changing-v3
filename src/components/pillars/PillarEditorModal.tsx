@@ -3,6 +3,8 @@ import { useApp } from '../../context/AppContext';
 import { X, Trash2, Check, Sparkles, AlertTriangle } from 'lucide-react';
 import { NodeItem } from '../../types';
 import { soundManager } from '../../utils/soundHaptics';
+import { CustomMediaPicker } from '../common/CustomMediaPicker';
+import { EntityIcon } from '../common/EntityIcon';
 
 interface PillarEditorModalProps {
   isOpen: boolean;
@@ -95,7 +97,7 @@ export const PillarEditorModal: React.FC<PillarEditorModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
           <div className="flex items-center gap-2">
-            <span className="text-2xl">{emoji}</span>
+            <EntityIcon icon={emoji} sizeClass="w-8 h-8" textClass="text-2xl" />
             <div>
               <h2 className="text-base font-black tracking-tight">
                 {pillarToEdit ? 'Edit Life Pillar' : 'Create Custom Pillar'}
@@ -167,30 +169,20 @@ export const PillarEditorModal: React.FC<PillarEditorModalProps> = ({
               />
             </div>
 
-            {/* Emoji Selector */}
+            {/* Icon / Custom Logo Selector */}
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-bold text-[#859A90] light:text-[#5C655E]">
-                Icon / Emoji
+                Custom Logo / Icon
               </label>
-              <div className="grid grid-cols-8 gap-1.5 p-2 rounded-2xl bg-[#242D29] border border-[#384A41]/60 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-                {PRESET_EMOJIS.map(item => (
-                  <button
-                    key={item}
-                    type="button"
-                    onClick={() => {
-                      soundManager.playChime('click');
-                      setEmoji(item);
-                    }}
-                    className={`h-9 rounded-xl text-base flex items-center justify-center transition-all ${
-                      emoji === item
-                        ? 'bg-[#3D7D62] scale-110 shadow-xs'
-                        : 'hover:bg-[#1B211E] light:hover:bg-white'
-                    }`}
-                  >
-                    {item}
-                  </button>
-                ))}
-              </div>
+              <CustomMediaPicker
+                showIconPicker={true}
+                showAudioPicker={false}
+                currentIconUrl={emoji}
+                onSelectIcon={(url) => {
+                  soundManager.playChime('click');
+                  setEmoji(url);
+                }}
+              />
             </div>
 
             {/* Accent Color Swatches */}

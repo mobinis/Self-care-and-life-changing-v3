@@ -17,7 +17,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
-import { openAlarmSettings, isNativeAlarmAvailable } from '../services/NativeAlarmBridge';
+import { nativeReminderBridge } from '../services/nativeReminderBridge';
 import { verifyPin, hashPin } from '../utils/pinSecurity';
 import { createExportPayload, validateBackupPayload } from '../utils/backupRestore';
 import { FrictionReason, FrictionLogEntry } from '../types';
@@ -47,7 +47,10 @@ export const SettingsScreen: React.FC = () => {
   const [nativeReady, setNativeReady] = useState<boolean>(false);
 
   useEffect(() => {
-    isNativeAlarmAvailable().then(setNativeReady).catch(() => setNativeReady(false));
+    nativeReminderBridge
+      .getPermissions()
+      .then(p => setNativeReady(Boolean(p.isNative && p.exactAlarmAllowed)))
+      .catch(() => setNativeReady(false));
   }, []);
 
   // Profile Section State
@@ -199,14 +202,18 @@ export const SettingsScreen: React.FC = () => {
   const frictionBreakdown = useMemo(() => {
     const counts: Record<FrictionReason, number> = {
       low_energy: 0,
+      lack_of_focus: 0,
+      unclear_steps: 0,
       hormonal_shift: 0,
       unexpected_emergency: 0,
       environment_distraction: 0,
       overwhelmed: 0,
       forgot: 0,
+      need_more_time: 0,
       muscle_memory_autopilot: 0,
       other: 0
     };
+
 
     (frictionLogs || []).forEach((log: FrictionLogEntry) => {
       const reasonKey = log.reason as FrictionReason;
@@ -421,10 +428,13 @@ export const SettingsScreen: React.FC = () => {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[
                 { label: 'Low Energy', count: frictionBreakdown.low_energy, emoji: '🔋' },
-                { label: 'Hormonal/Body', count: frictionBreakdown.hormonal_shift, emoji: '🌊' },
-                { label: 'Emergency', count: frictionBreakdown.unexpected_emergency, emoji: '🚨' },
+                { label: 'Lack of Focus', count: frictionBreakdown.lack_of_focus, emoji: '🎯' },
+                { label: 'Unclear Steps', count: frictionBreakdown.unclear_steps, emoji: '❓' },
+                { label: 'Need More Time', count: frictionBreakdown.need_more_time, emoji: '⏳' },
                 { label: 'Distracted', count: frictionBreakdown.environment_distraction, emoji: '📱' },
-                { label: 'Overwhelmed', count: frictionBreakdown.overwhelmed, emoji: '🌧️' },
+                { label: 'Overwhelmed', count: frictionBreakdown.overwhelmed, emoji: '🌊' },
+                { label: 'Hormonal/Body', count: frictionBreakdown.hormonal_shift, emoji: '🌙' },
+                { label: 'Emergency', count: frictionBreakdown.unexpected_emergency, emoji: '🚨' },
                 { label: 'Forgot', count: frictionBreakdown.forgot, emoji: '💭' },
                 { label: 'Autopilot', count: frictionBreakdown.muscle_memory_autopilot, emoji: '🔄' },
                 { label: 'Other', count: frictionBreakdown.other, emoji: '✏️' }
@@ -440,20 +450,22 @@ export const SettingsScreen: React.FC = () => {
               ))}
             </div>
 
-            {/* Recent Logs List */}
+            {/* Recent Logs List (newest logs are stored at index 0) */}
             {frictionLogs.length > 0 && (
               <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5 max-h-40 overflow-y-auto">
                 <div className="text-[10px] font-black uppercase tracking-wider text-[var(--text-muted)]">
                   Recent Friction Observations
                 </div>
-                {frictionLogs.slice(-5).reverse().map((log: FrictionLogEntry) => (
+                {frictionLogs.slice(0, 5).map((log: FrictionLogEntry) => (
                   <div
                     key={log.id}
                     className="p-2 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
                       <span className="font-bold text-[var(--text-primary)]">{log.taskTitle || log.taskId}</span>
-                      {log.note && <p className="text-[10px] text-[var(--text-muted)] truncate">{log.note}</p>}
+                      {(log.customNote || log.note) && (
+                        <p className="text-[10px] text-[var(--text-muted)] truncate">{log.customNote || log.note}</p>
+                      )}
                     </div>
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--surface-card)] border border-[var(--border-subtle)] font-mono font-bold text-[var(--accent-amber)] shrink-0">
                       {log.reason.replace(/_/g, ' ')}
@@ -508,7 +520,10 @@ export const SettingsScreen: React.FC = () => {
               type="button"
               onClick={async () => {
                 soundManager.playChime('click');
-                await openAlarmSettings();
+                const opened = await nativeReminderBridge.openAppAlarmSettings();
+                if (!opened) {
+                  showToast('Android system alarm settings are available inside the installed APK.');
+                }
               }}
               className="px-3 py-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-amber)] text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5 active:scale-95 transition-all"
             >
