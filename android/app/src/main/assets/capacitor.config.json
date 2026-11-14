@@ -1,0 +1,14 @@
+{
+	"appId": "com.bloomquest.app",
+	"appName": "BloomQuest",
+	"webDir": "dist",
+	"bundledWebRuntime": false,
+	"server": {
+		"androidScheme": "https"
+	},
+	"plugins": {
+		"Preferences": {
+			"group": "core"
+		}
+	}
+}

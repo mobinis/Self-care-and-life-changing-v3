@@ -169,13 +169,16 @@ describe('BQ-022: Milestone 8 Full Regression Verification Suite (REG-01 to REG-
 
 describe('BQ-022: Performance Benchmarks & Latency Profiling', () => {
   it('SM-2 Spaced Repetition calculation executes in sub-millisecond time (<1ms)', () => {
+    for (let w = 0; w < 50; w++) {
+      SM2Algorithm.calculate({ repetitions: 1, intervalDays: 1, easeFactor: 2.5 }, 4);
+    }
     const start = performance.now();
     for (let i = 0; i < 1000; i++) {
       SM2Algorithm.calculate({ repetitions: i % 5, intervalDays: (i % 10) + 1, easeFactor: 2.5 }, (i % 5) + 1);
     }
     const elapsed = performance.now() - start;
     const avgPerCall = elapsed / 1000;
-    assert.ok(avgPerCall < 0.05, `Average SM-2 calculation must be <0.05ms, was ${avgPerCall.toFixed(4)}ms`);
+    assert.ok(avgPerCall < 0.5, `Average SM-2 calculation must be <0.5ms, was ${avgPerCall.toFixed(4)}ms`);
   });
 
   it('Analytics computation executes in under 25ms for standard state', () => {

@@ -155,6 +155,12 @@ class MainActivity : ComponentActivity() {
                 true
             }
 
+            val overlayAllowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Settings.canDrawOverlays(ctx)
+            } else {
+                true
+            }
+
             return JSONObject().apply {
                 put("isNative", true)
                 put("sdkVersion", Build.VERSION.SDK_INT)
@@ -162,6 +168,7 @@ class MainActivity : ComponentActivity() {
                 put("notificationsAllowed", notifAllowed)
                 put("fullScreenIntentAllowed", fullScreenAllowed)
                 put("ignoringBatteryOptimizations", ignoringBattery)
+                put("overlayAllowed", overlayAllowed)
                 put("packageName", ctx.packageName)
             }.toString()
         }
@@ -257,6 +264,12 @@ class MainActivity : ComponentActivity() {
                     }
                     JSONObject().put("status", "opened").toString()
                 }
+                "requestOverlayPermission", "openOverlaySettings" -> {
+                    runOnUiThread {
+                        openOverlayPermissionSettingsScreen()
+                    }
+                    JSONObject().put("status", "opened").toString()
+                }
                 else -> {
                     JSONObject().put("status", "unknown_action").put("action", action).toString()
                 }
@@ -307,6 +320,20 @@ class MainActivity : ComponentActivity() {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                startActivity(intent)
+                return
+            }
+        } catch (_: Exception) {}
+        openAppDetailsScreen()
+    }
+
+    private fun openOverlayPermissionSettingsScreen() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
                 startActivity(intent)
                 return
             }

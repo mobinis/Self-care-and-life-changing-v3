@@ -120,7 +120,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-        globIgnores: ['**/downloads/*.apk', '**/downloads/*.zip', '**/*.zip', '**/*.apk'],
+        globIgnores: ['**/downloads/*.apk', '**/downloads/*.zip', '**/assets/aistudio/**', '**/*.zip', '**/*.apk'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024
       },
       devOptions: {

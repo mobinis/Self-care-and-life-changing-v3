@@ -13,12 +13,16 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
         if (action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            val appContext = context.applicationContext
             try {
-                val appContext = context.applicationContext
+                ReminderScheduler.rescheduleAllWebReminders(appContext)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+            try {
                 val repository = SelfCareRepository(appContext)
                 val alerts = repository.state.value.rm
                 ReminderScheduler.scheduleAllReminders(appContext, alerts)
-                ReminderScheduler.rescheduleAllWebReminders(appContext)
             } catch (e: Exception) {
                 e.printStackTrace()
             }

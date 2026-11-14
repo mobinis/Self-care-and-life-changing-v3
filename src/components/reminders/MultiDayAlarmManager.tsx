@@ -59,11 +59,17 @@ export const MultiDayAlarmManager: React.FC = () => {
     exactAlarmAllowed: true,
     notificationsAllowed: true,
     fullScreenIntentAllowed: true,
-    batteryOptimizationIgnored: false
+    ignoringBatteryOptimizations: true,
+    overlayAllowed: true
   }));
 
   useEffect(() => {
-    nativeReminderBridge.getPermissions().then(setPermStatus).catch(() => {});
+    const refresh = () => {
+      nativeReminderBridge.getPermissions().then(setPermStatus).catch(() => {});
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
   }, []);
 
   const handleToggleAlarm = (id: string) => {
@@ -188,34 +194,85 @@ export const MultiDayAlarmManager: React.FC = () => {
         </button>
       </div>
 
-      {/* Android Exact Alarm Diagnostics Strip */}
-      <div className="p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex items-center justify-between gap-2 flex-wrap text-[11px]">
-        <div className="flex items-center gap-2">
-          <ShieldAlert className={`w-4 h-4 shrink-0 ${permStatus.isNative && permStatus.exactAlarmAllowed ? 'text-[var(--accent-sage)]' : 'text-[var(--accent-amber)]'}`} />
-          <span className="font-bold text-[var(--text-primary)]">
-            {permStatus.isNative
-              ? permStatus.exactAlarmAllowed
-                ? 'Native Android AlarmManager Active'
-                : 'Exact Alarm Permission Needed'
-              : 'Web Browser Foreground Scheduler'}
-          </span>
+      {/* Android Exact Alarm & Overlay Diagnostics Strip */}
+      <div className="p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] space-y-2.5 text-[11px]">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className={`w-4 h-4 shrink-0 ${permStatus.isNative && permStatus.exactAlarmAllowed && permStatus.overlayAllowed ? 'text-[var(--accent-sage)]' : 'text-[var(--accent-amber)]'}`} />
+            <span className="font-bold text-[var(--text-primary)]">
+              {permStatus.isNative
+                ? permStatus.exactAlarmAllowed && permStatus.overlayAllowed
+                  ? 'Native Alarms & Popup Overlay Active'
+                  : 'Android Alarm / Popup Permissions Needed'
+                : 'Web Browser Foreground Scheduler'}
+            </span>
+          </div>
+          {permStatus.isNative ? (
+            <button
+              type="button"
+              onClick={() => {
+                nativeReminderBridge.openAppAlarmSettings();
+                nativeReminderBridge.getPermissions().then(setPermStatus).catch(() => {});
+              }}
+              className="px-2.5 py-1 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[10px] font-bold text-[var(--text-primary)] flex items-center gap-1"
+            >
+              <Settings className="w-3 h-3" />
+              <span>Alarm Permissions</span>
+            </button>
+          ) : (
+            <span className="text-[10px] font-mono text-[var(--text-muted)]">
+              Background lockscreen alarms require Android APK
+            </span>
+          )}
         </div>
-        {permStatus.isNative ? (
-          <button
-            type="button"
-            onClick={() => {
-              nativeReminderBridge.openAppAlarmSettings();
-              nativeReminderBridge.getPermissions().then(setPermStatus).catch(() => {});
-            }}
-            className="px-2.5 py-1 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[10px] font-bold text-[var(--text-primary)] flex items-center gap-1"
-          >
-            <Settings className="w-3 h-3" />
-            <span>Alarm Permissions</span>
-          </button>
-        ) : (
-          <span className="text-[10px] font-mono text-[var(--text-muted)]">
-            Background lockscreen alarms require Android APK
-          </span>
+
+        {permStatus.isNative && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1 border-t border-[var(--border-subtle)]/60">
+            <button
+              type="button"
+              onClick={() => nativeReminderBridge.requestNotificationPermission()}
+              className={`px-2 py-1.5 rounded-lg border text-left text-[10px] font-bold transition-all ${
+                permStatus.notificationsAllowed
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                  : 'bg-amber-500/10 border-amber-500/40 text-amber-300'
+              }`}
+            >
+              {permStatus.notificationsAllowed ? '✓ Notifications' : 'Enable Notifications'}
+            </button>
+            <button
+              type="button"
+              onClick={() => nativeReminderBridge.requestExactAlarmPermission()}
+              className={`px-2 py-1.5 rounded-lg border text-left text-[10px] font-bold transition-all ${
+                permStatus.exactAlarmAllowed
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                  : 'bg-amber-500/10 border-amber-500/40 text-amber-300'
+              }`}
+            >
+              {permStatus.exactAlarmAllowed ? '✓ Exact Alarms' : 'Allow Exact Alarms'}
+            </button>
+            <button
+              type="button"
+              onClick={() => nativeReminderBridge.requestOverlayPermission()}
+              className={`px-2 py-1.5 rounded-lg border text-left text-[10px] font-bold transition-all ${
+                permStatus.overlayAllowed
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                  : 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+              }`}
+            >
+              {permStatus.overlayAllowed ? '✓ Display Over Apps' : 'Allow Display Over Apps'}
+            </button>
+            <button
+              type="button"
+              onClick={() => nativeReminderBridge.openBatterySettings()}
+              className={`px-2 py-1.5 rounded-lg border text-left text-[10px] font-bold transition-all ${
+                permStatus.ignoringBatteryOptimizations
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                  : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-[var(--text-muted)]'
+              }`}
+            >
+              {permStatus.ignoringBatteryOptimizations ? '✓ Battery Free' : 'Battery Unrestricted'}
+            </button>
+          </div>
         )}
       </div>
 

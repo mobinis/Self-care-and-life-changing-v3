@@ -13,6 +13,7 @@ export interface NativePermissionStatus {
   notificationsAllowed: boolean;
   fullScreenIntentAllowed: boolean;
   ignoringBatteryOptimizations?: boolean;
+  overlayAllowed?: boolean;
   packageName?: string;
 }
 
@@ -142,7 +143,8 @@ class NativeReminderBridgeService {
         exactAlarmAllowed: true, // Browser timers emulate dispatch in preview
         notificationsAllowed: browserNotification,
         fullScreenIntentAllowed: true, // Emulated via HighPriorityAlarmModal in preview
-        ignoringBatteryOptimizations: true
+        ignoringBatteryOptimizations: true,
+        overlayAllowed: true
       };
     }
 
@@ -159,6 +161,9 @@ class NativeReminderBridgeService {
           ignoringBatteryOptimizations: parsed.ignoringBatteryOptimizations !== undefined
             ? !!parsed.ignoringBatteryOptimizations
             : undefined,
+          overlayAllowed: parsed.overlayAllowed !== undefined
+            ? !!parsed.overlayAllowed
+            : undefined,
           packageName: parsed.packageName
         };
       }
@@ -170,7 +175,8 @@ class NativeReminderBridgeService {
       isNative: true,
       exactAlarmAllowed: false,
       notificationsAllowed: false,
-      fullScreenIntentAllowed: false
+      fullScreenIntentAllowed: false,
+      overlayAllowed: false
     };
   }
 
@@ -231,6 +237,17 @@ class NativeReminderBridgeService {
       return true;
     } catch (e) {
       console.error('[NativeReminderBridge] openAppAlarmSettings error:', e);
+      return false;
+    }
+  }
+
+  async requestOverlayPermission(): Promise<boolean> {
+    if (!this.isNative()) return false;
+    try {
+      this.sendNativeCommand({ action: 'requestOverlayPermission' });
+      return true;
+    } catch (e) {
+      console.error('[NativeReminderBridge] requestOverlayPermission error:', e);
       return false;
     }
   }

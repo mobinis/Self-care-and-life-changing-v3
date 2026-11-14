@@ -130,6 +130,7 @@ object ReminderScheduler {
             val minute = parts[1].toIntOrNull() ?: return@forEachIndexed
 
             val nextTriggerTime = computeNextTriggerTime(hour, minute, alert.days)
+                ?: return@forEachIndexed
 
             val intent = Intent(context, ReminderReceiver::class.java).apply {
                 action = ACTION_TRIGGER_ALERT

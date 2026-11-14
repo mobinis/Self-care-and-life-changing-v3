@@ -40,7 +40,9 @@ export const SettingsScreen: React.FC = () => {
     frictionLogs,
     updateTimeBlocks,
     dispatch,
-    factoryResetData
+    factoryResetData,
+    nativePermissions,
+    refreshNativePermissions
   } = useApp();
 
   const [activeSubTab, setActiveSubTab] = useState<SettingsTab>('profile');
@@ -51,7 +53,7 @@ export const SettingsScreen: React.FC = () => {
       .getPermissions()
       .then(p => setNativeReady(Boolean(p.isNative && p.exactAlarmAllowed)))
       .catch(() => setNativeReady(false));
-  }, []);
+  }, [nativePermissions]);
 
   // Profile Section State
   const [profileAlias, setProfileAlias] = useState<string>(() => {
@@ -65,6 +67,9 @@ export const SettingsScreen: React.FC = () => {
   const [resetConfirmText, setResetConfirmText] = useState('');
   const [resetPinInput, setResetPinInput] = useState('');
   const [showResetConfirmModal, setShowResetConfirmModal] = useState(false);
+  const [showClearConfirmModal, setShowClearConfirmModal] = useState(false);
+  const [showPinSetupModal, setShowPinSetupModal] = useState(false);
+  const [pinSetupInput, setPinSetupInput] = useState('');
   const [importJsonText, setImportJsonText] = useState('');
   const [showImportModal, setShowImportModal] = useState(false);
 
@@ -98,13 +103,12 @@ export const SettingsScreen: React.FC = () => {
       return;
     }
 
-    if (
-      !window.confirm(
-        `Found ${totalCount} sample/placeholder items. Remove them from your sanctuary now?`
-      )
-    ) {
-      return;
-    }
+    setShowClearConfirmModal(true);
+  };
+
+  const confirmClearPlaceholders = () => {
+    const { totalCount } = placeholderMatches;
+    soundManager.playChime('click');
 
     // 1. Filter timeBlocks
     const cleanTimeBlocks = (state.timeBlocks || []).filter(t => !placeholderRegex.test(t.title));
@@ -133,6 +137,7 @@ export const SettingsScreen: React.FC = () => {
       }
     });
 
+    setShowClearConfirmModal(false);
     showToast(`🧹 Successfully cleared ${totalCount} placeholder tasks & dummy items.`);
   };
 
@@ -325,7 +330,24 @@ export const SettingsScreen: React.FC = () => {
                 type="button"
                 onClick={() => {
                   soundManager.playChime('success');
-                  showToast('✨ Profile preferences updated.');
+                  const cleanAlias = profileAlias.trim() || 'Sanctuary Seeker';
+                  const cleanBio = profileBio.trim() || 'Pursuing intentional equilibrium and micro-wins.';
+                  dispatch({
+                    type: 'SYNC_IMPORT_DATA',
+                    payload: {
+                      userAlias: cleanAlias,
+                      userBio: cleanBio,
+                      userSettings: {
+                        ...(state.userSettings || {}),
+                        name: cleanAlias
+                      },
+                      identityCompass: {
+                        ...(state.identityCompass || {}),
+                        coreStatement: cleanBio
+                      }
+                    }
+                  });
+                  showToast('✨ Profile preferences saved.');
                 }}
                 className="w-full py-2.5 rounded-xl bg-[var(--accent-amber)] text-white text-xs font-black shadow-xs active:scale-98 transition-all"
               >
@@ -509,27 +531,82 @@ export const SettingsScreen: React.FC = () => {
             </span>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] space-y-2">
+          <div className="p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] space-y-3">
             <div className="text-xs font-bold text-[var(--text-primary)]">
-              Android Exact Alarm & Full Screen Permissions
+              Android Exact Alarm, Overlay Popup & Lockscreen Permissions
             </div>
             <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
-              On Android 12+, exact alarms require explicit user permission. If your alarms are delayed by battery saver, tap below to open Android system settings directly.
+              For alarms to pop up over other open apps, ring on lockscreen, and survive Doze mode on Android 12–15, enable these permissions:
             </p>
-            <button
-              type="button"
-              onClick={async () => {
-                soundManager.playChime('click');
-                const opened = await nativeReminderBridge.openAppAlarmSettings();
-                if (!opened) {
-                  showToast('Android system alarm settings are available inside the installed APK.');
-                }
-              }}
-              className="px-3 py-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-amber)] text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5 active:scale-95 transition-all"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>Open Android Alarms & Reminders Settings</span>
-            </button>
+
+            {nativePermissions?.isNative ? (
+              <div className="space-y-2">
+                {[
+                  {
+                    label: 'Display Over Other Apps (Popup Alerts)',
+                    granted: Boolean(nativePermissions.overlayAllowed),
+                    action: () => nativeReminderBridge.requestOverlayPermission()
+                  },
+                  {
+                    label: 'Alarms & Reminders (Exact Schedule)',
+                    granted: Boolean(nativePermissions.exactAlarmAllowed),
+                    action: () => nativeReminderBridge.requestExactAlarmPermission()
+                  },
+                  {
+                    label: 'System Notifications',
+                    granted: Boolean(nativePermissions.notificationsAllowed),
+                    action: () => nativeReminderBridge.requestNotificationPermission()
+                  },
+                  {
+                    label: 'Full-Screen Lockscreen Alerts',
+                    granted: Boolean(nativePermissions.fullScreenIntentAllowed),
+                    action: () => nativeReminderBridge.requestFullScreenIntentPermission()
+                  },
+                  {
+                    label: 'Battery Optimization Unrestricted',
+                    granted: Boolean(nativePermissions.ignoringBatteryOptimizations),
+                    action: () => nativeReminderBridge.openBatterySettings()
+                  }
+                ].map(item => (
+                  <div
+                    key={item.label}
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)]"
+                  >
+                    <span className="text-[11px] font-bold text-[var(--text-primary)]">{item.label}</span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        soundManager.playChime('click');
+                        await item.action();
+                        await refreshNativePermissions?.();
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all shrink-0 ${
+                        item.granted
+                          ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400'
+                          : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                      }`}
+                    >
+                      {item.granted ? '✓ Allowed' : 'Grant →'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={async () => {
+                  soundManager.playChime('click');
+                  const opened = await nativeReminderBridge.openAppAlarmSettings();
+                  if (!opened) {
+                    showToast('Android system alarm settings are available inside the installed APK.');
+                  }
+                }}
+                className="px-3 py-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-amber)] text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5 active:scale-95 transition-all"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Open Android Alarms & Reminders Settings</span>
+              </button>
+            )}
           </div>
 
           <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
@@ -555,19 +632,13 @@ export const SettingsScreen: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={async () => {
+                onClick={() => {
                   if (state.pinLockEnabled) {
                     updatePinConfig(false, '', false, false, false, false);
                     showToast('🔓 PIN Lock disabled.');
                   } else {
-                    const pin = window.prompt('Enter a 4-digit PIN to enable lock:');
-                    if (pin && /^\d{4}$/.test(pin)) {
-                      const hashed = await hashPin(pin);
-                      updatePinConfig(true, hashed, true, true, true, false);
-                      showToast('🔒 PIN Lock enabled successfully.');
-                    } else if (pin) {
-                      showToast('⚠️ PIN must be exactly 4 digits.');
-                    }
+                    setPinSetupInput('');
+                    setShowPinSetupModal(true);
                   }
                 }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
@@ -778,6 +849,88 @@ export const SettingsScreen: React.FC = () => {
                 className="flex-1 py-2.5 rounded-xl bg-[var(--accent-sage)] text-white text-xs font-black shadow-xs"
               >
                 Validate & Restore
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Clear Placeholder Tasks Confirmation Modal */}
+      {showClearConfirmModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fade-in">
+          <div className="w-full max-w-sm rounded-3xl bg-[var(--surface-card)] border border-amber-500/40 p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center gap-2 text-amber-500">
+              <Trash2 className="w-5 h-5" />
+              <h3 className="text-base font-black">Clear Placeholder Items?</h3>
+            </div>
+            <p className="text-xs text-[var(--text-muted)]">
+              Found <strong className="text-[var(--text-primary)]">{placeholderMatches.totalCount}</strong> sample or placeholder items. Remove them from your sanctuary now?
+            </p>
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowClearConfirmModal(false)}
+                className="flex-1 py-2.5 rounded-xl bg-[var(--surface-card-warm)] text-xs font-bold text-[var(--text-muted)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmClearPlaceholders}
+                className="flex-1 py-2.5 rounded-xl bg-amber-500 text-white text-xs font-black shadow-xs"
+              >
+                Remove Placeholders
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 4-Digit PIN Setup Modal */}
+      {showPinSetupModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fade-in">
+          <div className="w-full max-w-sm rounded-3xl bg-[var(--surface-card)] border border-[var(--accent-amber)]/40 p-5 space-y-4 shadow-2xl">
+            <h3 className="text-base font-black text-[var(--text-primary)]">Enable 4-Digit PIN Lock</h3>
+            <p className="text-xs text-[var(--text-muted)]">
+              Enter a 4-digit numeric PIN to protect your reflections, urges, and app launch.
+            </p>
+            <input
+              type="password"
+              inputMode="numeric"
+              maxLength={4}
+              value={pinSetupInput}
+              onChange={e => setPinSetupInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              placeholder="4 digits (e.g. 1234)"
+              className="w-full px-3 py-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-sm text-center font-mono tracking-widest text-[var(--text-primary)] focus:outline-hidden focus:border-[var(--accent-amber)]"
+            />
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPinSetupModal(false);
+                  setPinSetupInput('');
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-[var(--surface-card-warm)] text-xs font-bold text-[var(--text-muted)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (/^\d{4}$/.test(pinSetupInput)) {
+                    const hashed = await hashPin(pinSetupInput);
+                    updatePinConfig(true, hashed, true, true, true, false);
+                    setShowPinSetupModal(false);
+                    setPinSetupInput('');
+                    soundManager.playChime('success');
+                    showToast('🔒 PIN Lock enabled successfully.');
+                  } else {
+                    showToast('⚠️ PIN must be exactly 4 digits.');
+                  }
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-[var(--accent-amber)] text-white text-xs font-black shadow-xs"
+              >
+                Save PIN
               </button>
             </div>
           </div>

@@ -1,0 +1,28 @@
+{
+  "version": "2.5.0",
+  "versionCode": 25,
+  "packageName": "com.aistudio.selfcarehero.kzpvqw",
+  "fileName": "BloomQuest-v2.5.0.apk",
+  "fileSizeBytes": 19707244,
+  "sha256": "3a22804a975b94f233901c1ee2297487d44d37edcb5a192e7ca267984aeca989",
+  "mirrors": [
+    {
+      "name": "Gofile",
+      "url": "https://gofile.io/d/i8Iy4nQk",
+      "sha256": "3a22804a975b94f233901c1ee2297487d44d37edcb5a192e7ca267984aeca989",
+      "verified": true
+    },
+    {
+      "name": "Buzzheavier",
+      "url": "https://buzzheavier.com/qn0ntobrdpxp",
+      "sha256": "3a22804a975b94f233901c1ee2297487d44d37edcb5a192e7ca267984aeca989",
+      "verified": true
+    },
+    {
+      "name": "Tmpfiles (Download Page)",
+      "url": "https://tmpfiles.org/wHAd7PbB0U4w/bloomquest-v2.5.0.apk",
+      "sha256": "3a22804a975b94f233901c1ee2297487d44d37edcb5a192e7ca267984aeca989",
+      "verified": true
+    }
+  ]
+}

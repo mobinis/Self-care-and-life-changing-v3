@@ -41,6 +41,7 @@ export const VideoLibraryScreen: React.FC = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
+  const [confirmDeleteVideoId, setConfirmDeleteVideoId] = useState<string | null>(null);
 
   // Study Session Timer
   const [timerSeconds, setTimerSeconds] = useState(0);
@@ -100,9 +101,12 @@ export const VideoLibraryScreen: React.FC = () => {
 
   const handleDeleteVideo = (video: VideoResourceItem, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (window.confirm(`Remove masterclass "${video.title}" from library?`)) {
-      deleteVideoResource(video.id);
+    if (confirmDeleteVideoId !== video.id) {
+      setConfirmDeleteVideoId(video.id);
+      return;
     }
+    deleteVideoResource(video.id);
+    setConfirmDeleteVideoId(null);
   };
 
   // Helper for embed URL
@@ -340,13 +344,36 @@ export const VideoLibraryScreen: React.FC = () => {
                         <Star className={`w-4 h-4 ${vid.isFavorite ? 'fill-current' : ''}`} />
                       </button>
                       {vid.isCustom && (
-                        <button
-                          onClick={e => handleDeleteVideo(vid, e)}
-                          className="p-1.5 rounded-lg text-[#859A90] hover:text-red-400 transition-colors"
-                          title="Remove Masterclass"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        confirmDeleteVideoId === vid.id ? (
+                          <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={e => handleDeleteVideo(vid, e)}
+                              className="px-2 py-0.5 rounded-lg bg-red-500/20 border border-red-500/40 text-[10px] font-bold text-red-400 hover:bg-red-500/30"
+                            >
+                              Remove
+                            </button>
+                            <button
+                              type="button"
+                              onClick={e => {
+                                e.stopPropagation();
+                                setConfirmDeleteVideoId(null);
+                              }}
+                              className="px-1.5 py-0.5 rounded-lg text-[10px] text-[#859A90] hover:text-[#F4F7F4]"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={e => handleDeleteVideo(vid, e)}
+                            className="p-1.5 rounded-lg text-[#859A90] hover:text-red-400 transition-colors"
+                            title="Remove Masterclass"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )
                       )}
                     </div>
                   </div>

@@ -4129,7 +4129,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     exactAlarmAllowed: !nativeReminderBridge.isNative(),
     notificationsAllowed: typeof Notification !== 'undefined' && Notification.permission === 'granted',
     fullScreenIntentAllowed: !nativeReminderBridge.isNative(),
-    ignoringBatteryOptimizations: !nativeReminderBridge.isNative()
+    ignoringBatteryOptimizations: !nativeReminderBridge.isNative(),
+    overlayAllowed: !nativeReminderBridge.isNative()
   }));
 
   const refreshNativePermissions = useCallback(async () => {

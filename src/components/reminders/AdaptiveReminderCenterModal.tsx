@@ -72,7 +72,9 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
     toggleQuietHourSchedule,
     addAdvancedReminder,
     updateAdvancedReminder,
-    deleteAdvancedReminder
+    deleteAdvancedReminder,
+    nativePermissions,
+    refreshNativePermissions
   } = useApp();
 
   const settings = state.adaptiveReminderSettings || DEFAULT_ADAPTIVE_REMINDER_SETTINGS;
@@ -972,23 +974,80 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                   </button>
                 </div>
 
-                {/* System Notification Permission Bar */}
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#242D29]/60 light:bg-[#FAF9F5] border border-[#384A41]/40 text-xs">
-                  <div className="flex items-center gap-2">
-                    <Smartphone className="w-4 h-4 text-[#87A96B]" />
-                    <span className="font-bold text-[#F4F7F4] light:text-[#1C221E]">
-                      System Notifications
-                    </span>
+                {/* System Notification & Overlay Permission Bar */}
+                {nativePermissions?.isNative ? (
+                  <div className="p-2.5 rounded-xl bg-[#242D29]/60 light:bg-[#FAF9F5] border border-[#384A41]/40 text-xs space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Smartphone className="w-4 h-4 text-[#87A96B]" />
+                        <span className="font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                          Android Native Alarm & Popup Permissions
+                        </span>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await nativeReminderBridge.requestNotificationPermission();
+                          await refreshNativePermissions?.();
+                        }}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all ${
+                          nativePermissions.notificationsAllowed
+                            ? 'bg-[#3D7D62]/20 border-[#3D7D62]/40 text-[#87A96B]'
+                            : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                        }`}
+                      >
+                        {nativePermissions.notificationsAllowed ? '✓ Alerts' : 'Allow Alerts'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await nativeReminderBridge.requestExactAlarmPermission();
+                          await refreshNativePermissions?.();
+                        }}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all ${
+                          nativePermissions.exactAlarmAllowed
+                            ? 'bg-[#3D7D62]/20 border-[#3D7D62]/40 text-[#87A96B]'
+                            : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                        }`}
+                      >
+                        {nativePermissions.exactAlarmAllowed ? '✓ Exact Time' : 'Exact Time'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await nativeReminderBridge.requestOverlayPermission();
+                          await refreshNativePermissions?.();
+                        }}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all ${
+                          nativePermissions.overlayAllowed
+                            ? 'bg-[#3D7D62]/20 border-[#3D7D62]/40 text-[#87A96B]'
+                            : 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                        }`}
+                      >
+                        {nativePermissions.overlayAllowed ? '✓ Over Apps' : 'Over Apps'}
+                      </button>
+                    </div>
                   </div>
-                  <button
-                    onClick={handleToggleWebNotifications}
-                    className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-[#3D7D62]/20 border border-[#3D7D62]/40 text-[#87A96B] hover:bg-[#3D7D62]/30 transition-all"
-                  >
-                    {typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted'
-                      ? '✓ Active / Granted'
-                      : '⚠️ Tap to Enable'}
-                  </button>
-                </div>
+                ) : (
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#242D29]/60 light:bg-[#FAF9F5] border border-[#384A41]/40 text-xs">
+                    <div className="flex items-center gap-2">
+                      <Smartphone className="w-4 h-4 text-[#87A96B]" />
+                      <span className="font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                        System Notifications
+                      </span>
+                    </div>
+                    <button
+                      onClick={handleToggleWebNotifications}
+                      className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-[#3D7D62]/20 border border-[#3D7D62]/40 text-[#87A96B] hover:bg-[#3D7D62]/30 transition-all"
+                    >
+                      {typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted'
+                        ? '✓ Active / Granted'
+                        : '⚠️ Tap to Enable'}
+                    </button>
+                  </div>
+                )}
 
                 {/* Create or Edit Custom Reminder Form */}
                 {isAddingCustomReminder && (

@@ -13,6 +13,51 @@ describe('BQ-V5: Native Reminder Bridge & Fallback Architecture', () => {
     assert.equal(perms.isNative, false);
     assert.equal(typeof perms.exactAlarmAllowed, 'boolean');
     assert.equal(typeof perms.fullScreenIntentAllowed, 'boolean');
+    assert.equal(typeof perms.overlayAllowed, 'boolean');
+    assert.equal(typeof nativeReminderBridge.requestOverlayPermission, 'function');
+    assert.equal(await nativeReminderBridge.requestOverlayPermission(), false);
+  });
+
+  test('nativeReminderBridge reads overlayAllowed and sends requestOverlayPermission when BloomQuestNative is present', async () => {
+    const sentCommands: any[] = [];
+    const originalWindow = (globalThis as any).window;
+    try {
+      (globalThis as any).window = {
+        BloomQuestNative: {
+          getPermissionStatus: () =>
+            JSON.stringify({
+              isNative: true,
+              sdkVersion: 35,
+              exactAlarmAllowed: true,
+              notificationsAllowed: true,
+              fullScreenIntentAllowed: true,
+              ignoringBatteryOptimizations: true,
+              overlayAllowed: false,
+              packageName: 'com.aistudio.selfcarehero.kzpvqw'
+            }),
+          postMessage: (jsonStr: string) => {
+            sentCommands.push(JSON.parse(jsonStr));
+            return JSON.stringify({ status: 'opened' });
+          }
+        }
+      };
+
+      assert.equal(nativeReminderBridge.isNative(), true);
+      const perms = await nativeReminderBridge.getPermissions();
+      assert.equal(perms.isNative, true);
+      assert.equal(perms.overlayAllowed, false);
+      assert.equal(perms.exactAlarmAllowed, true);
+
+      const requested = await nativeReminderBridge.requestOverlayPermission();
+      assert.equal(requested, true);
+      assert.deepEqual(sentCommands[0], { action: 'requestOverlayPermission' });
+    } finally {
+      if (originalWindow === undefined) {
+        delete (globalThis as any).window;
+      } else {
+        (globalThis as any).window = originalWindow;
+      }
+    }
   });
 
   test('nativeReminderBridge executes schedule, cancel, and snooze safely without throwing in fallback', async () => {

@@ -56,6 +56,7 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
   const [inputPrompt, setInputPrompt] = useState<string>('');
   const [hardwareInfo, setHardwareInfo] = useState<HardwareCapabilityInfo | null>(null);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [confirmClearHistory, setConfirmClearHistory] = useState<boolean>(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -159,11 +160,14 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
 
   // Clear Chat History
   const handleClearHistory = () => {
-    if (window.confirm('Clear AI Copilot dialogue history?')) {
-      setState(prev => ({ ...prev, aiChatHistory: [] }));
-      soundManager.playChime('click');
-      showToast('Copilot dialogue cleared');
+    if (!confirmClearHistory) {
+      setConfirmClearHistory(true);
+      return;
     }
+    setState(prev => ({ ...prev, aiChatHistory: [] }));
+    setConfirmClearHistory(false);
+    soundManager.playChime('click');
+    showToast('Copilot dialogue cleared');
   };
 
   // Select Built-in Engine vs External Reference Profile
@@ -614,13 +618,33 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
                     Change AI
                   </button>
                   {(state.aiChatHistory?.length || 0) > 0 && (
-                    <button
-                      onClick={handleClearHistory}
-                      className="text-[11px] text-[#859A90] hover:text-red-400 flex items-center gap-1"
-                      title="Clear chat history"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
+                    confirmClearHistory ? (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={handleClearHistory}
+                          className="px-2 py-0.5 rounded-lg bg-red-500/20 border border-red-500/40 text-[10px] font-bold text-red-400 hover:bg-red-500/30"
+                        >
+                          Confirm Clear
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmClearHistory(false)}
+                          className="px-1.5 py-0.5 rounded-lg text-[10px] text-[#859A90] hover:text-[#F4F7F4]"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleClearHistory}
+                        className="text-[11px] text-[#859A90] hover:text-red-400 flex items-center gap-1"
+                        title="Clear chat history"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    )
                   )}
                 </div>
               </div>
