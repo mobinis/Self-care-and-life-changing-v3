@@ -1,0 +1,1452 @@
+package com.selfcarehero.nativeapp.domain
+
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+
+val SanctuaryJson: Json = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+    isLenient = true
+    coerceInputValues = true
+    explicitNulls = false
+}
+
+@Serializable
+data class RememorizeConfig(
+    val enabled: Boolean = false,
+    val intervalDays: Int = 1,
+    val lastReviewed: Long = 0L,
+    val nextDue: Long = 0L,
+    val reviewCount: Int = 0
+)
+
+@Serializable
+data class NodeItem(
+    val id: String = "",
+    val p: String = "0",
+    val e: String = "✨",
+    val n: String = "",
+    val k: String = "check", // 'check' | 'count' | 'quit' | 'step'
+    val g: Int = 1,
+    val weekdayGoals: List<Int>? = null,
+    val u: String? = null,
+    val sliderSteps: List<String>? = null,
+    val sliderLevel: Int? = null,
+    val nature: String = "habit", // 'skill' | 'technique' | 'concept' | 'course' | 'habit'
+    val importance: String = "medium", // 'critical' | 'high' | 'medium' | 'low'
+    val rememorize: RememorizeConfig? = null,
+    val ifThenAnchor: String? = null,
+    val routineTime: String? = null, // 'morning' | 'afternoon' | 'evening' | 'anytime'
+    val note: String? = null,
+    val lock: Boolean? = null,
+    val isOpen: Boolean? = null,
+    val color: String? = null,
+    val description: String? = null,
+    val isCustom: Boolean? = null,
+    val isArchived: Boolean? = null,
+    val order: Int? = null,
+    val priority: String? = null,
+    val masteryLevel: Int? = null,
+    val targetDeadline: String? = null,
+    val whyLearn: String? = null,
+    val lifeBenefits: String? = null,
+    val linkedTimeBlockId: String? = null
+)
+
+@Serializable
+data class EventRecord(
+    val t: Long = 0L,
+    val d: String = "",
+    val n: String = "",
+    val c: Int = 0,
+    val x: Int = 0
+)
+
+@Serializable
+data class LearnItem(
+    val id: String = "",
+    val title: String = "",
+    val category: String = "selfhelp",
+    val summary: String = "",
+    val whyNote: String = "",
+    val learnedDate: String = "",
+    val favorite: Boolean? = null,
+    val teachBackNote: String? = null,
+    val reviewCount: Int? = null,
+    val lastReviewed: Long? = null,
+    val userExplanation: String? = null,
+    val masteryRating: Int? = null,
+    val teachBackCount: Int? = null,
+    val lastTeachBackDate: String? = null,
+    val nextReviewDue: String? = null
+)
+
+@Serializable
+data class GoodDeedEntry(
+    val id: String = "",
+    val d: String = "",
+    val tm: String = "",
+    val target: String = "others",
+    val text: String = ""
+)
+
+@Serializable
+data class RewardItem(
+    val id: String = "",
+    val title: String = "",
+    val cost: Int = 0,
+    val icon: String = "🎁",
+    val redeemedCount: Int? = null
+)
+
+@Serializable
+data class JournalEntry(
+    val id: String = "",
+    val d: String = "",
+    val m: Int = 3,
+    val t: String = "",
+    val g: List<String> = emptyList(),
+    val timeBlockingSessionDate: String? = null
+)
+
+@Serializable
+data class StudyTopic(
+    val id: String = "",
+    val n: String = "",
+    val ph: Int = 0,
+    val s: Int = 0,
+    val due: Long = 0L
+)
+
+@Serializable
+data class UrgeItem(
+    val id: String = "",
+    val d: String = "",
+    val tm: String = "",
+    val trigger: String = "",
+    val level: Int = 5,
+    val want: String = "",
+    val choice: String = "",
+    val note: String = "",
+    val preIntensity: Int = 5,
+    val postIntensity: Int? = null,
+    val somaticSensations: List<String> = emptyList(),
+    val contextTags: List<String> = emptyList(),
+    val outcomeStatus: String = "SURFED", // 'SURFED' | 'RESISTED' | 'PARTIAL_LAPSE' | 'FULL_LAPSE'
+    val durationSeconds: Int = 0,
+    val coinsEarned: Int = 0,
+    val xpEarned: Int = 0
+)
+
+@Serializable
+data class AlertItem(
+    val id: String = "",
+    val n: String = "",
+    val icon: String? = null,
+    val type: String? = null,
+    val active: Boolean? = true,
+    val tm: String = "09:00",
+    val times: List<String>? = null,
+    val chainedOffsetMinutes: Int? = null,
+    val skillId: String? = null,
+    val skillName: String? = null,
+    val days: List<Int>? = null,
+    val repeatRule: String? = null,
+    val pillsCount: Int? = null,
+    val pillsLowThreshold: Int? = null,
+    val medNote: String? = null
+)
+
+@Serializable
+data class DailyThreeStreakInfo(
+    val cur: Int = 0,
+    val best: Int = 0,
+    val lastCompletedDate: String = ""
+)
+
+@Serializable
+data class BackupSnapshot(
+    val id: String = "",
+    val timestamp: Long = 0L,
+    val label: String = "",
+    val level: Int = 1,
+    val xp: Int = 0,
+    val skillsCount: Int = 0,
+    val stateJson: String = ""
+)
+
+@Serializable
+data class DomainMilestoneHit(
+    val domainKey: String = "",
+    val domainName: String = "",
+    val count: Int = 0
+)
+
+@Serializable
+data class ReviewPeriodSummary(
+    val periodType: String = "weekly", // 'weekly' | 'monthly'
+    val startDate: String = "",
+    val endDate: String = "",
+    val focusMinutesPlanned: Int = 0,
+    val focusMinutesCompleted: Int = 0,
+    val focusCompletionRate: Int = 0,
+    val tasksCompletedCount: Int = 0,
+    val goalsCompletedCount: Int = 0,
+    val domainMilestonesHit: List<DomainMilestoneHit> = emptyList(),
+    val habitsTrackedDays: Int = 0,
+    val habitConsistencyPercent: Int = 0,
+    val bestHabitStreak: Int = 0,
+    val workoutSessionsCount: Int = 0,
+    val workoutVolumeKg: Int? = null,
+    val readingPagesCount: Int = 0,
+    val screenTimeMinutesTotal: Int = 0,
+    val intentionalScreenTimePercent: Int = 100,
+    val averageMoodScore: Double = 3.0
+)
+
+@Serializable
+data class WeeklyReviewEntry(
+    val id: String = "",
+    val periodType: String? = "weekly",
+    val weekStartDate: String = "",
+    val weekEndDate: String = "",
+    val completedAt: Long = 0L,
+    val winsText: String = "",
+    val frictionTags: List<String> = emptyList(),
+    val frictionNotes: String = "",
+    val focusSkillId: String? = null,
+    val focusSkillName: String? = null,
+    val xpAwarded: Int = 0,
+    val summary: ReviewPeriodSummary? = null,
+    val nextPeriodCommitments: String? = null,
+    val vitalityRating: Int? = null,
+    val focusDomainId: String? = null,
+    val focusDomainName: String? = null,
+    val coinsAwarded: Int? = null
+)
+
+@Serializable
+data class ComebackBonusInfo(
+    val pending: Boolean = false,
+    val missedDays: Int = 0,
+    val bonusXp: Int = 0,
+    val bonusCoins: Int = 0,
+    val welcomeMessage: String = ""
+)
+
+@Serializable
+data class HabitStackLink(
+    val triggerHabitId: String = "",
+    val followUpHabitId: String = "",
+    val momentumBonusXp: Int = 10,
+    val promptMessage: String = ""
+)
+
+@Serializable
+data class AntiGoalItem(
+    val id: String = "",
+    val name: String = "",
+    val icon: String = "🛡️",
+    val category: String = "digital",
+    val triggerCue: String = "",
+    val replacementAction: String = "",
+    val cleanStreakDays: Int = 0,
+    val lastCleanDate: String = "",
+    val slipsCountToday: Int = 0
+)
+
+@Serializable
+data class LifeSprintGoal(
+    val id: String = "",
+    val title: String = "",
+    val identityStatement: String = "",
+    val startDateStr: String = "",
+    val totalDays: Int = 90,
+    val keyMilestones: List<String> = emptyList(),
+    val currentMilestoneIdx: Int = 0
+)
+
+@Serializable
+data class CircadianConfig(
+    val wakeTimeStr: String = "07:00",
+    val bedTimeStr: String = "23:00",
+    val caffeineCutoffHoursBeforeSleep: Int = 10,
+    val screenCurfewHoursBeforeSleep: Int = 2,
+    val enabled: Boolean = true
+)
+
+@Serializable
+data class HabitContract(
+    val id: String = "",
+    val targetHabitId: String = "",
+    val targetHabitName: String = "",
+    val stakedCoins: Int = 0,
+    val startDateStr: String = "",
+    val targetDays: Int = 7,
+    val status: String = "active", // 'active' | 'won' | 'forfeited'
+    val multiplierReward: Double = 2.0,
+    val daysCompleted: Int = 0,
+    val lastLoggedDate: String = "",
+    val protectedDates: List<String> = emptyList(),
+    val completedDates: List<String> = emptyList()
+)
+
+@Serializable
+data class RoutineStep(
+    val id: String = "",
+    val name: String = "",
+    val durationSeconds: Int = 60,
+    val linkedHabitId: String? = null,
+    val icon: String = "✨",
+    val guidanceNote: String = ""
+)
+
+@Serializable
+data class RoutineFlow(
+    val id: String = "",
+    val name: String = "",
+    val icon: String = "🌅",
+    val targetTime: String = "morning", // 'morning' | 'focus' | 'evening'
+    val description: String = "",
+    val steps: List<RoutineStep> = emptyList()
+)
+
+@Serializable
+data class CopilotToolItem(
+    val id: String = "",
+    val type: String = "",
+    val label: String = "",
+    val payload: String = "",
+    val emoji: String = "✨"
+)
+
+@Serializable
+data class AiChatMessage(
+    val id: String = "",
+    val isUser: Boolean = false,
+    val text: String = "",
+    val timestamp: Long = 0L,
+    val actionSuggestion: String? = null,
+    val actionPayload: String? = null,
+    val toolItems: List<CopilotToolItem>? = null
+)
+
+@Serializable
+data class WeeklyQuest(
+    val id: String = "",
+    val title: String = "",
+    val description: String = "",
+    val icon: String = "⚡",
+    val category: String = "vitality",
+    val targetCount: Int = 1,
+    val currentProgress: Int = 0,
+    val rewardCoins: Int = 10,
+    val rewardXp: Int = 45,
+    val isCompleted: Boolean = false,
+    val isClaimed: Boolean = false,
+    val weekStartDate: String = "",
+    val questType: String = "consistency",
+    val linkedSkillIds: List<String>? = null
+)
+
+@Serializable
+data class VideoResourceItem(
+    val id: String = "",
+    val title: String = "",
+    val url: String = "",
+    val category: String = "",
+    val durationLabel: String = "",
+    val description: String = "",
+    val thumbnailEmoji: String = "🎥",
+    val tags: List<String> = emptyList(),
+    val isFavorite: Boolean = false,
+    val lastPlayedTimestamp: Long? = null,
+    val playCount: Int? = null,
+    val userNotes: String? = null,
+    val lastNotesTimestamp: Long? = null,
+    val isCustom: Boolean? = null,
+    val platform: String? = null,
+    val instructor: String? = null,
+    val embedUrl: String? = null,
+    val linkedDomainId: String? = null,
+    val linkedSkillId: String? = null
+)
+
+@Serializable
+data class BookChapter(
+    val id: String = "",
+    val title: String = "",
+    val summary: String = "",
+    val keyTakeaways: List<String> = emptyList(),
+    val practicalExercise: String = "",
+    val read: Boolean = false
+)
+
+@Serializable
+data class BookResourceItem(
+    val id: String = "",
+    val title: String = "",
+    val author: String = "",
+    val category: String = "",
+    val coverEmoji: String = "📖",
+    val subtitle: String = "",
+    val description: String = "",
+    val keyConcepts: List<String> = emptyList(),
+    val coreFramework: String = "",
+    val fullGuideContent: String = "",
+    val chapters: List<BookChapter> = emptyList(),
+    val readingProgressPercent: Int = 0,
+    val status: String = "want_to_read",
+    val format: String? = null,
+    val userNotes: String = "",
+    val externalUrl: String = "",
+    val videoLinks: List<String>? = null,
+    val isFavorite: Boolean = false,
+    val lastReadTimestamp: Long? = null,
+    val pagesRead: Int = 0,
+    val totalPages: Int = 0,
+    val startDate: String? = null,
+    val completedDate: String? = null,
+    val userRating: Int? = null,
+    val favoriteQuotes: List<String>? = null,
+    val keyTakeawaysReflections: String? = null,
+    val isCustom: Boolean? = null,
+    val linkedDomainId: String? = null,
+    val linkedSkillId: String? = null
+)
+
+@Serializable
+data class RoadmapTag(
+    val id: String = "",
+    val name: String = "",
+    val color: String = "#3B82F6"
+)
+
+@Serializable
+data class ResourceLink(
+    val title: String = "",
+    val url: String = ""
+)
+
+@Serializable
+data class RoadmapStep(
+    val id: String = "",
+    val parentId: String? = null,
+    val goalId: String = "",
+    val title: String = "",
+    val description: String? = null,
+    val plannedDate: String? = null,
+    val sessionTime: String? = null,
+    val durationMinutes: Int? = null,
+    val tagIds: List<String> = emptyList(),
+    val notes: String = "",
+    val isCompleted: Boolean = false,
+    val isArchived: Boolean? = null,
+    val order: Int = 0,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
+    val reminderEnabled: Boolean? = null,
+    val resourceLinks: List<ResourceLink>? = null
+)
+
+@Serializable
+data class RoadmapGoal(
+    val id: String = "",
+    val title: String = "",
+    val description: String = "",
+    val plannedStartDate: String? = null,
+    val targetCompletionDate: String? = null,
+    val sessionTime: String? = null,
+    val estimatedDurationMinutes: Int? = null,
+    val priority: String = "medium",
+    val status: String = "planned",
+    val tagIds: List<String> = emptyList(),
+    val notes: String = "",
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
+    val linkedSkillId: String? = null,
+    val domainId: String? = null,
+    val reminderEnabled: Boolean? = null,
+    val resourceLinks: List<ResourceLink>? = null
+)
+
+@Serializable
+data class SharedTag(
+    val id: String = "",
+    val name: String = "",
+    val color: String = "#10B981",
+    val scope: String? = "universal",
+    val category: String? = null,
+    val icon: String? = null,
+    val usageCount: Int? = null,
+    val description: String? = null,
+    val createdAt: Long? = null
+)
+
+@Serializable
+data class TargetMilestone(
+    val id: String = "",
+    val title: String = "",
+    val targetValue: Double? = null,
+    val targetDate: String? = null,
+    val isCompleted: Boolean = false,
+    val completedAt: Long? = null
+)
+
+@Serializable
+data class MeasurableTarget(
+    val id: String = "",
+    val title: String = "",
+    val description: String = "",
+    val category: String = "general",
+    val icon: String = "🎯",
+    val type: String = "quantity",
+    val status: String = "active",
+    val unit: String = "",
+    val baselineValue: Double = 0.0,
+    val targetValue: Double = 1.0,
+    val currentProgress: Double = 0.0,
+    val isReductionTarget: Boolean? = null,
+    val trackingPeriod: String = "weekly",
+    val customPeriodDays: Int? = null,
+    val startDate: String = "",
+    val targetDate: String? = null,
+    val recurrence: String? = null,
+    val linkedSkillId: String? = null,
+    val linkedRoadmapGoalId: String? = null,
+    val tagIds: List<String> = emptyList(),
+    val milestones: List<TargetMilestone> = emptyList(),
+    val reminderEnabled: Boolean? = null,
+    val reminderTime: String? = null,
+    val completionAction: String? = null,
+    val notes: String = "",
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
+    val lastLoggedAt: Long? = null,
+    val isFavorite: Boolean? = null
+)
+
+@Serializable
+data class ActivityRecord(
+    val id: String = "",
+    val date: String = "",
+    val timestamp: Long = 0L,
+    val title: String = "",
+    val domain: String = "learning",
+    val targetId: String? = null,
+    val skillId: String? = null,
+    val roadmapGoalId: String? = null,
+    val value: Double = 0.0,
+    val unit: String = "",
+    val durationMinutes: Int? = null,
+    val notes: String? = null,
+    val tagIds: List<String> = emptyList(),
+    val isPlanned: Boolean? = null,
+    val metadata: JsonObject? = null,
+    val xpEarned: Int? = null,
+    val coinsEarned: Int? = null
+)
+
+@Serializable
+data class LearnedItem(
+    val id: String = "",
+    val title: String = "",
+    val pillarId: String = "learn",
+    val category: String? = "General",
+    val domain: String? = null,
+    val takeaway: String = "",
+    val keyTakeaway: String? = null,
+    val sourceTitle: String? = null,
+    val sourceContext: String? = null,
+    val sourceType: String? = "experience",
+    val tags: List<String> = emptyList(),
+    val emoji: String? = null,
+    val recallPrompt: String? = null,
+    val recallAnswer: String? = null,
+    val repetitions: Int = 0,
+    val easeFactor: Double = 2.5,
+    val intervalDays: Int = 1,
+    val nextReviewDate: String = "",
+    val lastReviewedAt: Long? = null,
+    val lastReviewedDate: String? = null,
+    val reviewCount: Int? = null,
+    val masteryLevel: String = "seedling", // 'seedling' | 'familiar' | 'retained' | 'deep' | 'mastered'
+    val isFavorite: Boolean = false,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L
+)
+
+@Serializable
+data class QuietHourSchedule(
+    val id: String = "",
+    val name: String = "",
+    val daysOfWeek: List<Int> = listOf(0, 1, 2, 3, 4, 5, 6), // 0=Sun..6=Sat
+    val startTime: String = "23:00",
+    val endTime: String = "07:00",
+    val enabled: Boolean = true,
+    val allowedAlertLevels: List<String> = emptyList(),
+    val allowedCategories: List<String> = emptyList()
+)
+
+@Serializable
+data class AdvancedReminder(
+    val id: String = "",
+    val linkedEntityId: String = "",
+    val linkedEntityType: String = "custom",
+    val title: String = "",
+    val reason: String? = null,
+    val scheduledTime: Long = 0L,
+    val alertLevel: String = "normal",
+    val deliveryMode: String? = "normal", // 'normal' | 'hard' | 'intrusive'
+    val soundPreset: String = "chime",
+    val customAudioKey: String? = null,
+    val customAudioUrl: String? = null,
+    val vibrationPattern: String = "pulse",
+    val repeatIntervalMinutes: Int? = null,
+    val maxRepetitions: Int? = null,
+    val escalateLevel: Boolean? = null,
+    val snoozeCount: Int = 0,
+    val snoozeDurationMinutes: Int? = 10,
+    val status: String = "pending",
+    val dismissedAt: Long? = null,
+    val isAcknowledged: Boolean? = null,
+    val acknowledgedAt: Long? = null,
+    val snoozedUntil: Long? = null,
+    val createdAt: Long? = null,
+    val updatedAt: Long? = null
+)
+
+@Serializable
+data class ResearchQuestion(
+    val id: String = "",
+    val question: String = "",
+    val answer: String? = null,
+    val resolved: Boolean = false
+)
+
+@Serializable
+data class SavedResource(
+    val title: String = "",
+    val url: String? = null,
+    val notes: String? = null
+)
+
+@Serializable
+data class ExplorationSubtask(
+    val id: String = "",
+    val title: String = "",
+    val completed: Boolean = false
+)
+
+@Serializable
+data class ExplorationChecklistItem(
+    val id: String = "",
+    val title: String = "",
+    val isCompleted: Boolean = false
+)
+
+@Serializable
+data class ExplorationItem(
+    val id: String = "",
+    val title: String = "",
+    val description: String = "",
+    val type: String = "idea",
+    val tagIds: List<String> = emptyList(),
+    val motivation: String = "",
+    val notes: String = "",
+    val researchNotes: String? = null,
+    val pillar: String? = null,
+    val researchQuestions: List<ResearchQuestion> = emptyList(),
+    val savedResources: List<SavedResource> = emptyList(),
+    val location: String? = null,
+    val estimatedCost: Double? = null,
+    val budgetCurrency: String? = null,
+    val timeEstimateMinutes: Int? = null,
+    val preparationNotes: String? = null,
+    val desiredDate: String? = null,
+    val deadline: String? = null,
+    val priority: String = "medium",
+    val status: String = "idea",
+    val linkedGoalId: String? = null,
+    val createdTaskIds: List<String> = emptyList(),
+    val subtasks: List<ExplorationSubtask> = emptyList(),
+    val checklist: List<ExplorationChecklistItem>? = null,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L
+)
+
+@Serializable
+data class ScreenThemeOverride(
+    val preset: String? = null,
+    val density: String? = null
+)
+
+@Serializable
+data class ThemePersonalizationSettings(
+    val activePreset: String? = "modern_glass",
+    val preset: String? = null,
+    val layoutDensity: String? = "comfortable",
+    val density: String? = null,
+    val accentColor: String? = "#87A96B",
+    val customAccentColor: String? = null,
+    val borderRadiusFactor: Double? = 1.0,
+    val reducedMotion: Boolean? = false,
+    val soundTunePreference: String? = null,
+    val enableHaptics: Boolean? = null,
+    val enablePersistentAlarmOverlay: Boolean? = null,
+    val screenOverrides: Map<String, ScreenThemeOverride>? = null
+)
+
+@Serializable
+data class WorkoutAudioCues(
+    val prepStart: String = "chime",
+    val prepEnd: String = "whistle",
+    val countdownThreeTwoOne: Boolean = true,
+    val workStartWhistle: Boolean = true,
+    val restChime: Boolean = true
+)
+
+@Serializable
+data class WorkoutTimerConfig(
+    val preparationSeconds: Int = 15,
+    val warmupSeconds: Int? = null,
+    val workSeconds: Int? = null,
+    val restSeconds: Int = 60,
+    val setsCount: Int? = null,
+    val roundsCount: Int? = null,
+    val cooldownSeconds: Int? = null,
+    val defaultPrepSeconds: Int? = null,
+    val defaultRestSeconds: Int? = null,
+    val chimeOnCountdown: Boolean? = null,
+    val vibrateOnTransition: Boolean? = null,
+    val soundTune: String? = null,
+    val voicePromptEnabled: Boolean? = null,
+    val audioCues: WorkoutAudioCues? = null
+)
+
+@Serializable
+data class CumulativeHistoryPoint(
+    val date: String = "",
+    val delta: Double = 0.0,
+    val value: Double = 0.0
+)
+
+@Serializable
+data class CompoundingMetric(
+    val id: String = "",
+    val goalId: String = "",
+    val unit: String = "",
+    val baselineValue: Double = 0.0,
+    val targetValue: Double = 0.0,
+    val currentValue: Double = 0.0,
+    val cumulativeHistory: List<CumulativeHistoryPoint> = emptyList()
+)
+
+@Serializable
+data class HierarchicalMilestone(
+    val id: String = "",
+    val goalId: String = "",
+    val phaseId: String? = null,
+    val title: String = "",
+    val targetDate: String = "",
+    val completed: Boolean = false,
+    val childTaskIds: List<String> = emptyList(),
+    val order: Int = 0
+)
+
+@Serializable
+data class VirtueRecord(
+    val date: String = "",
+    val virtues: Map<String, Boolean> = emptyMap(),
+    val eveningReflection: String? = null,
+    val timestamp: Long = 0L
+)
+
+@Serializable
+data class MultiDayAlarm(
+    val id: String = "",
+    val label: String = "",
+    val times: List<String> = listOf("09:00"),
+    val perDayTimes: Map<Int, List<String>>? = null, // 0=Sun..6=Sat -> per-day variation
+    val intervalDays: Int = 1,
+    val startDate: String = "",
+    val targetDate: String? = null,
+    val enabled: Boolean = true,
+    val soundChime: Boolean? = true,
+    val vibrate: Boolean? = true,
+    val customMessage: String? = null,
+    val category: String? = "general",
+    val daysOfWeek: List<Int>? = null, // 0=Sun..6=Sat
+    val presetType: String? = null, // 'weekdays' | 'weekends' | 'daily' | 'custom'
+    val deliveryMode: String? = "normal", // 'normal' | 'hard' | 'intrusive'
+    val snoozeDurationMinutes: Int? = 10,
+    val soundPreset: String? = null,
+    val customAudioUrl: String? = null,
+    val vibrationPattern: String? = "pulse"
+)
+
+@Serializable
+data class ActiveRecallPrompt(
+    val id: String = "",
+    val question: String = "",
+    val category: String? = null,
+    val isPreset: Boolean? = null
+)
+
+@Serializable
+data class AutoBackupLogEntry(
+    val id: String = "",
+    val date: String = "",
+    val timestamp: Long = 0L,
+    val sizeBytes: Long = 0L,
+    val status: String = "success"
+)
+
+@Serializable
+data class ImpactDeedRecord(
+    val id: String = "",
+    val title: String = "",
+    val category: String = "kindness_other",
+    val recipientType: String = "friend",
+    val recipientName: String? = null,
+    val linkedContactId: String? = null,
+    val date: String = "",
+    val timestamp: Long = 0L,
+    val notes: String? = null,
+    val impactRating: Int = 3,
+    val activityRecordId: String? = null,
+    val xpEarned: Int = 0,
+    val coinsEarned: Int = 0
+)
+
+@Serializable
+data class RelationshipContact(
+    val id: String = "",
+    val name: String = "",
+    val relationshipType: String = "friend",
+    val avatarEmoji: String = "🤝",
+    val targetCadenceDays: Int = 7,
+    val lastCheckInDate: String = "",
+    val preferredChannel: String = "call",
+    val notes: String? = null,
+    val totalCheckIns: Int = 0,
+    val isFavorite: Boolean? = null
+)
+
+@Serializable
+data class TimeBlockTask(
+    val id: String = "",
+    val title: String = "",
+    val category: String = "deep-work",
+    val estimatedDurationMinutes: Int = 30,
+    val actualDurationMinutes: Int = 30,
+    val scheduledTime: String = "",
+    val plannedEndTime: String? = null,
+    val actualStartTime: String? = null,
+    val actualEndTime: String? = null,
+    val date: String = "",
+    val completed: Boolean = false,
+    val completedAt: String? = null,
+    val inTimeline: Boolean = true,
+    val notes: String? = null,
+    val actualNotes: String? = null,
+    val outcome: String? = null,
+    val replacedByActivity: String? = null,
+    val blockedBy: String? = null,
+    val contextReason: String? = null,
+    val isBuffer: Boolean? = null,
+    val linkedEntityType: String? = null,
+    val linkedEntityId: String? = null,
+    val parentRangeId: String? = null,
+    val orderInSeries: Int? = null,
+    val seriesTotalBlocks: Int? = null,
+    val reminderEnabled: Boolean? = null,
+    val normalCheckInRequired: Boolean? = null,
+    val hardAlarmEnabled: Boolean? = null,
+    val actualActivity: String? = null,
+    val actualCategory: String? = null,
+    val timezone: String? = null,
+    val checkInStatus: String? = null,
+    val checkInCompletedAt: String? = null,
+    val tags: List<String>? = null,
+    val color: String? = null
+)
+
+@Serializable
+data class UnplannedTimeLog(
+    val id: String = "",
+    val date: String = "",
+    val startTime: String = "",
+    val endTime: String = "",
+    val durationMinutes: Int = 0,
+    val title: String = "",
+    val category: String = "admin",
+    val notes: String? = null,
+    val createdAt: String = "",
+    val hasConflictWithPlanned: Boolean? = null,
+    val conflictDetails: String? = null
+)
+
+@Serializable
+data class TimeBlockingDaySession(
+    val date: String = "",
+    val wholeSessionNote: String? = null,
+    val linkedJournalEntryId: String? = null,
+    val updatedAt: String = ""
+)
+
+@Serializable
+data class CategoryTag(
+    val id: String = "",
+    val name: String = "",
+    val colorClass: String = "",
+    val icon: String = "🏷️",
+    val isCustom: Boolean? = null,
+    val isArchived: Boolean? = null,
+    val hexColor: String? = null
+)
+
+@Serializable
+data class DayShutdownReport(
+    val date: String = "",
+    val completedHours: Double = 0.0,
+    val estimatedHours: Double = 0.0,
+    val focusScore: Int = 0,
+    val completedTaskCount: Int = 0,
+    val totalTaskCount: Int = 0,
+    val rolledOverCount: Int = 0,
+    val notes: String? = null,
+    val completedAt: String = ""
+)
+
+@Serializable
+data class TimeBlockingSettings(
+    val startHour: Int = 6,
+    val endHour: Int = 23,
+    val slotInterval: Int = 60
+)
+
+@Serializable
+data class TimeBlockingState(
+    val tasks: List<TimeBlockTask> = emptyList(),
+    val categories: List<CategoryTag> = emptyList(),
+    val shutdownReports: List<DayShutdownReport> = emptyList(),
+    val autoBufferEnabled: Boolean = true,
+    val checkpointAlertsEnabled: Boolean = true,
+    val settings: TimeBlockingSettings = TimeBlockingSettings(),
+    val unplannedTimeLogs: List<UnplannedTimeLog> = emptyList(),
+    val daySessions: Map<String, TimeBlockingDaySession> = emptyMap()
+)
+
+@Serializable
+data class ScreenTimeAppUsage(
+    val id: String = "",
+    val name: String = "",
+    val category: String = "entertainment",
+    val icon: String = "📱",
+    val dailyCeilingMinutes: Int = 30,
+    val isDoomscrollRisk: Boolean = false
+)
+
+@Serializable
+data class ScreenTimeSessionRecord(
+    val id: String = "",
+    val appId: String? = null,
+    val appName: String = "",
+    val category: String = "entertainment",
+    val date: String = "",
+    val timestamp: Long = 0L,
+    val durationMinutes: Int = 0,
+    val isIntentional: Boolean = true,
+    val notes: String? = null,
+    val triggerCue: String? = null,
+    val activityRecordId: String? = null
+)
+
+@Serializable
+data class ReadingSessionRecord(
+    val id: String = "",
+    val bookId: String? = null,
+    val bookTitle: String = "",
+    val author: String? = null,
+    val date: String = "",
+    val timestamp: Long = 0L,
+    val startPage: Int = 0,
+    val endPage: Int = 0,
+    val pagesRead: Int = 0,
+    val durationMinutes: Int = 0,
+    val notes: String? = null,
+    val favoriteQuote: String? = null,
+    val readingSpeedPpm: Double? = null,
+    val activityRecordId: String? = null,
+    val xpEarned: Int = 0,
+    val coinsEarned: Int = 0
+)
+
+@Serializable
+data class ExercisePersonalBest(
+    val maxReps: Int? = null,
+    val maxWeightKg: Double? = null,
+    val bestVolumeKg: Double? = null,
+    val lastPerformedDate: String? = null
+)
+
+@Serializable
+data class ExerciseItem(
+    val id: String = "",
+    val name: String = "",
+    val pattern: String = "push",
+    val category: String = "calisthenics",
+    val primaryMuscle: String = "",
+    val secondaryMuscles: List<String>? = null,
+    val equipment: String = "bodyweight",
+    val icon: String = "💪",
+    val formCues: List<String> = emptyList(),
+    val defaultSets: Int = 3,
+    val defaultReps: Int = 10,
+    val defaultWeightKg: Double? = null,
+    val defaultRestSeconds: Int = 60,
+    val personalBest: ExercisePersonalBest? = null,
+    val isCustom: Boolean? = null
+)
+
+@Serializable
+data class WorkoutSet(
+    val setNumber: Int = 1,
+    val reps: Int = 0,
+    val weightKg: Double = 0.0,
+    val isCompleted: Boolean = false,
+    val rpe: Double? = null,
+    val completedAt: Long? = null
+)
+
+@Serializable
+data class WorkoutExerciseLog(
+    val exerciseId: String = "",
+    val exerciseName: String = "",
+    val pattern: String = "push",
+    val icon: String = "💪",
+    val sets: List<WorkoutSet> = emptyList(),
+    val notes: String? = null
+)
+
+@Serializable
+data class WorkoutRoutineExercise(
+    val exerciseId: String = "",
+    val sets: Int = 3,
+    val targetReps: Int = 10,
+    val targetWeightKg: Double? = null,
+    val restSeconds: Int = 60,
+    val notes: String? = null
+)
+
+@Serializable
+data class WorkoutRoutineTemplate(
+    val id: String = "",
+    val name: String = "",
+    val description: String = "",
+    val icon: String = "💪",
+    val movementPatterns: List<String> = emptyList(),
+    val estimatedMinutes: Int = 30,
+    val exercises: List<WorkoutRoutineExercise> = emptyList(),
+    val linkedSkillId: String? = null,
+    val linkedTargetId: String? = null,
+    val warmupNotes: String? = null,
+    val cooldownNotes: String? = null,
+    val isCustom: Boolean? = null,
+    val createdAt: Long? = null
+)
+
+@Serializable
+data class WorkoutSessionRecord(
+    val id: String = "",
+    val date: String = "",
+    val timestamp: Long = 0L,
+    val routineName: String = "",
+    val routineId: String? = null,
+    val durationMinutes: Int = 0,
+    val totalVolumeReps: Int = 0,
+    val totalVolumeKg: Double = 0.0,
+    val exercises: List<WorkoutExerciseLog> = emptyList(),
+    val overallRpe: Double? = null,
+    val notes: String? = null,
+    val activityRecordId: String? = null,
+    val xpEarned: Int = 0,
+    val coinsEarned: Int = 0,
+    val newPersonalBests: List<String>? = null
+)
+
+@Serializable
+data class AdaptiveReminderChannels(
+    val routines: Boolean = true,
+    val targets: Boolean = true,
+    val relationships: Boolean = true,
+    val screenCurfew: Boolean = true,
+    val caffeineCutoff: Boolean = true,
+    val learning: Boolean = true
+)
+
+@Serializable
+data class AdaptiveReminderSettings(
+    val enabled: Boolean = true,
+    val webNotificationsEnabled: Boolean = false,
+    val soundEnabled: Boolean = true,
+    val defaultDeliveryMode: String? = "normal",
+    val allowHardAlarms: Boolean? = true,
+    val quietHoursStart: String = "22:30",
+    val quietHoursEnd: String = "07:00",
+    val channels: AdaptiveReminderChannels = AdaptiveReminderChannels(),
+    val snoozedUntil: Map<String, Long> = emptyMap(),
+    val dismissedToday: Map<String, String> = emptyMap()
+)
+
+@Serializable
+data class AdaptiveReminderItem(
+    val id: String = "",
+    val title: String = "",
+    val message: String = "",
+    val category: String = "routine",
+    val urgency: String = "due_now", // 'critical' | 'urgent' | 'due_now' | 'upcoming' | 'gentle'
+    val deliveryMode: String? = "normal",
+    val icon: String = "⏰",
+    val domainBadge: String = "",
+    val dueTimeLabel: String = "",
+    val timestamp: Long = 0L,
+    val actionType: String? = null,
+    val actionPayload: String? = null,
+    val actionLabel: String? = null
+)
+
+@Serializable
+data class FrictionLogEntry(
+    val id: String = "",
+    val taskId: String = "",
+    val taskTitle: String? = null,
+    val timeBlockId: String? = null,
+    val reason: String = "other",
+    val customNote: String? = null,
+    val note: String? = null,
+    val scheduledTime: String? = null,
+    val timestamp: Long = 0L,
+    val actionTaken: String? = null, // 'snooze' | 'miss' | 'dismiss'
+    val snoozeDurationMinutes: Int? = null
+)
+
+@Serializable
+data class AdvanceReminderOffset(
+    val id: String = "",
+    val offsetUnit: String = "days", // 'months' | 'weeks' | 'days' | 'hours'
+    val offsetValue: Int = 1,
+    val enabled: Boolean = true,
+    val intensity: String = "normal", // 'normal' | 'hard'
+    val customSoundUri: String? = null,
+    val triggered: Boolean? = null
+)
+
+@Serializable
+data class FutureChecklistItem(
+    val id: String = "",
+    val text: String = "",
+    val completed: Boolean = false
+)
+
+@Serializable
+data class FutureHorizonPlan(
+    val id: String = "",
+    val title: String = "",
+    val description: String = "",
+    val category: String = "other",
+    val startDate: String = "",
+    val endDate: String? = null,
+    val startTime: String? = null,
+    val endTime: String? = null,
+    val isRange: Boolean = false,
+    val status: String = "planned",
+    val customLogoUrl: String? = null,
+    val customAudioUrl: String? = null,
+    val advanceReminders: List<AdvanceReminderOffset> = emptyList(),
+    val checklistItems: List<FutureChecklistItem> = emptyList(),
+    val location: String? = null,
+    val notes: String? = null,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L
+)
+
+// === RELATIONSHIP GRAPH TYPES (src/types/relationships.ts) ===
+
+@Serializable
+data class DomainBaseline(
+    val status: String = "not_measured",
+    val metricLabel: String? = null,
+    val currentValue: JsonElement? = null,
+    val targetValue: JsonElement? = null,
+    val qualitativeNotes: String? = null,
+    val lastAssessedDate: String? = null
+)
+
+@Serializable
+data class TransformationDomain(
+    val id: String = "",
+    val key: String = "",
+    val name: String = "",
+    val icon: String = "✨",
+    val color: String = "",
+    val accentHex: String = "#10b981",
+    val vision: String = "",
+    val desiredOutcome: String = "",
+    val whyItMatters: String = "",
+    val baseline: DomainBaseline = DomainBaseline(),
+    val goalIds: List<String> = emptyList(),
+    val habitIds: List<String> = emptyList(),
+    val skillIds: List<String> = emptyList(),
+    val taskIds: List<String> = emptyList(),
+    val timeBlockIds: List<String>? = emptyList(),
+    val tags: List<String> = emptyList(),
+    val notes: String? = null,
+    val isCustom: Boolean? = null,
+    val isArchived: Boolean? = null,
+    val isActive: Boolean? = true,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L
+)
+
+@Serializable
+data class GoalMilestone(
+    val id: String = "",
+    val title: String = "",
+    val isCompleted: Boolean = false,
+    val targetDate: String? = null,
+    val completedAt: Long? = null,
+    val notes: String? = null
+)
+
+@Serializable
+data class ConnectedGoal(
+    val id: String = "",
+    val domainId: String? = null,
+    val parentGoalId: String? = null,
+    val title: String = "",
+    val description: String = "",
+    val priority: String = "medium",
+    val status: String = "active",
+    val skillIds: List<String> = emptyList(),
+    val taskIds: List<String> = emptyList(),
+    val habitIds: List<String> = emptyList(),
+    val subGoalIds: List<String>? = null,
+    val milestones: List<GoalMilestone> = emptyList(),
+    val targetDate: String? = null,
+    val completedAt: Long? = null,
+    val progressPercent: Int = 0,
+    val tags: List<String> = emptyList(),
+    val notes: String? = null,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L
+)
+
+@Serializable
+data class TaskChecklistItem(
+    val id: String = "",
+    val text: String = "",
+    val completed: Boolean = false,
+    val completedAt: Long? = null
+)
+
+@Serializable
+data class ConnectedTask(
+    val id: String = "",
+    val title: String = "",
+    val description: String? = null,
+    val goalId: String? = null,
+    val skillId: String? = null,
+    val domainId: String? = null,
+    val pillar: String = "build",
+    val priority: String = "medium",
+    val status: String = "todo",
+    val checklist: List<TaskChecklistItem> = emptyList(),
+    val estimatedDurationMinutes: Int = 30,
+    val actualDurationMinutes: Int? = null,
+    val scheduledDate: String? = null,
+    val timeBlockId: String? = null,
+    val tags: List<String> = emptyList(),
+    val notes: String? = null,
+    val isBacklog: Boolean = true,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
+    val completedAt: Long? = null
+)
+
+@Serializable
+data class ConnectedTimeBlock(
+    val id: String = "",
+    val date: String = "",
+    val startTime: String = "",
+    val endTime: String = "",
+    val estimatedDurationMinutes: Int = 30,
+    val actualDurationMinutes: Int? = null,
+    val durationMinutes: Int? = null,
+    val isCompleted: Boolean? = null,
+    val linkedEntityType: String = "standalone",
+    val linkedEntityId: String? = null,
+    val linkedSkillId: String? = null,
+    val linkedGoalId: String? = null,
+    val linkedDomainId: String? = null,
+    val domainId: String? = null,
+    val title: String = "",
+    val category: String = "deep-work",
+    val tags: List<String> = emptyList(),
+    val priority: String = "medium",
+    val designation: String = "flexible",
+    val bufferMinutes: Int? = null,
+    val outcome: String = "scheduled",
+    val outcomeReflection: String? = null,
+    val nextAction: String? = null,
+    val checklist: List<TaskChecklistItem> = emptyList(),
+    val allocatedTaskIds: List<String>? = null,
+    val reminderEnabled: Boolean? = null,
+    val hardAlarmEnabled: Boolean? = null,
+    val notes: String? = null,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L
+)
+
+@Serializable
+data class TransformationCycle(
+    val id: String = "",
+    val domainIds: List<String> = emptyList(),
+    val priorityGoalIds: List<String> = emptyList(),
+    val cycleDuration: JsonElement = JsonPrimitive(30), // 7 | 30 | 60 | 90 | 'custom'
+    val customDays: Int? = null,
+    val startDate: String = "",
+    val endDate: String = "",
+    val status: String = "active",
+    val weeklyActionIds: List<String> = emptyList(),
+    val reflectionNotes: String? = null,
+    val completionChoice: String? = null,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L
+)
+
+@Serializable
+data class ProgressEventRecord(
+    val id: String = "",
+    val timestamp: Long = 0L,
+    val date: String = "",
+    val sourceEntityType: String = "task",
+    val sourceEntityId: String = "",
+    val pillar: String = "build",
+    val xpEarned: Int = 0,
+    val coinsEarned: Int? = 0,
+    val metadata: JsonObject? = null
+)
+
+@Serializable
+data class AppState(
+    val v: Int = 23,
+    val nodes: List<NodeItem> = emptyList(),
+    val ev: List<EventRecord> = emptyList(),
+    val jr: List<JournalEntry> = emptyList(),
+    val rm: List<AlertItem> = emptyList(),
+    val st: List<StudyTopic> = emptyList(),
+    val urges: List<UrgeItem> = emptyList(),
+    val learnStack: List<LearnItem> = emptyList(),
+    val goodDeeds: List<GoodDeedEntry> = emptyList(),
+    val rewardShop: List<RewardItem> = emptyList(),
+    val weeklyReviews: List<WeeklyReviewEntry> = emptyList(),
+    val dailyThreeStreak: DailyThreeStreakInfo = DailyThreeStreakInfo(),
+    val snapshots: List<BackupSnapshot> = emptyList(),
+    val lowEnergyMode: Boolean = false,
+    val lowEnergyEssentialIds: List<String> = listOf("w", "m1", "j"),
+    val restDayTokens: Int = 1,
+    val usedRestDays: List<String> = emptyList(),
+    val lastVisitDate: String = "",
+    val comebackBonus: ComebackBonusInfo? = null,
+    val coins: Int = 25,
+    val routines: List<RoutineFlow> = emptyList(),
+    val habitStacks: List<HabitStackLink> = emptyList(),
+    val activeMomentumHabitId: String? = null,
+    val aiChatHistory: List<AiChatMessage> = emptyList(),
+    val antiGoals: List<AntiGoalItem> = emptyList(),
+    val activeSprint: LifeSprintGoal? = null,
+    val circadianConfig: CircadianConfig = CircadianConfig(),
+    val habitContracts: List<HabitContract> = emptyList(),
+    val penaltyVaultCoins: Int = 0,
+    val weeklyQuests: List<WeeklyQuest> = emptyList(),
+    val isDarkMode: Boolean = false,
+    val videoResources: List<VideoResourceItem> = emptyList(),
+    val bookResources: List<BookResourceItem> = emptyList(),
+    val pinLockEnabled: Boolean = false,
+    val pinHash: String = "",
+    val lockJournal: Boolean = true,
+    val lockUrges: Boolean = true,
+    val lockAppLaunch: Boolean = false,
+    val lockReviews: Boolean? = null,
+    val roadmapGoals: List<RoadmapGoal> = emptyList(),
+    val roadmapSteps: List<RoadmapStep> = emptyList(),
+    val roadmapTags: List<RoadmapTag> = emptyList(),
+    val measurableTargets: List<MeasurableTarget> = emptyList(),
+    val activityRecords: List<ActivityRecord> = emptyList(),
+    val sharedTags: List<SharedTag> = emptyList(),
+    val exerciseLibrary: List<ExerciseItem> = emptyList(),
+    val workoutTemplates: List<WorkoutRoutineTemplate> = emptyList(),
+    val workoutSessions: List<WorkoutSessionRecord> = emptyList(),
+    val readingSessions: List<ReadingSessionRecord> = emptyList(),
+    val screenTimeSessions: List<ScreenTimeSessionRecord> = emptyList(),
+    val screenTimeApps: List<ScreenTimeAppUsage> = emptyList(),
+    val impactDeeds: List<ImpactDeedRecord> = emptyList(),
+    val relationshipContacts: List<RelationshipContact> = emptyList(),
+    val adaptiveReminderSettings: AdaptiveReminderSettings? = null,
+    val virtueRecords: List<VirtueRecord>? = null,
+    val multiDayAlarms: List<MultiDayAlarm>? = null,
+    val activeRecallPrompts: List<ActiveRecallPrompt>? = null,
+    val autoBackupLogs: List<AutoBackupLogEntry>? = null,
+    val selectedAiModelId: String? = null,
+    val downloadedAiModelIds: List<String>? = null,
+    val lastAutoBackupCheck: Long? = null,
+    // BQ-005 Interconnected Entities & Transformation Studio
+    val connectedDomains: List<TransformationDomain>? = null,
+    val connectedGoals: List<ConnectedGoal>? = null,
+    val connectedTasks: List<ConnectedTask>? = null,
+    val connectedTimeBlocks: List<ConnectedTimeBlock>? = null,
+    val transformationCycles: List<TransformationCycle>? = null,
+    val progressEvents: List<ProgressEventRecord>? = null,
+    // Schema v21 extensions
+    val quietHourSchedules: List<QuietHourSchedule>? = null,
+    val advancedReminders: List<AdvancedReminder>? = null,
+    val explorationItems: List<ExplorationItem>? = null,
+    val explorations: List<ExplorationItem>? = null, // legacy alias tolerated during import
+    val themePersonalization: ThemePersonalizationSettings? = null,
+    val workoutTimerConfig: WorkoutTimerConfig? = null,
+    val compoundingMetrics: List<CompoundingMetric>? = null,
+    val hierarchicalMilestones: List<HierarchicalMilestone>? = null,
+    val unplannedTimeLogs: List<UnplannedTimeLog>? = null,
+    val timeBlockingDaySessions: Map<String, TimeBlockingDaySession>? = null,
+    val customCategories: List<CategoryTag>? = null,
+    val activeTimeBlockingViewStyle: String? = null,
+    // Schema v22 extensions
+    val timeBlocks: List<TimeBlockTask>? = null,
+    val frictionLogs: List<FrictionLogEntry>? = null,
+    val mvdModeEnabled: Boolean? = null,
+    val mvdEssentialTaskIds: List<String>? = null,
+    val userSettings: JsonObject? = null,
+    val identityCompass: JsonObject? = null,
+    val sprintGoal: JsonObject? = null,
+    // Schema v23 extensions
+    val learnedItems: List<LearnedItem>? = null,
+    // Schema v24 extensions
+    val futureHorizonPlans: List<FutureHorizonPlan>? = null
+)

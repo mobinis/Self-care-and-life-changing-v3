@@ -17,3 +17,9 @@ debug.keystore*
 !app/google-services.json
 !google-services.json
 !public/assets/aistudio/google-services*.json
+
+# Explicitly include GitHub Actions native workflow and deterministic debug-only keystore
+!.github/
+!.github/workflows/
+!.github/workflows/native.yml
+!native/debug-only.keystore

@@ -1,0 +1,921 @@
+package com.selfcarehero.nativeapp.domain
+
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+data class HabitMoodCorrelation(
+    val habitName: String,
+    val habitEmoji: String,
+    val avgMoodDone: Double,
+    val avgMoodNotDone: Double,
+    val deltaPercent: Int,
+    val totalDoneDays: Int
+)
+
+data class PillarBalance(
+    val learnPercent: Int,
+    val buildPercent: Int,
+    val bodyPercent: Int,
+    val dominantPillar: String
+)
+
+data class UrgeAnalytics(
+    val totalUrges: Int,
+    val avgIntensity: Double,
+    val delayedCount: Int,
+    val successRate: Int,
+    val topTriggers: List<Pair<String, Int>>,
+    val avgIntensityDrop: Double,
+    val surfedCount: Int,
+    val topSomaticSensations: List<Pair<String, Int>>
+)
+
+data class AdvancedAnalyticsData(
+    val correlations: List<HabitMoodCorrelation>,
+    val pillarBalance: PillarBalance,
+    val urgeAnalytics: UrgeAnalytics
+)
+
+data class WeeklyTopSkill(
+    val id: String,
+    val name: String,
+    val emoji: String,
+    val nature: String,
+    val importance: String,
+    val xpEarned: Int,
+    val completionCount: Int,
+    val activeDays: Int,
+    val hybridScore: Double,
+    val momentumTag: String
+)
+
+data class WeeklyInsightsData(
+    val startDate: String,
+    val endDate: String,
+    val totalXp: Int,
+    val totalCompletions: Int,
+    val dailyThreeDays: Int,
+    val topSkills: List<WeeklyTopSkill>,
+    val moodCounts: List<Int>,
+    val dominantMoodIndex: Int,
+    val dominantMoodEmoji: String,
+    val dominantMoodLabel: String,
+    val averageMood: Double,
+    val gratitudeEntries: List<GoodDeedEntry>
+)
+
+data class DailyExecutionPoint(
+    val date: String,
+    val dayLabel: String,
+    val plannedMinutes: Int,
+    val actualMinutes: Int,
+    val efficiencyRatio: Int
+)
+
+data class PlannedVsActualAnalysis(
+    val totalPlannedMinutes: Int,
+    val totalActualMinutes: Int,
+    val completionRatePercent: Int,
+    val dailySeries: List<DailyExecutionPoint>,
+    val averageDailyPlannedMinutes: Int,
+    val averageDailyActualMinutes: Int
+)
+
+data class CategoryAllocationSlice(
+    val category: String,
+    val label: String,
+    val color: String,
+    val minutes: Int,
+    val percentage: Int,
+    val taskCount: Int
+)
+
+data class EnergyAllocationBreakdown(
+    val tier: String,
+    val label: String,
+    val color: String,
+    val count: Int,
+    val percentage: Int,
+    val totalMinutes: Int
+)
+
+data class HabitMoodTrendPoint(
+    val date: String,
+    val dayLabel: String,
+    val habitsCompleted: Int,
+    val moodRating: Int?
+)
+
+data class PeriodMetricsSnapshot(
+    val focusMinutes: Int,
+    val habitCompletions: Int,
+    val tasksCompleted: Int,
+    val avgMood: Double,
+    val plannedMinutes: Int
+)
+
+data class ComparativeDeltas(
+    val focusTimePercent: Int,
+    val habitsPercent: Int,
+    val tasksPercent: Int,
+    val moodDelta: Double
+)
+
+data class ComparativeAnalyticsSummary(
+    val period7d: PeriodMetricsSnapshot,
+    val period30d: PeriodMetricsSnapshot,
+    val deltas: ComparativeDeltas
+)
+
+data class RadialGaugeMetrics(
+    val focusGoalPercent: Int,
+    val habitConsistencyPercent: Int,
+    val deepWorkPercent: Int,
+    val energyBalancePercent: Int,
+    val averageDailyFocusMinutes: Int,
+    val totalActiveDays: Int
+)
+
+data class MultiAxisRadarDimension(
+    val key: String,
+    val label: String,
+    val score: Int,
+    val color: String,
+    val icon: String,
+    val details: String
+)
+
+data class MultiAxisRadarData(
+    val dimensions: List<MultiAxisRadarDimension>,
+    val dominantAxis: String,
+    val overallSymmetryScore: Int
+)
+
+data class FrictionReasonStat(
+    val reason: String,
+    val label: String,
+    val emoji: String,
+    val count: Int,
+    val percentage: Int
+)
+
+data class FrictionPatternAnalysis(
+    val totalLogs: Int,
+    val snoozeCount: Int,
+    val missCount: Int,
+    val pauseCount: Int,
+    val topReason: FrictionReasonStat?,
+    val breakdown: List<FrictionReasonStat>,
+    val peakWindow: String,
+    val peakWindowLabel: String,
+    val recommendation: String
+)
+
+data class ReviewDueStatus(
+    val isDue: Boolean,
+    val daysOverdue: Int,
+    val lastReviewDate: String?,
+    val periodType: String,
+    val title: String,
+    val message: String
+)
+
+data class DayStreakActivity(
+    val date: String,
+    val intensity: Int,
+    val count: Int,
+    val pillars: List<String>
+)
+
+data class RollingStreakRecap(
+    val days: List<DayStreakActivity>,
+    val currentStreak: Int,
+    val bestStreak: Int,
+    val activeDaysCount: Int,
+    val totalDays: Int,
+    val adherencePercent: Int
+)
+
+object AnalyticsAndReviewEngine {
+
+    private fun round1(value: Double): Double = (value * 10.0).roundToInt() / 10.0
+
+    fun computeAnalytics(state: AppState): AdvancedAnalyticsData {
+        val correlations = mutableListOf<HabitMoodCorrelation>()
+        val habits = state.nodes.filter { it.p != "0" }
+        val moodByDate = linkedMapOf<String, Int>()
+        state.jr.forEach { moodByDate[it.d] = it.m }
+
+        habits.forEach { habit ->
+            val doneDates = state.ev.filter { it.n == habit.id }.mapTo(mutableSetOf()) { it.d }
+            var sumDone = 0
+            var countDone = 0
+            var sumNotDone = 0
+            var countNotDone = 0
+
+            moodByDate.forEach { (date, mood) ->
+                if (date in doneDates) {
+                    sumDone += mood
+                    countDone++
+                } else {
+                    sumNotDone += mood
+                    countNotDone++
+                }
+            }
+
+            if (countDone > 0) {
+                val avgDone = sumDone.toDouble() / countDone
+                val avgNotDone = if (countNotDone > 0) sumNotDone.toDouble() / countNotDone else 2.0
+                val deltaPercent = (((avgDone - avgNotDone) / 4.0) * 100.0).roundToInt()
+                correlations.add(
+                    HabitMoodCorrelation(
+                        habitName = habit.n,
+                        habitEmoji = habit.e,
+                        avgMoodDone = round1(avgDone),
+                        avgMoodNotDone = round1(avgNotDone),
+                        deltaPercent = deltaPercent,
+                        totalDoneDays = countDone
+                    )
+                )
+            }
+        }
+
+        var learnCount = 0
+        var buildCount = 0
+        var bodyCount = 0
+        val nodeById = state.nodes.associateBy { it.id }
+        state.ev.forEach { ev ->
+            val node = nodeById[ev.n]
+            if (node != null) {
+                when {
+                    node.p == "learn" || node.id == "learn" -> learnCount++
+                    node.p == "build" || node.id == "build" -> buildCount++
+                    node.p == "body" || node.id == "body" -> bodyCount++
+                }
+            }
+        }
+        val totalPillars = (learnCount + buildCount + bodyCount).coerceAtLeast(1)
+        val learnPct = ((learnCount.toDouble() / totalPillars) * 100.0).roundToInt()
+        val buildPct = ((buildCount.toDouble() / totalPillars) * 100.0).roundToInt()
+        val bodyPct = ((bodyCount.toDouble() / totalPillars) * 100.0).roundToInt()
+        val dominantPillar = when {
+            learnPct >= 50 -> "Learn"
+            buildPct >= 50 -> "Build"
+            bodyPct >= 50 -> "Body"
+            else -> "Balanced"
+        }
+
+        val urges = state.urges
+        val totalUrges = urges.size
+        var totalIntensity = 0
+        var totalDrop = 0
+        var delayedCount = 0
+        var surfedCount = 0
+        val triggerMap = mutableMapOf<String, Int>()
+        val sensationMap = mutableMapOf<String, Int>()
+
+        urges.forEach { u ->
+            totalIntensity += u.preIntensity
+            val post = u.postIntensity ?: u.preIntensity
+            totalDrop += (u.preIntensity - post)
+            if (u.outcomeStatus == "SURFED" || u.outcomeStatus == "RESISTED") delayedCount++
+            if (u.outcomeStatus == "SURFED") surfedCount++
+            if (u.trigger.isNotBlank()) triggerMap[u.trigger] = (triggerMap[u.trigger] ?: 0) + 1
+            u.somaticSensations.forEach { s -> sensationMap[s] = (sensationMap[s] ?: 0) + 1 }
+        }
+
+        val avgIntensity = if (totalUrges > 0) round1(totalIntensity.toDouble() / totalUrges) else 0.0
+        val avgDrop = if (totalUrges > 0) round1(totalDrop.toDouble() / totalUrges) else 0.0
+        val successRate = if (totalUrges > 0) ((delayedCount.toDouble() / totalUrges) * 100.0).roundToInt() else 100
+
+        return AdvancedAnalyticsData(
+            correlations = correlations,
+            pillarBalance = PillarBalance(learnPct, buildPct, bodyPct, dominantPillar),
+            urgeAnalytics = UrgeAnalytics(
+                totalUrges = totalUrges,
+                avgIntensity = avgIntensity,
+                delayedCount = delayedCount,
+                successRate = successRate,
+                topTriggers = triggerMap.entries.sortedByDescending { it.value }.take(4).map { it.key to it.value },
+                avgIntensityDrop = avgDrop,
+                surfedCount = surfedCount,
+                topSomaticSensations = sensationMap.entries.sortedByDescending { it.value }.take(4).map { it.key to it.value }
+            )
+        )
+    }
+
+    fun computeWeeklyInsights(state: AppState, clock: Clock = Clock.systemDefaultZone()): WeeklyInsightsData {
+        val startDate = DateTimeUtils.daysAgoStr(7, clock)
+        val endDate = DateTimeUtils.todayStr(clock)
+        val recentEvents = state.ev.filter { it.d in startDate..endDate }
+        val totalXp = recentEvents.sumOf { it.x }
+
+        val moodCounts = IntArray(5)
+        var sumMood = 0
+        var moodTotal = 0
+        state.jr.filter { it.d in startDate..endDate }.forEach { j ->
+            if (j.m in 0..4) {
+                moodCounts[j.m]++
+                sumMood += j.m
+                moodTotal++
+            }
+        }
+        val maxMood = moodCounts.maxOrNull() ?: 0
+        val dominantMoodIndex = moodCounts.indexOfFirst { it == maxMood }.coerceAtLeast(0)
+        val moodEmojis = listOf("😢", "😔", "😐", "🙂", "😄")
+        val moodLabels = listOf("Heavy", "Low", "Neutral", "Good", "Radiant")
+
+        val nodeById = state.nodes.associateBy { it.id }
+        val skillData = mutableMapOf<String, Triple<Int, Int, MutableSet<String>>>()
+        recentEvents.forEach { e ->
+            val cur = skillData[e.n] ?: Triple(0, 0, mutableSetOf())
+            cur.third.add(e.d)
+            skillData[e.n] = Triple(cur.first + e.x, cur.second + 1, cur.third)
+        }
+
+        val topSkills = skillData.mapNotNull { (id, data) ->
+            val node = nodeById[id] ?: return@mapNotNull null
+            val activeDays = data.third.size
+            val hybridScore = data.first * 0.4 + data.second * 10 + activeDays * 15
+            val momentumTag = when {
+                activeDays >= 6 -> "🔥 7-Day Streak"
+                data.second >= 8 -> "💪 Master Reps"
+                data.first >= 60 -> "⚡ High Growth"
+                else -> "🌱 Consistent Anchor"
+            }
+            WeeklyTopSkill(
+                id = node.id,
+                name = node.n,
+                emoji = node.e,
+                nature = node.nature,
+                importance = node.importance,
+                xpEarned = data.first,
+                completionCount = data.second,
+                activeDays = activeDays,
+                hybridScore = hybridScore,
+                momentumTag = momentumTag
+            )
+        }.sortedByDescending { it.hybridScore }.take(4)
+
+        return WeeklyInsightsData(
+            startDate = startDate,
+            endDate = endDate,
+            totalXp = totalXp,
+            totalCompletions = recentEvents.size,
+            dailyThreeDays = state.dailyThreeStreak.cur,
+            topSkills = topSkills,
+            moodCounts = moodCounts.toList(),
+            dominantMoodIndex = dominantMoodIndex,
+            dominantMoodEmoji = moodEmojis.getOrElse(dominantMoodIndex) { "🙂" },
+            dominantMoodLabel = moodLabels.getOrElse(dominantMoodIndex) { "Good" },
+            averageMood = if (moodTotal > 0) round1(sumMood.toDouble() / moodTotal) else 3.0,
+            gratitudeEntries = state.goodDeeds.take(3)
+        )
+    }
+
+    fun computePlannedVsActualExecution(
+        timeBlocks: List<ConnectedTimeBlock> = emptyList(),
+        days: Int = 7,
+        clock: Clock = Clock.systemDefaultZone()
+    ): PlannedVsActualAnalysis {
+        val dailySeries = mutableListOf<DailyExecutionPoint>()
+        var totalPlanned = 0
+        var totalActual = 0
+
+        for (i in (days - 1) downTo 0) {
+            val dStr = DateTimeUtils.daysAgoStr(i, clock)
+            val dayLabel = DateTimeUtils.getDayLabel(dStr)
+            var dayPlanned = 0
+            var dayActual = 0
+
+            timeBlocks.filter { it.date == dStr }.forEach { b ->
+                val planned = b.estimatedDurationMinutes.takeIf { it > 0 } ?: (b.durationMinutes ?: 30)
+                dayPlanned += planned
+                if (b.outcome == "completed" || b.isCompleted == true) {
+                    dayActual += (b.actualDurationMinutes ?: planned)
+                } else if (b.outcome == "partly_done") {
+                    dayActual += (planned * 0.5).roundToInt()
+                }
+            }
+            totalPlanned += dayPlanned
+            totalActual += dayActual
+            val ratio = if (dayPlanned > 0) min(100, ((dayActual.toDouble() / dayPlanned) * 100.0).roundToInt()) else if (dayActual > 0) 100 else 0
+            dailySeries.add(DailyExecutionPoint(dStr, dayLabel, dayPlanned, dayActual, ratio))
+        }
+
+        val completionRatePercent = if (totalPlanned > 0) {
+            min(100, ((totalActual.toDouble() / totalPlanned) * 100.0).roundToInt())
+        } else if (totalActual > 0) 100 else 0
+        val safeDays = days.coerceAtLeast(1)
+
+        return PlannedVsActualAnalysis(
+            totalPlannedMinutes = totalPlanned,
+            totalActualMinutes = totalActual,
+            completionRatePercent = completionRatePercent,
+            dailySeries = dailySeries,
+            averageDailyPlannedMinutes = (totalPlanned.toDouble() / safeDays).roundToInt(),
+            averageDailyActualMinutes = (totalActual.toDouble() / safeDays).roundToInt()
+        )
+    }
+
+    fun computeRadialGaugeMetrics(
+        state: AppState,
+        days: Int = 7,
+        clock: Clock = Clock.systemDefaultZone()
+    ): RadialGaugeMetrics {
+        val startDate = DateTimeUtils.daysAgoStr(days, clock)
+        var totalActualMinutes = 0
+        var deepWorkMinutes = 0
+        var recoveryMinutes = 0
+        val activeDays = mutableSetOf<String>()
+
+        state.connectedTimeBlocks.orEmpty().filter { it.date >= startDate }.forEach { b ->
+            if (b.outcome == "completed" || b.isCompleted == true) {
+                val mins = b.actualDurationMinutes ?: b.estimatedDurationMinutes.takeIf { it > 0 } ?: (b.durationMinutes ?: 30)
+                totalActualMinutes += mins
+                activeDays.add(b.date)
+                when (b.category.lowercase()) {
+                    "deep-work", "code", "writing", "creative" -> deepWorkMinutes += mins
+                    "recovery", "health", "mindset", "care" -> recoveryMinutes += mins
+                }
+            }
+        }
+
+        val safeDays = days.coerceAtLeast(1)
+        val avgDailyFocus = (totalActualMinutes.toDouble() / safeDays).roundToInt()
+        val focusGoalPercent = min(100, ((avgDailyFocus / 120.0) * 100.0).roundToInt())
+        val habitEvents = state.ev.count { it.d >= startDate }
+        val totalHabits = state.nodes.count { it.p != "0" || it.nature == "habit" }.coerceAtLeast(1)
+        val habitConsistencyPercent = min(100, ((habitEvents.toDouble() / (totalHabits * safeDays)) * 100.0).roundToInt())
+        val deepWorkPercent = if (totalActualMinutes > 0) min(100, ((deepWorkMinutes.toDouble() / totalActualMinutes) * 100.0).roundToInt()) else 0
+        val energyBalancePercent = if (totalActualMinutes > 0) {
+            min(100, (((recoveryMinutes * 2.0 + deepWorkMinutes) / (totalActualMinutes * 1.5)) * 100.0).roundToInt())
+        } else 80
+
+        return RadialGaugeMetrics(
+            focusGoalPercent = focusGoalPercent,
+            habitConsistencyPercent = habitConsistencyPercent,
+            deepWorkPercent = deepWorkPercent,
+            energyBalancePercent = energyBalancePercent,
+            averageDailyFocusMinutes = avgDailyFocus,
+            totalActiveDays = activeDays.size
+        )
+    }
+
+    fun computeMultiAxisPillarRadar(
+        state: AppState,
+        days: Int = 30,
+        clock: Clock = Clock.systemDefaultZone()
+    ): MultiAxisRadarData {
+        val startDate = DateTimeUtils.daysAgoStr(days, clock)
+        val nodeById = state.nodes.associateBy { it.id }
+
+        val learnEvents = state.ev.count { it.d >= startDate && (nodeById[it.n]?.p == "learn" || nodeById[it.n]?.id == "learn") }
+        val readingSessions = state.readingSessions.count { it.date >= startDate }
+        val learnScore = ((learnEvents * 10 + readingSessions * 15) * (30.0 / days)).roundToInt().coerceIn(15, 100)
+
+        val buildEvents = state.ev.count { it.d >= startDate && (nodeById[it.n]?.p == "build" || nodeById[it.n]?.id == "build") }
+        val completedTasks = state.connectedTasks.orEmpty().count { it.status == "done" }
+        val buildScore = ((buildEvents * 8 + completedTasks * 6) * (30.0 / days)).roundToInt().coerceIn(15, 100)
+
+        val bodyEvents = state.ev.count { it.d >= startDate && (nodeById[it.n]?.p == "body" || nodeById[it.n]?.id == "body") }
+        val workouts = state.workoutSessions.count { it.date >= startDate }
+        val bodyScore = ((bodyEvents * 10 + workouts * 20) * (30.0 / days)).roundToInt().coerceIn(15, 100)
+
+        val urgesSurfed = state.urges.count { it.d >= startDate && it.outcomeStatus == "SURFED" }
+        val reflections = state.jr.count { it.d >= startDate }
+        val mindScore = ((urgesSurfed * 15 + reflections * 10) * (30.0 / days)).roundToInt().coerceIn(15, 100)
+
+        val deeds = state.impactDeeds.count { it.date >= startDate }
+        val goodDeeds = state.goodDeeds.count { it.d >= startDate }
+        val virtues = state.virtueRecords.orEmpty().count { it.date >= startDate }
+        val careScore = ((deeds * 15 + goodDeeds * 10 + virtues * 10) * (30.0 / days)).roundToInt().coerceIn(15, 100)
+
+        val dims = listOf(
+            MultiAxisRadarDimension("learn", "Learn & Wisdom", learnScore, "#3B82F6", "🧠", "$learnEvents items studied"),
+            MultiAxisRadarDimension("build", "Build & Deep Flow", buildScore, "#E5A93C", "⚡", "$completedTasks tasks shipped"),
+            MultiAxisRadarDimension("body", "Body & Vitality", bodyScore, "#3D7D62", "💪", "$workouts workouts completed"),
+            MultiAxisRadarDimension("mind", "Mind & Defusion", mindScore, "#8B5CF6", "🌊", "$urgesSurfed urges surfed"),
+            MultiAxisRadarDimension("care", "Care & Virtues", careScore, "#14B8A6", "🤝", "${deeds + goodDeeds} deeds logged")
+        )
+        val dominantAxis = dims.maxByOrNull { it.score }?.label ?: "Balanced"
+        val avg = dims.map { it.score }.average()
+        val variance = dims.map { (it.score - avg).pow(2.0) }.average()
+        val symmetry = (100 - sqrt(variance)).roundToInt().coerceIn(0, 100)
+
+        return MultiAxisRadarData(dims, dominantAxis, symmetry)
+    }
+
+    private val FRICTION_LABELS = mapOf(
+        "low_energy" to ("Not Enough Energy" to "🔋"),
+        "lack_of_focus" to ("Lack of Focus" to "🎯"),
+        "unclear_steps" to ("Unclear Instructions" to "❓"),
+        "environment_distraction" to ("Distraction / Interruption" to "📱"),
+        "need_more_time" to ("Behind / Need More Time" to "⏳"),
+        "overwhelmed" to ("Feeling Overwhelmed" to "🌊"),
+        "hormonal_shift" to ("Bodily / Circadian Shift" to "🌙"),
+        "unexpected_emergency" to ("Unexpected Priority" to "🚨"),
+        "forgot" to ("Missed Cue / Forgot" to "💭"),
+        "muscle_memory_autopilot" to ("Autopilot Routine Slip" to "🔄"),
+        "other" to ("Other Context" to "✏️")
+    )
+
+    fun analyzeFrictionPatterns(
+        frictionLogs: List<FrictionLogEntry>,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): FrictionPatternAnalysis {
+        if (frictionLogs.isEmpty()) {
+            return FrictionPatternAnalysis(
+                totalLogs = 0,
+                snoozeCount = 0,
+                missCount = 0,
+                pauseCount = 0,
+                topReason = null,
+                breakdown = emptyList(),
+                peakWindow = "none",
+                peakWindowLabel = "No data yet",
+                recommendation = "Log reasons whenever you snooze or pause an alarm to reveal your peak resistance windows."
+            )
+        }
+
+        var snoozeCount = 0
+        var missCount = 0
+        var pauseCount = 0
+        val counts = mutableMapOf<String, Int>()
+        val windowCounts = mutableMapOf("morning" to 0, "afternoon" to 0, "evening" to 0, "night" to 0)
+
+        frictionLogs.forEach { log ->
+            val reason = if (FRICTION_LABELS.containsKey(log.reason)) log.reason else "other"
+            counts[reason] = (counts[reason] ?: 0) + 1
+            when (log.actionTaken) {
+                "snooze" -> snoozeCount++
+                "miss" -> missCount++
+                else -> pauseCount++
+            }
+            if (log.timestamp > 0) {
+                val hour = Instant.ofEpochMilli(log.timestamp).atZone(zoneId).hour
+                val win = when {
+                    hour in 5..11 -> "morning"
+                    hour in 12..16 -> "afternoon"
+                    hour in 17..21 -> "evening"
+                    else -> "night"
+                }
+                windowCounts[win] = (windowCounts[win] ?: 0) + 1
+            }
+        }
+
+        val total = frictionLogs.size
+        val breakdown = counts.map { (reason, count) ->
+            val (label, emoji) = FRICTION_LABELS[reason] ?: ("Other Context" to "✏️")
+            FrictionReasonStat(reason, label, emoji, count, ((count.toDouble() / total) * 100.0).roundToInt())
+        }.sortedByDescending { it.count }
+
+        val topReason = breakdown.firstOrNull()
+        val topWinEntry = windowCounts.maxByOrNull { it.value }
+        val topWin = if (topWinEntry != null && topWinEntry.value > 0) topWinEntry.key else "none"
+        val peakWindowLabel = when (topWin) {
+            "morning" -> "Morning (05:00–12:00)"
+            "afternoon" -> "Afternoon (12:00–17:00)"
+            "evening" -> "Evening (17:00–22:00)"
+            "night" -> "Night (22:00–05:00)"
+            else -> "Balanced across hours"
+        }
+
+        val recommendation = when (topReason?.reason) {
+            "low_energy", "hormonal_shift" ->
+                "Low energy leads your friction logs — shift heavy blocks earlier or activate Minimum Viable Day (MVD) when fatigued."
+            "lack_of_focus", "environment_distraction" ->
+                "Focus/distraction drives most snoozes — try 15m Time Boxing sprints and mute distracting apps before this window."
+            "unclear_steps", "overwhelmed" ->
+                "Ambiguity or overwhelm stalls execution — split big tasks into 3 micro-actions (⚡ 3x 15m) ahead of time."
+            "need_more_time" ->
+                "Tasks frequently overrun — add a 15m Auto-Buffer between blocks or extend block duration."
+            else ->
+                "Track friction after snoozes for 5–7 days to tune your alarm windows."
+        }
+
+        return FrictionPatternAnalysis(
+            totalLogs = total,
+            snoozeCount = snoozeCount,
+            missCount = missCount,
+            pauseCount = pauseCount,
+            topReason = topReason,
+            breakdown = breakdown,
+            peakWindow = topWin,
+            peakWindowLabel = peakWindowLabel,
+            recommendation = recommendation
+        )
+    }
+
+    // === ReviewEngine (reviewEngine.ts) ===
+
+    fun calculatePeriodDateRange(
+        periodType: String,
+        referenceDateStr: String? = null,
+        clock: Clock = Clock.systemDefaultZone()
+    ): Pair<String, String> {
+        val endDate = referenceDateStr ?: DateTimeUtils.todayStr(clock)
+        val daysOffset = if (periodType == "weekly") 6 else 29
+        val startDate = DateTimeUtils.addDays(endDate, -daysOffset)
+        return startDate to endDate
+    }
+
+    fun formatMinutesToHoursMinutes(minutes: Int): String {
+        if (minutes <= 0) return "0m"
+        val hrs = minutes / 60
+        val rem = minutes % 60
+        return when {
+            hrs > 0 && rem > 0 -> "${hrs}h ${rem}m"
+            hrs > 0 -> "${hrs}h"
+            else -> "${rem}m"
+        }
+    }
+
+    fun aggregateReviewPeriodData(
+        state: AppState,
+        periodType: String,
+        customStartDate: String? = null,
+        customEndDate: String? = null,
+        clock: Clock = Clock.systemDefaultZone(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): ReviewPeriodSummary {
+        val (startDate, endDate) = if (!customStartDate.isNullOrBlank() && !customEndDate.isNullOrBlank()) {
+            customStartDate to customEndDate
+        } else {
+            calculatePeriodDateRange(periodType, clock = clock)
+        }
+        val startMs = DateTimeUtils.parseLocalDateTimeEpoch(startDate, "00:00", zoneId)
+        val endMs = DateTimeUtils.parseLocalDateTimeEpoch(endDate, "23:59", zoneId) + 59_999L
+
+        var focusPlanned = 0
+        var focusCompleted = 0
+        state.connectedTimeBlocks.orEmpty().forEach { tb ->
+            if (tb.date in startDate..endDate) {
+                focusPlanned += (tb.durationMinutes ?: 0)
+                if (tb.outcome == "completed") {
+                    focusCompleted += (tb.actualDurationMinutes ?: tb.durationMinutes ?: 0)
+                } else if ((tb.actualDurationMinutes ?: 0) > 0) {
+                    focusCompleted += tb.actualDurationMinutes!!
+                }
+            }
+        }
+        val focusRate = if (focusPlanned > 0) min(100, ((focusCompleted.toDouble() / focusPlanned) * 100.0).roundToInt()) else if (focusCompleted > 0) 100 else 0
+
+        val tasksCompleted = state.connectedTasks.orEmpty().count { t ->
+            t.status == "done" && (t.completedAt ?: t.updatedAt.takeIf { it > 0 } ?: t.createdAt) in startMs..endMs
+        }
+        val goalsCompleted = state.connectedGoals.orEmpty().count { g ->
+            (g.status == "completed" || g.progressPercent == 100) &&
+                (g.completedAt ?: g.updatedAt.takeIf { it > 0 } ?: g.createdAt) in startMs..endMs
+        }
+
+        val domainHits = state.connectedDomains.orEmpty().mapNotNull { domain ->
+            val tCount = state.connectedTasks.orEmpty().count { t ->
+                t.domainId == domain.id && t.status == "done" && (t.completedAt ?: t.updatedAt) in startMs..endMs
+            }
+            val gCount = state.connectedGoals.orEmpty().count { g ->
+                g.domainId == domain.id && (g.status == "completed" || g.progressPercent == 100) && (g.completedAt ?: g.updatedAt) in startMs..endMs
+            }
+            val sum = tCount + gCount
+            if (sum > 0) DomainMilestoneHit(domain.key, domain.name, sum) else null
+        }
+
+        val habits = state.nodes.filter { it.nature == "habit" || it.p != "0" }
+        val habitEvents = state.ev.filter { e ->
+            val d = if (e.t > 0) DateTimeUtils.formatEpochToLocalDate(e.t, zoneId) else e.d
+            d in startDate..endDate
+        }
+        val trackedDays = if (periodType == "weekly") 7 else 30
+        val possible = habits.size * trackedDays
+        val habitPct = if (possible > 0) min(100, ((habitEvents.size.toDouble() / possible) * 100.0).roundToInt()) else if (habitEvents.isNotEmpty()) 100 else 0
+
+        val periodWorkouts = state.workoutSessions.filter { w ->
+            val d = w.date.ifBlank { DateTimeUtils.formatEpochToLocalDate(w.timestamp, zoneId) }
+            d in startDate..endDate
+        }
+        var volumeKg = 0.0
+        periodWorkouts.forEach { w ->
+            w.exercises.forEach { ex ->
+                ex.sets.forEach { set ->
+                    if (set.isCompleted && set.weightKg > 0 && set.reps > 0) {
+                        volumeKg += set.weightKg * set.reps
+                    }
+                }
+            }
+        }
+
+        var readingPages = 0
+        state.readingSessions.forEach { rs ->
+            val d = rs.date.ifBlank { DateTimeUtils.formatEpochToLocalDate(rs.timestamp, zoneId) }
+            if (d in startDate..endDate) readingPages += max(0, rs.endPage - rs.startPage)
+        }
+
+        var screenTotal = 0
+        var screenIntentional = 0
+        state.screenTimeSessions.forEach { st ->
+            val d = st.date.ifBlank { DateTimeUtils.formatEpochToLocalDate(st.timestamp, zoneId) }
+            if (d in startDate..endDate) {
+                screenTotal += st.durationMinutes
+                if (st.isIntentional) screenIntentional += st.durationMinutes
+            }
+        }
+        val intentionalPct = if (screenTotal > 0) ((screenIntentional.toDouble() / screenTotal) * 100.0).roundToInt() else 100
+
+        val moods = state.jr.filter { it.d in startDate..endDate }.map { it.m }
+        val avgMood = if (moods.isNotEmpty()) round1(moods.average()) else 3.0
+
+        return ReviewPeriodSummary(
+            periodType = periodType,
+            startDate = startDate,
+            endDate = endDate,
+            focusMinutesPlanned = focusPlanned,
+            focusMinutesCompleted = focusCompleted,
+            focusCompletionRate = focusRate,
+            tasksCompletedCount = tasksCompleted,
+            goalsCompletedCount = goalsCompleted,
+            domainMilestonesHit = domainHits,
+            habitsTrackedDays = trackedDays,
+            habitConsistencyPercent = habitPct,
+            bestHabitStreak = state.dailyThreeStreak.best,
+            workoutSessionsCount = periodWorkouts.size,
+            workoutVolumeKg = if (volumeKg > 0) volumeKg.roundToInt() else null,
+            readingPagesCount = readingPages,
+            screenTimeMinutesTotal = screenTotal,
+            intentionalScreenTimePercent = intentionalPct,
+            averageMoodScore = avgMood
+        )
+    }
+
+    fun isReviewDue(
+        state: AppState,
+        periodType: String = "weekly",
+        clock: Clock = Clock.systemDefaultZone(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): ReviewDueStatus {
+        val reviews = state.weeklyReviews.filter { (it.periodType ?: "weekly") == periodType }
+        val latest = reviews.maxByOrNull { it.completedAt }
+        val today = DateTimeUtils.todayStr(clock)
+        val todayLocal = DateTimeUtils.parseDateISO(today, clock)
+        val jsDow = DateTimeUtils.toJsDayOfWeek(todayLocal)
+        val dom = todayLocal.dayOfMonth
+
+        return if (periodType == "weekly") {
+            if (latest == null) {
+                val hasActivity = state.activityRecords.size >= 3 ||
+                    state.connectedTimeBlocks.orEmpty().size >= 2 ||
+                    state.ev.size >= 3
+                val due = hasActivity || jsDow == 0 || jsDow == 1
+                ReviewDueStatus(
+                    isDue = due,
+                    daysOverdue = 0,
+                    lastReviewDate = null,
+                    periodType = "weekly",
+                    title = if (due) "Weekly Synthesis Due" else "Weekly Review",
+                    message = if (due) "Synthesize achievements, circadian energy, and forward focus for the upcoming week." else "No weekly review due yet."
+                )
+            } else {
+                val lastDate = latest.weekEndDate.ifBlank {
+                    if (latest.completedAt > 0) DateTimeUtils.formatEpochToLocalDate(latest.completedAt, zoneId) else ""
+                }
+                val daysSince = if (lastDate.isNotBlank()) DateTimeUtils.daysBetween(lastDate, today) else 7
+                val due = daysSince >= 7 || ((jsDow == 0 || jsDow == 1) && daysSince >= 5)
+                val overdue = max(0, daysSince - 7)
+                ReviewDueStatus(
+                    isDue = due,
+                    daysOverdue = overdue,
+                    lastReviewDate = lastDate,
+                    periodType = "weekly",
+                    title = if (overdue > 2) "Weekly Review Overdue (${overdue}d)" else "Weekly Synthesis Due",
+                    message = "Last completed ${if (lastDate.isNotBlank()) DateTimeUtils.getDayLabel(lastDate) else "recently"}. Align your focus domains."
+                )
+            }
+        } else {
+            if (latest == null) {
+                val isMonthEnd = dom >= 27 || dom <= 3
+                ReviewDueStatus(
+                    isDue = isMonthEnd,
+                    daysOverdue = 0,
+                    lastReviewDate = null,
+                    periodType = "monthly",
+                    title = "Monthly Life Audit Due",
+                    message = "Review 30-day macro trajectories, domain milestones, and physical conditioning."
+                )
+            } else {
+                val lastDate = latest.weekEndDate.ifBlank {
+                    if (latest.completedAt > 0) DateTimeUtils.formatEpochToLocalDate(latest.completedAt, zoneId) else ""
+                }
+                val daysSince = if (lastDate.isNotBlank()) DateTimeUtils.daysBetween(lastDate, today) else 30
+                val due = daysSince >= 30 || ((dom >= 27 || dom <= 3) && daysSince >= 25)
+                val overdue = max(0, daysSince - 30)
+                ReviewDueStatus(
+                    isDue = due,
+                    daysOverdue = overdue,
+                    lastReviewDate = lastDate,
+                    periodType = "monthly",
+                    title = if (overdue > 3) "Monthly Audit Overdue (${overdue}d)" else "Monthly Life Audit Due",
+                    message = "Last monthly synthesis was $lastDate."
+                )
+            }
+        }
+    }
+
+    fun computeRollingStreakRecap(
+        state: AppState,
+        daysCount: Int = 28,
+        clock: Clock = Clock.systemDefaultZone(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): RollingStreakRecap {
+        val resultDays = mutableListOf<DayStreakActivity>()
+        for (i in (daysCount - 1) downTo 0) {
+            val dStr = DateTimeUtils.daysAgoStr(i, clock)
+            val pillars = mutableListOf<String>()
+            var count = 0
+
+            val hasFocus = state.connectedTimeBlocks.orEmpty().any {
+                it.date == dStr && (it.outcome == "completed" || (it.actualDurationMinutes ?: 0) > 0)
+            }
+            val hasReading = state.readingSessions.any {
+                it.date.ifBlank { DateTimeUtils.formatEpochToLocalDate(it.timestamp, zoneId) } == dStr
+            }
+            val hasTasks = state.connectedTasks.orEmpty().any {
+                it.status == "done" && (it.completedAt ?: it.updatedAt).let { ts ->
+                    ts > 0 && DateTimeUtils.formatEpochToLocalDate(ts, zoneId) == dStr
+                }
+            }
+            if (hasFocus || hasReading || hasTasks) {
+                pillars.add("Learn")
+                if (hasFocus) count++
+                if (hasReading) count++
+                if (hasTasks) count++
+            }
+
+            if (state.workoutSessions.any { it.date.ifBlank { DateTimeUtils.formatEpochToLocalDate(it.timestamp, zoneId) } == dStr }) {
+                pillars.add("Body")
+                count++
+            }
+
+            val habitEvs = state.ev.filter {
+                (if (it.t > 0) DateTimeUtils.formatEpochToLocalDate(it.t, zoneId) else it.d) == dStr
+            }
+            if (habitEvs.isNotEmpty()) {
+                pillars.add("Habit")
+                count += habitEvs.size
+            }
+
+            val hasJournal = state.jr.any { it.d == dStr }
+            val hasReview = state.weeklyReviews.any {
+                it.weekEndDate.ifBlank {
+                    if (it.completedAt > 0) DateTimeUtils.formatEpochToLocalDate(it.completedAt, zoneId) else ""
+                } == dStr
+            }
+            if (hasJournal || hasReview) {
+                pillars.add("Mind")
+                count++
+            }
+
+            if (pillars.isEmpty() && state.activityRecords.any { it.date == dStr }) {
+                pillars.add("Activity")
+                count++
+            }
+
+            val intensity = when {
+                pillars.size >= 3 || count >= 5 -> 3
+                pillars.size >= 2 || count >= 3 -> 2
+                pillars.isNotEmpty() || count >= 1 -> 1
+                else -> 0
+            }
+            resultDays.add(DayStreakActivity(dStr, intensity, count, pillars))
+        }
+
+        var currentStreak = 0
+        var bestStreak = 0
+        var tempStreak = 0
+        var activeDays = 0
+        for (day in resultDays) {
+            if (day.intensity > 0) {
+                activeDays++
+                tempStreak++
+                if (tempStreak > bestStreak) bestStreak = tempStreak
+            } else {
+                tempStreak = 0
+            }
+        }
+        for (idx in resultDays.indices.reversed()) {
+            if (resultDays[idx].intensity > 0) {
+                currentStreak++
+            } else {
+                if (idx == resultDays.lastIndex) continue
+                break
+            }
+        }
+        val adherencePercent = ((activeDays.toDouble() / daysCount.coerceAtLeast(1)) * 100.0).roundToInt()
+        return RollingStreakRecap(resultDays, currentStreak, bestStreak, activeDays, daysCount, adherencePercent)
+    }
+}

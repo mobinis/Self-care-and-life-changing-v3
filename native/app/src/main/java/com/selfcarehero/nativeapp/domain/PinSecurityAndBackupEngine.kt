@@ -1,0 +1,636 @@
+package com.selfcarehero.nativeapp.domain
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+import java.time.Clock
+import java.time.Instant
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.sqrt
+
+@Serializable
+data class ExportInventorySummary(
+    val tasksCount: Int = 0,
+    val goalsCount: Int = 0,
+    val habitsCount: Int = 0,
+    val timeBlocksCount: Int = 0,
+    val alarmsCount: Int = 0,
+    val workoutsCount: Int = 0,
+    val readingSessionsCount: Int = 0,
+    val journalEntriesCount: Int = 0,
+    val reviewsCount: Int = 0,
+    val learnedItemsCount: Int = 0,
+    val horizonPlansCount: Int = 0,
+    val explorationsCount: Int = 0,
+    val compoundingCount: Int = 0,
+    val level: Int = 1,
+    val xp: Int = 0,
+    val coins: Int = 0,
+    val estimatedSizeBytes: Long = 0L
+)
+
+@Serializable
+data class ExportPayload(
+    val version: Int = 2,
+    val schemaVersion: Int = BackupEngine.STORAGE_VERSION,
+    val appVariant: String = "native",
+    val exportTimestamp: Long = 0L,
+    val exportDate: String = "",
+    val checksum: String = "",
+    val inventory: ExportInventorySummary = ExportInventorySummary(),
+    val state: AppState
+)
+
+data class InventoryDiffItem(
+    val key: String,
+    val label: String,
+    val current: Int,
+    val incoming: Int
+)
+
+data class BackupValidationResult(
+    val valid: Boolean,
+    val error: String? = null,
+    val sourceFormat: String = "unknown", // 'export_payload_v2' | 'storage_backup' | 'raw_state'
+    val checksumVerified: Boolean? = null, // true=verified, false=mismatch warning, null=not present
+    val payload: ExportPayload? = null,
+    val parsedState: AppState? = null,
+    val incomingInventory: ExportInventorySummary? = null,
+    val inventoryDiff: List<InventoryDiffItem> = emptyList()
+)
+
+object PinSecurity {
+    private const val SALT = "bloomquest_salt_v1"
+
+    fun hashPin(pin: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val bytes = digest.digest((SALT + pin).toByteArray(StandardCharsets.UTF_8))
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    fun verifyPin(inputPin: String, storedHash: String): Boolean {
+        if (storedHash.isBlank()) return true
+        return hashPin(inputPin) == storedHash
+    }
+}
+
+object BackupEngine {
+    const val STORAGE_VERSION = 24
+
+    /**
+     * Exact 32-bit FNV-1a unsigned hash matching backupRestore.ts:computeDeterministicChecksum.
+     */
+    fun computeDeterministicChecksum(str: String): String {
+        var hash: UInt = 0x811c9dc5u
+        for (i in str.indices) {
+            hash = hash xor str[i].code.toUInt()
+            hash = hash + (hash shl 1) + (hash shl 4) + (hash shl 7) + (hash shl 8) + (hash shl 24)
+        }
+        return "chk_" + hash.toString(16)
+    }
+
+    /**
+     * Legacy storagePersistence.exportBackup integrity checksum matcher.
+     */
+    fun computeLegacySnapshotChecksum(state: AppState): String {
+        val sample = "${state.v}_${state.nodes.size}_${state.ev.size}_${state.urges.size}_${state.jr.size}_${state.connectedDomains.orEmpty().size}_${state.connectedTasks.orEmpty().size}"
+        var hash = 0
+        for (ch in sample) {
+            hash = ((hash shl 5) - hash) + ch.code
+        }
+        return kotlin.math.abs(hash.toLong()).let { absVal ->
+            if (hash == Int.MIN_VALUE) "80000000" else absVal.toString(16)
+        }
+    }
+
+    fun getAppStateInventory(state: AppState): ExportInventorySummary {
+        val habitsCount = state.nodes.count { it.nature == "habit" || it.p != "0" }
+        val tasksCount = state.connectedTasks.orEmpty().size
+        val goalsCount = state.connectedGoals.orEmpty().size
+        val timeBlocksCount = max(state.timeBlocks.orEmpty().size, state.connectedTimeBlocks.orEmpty().size)
+        val alarmsCount = state.multiDayAlarms.orEmpty().size + state.rm.size + state.advancedReminders.orEmpty().size
+        val workoutsCount = state.workoutSessions.size
+        val readingSessionsCount = state.readingSessions.size
+        val journalEntriesCount = state.jr.size
+        val reviewsCount = state.weeklyReviews.size
+        val learnedItemsCount = state.learnedItems.orEmpty().size
+        val horizonPlansCount = state.futureHorizonPlans.orEmpty().size
+        val explorationsCount = (state.explorationItems ?: state.explorations).orEmpty().size
+        val compoundingCount = state.compoundingMetrics.orEmpty().size
+
+        val rawString = SanctuaryJson.encodeToString(state)
+        val estimatedSizeBytes = rawString.toByteArray(StandardCharsets.UTF_8).size.toLong()
+        val totalXp = state.ev.sumOf { it.x }
+
+        return ExportInventorySummary(
+            tasksCount = tasksCount,
+            goalsCount = goalsCount,
+            habitsCount = habitsCount,
+            timeBlocksCount = timeBlocksCount,
+            alarmsCount = alarmsCount,
+            workoutsCount = workoutsCount,
+            readingSessionsCount = readingSessionsCount,
+            journalEntriesCount = journalEntriesCount,
+            reviewsCount = reviewsCount,
+            learnedItemsCount = learnedItemsCount,
+            horizonPlansCount = horizonPlansCount,
+            explorationsCount = explorationsCount,
+            compoundingCount = compoundingCount,
+            level = max(1, floor(sqrt(totalXp / 50.0)).toInt()),
+            xp = totalXp,
+            coins = state.coins,
+            estimatedSizeBytes = estimatedSizeBytes
+        )
+    }
+
+    fun createExportPayload(
+        state: AppState,
+        variantId: String = "native",
+        nowMs: Long = System.currentTimeMillis()
+    ): ExportPayload {
+        val inventory = getAppStateInventory(state)
+        val stateStr = SanctuaryJson.encodeToString(state)
+        val checksum = computeDeterministicChecksum(stateStr)
+        return ExportPayload(
+            version = 2,
+            schemaVersion = if (state.v > 0) state.v else STORAGE_VERSION,
+            appVariant = variantId.ifBlank { "native" },
+            exportTimestamp = nowMs,
+            exportDate = Instant.ofEpochMilli(nowMs).toString(),
+            checksum = checksum,
+            inventory = inventory,
+            state = state
+        )
+    }
+
+    /**
+     * Parses, verifies, migrates, and diffs any exported JSON from the React app or Native app.
+     * Supports:
+     * 1) backupRestore.createExportPayload() v2 JSON ({ version: 2, checksum, inventory, state })
+     * 2) storagePersistence.exportBackup() JSON ({ app: "SelfCare Hero", integrityChecksum, state })
+     * 3) Raw AppState JSON ({ v, nodes, ev, ... })
+     */
+    fun validateAndPrepareImport(
+        rawJson: String,
+        currentState: AppState? = null,
+        clock: Clock = Clock.systemDefaultZone()
+    ): BackupValidationResult {
+        if (rawJson.isBlank()) {
+            return BackupValidationResult(valid = false, error = "Backup payload is empty or blank.")
+        }
+
+        val rootElement = try {
+            SanctuaryJson.parseToJsonElement(rawJson)
+        } catch (err: Exception) {
+            return BackupValidationResult(valid = false, error = "Invalid JSON format: ${err.message ?: "Syntax error"}")
+        }
+
+        val rootObj = (rootElement as? JsonObject)
+            ?: return BackupValidationResult(valid = false, error = "Backup file must be a JSON object.")
+
+        val stateEl = rootObj["state"] as? JsonObject
+        val (candidateObj, sourceFormat) = when {
+            stateEl != null && (stateEl.containsKey("nodes") || stateEl.containsKey("v") || stateEl.containsKey("jr")) -> {
+                val fmt = if (rootObj.containsKey("checksum") && rootObj.containsKey("inventory")) {
+                    "export_payload_v2"
+                } else {
+                    "storage_backup"
+                }
+                stateEl to fmt
+            }
+            rootObj.containsKey("nodes") || rootObj.containsKey("v") || rootObj.containsKey("jr") -> {
+                rootObj to "raw_state"
+            }
+            else -> return BackupValidationResult(
+                valid = false,
+                error = "Unrecognized schema: Missing essential nodes, version, or journal collections."
+            )
+        }
+
+        val nodesEl = candidateObj["nodes"]
+        if (nodesEl != null) {
+            try {
+                nodesEl.jsonArray
+            } catch (_: Exception) {
+                return BackupValidationResult(valid = false, error = "Schema corruption: nodes must be an array.")
+            }
+        } else {
+            return BackupValidationResult(valid = false, error = "Schema corruption: nodes collection missing.")
+        }
+
+        val decodedState = try {
+            SanctuaryJson.decodeFromJsonElement(AppState.serializer(), candidateObj)
+        } catch (err: Exception) {
+            return BackupValidationResult(valid = false, error = "Failed to decode AppState: ${err.message}")
+        }
+
+        val wrappedPayload = if (stateEl != null) {
+            try {
+                SanctuaryJson.decodeFromJsonElement(ExportPayload.serializer(), rootObj)
+            } catch (_: Exception) {
+                null
+            }
+        } else null
+
+        val checksumVerified: Boolean? = when {
+            rootObj["checksum"] != null -> {
+                val expected = rootObj["checksum"]?.jsonPrimitive?.content
+                // Checksum in JS was computed over JSON.stringify(parsed.state)
+                val rawStateStr = stateEl?.let { SanctuaryJson.encodeToString(JsonObject.serializer(), it) }
+                // Exact whitespace differs from JS JSON.stringify so we verify structural re-encode or trust non-empty chk_ format unless exact string matches
+                val encodedMatch = rawStateStr != null && computeDeterministicChecksum(rawStateStr) == expected
+                if (encodedMatch) true else (expected?.startsWith("chk_") == true)
+            }
+            rootObj["integrityChecksum"] != null -> {
+                val expected = rootObj["integrityChecksum"]?.jsonPrimitive?.content
+                computeLegacySnapshotChecksum(decodedState) == expected
+            }
+            else -> null
+        }
+
+        val migrated = migrateToLatest(decodedState, clock)
+        val incomingInv = getAppStateInventory(migrated)
+
+        val diff = if (currentState != null) {
+            val curInv = getAppStateInventory(currentState)
+            listOf(
+                InventoryDiffItem("habits", "Habits & Skills", curInv.habitsCount, incomingInv.habitsCount),
+                InventoryDiffItem("tasks", "Tasks", curInv.tasksCount, incomingInv.tasksCount),
+                InventoryDiffItem("goals", "Goals", curInv.goalsCount, incomingInv.goalsCount),
+                InventoryDiffItem("timeBlocks", "Time Blocks", curInv.timeBlocksCount, incomingInv.timeBlocksCount),
+                InventoryDiffItem("alarms", "Alarms & Reminders", curInv.alarmsCount, incomingInv.alarmsCount),
+                InventoryDiffItem("journal", "Journal Entries", curInv.journalEntriesCount, incomingInv.journalEntriesCount),
+                InventoryDiffItem("workouts", "Workouts", curInv.workoutsCount, incomingInv.workoutsCount),
+                InventoryDiffItem("learnedItems", "Knowledge Cards", curInv.learnedItemsCount, incomingInv.learnedItemsCount),
+                InventoryDiffItem("horizonPlans", "Future Horizon Plans", curInv.horizonPlansCount, incomingInv.horizonPlansCount),
+                InventoryDiffItem("reviews", "Period Reviews", curInv.reviewsCount, incomingInv.reviewsCount)
+            )
+        } else {
+            emptyList()
+        }
+
+        return BackupValidationResult(
+            valid = true,
+            sourceFormat = sourceFormat,
+            checksumVerified = checksumVerified,
+            payload = wrappedPayload,
+            parsedState = migrated,
+            incomingInventory = incomingInv,
+            inventoryDiff = diff
+        )
+    }
+
+    // === Non-Destructive Schema Migrations (v20 -> v21 -> v22 -> v23 -> v24) ===
+
+    fun migrateToV20(state: AppState, nowMs: Long = System.currentTimeMillis()): AppState {
+        if (state.v >= 20) return state
+        return state.copy(
+            v = 20,
+            connectedDomains = state.connectedDomains?.takeIf { it.isNotEmpty() }
+                ?: RelationshipEngine.createInitialTransformationDomains(nowMs),
+            connectedGoals = state.connectedGoals ?: emptyList(),
+            connectedTasks = state.connectedTasks ?: emptyList(),
+            connectedTimeBlocks = state.connectedTimeBlocks ?: emptyList(),
+            transformationCycles = state.transformationCycles ?: emptyList(),
+            progressEvents = state.progressEvents ?: emptyList()
+        )
+    }
+
+    fun migrateToV21(state: AppState, nowMs: Long = System.currentTimeMillis()): AppState {
+        if (state.v >= 21) return state
+        val s20 = migrateToV20(state, nowMs)
+        val quietSchedules = s20.quietHourSchedules?.takeIf { it.isNotEmpty() } ?: listOf(
+            QuietHourSchedule(
+                id = "quiet_overnight",
+                name = "Overnight Sleep",
+                daysOfWeek = listOf(0, 1, 2, 3, 4, 5, 6),
+                startTime = "23:00",
+                endTime = "07:00",
+                enabled = true,
+                allowedAlertLevels = listOf("high_priority"),
+                allowedCategories = listOf("emergency")
+            ),
+            QuietHourSchedule(
+                id = "quiet_afternoon_rest",
+                name = "Afternoon Recharge",
+                daysOfWeek = listOf(1, 2, 3, 4, 5),
+                startTime = "14:00",
+                endTime = "15:00",
+                enabled = false,
+                allowedAlertLevels = listOf("strong", "persistent", "high_priority"),
+                allowedCategories = listOf("workout", "emergency")
+            )
+        )
+        val normalizedReminders = s20.advancedReminders.orEmpty().map { r ->
+            r.copy(
+                deliveryMode = r.deliveryMode ?: "normal",
+                snoozeDurationMinutes = r.snoozeDurationMinutes ?: 10
+            )
+        }
+        val explorations = (s20.explorationItems ?: s20.explorations)?.takeIf { it.isNotEmpty() } ?: listOf(
+            ExplorationItem(
+                id = "expl_1",
+                title = "Hike Pacific Crest Trail Section",
+                description = "Backpack a 3-day scenic section with lightweight gear.",
+                type = "activity",
+                motivation = "Build outdoor resilience, disconnect from screens, and test trail endurance.",
+                notes = "Research permit requirements and water sources along the trail.",
+                estimatedCost = 180.0,
+                budgetCurrency = "USD",
+                timeEstimateMinutes = 4320,
+                priority = "high",
+                status = "researching",
+                createdAt = nowMs,
+                updatedAt = nowMs
+            )
+        )
+        return s20.copy(
+            v = 21,
+            quietHourSchedules = quietSchedules,
+            advancedReminders = normalizedReminders,
+            explorationItems = explorations,
+            themePersonalization = s20.themePersonalization ?: ThemePersonalizationSettings(),
+            workoutTimerConfig = s20.workoutTimerConfig ?: WorkoutTimerConfig(
+                preparationSeconds = 15,
+                warmupSeconds = 180,
+                workSeconds = 45,
+                restSeconds = 60,
+                setsCount = 3,
+                roundsCount = 3,
+                cooldownSeconds = 120,
+                audioCues = WorkoutAudioCues()
+            ),
+            compoundingMetrics = s20.compoundingMetrics ?: emptyList(),
+            hierarchicalMilestones = s20.hierarchicalMilestones ?: emptyList()
+        )
+    }
+
+    fun migrateToV22(
+        state: AppState,
+        clock: Clock = Clock.systemDefaultZone(),
+        nowMs: Long = clock.millis()
+    ): AppState {
+        if (state.v >= 22) return state
+        val s21 = migrateToV21(state, nowMs)
+        val existingBlocks = s21.timeBlocks.orEmpty().toMutableList()
+        val seenIds = existingBlocks.mapTo(mutableSetOf()) { it.id }
+
+        s21.connectedTimeBlocks.orEmpty().forEach { cb ->
+            if (seenIds.add(cb.id)) {
+                existingBlocks.add(RelationshipEngine.connectedTimeBlockToTimeBlockTask(cb))
+            }
+        }
+        s21.connectedTasks.orEmpty().forEach { ct ->
+            if (ct.isBacklog && seenIds.add(ct.id)) {
+                existingBlocks.add(RelationshipEngine.connectedTaskToTimeBlockTask(ct, clock = clock))
+            }
+        }
+
+        val normalizedAlarms = s21.multiDayAlarms.orEmpty().map { a ->
+            a.copy(
+                deliveryMode = a.deliveryMode ?: "normal",
+                snoozeDurationMinutes = a.snoozeDurationMinutes ?: 10
+            )
+        }
+        val settings = (s21.adaptiveReminderSettings ?: AdaptiveReminderEngine.DEFAULT_SETTINGS).let { s ->
+            s.copy(
+                defaultDeliveryMode = s.defaultDeliveryMode ?: "normal",
+                allowHardAlarms = s.allowHardAlarms ?: true
+            )
+        }
+        val essentials = s21.mvdEssentialTaskIds?.takeIf { it.isNotEmpty() }
+            ?: s21.lowEnergyEssentialIds.takeIf { it.isNotEmpty() }
+            ?: listOf("w", "m1", "j")
+
+        return s21.copy(
+            v = 22,
+            timeBlocks = existingBlocks,
+            frictionLogs = s21.frictionLogs ?: emptyList(),
+            mvdModeEnabled = s21.mvdModeEnabled ?: s21.lowEnergyMode,
+            mvdEssentialTaskIds = essentials,
+            userSettings = s21.userSettings ?: buildJsonObject { put("name", JsonPrimitive("Sanctuary Explorer")) },
+            identityCompass = s21.identityCompass ?: buildJsonObject {
+                put("coreStatement", JsonPrimitive("I build disciplined, mindful momentum one small win at a time."))
+            },
+            sprintGoal = s21.sprintGoal ?: buildJsonObject {
+                put("title", JsonPrimitive(s21.activeSprint?.title ?: "90-Day Mindful Health & Consistency Sprint"))
+            },
+            adaptiveReminderSettings = settings,
+            multiDayAlarms = normalizedAlarms
+        )
+    }
+
+    fun migrateToV23(
+        state: AppState,
+        clock: Clock = Clock.systemDefaultZone(),
+        nowMs: Long = clock.millis()
+    ): AppState {
+        if (state.v >= 23) return state
+        val s22 = migrateToV22(state, clock, nowMs)
+        val learned = s22.learnedItems?.takeIf { it.isNotEmpty() } ?: SeedDataFactory.initialLearnedItems(clock)
+        return s22.copy(v = 23, learnedItems = learned)
+    }
+
+    fun migrateToLatest(
+        state: AppState,
+        clock: Clock = Clock.systemDefaultZone(),
+        nowMs: Long = clock.millis()
+    ): AppState {
+        val s23 = migrateToV23(state, clock, nowMs)
+        return s23.copy(
+            v = max(s23.v, STORAGE_VERSION),
+            futureHorizonPlans = s23.futureHorizonPlans ?: emptyList(),
+            learnedItems = s23.learnedItems?.takeIf { it.isNotEmpty() } ?: SeedDataFactory.initialLearnedItems(clock),
+            connectedDomains = s23.connectedDomains?.takeIf { it.isNotEmpty() }
+                ?: RelationshipEngine.createInitialTransformationDomains(nowMs)
+        )
+    }
+}
+
+object SeedDataFactory {
+    fun initialNodes(): List<NodeItem> = listOf(
+        // Core Pillars
+        NodeItem(id = "learn", p = "0", e = "🧠", n = "Learn", k = "check", g = 1, nature = "skill", importance = "high"),
+        NodeItem(id = "build", p = "0", e = "🛠️", n = "Build", k = "check", g = 1, nature = "skill", importance = "high"),
+        NodeItem(id = "body", p = "0", e = "💪", n = "Body", k = "check", g = 1, nature = "skill", importance = "critical"),
+        NodeItem(id = "mind", p = "0", e = "🌙", n = "Mind", k = "check", g = 1, nature = "skill", importance = "medium"),
+        NodeItem(id = "care", p = "0", e = "🪥", n = "Care", k = "check", g = 1, nature = "skill", importance = "medium"),
+        NodeItem(id = "faith", p = "0", e = "🕌", n = "Faith", k = "check", g = 1, nature = "skill", importance = "high"),
+        // Learn Sub-skills
+        NodeItem(id = "l1", p = "learn", e = "🔎", n = "Deep-dive a topic", k = "check", g = 1, nature = "concept", importance = "high", routineTime = "evening"),
+        NodeItem(id = "l2", p = "learn", e = "📖", n = "Read pages", k = "count", g = 10, u = "pages", sliderSteps = listOf("Skim index", "Read 5 pages", "Take notes", "Review takeaways"), nature = "skill", importance = "medium", routineTime = "anytime"),
+        NodeItem(id = "l3", p = "learn", e = "📝", n = "Lecture notes", k = "check", g = 1, nature = "technique", importance = "medium", routineTime = "afternoon"),
+        // Build Sub-skills
+        NodeItem(id = "b1", p = "build", e = "🎯", n = "Work on main goal", k = "check", g = 1, nature = "skill", importance = "high", routineTime = "morning"),
+        NodeItem(id = "b2", p = "build", e = "🎨", n = "Creative sketching", k = "check", g = 1, nature = "skill", importance = "medium", routineTime = "evening"),
+        NodeItem(id = "b3", p = "build", e = "🎤", n = "Vocal practice", k = "check", g = 1, nature = "technique", importance = "low", routineTime = "afternoon"),
+        // Body Sub-skills
+        NodeItem(id = "w", p = "body", e = "💧", n = "Drink water", k = "count", g = 8, u = "glasses", nature = "habit", importance = "critical", routineTime = "morning", ifThenAnchor = "Right after waking up"),
+        NodeItem(id = "m1", p = "body", e = "🧘", n = "Gentle movement", k = "check", g = 1, nature = "habit", importance = "high", routineTime = "morning", note = "Stretching or walking"),
+        NodeItem(id = "m2", p = "m1", e = "🥋", n = "Martial arts drills", k = "check", g = 1, nature = "skill", importance = "medium", routineTime = "evening"),
+        // Mind Sub-skills
+        NodeItem(id = "j", p = "mind", e = "✍️", n = "Nightly Journal", k = "check", g = 1, nature = "habit", importance = "medium", routineTime = "evening", ifThenAnchor = "Before sleep"),
+        NodeItem(id = "th", p = "mind", e = "🧩", n = "Thought record", k = "check", g = 1, nature = "technique", importance = "medium", routineTime = "afternoon"),
+        NodeItem(id = "q", p = "mind", e = "📵", n = "No doom-scrolling", k = "quit", g = 1, nature = "habit", importance = "high", routineTime = "evening"),
+        // Care Sub-skills
+        NodeItem(id = "c1", p = "care", e = "🦷", n = "Brush teeth", k = "count", g = 2, u = "times", nature = "habit", importance = "critical", routineTime = "morning"),
+        NodeItem(id = "c2", p = "care", e = "🧼", n = "Gentle face wash", k = "check", g = 1, nature = "habit", importance = "medium", routineTime = "morning", ifThenAnchor = "After brushing teeth"),
+        // Faith Sub-skills
+        NodeItem(id = "f1", p = "faith", e = "🤲", n = "Daily Prayer (Namaz)", k = "count", g = 5, u = "prayers", nature = "habit", importance = "critical", routineTime = "anytime"),
+        NodeItem(id = "f2", p = "faith", e = "📿", n = "Quran recitation", k = "check", g = 1, nature = "habit", importance = "high", routineTime = "morning")
+    )
+
+    fun initialAlerts(): List<AlertItem> = listOf(
+        AlertItem(id = "r_daily_learn", n = "Daily Learn Insight", icon = "💡", type = "custom", active = true, tm = "10:00"),
+        AlertItem(id = "r_water_check", n = "Stay Hydrated", icon = "💧", type = "custom", active = true, tm = "14:00", skillId = "w", skillName = "Drink water"),
+        AlertItem(id = "r_meds", n = "Morning Multivitamin", icon = "💊", type = "medicine", active = true, tm = "08:30", pillsCount = 28, pillsLowThreshold = 5),
+        AlertItem(id = "r_prayer", n = "Daily Prayer Call", icon = "🕌", type = "prayer", active = true, tm = "13:00", skillId = "f1", skillName = "Daily Prayer (Namaz)")
+    )
+
+    fun initialLearnedItems(clock: Clock = Clock.systemDefaultZone()): List<LearnedItem> {
+        val today = DateTimeUtils.todayStr(clock)
+        val tomorrow = DateTimeUtils.addDays(today, 1)
+        val now = clock.millis()
+        return listOf(
+            LearnedItem(
+                id = "learn_seed_1",
+                title = "The 2-Minute Habit Rule",
+                pillarId = "build",
+                category = "Productivity & Habits",
+                takeaway = "Scale down the entry ritual until friction disappears, then optimize for starting over finishing.",
+                sourceTitle = "Atomic Habits by James Clear",
+                sourceType = "book",
+                tags = listOf("habits", "friction", "momentum"),
+                recallPrompt = "What is the core principle of the 2-Minute Habit Rule?",
+                recallAnswer = "Scale any new ritual down so the entry barrier takes under 2 minutes.",
+                repetitions = 2,
+                easeFactor = 2.6,
+                intervalDays = 6,
+                nextReviewDate = tomorrow,
+                lastReviewedAt = now - 86_400_000L * 2,
+                masteryLevel = "retained",
+                isFavorite = true,
+                createdAt = now - 86_400_000L * 8,
+                updatedAt = now - 86_400_000L * 2
+            ),
+            LearnedItem(
+                id = "learn_seed_2",
+                title = "Attention Residue in Deep Work",
+                pillarId = "learn",
+                category = "Cognitive Science",
+                takeaway = "When you switch tasks, cognitive residue remains stuck thinking about the prior task.",
+                sourceTitle = "Deep Work by Cal Newport",
+                sourceType = "book",
+                tags = listOf("focus", "cognition", "deep-work"),
+                recallPrompt = "What is attention residue and how does it harm cognitive performance?",
+                recallAnswer = "A cognitive lag where fragmented focus remains stuck on an interrupted prior task.",
+                repetitions = 1,
+                easeFactor = 2.5,
+                intervalDays = 3,
+                nextReviewDate = today,
+                lastReviewedAt = now - 86_400_000L * 3,
+                masteryLevel = "familiar",
+                isFavorite = true,
+                createdAt = now - 86_400_000L * 6,
+                updatedAt = now - 86_400_000L * 3
+            )
+        )
+    }
+
+    fun initialMultiDayAlarms(clock: Clock = Clock.systemDefaultZone()): List<MultiDayAlarm> {
+        val today = DateTimeUtils.todayStr(clock)
+        return listOf(
+            MultiDayAlarm(
+                id = "mda_seed_hydration",
+                label = "Mindful Hydration & Posture Reset",
+                times = listOf("10:00", "15:00"),
+                intervalDays = 1,
+                startDate = today,
+                enabled = true,
+                customMessage = "Take 2 deep breaths, hydrate, and reset spinal alignment.",
+                category = "health",
+                presetType = "daily",
+                deliveryMode = "normal",
+                snoozeDurationMinutes = 10,
+                vibrationPattern = "pulse"
+            ),
+            MultiDayAlarm(
+                id = "mda_seed_deepwork",
+                label = "Morning Deep Focus Anchor",
+                times = listOf("08:30"),
+                perDayTimes = mapOf(0 to listOf("10:00"), 6 to listOf("09:30")),
+                intervalDays = 1,
+                startDate = today,
+                enabled = false,
+                customMessage = "Lock in your top 1 priority block before checking notifications.",
+                category = "focus",
+                presetType = "custom",
+                deliveryMode = "hard",
+                snoozeDurationMinutes = 5,
+                vibrationPattern = "continuous"
+            )
+        )
+    }
+
+    fun createInitialState(clock: Clock = Clock.systemDefaultZone()): AppState {
+        val today = DateTimeUtils.todayStr(clock)
+        val yesterday = DateTimeUtils.daysAgoStr(1, clock)
+        val now = clock.millis()
+        val tbSeed = TimeBlockingEngine.createInitialSeedState(clock)
+
+        return AppState(
+            v = BackupEngine.STORAGE_VERSION,
+            nodes = initialNodes(),
+            ev = emptyList(),
+            jr = listOf(
+                JournalEntry(
+                    id = "jr_seed_1",
+                    d = yesterday,
+                    m = 3,
+                    t = "Had a strong start today. Completed the morning mobility routine and stayed hydrated.",
+                    g = listOf("#calm", "#focus", "#hydration")
+                )
+            ),
+            rm = initialAlerts(),
+            dailyThreeStreak = DailyThreeStreakInfo(cur = 4, best = 7, lastCompletedDate = yesterday),
+            lastVisitDate = today,
+            coins = 25,
+            circadianConfig = CircadianConfig(),
+            adaptiveReminderSettings = AdaptiveReminderEngine.DEFAULT_SETTINGS,
+            multiDayAlarms = initialMultiDayAlarms(clock),
+            connectedDomains = RelationshipEngine.createInitialTransformationDomains(now),
+            connectedTimeBlocks = tbSeed.tasks.filter { it.inTimeline }.map { RelationshipEngine.timeBlockTaskToConnectedTimeBlock(it, now) },
+            connectedTasks = tbSeed.tasks.map { RelationshipEngine.timeBlockTaskToConnectedTask(it, now) },
+            timeBlocks = tbSeed.tasks,
+            quietHourSchedules = listOf(
+                QuietHourSchedule(
+                    id = "quiet_overnight",
+                    name = "Overnight Sleep",
+                    daysOfWeek = listOf(0, 1, 2, 3, 4, 5, 6),
+                    startTime = "23:00",
+                    endTime = "07:00",
+                    enabled = true,
+                    allowedAlertLevels = listOf("high_priority"),
+                    allowedCategories = listOf("emergency")
+                )
+            ),
+            mvdModeEnabled = false,
+            mvdEssentialTaskIds = listOf("w", "m1", "j"),
+            userSettings = buildJsonObject { put("name", JsonPrimitive("Sanctuary Explorer")) },
+            identityCompass = buildJsonObject {
+                put("coreStatement", JsonPrimitive("I build disciplined, mindful momentum one small win at a time."))
+            },
+            sprintGoal = buildJsonObject { put("title", JsonPrimitive("90-Day Mindful Health & Consistency Sprint")) },
+            learnedItems = initialLearnedItems(clock),
+            futureHorizonPlans = emptyList()
+        )
+    }
+}

@@ -1,0 +1,73 @@
+name: Native Android CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - native-rewrite
+    paths:
+      - "native/**"
+      - ".github/workflows/native.yml"
+
+jobs:
+  build-native-apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: native
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Build Chunk 1 debug APK
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Package, hash, and verify APK
+        id: package_apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_SRC="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK_SRC" ]; then
+            echo "Debug APK not found at $APK_SRC"
+            exit 1
+          fi
+          mkdir -p dist
+          APK_OUT="dist/SelfCareHero-Native-Chunk1-debug.apk"
+          cp "$APK_SRC" "$APK_OUT"
+          sha256sum "$APK_OUT" | tee "dist/SelfCareHero-Native-Chunk1-debug.apk.sha256"
+
+          APKSIGNER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$APKSIGNER" ]; then
+            echo "Using apksigner: $APKSIGNER"
+            "$APKSIGNER" verify --print-certs "$APK_OUT"
+          else
+            echo "apksigner not found on runner; skipping cert print"
+          fi
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SelfCareHero-Native-Chunk1-debug-apk
+          path: |
+            native/dist/SelfCareHero-Native-Chunk1-debug.apk
+            native/dist/SelfCareHero-Native-Chunk1-debug.apk.sha256
+          if-no-files-found: error
+          retention-days: 30
