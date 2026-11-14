@@ -1,0 +1,138 @@
+# HANDOFF: Self-Care Hero (built as "BloomQuest" v2.5.0)
+
+Read this whole file first. It is the only thing carried over from the previous session. Then read `AI_WORKFLOW.md`, which says **how** to work across sessions and accounts (start routine, quota protocol, session logs, git safety). Follow both.
+
+## Mission
+
+Turn Self-Care Hero into a **real native Android app**. Right now it is a React web app inside an Android WebView wrapper, and the user wants the whole thing, the code base, the underlying logic and the framework, rebuilt properly for Android. Not a web page in a shell.
+
+- Target stack (recommended, change only with a written reason): **Kotlin + Jetpack Compose (Material 3)**, single-activity with Navigation Compose, ViewModel + StateFlow, Room for data, DataStore for settings, AlarmManager for exact alarms, notification channels, Storage Access Framework for file picking.
+- Keep the same features, the same data rules and the same look and flow as the current app. Native components and native behavior (system back, insets, haptics, dark mode) are welcome. Do not invent a new design or drop features.
+- The existing web code is the **specification**. Port its logic, do not guess it.
+
+## Situation
+
+- This session runs on a different account. The only thing shared with the previous session is the **GitHub repo**. Treat the repo as the single source of truth.
+- The last build (v2.5.0) **never finished installing** on the user's phone. It sat on "Installing..." for over 10 minutes and the user gave up. Nothing in it has ever run on a real device.
+- Order of work: **(1) understand the app and fix the install problem, (2) native core, (3) native UI, (4) finish and ship.**
+- Work in **4 chunks**. A chunk can take more than one session. Always stop at a clean commit and log progress.
+
+## Safety rules (do not break the repo)
+
+- Never push to the main branch. Work on a branch called `native-rewrite`.
+- Before changing anything, tag the current state: `git tag backup-before-native-rewrite` and push the tag. This is the user's rollback point.
+- **Keep the current React + WebView app working and untouched until the native app reaches feature parity.** Build the native app so both can exist (for example a new module or folder), and only remove the old code in Chunk 4, after the user confirms the native app is good.
+- The only change allowed to the old web code is a small data export button (see Chunk 2), if one does not exist.
+- Small commits with clear messages. No force push. No history rewrite. No mass deletes.
+- Never commit release signing keystores (`AI_WORKFLOW.md` allows one debug-only test keystore), passwords, `local.properties`, build output or APK files. Check `.gitignore` first. Share APKs through a GitHub Release asset or another download link.
+- Every chunk ends with an **installable APK** the user can test. Never leave the repo in a state that does not build.
+- If the code does not match this file, trust the code and say so.
+
+## How to work through the chunks
+
+Write two files early and keep them current, because the next session depends on them:
+- `docs/PARITY.md`: a checklist of every screen, feature, rule and data field in the current app. Tick items as they are ported and tested.
+- `docs/ARCHITECTURE.md`: the native structure and the decisions made.
+
+At the end of each work session: run tests, commit, push to `native-rewrite`, update the Progress log at the bottom of this file, and tell the user in 5 lines or fewer what is done and what is next. If quota is nearly out, stop at a clean commit instead of leaving half-finished edits.
+
+---
+
+## CHUNK 1: Repo check, full audit, install fix, native skeleton
+
+**1a. Check the repo is current.** The last session's changes may not have reached GitHub. Verify these exist in the repo: `versionCode = 25` / `versionName = "2.5.0"` in the app Gradle file, `requestOverlayPermission` in `MainActivity`, `overlayAllowed` in `src/services/nativeReminderBridge.ts`, `BootReceiver` calling `ReminderScheduler.rescheduleAllWebReminders`. If they are missing, **stop and tell the user**. The repo is behind the build.
+
+**1b. Audit the whole app and write `docs/PARITY.md`.** Go through `src/` (screens, components, context, services, utilities, data models, tests) and list every screen, every feature, every business rule (XP, levels, streaks, skills and sub-skills, to-dos, reminders, stats, settings, backup) and every stored field. Note which tests cover each rule. This audit is the contract for the rewrite.
+
+**1c. Ask the user (one message, short):** phone model, Android version, whether an older Self-Care Hero / BloomQuest is installed (including a second profile), whether Play Protect showed a prompt, and how they installed (browser download or file manager).
+
+**1d. Find why the old APK hangs on "Installing".** Run `apksigner verify --print-certs`, `aapt2 dump badging`, `zipalign -c -P 16 -v 4`, and read the merged manifest. Likely causes, check in this order (hypotheses, not confirmed):
+1. Play Protect scanning hangs on a sideloaded APK with risky permissions. Added last session: `SYSTEM_ALERT_WINDOW`, `USE_FULL_SCREEN_INTENT`, `SCHEDULE_EXACT_ALARM` + `USE_EXACT_ALARM`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`. `SYSTEM_ALERT_WINDOW` is the most suspicious.
+2. A conflict with an older build of the same applicationId (`com.aistudio.selfcarehero.kzpvqw`) signed with a different key.
+3. A malformed APK: bad alignment, wrong SDK levels, broken manifest.
+4. Phone-side: low storage, a stuck installer, or an incomplete download.
+
+**1e. Build the native skeleton and use it to bisect.** Create the new native app (empty Compose screen, correct SDK levels, clean manifest with no special permissions) with a different applicationId suffix (for example `.native`) so it installs next to the old app without signature conflicts. Give the user this first APK. If it installs fast, add the alarm permissions back in groups (alarm permissions first, overlay last) and test again, so the cause is found. Build at most 3 test APKs. Do not remove a feature without telling the user why. A full-screen-intent alarm notification is likely enough for lock-screen alarms without the overlay permission.
+
+**1f. Things the user can try on the phone first:** restart the phone; uninstall any older Self-Care Hero or BloomQuest build; install from the file manager, not straight from the browser download; in Play Store → profile → Play Protect settings, turn off "Scan apps with Play Protect" for the install, then turn it back on; keep a few hundred MB free.
+
+**1g. Write `docs/ARCHITECTURE.md`.** Modules/packages, data model (Room entities), screens and navigation, how alarms work, how old data gets imported, SDK levels (suggested: `minSdk` 26, `targetSdk` 35, but choose deliberately), signing plan.
+
+**Done when:** the user confirms the native skeleton APK installs and opens in about a minute, the root cause of the old hang is recorded in the Progress log, and `docs/PARITY.md` and `docs/ARCHITECTURE.md` are committed.
+
+---
+
+## CHUNK 2: Native core (data, logic, alarms, import)
+
+Build everything that is not UI, with tests.
+
+- **Data layer:** Room database for skills, sub-skills, tasks/to-dos, reminders, progress/history, plus DataStore for settings. Add migrations from the start.
+- **Business logic:** port every rule from the TypeScript code into plain Kotlin classes (no Android dependencies) and port the matching tests to JUnit. The old tests (201 across 29 suites at last count) are the reference. Aim for the same cases passing in Kotlin.
+- **Alarms and reminders (native owns everything):**
+  - Store reminders in Room, not in web storage.
+  - On Android 12+, call `canScheduleExactAlarms()` before scheduling and send the user to `ACTION_REQUEST_SCHEDULE_EXACT_ALARM` if denied.
+  - Prefer `setAlarmClock()` for hard alarms, or `setExactAndAllowWhileIdle()`.
+  - `USE_EXACT_ALARM` is auto-granted but Google Play limits it to alarm and calendar apps. Fine for sideloading. Flag it if a Play Store release is ever planned.
+  - Reschedule on `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET` and `TIMEZONE_CHANGED`, and reschedule the next occurrence every time one fires (repeats, weekdays, per-day variation, several times a day).
+  - Android 14+: check `NotificationManager.canUseFullScreenIntent()` and link to `ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT`. The alarm screen uses `setShowWhenLocked(true)` and `setTurnScreenOn(true)`. Make the full-screen-intent notification the main path, because starting an activity from a receiver in the background is restricted.
+  - A notification channel's sound cannot change after creation. Use an alarm channel with `IMPORTANCE_HIGH` and `USAGE_ALARM`. For per-reminder ringtones, play the sound yourself or use a channel per ringtone. If a foreground service is used for ringing, declare the right foreground service type for Android 14+.
+  - Unit-test next-trigger calculation (weekdays, repeats, per-day variation, reboot reschedule).
+- **Importing the user's existing data:** the old app's data lives in WebView/browser storage that native code cannot read. Check whether the React app has a backup/export. If it does, make the native app import that JSON file (via the Storage Access Framework) with a clear preview and no data loss. If it does not, add a small "Export data" button to the old web app (the one allowed change to old code) and import that. Write down the export format in `docs/ARCHITECTURE.md`.
+- **Backup:** add native export/import with a version number, so future updates do not lose data.
+
+**Done when:** logic and data layers are ported with passing tests, alarms fire from native code in a simple test screen, import works with a sample export file, everything is committed, and an installable APK exists for the user.
+
+---
+
+## CHUNK 3: Native UI (Compose), screen by screen
+
+- Recreate every screen from `docs/PARITY.md` in Jetpack Compose, with the same layout, text, colors, icons and flow as the current app. Set up a Material 3 theme from the app's existing palette, with dark mode working.
+- Work in the order the user is most likely to use: home/dashboard, skills and sub-skills, tasks/to-dos, reminders and alarms (including the alarm screen), stats, settings, backup/import. Tick items off in `docs/PARITY.md` as each one is finished and tested.
+- Android behavior done properly: system back button and predictive back through Navigation, keyboard (IME) insets, edge-to-edge and safe areas, large-screen/rotation sanity, haptics where the web app had feedback, accessibility labels, no blocking work on the main thread, state survives rotation and process death.
+- **Permissions flow:** request `POST_NOTIFICATIONS` at runtime on Android 13+, re-check every permission when the app resumes, and give each permission a clear on/off state and a one-tap path to fix it in Settings. For battery limits, link to the right settings screen and add short guidance for Samsung and Xiaomi autostart. `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` is also Play-restricted. Document what cannot be fixed: a force-stopped app loses its alarms until opened again.
+- **File picking:** ringtone and icon pickers use the Storage Access Framework (`ACTION_OPEN_DOCUMENT`) and copy the chosen file into app storage.
+- Replace the old home-screen widget (`SelfCareWidgetProvider`) with a native one (Glance or `AppWidgetProvider`) that updates when data changes, and use `PendingIntent.FLAG_IMMUTABLE` everywhere.
+
+**Done when:** every item in `docs/PARITY.md` is either ticked or has a written reason it was skipped, UI tests or screenshots exist for the main screens, and the user has an installable APK to try.
+
+---
+
+## CHUNK 4: Hardening, release, remove the old code, final report
+
+- Review the manifest: only the permissions that are truly used. Set `compileSdk`, `targetSdk` and `minSdk` deliberately and explain the choice. Remove `google-services.json` and Firebase config if no Firebase feature is used.
+- Turn on R8/minify with correct keep rules, check app size, and fix lint warnings that matter.
+- Use **one** signing keystore from now on, kept outside the repo, so new builds install over old ones. Bump `versionCode` and `versionName` (start the native line at 3.0.0).
+- Build, sign and verify the release APK (`apksigner`, `aapt2`, `zipalign`). Publish it as a GitHub Release asset and give the user the link and SHA-256.
+- **Only after the user confirms the native app works for them:** remove the WebView host, the React bundle in `assets/web/`, the JS bridge and the old web code. Keep the tag `backup-before-native-rewrite` as the way back. Do this in its own commit.
+- Write a short manual test list for a real phone: Android 12, 13, 14, 15; screen locked; Doze; after reboot; after the app is swiped away; each permission denied; import of old data.
+- Final message: what changed, checks run, known limits, what still needs a real-phone test, how to roll back.
+
+**Done when:** a signed APK installs over the previous native test build, alarms fire on time with the screen locked and after reboot on a real Android 13+ phone (or the report says plainly that this was not tested), the old web code is removed only with the user's OK, and the Progress log is complete.
+
+---
+
+## Reference: project facts
+
+- Self-care / habit app with skills, sub-skills, to-dos and reminders. The user calls it **Self-Care Hero**. The last build calls itself **BloomQuest v2.5.0**.
+- Current structure: Android project in `/app/` (Kotlin, Compose shell) plus a React (Vite) web engine in `src/`, bundled offline in `app/src/main/assets/web/` (about 5.2 MB). `MainActivity` appears to host it as `window.BloomQuestNative` (verify).
+- Kotlin sources: `app/src/main/java/com/example/selfcarehero/`. applicationId: `com.aistudio.selfcarehero.kzpvqw`.
+- Previous session: Google AI Studio (Build mode, "Gemini 4 Hydrogen"), ended on a quota error.
+- Files edited in the last session: `ReminderReceiver.kt`, `BootReceiver.kt`, `ReminderScheduler.kt`, `nativeReminderBridge.ts`, `AppContext.tsx`, `MultiDayAlarmManager.tsx`, `SettingsScreen.tsx`, `AdaptiveReminderCenterModal.tsx`, `bq-v5-hard-reminders-security.test.ts`, `public/downloads/mirrors.json`.
+- Last build details (old APK, may be a bad install): 19,707,244 bytes, SHA-256 `3a22804a975b94f233901c1ee2297487d44d37edcb5a192e7ca267984aeca989`. Links on temporary hosts, may have expired:
+  - https://gofile.io/d/i8Iy4nQk
+  - https://buzzheavier.com/qn0ntobrdpxp
+  - https://tmpfiles.org/wHAd7PbB0U4w/bloomquest-v2.5.0.apk
+- Reported checks last session: `apksigner verify` valid v2/v3, `npm test` 201/201, `tsc --noEmit` clean. No on-device testing is mentioned anywhere.
+
+## Not now (backlog, do NOT build during the rewrite, ask the user first)
+
+Daily "learn one useful thing" reminder with its own skill stack; customizable skill/sub-skill progression levels; multiple reminders per item with per-day variation beyond what the app already does; custom ringtone per reminder plus loud defaults; custom 80x80 icon per item; easier adding of list items, skills and sub-skills; stronger backup enforcement; fewer oversized buttons and a warmer colour palette. Design the native data model so these are easy to add later.
+
+## Progress log (update at the end of each work session and commit)
+
+| Chunk | Status | Notes |
+|---|---|---|
+| 1. Repo check, audit, install fix, native skeleton | not started | |
+| 2. Native core (data, logic, alarms, import) | not started | |
+| 3. Native UI (Compose) | not started | |
+| 4. Hardening, release, remove old code, report | not started | |
