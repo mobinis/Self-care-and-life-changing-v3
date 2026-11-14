@@ -172,13 +172,15 @@ function resolveApkDeliverable(fileName = 'BloomQuest-v5.apk', rootDir = __dirna
   const isApk = safeName.endsWith('.apk');
   const candidates = isApk
     ? [
-        path.join(rootDir, 'app/build/outputs/apk/debug/app-debug.apk'),
         path.join(rootDir, 'public/downloads/BloomQuest-v5.apk'),
+        path.join(rootDir, 'app/build/outputs/apk/release/app-release.apk'),
+        path.join(rootDir, 'app/build/outputs/apk/debug/app-debug.apk'),
         path.join(rootDir, 'public/downloads/BloomQuest-Restored-Checkpoint.apk'),
         path.join(rootDir, 'public/downloads', safeName)
       ]
     : [
         path.join(rootDir, 'public/downloads', safeName),
+        path.join(rootDir, 'app/build/outputs/apk/release', safeName),
         path.join(rootDir, 'app/build/outputs/apk/debug', safeName)
       ];
 

@@ -181,7 +181,7 @@ object ReminderScheduler {
 
         // 1. Check explicit one-shot epoch ms first (Horizon advance alerts, TimeBlocks, one-shot AdvancedReminders)
         val explicitEpoch = rem.optLong("triggerAtEpochMs", 0L)
-        if (explicitEpoch > System.currentTimeMillis() - 15_000L) {
+        if (explicitEpoch > System.currentTimeMillis() - 2_000L) {
             val safeTrigger = maxOf(explicitEpoch, System.currentTimeMillis() + 500L)
             val timeSlot = rem.optString("time", "")
             val intent = Intent(context, ReminderReceiver::class.java).apply {
@@ -345,7 +345,8 @@ object ReminderScheduler {
             val item = list.optJSONObject(i) ?: continue
             if (item.optString("id", "") == id && item.optBoolean("enabled", true)) {
                 val explicitEpoch = item.optLong("triggerAtEpochMs", 0L)
-                if (explicitEpoch <= 0L) {
+                val targetDate = item.optString("date", "").trim()
+                if (explicitEpoch <= 0L && targetDate.isEmpty()) {
                     scheduleWebReminderInternal(context, item)
                 }
                 break
@@ -479,7 +480,7 @@ object ReminderScheduler {
                         set(Calendar.SECOND, 0)
                         set(Calendar.MILLISECOND, 0)
                     }
-                    return if (cal.timeInMillis > now - 15_000L) maxOf(cal.timeInMillis, now + 500L) else null
+                    return if (cal.timeInMillis > now) cal.timeInMillis else null
                 }
             } catch (_: Exception) {}
         }

@@ -36,14 +36,16 @@ function resolveDeliverable(fileName: string): {
   const isApk = safeBase.endsWith('.apk');
   const candidates = isApk
     ? [
+        path.resolve(__dirname, 'public/downloads/BloomQuest-v5.apk'),
+        path.resolve(__dirname, 'app/build/outputs/apk/release/app-release.apk'),
         path.resolve(__dirname, 'app/build/outputs/apk/debug/app-debug.apk'),
         path.resolve(__dirname, 'app/build/outputs/apk/debug', safeBase),
-        path.resolve(__dirname, 'public/downloads/BloomQuest-v5.apk'),
         path.resolve(__dirname, 'public/downloads/BloomQuest-Restored-Checkpoint.apk'),
         path.resolve(__dirname, 'public/downloads', safeBase)
       ]
     : [
         path.resolve(__dirname, 'public/downloads', safeBase),
+        path.resolve(__dirname, 'app/build/outputs/apk/release', safeBase),
         path.resolve(__dirname, 'app/build/outputs/apk/debug', safeBase)
       ];
 

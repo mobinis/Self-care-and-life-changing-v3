@@ -15,6 +15,8 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -24,9 +26,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.webkit.WebViewAssetLoader
@@ -40,11 +46,31 @@ import org.json.JSONObject
 class MainActivity : ComponentActivity() {
     private var webViewInstance: WebView? = null
     private var pendingAlarmOpenJson: String? = null
+    private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ ->
         // Permission state will be re-read by JS via getPermissionStatus()
+    }
+
+    private val fileChooserLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val callback = fileUploadCallback
+        fileUploadCallback = null
+        if (callback == null) return@registerForActivityResult
+        val uris = WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
+        if (uris != null && uris.isNotEmpty()) {
+            callback.onReceiveValue(uris)
+        } else {
+            val dataUri = result.data?.data
+            if (result.resultCode == RESULT_OK && dataUri != null) {
+                callback.onReceiveValue(arrayOf(dataUri))
+            } else {
+                callback.onReceiveValue(null)
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -310,7 +336,11 @@ class MainActivity : ComponentActivity() {
         }
 
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(ComposeColor(0xFF121413))
+                .systemBarsPadding()
+                .imePadding(),
             factory = { context ->
                 val assetLoader = WebViewAssetLoader.Builder()
                     .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
@@ -328,7 +358,7 @@ class MainActivity : ComponentActivity() {
                         domStorageEnabled = true
                         databaseEnabled = true
                         allowFileAccess = false
-                        allowContentAccess = false
+                        allowContentAccess = true
                         mediaPlaybackRequiresUserGesture = false
                         cacheMode = WebSettings.LOAD_DEFAULT
                         useWideViewPort = true
@@ -347,6 +377,28 @@ class MainActivity : ComponentActivity() {
                             val raw = message.data ?: return@addWebMessageListener
                             val resp = handleBridgeMessage(raw)
                             replyProxy.postMessage(resp)
+                        }
+                    }
+
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onShowFileChooser(
+                            webView: WebView?,
+                            filePathCallback: ValueCallback<Array<Uri>>?,
+                            fileChooserParams: FileChooserParams?
+                        ): Boolean {
+                            fileUploadCallback?.onReceiveValue(null)
+                            fileUploadCallback = filePathCallback
+                            return try {
+                                val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                                    addCategory(Intent.CATEGORY_OPENABLE)
+                                    type = "*/*"
+                                }
+                                fileChooserLauncher.launch(intent)
+                                true
+                            } catch (_: Exception) {
+                                fileUploadCallback = null
+                                false
+                            }
                         }
                     }
 
