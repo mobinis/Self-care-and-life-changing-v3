@@ -1,6 +1,6 @@
 # Self-Care Hero Native — Architecture & Technical Decisions
 
-**Updated:** 2026-11-14 (Chunk 1)  
+**Updated:** 2026-11-16 (Chunk 4 Release v3.0.0)  
 **Target Module:** `native/` (standalone Gradle root project)  
 **Package:** `com.selfcarehero.nativeapp`  
 **Chunk 1 Application ID:** `com.aistudio.selfcarehero.kzpvqw.native` (suffixed `.native` to coexist without signature conflicts during install bisect; final release plan reviewed in Chunk 4).
@@ -114,3 +114,32 @@ Chunk 2 will implement an offline SAF picker (`ACTION_OPEN_DOCUMENT`) inside `na
 - **2026-11-14 (Chunk 1):** Placed standalone Android Gradle project in `native/` instead of modifying `app/` or `android/` to preserve the existing React+WebView fallback cleanly during AI Studio sync on `main`.
 - **2026-11-14 (Chunk 1):** Set `minSdk = 26`, `targetSdk = 35`, `compileSdk = 35`, and removed all risky permissions + Firebase from the Chunk 1 skeleton (`com.aistudio.selfcarehero.kzpvqw.native`) to isolate the v2.5.0 install-hang cause.
 - **2026-11-14 (Chunk 1):** Configured local AI Studio compilation (`ANDROID_HOME=/opt/android-sdk`, JDK 17, Gradle 8.10.2, `native/debug-only.keystore`) as the main APK build path, with `.github/workflows/native.yml` retained as a backup CI workflow.
+- **2026-11-15 (Chunk 2):** Fixed `HardAlarmActivity` `snoozeMinutes` compile error in the synced 32-file Chunk 2 core, generated `Room` v2 schema (`native/app/schemas/.../AppDatabase/2.json`), verified 30/30 Kotlin unit tests across 7 suites (`testDebugUnitTest`), and added `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `USE_FULL_SCREEN_INTENT`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE` with **zero `SYSTEM_ALERT_WINDOW`**.
+- **2026-11-15 (Chunk 2):** Confirmed via `src/` audit (`cloudCryptoBackup.ts`, `googleDriveService.ts`, `TimeBlockingView.tsx`, `GlobalMindMapTree.tsx`, `GrowthScreen.tsx`) that Firebase/Google Drive cloud sync is intentionally omitted offline-first in `native/` unless later requested.
+- **2026-11-16 (Chunk 3 & 4):** Completed full Jetpack Compose Material 3 UI parity across all 8 routes (`Today`, `Time Block`, `Growth` 11 hubs + Orbital Mind Map + Calisthenics Player, `Insights` Radar/Heatmap/Execution, `Reflect`, `Urge Surfing`, `Reminders & Permission Cockpit`, `Settings` 5 theme presets + PIN + Rewards + SAF/AES backup), replaced `SelfCareWidgetProvider` with `SelfCareHeroWidgetProvider` (`ACTION_WIDGET_UPDATE` + `FLAG_IMMUTABLE`), bumped `versionCode = 3` (`3.0.0`), enabled R8 (`isMinifyEnabled = true`, `isShrinkResources = true`) with explicit `kotlinx.serialization`/Room/Receiver keep rules, and signed release builds via external PKCS12 keystore kept outside the repo.
+
+---
+
+## 8. Chunk 4 Manifest, SDK & Store Compliance Notes
+
+- **Minimal Manifest Permissions (`native/app/src/main/AndroidManifest.xml`):** Only `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `USE_FULL_SCREEN_INTENT`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, and `VIBRATE`. **Zero `SYSTEM_ALERT_WINDOW`**, zero `INTERNET`, and zero `google-services.json` / Firebase SDK dependencies.
+- **SDK Choice (`minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`):**
+  - `minSdk = 26` ensures native `NotificationChannel` importance controls, adaptive icons, and `java.time` without core library desugaring overhead.
+  - `compileSdk = 35` / `targetSdk = 35` satisfies Android 15 edge-to-edge behavior, runtime `POST_NOTIFICATIONS` (API 33+), `canScheduleExactAlarms()` (API 31+), and `canUseFullScreenIntent()` (API 34+).
+- **Play Store Caveats:**
+  - `USE_EXACT_ALARM` is ideal for personal sideloading (auto-granted), but Google Play restricts `USE_EXACT_ALARM` strictly to declared alarm-clock / calendar apps. If publishing a habit app to Play Store later, remove `USE_EXACT_ALARM` and rely solely on user-granted `SCHEDULE_EXACT_ALARM`.
+  - Android OS guarantees that force-stopping any app from System Settings cancels scheduled `AlarmManager` triggers until the user opens the app again; Samsung One UI / Xiaomi MIUI autostart & battery guidance in `RemindersScreen` mitigates OS background killing.
+- **Signing & Coexistence:** Release `applicationId` stays `com.aistudio.selfcarehero.kzpvqw.native` so v3.0.0 installs cleanly alongside any legacy v2.5.0 WebView build without signature collisions. Keep the single external release keystore outside the repo so every future native upgrade installs seamlessly in-place.
+
+---
+
+## 9. Manual Physical Phone Test Checklist (Chunk 4)
+
+Run these checks on the real device before deleting the legacy `app/`, `android/`, `src/`, or `build_apk_tmp/` folders:
+1. **Install Speed & Coexistence (Android 12 / 13 / 14 / 15):** Verify `SelfCareHero-Native-v3.0.0-release.apk` installs in under ~10 seconds without hanging or Play Protect stalls.
+2. **Permission Denial Recovery:** Deny Notifications, Exact Alarms, Full-Screen Intent, and Battery Exemption -> open **Alarms > Permissions & Test** -> verify each row shows *Needs Permission*, opens the exact OS Settings page on tap, and turns *Granted & Active* immediately upon returning.
+3. **Lockscreen & Locked Phone Alarm:** Schedule a **5s Hard Alarm**, lock the screen immediately, and confirm `HardAlarmActivity` wakes the screen over the lockscreen, loops ringtone/vibration, and requires selecting a Friction Reason before Snooze/Dismiss.
+4. **Doze & Swipe Away (`Recent Apps`):** Schedule a multi-day or normal exact alarm 2+ minutes out, swipe Self-Care Hero out of Recents, let screen sit idle, and verify the alarm/notification still fires on time (note: do *not* Force Stop in Settings).
+5. **Device Reboot Persistence:** With at least one enabled alarm scheduled, reboot the phone, unlock once, and verify `BootReceiver` reschedules alarms from Room without opening the app manually.
+6. **Legacy Data Import:** Export a `.json` backup from the older web/WebView app (Schema v19–v24), open **Settings > Backup & Reset > Import JSON**, verify entity inventory counts in preview, tap **Restore All**, and confirm XP, streaks, habits, time blocks, and journals match.
+

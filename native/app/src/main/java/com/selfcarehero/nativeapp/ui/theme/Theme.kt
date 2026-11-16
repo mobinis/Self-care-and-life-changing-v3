@@ -10,6 +10,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
 
 private val SageSanctuaryLightColorScheme = lightColorScheme(
     primary = SageLightAc,
@@ -60,9 +61,13 @@ private val SageSanctuaryDarkColorScheme = darkColorScheme(
 @Composable
 fun SelfCareHeroNativeTheme(
     isDarkMode: Boolean = isSystemInDarkTheme(),
+    themeSettings: ThemePersonalizationSettings? = null,
+    presetOverride: String? = null,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (isDarkMode) SageSanctuaryDarkColorScheme else SageSanctuaryLightColorScheme
+    val style = buildStyleConfig(themeSettings, presetOverride, isDarkMode)
+    val colorScheme = buildColorSchemeForPreset(style, isDarkMode)
+    val shapes = buildShapesForPreset(style.borderRadiusFactor)
     val view = LocalView.current
 
     if (!view.isInEditMode) {
@@ -77,9 +82,12 @@ fun SelfCareHeroNativeTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = SageTypography,
-        content = content
-    )
+    ProvideSanctuaryStyle(style) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = SageTypography,
+            shapes = shapes,
+            content = content
+        )
+    }
 }

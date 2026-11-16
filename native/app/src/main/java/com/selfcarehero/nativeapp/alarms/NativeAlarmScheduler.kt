@@ -143,6 +143,8 @@ class NativeAlarmScheduler(context: Context) {
             putExtra(AlarmReceiver.EXTRA_DELIVERY_MODE, instance.deliveryMode)
             putExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, instance.snoozeDurationMinutes)
             putExtra(AlarmReceiver.EXTRA_CATEGORY, instance.category)
+            putExtra(AlarmReceiver.EXTRA_SOUND_PRESET, instance.soundPreset)
+            putExtra(AlarmReceiver.EXTRA_CUSTOM_AUDIO_URL, instance.customAudioUrl)
             putExtra(AlarmReceiver.EXTRA_VIBRATION_PATTERN, instance.vibrationPattern)
             putExtra(AlarmReceiver.EXTRA_REQUEST_CODE, instance.requestCode)
         }

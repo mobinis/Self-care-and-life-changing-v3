@@ -74,8 +74,10 @@ class HardAlarmActivity : ComponentActivity() {
         val deliveryMode = intent.getStringExtra(AlarmReceiver.EXTRA_DELIVERY_MODE) ?: "hard"
         val snoozeMins = intent.getIntExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, 5)
         val notifId = intent.getIntExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID, -1)
+        val customAudioUrl = intent.getStringExtra(AlarmReceiver.EXTRA_CUSTOM_AUDIO_URL)
+        val vibrationPattern = intent.getStringExtra(AlarmReceiver.EXTRA_VIBRATION_PATTERN) ?: "continuous"
 
-        startAlarmFeedback()
+        startAlarmFeedback(customAudioUrl = customAudioUrl, vibrationKey = vibrationPattern)
 
         val repo = SanctuaryRepository(applicationContext)
         val scheduler = NativeAlarmScheduler(applicationContext)
@@ -91,7 +93,11 @@ class HardAlarmActivity : ComponentActivity() {
                         isMuted = soundMuted,
                         onToggleMute = {
                             soundMuted = !soundMuted
-                            if (soundMuted) stopAlarmFeedback() else startAlarmFeedback()
+                            if (soundMuted) {
+                                stopAlarmFeedback()
+                            } else {
+                                startAlarmFeedback(customAudioUrl = customAudioUrl, vibrationKey = vibrationPattern)
+                            }
                         },
                         onCompleteAndLog = {
                             stopAlarmFeedback()
@@ -168,11 +174,18 @@ class HardAlarmActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
-    private fun startAlarmFeedback() {
+    private fun startAlarmFeedback(customAudioUrl: String? = null, vibrationKey: String = "continuous") {
         try {
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            val defaultUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            if (uri != null && mediaPlayer == null) {
+            val chosenUri = customAudioUrl?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching {
+                    if (raw.startsWith("/")) android.net.Uri.fromFile(java.io.File(raw))
+                    else android.net.Uri.parse(raw)
+                }.getOrNull()
+            } ?: defaultUri
+
+            if (chosenUri != null && mediaPlayer == null) {
                 mediaPlayer = MediaPlayer().apply {
                     setAudioAttributes(
                         AudioAttributes.Builder()
@@ -180,7 +193,22 @@ class HardAlarmActivity : ComponentActivity() {
                             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                             .build()
                     )
-                    setDataSource(applicationContext, uri)
+                    try {
+                        setDataSource(applicationContext, chosenUri)
+                    } catch (_: Exception) {
+                        if (defaultUri != null && chosenUri != defaultUri) {
+                            reset()
+                            setAudioAttributes(
+                                AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_ALARM)
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                    .build()
+                            )
+                            setDataSource(applicationContext, defaultUri)
+                        } else {
+                            throw IllegalStateException("No audio URI playable")
+                        }
+                    }
                     isLooping = true
                     prepare()
                     start()
@@ -190,6 +218,8 @@ class HardAlarmActivity : ComponentActivity() {
             // Audio may be unavailable on emulators/silent hardware; vibration remains active
         }
 
+        if (vibrationKey == "none") return
+
         try {
             val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
@@ -198,7 +228,12 @@ class HardAlarmActivity : ComponentActivity() {
                 getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
             }
             vibrator = vib
-            val pattern = longArrayOf(0L, 500L, 350L, 500L, 350L)
+            val pattern = when (vibrationKey) {
+                "subtle" -> longArrayOf(0L, 180L, 600L, 180L, 1200L)
+                "pulse" -> longArrayOf(0L, 300L, 250L, 300L, 650L)
+                "sos" -> longArrayOf(0L, 150L, 120L, 150L, 120L, 150L, 300L, 420L, 150L, 420L, 150L, 420L, 500L)
+                else -> longArrayOf(0L, 500L, 350L, 500L, 350L)
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 vib.vibrate(VibrationEffect.createWaveform(pattern, 0))
             } else {
@@ -373,13 +408,13 @@ private fun HardAlarmScreen(
                                 if (selectedReason.isBlank()) {
                                     validationWarning = true
                                 } else {
-                                    onSnoozeWithFriction(snoozeMins, selectedReason, customNote)
+                                    onSnoozeWithFriction(snoozeMinutes, selectedReason, customNote)
                                 }
                             },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text("Snooze ${snoozeMins}m")
+                            Text("Snooze ${snoozeMinutes}m")
                         }
                         OutlinedButton(
                             onClick = {

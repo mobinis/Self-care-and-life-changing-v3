@@ -811,4 +811,198 @@ object TimeBlockingEngine {
             customCategories = tbState.categories.filter { it.isCustom == true }
         )
     }
+
+    data class CalendarGridBlockLayout(
+        val task: TimeBlockTask,
+        val startMinutes: Int,
+        val endMinutes: Int,
+        val topFractionHours: Float,
+        val durationHours: Float,
+        val leftFraction: Float,
+        val widthFraction: Float,
+        val columnIndex: Int,
+        val totalColumns: Int
+    )
+
+    /**
+     * Exact port of GoogleCalendarTimeGrid.tsx collision cluster + greedy interval coloring layout.
+     */
+    fun computeGoogleCalendarGridBlocks(
+        tasks: List<TimeBlockTask>,
+        selectedDate: String,
+        startHour: Int = 6
+    ): List<CalendarGridBlockLayout> {
+        data class Item(
+            val task: TimeBlockTask,
+            val startMins: Int,
+            val endMins: Int,
+            val durMins: Int
+        )
+
+        val dateBlocks = tasks
+            .filter { it.inTimeline && it.scheduledTime.isNotBlank() && it.date == selectedDate }
+            .map { t ->
+                val startM = DateTimeUtils.parseTimeMinutes(t.scheduledTime)
+                val dur = max(10, if (t.actualDurationMinutes > 0) t.actualDurationMinutes else t.estimatedDurationMinutes)
+                val endM = t.plannedEndTime?.takeIf { it.isNotBlank() }?.let { DateTimeUtils.parseTimeMinutes(it) } ?: (startM + dur)
+                Item(task = t, startMins = startM, endMins = max(startM + 10, endM), durMins = dur)
+            }
+            .sortedWith(
+                compareBy<Item> { it.startMins }
+                    .thenBy { it.endMins }
+                    .thenBy { it.task.title }
+            )
+
+        val clusters = mutableListOf<List<Item>>()
+        var currentCluster = mutableListOf<Item>()
+        var clusterEnd = -1
+        for (b in dateBlocks) {
+            if (currentCluster.isEmpty()) {
+                currentCluster.add(b)
+                clusterEnd = b.endMins
+            } else if (b.startMins < clusterEnd) {
+                currentCluster.add(b)
+                clusterEnd = max(clusterEnd, b.endMins)
+            } else {
+                clusters.add(currentCluster)
+                currentCluster = mutableListOf(b)
+                clusterEnd = b.endMins
+            }
+        }
+        if (currentCluster.isNotEmpty()) clusters.add(currentCluster)
+
+        val minStartM = startHour * 60
+        val out = mutableListOf<CalendarGridBlockLayout>()
+
+        for (cluster in clusters) {
+            val columns = mutableListOf<MutableList<Item>>()
+            val assignedCols = mutableListOf<Int>()
+            for (item in cluster) {
+                var placed = -1
+                for (cIdx in columns.indices) {
+                    val last = columns[cIdx].last()
+                    if (item.startMins >= last.endMins) {
+                        columns[cIdx].add(item)
+                        placed = cIdx
+                        break
+                    }
+                }
+                if (placed == -1) {
+                    placed = columns.size
+                    columns.add(mutableListOf(item))
+                }
+                assignedCols.add(placed)
+            }
+            val numCols = columns.size
+            cluster.forEachIndexed { idx, item ->
+                val col = assignedCols[idx]
+                val widthFrac = 1f / numCols.toFloat()
+                val leftFrac = col * widthFrac
+                val relStartM = max(0, item.startMins - minStartM)
+                out.add(
+                    CalendarGridBlockLayout(
+                        task = item.task,
+                        startMinutes = item.startMins,
+                        endMinutes = item.endMins,
+                        topFractionHours = relStartM / 60f,
+                        durationHours = max(10, item.durMins) / 60f,
+                        leftFraction = leftFrac,
+                        widthFraction = widthFrac,
+                        columnIndex = col,
+                        totalColumns = numCols
+                    )
+                )
+            }
+        }
+        return out
+    }
+
+    data class ShutdownRolloverResult(
+        val updatedTasks: List<TimeBlockTask>,
+        val completedCount: Int,
+        val rolledOverCount: Int,
+        val focusScorePercent: Int
+    )
+
+    fun prepareDailyShutdownRollover(
+        tasks: List<TimeBlockTask>,
+        dateStr: String,
+        rolloverToTomorrow: Boolean,
+        tomorrowStr: String
+    ): ShutdownRolloverResult {
+        val dayTimeline = tasks.filter { it.date == dateStr && it.inTimeline }
+        val completedCount = dayTimeline.count { it.completed || it.outcome == "completed" }
+        val focusScore = if (dayTimeline.isEmpty()) 100 else ((completedCount * 100.0) / dayTimeline.size).roundToInt()
+
+        var rolled = 0
+        val nextTasks = tasks.map { t ->
+            val isUnfinishedDayBlock = t.date == dateStr && t.inTimeline && !t.completed && t.outcome != "completed"
+            if (rolloverToTomorrow && isUnfinishedDayBlock) {
+                rolled++
+                t.copy(
+                    date = tomorrowStr,
+                    inTimeline = false,
+                    scheduledTime = "",
+                    plannedEndTime = null,
+                    outcome = "postponed",
+                    checkInStatus = "resolved"
+                )
+            } else {
+                t
+            }
+        }
+        return ShutdownRolloverResult(
+            updatedTasks = nextTasks,
+            completedCount = completedCount,
+            rolledOverCount = rolled,
+            focusScorePercent = focusScore
+        )
+    }
+
+    /**
+     * Bidirectional idempotent sync between a day's Whole-Session Note and AppState.jr journal entries.
+     */
+    fun syncDayNoteToJournal(
+        appState: AppState,
+        sessionDate: String,
+        reflectionText: String,
+        moodRating: Int = 2,
+        nowMs: Long = System.currentTimeMillis()
+    ): AppState {
+        val trimmed = reflectionText.trim()
+        val entryId = "jr_tb_$sessionDate"
+        val updatedSessions = appState.timeBlockingDaySessions.orEmpty().toMutableMap()
+        updatedSessions[sessionDate] = TimeBlockingDaySession(
+            date = sessionDate,
+            wholeSessionNote = reflectionText,
+            linkedJournalEntryId = if (trimmed.isEmpty()) null else entryId,
+            updatedAt = nowMs.toString()
+        )
+
+        val currentJr = appState.jr.toMutableList()
+        val existingIdx = currentJr.indexOfFirst { it.timeBlockingSessionDate == sessionDate }
+        if (trimmed.isEmpty()) {
+            if (existingIdx >= 0) currentJr.removeAt(existingIdx)
+        } else if (existingIdx >= 0) {
+            val prev = currentJr[existingIdx]
+            currentJr[existingIdx] = prev.copy(t = trimmed, m = moodRating)
+        } else {
+            currentJr.add(
+                0,
+                JournalEntry(
+                    id = entryId,
+                    d = sessionDate,
+                    m = moodRating.coerceIn(0, 4),
+                    t = trimmed,
+                    g = listOf("time-blocking", "daily-note"),
+                    timeBlockingSessionDate = sessionDate
+                )
+            )
+        }
+
+        return appState.copy(
+            timeBlockingDaySessions = updatedSessions,
+            jr = currentJr
+        )
+    }
 }

@@ -14,11 +14,15 @@ android {
         applicationId = "com.aistudio.selfcarehero.kzpvqw.native"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "3.0.0-chunk2"
+        versionCode = 3
+        versionName = "3.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+
+    val releaseStorePath = System.getenv("RELEASE_KEYSTORE_PATH")
+        ?: (findProperty("RELEASE_STORE_FILE") as String?)
+    val hasReleaseSigning = !releaseStorePath.isNullOrBlank() && file(releaseStorePath).exists()
 
     signingConfigs {
         val keystoreFile = file("${rootDir}/debug-only.keystore")
@@ -31,6 +35,20 @@ android {
             enableV2Signing = true
             enableV3Signing = true
         }
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStorePath!!)
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                    ?: (findProperty("RELEASE_STORE_PASSWORD") as String? ?: "")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                    ?: (findProperty("RELEASE_KEY_ALIAS") as String? ?: "selfcarehero_release")
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+                    ?: (findProperty("RELEASE_KEY_PASSWORD") as String? ?: "")
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
     }
 
     buildTypes {
@@ -40,11 +58,15 @@ android {
             }
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
@@ -73,6 +95,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.navigation.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)

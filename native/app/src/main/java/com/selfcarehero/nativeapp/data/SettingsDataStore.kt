@@ -13,6 +13,8 @@ import com.selfcarehero.nativeapp.domain.PinSecurity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 
 private val Context.sanctuaryDataStore by preferencesDataStore(name = "selfcare_hero_settings")
 
@@ -30,13 +32,15 @@ data class UserPreferencesSnapshot(
     val lockJournal: Boolean = false,
     val lockUrges: Boolean = false,
     val lockAppLaunch: Boolean = false,
+    val lockReviews: Boolean = false,
     val defaultDeliveryMode: String = "normal",
     val allowHardAlarms: Boolean = true,
     val quietHoursStart: String = "22:30",
     val quietHoursEnd: String = "07:00",
     val lastImportTimestamp: Long = 0L,
     val lastImportSource: String = "",
-    val userName: String = "Sanctuary Explorer"
+    val userName: String = "Sanctuary Explorer",
+    val stylePreset: String = "modern_glass"
 )
 
 class SettingsDataStore(context: Context) {
@@ -57,6 +61,7 @@ class SettingsDataStore(context: Context) {
         val LOCK_JOURNAL = booleanPreferencesKey("lock_journal")
         val LOCK_URGES = booleanPreferencesKey("lock_urges")
         val LOCK_APP_LAUNCH = booleanPreferencesKey("lock_app_launch")
+        val LOCK_REVIEWS = booleanPreferencesKey("lock_reviews")
         val DEFAULT_DELIVERY_MODE = stringPreferencesKey("default_delivery_mode")
         val ALLOW_HARD_ALARMS = booleanPreferencesKey("allow_hard_alarms")
         val QUIET_HOURS_START = stringPreferencesKey("quiet_hours_start")
@@ -64,6 +69,7 @@ class SettingsDataStore(context: Context) {
         val LAST_IMPORT_TIMESTAMP = longPreferencesKey("last_import_timestamp")
         val LAST_IMPORT_SOURCE = stringPreferencesKey("last_import_source")
         val USER_NAME = stringPreferencesKey("user_name")
+        val STYLE_PRESET = stringPreferencesKey("style_preset")
     }
 
     val preferencesFlow: Flow<UserPreferencesSnapshot> = dataStore.data.map { prefs: Preferences ->
@@ -81,13 +87,15 @@ class SettingsDataStore(context: Context) {
             lockJournal = prefs[Keys.LOCK_JOURNAL] ?: false,
             lockUrges = prefs[Keys.LOCK_URGES] ?: false,
             lockAppLaunch = prefs[Keys.LOCK_APP_LAUNCH] ?: false,
+            lockReviews = prefs[Keys.LOCK_REVIEWS] ?: false,
             defaultDeliveryMode = prefs[Keys.DEFAULT_DELIVERY_MODE] ?: "normal",
             allowHardAlarms = prefs[Keys.ALLOW_HARD_ALARMS] ?: true,
             quietHoursStart = prefs[Keys.QUIET_HOURS_START] ?: "22:30",
             quietHoursEnd = prefs[Keys.QUIET_HOURS_END] ?: "07:00",
             lastImportTimestamp = prefs[Keys.LAST_IMPORT_TIMESTAMP] ?: 0L,
             lastImportSource = prefs[Keys.LAST_IMPORT_SOURCE] ?: "",
-            userName = prefs[Keys.USER_NAME] ?: "Sanctuary Explorer"
+            userName = prefs[Keys.USER_NAME] ?: "Sanctuary Explorer",
+            stylePreset = prefs[Keys.STYLE_PRESET] ?: "modern_glass"
         )
     }
 
@@ -113,12 +121,28 @@ class SettingsDataStore(context: Context) {
         }
     }
 
-    suspend fun setPin(rawPin: String, lockApp: Boolean = false) {
+    suspend fun setPin(
+        rawPin: String,
+        lockApp: Boolean = false,
+        lockJournal: Boolean = false,
+        lockUrges: Boolean = false,
+        lockReviews: Boolean = false
+    ) {
         val hash = if (rawPin.isBlank()) "" else PinSecurity.hashPin(rawPin)
         dataStore.edit { prefs ->
             prefs[Keys.PIN_LOCK_ENABLED] = hash.isNotBlank()
             prefs[Keys.PIN_HASH] = hash
             prefs[Keys.LOCK_APP_LAUNCH] = lockApp && hash.isNotBlank()
+            prefs[Keys.LOCK_JOURNAL] = lockJournal && hash.isNotBlank()
+            prefs[Keys.LOCK_URGES] = lockUrges && hash.isNotBlank()
+            prefs[Keys.LOCK_REVIEWS] = lockReviews && hash.isNotBlank()
+        }
+    }
+
+    suspend fun setProfileAndTheme(userName: String, stylePreset: String) {
+        dataStore.edit { prefs ->
+            if (userName.isNotBlank()) prefs[Keys.USER_NAME] = userName.trim()
+            if (stylePreset.isNotBlank()) prefs[Keys.STYLE_PRESET] = stylePreset
         }
     }
 
@@ -136,6 +160,22 @@ class SettingsDataStore(context: Context) {
             prefs[Keys.ALLOW_HARD_ALARMS] = rem?.allowHardAlarms ?: true
             prefs[Keys.QUIET_HOURS_START] = rem?.quietHoursStart ?: "22:30"
             prefs[Keys.QUIET_HOURS_END] = rem?.quietHoursEnd ?: "07:00"
+            prefs[Keys.HAS_DARK_PREF] = true
+            prefs[Keys.IS_DARK_MODE] = state.isDarkMode
+            state.userSettings?.get("name")?.jsonPrimitive?.contentOrNull
+                ?.takeIf { it.isNotBlank() }
+                ?.let { prefs[Keys.USER_NAME] = it }
+            (state.themePersonalization?.activePreset ?: state.themePersonalization?.preset)
+                ?.takeIf { it.isNotBlank() }
+                ?.let { prefs[Keys.STYLE_PRESET] = it }
+            if (state.pinLockEnabled == true && !state.pinHash.isNullOrBlank()) {
+                prefs[Keys.PIN_LOCK_ENABLED] = true
+                prefs[Keys.PIN_HASH] = state.pinHash
+                prefs[Keys.LOCK_APP_LAUNCH] = state.lockAppLaunch == true
+                prefs[Keys.LOCK_JOURNAL] = state.lockJournal == true
+                prefs[Keys.LOCK_URGES] = state.lockUrges == true
+                prefs[Keys.LOCK_REVIEWS] = state.lockReviews == true
+            }
             if (importSource != null) {
                 prefs[Keys.LAST_IMPORT_TIMESTAMP] = nowMs
                 prefs[Keys.LAST_IMPORT_SOURCE] = importSource

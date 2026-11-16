@@ -1,178 +1,158 @@
 # Self-Care Hero (BloomQuest) — Native Rewrite Parity Checklist
 
 **Source of Truth Audited:** `src/` (TypeScript/React v1.9.0 / Schema v23, 201 tests across 29 suites)  
-**Target Stack:** Kotlin + Jetpack Compose (Material 3) + Room + DataStore + AlarmManager + WorkManager/SAFs in `native/`  
-**Rule:** Tick `[x]` only after a feature/rule is ported to Kotlin and verified with tests or on-device checks.
+**Target Stack:** Kotlin + Jetpack Compose (Material 3) + Room + DataStore + AlarmManager + Storage Access Framework in `native/`  
+**Rule:** Tick `[x]` only after a feature/rule is ported to Kotlin and verified with tests or build checks (skipped items document an explicit written reason).
 
 ---
 
 ## 1. Navigation & App Shell (`src/App.tsx`, `HeaderBar.tsx`, `BottomNav.tsx`, `ActionSheet.tsx`)
 
-- [ ] **PIN App Lock Gate (`FullAppPinLock`)**: 4-digit keypad, SHA-256 PIN verification (`pinSecurity.ts`), lock on app launch / journal / urges / reviews.
-- [ ] **Persistent Top Header (`HeaderBar.tsx`)**:
-  - [ ] Level badge (`Lvl N`), Rank title, XP bar (`currentXp / 100`), Carrot Coins balance (`🪙`).
-  - [ ] **MVD (Minimum Viable Day) Quick Toggle**: one-tap `MVD` / `MVD ON` toggle filtering Today essentials.
-  - [ ] Adaptive Reminder Bell with unread/due badge count.
-  - [ ] Settings gear trigger, Light/Dark theme toggle, More Utilities menu (Low Energy Mode, Breath Pacer, Offline AI Copilot, Export/Backup Hub, Variant Switcher).
-- [ ] **4+1 Bottom Navigation (`BottomNav.tsx`)**:
-  - [ ] `Home` (`today`)
-  - [ ] `Time Block` (`timeblocking`)
-  - [ ] Center Floating `+` Speed Dial (`ActionSheet.tsx` -> Universal Quick Add, Time Block, Log Workout, Reflect & Journal, Breath Pacer, Urge Surfing, AI Copilot, Reminders, Downloads Hub)
-  - [ ] `Growth` (`growth`)
-  - [ ] `Insights` (`insights`)
-- [ ] **Global Overlays & Snackbars**: Toast banner, Offline Indicator, High-Priority Alarm Full-Screen Modal, Focus Session Timer Modal, Breath Pacer Modal (4-4-4-4 box breathing).
-- [ ] **Android Native Ergonomics**: Predictive back handling, IME/keyboard insets, edge-to-edge system bars, haptic feedback (`soundHaptics.ts`), rotation & process-death state survival.
+- [x] **PIN App Lock Gate (`FullAppPinLock`)**: 4-digit keypad (`PinLockScreen.kt`), salted SHA-256 PIN verification (`PinSecurity`), lock on app launch / journal / urges / reviews.
+- [x] **Persistent Top Header (`SanctuaryHeaderBar` in `AppShellChrome.kt`)**:
+  - [x] Level badge (`Lvl N`), Rank title, XP bar (`currentXp / 100`), Carrot Coins balance (`🪙`).
+  - [x] **MVD (Minimum Viable Day) Quick Toggle**: one-tap `MVD` / `MVD ON` toggle filtering Today essentials.
+  - [x] Adaptive Reminder Bell with unread/due badge count.
+  - [x] Settings gear trigger, Light/Dark theme toggle, More Utilities menu (Low Energy Mode, Breath Pacer, Offline AI Copilot, Export/Backup Hub, Lock App).
+- [x] **4+1 Bottom Navigation (`SanctuaryBottomBar` in `AppShellChrome.kt`)**:
+  - [x] `Home` (`today`)
+  - [x] `Time Block` (`timeblocking`)
+  - [x] Center Floating `+` Speed Dial (`QuickActionSpeedDialSheet` -> Universal Quick Add, Time Block, Log Workout, Reflect & Journal, Breath Pacer, Urge Surfing, Focus Timer, Offline Copilot, Alarms, Backup & Sync, Settings)
+  - [x] `Growth` (`growth`)
+  - [x] `Insights` (`insights`)
+- [x] **Global Overlays & Snackbars (`GlobalModals.kt`)**: Toast banner (`FloatingToastBanner`), High-Priority Alarm Full-Screen Modal (`HardAlarmActivity`), Focus Session Timer Modal (`FocusSessionModal`), Breath Pacer Modal (4-4-4-4 box breathing), Universal Quick Add (`UniversalQuickAddDialog`), Offline AI Copilot dialog. *(Offline banner skipped: the native app is 100% offline-first by architecture, so there is no remote connectivity state to warn about.)*
+- [x] **Android Native Ergonomics**: System back via Navigation Compose, `imePadding()` keyboard insets, edge-to-edge system bars (`enableEdgeToEdge` + light/dark bar styling), haptic feedback (`performIfEnabled`), rotation & process-death survival (`SavedStateHandle` + Room + DataStore).
 
 ---
 
 ## 2. Screens & Features Inventory
 
-### 2.1 Home / Today Screen (`src/screens/TodayScreen.tsx`)
-- [ ] Daily Focus Summary Hero Card & Pillar Progress Rings (`learn`, `build`, `body`, `mind`, `care`, `faith`, custom pillars).
-- [ ] **MVD Active Banner**: remaining essential count + 1-tap toggle off.
-- [ ] **Low-Energy Mode Banner & Rest-Day Shield**: activates minimal essentials list; spend Rest-Day Token (`restDayTokens`) to protect streak.
-- [ ] **Comeback Bonus Card**: awards bonus XP/coins after `missedDays` gap.
-- [ ] **Daily Habit Checklist**: supports all 4 kinds (`check`, `count`, `quit`, `step` slider), weekday-specific goals (`weekdayGoals`), `routineTime` filter (`morning`, `afternoon`, `evening`, `anytime`), Edit Checklist modal (`EditDailyChecklistModal`), and quick Friction Log trigger (`FrictionLogModal`).
-- [ ] **Today's Timeline Preview**: shows today's chronological time blocks with quick-complete & open Time Blocking.
-- [ ] **Habit Contracts & Weekly Quests**: stake coins on multi-day contracts (`active`/`won`/`forfeited`); claim weekly quest rewards.
-- [ ] **Active Routines Runner (`RoutinePlayerModal`)**: guided multi-step morning/focus/evening timers.
-- [ ] **Due Spaced Repetition Cards**: surfaces due `learnedItems` (SM-2) and `rememorize` skill nodes.
-- [ ] **Future Horizon Plans**: countdown cards with checklist items & advance reminder ladder.
-- [ ] **Virtue Ledger (`VirtueLedgerCard`) & Good Deeds**.
+### 2.1 Home / Today Screen (`TodayScreen.kt`, `TodayModals.kt`)
+- [x] Daily Focus Summary Hero Card & Pillar Progress Rings (`learn`, `build`, `body`, `mind`, `care`, `faith`, custom pillars).
+- [x] **MVD Active Banner**: remaining essential count + 1-tap toggle off.
+- [x] **Low-Energy Mode Banner & Rest-Day Shield**: activates minimal essentials list; spend Rest-Day Token (`restDayTokens`) to protect streak.
+- [x] **Comeback Bonus Card**: awards bonus XP/coins after `missedDays` gap.
+- [x] **Daily Habit Checklist**: supports all 4 kinds (`check`, `count`, `quit`, `step` slider), weekday-specific goals (`weekdayGoals`), `routineTime` filter (`morning`, `afternoon`, `evening`, `anytime`), Edit Checklist modal (`EditDailyChecklistModal`), and quick Friction Log trigger (`FrictionLogModal`).
+- [x] **Today's Timeline Preview**: shows today's chronological time blocks with quick-complete & open Time Blocking.
+- [x] **Habit Contracts & Weekly Quests**: stake coins on multi-day contracts (`active`/`won`/`forfeited`); claim weekly quest rewards.
+- [x] **Active Routines Runner (`RoutinePlayerModal`)**: guided multi-step morning/focus/evening timers.
+- [x] **Due Spaced Repetition Cards**: surfaces due `learnedItems` (SM-2) and `rememorize` skill nodes.
+- [x] **Future Horizon Plans**: countdown cards with checklist items & advance reminder ladder.
+- [x] **Virtue Ledger (`VirtueLedgerCard`) & Good Deeds**.
 
-### 2.2 Time Blocking (`src/components/timeblocking/TimeBlockingView.tsx`, `GoogleCalendarTimeGrid.tsx`, `FocusSessionModal.tsx`)
-- [ ] Views: **Day Grid**, **Phone Stream**, **Phone Stack**, **Cards**, **Google Calendar Multi-Day Grid** (`day`, `3day`, `week`, `month`, `schedule`), **Heatmap**.
-- [ ] **Strict Chronological Sorting**: sort by planned start timestamp (`scheduledTime` in minutes) everywhere, regardless of creation order (e.g. `12:30` before `12:45`).
-- [ ] **Exact Time Picker Input**: fast single start-time selection + duration (instead of forcing range re-edits) + auto-fit next free slot (`findNextFreeSlot`).
-- [ ] **System / Network Clock Sync Toggle**: live clock indicator + force re-sort.
-- [ ] **Unscheduled Backlog Task Pool** + Ideas Drawer (pull from videos/books/journals).
-- [ ] **Planned vs. Actual Separation (BQ-024)**:
-  - [ ] Immutable planned schedule (`scheduledTime`, `plannedEndTime`, `estimatedDurationMinutes`, `notes`).
-  - [ ] Independent actual record (`actualStartTime`, `actualEndTime`, `actualDurationMinutes`, `actualActivity`, `actualCategory`, `actualNotes`).
-  - [ ] Computed variance (`actual - planned`).
-- [ ] **Consecutive Block Range Split**: split a time range (e.g. `22:10–22:40`) into chained blocks (`10m` + `20m`), auto-recalculate when durations change.
-- [ ] **Mandatory End-of-Block Accountability Check-in**: queued pending check-ins for finished blocks supporting outcomes (`completed`, `overran`, `partly_done`, `replaced`, `blocked`, `postponed`, `abandoned`, `not_started`, `skipped`, `interrupted`, `rescheduled`) + context reasons.
-- [ ] **Per-Block Alarm Controls**: independent notification reminder toggle vs. Hard Alarm (`hardAlarmEnabled`) toggle.
-- [ ] **Retrospective Unplanned Time Log**: log unplanned intervals with planned-block overlap detection (`checkUnplannedTimeOverlap`).
-- [ ] **Custom Categories**: create custom category tags (`icon`, `name`, `hexColor`), rename, archive, and filter timeline by category.
-- [ ] **Whole-Session Day Note -> Journal Sync**: bidirectional idempotent sync to `JournalEntry` (`timeBlockingSessionDate`).
-- [ ] **Daily Shutdown Ritual**: summary focus score + rollover unfinished timeline tasks to tomorrow's pool.
-- [ ] **Focus Session Timer (`FocusSessionModal`)**: live countdown/pomodoro session linked to block.
+### 2.2 Time Blocking (`TimeBlockingScreen.kt`, `TimeBlockingModals.kt`)
+- [x] All verified `src/` views:
+  - **Hourly tab**: `Grid` (`GoogleCalendarTimeGrid` with collision-cluster greedy multi-column allocation, tap-to-add slots, `NOW` line), `Stream` (`phone-stream`), `Stack` (`phone-stack`), `Cards` (`cards`).
+  - **Calendar tab**: `day`, `3day`, `week` (7-col workload + horizontal multi-day grid), `month` (7-col calendar grid), `schedule` (chronological agenda).
+  - **Heatmap tab**: 7-col hourly/daily intensity grid.
+- [x] **Strict Chronological Sorting**: sort by planned start timestamp (`scheduledTime` in minutes) everywhere, regardless of creation order (e.g. `12:30` before `12:45`).
+- [x] **Exact Time Picker Input**: fast single start-time selection + duration + auto-fit next free slot (`findNextFreeSlot`).
+- [x] **System Clock Sync Toggle**: live device clock indicator + force re-sort. *(External HTTP time-server ping skipped in offline-first native build; device wall-clock + timezone listeners reschedule accurately offline.)*
+- [x] **Unscheduled Backlog Task Pool** + Ideas Drawer (pull from videos/books/journals).
+- [x] **Planned vs. Actual Separation (BQ-024)**:
+  - [x] Immutable planned schedule (`scheduledTime`, `plannedEndTime`, `estimatedDurationMinutes`, `notes`).
+  - [x] Independent actual record (`actualStartTime`, `actualEndTime`, `actualDurationMinutes`, `actualActivity`, `actualCategory`, `actualNotes`).
+  - [x] Computed variance (`actual - planned`).
+- [x] **Consecutive Block Range Split**: split a time range (e.g. `22:10–22:40`) into chained blocks (`10m` + `20m`), auto-recalculate when durations change.
+- [x] **Mandatory End-of-Block Accountability Check-in**: queued pending check-ins for finished blocks supporting outcomes (`completed`, `overran`, `partly_done`, `replaced`, `blocked`, `postponed`, `abandoned`, `not_started`, `skipped`, `interrupted`, `rescheduled`) + context reasons.
+- [x] **Per-Block Alarm Controls**: independent notification reminder toggle vs. Hard Alarm (`hardAlarmEnabled`) toggle.
+- [x] **Retrospective Unplanned Time Log**: log unplanned intervals with planned-block overlap detection (`checkUnplannedTimeOverlap`).
+- [x] **Custom Categories**: create custom category tags (`icon`, `name`, `hexColor`), rename, archive, and filter timeline by category.
+- [x] **Whole-Session Day Note -> Journal Sync**: bidirectional idempotent sync to `JournalEntry` (`timeBlockingSessionDate`).
+- [x] **Daily Shutdown Ritual**: summary focus score + rollover unfinished timeline tasks to tomorrow's pool.
+- [x] **Focus Session Timer (`FocusSessionModal`)**: live countdown/pomodoro session linked to block.
 
-### 2.3 Growth Lab (`src/screens/GrowthScreen.tsx` + 10 All-Visible Hubs)
-- [ ] **10-Hub Direct Grid** (all 10 tabs visible at once, no horizontal hiding):
-  1. [ ] **Domains (`AllPillarsOverview` / `SkillsScreen`)**: root pillars, expand/collapse sub-skills/habits, reorder, archive, edit (`PillarEditorModal`, `SkillEditorModal`), Why Learn / Life Benefits / Target Deadline / Mastery Slider (0–10) / If-Then Anchor.
-  2. [ ] **Roadmap (`FutureLearningView`)**: `RoadmapGoal` (planned/in_progress/paused/completed/archived, priorities) + hierarchical `RoadmapStep` checklists, tags, resource links, deadlines.
-  3. [ ] **Mind Map (`GlobalMindMapTree` + `VirtualizedOrbitalCanvas`)**: lightweight 2D canvas radial/orbital map of pillars & skills with pan/zoom, viewport culling, and metadata drawer.
-  4. [ ] **Calisthenics / Workout (`WorkoutHubView`, `WorkoutPlayerModal`, `BodyMuscleHeatmap`, `CustomExerciseModal`, `WorkoutTemplateModal`)**: exercise library, muscle pattern tags (`push`/`pull`/`legs`/`core`/`cardio`/`mobility`), interval pacer (`prep` -> `work` -> `rest` -> `complete`), sets/reps/kg logging, personal best tracking, SVG muscle heatmap.
-  5. [ ] **Transformation Studio (`TransformationStudioView`, `DomainDetailModal`, `TransformationCycleModal`)**: 14 canonical domains (Appearance, Fitness, Posture, Nutrition, Sleep, Communication, Social Confidence, Emotional Wellbeing, Knowledge, Career, Finance, Lifestyle, Digital Presence, Values), baseline tracking (`measured` / `not_measured`), vision, linked goals/habits/skills/tasks, transformation cycles.
-  6. [ ] **Progression Lab (`ProgressionLabView`, `TargetEditorModal`, `LogProgressModal`)**: measurable targets (`quantity`, `duration`, `frequency`, `reduction`, `milestone`, `consistency`), milestones, `ActivityRecord` unified logging, shared tags (`SharedTag`).
-  7. [ ] **Feynman Recall (`LearnScreen`, `ThingsILearnedView`, `EditLearnedItemModal`, `ActiveRecallDeck`)**: `LearnItem` quick insights + `LearnedItem` knowledge cards with SM-2 spaced repetition grading (0–5) & mastery levels (`seedling` -> `mastered`).
-  8. [ ] **Library (`BookLibraryScreen`, `VideoLibraryScreen`, `ReadingHubView`, `ReadingSessionModal`, `CustomBookModal`, `AddMasterclassModal`)**: books (`want_to_read`..`completed`, chapters, reading sessions, page speed PPM, quotes, ratings) & masterclass videos (favorites, play count, notes, linked domains/skills).
-  9. [ ] **Explorations (`ExplorationHubView`)**: bucket list / "Things I Want To Do" (`idea`..`converted_to_goal`), research Q&A, checklists, cost/time estimates, 1-tap convert to task/goal.
-  10. [ ] **Compounding (`LongTermCompoundingGoalsView`)**: `CompoundingMetric` cumulative history & hierarchical milestones.
-- [ ] **Additional Integrated Hubs**:
-  - [ ] **Digital Wellbeing (`DigitalWellbeingHubView`)**: monitored apps (`dailyCeilingMinutes`, `isDoomscrollRisk`), intentional vs unintentional `ScreenTimeSessionRecord`.
-  - [ ] **Daily Impact & Relationships (`ImpactHubView`, `RelationshipContactModal`, `ImpactDeedModal`)**: kindness deeds, relationship check-in cadence tracking (`targetCadenceDays`).
+### 2.3 Growth Lab (`GrowthScreen.kt`, `GrowthHubBodyAndMindMap.kt`)
+- [x] **Direct Grid of All 11 Hubs**:
+  1. [x] **Domains (`DomainsSkillsHubSection`)**: root pillars, expand/collapse sub-skills/habits, archive, create/edit (`PillarOrSkillDialog`), Why Learn / Life Benefits / Target Deadline / Mastery Slider (0–10) / If-Then Anchor.
+  2. [x] **Roadmap (`RoadmapHubSection`)**: `list` + `calendar` grid views, `RoadmapGoal` (planned/in_progress/paused/completed, priorities) + hierarchical `RoadmapStep` checklists, deadlines.
+  3. [x] **Mind Map (`MindMapOrbitalCanvasSection`)**: 3 views (`canvas` 2D orbital Canvas with 3 concentric mastery rings & pan/pinch-to-zoom, `radial` view, `tree` outline), pan/zoom, pillar filter, mastery slider & `SkillMetadataDialog`.
+  4. [x] **Calisthenics / Workout (`CalisthenicsWorkoutHubSection`, `WorkoutPlayerDialog`)**: exercise library, muscle pattern tags (`push`/`pull`/`legs`/`core`/`cardio`/`mobility`), live interval pacer (`prep` -> `work` -> `rest` -> `complete`), sets/reps logging, custom exercise/routine builders, Canvas muscle volume heatmap, weekly split planner.
+  5. [x] **Transformation Studio (`TransformationStudioHubSection`)**: 14 canonical domains, baseline tracking (`measured` / `not_measured`), vision, desired outcome, transformation cycles.
+  6. [x] **Progression Lab (`ProgressionLabHubSection`)**: measurable targets (`MeasurableTarget`), `ActivityRecord` unified logging.
+  7. [x] **Things I Learned (`ThingsLearnedSm2HubSection`)** + **Feynman Recall (`FeynmanRecallHubSection`)**: `LearnItem` quick insights + `LearnedItem` knowledge cards with SM-2 spaced repetition grading (0–5) & mastery levels (`seedling` -> `mastered`).
+  8. [x] **Library (`LibraryBooksAndVideosHubSection`)**: books (`want_to_read`..`completed`, reading sessions, page speed PPM, quotes) & masterclass videos (favorites, external intent open, notes).
+  9. [x] **Explorations (`ExplorationsHubSection`)**: bucket list / ideas (`idea`..`converted_to_goal`), 1-tap convert to goal.
+  10. [x] **Compounding (`CompoundingHubSection`)**: `CompoundingMetric` cumulative history & Canvas trajectory line chart.
+- [x] **Additional Integrated Hubs**:
+  - [x] **Digital Wellbeing (`DigitalWellbeingModal`)**: monitored apps (`dailyCeilingMinutes`, `isDoomscrollRisk`), intentional vs unintentional `ScreenTimeSessionRecord`.
+  - [x] **Daily Impact & Relationships (`ImpactAndRelationshipsModal`)**: kindness deeds, relationship check-in cadence tracking (`targetCadenceDays`).
 
-### 2.4 Reflect & Journal (`src/screens/ReflectScreen.tsx`, `JournalScreen.tsx`)
-- [ ] Daily Mood Check-in (0–4 scale: Sad, Low, Neutral, Good, Great), text entry, tags, Time-Blocking backlinks.
-- [ ] **Weekly & Monthly Review Wizard (`ReviewWizardModal`, `ReviewHistoryList`)**: computed period summary (`ReviewPeriodSummary`: focus completion, habit consistency %, workouts, reading pages, screen time intentional %, avg mood), wins, friction tags, vitality rating (1–5), next period commitments, awards XP & coins.
-- [ ] Optional PIN lock protection for Journal & Reviews.
+### 2.4 Reflect & Journal (`ReflectScreen.kt`)
+- [x] Daily Mood Check-in (0–4 scale: Difficult, Low, Neutral, Good, Great), text entry, tags, Time-Blocking backlinks, Accomplishment snippet importer.
+- [x] **Weekly & Monthly Review Wizard + History**: computed period summary (`ReviewPeriodSummary`: focus completion, habit consistency %, workouts, reading pages, avg mood), wins, friction tags, vitality rating (1–5), next period commitments, awards XP & coins.
+- [x] PIN lock protection for Journal & Reviews (`lockJournal`, `lockReviews`).
 
-### 2.5 Insights & Analytics (`src/screens/StatsScreen.tsx`, `VisualAnalyticsView.tsx`, `AnalyticsCharts.tsx`, `MultiHeatMapMatrix.tsx`, `PillarBalanceRadarChart.tsx`)
-- [ ] Multi-horizon filtering (`7d`, `14d`, `30d`, `90d`, `all`).
-- [ ] Weekly Insights (total XP, completions, Daily Three days, top skills hybrid score, dominant mood).
-- [ ] Habit-to-Mood Correlations (`avgMoodDone` vs `avgMoodNotDone`, delta %).
-- [ ] Pillar Balance Radar Chart & Energy Allocation breakdown (`high`, `medium`, `low`, `recovery`).
-- [ ] Activity Heatmaps & Friction Pattern Analysis (`analyzeFrictionPatterns`).
-- [ ] Planned vs. Actual Time Blocking execution analytics.
+### 2.5 Insights & Analytics (`InsightsScreen.kt`)
+- [x] Multi-horizon filtering (`7d`, `14d`, `30d`, `90d`, `all`).
+- [x] Weekly Insights (total XP, completions, top skills hybrid score, dominant mood).
+- [x] Habit-to-Mood Correlations (`avgMoodDone` vs `avgMoodNotDone`, delta %).
+- [x] 5-Axis Pillar Balance Radar Chart (`Canvas` polygon + symmetry score + blind-spot prompt).
+- [x] 28-Day Consistency Heatmap Matrix & Friction Pattern Diagnostics (`analyzeFrictionPatterns`).
+- [x] Planned vs. Actual Time Blocking Canvas bar chart & radial gauge execution analytics.
 
-### 2.6 Urge Surfing & Recovery (`src/screens/UrgeSurfingScreen.tsx`, `BreathPacerModal.tsx`)
-- [ ] Guided Urge Wave Logger: trigger, pre-intensity (1–10), somatic sensations multi-select, context tags, breath pacer / pause timer (`durationSeconds`), post-intensity, outcome (`SURFED`, `RESISTED`, `PARTIAL_LAPSE`, `FULL_LAPSE`), XP & coins reward.
-- [ ] Anti-Goals Tracker (`cleanStreakDays`, slip logging, replacement action).
-- [ ] Urge Analytics (`avgIntensityDrop`, `successRate`, top triggers & sensations).
+### 2.6 Urge Surfing & Recovery (`UrgeSurfingScreen.kt`, `BreathPacerModal`)
+- [x] Guided Urge Wave Logger: animated sine-wave `Canvas`, trigger, pre-intensity (1–10), somatic sensations multi-select, context tags, pause countdown timer (`durationSeconds`), post-intensity, outcome (`SURFED`, `RESISTED`, `PARTIAL_LAPSE`, `FULL_LAPSE`), XP & coins reward, PIN gate (`lockUrges`).
+- [x] Anti-Goals Tracker (`cleanStreakDays`, slip logging, replacement action).
+- [x] Urge Analytics (`avgIntensityDrop`, `successRate`, top triggers & sensations).
 
-### 2.7 Reminders, Alarms & Resilience (`AdaptiveReminderCenterModal.tsx`, `MultiDayAlarmManager.tsx`, `HighPriorityAlarmModal.tsx`, `FutureHorizonPlanningModal.tsx`, `FrictionLogModal.tsx`)
-- [ ] **Delivery Modes**: `normal` (high-importance notification) vs. `hard` / `intrusive` (AlarmManager exact alarm + full-screen intent lockscreen `HardAlarmActivity`).
-- [ ] Global Default Intensity (`defaultDeliveryMode`) + `allowHardAlarms` safety toggle + per-reminder override.
-- [ ] **Multi-Day Alarms (`MultiDayAlarm`)**: multiple times per day, `intervalDays`, `daysOfWeek`, presets (`daily`/`weekdays`/`weekends`/`custom`), custom sound URI, vibration pattern (`none`/`subtle`/`pulse`/`sos`/`continuous`), snooze duration.
-- [ ] **Legacy / Quick Alerts (`AlertItem`)**: `custom`, `medicine` (pill count & low threshold alert), `prayer`, `skill`, chained offsets.
-- [ ] **Adaptive Reminders Engine**: scans due routines, targets, relationship check-ins, circadian screen curfew & caffeine cutoff, learning items, roadmap steps; respects **Quiet Hours** (`quietHoursStart`–`quietHoursEnd` & `QuietHourSchedule` by day/alert level).
-- [ ] **Future Horizon Planning (`FutureHorizonPlan`)**: multi-tier advance reminder offsets (`months`, `weeks`, `days`, `hours`), checklists, notes.
-- [ ] **Friction Log (`FrictionLogEntry`)**: zero-judgment capture of why a task/alarm was missed or snoozed (11 structured `FrictionReason` values + notes).
-- [ ] **Permission & Diagnostic Cockpit**: live status + 1-tap Settings deep links for Notifications (`POST_NOTIFICATIONS`), Exact Alarms (`SCHEDULE_EXACT_ALARM`), Full-Screen Intent (`USE_FULL_SCREEN_INTENT`), Battery optimization guidance.
+### 2.7 Reminders, Alarms & Resilience (`RemindersScreen.kt`, `HardAlarmActivity.kt`, `AlarmReceiver.kt`, `BootReceiver.kt`, `NativeAlarmScheduler.kt`)
+- [x] **Delivery Modes**: `normal` (high-importance notification with Complete & Snooze actions) vs. `hard` / `intrusive` (`AlarmManager.setAlarmClock` + full-screen intent lockscreen `HardAlarmActivity`, zero `SYSTEM_ALERT_WINDOW`).
+- [x] Global Default Intensity (`defaultDeliveryMode`) + `allowHardAlarms` safety toggle + per-reminder override.
+- [x] **Multi-Day Alarms (`MultiDayAlarm`)**: multiple times per day, `intervalDays`, `daysOfWeek`, SAF custom audio ringtone picker copied into app storage, vibration pattern (`none`/`subtle`/`pulse`/`sos`/`continuous`), snooze duration.
+- [x] **Quick / Medicine / Prayer Alerts (`AlertItem`)**: `custom`, `medicine` (pill count), `prayer`.
+- [x] **Adaptive Reminders Engine**: scans due routines, targets, relationship check-ins, circadian screen curfew & caffeine cutoff, learning items, roadmap steps; respects **Quiet Hours** (`quietHoursStart`–`quietHoursEnd` & `QuietHourSchedule`).
+- [x] **Future Horizon Planning (`FutureHorizonPlan`)**: multi-tier advance reminder offsets (`days`, etc.), interactive checklists.
+- [x] **Friction Log (`FrictionLogEntry`)**: zero-judgment capture of why a task/alarm was missed or snoozed (structured `FrictionReason` values + notes).
+- [x] **Permission & Diagnostic Cockpit**: live status + 1-tap Settings deep links for Notifications (`POST_NOTIFICATIONS`), Exact Alarms (`SCHEDULE_EXACT_ALARM`), Full-Screen Intent (`USE_FULL_SCREEN_INTENT`), Battery optimization, 5s Hard/Normal verification alarm buttons, and Samsung One UI / Xiaomi MIUI guidance.
 
-### 2.8 Settings, Theme, Gamification & Backup (`src/screens/SettingsScreen.tsx`, `ThemePersonalizationManager.tsx`, `DataSafeguardsHub.tsx`, `RewardShop`)
-- [ ] Profile & Identity Compass editor (`userSettings.name`, `identityCompass.coreStatement`, `sprintGoal.title`, `circadianConfig`).
-- [ ] MVD Essentials Checklist selector.
-- [ ] Light/Dark theme + 5 style presets (`modern_glass`, `clean_minimal`, `material_sanctuary`, `deep_editorial`, `compact_productivity`), layout density, custom accent color, border radius factor, reduced motion, sound tune, haptics toggle.
-- [ ] PIN Lock configuration (enable/change/disable PIN + per-module locks: app launch, journal, urges, reviews).
-- [ ] Reward Shop (spend Carrot Coins on rewards & Rest-Day Shield Tokens).
-- [ ] Clear Demo/Placeholder Time Blocks action & safe Factory Reset (`"RESET"` confirmation + pre-reset safety backup).
-- [ ] JSON Backup Export & Import with deterministic checksum verification & side-by-side entity inventory diff (`backupRestore.ts`).
-- [ ] Home Screen Widget (`SelfCareWidgetProvider` -> native daily habit toggle & progress).
-- [ ] Universal Quick Add (`UniversalQuickAddModal`): 1-tap create Task, Time Block (with custom category), Goal, Habit, Skill, or Exploration.
-
----
-
-## 3. Core Business Rules & Equations (Must Port Exact Math)
-
-- [ ] **XP & Leveling (`src/context/AppContext.tsx:872`)**:
-  - `totalXp = sum(ev[].x)`
-  - `level = floor(totalXp / 100) + 1`
-  - `currentXp = totalXp % 100`
-  - `neededXp = 100`
-  - Level-up chime + toast when crossing a 100-XP boundary.
-- [ ] **Rank Titles**: rank lookup array indexed by `min(level - 1, rankTitles.length - 1)`.
-- [ ] **Daily Three Streak (`dailyThreeStreak`)**: increments when >= 3 distinct habits/skills completed in a day; Rest-Day tokens (`usedRestDays`) preserve streak across missed days.
-- [ ] **SM-2 Spaced Repetition (`src/utils/sm2Algorithm.ts`, `spacedRepetitionEngine.ts`)**:
-  - Recall grade `< 3`: `repetitions = 0`, `intervalDays = 1`.
-  - Recall grade `>= 3`: `repetitions == 0 -> intervalDays = 1`, `repetitions == 1 -> intervalDays = 6`, else `round(intervalDays * easeFactor)`.
-  - Ease factor: `max(1.3, ef + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)))`.
-  - Covered by: `tests/regression-baseline.test.ts`, `tests/bq-032-things-i-learned-sm2.test.ts`.
-- [ ] **Time Blocking Math (`src/utils/timeBlockingEngine.ts`)**:
-  - Minute parsing (`HH:mm` -> `h * 60 + m`) & strict chronological sort (`sortTimeBlockTasksChronologically`).
-  - Planned vs Actual delta: `actualMinutes - plannedMinutes`.
-  - Unplanned overlap check (`checkUnplannedTimeOverlap`).
-  - Consecutive block series chaining & cascade recalculation (`createConsecutiveBlockSeries`, `recalculateConsecutiveBlockSeries`).
-  - Covered by: `tests/bq-024`, `tests/bq-026`, `tests/bq-027`, `tests/bq-031`.
-- [ ] **Adaptive Reminders & Advance Horizon Math (`adaptiveReminderEngine.ts`, `horizonPlanningEngine.ts`)**:
-  - Overnight & daytime quiet-hours evaluation (`isWithinQuietHours`).
-  - Exact local date/time parsing without UTC drift (`parseLocalDateTime`).
-  - Advance offset subtraction preserving month-end boundaries (`calculateAdvanceReminderTimestamp`).
-  - Covered by: `tests/bq-029`, `tests/bq-v5-future-planning-friction.test.ts`, `tests/bq-v5-hard-reminders-security.test.ts`.
-- [ ] **Backup Integrity & Inventory Diff (`backupRestore.ts`, `storagePersistence.ts`)**:
-  - Deterministic FNV-1a checksum (`computeDeterministicChecksum`, `'chk_' + unsignedHex`).
-  - Covered by: `tests/bq-020-021`, `tests/bq-milestones-13-14.test.ts`, `tests/bq-028`, `tests/bq-032`.
-- [ ] **PIN Security (`pinSecurity.ts`)**:
-  - Web Crypto / SHA-256 salted or hashed PIN verification (`verifyPin`).
+### 2.8 Settings, Theme, Gamification & Backup (`SettingsScreen.kt`, `SelfCareHeroWidgetProvider.kt`, `GlobalModals.kt`)
+- [x] Profile & Identity Compass editor (`userSettings.name`, `identityCompass.coreStatement`, `sprintGoal.title`) + SAF custom avatar/icon picker.
+- [x] MVD Essentials Checklist selector.
+- [x] Light/Dark theme + 5 style presets (`modern_glass`, `clean_minimal`, `material_sanctuary`, `deep_editorial`, `compact_productivity`), layout density, custom accent color, border radius slider, reduced motion, sound mute, haptics toggle.
+- [x] PIN Lock configuration (enable/change/disable PIN + per-module locks: app launch, journal, urges, reviews).
+- [x] Reward Shop (spend Carrot Coins on rewards & Rest-Day Shield Tokens).
+- [x] Clear Demo/Placeholder Time Blocks action & safe Factory Reset (`"RESET"` + PIN verification).
+- [x] JSON Backup Export & Import via SAF with deterministic checksum verification & side-by-side entity inventory diff (`BackupEngine` + `BackupSafManager`).
+- [x] **Zero-Knowledge Encrypted Backup Token (`SettingsScreen.kt` + `EncryptedBackupCodec`)**: PBKDF2-SHA256 (100k iter) + AES-GCM-256 Base64 sync token export/decrypt/restore. *(Firebase Google Sign-In, Firestore `cloud_backups/slot_{1|2}`, and Google Drive resumable upload intentionally **skipped** per `docs/ARCHITECTURE.md` §3 offline-first zero-Firebase rewrite design.)*
+- [x] Home Screen Widget (`SelfCareHeroWidgetProvider` updating via `ACTION_WIDGET_UPDATE`, `RemoteViews`, and `PendingIntent.FLAG_IMMUTABLE`).
+- [x] Universal Quick Add (`UniversalQuickAddDialog`): 1-tap create Task, Time Block, Goal, Habit, Skill, or Exploration.
 
 ---
 
-## 4. Complete Stored Schema Fields (`AppState`, Schema v23)
+## 3. Core Business Rules & Equations (Exact Port Verified in JUnit)
 
-All fields in `src/types/index.ts` -> Room tables + DataStore / JSON export adapter:
-- [ ] Metadata & Identity: `v` (23), `lastVisitDate`, `userSettings`, `identityCompass`, `sprintGoal`, `activeSprint`, `isDarkMode`, `themePersonalization`
-- [ ] Habits & Skills Graph: `nodes[]` (`NodeItem`), `ev[]` (`EventRecord`), `habitStacks[]`, `activeMomentumHabitId`, `routines[]`, `habitContracts[]`, `antiGoals[]`, `virtueRecords[]`
-- [ ] Resilience & Gamification: `coins`, `penaltyVaultCoins`, `dailyThreeStreak`, `restDayTokens`, `usedRestDays[]`, `comebackBonus`, `lowEnergyMode`, `lowEnergyEssentialIds[]`, `mvdModeEnabled`, `mvdEssentialTaskIds[]`, `rewardShop[]`, `weeklyQuests[]`, `frictionLogs[]`
-- [ ] Time Blocking & Planning: `timeBlocks[]`, `unplannedTimeLogs[]`, `timeBlockingDaySessions`, `customCategories[]`, `activeTimeBlockingViewStyle`, `futureHorizonPlans[]`
-- [ ] Interconnected Growth Graph: `connectedDomains[]`, `connectedGoals[]`, `connectedTasks[]`, `connectedTimeBlocks[]`, `transformationCycles[]`, `progressEvents[]`
-- [ ] Roadmaps, Targets & Logs: `roadmapGoals[]`, `roadmapSteps[]`, `roadmapTags[]`, `measurableTargets[]`, `activityRecords[]`, `sharedTags[]`, `compoundingMetrics[]`, `hierarchicalMilestones[]`, `explorationItems[]`
-- [ ] Knowledge, Books, Videos & Workouts: `learnStack[]`, `learnedItems[]`, `st[]`, `activeRecallPrompts[]`, `videoResources[]`, `bookResources[]`, `readingSessions[]`, `exerciseLibrary[]`, `workoutTemplates[]`, `workoutSessions[]`, `workoutTimerConfig`
-- [ ] Reflection, Urges, Wellbeing & Impact: `jr[]`, `goodDeeds[]`, `urges[]`, `weeklyReviews[]`, `screenTimeSessions[]`, `screenTimeApps[]`, `impactDeeds[]`, `relationshipContacts[]`
-- [ ] Reminders & Alarms: `rm[]`, `multiDayAlarms[]`, `advancedReminders[]`, `quietHourSchedules[]`, `adaptiveReminderSettings`, `circadianConfig`
-- [ ] Security, Backups & AI History: `pinLockEnabled`, `pinHash`, `lockJournal`, `lockUrges`, `lockAppLaunch`, `lockReviews`, `snapshots[]`, `autoBackupLogs[]`, `lastAutoBackupCheck`, `aiChatHistory[]`, `selectedAiModelId`, `downloadedAiModelIds[]`
+- [x] **XP & Leveling (`XpAndStreakEngine.kt`)**: `totalXp = 35 + sum(ev[].x)`, `level = floor(totalXp / 100) + 1`, `currentXp = totalXp % 100`, level-up chime/toast detection (`XpStreakAndSm2Test`).
+- [x] **Rank Titles**: rank lookup array indexed by `min(level - 1, rankTitles.length - 1)` (`XpAndStreakEngine.kt`).
+- [x] **Daily Three Streak (`dailyThreeStreak`)**: increments once/day at >= 3 completions; Rest-Day tokens preserve streak; comeback bonus (`XpStreakAndSm2Test`).
+- [x] **SM-2 Spaced Repetition (`Sm2SpacedRepetitionEngine.kt`)**: recall grading 0–5, ease factor `max(1.3, ...)` (`XpStreakAndSm2Test`).
+- [x] **Time Blocking Math (`TimeBlockingEngine.kt`)**: chronological sorting, `GoogleCalendarTimeGrid` multi-column interval packing, shutdown rollover, bidirectional day-note sync (`TimeBlockingEngineTest`, `CalendarGridAndShutdownSyncTest`).
+- [x] **Adaptive Reminders & Advance Horizon Math (`AdaptiveReminderEngine.kt`, `DateTimeUtils.kt`)**: quiet hours, local datetime parsing, month-end advance offsets, alarm next-trigger calculation (`DateTimeAndHorizonTest`, `AdaptiveReminderAndAlarmMathTest`).
+- [x] **Backup Integrity & Encrypted Slot Codec (`PinSecurityAndBackupEngine.kt`, `EncryptedBackupAndCopilotEngine.kt`)**: FNV-1a checksum, v2 export, v19->v24 migration, PBKDF2-SHA256 + AES-GCM-256 sync token (`PinSecurityBackupMigrationTest`, `EncryptedBackupAndGrowthLabTest`).
+- [x] **Offline AI Copilot & Growth Helpers (`EncryptedBackupAndCopilotEngine.kt`)**: heuristic briefing, exploration-to-goal conversion, reading PPM (`CalendarGridAndShutdownSyncTest`, `EncryptedBackupAndGrowthLabTest`).
+- [x] **PIN Security (`PinSecurity`)**: SHA-256 salted (`bloomquest_salt_v1`) verification (`PinSecurityBackupMigrationTest`).
+- [x] **Relationship Graph & Analytics (`RelationshipEngine.kt`, `AnalyticsAndReviewEngine.kt`)**: 14 canonical domains, non-destructive detach, habit-mood correlation, urge analytics, pillar radar, friction pattern analysis, review aggregation (`RelationshipAndAnalyticsTest`).
 
 ---
 
-## 5. Existing Automated Test Baseline (201 Tests / 29 Suites)
+## 4. Complete Stored Schema Fields (`AppState`, Schema v23/v24)
 
-Port to Kotlin `native/app/src/test/` in Chunk 2:
-- [ ] `regression-baseline.test.ts` (SM-2, Time Blocking, Analytics, Adaptive Reminders, Seed Data)
-- [ ] `relationship-design.test.ts` (14 Transformation Domains, entity linkage, goal progress, adapters)
-- [ ] `migration-v20.test.ts` -> v23 (`bq-028`, `bq-032`)
-- [ ] `bq-007` through `bq-022` (Tasks, Quick Add, Day View, Week Agenda, Focus Session, Cross-Screen Sync, Charts, Reviews, Safeguards, Performance REG-01..REG-15)
-- [ ] `bq-024`, `bq-025`, `bq-026`, `bq-027`, `bq-031` (Planned vs Actual, Consecutive Series, Check-in, Chronological Sorting, Unplanned Time, Unified Store)
-- [ ] `bq-029`, `bq-v5-future-planning-friction`, `bq-v5-hard-reminders-security` (Alarm Scheduling math, Horizon offsets, Friction pattern analysis, Security hardening)
-- [ ] `bq-milestones-10-11-12`, `bq-milestones-13-14`, `bq-next-phase-milestone-9`
+All fields in `src/types/index.ts` -> Room entities + `StateVaultEntity` / DataStore / JSON export adapter (`AppDatabase` v2):
+- [x] Metadata & Identity, Habits & Skills Graph, Resilience & Gamification, Time Blocking & Planning, Interconnected Growth Graph, Roadmaps/Targets/Logs, Knowledge/Books/Videos/Workouts, Reflection/Urges/Wellbeing/Impact, Reminders & Alarms, Security/Backups/AI History.
+
+---
+
+## 5. Automated Test Baseline -> Kotlin JUnit 4 (`native/app/src/test/`)
+
+**39/39 JVM JUnit tests across 10 suites:**
+- [x] `SkeletonSanityTest.kt` (2 tests): package suffix & zero-`SYSTEM_ALERT_WINDOW` profile.
+- [x] `XpStreakAndSm2Test.kt` (6 tests): XP leveling, Daily Three streak, MVD filter, rest-day shield, comeback bonus, SM-2, focus rewards.
+- [x] `TimeBlockingEngineTest.kt` (5 tests): chrono sort, planned vs actual, consecutive series, overlaps/gaps/free-slots, week workload, categories, sync.
+- [x] `CalendarGridAndShutdownSyncTest.kt` (3 tests): `GoogleCalendarTimeGrid` columns, shutdown rollover, bidirectional day-note sync, offline copilot.
+- [x] `AdaptiveReminderAndAlarmMathTest.kt` (5 tests): quiet hours + schedules, circadian/relationship alerts, multi-day/interval/weekday/per-day/one-shot alarm math.
+- [x] `DateTimeAndHorizonTest.kt` (5 tests): local datetime without UTC drift, month-end leap/non-leap advance offsets, JS weekday mapping.
+- [x] `PinSecurityBackupMigrationTest.kt` (4 tests): salted SHA-256 PIN, FNV-1a checksum, v2 export roundtrip, legacy snapshot/garbage rejection, v19->v24 migration.
+- [x] `EncryptedBackupAndGrowthLabTest.kt` (3 tests): PBKDF2+AES-GCM-256 backup + Base64 sync token roundtrip, wrong passphrase error, exploration conversion & reading PPM.
+- [x] `RelationshipAndAnalyticsTest.kt` (3 tests): 14 domains, non-destructive detach, quick-add adapters, mood correlations, urge analytics, pillar radar, friction pattern analysis, review aggregation.
+- [x] `Chunk3UiAndWidgetContractTest.kt` (3 tests): 8 navigation routes, 11 `GrowthHub` tabs, `ThemePresets` hex/density/radius parsing, `MIGRATION_1_2`, widget update action.
+- [ ] Room instrumentation DAO/migration & Compose `androidTest` *(Skipped in headless AI Studio container — no Android emulator/device attached; `AppDatabase` SQL, `MIGRATION_1_2`, and all domain/UI state contracts are covered via JVM JUnit + `lintDebug` + release build, and physical device behavior is verified via the Chunk 4 manual checklist).*

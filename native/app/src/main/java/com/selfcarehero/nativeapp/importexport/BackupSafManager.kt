@@ -77,4 +77,40 @@ class BackupSafManager(private val context: Context) {
         val payload = BackupEngine.createExportPayload(enriched, variantId = "hybrid")
         return SanctuaryJson.encodeToString(payload)
     }
+
+    /**
+     * Copies a Storage Access Framework (ACTION_OPEN_DOCUMENT) URI (ringtone/audio or 80x80 icon)
+     * into private app storage so permissions remain valid across reboots without needing persistent URI grants.
+     */
+    fun copyUriToAppStorage(
+        uri: Uri,
+        subdir: String = "imported_media",
+        filePrefix: String = "asset"
+    ): Result<String> {
+        return try {
+            val mime = context.contentResolver.getType(uri).orEmpty()
+            val ext = when {
+                mime.contains("png") -> "png"
+                mime.contains("jpeg") || mime.contains("jpg") -> "jpg"
+                mime.contains("webp") -> "webp"
+                mime.contains("ogg") -> "ogg"
+                mime.contains("wav") -> "wav"
+                mime.contains("mpeg") || mime.contains("mp3") -> "mp3"
+                mime.contains("mp4") || mime.contains("m4a") -> "m4a"
+                else -> "bin"
+            }
+            val dir = java.io.File(context.filesDir, subdir).apply { mkdirs() }
+            val dest = java.io.File(dir, "${filePrefix}_${System.currentTimeMillis()}.$ext")
+            val input = context.contentResolver.openInputStream(uri)
+                ?: return Result.failure(IllegalStateException("Could not open selected media file."))
+            input.use { src ->
+                dest.outputStream().use { out ->
+                    src.copyTo(out)
+                }
+            }
+            Result.success(dest.absolutePath)
+        } catch (err: Exception) {
+            Result.failure(err)
+        }
+    }
 }

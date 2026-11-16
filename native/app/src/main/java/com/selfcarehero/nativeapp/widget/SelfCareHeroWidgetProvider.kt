@@ -1,0 +1,81 @@
+package com.selfcarehero.nativeapp.widget
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.widget.RemoteViews
+import com.selfcarehero.nativeapp.MainActivity
+import com.selfcarehero.nativeapp.R
+import com.selfcarehero.nativeapp.data.SanctuaryRepository
+import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+class SelfCareHeroWidgetProvider : AppWidgetProvider() {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        if (intent.action == ACTION_WIDGET_UPDATE) {
+            val mgr = AppWidgetManager.getInstance(context)
+            val ids = mgr.getAppWidgetIds(ComponentName(context, SelfCareHeroWidgetProvider::class.java))
+            if (ids.isNotEmpty()) {
+                onUpdate(context, mgr, ids)
+            }
+        }
+    }
+
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        val pendingResult = goAsync()
+        val appContext = context.applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val repo = SanctuaryRepository(appContext)
+                val state = repo.getCurrentAppStateSync()
+                val today = DateTimeUtils.todayStr()
+                val prog = XpAndStreakEngine.computeProgression(state.ev)
+                val habits = XpAndStreakEngine.getVisibleHabitsForMode(state)
+                val doneCount = habits.count { h -> state.ev.any { it.n == h.id && it.d == today } }
+                val totalCount = habits.size.coerceAtLeast(1)
+
+                val launchIntent = Intent(appContext, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
+                val launchPending = PendingIntent.getActivity(
+                    appContext,
+                    901,
+                    launchIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+
+                appWidgetIds.forEach { widgetId ->
+                    val views = RemoteViews(appContext.packageName, R.layout.widget_self_care_hero)
+                    views.setTextViewText(
+                        R.id.widget_title,
+                        "🌿 Self-Care Hero • Lvl ${prog.level}"
+                    )
+                    views.setTextViewText(
+                        R.id.widget_stats,
+                        "Habits: $doneCount/$totalCount • Streak: ${state.dailyThreeStreak.cur}d • ${state.coins} 🪙"
+                    )
+                    views.setTextViewText(
+                        R.id.widget_xp,
+                        "${prog.currentXp}/100 XP (${prog.rankTitle})"
+                    )
+                    views.setOnClickPendingIntent(R.id.widget_root, launchPending)
+                    appWidgetManager.updateAppWidget(widgetId, views)
+                }
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+
+    companion object {
+        const val ACTION_WIDGET_UPDATE = "com.selfcarehero.nativeapp.ACTION_WIDGET_UPDATE"
+    }
+}

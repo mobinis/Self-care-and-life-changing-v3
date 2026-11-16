@@ -1,0 +1,500 @@
+package com.selfcarehero.nativeapp.ui.screens
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.PinSecurity
+import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
+import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettingsScreen(
+    viewModel: SanctuaryViewModel,
+    isDarkMode: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    val appState by viewModel.appState.collectAsState()
+    val prefs by viewModel.prefs.collectAsState()
+    val preview by viewModel.pendingImportPreview.collectAsState()
+    val syncToken by viewModel.encryptedSyncToken.collectAsState()
+
+    var subTab by remember { mutableStateOf("profile") } // profile | themes | security | rewards | backup
+
+    // Profile drafts
+    val savedName = remember(appState.userSettings, prefs.userName) {
+        appState.userSettings?.get("name")?.jsonPrimitive?.contentOrNull ?: prefs.userName
+    }
+    val savedStatement = remember(appState.identityCompass) {
+        appState.identityCompass?.get("coreStatement")?.jsonPrimitive?.contentOrNull ?: ""
+    }
+    val savedSprint = remember(appState.sprintGoal) {
+        appState.sprintGoal?.get("title")?.jsonPrimitive?.contentOrNull ?: ""
+    }
+    var userName by remember(savedName) { mutableStateOf(savedName) }
+    var coreStatement by remember(savedStatement) { mutableStateOf(savedStatement) }
+    var sprintTitle by remember(savedSprint) { mutableStateOf(savedSprint) }
+    var customAvatarPath by remember { mutableStateOf("") }
+
+    // Theme drafts
+    val theme = appState.themePersonalization ?: ThemePersonalizationSettings()
+    var preset by remember(theme) { mutableStateOf(theme.activePreset ?: theme.preset ?: prefs.stylePreset) }
+    var density by remember(theme) { mutableStateOf(theme.layoutDensity ?: theme.density ?: "comfortable") }
+    var accentHex by remember(theme) { mutableStateOf(theme.customAccentColor ?: theme.accentColor ?: "#3D7D62") }
+    var radiusFactor by remember(theme) { mutableFloatStateOf((theme.borderRadiusFactor ?: 1.0).toFloat()) }
+    var reducedMotion by remember(theme) { mutableStateOf(theme.reducedMotion == true) }
+    var haptics by remember(theme) { mutableStateOf(theme.enableHaptics ?: true) }
+    var soundMuted by remember(theme) { mutableStateOf(theme.soundTunePreference == "muted") }
+
+    // PIN drafts
+    var newPin by remember { mutableStateOf("") }
+    var lockApp by remember(appState.lockAppLaunch) { mutableStateOf(appState.lockAppLaunch) }
+    var lockJournal by remember(appState.lockJournal) { mutableStateOf(appState.lockJournal) }
+    var lockUrges by remember(appState.lockUrges) { mutableStateOf(appState.lockUrges) }
+    var lockReviews by remember(appState.lockReviews) { mutableStateOf(appState.lockReviews ?: true) }
+
+    // Encrypted backup drafts
+    var encPassphrase by remember { mutableStateOf("") }
+    var pasteToken by remember { mutableStateOf("") }
+    var showFactoryResetConfirm by remember { mutableStateOf(false) }
+
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                viewModel.copyMediaToAppStorage(uri, subdir = "icons", prefix = "avatar").onSuccess { path ->
+                    customAvatarPath = path
+                    viewModel.showToast("🖼️ Custom sanctuary icon saved locally")
+                }.onFailure { err ->
+                    viewModel.showToast("Icon error: ${err.message}")
+                }
+            }
+        }
+    }
+
+    val exportJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) viewModel.exportSafBackupToUri(uri)
+    }
+
+    val importJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.previewSafImportFromUri(uri)
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("⚙️ Sanctuary Settings, Themes & Vault", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            "profile" to "Profile & MVD",
+                            "themes" to "Themes & Feel",
+                            "security" to "PIN Security",
+                            "rewards" to "Reward Shop",
+                            "backup" to "Backup & Reset"
+                        ).forEach { (id, label) ->
+                            FilterChip(selected = subTab == id, onClick = { subTab = id }, label = { Text(label, fontSize = 11.sp) })
+                        }
+                    }
+                }
+            }
+        }
+
+        when (subTab) {
+            "profile" -> {
+                item {
+                    SanctuarySectionCard(title = "PROFILE & IDENTITY COMPASS") {
+                        OutlinedTextField(value = userName, onValueChange = { userName = it }, label = { Text("Display Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = coreStatement, onValueChange = { coreStatement = it }, label = { Text("Identity Statement") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = sprintTitle, onValueChange = { sprintTitle = it }, label = { Text("90-Day Sprint Focus") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = { imagePicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (customAvatarPath.isBlank()) "Custom Icon" else "Icon Saved")
+                            }
+                            Button(onClick = { viewModel.saveProfile(userName, coreStatement, sprintTitle) }, modifier = Modifier.weight(1f)) {
+                                Text("Save Profile")
+                            }
+                        }
+                    }
+                }
+                item {
+                    SanctuarySectionCard(title = "MVD ESSENTIALS SELECTOR") {
+                        val selectedIds = (appState.mvdEssentialTaskIds ?: appState.lowEnergyEssentialIds).toSet()
+                        val habits = appState.nodes.filter { it.p != "0" && it.isArchived != true }
+                        habits.take(15).forEach { h ->
+                            val isChecked = h.id in selectedIds
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    val next = if (isChecked) selectedIds - h.id else selectedIds + h.id
+                                    viewModel.setMvdEssentialIds(next.toList())
+                                }
+                            ) {
+                                Checkbox(checked = isChecked, onCheckedChange = {
+                                    val next = if (it) selectedIds + h.id else selectedIds - h.id
+                                    viewModel.setMvdEssentialIds(next.toList())
+                                })
+                                Text("${h.e} ${h.n}", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            }
+
+            "themes" -> item {
+                SanctuarySectionCard(title = "STYLE PRESETS & TACTILE FEEL") {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Dark Sanctuary Mode", fontWeight = FontWeight.Bold)
+                        Switch(checked = isDarkMode, onCheckedChange = { viewModel.toggleDarkMode() })
+                    }
+                    Text("5 Curated Theme Presets", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            "modern_glass" to "Modern Glass",
+                            "clean_minimal" to "Clean Minimal",
+                            "material_sanctuary" to "Material Sanctuary",
+                            "deep_editorial" to "Deep Editorial",
+                            "compact_productivity" to "Compact Focus"
+                        ).forEach { (id, label) ->
+                            FilterChip(selected = preset == id, onClick = { preset = id }, label = { Text(label, fontSize = 11.sp) })
+                        }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("comfortable" to "Comfortable Density", "compact" to "Compact Density").forEach { (id, label) ->
+                            FilterChip(selected = density == id, onClick = { density = id }, label = { Text(label, fontSize = 11.sp) })
+                        }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("#3D7D62" to "Sage", "#3B82F6" to "Cobalt", "#E5A93C" to "Amber", "#8B5CF6" to "Iris", "#14B8A6" to "Teal").forEach { (hex, lbl) ->
+                            FilterChip(selected = accentHex.equals(hex, true), onClick = { accentHex = hex }, label = { Text(lbl, fontSize = 11.sp) })
+                        }
+                    }
+                    OutlinedTextField(value = accentHex, onValueChange = { accentHex = it }, label = { Text("Custom Accent Hex") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text("Corner Radius Scale: ${(radiusFactor * 100).roundToInt()}%", style = MaterialTheme.typography.labelSmall)
+                    Slider(value = radiusFactor, onValueChange = { radiusFactor = it }, valueRange = 0.5f..1.4f)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Tactile Haptics", style = MaterialTheme.typography.bodySmall)
+                        Switch(checked = haptics, onCheckedChange = { haptics = it })
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Reduced Motion", style = MaterialTheme.typography.bodySmall)
+                        Switch(checked = reducedMotion, onCheckedChange = { reducedMotion = it })
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Mute Chime Sounds", style = MaterialTheme.typography.bodySmall)
+                        Switch(checked = soundMuted, onCheckedChange = { soundMuted = it })
+                    }
+                    Button(
+                        onClick = {
+                            viewModel.updateThemePersonalization(
+                                ThemePersonalizationSettings(
+                                    activePreset = preset,
+                                    preset = preset,
+                                    layoutDensity = density,
+                                    density = density,
+                                    accentColor = accentHex,
+                                    customAccentColor = accentHex,
+                                    borderRadiusFactor = radiusFactor.toDouble(),
+                                    reducedMotion = reducedMotion,
+                                    enableHaptics = haptics,
+                                    soundTunePreference = if (soundMuted) "muted" else "chime"
+                                )
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Apply Sanctuary Theme") }
+                }
+            }
+
+            "security" -> item {
+                SanctuarySectionCard(title = "SHA-256 PIN APP & VAULT LOCK") {
+                    Text(
+                        if (appState.pinLockEnabled) "PIN Lock is ACTIVE across selected modules." else "Enter any 4-digit PIN to protect private vaults.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = newPin,
+                        onValueChange = { newPin = it.filter(Char::isDigit).take(4) },
+                        label = { Text("4-Digit PIN (leave blank + Save to disable)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Lock App Launch", style = MaterialTheme.typography.bodySmall)
+                        Switch(checked = lockApp, onCheckedChange = { lockApp = it })
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Lock Journal & Reflections", style = MaterialTheme.typography.bodySmall)
+                        Switch(checked = lockJournal, onCheckedChange = { lockJournal = it })
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Lock Urge Surfing Recovery", style = MaterialTheme.typography.bodySmall)
+                        Switch(checked = lockUrges, onCheckedChange = { lockUrges = it })
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Lock Weekly/Monthly Reviews", style = MaterialTheme.typography.bodySmall)
+                        Switch(checked = lockReviews, onCheckedChange = { lockReviews = it })
+                    }
+                    Button(
+                        onClick = { viewModel.savePinConfiguration(newPin, lockApp, lockJournal, lockUrges, lockReviews) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (newPin.length == 4) "Save 4-Digit PIN Lock" else "Disable PIN Lock")
+                    }
+                }
+            }
+
+            "rewards" -> item {
+                SanctuarySectionCard(title = "CARROT COIN REWARD SHOP") {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Balance: ${appState.coins} 🪙", fontWeight = FontWeight.Black)
+                        Text("Rest Shields: ${appState.restDayTokens} 🛡️", fontWeight = FontWeight.Bold)
+                    }
+                    Button(onClick = { viewModel.buyRestDayShield(15) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Buy Rest-Day Shield Token (15 🪙)")
+                    }
+                    appState.rewardShop.forEach { rw ->
+                        Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("${rw.icon} ${rw.title}", fontWeight = FontWeight.Bold)
+                                    Text("Redeemed ${rw.redeemedCount ?: 0} times", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                OutlinedButton(onClick = { viewModel.redeemReward(rw.id) }) {
+                                    Text("${rw.cost} 🪙")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            "backup" -> {
+                item {
+                    SanctuarySectionCard(title = "PORTABLE JSON BACKUP & RESTORE (v20–v24)") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            Button(
+                                onClick = { exportJsonLauncher.launch("selfcare-hero-native-${DateTimeUtils.todayStr()}.json") },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Export JSON")
+                            }
+                            OutlinedButton(
+                                onClick = { importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Import JSON")
+                            }
+                        }
+
+                        if (preview != null) {
+                            val p = preview!!
+                            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (!p.valid) {
+                                        Text("Invalid backup: ${p.error}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                    } else {
+                                        Text("Verified: ${p.sourceFormat}", fontWeight = FontWeight.Bold)
+                                        p.inventoryDiff.forEach { d ->
+                                            Text("${d.label}: ${d.current} -> ${d.incoming}", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(onClick = { viewModel.commitPendingImport() }, modifier = Modifier.weight(1f)) { Text("Restore All") }
+                                            OutlinedButton(onClick = { viewModel.dismissPendingImport() }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    SanctuarySectionCard(title = "ZERO-KNOWLEDGE AES-GCM-256 SYNC TOKEN") {
+                        Text(
+                            "Offline-first PBKDF2-SHA256 encrypted backup token (replaces external cloud sync cleanly).",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedTextField(
+                            value = encPassphrase,
+                            onValueChange = { encPassphrase = it },
+                            label = { Text("Encryption Passphrase (min 4 chars)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = { viewModel.generateEncryptedSyncToken(encPassphrase) },
+                            enabled = encPassphrase.length >= 4,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Generate Encrypted Sync Token") }
+
+                        if (syncToken.isNotBlank()) {
+                            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(syncToken.take(64) + "...", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+                                    IconButton(onClick = {
+                                        clipboard.setText(AnnotatedString(syncToken))
+                                        viewModel.showToast("Encrypted token copied")
+                                    }) { Icon(Icons.Default.ContentCopy, contentDescription = "Copy Token") }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider()
+                        OutlinedTextField(
+                            value = pasteToken,
+                            onValueChange = { pasteToken = it },
+                            label = { Text("Paste Encrypted Sync Token to Restore") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedButton(
+                            onClick = { viewModel.restoreFromEncryptedSyncToken(pasteToken, encPassphrase) },
+                            enabled = pasteToken.isNotBlank() && encPassphrase.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Decrypt & Restore Sanctuary") }
+                    }
+                }
+
+                item {
+                    SanctuarySectionCard(title = "DATA HYGIENE & FACTORY RESET") {
+                        OutlinedButton(
+                            onClick = { viewModel.clearDemoAndPlaceholders() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.CleaningServices, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Clear Placeholder / Sample Items")
+                        }
+                        Button(
+                            onClick = { showFactoryResetConfirm = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Factory Reset App State") }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showFactoryResetConfirm) {
+        var resetText by remember { mutableStateOf("") }
+        var pinInput by remember { mutableStateOf("") }
+        val needsPin = appState.pinLockEnabled && appState.pinHash.isNotBlank()
+        Dialog(onDismissRequest = { showFactoryResetConfirm = false }) {
+            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
+                Column(modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Confirm Factory Reset", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.error)
+                    Text("Type RESET below to wipe all local data back to the v24 starter state.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(value = resetText, onValueChange = { resetText = it }, label = { Text("Type RESET") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    if (needsPin) {
+                        OutlinedTextField(value = pinInput, onValueChange = { pinInput = it.filter(Char::isDigit).take(4) }, label = { Text("Verify 4-Digit PIN") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { showFactoryResetConfirm = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        Button(
+                            onClick = {
+                                val pinOk = !needsPin || PinSecurity.verifyPin(pinInput, appState.pinHash)
+                                if (resetText.trim() == "RESET" && pinOk) {
+                                    viewModel.performFactoryReset()
+                                    showFactoryResetConfirm = false
+                                } else {
+                                    viewModel.showToast("Type RESET and enter valid PIN")
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Reset") }
+                    }
+                }
+            }
+        }
+    }
+}

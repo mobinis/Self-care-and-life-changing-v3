@@ -1,0 +1,369 @@
+package com.selfcarehero.nativeapp.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
+import com.selfcarehero.nativeapp.ui.SanctuaryRoute
+import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun InsightsScreen(
+    viewModel: SanctuaryViewModel,
+    onNavigate: (SanctuaryRoute) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val appState by viewModel.appState.collectAsState()
+    var horizonDays by remember { mutableIntStateOf(30) }
+    var subTab by remember { mutableStateOf("radar") } // radar | matrix | deep | execution
+
+    val radar = remember(appState, horizonDays) {
+        AnalyticsAndReviewEngine.computeMultiAxisPillarRadar(appState, days = horizonDays)
+    }
+    val weeklyInsights = remember(appState) { AnalyticsAndReviewEngine.computeWeeklyInsights(appState) }
+    val analytics = remember(appState) { AnalyticsAndReviewEngine.computeAnalytics(appState) }
+    val heatmap = remember(appState) { AnalyticsAndReviewEngine.computeRollingStreakRecap(appState, daysCount = 28) }
+    val execution = remember(appState, horizonDays) {
+        AnalyticsAndReviewEngine.computePlannedVsActualExecution(
+            timeBlocks = appState.connectedTimeBlocks.orEmpty(),
+            days = min(14, horizonDays)
+        )
+    }
+    val gauges = remember(appState, horizonDays) {
+        AnalyticsAndReviewEngine.computeRadialGaugeMetrics(appState, days = horizonDays)
+    }
+    val friction = remember(appState.frictionLogs) {
+        AnalyticsAndReviewEngine.analyzeFrictionPatterns(appState.frictionLogs.orEmpty())
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // 1. Header + Horizon Filter + Quick Screen Jumps
+        item {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("📊 Insights & Resilience Analytics", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(7 to "7d", 14 to "14d", 30 to "30d", 90 to "90d", 365 to "All").forEach { (d, label) ->
+                            FilterChip(selected = horizonDays == d, onClick = { horizonDays = d }, label = { Text(label, fontSize = 11.sp) })
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { onNavigate(SanctuaryRoute.REFLECT) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
+                            Text("🪞 Reflect", fontSize = 11.sp)
+                        }
+                        OutlinedButton(onClick = { onNavigate(SanctuaryRoute.URGE) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
+                            Text("🌊 Urges", fontSize = 11.sp)
+                        }
+                        OutlinedButton(onClick = { onNavigate(SanctuaryRoute.REMINDERS) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
+                            Text("⏰ Alarms", fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Sub-tabs
+        item {
+            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(
+                    "radar" to "🕸️ Radar Balance",
+                    "matrix" to "🗓️ 28-Day Matrix",
+                    "deep" to "🧠 Mood & Skills",
+                    "execution" to "⏱️ Planned vs Actual"
+                ).forEach { (id, label) ->
+                    FilterChip(selected = subTab == id, onClick = { subTab = id }, label = { Text(label, fontSize = 11.sp) })
+                }
+            }
+        }
+
+        // 3. Body by Sub-tab
+        when (subTab) {
+            "radar" -> item {
+                val primaryColor = MaterialTheme.colorScheme.primary
+                val guideColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                val weakestAxis = radar.dimensions.minByOrNull { it.score }
+
+                SanctuarySectionCard(title = "5-AXIS PILLAR BALANCE RADAR") {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Dominant: ${radar.dominantAxis}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                        Text("Symmetry ${radar.overallSymmetryScore}%", fontWeight = FontWeight.Black, color = primaryColor)
+                    }
+
+                    Box(modifier = Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
+                        Canvas(modifier = Modifier.size(210.dp)) {
+                            val center = Offset(size.width / 2f, size.height / 2f)
+                            val radius = min(size.width, size.height) * 0.42f
+                            val count = radar.dimensions.size.coerceAtLeast(3)
+
+                            // Concentric pentagon rings
+                            listOf(0.25f, 0.5f, 0.75f, 1.0f).forEach { scale ->
+                                val ringPath = Path()
+                                for (i in 0 until count) {
+                                    val angle = (i * 2.0 * PI / count) - PI / 2.0
+                                    val pt = Offset(
+                                        center.x + (radius * scale * cos(angle)).toFloat(),
+                                        center.y + (radius * scale * sin(angle)).toFloat()
+                                    )
+                                    if (i == 0) ringPath.moveTo(pt.x, pt.y) else ringPath.lineTo(pt.x, pt.y)
+                                }
+                                ringPath.close()
+                                drawPath(ringPath, color = guideColor, style = Stroke(width = 1.5f))
+                            }
+
+                            // Axis spokes
+                            for (i in 0 until count) {
+                                val angle = (i * 2.0 * PI / count) - PI / 2.0
+                                drawLine(
+                                    color = guideColor,
+                                    start = center,
+                                    end = Offset(
+                                        center.x + (radius * cos(angle)).toFloat(),
+                                        center.y + (radius * sin(angle)).toFloat()
+                                    ),
+                                    strokeWidth = 1.5f
+                                )
+                            }
+
+                            // Data polygon
+                            val dataPath = Path()
+                            radar.dimensions.forEachIndexed { idx, dim ->
+                                val frac = (dim.score / 100f).coerceIn(0.1f, 1f)
+                                val angle = (idx * 2.0 * PI / count) - PI / 2.0
+                                val pt = Offset(
+                                    center.x + (radius * frac * cos(angle)).toFloat(),
+                                    center.y + (radius * frac * sin(angle)).toFloat()
+                                )
+                                if (idx == 0) dataPath.moveTo(pt.x, pt.y) else dataPath.lineTo(pt.x, pt.y)
+                                drawCircle(color = primaryColor, radius = 5f, center = pt)
+                            }
+                            dataPath.close()
+                            drawPath(dataPath, color = primaryColor.copy(alpha = 0.28f), style = Fill)
+                            drawPath(dataPath, color = primaryColor, style = Stroke(width = 3f))
+                        }
+                    }
+
+                    radar.dimensions.forEach { dim ->
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("${dim.icon} ${dim.label}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Text("${dim.score}/100 • ${dim.details}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            LinearProgressIndicator(progress = { (dim.score / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(6.dp))
+                        }
+                    }
+
+                    if (weakestAxis != null) {
+                        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                            Text(
+                                "Blind-spot focus: ${weakestAxis.icon} ${weakestAxis.label} (${weakestAxis.score}/100) offers the highest leverage for symmetry.",
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.fillMaxWidth().padding(10.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            "matrix" -> item {
+                SanctuarySectionCard(title = "28-DAY CONSISTENCY MATRIX & ADHERENCE") {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MetricMiniPill("Adherence", "${heatmap.adherencePercent}%", Modifier.weight(1f))
+                        MetricMiniPill("Streak", "${heatmap.currentStreak}d", Modifier.weight(1f))
+                        MetricMiniPill("Best", "${heatmap.bestStreak}d", Modifier.weight(1f))
+                        MetricMiniPill("Active", "${heatmap.activeDaysCount}/28", Modifier.weight(1f))
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        heatmap.days.chunked(7).forEach { week ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                week.forEach { day ->
+                                    val cellColor = when (day.intensity) {
+                                        3 -> MaterialTheme.colorScheme.primary
+                                        2 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                                        1 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                                        else -> MaterialTheme.colorScheme.surfaceVariant
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(32.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(cellColor),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            day.date.takeLast(2),
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (day.intensity >= 2) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            "deep" -> {
+                item {
+                    SanctuarySectionCard(title = "7-DAY MOMENTUM & MOOD SNAPSHOT") {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MetricMiniPill("Weekly XP", "+${weeklyInsights.totalXp}", Modifier.weight(1f))
+                            MetricMiniPill("Completions", "${weeklyInsights.totalCompletions}", Modifier.weight(1f))
+                            MetricMiniPill("Mood", "${weeklyInsights.dominantMoodEmoji} ${weeklyInsights.averageMood}", Modifier.weight(1f))
+                        }
+                        if (weeklyInsights.topSkills.isNotEmpty()) {
+                            Text("TOP HYBRID-SCORE HABITS & SKILLS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                            weeklyInsights.topSkills.forEach { sk ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("${sk.emoji} ${sk.name} (${sk.activeDays}d)", style = MaterialTheme.typography.bodySmall)
+                                    Text("${sk.momentumTag} • +${sk.xpEarned} XP", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                    }
+                }
+                item {
+                    SanctuarySectionCard(title = "HABIT-TO-MOOD CORRELATIONS") {
+                        if (analytics.correlations.isEmpty()) {
+                            Text("Log habits and daily mood check-ins to uncover mood lift correlations.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        analytics.correlations.take(8).forEach { cor ->
+                            val sign = if (cor.deltaPercent >= 0) "+" else ""
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("${cor.habitEmoji} ${cor.habitName}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                                    Text("Avg mood done ${cor.avgMoodDone} vs missed ${cor.avgMoodNotDone} (${cor.totalDoneDays}d)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(
+                                    "$sign${cor.deltaPercent}%",
+                                    fontWeight = FontWeight.Black,
+                                    color = if (cor.deltaPercent >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            "execution" -> {
+                item {
+                    SanctuarySectionCard(title = "PLANNED VS ACTUAL EXECUTION (${horizonDays}d)") {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MetricMiniPill("Focus Goal", "${gauges.focusGoalPercent}%", Modifier.weight(1f))
+                            MetricMiniPill("Consistency", "${gauges.habitConsistencyPercent}%", Modifier.weight(1f))
+                            MetricMiniPill("Deep Work", "${gauges.deepWorkPercent}%", Modifier.weight(1f))
+                            MetricMiniPill("Exec Rate", "${execution.completionRatePercent}%", Modifier.weight(1f))
+                        }
+
+                        Text(
+                            "Total Planned: ${execution.totalPlannedMinutes}m • Actual Completed: ${execution.totalActualMinutes}m",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        val maxMins = max(60, execution.dailySeries.maxOfOrNull { max(it.plannedMinutes, it.actualMinutes) } ?: 60)
+                        val primaryColor = MaterialTheme.colorScheme.primary
+                        val outlineColor = MaterialTheme.colorScheme.outline
+                        Canvas(modifier = Modifier.fillMaxWidth().height(110.dp)) {
+                            val cols = execution.dailySeries.size.coerceAtLeast(1)
+                            val colW = size.width / cols
+                            execution.dailySeries.forEachIndexed { idx, pt ->
+                                val x = idx * colW + colW * 0.15f
+                                val w = colW * 0.32f
+                                val pH = (pt.plannedMinutes.toFloat() / maxMins) * size.height * 0.9f
+                                val aH = (pt.actualMinutes.toFloat() / maxMins) * size.height * 0.9f
+                                drawRect(
+                                    color = outlineColor,
+                                    topLeft = Offset(x, size.height - pH),
+                                    size = androidx.compose.ui.geometry.Size(w, pH)
+                                )
+                                drawRect(
+                                    color = primaryColor,
+                                    topLeft = Offset(x + w + 2f, size.height - aH),
+                                    size = androidx.compose.ui.geometry.Size(w, aH)
+                                )
+                            }
+                        }
+                    }
+                }
+                item {
+                    SanctuarySectionCard(title = "FRICTION PATTERN DIAGNOSTICS") {
+                        Text(
+                            "Total: ${friction.totalLogs} (${friction.snoozeCount} snoozes • ${friction.missCount} misses • ${friction.pauseCount} pauses) • Peak: ${friction.peakWindowLabel}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        friction.breakdown.take(5).forEach { st ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("${st.emoji} ${st.label}", style = MaterialTheme.typography.bodySmall)
+                                Text("${st.count} (${st.percentage}%)", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                            Text(friction.recommendation, style = MaterialTheme.typography.labelSmall, modifier = Modifier.fillMaxWidth().padding(10.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

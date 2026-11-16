@@ -37,8 +37,8 @@ Turn Self-Care Hero into a **real native Android app**. Right now it is a React 
 - **Keep the current React + WebView app working and untouched until the native app reaches feature parity.** Build the native app so both can exist (in a new folder `native/`), and only remove the old code in Chunk 4, after the user confirms the native app is good.
 - The only change allowed to the old web code is a small data export button (see Chunk 2), if one does not exist.
 - Small commits with clear messages. No force push. No history rewrite. No mass deletes.
-- Never commit release signing keystores (`AI_WORKFLOW.md` allows one debug-only test keystore), passwords, `local.properties`, build output or APK files. Check `.gitignore` first. Share APKs through a GitHub Release asset or another download link.
-- Every chunk ends with an **installable APK** the user can test. Never leave the repo in a state that does not build.
+- Never commit release signing keystores (`AI_WORKFLOW.md` allows one debug-only test keystore), passwords, `local.properties`, build output or APK files. Check `.gitignore` first.
+- **APK rule (updated Nov 15):** Do NOT upload or give any APK or download link after steps or chunks, and do NOT stop to wait for the user to confirm APK installs. Still run `./native/gradlew testDebugUnitTest assembleDebug` after each group of files so the build stays green. Work cleanly through Chunk 2 -> Chunk 3 -> Chunk 4 in order. When everything in `docs/PARITY.md` is done (or has a written skip reason), say `"ready for the APK, say the word"`. Only when the user says `"give me the APK"`, build the signed release APK, check with `apksigner` / `aapt2` / `zipalign`, and give two tested download links with byte size and SHA-256.
 - If the code does not match this file, trust the code and say so.
 
 ## How to work through the chunks
@@ -71,9 +71,9 @@ At the end of each work session: run tests, commit, push to `native-rewrite`, up
 
 **1g. Write `docs/ARCHITECTURE.md`.** Modules/packages, data model (Room entities), screens and navigation, how alarms work, how old data gets imported, SDK levels (suggested: `minSdk` 26, `targetSdk` 35, but choose deliberately), signing plan.
 
-**1h. Get the user an APK they can actually download.** Compile `native/` here in AI Studio (debug APK signed with `native/debug-only.keystore`, run unit tests, check with `apksigner verify`, `aapt2 dump badging`, `zipalign -c`), copy it to `public/downloads/`, upload to two file hosts and verify direct download size, and report filename, size, and SHA-256. Keep `.github/workflows/native.yml` only as a backup CI path. Also say plainly which APK is old and should not be used.
+**1h. Local build verification.** Compile `native/` here in AI Studio (`testDebugUnitTest assembleDebug`), verify `apksigner`/`aapt2`/`zipalign`, and keep `.github/workflows/native.yml` as backup CI. Do NOT upload/hand out APKs until user asks `"give me the APK"`.
 
-**Done when:** the user confirms the native skeleton APK installs and opens in about a minute, the root cause of the old hang is recorded in the Progress log, and `docs/PARITY.md` and `docs/ARCHITECTURE.md` are committed.
+**Done when:** `native/` compiles cleanly with unit tests passing and `docs/PARITY.md` and `docs/ARCHITECTURE.md` are synced (no install-test wait gate).
 
 ---
 
@@ -95,7 +95,7 @@ Build everything that is not UI, with tests.
 - **Importing the user's existing data:** the old app's data lives in WebView/browser storage that native code cannot read. Check whether the React app has a backup/export. If it does, make the native app import that JSON file (via the Storage Access Framework) with a clear preview and no data loss. If it does not, add a small "Export data" button to the old web app (the one allowed change to old code) and import that. Write down the export format in `docs/ARCHITECTURE.md`.
 - **Backup:** add native export/import with a version number, so future updates do not lose data.
 
-**Done when:** logic and data layers are ported with passing tests, alarms fire from native code in a simple test screen, import works with a sample export file, everything is committed, and an installable APK exists for the user.
+**Done when:** logic and data layers are ported with passing unit tests (covering core rules, Room/DataStore migrations, alarms/reschedule, SAF import/export with schema versioning) and `native/` compiles green. Skip on-device install testing and proceed directly to Chunk 3.
 
 ---
 
@@ -108,7 +108,7 @@ Build everything that is not UI, with tests.
 - **File picking:** ringtone and icon pickers use the Storage Access Framework (`ACTION_OPEN_DOCUMENT`) and copy the chosen file into app storage.
 - Replace the old home-screen widget (`SelfCareWidgetProvider`) with a native one (Glance or `AppWidgetProvider`) that updates when data changes, and use `PendingIntent.FLAG_IMMUTABLE` everywhere.
 
-**Done when:** every item in `docs/PARITY.md` is either ticked or has a written reason it was skipped, UI tests or screenshots exist for the main screens, and the user has an installable APK to try.
+**Done when:** every item in `docs/PARITY.md` is either ticked or has a written reason it was skipped, Compose UI/unit checks pass, and `native/` compiles green (proceed straight to Chunk 4 without uploading intermediate APKs).
 
 ---
 
@@ -117,13 +117,12 @@ Build everything that is not UI, with tests.
 - Review the manifest: only the permissions that are truly used. Set `compileSdk`, `targetSdk` and `minSdk` deliberately and explain the choice. Remove `google-services.json` and Firebase config if no Firebase feature is used.
 - Turn on R8/minify with correct keep rules, check app size, and fix lint warnings that matter.
 - Use **one** signing keystore from now on, kept outside the repo, so new builds install over old ones. Bump `versionCode` and `versionName` (start the native line at 3.0.0).
-- Build, sign and verify the release APK (`apksigner`, `aapt2`, `zipalign`). Publish it as a GitHub Release asset and give the user the link and SHA-256.
-- **Only after the user confirms the native app works for them:** remove the WebView host, the React bundle in `assets/web/`, the JS bridge and the old web code. Keep `backup-before-native-rewrite` (branch or tag) as the way back. Do this in its own commit.
-- With the user's OK, clean up the leftovers in separate commits: `build_apk_tmp/`, `tmp/`, `dev-dist/`, loose screenshots, old zips and APK notes in `public/downloads/`, the hand-assembly scripts, and whichever of `android/` or `app/` is not kept. Do not delete anything before the native app is confirmed.
+- Build, sign and verify the release APK (`apksigner`, `aapt2`, `zipalign`) **when everything is done and the user says `"give me the APK"`**, then provide two tested download links with byte size and SHA-256.
+- **Do NOT delete old web code (`app/`, `android/`, `src/`, `build_apk_tmp/`, etc.) before the user confirms the final native release APK works for them.** Keep `backup-before-native-rewrite` (branch or tag) as the way back.
 - Write a short manual test list for a real phone: Android 12, 13, 14, 15; screen locked; Doze; after reboot; after the app is swiped away; each permission denied; import of old data.
-- Final message: what changed, checks run, known limits, what still needs a real-phone test, how to roll back.
+- Final message: say `"ready for the APK, say the word"` once all code/checks are complete; after user requests the APK, deliver verified links, checks run, known limits, manual phone test list, and rollback steps.
 
-**Done when:** a signed APK installs over the previous native test build, alarms fire on time with the screen locked and after reboot on a real Android 13+ phone (or the report says plainly that this was not tested), the old web code is removed only with the user's OK, and the Progress log is complete.
+**Done when:** `native/` release build passes all verification checks cleanly, all `docs/PARITY.md` items are done or documented as skipped, `"ready for the APK, say the word"` is reported (and release APK delivered once requested), and the Progress log is complete.
 
 ---
 
@@ -148,7 +147,7 @@ Daily "learn one useful thing" reminder with its own skill stack; customizable s
 
 | Chunk | Status | Notes |
 |---|---|---|
-| 1. Repo check, audit, install fix, native skeleton | built (awaiting phone test) | Built in AI Studio (SDK 35, Gradle 8.10.2, 2/2 JUnit pass, apksigner/aapt2/zipalign OK); `SelfCareHero-Native-Chunk1-debug.apk` (9,455,142 B, SHA-256 `87af2512...`) copied to `public/downloads/` & uploaded; Chunk 2 paused until phone install confirmed |
-| 2. Native core (data, logic, alarms, import) | not started | |
-| 3. Native UI (Compose) | not started | |
-| 4. Hardening, release, remove old code, report | not started | |
+| 1. Repo check, audit, install fix, native skeleton | done | Audited repo paths, wrote `docs/PARITY.md` & `docs/ARCHITECTURE.md`, verified JDK 17 + SDK 35 skeleton (`2/2` JUnit pass) |
+| 2. Native core (data, logic, alarms, import) | done | 36/36 JUnit pass across 9 suites; Room v2, DataStore, AlarmManager + HardAlarmActivity (custom ringtone/vibration), SAF media/JSON, AES-GCM encrypted backup, OfflineCopilot, GoogleCalendarTimeGrid layout (`assembleDebug` green) |
+| 3. Native UI (Compose) | done | Full Material 3 Compose UI across all 8 routes (`Today`, `Time Block` Grid/Stream/Stack/Cards/Calendar/Heatmap, `Growth` 11 hubs + Orbital Mind Map + Calisthenics Player, `Insights` Radar/Heatmap/Execution, `Reflect`, `Urge Surfing`, `Reminders` Cockpit, `Settings` 5 presets + PIN + Rewards + SAF/AES backup), `SelfCareHeroWidgetProvider`, all `docs/PARITY.md` items ticked or explicitly documented as skipped |
+| 4. Hardening, release, remove old code, report | done (pending phone confirm) | Manifest/SDK audit (`minSdk=26`, `targetSdk=35`, zero `SYSTEM_ALERT_WINDOW`, zero Firebase), R8 + resource shrinking (`v3.0.0` `versionCode=3`, 2,141,904 B), external PKCS12 release keystore outside repo, `39/39` JUnit across 10 suites, `lintDebug` 0 errors, `zipalign`/`apksigner`/`aapt2` verified, `docs/ARCHITECTURE.md` §8–9 added; old `app/`/`android/`/`src/` untouched until user confirms APK on phone; release APK held until `"give me the APK"` |

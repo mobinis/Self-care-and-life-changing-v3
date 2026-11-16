@@ -1,2 +1,33 @@
-# ProGuard / R8 keep rules for Self-Care Hero Native (expanded in Chunk 4)
--keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+# ProGuard / R8 keep rules for Self-Care Hero Native (Release v3.0.0)
+-keepattributes SourceFile,LineNumberTable,*Annotation*,Signature,InnerClasses,EnclosingMethod
+
+# Keep Kotlinx Serialization models, serializers, and companions intact under R8
+-keepattributes *Annotation*,InnerClasses
+-dontnote kotlinx.serialization.SerializationKt
+-keep,includedescriptorclasses class com.selfcarehero.nativeapp.domain.**$$serializer { *; }
+-keepclassmembers class com.selfcarehero.nativeapp.domain.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.selfcarehero.nativeapp.domain.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep @kotlinx.serialization.Serializable class com.selfcarehero.nativeapp.domain.** { *; }
+
+# Keep Room database, entities, DAOs, and generated implementations
+-keep class * extends androidx.room.RoomDatabase
+-keep @androidx.room.Entity class com.selfcarehero.nativeapp.data.** { *; }
+-keep @androidx.room.Dao interface com.selfcarehero.nativeapp.data.** { *; }
+-keep class com.selfcarehero.nativeapp.data.AppDatabase_Impl { *; }
+-keep class com.selfcarehero.nativeapp.data.SanctuaryDao_Impl { *; }
+
+# Keep Manifest-registered Activities, Receivers, and Home-Screen Widget Provider
+-keep public class com.selfcarehero.nativeapp.MainActivity { *; }
+-keep public class com.selfcarehero.nativeapp.alarms.HardAlarmActivity { *; }
+-keep public class com.selfcarehero.nativeapp.alarms.AlarmReceiver { *; }
+-keep public class com.selfcarehero.nativeapp.alarms.BootReceiver { *; }
+-keep public class com.selfcarehero.nativeapp.widget.SelfCareHeroWidgetProvider { *; }
+
+# Keep DataStore protobuf/preferences helpers
+-keepclassmembers class * extends androidx.datastore.preferences.protobuf.GeneratedMessageLite {
+    <fields>;
+}

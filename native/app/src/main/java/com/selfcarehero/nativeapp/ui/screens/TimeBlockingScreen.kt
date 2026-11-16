@@ -1,0 +1,1102 @@
+package com.selfcarehero.nativeapp.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.selfcarehero.nativeapp.domain.CategoryTag
+import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.TimeBlockTask
+import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
+import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.theme.parseHexColorOrNull
+import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.YearMonth
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TimeBlockingScreen(
+    viewModel: SanctuaryViewModel,
+    modifier: Modifier = Modifier
+) {
+    val appState by viewModel.appState.collectAsState()
+    val today = remember { DateTimeUtils.todayStr() }
+    var selectedDate by remember { mutableStateOf(today) }
+    var mainTab by remember { mutableStateOf("hourly") } // hourly | calendar | heatmap | categories
+    var hourlyStyle by remember { mutableStateOf(appState.activeTimeBlockingViewStyle ?: "grid") } // grid | stream | stack | cards
+    var calendarSubView by remember { mutableStateOf("3day") } // day | 3day | week | month | schedule
+    var categoryFilter by remember { mutableStateOf("all") }
+
+    // Search & filters
+    var agendaQuery by remember { mutableStateOf("") }
+    var agendaStatus by remember { mutableStateOf("all") }
+    var backlogQuery by remember { mutableStateOf("") }
+    var backlogCategory by remember { mutableStateOf("all") }
+    var showIdeasDrawer by remember { mutableStateOf(false) }
+
+    // Live device clock minutes (auto-ticks every 30s)
+    var currentMinutes by remember { mutableIntStateOf(LocalTime.now().let { it.hour * 60 + it.minute }) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            currentMinutes = LocalTime.now().let { it.hour * 60 + it.minute }
+            delay(30_000L)
+        }
+    }
+
+    // Modal states
+    var editingBlock by remember { mutableStateOf<TimeBlockTask?>(null) }
+    var showBlockDialog by remember { mutableStateOf(false) }
+    var createDefaultTime by remember { mutableStateOf("09:00") }
+    var checkInTarget by remember { mutableStateOf<TimeBlockTask?>(null) }
+    var showSplitDialog by remember { mutableStateOf(false) }
+    var showUnplannedDialog by remember { mutableStateOf(false) }
+    var showShutdownDialog by remember { mutableStateOf(false) }
+
+    // Category form
+    var newCatName by remember { mutableStateOf("") }
+    var newCatIcon by remember { mutableStateOf("✨") }
+    var newCatHex by remember { mutableStateOf("#3D7D62") }
+
+    // Day-session journal sync
+    val existingNote = remember(selectedDate, appState.timeBlockingDaySessions, appState.jr) {
+        appState.timeBlockingDaySessions.orEmpty()[selectedDate]?.wholeSessionNote
+            ?: appState.jr.firstOrNull { it.timeBlockingSessionDate == selectedDate || it.d == selectedDate }?.t
+            ?: ""
+    }
+    var dayNoteDraft by remember(selectedDate, existingNote) { mutableStateOf(existingNote) }
+
+    val tbState = remember(appState) { TimeBlockingEngine.syncTimeBlockingFromAppState(appState) }
+    val categoryMap = remember(tbState.categories) { tbState.categories.associateBy { it.id } }
+
+    val dateTasks = remember(tbState.tasks, selectedDate, categoryFilter) {
+        val raw = tbState.tasks.filter {
+            it.date == selectedDate && (categoryFilter == "all" || it.category == categoryFilter)
+        }
+        TimeBlockingEngine.sortTimeBlockTasksChronologically(raw)
+    }
+    val timelineTasks = remember(dateTasks) { dateTasks.filter { it.inTimeline } }
+    val connectedDayBlocks = remember(appState.connectedTimeBlocks, selectedDate) {
+        appState.connectedTimeBlocks.orEmpty().filter { it.date == selectedDate }
+    }
+    val metrics = remember(tbState.tasks, selectedDate) {
+        TimeBlockingEngine.computeDailyTimeMetrics(tbState.tasks, selectedDate)
+    }
+    val dayGaps = remember(connectedDayBlocks) {
+        TimeBlockingEngine.findTimelineGaps(connectedDayBlocks, 6, 23)
+    }
+    val dayUnplannedLogs = remember(tbState.unplannedTimeLogs, selectedDate) {
+        tbState.unplannedTimeLogs.filter { it.date == selectedDate }
+    }
+    val pendingCheckIns = remember(timelineTasks, selectedDate, today, currentMinutes) {
+        timelineTasks.filter { t ->
+            if (t.checkInStatus == "resolved") return@filter false
+            val startM = DateTimeUtils.parseTimeMinutes(t.scheduledTime.ifBlank { "09:00" })
+            val endM = t.plannedEndTime?.takeIf { it.isNotBlank() }?.let { DateTimeUtils.parseTimeMinutes(it) }
+                ?: (startM + max(15, t.estimatedDurationMinutes))
+            if (selectedDate == today) currentMinutes >= endM else selectedDate < today
+        }
+    }
+    val backlogPool = remember(tbState.tasks, backlogQuery, backlogCategory) {
+        TimeBlockingEngine.filterBacklogPool(tbState.tasks, query = backlogQuery, category = backlogCategory)
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // 1. Header & Date Navigator + Clock Sync
+        item {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            IconButton(
+                                onClick = { selectedDate = DateTimeUtils.addDays(selectedDate, -1) },
+                                modifier = Modifier.size(34.dp)
+                            ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous Day") }
+                            Column {
+                                Text(DateTimeUtils.getDayLabel(selectedDate), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                                Text(selectedDate, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            IconButton(
+                                onClick = { selectedDate = DateTimeUtils.addDays(selectedDate, 1) },
+                                modifier = Modifier.size(34.dp)
+                            ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next Day") }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (selectedDate != today) {
+                                OutlinedButton(
+                                    onClick = { selectedDate = today },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                ) { Text("Today", fontSize = 11.sp) }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.clickable {
+                                    currentMinutes = LocalTime.now().let { it.hour * 60 + it.minute }
+                                    viewModel.showToast("⏱️ Clock synced & timeline sorted")
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Default.Refresh, contentDescription = "Sync Clock", modifier = Modifier.size(13.dp))
+                                    Text(
+                                        DateTimeUtils.formatMinutesToTime(currentMinutes),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Black
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Daily Summary Ribbon
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MetricMiniPill("Focus", "${metrics.focusScore}%", Modifier.weight(1f))
+                        MetricMiniPill("Done", "${metrics.completedHours}/${metrics.estimatedHours}h", Modifier.weight(1f))
+                        MetricMiniPill("Blocks", "${metrics.completedTasks}/${metrics.scheduledTasks}", Modifier.weight(1f))
+                        MetricMiniPill("Unplanned", "${dayUnplannedLogs.sumOf { it.durationMinutes }}m", Modifier.weight(1f))
+                    }
+
+                    // Primary Actions Row
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(
+                            onClick = {
+                                editingBlock = null
+                                createDefaultTime = DateTimeUtils.formatMinutesToTime(((currentMinutes / 15) * 15).coerceIn(360, 1380))
+                                showBlockDialog = true
+                            },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Block", fontSize = 12.sp)
+                        }
+                        OutlinedButton(
+                            onClick = { showSplitDialog = true },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Split Range", fontSize = 11.sp)
+                        }
+                        OutlinedButton(
+                            onClick = { showUnplannedDialog = true },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Default.Timer, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Log Unplanned", fontSize = 11.sp)
+                        }
+                        OutlinedButton(
+                            onClick = { showShutdownDialog = true },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Default.Bedtime, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Shutdown", fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Mandatory Pending Check-In Queue Banner
+        if (pendingCheckIns.isNotEmpty()) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Default.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                            Text(
+                                "${pendingCheckIns.size} Finished Block Check-In(s) Pending",
+                                fontWeight = FontWeight.Black,
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                        pendingCheckIns.take(2).forEach { pending ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "${pending.scheduledTime} ${pending.title}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Button(
+                                    onClick = { checkInTarget = pending },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                ) { Text("Check In", fontSize = 11.sp) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Main View Mode Switcher & Category Filter
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        "hourly" to "Hourly",
+                        "calendar" to "Calendar",
+                        "heatmap" to "Heatmap",
+                        "categories" to "Categories"
+                    ).forEach { (id, label) ->
+                        FilterChip(
+                            selected = mainTab == id,
+                            onClick = { mainTab = id },
+                            label = { Text(label, fontSize = 12.sp) }
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
+                        selected = categoryFilter == "all",
+                        onClick = { categoryFilter = "all" },
+                        label = { Text("All Categories", fontSize = 11.sp) }
+                    )
+                    tbState.categories.filter { it.isArchived != true }.forEach { cat ->
+                        FilterChip(
+                            selected = categoryFilter == cat.id,
+                            onClick = { categoryFilter = cat.id },
+                            label = { Text("${cat.icon} ${cat.name}", fontSize = 11.sp) }
+                        )
+                    }
+                }
+            }
+        }
+
+        // 4. Main Tab Body
+        when (mainTab) {
+            "hourly" -> {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("grid" to "Grid", "stream" to "Stream", "stack" to "Stack", "cards" to "Cards").forEach { (id, label) ->
+                            FilterChip(selected = hourlyStyle == id, onClick = { hourlyStyle = id }, label = { Text(label, fontSize = 11.sp) })
+                        }
+                    }
+                }
+                when (hourlyStyle) {
+                    "grid" -> item {
+                        GoogleCalendarGridCompose(
+                            tasks = timelineTasks,
+                            selectedDate = selectedDate,
+                            isToday = selectedDate == today,
+                            currentMinutes = currentMinutes,
+                            categoryMap = categoryMap,
+                            onSelectTask = { checkInTarget = it },
+                            onEditTask = { editingBlock = it; showBlockDialog = true },
+                            onQuickCreateAtTime = { timeStr ->
+                                editingBlock = null
+                                createDefaultTime = timeStr
+                                showBlockDialog = true
+                            },
+                            onStartFocus = { viewModel.openFocusSession(it.id) }
+                        )
+                    }
+                    "stream" -> item {
+                        SanctuarySectionCard(title = "CHRONO STREAM & FREE GAPS") {
+                            if (timelineTasks.isEmpty()) {
+                                Text("No blocks scheduled on timeline.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            timelineTasks.forEach { block ->
+                                TimeBlockRowCard(
+                                    block = block,
+                                    category = categoryMap[block.category],
+                                    onCheckIn = { checkInTarget = block },
+                                    onEdit = { editingBlock = block; showBlockDialog = true },
+                                    onFocus = { viewModel.openFocusSession(block.id) },
+                                    onAdjustMinutes = { delta ->
+                                        val nextDur = (block.estimatedDurationMinutes + delta).coerceIn(10, 360)
+                                        val nextEnd = DateTimeUtils.calculateEndTime(block.scheduledTime, nextDur)
+                                        viewModel.saveTimeBlock(block.copy(estimatedDurationMinutes = nextDur, plannedEndTime = nextEnd))
+                                    },
+                                    onSendToPool = {
+                                        viewModel.saveTimeBlock(block.copy(inTimeline = false, scheduledTime = "", plannedEndTime = null))
+                                    },
+                                    onDelete = { viewModel.deleteTimeBlock(block.id) }
+                                )
+                            }
+                            if (dayGaps.isNotEmpty()) {
+                                HorizontalDivider()
+                                Text("OPEN SLOTS (${dayGaps.size})", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                                dayGaps.take(5).forEach { gap ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().clickable {
+                                            editingBlock = null
+                                            createDefaultTime = gap.startTime
+                                            showBlockDialog = true
+                                        }.padding(vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text("${gap.startTime}–${gap.endTime} (${gap.durationMinutes}m free)", style = MaterialTheme.typography.bodySmall)
+                                        Text("+ Fill", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    else -> item {
+                        SanctuarySectionCard(title = if (hourlyStyle == "stack") "PHONE STACK (${timelineTasks.size})" else "EXECUTION CARDS (${timelineTasks.size})") {
+                            if (timelineTasks.isEmpty()) {
+                                Text("Tap '+ Block' to add blocks to your day.", style = MaterialTheme.typography.bodySmall)
+                            } else {
+                                timelineTasks.forEach { block ->
+                                    TimeBlockRowCard(
+                                        block = block,
+                                        category = categoryMap[block.category],
+                                        onCheckIn = { checkInTarget = block },
+                                        onEdit = { editingBlock = block; showBlockDialog = true },
+                                        onFocus = { viewModel.openFocusSession(block.id) },
+                                        onAdjustMinutes = { delta ->
+                                            val nextDur = (block.estimatedDurationMinutes + delta).coerceIn(10, 360)
+                                            val nextEnd = DateTimeUtils.calculateEndTime(block.scheduledTime, nextDur)
+                                            viewModel.saveTimeBlock(block.copy(estimatedDurationMinutes = nextDur, plannedEndTime = nextEnd))
+                                        },
+                                        onSendToPool = {
+                                            viewModel.saveTimeBlock(block.copy(inTimeline = false, scheduledTime = "", plannedEndTime = null))
+                                        },
+                                        onDelete = { viewModel.deleteTimeBlock(block.id) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            "calendar" -> {
+                item {
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("day" to "Day", "3day" to "3-Day", "week" to "Week", "month" to "Month", "schedule" to "Schedule").forEach { (id, lbl) ->
+                            FilterChip(selected = calendarSubView == id, onClick = { calendarSubView = id }, label = { Text(lbl, fontSize = 11.sp) })
+                        }
+                    }
+                }
+                item {
+                    CalendarSubViewSection(
+                        subView = calendarSubView,
+                        selectedDate = selectedDate,
+                        tasks = tbState.tasks,
+                        categoryMap = categoryMap,
+                        agendaQuery = agendaQuery,
+                        agendaStatus = agendaStatus,
+                        onAgendaQueryChange = { agendaQuery = it },
+                        onAgendaStatusChange = { agendaStatus = it },
+                        onSelectDate = { selectedDate = it },
+                        onCheckIn = { checkInTarget = it }
+                    )
+                }
+            }
+
+            "heatmap" -> item {
+                TimeBlockingWeeklyHeatmapCard(tasks = tbState.tasks, selectedDate = selectedDate)
+            }
+
+            "categories" -> item {
+                SanctuarySectionCard(title = "CUSTOM CATEGORIES MANAGER") {
+                    OutlinedTextField(value = newCatName, onValueChange = { newCatName = it }, label = { Text("Category Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = newCatIcon, onValueChange = { newCatIcon = it }, label = { Text("Icon") }, singleLine = true, modifier = Modifier.weight(0.6f))
+                        OutlinedTextField(value = newCatHex, onValueChange = { newCatHex = it }, label = { Text("Hex Color") }, singleLine = true, modifier = Modifier.weight(1.4f))
+                    }
+                    Button(
+                        onClick = {
+                            if (newCatName.isNotBlank()) {
+                                viewModel.addCustomCategory(newCatName.trim(), newCatIcon.ifBlank { "✨" }, newCatHex.ifBlank { "#3D7D62" })
+                                newCatName = ""
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Add Custom Category") }
+                    HorizontalDivider()
+                    tbState.categories.forEach { cat ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("${cat.icon} ${cat.name} ${if (cat.isArchived == true) "(archived)" else ""}", fontWeight = FontWeight.SemiBold)
+                            if (cat.isCustom == true) {
+                                OutlinedButton(
+                                    onClick = { viewModel.archiveCustomCategory(cat.id, cat.isArchived != true) },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                ) { Text(if (cat.isArchived == true) "Restore" else "Archive", fontSize = 11.sp) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. Unplanned Time Logs List (if any today)
+        if (dayUnplannedLogs.isNotEmpty()) {
+            item {
+                SanctuarySectionCard(title = "UNPLANNED INTERVALS LOGGED TODAY (${dayUnplannedLogs.size})") {
+                    dayUnplannedLogs.forEach { log ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("${log.startTime}–${log.endTime} • ${log.title}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                                if (log.hasConflictWithPlanned == true) {
+                                    Text("⚠ Overlaps planned block", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                }
+                            }
+                            Text("${log.durationMinutes}m", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+
+        // 6. Unscheduled Backlog Pool & Ideas Drawer
+        item {
+            SanctuarySectionCard(
+                title = "BACKLOG POOL (${backlogPool.size})",
+                actionLabel = if (showIdeasDrawer) "Hide Ideas" else "Ideas Drawer",
+                onAction = { showIdeasDrawer = !showIdeasDrawer }
+            ) {
+                OutlinedTextField(
+                    value = backlogQuery,
+                    onValueChange = { backlogQuery = it },
+                    placeholder = { Text("Search backlog...") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (backlogPool.isEmpty()) {
+                    Text("Backlog pool empty — everything is placed!", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    backlogPool.take(6).forEach { item ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(item.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                                Text("${item.estimatedDurationMinutes}m • ${item.category}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val dur = item.estimatedDurationMinutes.coerceAtLeast(15)
+                                    val slot = TimeBlockingEngine.findNextFreeSlot(connectedDayBlocks, dur)
+                                    val start = slot?.first ?: "16:00"
+                                    val end = slot?.second ?: DateTimeUtils.calculateEndTime(start, dur)
+                                    viewModel.saveTimeBlock(
+                                        item.copy(
+                                            date = selectedDate,
+                                            scheduledTime = start,
+                                            plannedEndTime = end,
+                                            inTimeline = true
+                                        )
+                                    )
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Icon(Icons.Default.AutoFixHigh, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Auto-Fit", fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+
+                if (showIdeasDrawer) {
+                    HorizontalDivider()
+                    Text("PULL FROM LIBRARY & JOURNAL", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                    appState.bookResources.take(2).forEach { bk ->
+                        IdeaPullRow("📖 Read: ${bk.title}", 25) { title ->
+                            val slot = TimeBlockingEngine.findNextFreeSlot(connectedDayBlocks, 25)?.first ?: "20:00"
+                            viewModel.saveTimeBlock(
+                                TimeBlockTask(
+                                    id = "tb_${System.currentTimeMillis()}",
+                                    title = title,
+                                    category = "deep-work",
+                                    estimatedDurationMinutes = 25,
+                                    actualDurationMinutes = 25,
+                                    scheduledTime = slot,
+                                    plannedEndTime = DateTimeUtils.calculateEndTime(slot, 25),
+                                    date = selectedDate,
+                                    inTimeline = true
+                                )
+                            )
+                        }
+                    }
+                    appState.videoResources.take(2).forEach { vid ->
+                        IdeaPullRow("🎬 Study: ${vid.title}", 30) { title ->
+                            val slot = TimeBlockingEngine.findNextFreeSlot(connectedDayBlocks, 30)?.first ?: "19:00"
+                            viewModel.saveTimeBlock(
+                                TimeBlockTask(
+                                    id = "tb_${System.currentTimeMillis()}",
+                                    title = title,
+                                    category = "deep-work",
+                                    estimatedDurationMinutes = 30,
+                                    actualDurationMinutes = 30,
+                                    scheduledTime = slot,
+                                    plannedEndTime = DateTimeUtils.calculateEndTime(slot, 30),
+                                    date = selectedDate,
+                                    inTimeline = true
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 7. Whole-Session Day Note <-> Journal Sync Card
+        item {
+            SanctuarySectionCard(
+                title = "WHOLE-SESSION NOTE (JOURNAL SYNC)",
+                actionLabel = "Save Sync",
+                onAction = { viewModel.syncWholeSessionDayNote(selectedDate, dayNoteDraft) }
+            ) {
+                OutlinedTextField(
+                    value = dayNoteDraft,
+                    onValueChange = { dayNoteDraft = it },
+                    placeholder = { Text("Reflect on today's time execution... Syncs with Reflect journal") },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+
+    if (showBlockDialog) {
+        CreateOrEditTimeBlockDialog(
+            initialBlock = editingBlock,
+            defaultDate = selectedDate,
+            defaultStartTime = createDefaultTime,
+            categories = tbState.categories,
+            existingDayBlocks = connectedDayBlocks,
+            onDismiss = { showBlockDialog = false; editingBlock = null },
+            onSave = { viewModel.saveTimeBlock(it) }
+        )
+    }
+
+    if (checkInTarget != null) {
+        EndOfBlockCheckInDialog(
+            block = checkInTarget!!,
+            onDismiss = { checkInTarget = null },
+            onSubmit = { outcome, dur, act, notes, reason ->
+                viewModel.completeTimeBlockWithCheckIn(checkInTarget!!.id, outcome, dur, act, notes, reason)
+            }
+        )
+    }
+
+    if (showSplitDialog) {
+        ConsecutiveRangeSplitDialog(
+            defaultDate = selectedDate,
+            categories = tbState.categories,
+            onDismiss = { showSplitDialog = false },
+            onSplit = { d, start, segs -> viewModel.splitConsecutiveRange(d, start, segments = segs) }
+        )
+    }
+
+    if (showUnplannedDialog) {
+        UnplannedTimeLogDialog(
+            dateStr = selectedDate,
+            plannedTasks = tbState.tasks,
+            categories = tbState.categories,
+            onDismiss = { showUnplannedDialog = false },
+            onSave = { s, e, t, c, n -> viewModel.logUnplannedTime(selectedDate, s, e, t, c, n) }
+        )
+    }
+
+    if (showShutdownDialog) {
+        DailyShutdownRitualDialog(
+            dateStr = selectedDate,
+            tasks = tbState.tasks,
+            onDismiss = { showShutdownDialog = false },
+            onConfirmShutdown = { roll -> viewModel.performDailyShutdown(selectedDate, roll) }
+        )
+    }
+}
+
+@Composable
+private fun GoogleCalendarGridCompose(
+    tasks: List<TimeBlockTask>,
+    selectedDate: String,
+    isToday: Boolean,
+    currentMinutes: Int,
+    categoryMap: Map<String, CategoryTag>,
+    onSelectTask: (TimeBlockTask) -> Unit,
+    onEditTask: (TimeBlockTask) -> Unit,
+    onQuickCreateAtTime: (String) -> Unit,
+    onStartFocus: (TimeBlockTask) -> Unit
+) {
+    val startHour = 6
+    val endHour = 23
+    val hourHeight = 62.dp
+    val totalHeight = hourHeight * (endHour - startHour + 1)
+    val density = LocalDensity.current
+    val layoutBlocks = remember(tasks, selectedDate) {
+        TimeBlockingEngine.computeGoogleCalendarGridBlocks(tasks, selectedDate, startHour)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("GOOGLE-STYLE HOURLY GRID", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${layoutBlocks.size} blocks • Tap slot to add", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            Row(modifier = Modifier.fillMaxWidth().height(totalHeight)) {
+                // Time Gutter
+                Column(modifier = Modifier.width(46.dp)) {
+                    for (h in startHour..endHour) {
+                        val lbl = when {
+                            h == 0 -> "12a"
+                            h < 12 -> "${h}a"
+                            h == 12 -> "12p"
+                            else -> "${h - 12}p"
+                        }
+                        Box(modifier = Modifier.height(hourHeight).fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
+                            Text(lbl, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 6.dp, top = 2.dp))
+                        }
+                    }
+                }
+
+                // Multi-column Interactive Canvas Area
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(totalHeight)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                        .pointerInput(selectedDate) {
+                            detectTapGestures { offset ->
+                                val hourPx = with(density) { hourHeight.toPx() }
+                                val clickedTotalMins = startHour * 60 + ((offset.y / hourPx) * 60f).roundToInt()
+                                val rounded15 = ((clickedTotalMins / 15) * 15).coerceIn(startHour * 60, endHour * 60)
+                                onQuickCreateAtTime(DateTimeUtils.formatMinutesToTime(rounded15))
+                            }
+                        }
+                ) {
+                    val canvasW = maxWidth
+                    // Hour divider lines
+                    for (h in startHour..endHour) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .offset(y = hourHeight * (h - startHour))
+                                .height(1.dp)
+                                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                        )
+                    }
+
+                    // Positioned Multi-Column Blocks
+                    layoutBlocks.forEach { lb ->
+                        val blockColor = parseHexColorOrNull(categoryMap[lb.task.category]?.hexColor)
+                            ?: MaterialTheme.colorScheme.primary
+                        val blockX = canvasW * lb.leftFraction
+                        val blockW = canvasW * lb.widthFraction
+                        val blockY = hourHeight * lb.topFractionHours
+                        val blockH = (hourHeight * lb.durationHours).coerceAtLeast(32.dp)
+                        val isDone = lb.task.completed || lb.task.outcome == "completed"
+
+                        Surface(
+                            modifier = Modifier
+                                .offset(x = blockX + 2.dp, y = blockY + 1.dp)
+                                .width((blockW - 4.dp).coerceAtLeast(36.dp))
+                                .height((blockH - 2.dp).coerceAtLeast(30.dp))
+                                .clickable { onSelectTask(lb.task) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isDone) blockColor.copy(alpha = 0.22f) else blockColor.copy(alpha = 0.86f),
+                            border = BorderStroke(1.dp, blockColor)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 3.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${lb.task.scheduledTime} ${lb.task.title}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isDone) MaterialTheme.colorScheme.onSurface else Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
+                                    )
+                                    if (blockH >= 46.dp) {
+                                        Text(
+                                            text = "${lb.task.estimatedDurationMinutes}m ${if (lb.task.hardAlarmEnabled == true) "🔥" else ""}",
+                                            fontSize = 9.sp,
+                                            color = if (isDone) MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.88f)
+                                        )
+                                    }
+                                }
+                                Row {
+                                    IconButton(onClick = { onEditTask(lb.task) }, modifier = Modifier.size(22.dp)) {
+                                        Icon(Icons.Default.Edit, contentDescription = "Edit", tint = if (isDone) MaterialTheme.colorScheme.onSurface else Color.White, modifier = Modifier.size(13.dp))
+                                    }
+                                    IconButton(onClick = { onStartFocus(lb.task) }, modifier = Modifier.size(22.dp)) {
+                                        Icon(Icons.Default.PlayArrow, contentDescription = "Focus", tint = if (isDone) MaterialTheme.colorScheme.onSurface else Color.White, modifier = Modifier.size(14.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Live NOW Indicator Bar
+                    if (isToday && currentMinutes in (startHour * 60)..((endHour + 1) * 60)) {
+                        val nowY = hourHeight * ((currentMinutes - startHour * 60) / 60f)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().offset(y = nowY),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(color = Color(0xFFEF4444), shape = RoundedCornerShape(4.dp)) {
+                                Text("NOW", fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color.White, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                            }
+                            Box(modifier = Modifier.weight(1f).height(2.dp).background(Color(0xFFEF4444)))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimeBlockRowCard(
+    block: TimeBlockTask,
+    category: CategoryTag?,
+    onCheckIn: () -> Unit,
+    onEdit: () -> Unit,
+    onFocus: () -> Unit,
+    onAdjustMinutes: (Int) -> Unit,
+    onSendToPool: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val pva = remember(block) { TimeBlockingEngine.computeTaskPlannedVsActual(block) }
+    val isDone = block.completed || block.outcome == "completed"
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, if (isDone) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "${category?.icon ?: "📌"} ${block.scheduledTime}–${pva.plannedEndTime} • ${block.title}",
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
+                    )
+                    Text("Planned ${pva.plannedDurationMinutes}m • Actual ${pva.actualDurationMinutes}m (${pva.differenceLabel})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (block.hardAlarmEnabled == true) {
+                    Icon(Icons.Default.Alarm, contentDescription = "Hard Alarm", tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { onAdjustMinutes(-15) }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Remove, contentDescription = "-15m", modifier = Modifier.size(16.dp)) }
+                IconButton(onClick = { onAdjustMinutes(15) }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Add, contentDescription = "+15m", modifier = Modifier.size(16.dp)) }
+                OutlinedButton(onClick = onFocus, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("Focus", fontSize = 11.sp) }
+                Button(onClick = onCheckIn, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(3.dp))
+                    Text(if (isDone) "Update" else "Check In", fontSize = 11.sp)
+                }
+                IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Edit, contentDescription = "Edit", modifier = Modifier.size(15.dp)) }
+                OutlinedButton(onClick = onSendToPool, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)) { Text("Pool", fontSize = 10.sp) }
+                IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Delete, contentDescription = "Delete", modifier = Modifier.size(15.dp)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarSubViewSection(
+    subView: String,
+    selectedDate: String,
+    tasks: List<TimeBlockTask>,
+    categoryMap: Map<String, CategoryTag>,
+    agendaQuery: String,
+    agendaStatus: String,
+    onAgendaQueryChange: (String) -> Unit,
+    onAgendaStatusChange: (String) -> Unit,
+    onSelectDate: (String) -> Unit,
+    onCheckIn: (TimeBlockTask) -> Unit
+) {
+    when (subView) {
+        "3day" -> {
+            val days = listOf(selectedDate, DateTimeUtils.addDays(selectedDate, 1), DateTimeUtils.addDays(selectedDate, 2))
+            SanctuarySectionCard(title = "3-DAY MULTI-COLUMN SCHEDULE") {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    days.forEach { dStr ->
+                        val dTasks = TimeBlockingEngine.sortTimeBlockTasksChronologically(tasks.filter { it.date == dStr && it.inTimeline })
+                        Surface(
+                            modifier = Modifier.weight(1f).clickable { onSelectDate(dStr) },
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, if (dStr == selectedDate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                        ) {
+                            Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(DateTimeUtils.getDayLabel(dStr), fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelSmall)
+                                if (dTasks.isEmpty()) {
+                                    Text("No blocks", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else {
+                                    dTasks.take(5).forEach { bt ->
+                                        Text("${bt.scheduledTime} ${bt.title}", fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        "week" -> {
+            val anchor = LocalDate.parse(selectedDate)
+            val monday = anchor.minusDays(((anchor.dayOfWeek.value - 1).toLong()))
+            val weekDates = (0..6).map { monday.plusDays(it.toLong()) }
+            val workload = remember(tasks, weekDates) { TimeBlockingEngine.computeWeekWorkload(tasks, weekDates) }
+            SanctuarySectionCard(title = "WEEK WORKLOAD (${workload.totalWeekHours}h planned • ${workload.completedWeekHours}h done)") {
+                if (workload.busiestDay != null) {
+                    Text("Busiest: ${workload.busiestDay} • Overloaded days: ${workload.overloadedDayCount}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    workload.days.forEach { day ->
+                        Surface(
+                            modifier = Modifier.weight(1f).clickable { onSelectDate(day.date) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (day.date == selectedDate) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Column(modifier = Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(day.dayName, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("${day.totalHours}h", fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                Text("${day.completedCount}/${day.taskCount}", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        "month" -> {
+            val ym = YearMonth.from(LocalDate.parse(selectedDate))
+            val daysInMonth = (1..ym.lengthOfMonth()).map { ym.atDay(it) }
+            SanctuarySectionCard(title = "MONTH GRID • ${ym.month.name} ${ym.year}") {
+                daysInMonth.chunked(7).forEach { weekRow ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        weekRow.forEach { date ->
+                            val dIso = date.toString()
+                            val count = tasks.count { it.date == dIso && it.inTimeline }
+                            Surface(
+                                modifier = Modifier.weight(1f).clickable { onSelectDate(dIso) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (dIso == selectedDate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Column(modifier = Modifier.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("${date.dayOfMonth}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (dIso == selectedDate) Color.White else MaterialTheme.colorScheme.onSurface)
+                                    Text(if (count > 0) "${count}b" else "·", fontSize = 9.sp, color = if (dIso == selectedDate) Color.White else MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                        repeat(7 - weekRow.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+        "schedule" -> {
+            val agenda = remember(tasks, agendaQuery, agendaStatus, selectedDate) {
+                TimeBlockingEngine.filterAgendaItems(tasks, query = agendaQuery, filter = agendaStatus, startDate = selectedDate)
+            }
+            SanctuarySectionCard(title = "CHRONOLOGICAL SCHEDULE (${agenda.size})") {
+                OutlinedTextField(value = agendaQuery, onValueChange = onAgendaQueryChange, placeholder = { Text("Search schedule...") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("all", "pending", "completed").forEach { st ->
+                        FilterChip(selected = agendaStatus == st, onClick = { onAgendaStatusChange(st) }, label = { Text(st, fontSize = 11.sp) })
+                    }
+                }
+                agenda.take(15).forEach { bt ->
+                    val catIcon = categoryMap[bt.category]?.icon ?: "📌"
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { onCheckIn(bt) }.padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("$catIcon ${bt.date} ${bt.scheduledTime} • ${bt.title}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        Text("${bt.estimatedDurationMinutes}m", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+        else -> {
+            val dayList = TimeBlockingEngine.sortTimeBlockTasksChronologically(tasks.filter { it.date == selectedDate && it.inTimeline })
+            SanctuarySectionCard(title = "DAY AGENDA (${dayList.size})") {
+                dayList.forEach { bt ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { onCheckIn(bt) }.padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("${bt.scheduledTime} • ${bt.title}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        Text("${bt.estimatedDurationMinutes}m", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimeBlockingWeeklyHeatmapCard(tasks: List<TimeBlockTask>, selectedDate: String) {
+    val anchor = LocalDate.parse(selectedDate)
+    val weekDays = (6 downTo 0).map { anchor.minusDays(it.toLong()).toString() }
+    val hours = listOf(6, 8, 10, 12, 14, 16, 18, 20, 22)
+
+    SanctuarySectionCard(title = "7-DAY INTENSITY HEATMAP (06:00–22:00)") {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Spacer(Modifier.width(34.dp))
+            weekDays.forEach { d ->
+                Text(DateTimeUtils.getDayLabel(d).take(3), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            }
+        }
+        hours.forEach { h ->
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("${h}h", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(34.dp))
+                weekDays.forEach { dStr ->
+                    val mins = tasks.filter { t ->
+                        t.date == dStr && t.inTimeline && (t.scheduledTime.substringBefore(":").toIntOrNull() in h..(h + 1))
+                    }.sumOf { it.estimatedDurationMinutes }
+                    val alpha = when {
+                        mins >= 60 -> 0.95f
+                        mins >= 30 -> 0.6f
+                        mins > 0 -> 0.3f
+                        else -> 0.08f
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(22.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = alpha)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (mins > 0) Text("${mins}", fontSize = 8.sp, color = if (alpha > 0.5f) Color.White else MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun MetricMiniPill(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black)
+        }
+    }
+}
+
+@Composable
+private fun IdeaPullRow(title: String, minutes: Int, onAutoSchedule: (String) -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        OutlinedButton(onClick = { onAutoSchedule(title) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+            Text("Schedule ${minutes}m", fontSize = 10.sp)
+        }
+    }
+}

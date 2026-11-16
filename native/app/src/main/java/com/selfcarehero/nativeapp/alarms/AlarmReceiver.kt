@@ -42,6 +42,9 @@ class AlarmReceiver : BroadcastReceiver() {
                 val message = intent.getStringExtra(EXTRA_MESSAGE) ?: "Time for your scheduled check-in."
                 val deliveryMode = intent.getStringExtra(EXTRA_DELIVERY_MODE) ?: "normal"
                 val snoozeMins = intent.getIntExtra(EXTRA_SNOOZE_MINUTES, 10)
+                val soundPreset = intent.getStringExtra(EXTRA_SOUND_PRESET) ?: "chime"
+                val customAudioUrl = intent.getStringExtra(EXTRA_CUSTOM_AUDIO_URL)
+                val vibrationPattern = intent.getStringExtra(EXTRA_VIBRATION_PATTERN) ?: "pulse"
                 val reqCode = intent.getIntExtra(EXTRA_REQUEST_CODE, sourceId.hashCode() and 0x7FFFFFFF)
                 val notifId = (reqCode % 900_000) + 1000
 
@@ -103,6 +106,9 @@ class AlarmReceiver : BroadcastReceiver() {
                                 message = message,
                                 deliveryMode = deliveryMode,
                                 snoozeMins = snoozeMins,
+                                soundPreset = soundPreset,
+                                customAudioUrl = customAudioUrl,
+                                vibrationPattern = vibrationPattern,
                                 requestCode = reqCode
                             )
                         } else {
@@ -149,6 +155,9 @@ class AlarmReceiver : BroadcastReceiver() {
         message: String,
         deliveryMode: String,
         snoozeMins: Int,
+        soundPreset: String,
+        customAudioUrl: String?,
+        vibrationPattern: String,
         requestCode: Int
     ) {
         val fullScreenIntent = Intent(context, HardAlarmActivity::class.java).apply {
@@ -163,6 +172,9 @@ class AlarmReceiver : BroadcastReceiver() {
             putExtra(EXTRA_MESSAGE, message)
             putExtra(EXTRA_DELIVERY_MODE, deliveryMode)
             putExtra(EXTRA_SNOOZE_MINUTES, snoozeMins)
+            putExtra(EXTRA_SOUND_PRESET, soundPreset)
+            putExtra(EXTRA_CUSTOM_AUDIO_URL, customAudioUrl)
+            putExtra(EXTRA_VIBRATION_PATTERN, vibrationPattern)
             putExtra(EXTRA_NOTIFICATION_ID, notifId)
         }
 
@@ -290,6 +302,8 @@ class AlarmReceiver : BroadcastReceiver() {
         const val EXTRA_DELIVERY_MODE = "extra_delivery_mode"
         const val EXTRA_SNOOZE_MINUTES = "extra_snooze_minutes"
         const val EXTRA_CATEGORY = "extra_category"
+        const val EXTRA_SOUND_PRESET = "extra_sound_preset"
+        const val EXTRA_CUSTOM_AUDIO_URL = "extra_custom_audio_url"
         const val EXTRA_VIBRATION_PATTERN = "extra_vibration_pattern"
         const val EXTRA_REQUEST_CODE = "extra_request_code"
         const val EXTRA_NOTIFICATION_ID = "extra_notification_id"

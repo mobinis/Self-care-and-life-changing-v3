@@ -1,0 +1,1759 @@
+package com.selfcarehero.nativeapp.ui
+
+import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import com.selfcarehero.nativeapp.alarms.AlarmChannelManager
+import com.selfcarehero.nativeapp.alarms.AlarmPermissionSnapshot
+import com.selfcarehero.nativeapp.alarms.NativeAlarmScheduler
+import com.selfcarehero.nativeapp.data.AlarmReminderEntity
+import com.selfcarehero.nativeapp.data.FrictionLogEntity
+import com.selfcarehero.nativeapp.data.SanctuaryRepository
+import com.selfcarehero.nativeapp.data.UserPreferencesSnapshot
+import com.selfcarehero.nativeapp.domain.ActivityRecord
+import com.selfcarehero.nativeapp.domain.AdaptiveReminderEngine
+import com.selfcarehero.nativeapp.domain.AdaptiveReminderItem
+import com.selfcarehero.nativeapp.domain.AiChatMessage
+import com.selfcarehero.nativeapp.domain.AlertItem
+import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
+import com.selfcarehero.nativeapp.domain.AntiGoalItem
+import com.selfcarehero.nativeapp.domain.AppState
+import com.selfcarehero.nativeapp.domain.BackupValidationResult
+import com.selfcarehero.nativeapp.domain.BookResourceItem
+import com.selfcarehero.nativeapp.domain.CategoryTag
+import com.selfcarehero.nativeapp.domain.CompoundingMetric
+import com.selfcarehero.nativeapp.domain.ConnectedGoal
+import com.selfcarehero.nativeapp.domain.ConnectedTask
+import com.selfcarehero.nativeapp.domain.ConnectedTimeBlock
+import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.EncryptedBackupCodec
+import com.selfcarehero.nativeapp.domain.EventRecord
+import com.selfcarehero.nativeapp.domain.ExerciseItem
+import com.selfcarehero.nativeapp.domain.ExplorationItem
+import com.selfcarehero.nativeapp.domain.FrictionLogEntry
+import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
+import com.selfcarehero.nativeapp.domain.GoodDeedEntry
+import com.selfcarehero.nativeapp.domain.GrowthLabHelpers
+import com.selfcarehero.nativeapp.domain.HabitContract
+import com.selfcarehero.nativeapp.domain.HierarchicalMilestone
+import com.selfcarehero.nativeapp.domain.ImpactDeedRecord
+import com.selfcarehero.nativeapp.domain.JournalEntry
+import com.selfcarehero.nativeapp.domain.LearnItem
+import com.selfcarehero.nativeapp.domain.LearnedItem
+import com.selfcarehero.nativeapp.domain.MeasurableTarget
+import com.selfcarehero.nativeapp.domain.MultiDayAlarm
+import com.selfcarehero.nativeapp.domain.NodeItem
+import com.selfcarehero.nativeapp.domain.OfflineCopilotEngine
+import com.selfcarehero.nativeapp.domain.QuickAddGoalParams
+import com.selfcarehero.nativeapp.domain.QuickAddTaskParams
+import com.selfcarehero.nativeapp.domain.QuickAddTimeBlockParams
+import com.selfcarehero.nativeapp.domain.RelationshipContact
+import com.selfcarehero.nativeapp.domain.RelationshipEngine
+import com.selfcarehero.nativeapp.domain.ReviewPeriodSummary
+import com.selfcarehero.nativeapp.domain.RoadmapGoal
+import com.selfcarehero.nativeapp.domain.RoadmapStep
+import com.selfcarehero.nativeapp.domain.RoutineFlow
+import com.selfcarehero.nativeapp.domain.SM2ReviewInput
+import com.selfcarehero.nativeapp.domain.ScreenTimeAppUsage
+import com.selfcarehero.nativeapp.domain.ScreenTimeSessionRecord
+import com.selfcarehero.nativeapp.domain.SeedDataFactory
+import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
+import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
+import com.selfcarehero.nativeapp.domain.TimeBlockTask
+import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
+import com.selfcarehero.nativeapp.domain.TransformationCycle
+import com.selfcarehero.nativeapp.domain.TransformationDomain
+import com.selfcarehero.nativeapp.domain.UnplannedTimeLog
+import com.selfcarehero.nativeapp.domain.UrgeItem
+import com.selfcarehero.nativeapp.domain.VideoResourceItem
+import com.selfcarehero.nativeapp.domain.VirtueRecord
+import com.selfcarehero.nativeapp.domain.WeeklyReviewEntry
+import com.selfcarehero.nativeapp.domain.WorkoutExerciseLog
+import com.selfcarehero.nativeapp.domain.WorkoutRoutineExercise
+import com.selfcarehero.nativeapp.domain.WorkoutRoutineTemplate
+import com.selfcarehero.nativeapp.domain.WorkoutSessionRecord
+import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
+import com.selfcarehero.nativeapp.importexport.BackupSafManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import java.time.LocalDate
+import kotlin.math.max
+import kotlin.math.min
+
+enum class SanctuaryRoute(val route: String, val label: String) {
+    TODAY("today", "Home"),
+    TIME_BLOCK("timeblocking", "Time Block"),
+    GROWTH("growth", "Growth"),
+    INSIGHTS("insights", "Insights"),
+    REFLECT("reflect", "Reflect"),
+    URGE("urge", "Urge Surfing"),
+    SETTINGS("settings", "Settings"),
+    REMINDERS("reminders", "Alarms & Reminders")
+}
+
+enum class GrowthHub(val id: String, val label: String, val emoji: String) {
+    DOMAINS("domains", "Domains", "🌐"),
+    THINGS_LEARNED("things_learned", "Things I Learned", "💎"),
+    ROADMAP("roadmap", "Roadmap", "🧭"),
+    MINDMAP("mindmap", "Mind Map", "🌿"),
+    BODY("body", "Calisthenics", "💪"),
+    STUDIO("studio", "Transformation", "✨"),
+    LAB("lab", "Progression Lab", "🎯"),
+    RECALL("recall", "Feynman Recall", "🧠"),
+    LIBRARY("library", "Library", "📚"),
+    EXPLORATION("exploration", "Explorations", "💡"),
+    COMPOUNDING("compounding", "Compounding", "📈")
+}
+
+class SanctuaryViewModel(
+    application: Application,
+    private val savedStateHandle: SavedStateHandle
+) : AndroidViewModel(application) {
+
+    val repository = SanctuaryRepository(application)
+    val scheduler = NativeAlarmScheduler(application)
+    val safManager = BackupSafManager(application)
+
+    val appState: StateFlow<AppState> = repository.appStateFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, SeedDataFactory.createInitialState())
+
+    val prefs: StateFlow<UserPreferencesSnapshot> = repository.settingsStore.preferencesFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, UserPreferencesSnapshot())
+
+    val alarms: StateFlow<List<AlarmReminderEntity>> = repository.alarmsFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val frictionLogs: StateFlow<List<FrictionLogEntity>> = repository.frictionLogsFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val activeReminders: StateFlow<List<AdaptiveReminderItem>> = combine(appState, prefs) { st, _ ->
+        AdaptiveReminderEngine.generateAdaptiveReminders(st)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _selectedGrowthHub = MutableStateFlow(
+        GrowthHub.entries.firstOrNull { it.id == savedStateHandle.get<String>("growthHub") } ?: GrowthHub.DOMAINS
+    )
+    val selectedGrowthHub: StateFlow<GrowthHub> = _selectedGrowthHub.asStateFlow()
+
+    private val _isUnlocked = MutableStateFlow(savedStateHandle.get<Boolean>("isUnlocked") ?: false)
+    val isUnlocked: StateFlow<Boolean> = _isUnlocked.asStateFlow()
+
+    private val _permissionSnapshot = MutableStateFlow(scheduler.getPermissionSnapshot())
+    val permissionSnapshot: StateFlow<AlarmPermissionSnapshot> = _permissionSnapshot.asStateFlow()
+
+    private val _toastMessage = MutableStateFlow<String?>(null)
+    val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
+
+    private val _showActionSheet = MutableStateFlow(false)
+    val showActionSheet: StateFlow<Boolean> = _showActionSheet.asStateFlow()
+
+    private val _showQuickAdd = MutableStateFlow(false)
+    val showQuickAdd: StateFlow<Boolean> = _showQuickAdd.asStateFlow()
+
+    private val _showBreathPacer = MutableStateFlow(false)
+    val showBreathPacer: StateFlow<Boolean> = _showBreathPacer.asStateFlow()
+
+    private val _showFocusSession = MutableStateFlow(false)
+    val showFocusSession: StateFlow<Boolean> = _showFocusSession.asStateFlow()
+
+    private val _focusLinkedBlockId = MutableStateFlow<String?>(null)
+    val focusLinkedBlockId: StateFlow<String?> = _focusLinkedBlockId.asStateFlow()
+
+    private val _showCopilot = MutableStateFlow(false)
+    val showCopilot: StateFlow<Boolean> = _showCopilot.asStateFlow()
+
+    private val _showBackupHub = MutableStateFlow(false)
+    val showBackupHub: StateFlow<Boolean> = _showBackupHub.asStateFlow()
+
+    private val _pendingImportPreview = MutableStateFlow<BackupValidationResult?>(null)
+    val pendingImportPreview: StateFlow<BackupValidationResult?> = _pendingImportPreview.asStateFlow()
+
+    private val _activeRoutine = MutableStateFlow<RoutineFlow?>(null)
+    val activeRoutine: StateFlow<RoutineFlow?> = _activeRoutine.asStateFlow()
+
+    private val _encryptedSyncToken = MutableStateFlow("")
+    val encryptedSyncToken: StateFlow<String> = _encryptedSyncToken.asStateFlow()
+
+    init {
+        AlarmChannelManager.ensureChannels(application)
+        viewModelScope.launch(Dispatchers.IO) {
+            val loaded = repository.ensureInitialized()
+            scheduler.scheduleAllFromRoom()
+            // Update comeback bonus check
+            val today = DateTimeUtils.todayStr()
+            if (loaded.lastVisitDate.isNotBlank() && loaded.lastVisitDate != today) {
+                val cb = XpAndStreakEngine.evaluateComebackBonus(loaded.lastVisitDate, today)
+                val updated = loaded.copy(
+                    lastVisitDate = today,
+                    comebackBonus = cb ?: loaded.comebackBonus
+                )
+                repository.persistFullState(updated)
+            }
+        }
+    }
+
+    fun selectGrowthHub(hub: GrowthHub) {
+        _selectedGrowthHub.value = hub
+        savedStateHandle["growthHub"] = hub.id
+    }
+
+    fun markUnlocked() {
+        _isUnlocked.value = true
+        savedStateHandle["isUnlocked"] = true
+    }
+
+    fun lockSession() {
+        _isUnlocked.value = false
+        savedStateHandle["isUnlocked"] = false
+    }
+
+    fun refreshPermissions() {
+        _permissionSnapshot.value = scheduler.getPermissionSnapshot()
+    }
+
+    fun setActionSheetOpen(open: Boolean) { _showActionSheet.value = open }
+    fun setQuickAddOpen(open: Boolean) { _showQuickAdd.value = open }
+    fun setBreathPacerOpen(open: Boolean) { _showBreathPacer.value = open }
+    fun setCopilotOpen(open: Boolean) { _showCopilot.value = open }
+    fun setBackupHubOpen(open: Boolean) { _showBackupHub.value = open }
+    fun setActiveRoutine(routine: RoutineFlow?) { _activeRoutine.value = routine }
+
+    fun openFocusSession(linkedBlockId: String? = null) {
+        _focusLinkedBlockId.value = linkedBlockId
+        _showFocusSession.value = true
+    }
+
+    fun closeFocusSession() {
+        _showFocusSession.value = false
+        _focusLinkedBlockId.value = null
+    }
+
+    fun completeFocusSession(blockId: String?, durationMinutes: Int, title: String) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        val xp = max(15, durationMinutes)
+        val coins = max(2, durationMinutes / 10)
+        updateState(toast = "🍅 Focus sprint '$title' complete! +$xp XP, +$coins 🪙") { s ->
+            var nextState = s.copy(
+                ev = s.ev + EventRecord(t = now, d = today, n = "focus_${blockId ?: now}", c = 1, x = xp),
+                coins = s.coins + coins
+            )
+            if (!blockId.isNullOrBlank()) {
+                val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(nextState)
+                val nextTasks = tbState.tasks.map { tb ->
+                    if (tb.id == blockId) {
+                        tb.copy(
+                            completed = true,
+                            completedAt = java.time.Instant.ofEpochMilli(now).toString(),
+                            outcome = "completed",
+                            actualDurationMinutes = max(1, durationMinutes),
+                            checkInStatus = "resolved"
+                        )
+                    } else tb
+                }
+                nextState = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), nextState, now)
+            }
+            nextState
+        }
+    }
+
+    fun showToast(message: String) {
+        _toastMessage.value = message
+        viewModelScope.launch {
+            delay(2800)
+            if (_toastMessage.value == message) {
+                _toastMessage.value = null
+            }
+        }
+    }
+
+    private fun updateState(
+        rescheduleAlarms: Boolean = false,
+        toast: String? = null,
+        transform: (AppState) -> AppState
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val current = repository.getCurrentAppStateSync()
+            val next = transform(current)
+            val beforeLvl = XpAndStreakEngine.computeProgression(current.ev).level
+            val afterProg = XpAndStreakEngine.computeProgression(next.ev)
+            repository.persistFullState(next)
+            if (rescheduleAlarms) {
+                scheduler.scheduleAllFromRoom()
+            }
+            if (afterProg.level > beforeLvl) {
+                showToast("🎉 Level Up! You reached Level ${afterProg.level} (${afterProg.rankTitle})!")
+            } else if (toast != null) {
+                showToast(toast)
+            }
+            sendWidgetUpdateBroadcast()
+        }
+    }
+
+    private fun sendWidgetUpdateBroadcast() {
+        runCatching {
+            val intent = Intent("com.selfcarehero.nativeapp.ACTION_WIDGET_UPDATE").apply {
+                setPackage(getApplication<Application>().packageName)
+            }
+            getApplication<Application>().sendBroadcast(intent)
+        }
+    }
+
+    // === THEME, HEADER, MVD & RESILIENCE ===
+    fun toggleDarkMode() {
+        val currentDark = prefs.value.isDarkMode ?: appState.value.isDarkMode
+        val nextDark = !currentDark
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.settingsStore.setDarkMode(nextDark)
+            val curr = repository.getCurrentAppStateSync()
+            repository.persistFullState(curr.copy(isDarkMode = nextDark))
+        }
+    }
+
+    fun toggleMvdMode() {
+        val currentMvd = appState.value.mvdModeEnabled == true
+        val next = !currentMvd
+        updateState(toast = if (next) "🛡️ MVD Essentials Mode ON" else "✨ Full Sanctuary Mode Restored") { s ->
+            s.copy(mvdModeEnabled = next, lowEnergyMode = next)
+        }
+    }
+
+    fun toggleLowEnergy() {
+        val next = !appState.value.lowEnergyMode
+        updateState(toast = if (next) "🔋 Low-Energy Sanctuary Active" else "⚡ Standard Energy Mode") { s ->
+            s.copy(lowEnergyMode = next)
+        }
+    }
+
+    fun setMvdEssentialIds(ids: List<String>) {
+        updateState(toast = "Updated MVD essentials (${ids.size} items)") { s ->
+            s.copy(mvdEssentialTaskIds = ids, lowEnergyEssentialIds = ids)
+        }
+    }
+
+    fun useRestDayToken() {
+        val today = DateTimeUtils.todayStr()
+        updateState { s ->
+            val next = XpAndStreakEngine.useRestDayToken(s, today)
+            if (next != null) {
+                showToast("🛡️ Rest-Day Shield applied! Streak preserved.")
+                next
+            } else {
+                showToast("No Rest-Day Shield tokens left — earn or buy one in Rewards!")
+                s
+            }
+        }
+    }
+
+    fun claimComebackBonus() {
+        val cb = appState.value.comebackBonus ?: return
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        updateState(toast = "🌟 Claimed +${cb.bonusXp} XP & +${cb.bonusCoins} 🪙!") { s ->
+            s.copy(
+                ev = s.ev + EventRecord(t = now, d = today, n = "comeback_bonus", c = 1, x = cb.bonusXp),
+                coins = s.coins + cb.bonusCoins,
+                comebackBonus = cb.copy(pending = false)
+            )
+        }
+    }
+
+    // === HABITS, PILLARS & CONTRACTS ===
+    fun toggleHabit(habitId: String, customXp: Int = 15) {
+        updateState { s -> XpAndStreakEngine.toggleHabit(s, habitId, customXp = customXp) }
+    }
+
+    fun logHabitDelta(habitId: String, countDelta: Int, xpDelta: Int) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        updateState { s ->
+            s.copy(
+                ev = s.ev + EventRecord(t = now, d = today, n = habitId, c = countDelta, x = xpDelta),
+                coins = max(0, s.coins + if (xpDelta > 0) 1 else 0)
+            )
+        }
+    }
+
+    fun setHabitStepLevel(habitId: String, stepIndex: Int) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        updateState(toast = "Step progress saved (+15 XP)") { s ->
+            val nodes = s.nodes.map { if (it.id == habitId) it.copy(sliderLevel = stepIndex) else it }
+            val alreadyToday = s.ev.any { it.n == habitId && it.d == today }
+            val nextEv = if (alreadyToday) s.ev else s.ev + EventRecord(t = now, d = today, n = habitId, c = 1, x = 15)
+            s.copy(nodes = nodes, ev = nextEv, coins = s.coins + if (alreadyToday) 0 else 2)
+        }
+    }
+
+    fun togglePillar(pillarId: String) {
+        updateState { s -> XpAndStreakEngine.togglePillar(s, pillarId) }
+    }
+
+    fun upsertNodeItem(node: NodeItem) {
+        updateState(toast = "Saved '${node.n}'") { s ->
+            val exists = s.nodes.any { it.id == node.id }
+            val nextNodes = if (exists) s.nodes.map { if (it.id == node.id) node else it } else s.nodes + node
+            s.copy(nodes = nextNodes)
+        }
+    }
+
+    fun deleteNodeItem(nodeId: String) {
+        updateState(toast = "Removed item") { s ->
+            s.copy(nodes = s.nodes.filterNot { it.id == nodeId || it.p == nodeId })
+        }
+    }
+
+    fun updateNodeMasteryAndMeta(
+        nodeId: String,
+        masteryLevel: Int,
+        whyLearn: String? = null,
+        lifeBenefits: String? = null,
+        targetDeadline: String? = null,
+        ifThenAnchor: String? = null,
+        emoji: String? = null,
+        updateMetaFields: Boolean = false
+    ) {
+        updateState(toast = if (updateMetaFields) "Updated skill metadata" else "Mastery set to ${masteryLevel.coerceIn(0, 10)}/10") { s ->
+            s.copy(nodes = s.nodes.map { n ->
+                if (n.id == nodeId) {
+                    if (updateMetaFields) {
+                        n.copy(
+                            masteryLevel = masteryLevel.coerceIn(0, 10),
+                            whyLearn = whyLearn?.trim()?.takeIf { it.isNotEmpty() },
+                            lifeBenefits = lifeBenefits?.trim()?.takeIf { it.isNotEmpty() },
+                            targetDeadline = targetDeadline?.trim()?.takeIf { it.isNotEmpty() },
+                            ifThenAnchor = ifThenAnchor?.trim()?.takeIf { it.isNotEmpty() },
+                            e = emoji?.takeIf { it.isNotBlank() } ?: n.e
+                        )
+                    } else {
+                        n.copy(masteryLevel = masteryLevel.coerceIn(0, 10))
+                    }
+                } else n
+            })
+        }
+    }
+
+    fun archiveNodeItem(nodeId: String, archived: Boolean) {
+        updateState(toast = if (archived) "Archived item" else "Restored item") { s ->
+            s.copy(nodes = s.nodes.map { if (it.id == nodeId) it.copy(isArchived = archived) else it })
+        }
+    }
+
+    fun createHabitContract(targetHabitId: String, habitName: String, stakedCoins: Int, targetDays: Int) {
+        val today = DateTimeUtils.todayStr()
+        updateState(toast = "Contract signed: $stakedCoins 🪙 staked!") { s ->
+            val stake = stakedCoins.coerceIn(5, max(5, s.coins))
+            val contract = HabitContract(
+                id = "hc_${System.currentTimeMillis()}",
+                targetHabitId = targetHabitId,
+                targetHabitName = habitName,
+                stakedCoins = stake,
+                startDateStr = today,
+                targetDays = targetDays.coerceIn(3, 30),
+                status = "active"
+            )
+            s.copy(
+                coins = max(0, s.coins - stake),
+                penaltyVaultCoins = s.penaltyVaultCoins + stake,
+                habitContracts = listOf(contract) + s.habitContracts
+            )
+        }
+    }
+
+    fun checkInContract(contractId: String) {
+        val today = DateTimeUtils.todayStr()
+        updateState(toast = "Contract check-in recorded!") { s ->
+            var bonusCoins = 0
+            var wonVault = 0
+            val nextContracts = s.habitContracts.map { c ->
+                if (c.id != contractId || c.status != "active") c
+                else if (today in c.completedDates) c
+                else {
+                    val days = c.daysCompleted + 1
+                    val won = days >= c.targetDays
+                    if (won) {
+                        wonVault = min(s.penaltyVaultCoins, c.stakedCoins)
+                        bonusCoins = (c.stakedCoins * c.multiplierReward).toInt()
+                    }
+                    c.copy(
+                        daysCompleted = days,
+                        lastLoggedDate = today,
+                        completedDates = c.completedDates + today,
+                        status = if (won) "won" else "active"
+                    )
+                }
+            }
+            s.copy(
+                habitContracts = nextContracts,
+                coins = s.coins + bonusCoins,
+                penaltyVaultCoins = max(0, s.penaltyVaultCoins - wonVault)
+            )
+        }
+    }
+
+    fun claimWeeklyQuest(questId: String) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        updateState(toast = "Quest reward claimed!") { s ->
+            var xp = 0
+            var coins = 0
+            val nextQuests = s.weeklyQuests.map { q ->
+                if (q.id == questId && q.isCompleted && !q.isClaimed) {
+                    xp = q.rewardXp
+                    coins = q.rewardCoins
+                    q.copy(isClaimed = true)
+                } else q
+            }
+            val nextEv = if (xp > 0) s.ev + EventRecord(t = now, d = today, n = "quest_$questId", c = 1, x = xp) else s.ev
+            s.copy(weeklyQuests = nextQuests, ev = nextEv, coins = s.coins + coins)
+        }
+    }
+
+    fun completeRoutine(routine: RoutineFlow) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        updateState(toast = "✨ Completed '${routine.name}' (+30 XP, +5 🪙)!") { s ->
+            s.copy(
+                ev = s.ev + EventRecord(t = now, d = today, n = "routine_${routine.id}", c = 1, x = 30),
+                coins = s.coins + 5
+            )
+        }
+    }
+
+    // === SPACED REPETITION, JOURNAL, URGES & VIRTUES ===
+    fun reviewLearnedItem(itemId: String, grade: Int) {
+        val now = System.currentTimeMillis()
+        val today = DateTimeUtils.todayStr()
+        updateState(toast = "SM-2 review saved (+15 XP)") { s ->
+            val updated = s.learnedItems.orEmpty().map { item ->
+                if (item.id == itemId) {
+                    val out = SpacedRepetitionEngine.calculateSM2(
+                        SM2ReviewInput(grade, item.repetitions, item.easeFactor, item.intervalDays)
+                    )
+                    item.copy(
+                        repetitions = out.repetitions,
+                        easeFactor = out.easeFactor,
+                        intervalDays = out.intervalDays,
+                        nextReviewDate = out.nextReviewDate,
+                        masteryLevel = out.masteryLevel,
+                        lastReviewedAt = now,
+                        lastReviewedDate = today,
+                        reviewCount = (item.reviewCount ?: 0) + 1,
+                        updatedAt = now
+                    )
+                } else item
+            }
+            s.copy(
+                learnedItems = updated,
+                ev = s.ev + EventRecord(t = now, d = today, n = "sm2_$itemId", c = 1, x = 15),
+                coins = s.coins + 2
+            )
+        }
+    }
+
+    fun addLearnedItem(title: String, takeaway: String, pillarId: String, category: String, prompt: String? = null, answer: String? = null) {
+        val now = System.currentTimeMillis()
+        val today = DateTimeUtils.todayStr()
+        val item = LearnedItem(
+            id = "li_$now",
+            title = title.trim(),
+            pillarId = pillarId,
+            category = category,
+            takeaway = takeaway.trim(),
+            recallPrompt = prompt?.takeIf { it.isNotBlank() },
+            recallAnswer = answer?.takeIf { it.isNotBlank() },
+            nextReviewDate = today,
+            createdAt = now,
+            updatedAt = now
+        )
+        updateState(toast = "Added knowledge card '${item.title}'") { s ->
+            s.copy(learnedItems = listOf(item) + s.learnedItems.orEmpty())
+        }
+    }
+
+    fun addFeynmanLearnItem(title: String, category: String, summary: String, whyNote: String, teachBackNote: String) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        val item = LearnItem(
+            id = "learn_$now",
+            title = title.trim(),
+            category = category,
+            summary = summary.trim(),
+            whyNote = whyNote.trim(),
+            learnedDate = today,
+            teachBackNote = teachBackNote.trim(),
+            reviewCount = 1,
+            lastReviewed = now,
+            masteryRating = 3
+        )
+        updateState(toast = "Saved Feynman insight (+20 XP)") { s ->
+            s.copy(
+                learnStack = listOf(item) + s.learnStack,
+                ev = s.ev + EventRecord(t = now, d = today, n = item.id, c = 1, x = 20),
+                coins = s.coins + 3
+            )
+        }
+    }
+
+    fun saveJournalEntry(text: String, mood: Int, tags: List<String>) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        val entry = JournalEntry(
+            id = "jr_$now",
+            d = today,
+            m = mood.coerceIn(0, 4),
+            t = text.trim(),
+            g = tags
+        )
+        updateState(toast = "Reflection saved (+20 XP, +2 🪙)") { s ->
+            s.copy(
+                jr = listOf(entry) + s.jr,
+                ev = s.ev + EventRecord(t = now, d = today, n = "journal", c = 1, x = 20),
+                coins = s.coins + 2
+            )
+        }
+    }
+
+    fun toggleVirtue(virtueKey: String) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        updateState { s ->
+            val currentList = s.virtueRecords.orEmpty()
+            val todayRec = currentList.firstOrNull { it.date == today } ?: VirtueRecord(date = today, timestamp = now)
+            val nextMap = todayRec.virtues.toMutableMap()
+            nextMap[virtueKey] = !(nextMap[virtueKey] ?: false)
+            val updatedRec = todayRec.copy(virtues = nextMap, timestamp = now)
+            val nextList = if (currentList.any { it.date == today }) {
+                currentList.map { if (it.date == today) updatedRec else it }
+            } else {
+                listOf(updatedRec) + currentList
+            }
+            s.copy(virtueRecords = nextList)
+        }
+    }
+
+    fun submitReviewWizard(
+        periodType: String,
+        winsText: String,
+        frictionTags: List<String>,
+        frictionNotes: String,
+        vitalityRating: Int,
+        commitments: String
+    ) {
+        val today = DateTimeUtils.todayStr()
+        val daysBack = if (periodType == "monthly") 30 else 7
+        val startDate = DateTimeUtils.daysAgoStr(daysBack)
+        val now = System.currentTimeMillis()
+        updateState(toast = "✨ ${periodType.replaceFirstChar { it.uppercase() }} Review completed (+50 XP, +10 🪙)!") { s ->
+            val summary: ReviewPeriodSummary = AnalyticsAndReviewEngine.aggregateReviewPeriodData(s, periodType)
+            val entry = WeeklyReviewEntry(
+                id = "rev_$now",
+                periodType = periodType,
+                weekStartDate = startDate,
+                weekEndDate = today,
+                completedAt = now,
+                winsText = winsText,
+                frictionTags = frictionTags,
+                frictionNotes = frictionNotes,
+                xpAwarded = 50,
+                coinsAwarded = 10,
+                vitalityRating = vitalityRating.coerceIn(1, 5),
+                nextPeriodCommitments = commitments,
+                summary = summary
+            )
+            s.copy(
+                weeklyReviews = listOf(entry) + s.weeklyReviews,
+                ev = s.ev + EventRecord(t = now, d = today, n = "review_$periodType", c = 1, x = 50),
+                coins = s.coins + 10
+            )
+        }
+    }
+
+    fun logUrgeWave(
+        trigger: String,
+        preIntensity: Int,
+        postIntensity: Int,
+        sensations: List<String>,
+        contextTags: List<String>,
+        want: String,
+        choice: String,
+        note: String,
+        outcome: String,
+        durationSeconds: Int
+    ) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        val xp = if (outcome == "SURFED" || outcome == "RESISTED") 25 else 10
+        val coins = if (outcome == "SURFED" || outcome == "RESISTED") 4 else 1
+        val item = UrgeItem(
+            id = "urge_$now",
+            d = today,
+            tm = java.time.LocalTime.now().toString().take(5),
+            trigger = trigger,
+            level = preIntensity,
+            want = want,
+            choice = choice,
+            note = note,
+            preIntensity = preIntensity,
+            postIntensity = postIntensity,
+            somaticSensations = sensations,
+            contextTags = contextTags,
+            outcomeStatus = outcome,
+            durationSeconds = durationSeconds,
+            coinsEarned = coins,
+            xpEarned = xp
+        )
+        updateState(toast = "🌊 Urge wave logged ($outcome) +$xp XP, +$coins 🪙") { s ->
+            s.copy(
+                urges = listOf(item) + s.urges,
+                ev = s.ev + EventRecord(t = now, d = today, n = "urge_surf", c = 1, x = xp),
+                coins = s.coins + coins
+            )
+        }
+    }
+
+    fun addAntiGoal(name: String, triggerCue: String, replacement: String) {
+        val today = DateTimeUtils.todayStr()
+        updateState(toast = "Anti-goal added") { s ->
+            val ag = AntiGoalItem(
+                id = "ag_${System.currentTimeMillis()}",
+                name = name.trim(),
+                triggerCue = triggerCue.trim(),
+                replacementAction = replacement.trim(),
+                cleanStreakDays = 1,
+                lastCleanDate = today
+            )
+            s.copy(antiGoals = listOf(ag) + s.antiGoals)
+        }
+    }
+
+    fun incrementAntiGoalCleanDay(id: String) {
+        val today = DateTimeUtils.todayStr()
+        updateState(toast = "🛡️ Clean day logged (+10 XP)") { s ->
+            s.copy(
+                antiGoals = s.antiGoals.map {
+                    if (it.id == id) it.copy(cleanStreakDays = it.cleanStreakDays + 1, lastCleanDate = today) else it
+                },
+                ev = s.ev + EventRecord(t = System.currentTimeMillis(), d = today, n = id, c = 1, x = 10)
+            )
+        }
+    }
+
+    fun logAntiGoalSlip(id: String) {
+        updateState(toast = "Slip logged cleanly — reset & reflect") { s ->
+            s.copy(
+                antiGoals = s.antiGoals.map {
+                    if (it.id == id) it.copy(cleanStreakDays = 0, slipsCountToday = it.slipsCountToday + 1) else it
+                }
+            )
+        }
+    }
+
+    // === TIME BLOCKING ===
+    fun saveTimeBlock(task: TimeBlockTask) {
+        updateState(rescheduleAlarms = true, toast = "Saved block '${task.title}'") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val exists = tbState.tasks.any { it.id == task.id }
+            val nextTasks = if (exists) tbState.tasks.map { if (it.id == task.id) task else it } else tbState.tasks + task
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), s)
+        }
+    }
+
+    fun deleteTimeBlock(blockId: String) {
+        updateState(rescheduleAlarms = true, toast = "Block deleted") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val nextTasks = tbState.tasks.filterNot { it.id == blockId }
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), s)
+        }
+    }
+
+    fun completeTimeBlockWithCheckIn(
+        blockId: String,
+        outcome: String,
+        actualDurationMinutes: Int,
+        actualActivity: String?,
+        actualNotes: String?,
+        contextReason: String?
+    ) {
+        val nowIso = java.time.Instant.now().toString()
+        val today = DateTimeUtils.todayStr()
+        val nowMs = System.currentTimeMillis()
+        updateState(toast = "Check-in recorded ($outcome)") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val isCompleted = outcome == "completed" || outcome == "overran"
+            val nextTasks = tbState.tasks.map { tb ->
+                if (tb.id == blockId) {
+                    tb.copy(
+                        completed = isCompleted,
+                        completedAt = if (isCompleted) nowIso else tb.completedAt,
+                        outcome = outcome,
+                        actualDurationMinutes = max(1, actualDurationMinutes),
+                        actualActivity = actualActivity?.takeIf { it.isNotBlank() } ?: tb.title,
+                        actualNotes = actualNotes?.takeIf { it.isNotBlank() },
+                        contextReason = contextReason?.takeIf { it.isNotBlank() },
+                        checkInStatus = "resolved",
+                        checkInCompletedAt = nowIso
+                    )
+                } else tb
+            }
+            val synced = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), s, nowMs)
+            if (isCompleted) {
+                synced.copy(
+                    ev = synced.ev + EventRecord(t = nowMs, d = today, n = blockId, c = 1, x = 20),
+                    coins = synced.coins + 3
+                )
+            } else synced
+        }
+    }
+
+    fun splitConsecutiveRange(
+        dateStr: String,
+        startTime: String,
+        endTime: String = "",
+        segments: List<com.selfcarehero.nativeapp.domain.ConsecutiveBlockSegmentInput>
+    ) {
+        val now = System.currentTimeMillis()
+        updateState(rescheduleAlarms = true, toast = "Split range into ${segments.size} sequential blocks") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val created = TimeBlockingEngine.createConsecutiveBlockSeries(
+                parentRangeId = "rng_$now",
+                startSlot = startTime,
+                date = dateStr,
+                segments = segments,
+                nowMs = now
+            )
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = tbState.tasks + created), s, now)
+        }
+    }
+
+    fun logUnplannedTime(dateStr: String, startTime: String, endTime: String, title: String, category: String, notes: String?) {
+        val now = System.currentTimeMillis()
+        updateState(toast = "Logged unplanned time interval") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val startM = DateTimeUtils.parseTimeMinutes(startTime)
+            val endM = DateTimeUtils.parseTimeMinutes(endTime)
+            val dur = max(5, endM - startM)
+            val overlap = TimeBlockingEngine.checkUnplannedTimeOverlap(
+                date = dateStr,
+                startTime = startTime,
+                endTime = endTime,
+                durationMinutes = dur,
+                plannedTasks = tbState.tasks
+            )
+            val log = UnplannedTimeLog(
+                id = "upl_$now",
+                date = dateStr,
+                startTime = startTime,
+                endTime = endTime,
+                durationMinutes = dur,
+                title = title.trim(),
+                category = category,
+                notes = notes?.takeIf { it.isNotBlank() },
+                createdAt = java.time.Instant.ofEpochMilli(now).toString(),
+                hasConflictWithPlanned = overlap.hasOverlap,
+                conflictDetails = overlap.conflictDetails.takeIf { it.isNotBlank() }
+            )
+            val nextTb = tbState.copy(unplannedTimeLogs = listOf(log) + tbState.unplannedTimeLogs)
+            TimeBlockingEngine.syncTimeBlockingToAppState(nextTb, s, now)
+        }
+    }
+
+    fun addCustomCategory(name: String, icon: String, hexColor: String) {
+        updateState(toast = "Added category '$name'") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val (nextTb, _) = TimeBlockingEngine.addCustomCategory(tbState, name, icon = icon, hexColor = hexColor)
+            TimeBlockingEngine.syncTimeBlockingToAppState(nextTb, s)
+        }
+    }
+
+    fun renameCustomCategory(categoryId: String, newName: String) {
+        updateState(toast = "Renamed category") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val nextTb = TimeBlockingEngine.renameCategory(tbState, categoryId, newName)
+            TimeBlockingEngine.syncTimeBlockingToAppState(nextTb, s)
+        }
+    }
+
+    fun archiveCustomCategory(categoryId: String, archived: Boolean) {
+        updateState(toast = if (archived) "Archived category" else "Restored category") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val nextTb = TimeBlockingEngine.archiveCategory(tbState, categoryId, archived)
+            TimeBlockingEngine.syncTimeBlockingToAppState(nextTb, s)
+        }
+    }
+
+    fun syncWholeSessionDayNote(dateStr: String, noteText: String) {
+        updateState(toast = "Day note synced with Journal") { s ->
+            TimeBlockingEngine.syncDayNoteToJournal(s, dateStr, noteText)
+        }
+    }
+
+    fun performDailyShutdown(dateStr: String, rolloverToTomorrow: Boolean) {
+        val tomorrowStr = LocalDate.parse(dateStr).plusDays(1).toString()
+        updateState(toast = "Daily Shutdown complete!") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val res = TimeBlockingEngine.prepareDailyShutdownRollover(
+                tbState.tasks,
+                dateStr = dateStr,
+                rolloverToTomorrow = rolloverToTomorrow,
+                tomorrowStr = tomorrowStr
+            )
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = res.updatedTasks), s)
+        }
+    }
+
+    // === GROWTH LAB (ROADMAP, MINDMAP, WORKOUTS, STUDIO, LAB, LIBRARY, EXPLORATION, COMPOUNDING, WELLBEING, IMPACT) ===
+    fun saveRoadmapGoal(goal: RoadmapGoal) {
+        updateState(toast = "Saved roadmap goal '${goal.title}'") { s ->
+            val exists = s.roadmapGoals.any { it.id == goal.id }
+            val next = if (exists) s.roadmapGoals.map { if (it.id == goal.id) goal else it } else listOf(goal) + s.roadmapGoals
+            s.copy(roadmapGoals = next)
+        }
+    }
+
+    fun addRoadmapStep(goalId: String, title: String, plannedDate: String?) {
+        val now = System.currentTimeMillis()
+        updateState(toast = "Added roadmap step") { s ->
+            val step = RoadmapStep(
+                id = "rstep_$now",
+                goalId = goalId,
+                title = title.trim(),
+                plannedDate = plannedDate?.takeIf { it.isNotBlank() },
+                order = s.roadmapSteps.count { it.goalId == goalId },
+                createdAt = now,
+                updatedAt = now
+            )
+            s.copy(roadmapSteps = s.roadmapSteps + step)
+        }
+    }
+
+    fun toggleRoadmapStep(stepId: String) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        updateState { s ->
+            var awarded = false
+            val next = s.roadmapSteps.map { st ->
+                if (st.id == stepId) {
+                    val done = !st.isCompleted
+                    if (done) awarded = true
+                    st.copy(isCompleted = done, updatedAt = now)
+                } else st
+            }
+            s.copy(
+                roadmapSteps = next,
+                ev = if (awarded) s.ev + EventRecord(t = now, d = today, n = stepId, c = 1, x = 15) else s.ev
+            )
+        }
+    }
+
+    fun updateRoadmapGoalStatus(goalId: String, status: String) {
+        val now = System.currentTimeMillis()
+        updateState(toast = "Roadmap goal marked $status") { s ->
+            s.copy(roadmapGoals = s.roadmapGoals.map {
+                if (it.id == goalId) it.copy(status = status, updatedAt = now) else it
+            })
+        }
+    }
+
+    fun deleteRoadmapGoal(goalId: String) {
+        updateState(toast = "Removed roadmap goal") { s ->
+            s.copy(
+                roadmapGoals = s.roadmapGoals.filterNot { it.id == goalId },
+                roadmapSteps = s.roadmapSteps.filterNot { it.goalId == goalId }
+            )
+        }
+    }
+
+    fun deleteRoadmapStep(stepId: String) {
+        updateState { s ->
+            s.copy(roadmapSteps = s.roadmapSteps.filterNot { it.id == stepId })
+        }
+    }
+
+    fun saveWorkoutSession(routineName: String, durationMinutes: Int, exercises: List<WorkoutExerciseLog>, notes: String?) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        val totalReps = exercises.sumOf { ex -> ex.sets.filter { it.isCompleted }.sumOf { it.reps } }
+        val totalKg = exercises.sumOf { ex -> ex.sets.filter { it.isCompleted }.sumOf { it.reps * it.weightKg } }
+        val xp = max(25, durationMinutes + totalReps / 4)
+        val coins = 5
+        val session = WorkoutSessionRecord(
+            id = "wo_$now",
+            date = today,
+            timestamp = now,
+            routineName = routineName,
+            durationMinutes = durationMinutes,
+            totalVolumeReps = totalReps,
+            totalVolumeKg = totalKg,
+            exercises = exercises,
+            notes = notes,
+            xpEarned = xp,
+            coinsEarned = coins
+        )
+        updateState(toast = "💪 Workout saved! +$xp XP, +$coins 🪙") { s ->
+            s.copy(
+                workoutSessions = listOf(session) + s.workoutSessions,
+                ev = s.ev + EventRecord(t = now, d = today, n = "workout_$now", c = 1, x = xp),
+                coins = s.coins + coins
+            )
+        }
+    }
+
+    fun addCustomExercise(name: String, pattern: String, primaryMuscle: String, equipment: String, sets: Int, reps: Int) {
+        updateState(toast = "Added exercise '$name'") { s ->
+            val item = ExerciseItem(
+                id = "ex_${System.currentTimeMillis()}",
+                name = name.trim(),
+                pattern = pattern,
+                primaryMuscle = primaryMuscle,
+                equipment = equipment,
+                defaultSets = sets.coerceAtLeast(1),
+                defaultReps = reps.coerceAtLeast(1),
+                isCustom = true
+            )
+            s.copy(exerciseLibrary = listOf(item) + s.exerciseLibrary)
+        }
+    }
+
+    fun addWorkoutTemplate(
+        name: String,
+        description: String,
+        estimatedMinutes: Int,
+        exercises: List<WorkoutRoutineExercise>
+    ) {
+        val now = System.currentTimeMillis()
+        updateState(toast = "Saved routine '$name'") { s ->
+            val tpl = WorkoutRoutineTemplate(
+                id = "wt_$now",
+                name = name.trim(),
+                description = description.trim(),
+                estimatedMinutes = estimatedMinutes.coerceIn(5, 180),
+                exercises = exercises,
+                isCustom = true,
+                createdAt = now
+            )
+            s.copy(workoutTemplates = listOf(tpl) + s.workoutTemplates)
+        }
+    }
+
+    fun deleteWorkoutTemplate(templateId: String) {
+        updateState(toast = "Deleted routine template") { s ->
+            s.copy(workoutTemplates = s.workoutTemplates.filterNot { it.id == templateId })
+        }
+    }
+
+    fun updateTransformationDomain(domain: TransformationDomain) {
+        updateState(toast = "Updated domain '${domain.name}'") { s ->
+            val curr = s.connectedDomains.orEmpty()
+            val next = if (curr.any { it.id == domain.id }) curr.map { if (it.id == domain.id) domain else it } else curr + domain
+            s.copy(connectedDomains = next)
+        }
+    }
+
+    fun startTransformationCycle(domainIds: List<String>, days: Int) {
+        val today = DateTimeUtils.todayStr()
+        val end = LocalDate.parse(today).plusDays(days.toLong()).toString()
+        val now = System.currentTimeMillis()
+        updateState(toast = "Started ${days}-day Transformation Cycle!") { s ->
+            val cycle = TransformationCycle(
+                id = "cyc_$now",
+                domainIds = domainIds,
+                cycleDuration = JsonPrimitive(days),
+                customDays = days,
+                startDate = today,
+                endDate = end,
+                status = "active",
+                createdAt = now,
+                updatedAt = now
+            )
+            s.copy(transformationCycles = listOf(cycle) + s.transformationCycles.orEmpty())
+        }
+    }
+
+    fun completeTransformationCycle(cycleId: String, notes: String?) {
+        val now = System.currentTimeMillis()
+        val today = DateTimeUtils.todayStr()
+        updateState(toast = "✨ Transformation cycle completed (+50 XP, +10 🪙)!") { s ->
+            s.copy(
+                transformationCycles = s.transformationCycles.orEmpty().map { c ->
+                    if (c.id == cycleId) c.copy(status = "completed", reflectionNotes = notes?.takeIf { it.isNotBlank() }, updatedAt = now) else c
+                },
+                ev = s.ev + EventRecord(t = now, d = today, n = "cycle_$cycleId", c = 1, x = 50),
+                coins = s.coins + 10
+            )
+        }
+    }
+
+    fun addMeasurableTarget(title: String, category: String, unit: String, targetValue: Double) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        updateState(toast = "Created target '$title'") { s ->
+            val target = MeasurableTarget(
+                id = "tgt_$now",
+                title = title.trim(),
+                category = category,
+                unit = unit.trim(),
+                targetValue = targetValue.coerceAtLeast(1.0),
+                startDate = today,
+                createdAt = now,
+                updatedAt = now
+            )
+            s.copy(measurableTargets = listOf(target) + s.measurableTargets)
+        }
+    }
+
+    fun logMeasurableTargetProgress(targetId: String, deltaValue: Double, notes: String?) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        updateState(toast = "Logged target progress (+15 XP)") { s ->
+            var title = "Target"
+            var unit = ""
+            val nextTargets = s.measurableTargets.map { t ->
+                if (t.id == targetId) {
+                    title = t.title
+                    unit = t.unit
+                    val nextVal = t.currentProgress + deltaValue
+                    t.copy(
+                        currentProgress = nextVal,
+                        status = if (nextVal >= t.targetValue) "completed" else t.status,
+                        lastLoggedAt = now,
+                        updatedAt = now
+                    )
+                } else t
+            }
+            val rec = ActivityRecord(
+                id = "act_$now",
+                date = today,
+                timestamp = now,
+                title = "$title (+$deltaValue $unit)",
+                domain = "progression",
+                targetId = targetId,
+                value = deltaValue,
+                unit = unit,
+                notes = notes,
+                xpEarned = 15,
+                coinsEarned = 2
+            )
+            s.copy(
+                measurableTargets = nextTargets,
+                activityRecords = listOf(rec) + s.activityRecords,
+                ev = s.ev + EventRecord(t = now, d = today, n = targetId, c = 1, x = 15),
+                coins = s.coins + 2
+            )
+        }
+    }
+
+    fun logBookReadingSession(bookId: String, pagesRead: Int, durationMinutes: Int, quote: String? = null) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        updateState(toast = "📖 Logged $pagesRead pages (+20 XP)") { s ->
+            var addedSession: com.selfcarehero.nativeapp.domain.ReadingSessionRecord? = null
+            val nextBooks = s.bookResources.map { b ->
+                if (b.id == bookId) {
+                    val (ub, rs) = GrowthLabHelpers.applyReadingSession(b, pagesRead, durationMinutes, today, now)
+                    addedSession = rs.copy(favoriteQuote = quote?.takeIf { it.isNotBlank() })
+                    val quotes = if (!quote.isNullOrBlank()) (ub.favoriteQuotes.orEmpty() + quote.trim()) else ub.favoriteQuotes
+                    ub.copy(favoriteQuotes = quotes)
+                } else b
+            }
+            s.copy(
+                bookResources = nextBooks,
+                readingSessions = listOfNotNull(addedSession) + s.readingSessions,
+                ev = s.ev + EventRecord(t = now, d = today, n = "read_$bookId", c = 1, x = 20),
+                coins = s.coins + 3
+            )
+        }
+    }
+
+    fun updateBookStatusAndRating(bookId: String, status: String, rating: Int?) {
+        updateState(toast = "Updated book status") { s ->
+            s.copy(bookResources = s.bookResources.map { b ->
+                if (b.id == bookId) b.copy(status = status, userRating = rating ?: b.userRating) else b
+            })
+        }
+    }
+
+    fun addCustomBook(title: String, author: String, totalPages: Int, category: String) {
+        updateState(toast = "Added '$title' to Library") { s ->
+            val book = BookResourceItem(
+                id = "bk_${System.currentTimeMillis()}",
+                title = title.trim(),
+                author = author.trim().ifBlank { "Self-Study" },
+                totalPages = totalPages.coerceAtLeast(10),
+                category = category,
+                isCustom = true
+            )
+            s.copy(bookResources = listOf(book) + s.bookResources)
+        }
+    }
+
+    fun addMasterclassVideo(title: String, instructor: String, url: String, category: String) {
+        updateState(toast = "Added masterclass '$title'") { s ->
+            val vid = VideoResourceItem(
+                id = "vid_${System.currentTimeMillis()}",
+                title = title.trim(),
+                instructor = instructor.trim(),
+                url = url.trim(),
+                category = category,
+                isCustom = true
+            )
+            s.copy(videoResources = listOf(vid) + s.videoResources)
+        }
+    }
+
+    fun toggleVideoFavorite(videoId: String) {
+        updateState { s ->
+            s.copy(videoResources = s.videoResources.map {
+                if (it.id == videoId) it.copy(isFavorite = !it.isFavorite) else it
+            })
+        }
+    }
+
+    fun addExploration(title: String, description: String, motivation: String) {
+        val now = System.currentTimeMillis()
+        updateState(toast = "Added exploration '$title'") { s ->
+            val item = ExplorationItem(
+                id = "exp_$now",
+                title = title.trim(),
+                description = description.trim(),
+                motivation = motivation.trim(),
+                createdAt = now,
+                updatedAt = now
+            )
+            s.copy(explorationItems = listOf(item) + s.explorationItems.orEmpty())
+        }
+    }
+
+    fun convertExplorationToGoal(explorationId: String) {
+        val now = System.currentTimeMillis()
+        updateState(toast = "🌟 Converted exploration into Connected Goal!") { s ->
+            var createdGoal: ConnectedGoal? = null
+            val nextExp = s.explorationItems.orEmpty().map { item ->
+                if (item.id == explorationId) {
+                    val (updated, goal) = GrowthLabHelpers.convertExplorationToGoal(item, nowMs = now)
+                    createdGoal = goal
+                    updated
+                } else item
+            }
+            s.copy(
+                explorationItems = nextExp,
+                connectedGoals = listOfNotNull(createdGoal) + s.connectedGoals.orEmpty()
+            )
+        }
+    }
+
+    fun addCompoundingMetric(goalTitle: String, unit: String, targetValue: Double) {
+        val now = System.currentTimeMillis()
+        updateState(toast = "Added compounding metric '$goalTitle'") { s ->
+            val metric = CompoundingMetric(
+                id = "cmp_$now",
+                goalId = goalTitle.trim(),
+                unit = unit.trim(),
+                targetValue = targetValue.coerceAtLeast(1.0)
+            )
+            s.copy(compoundingMetrics = listOf(metric) + s.compoundingMetrics.orEmpty())
+        }
+    }
+
+    fun logCompoundingDelta(metricId: String, delta: Double) {
+        val today = DateTimeUtils.todayStr()
+        updateState(toast = "📈 Compounding entry logged (+15 XP)") { s ->
+            val next = s.compoundingMetrics.orEmpty().map { m ->
+                if (m.id == metricId) {
+                    val nextVal = m.currentValue + delta
+                    val pt = com.selfcarehero.nativeapp.domain.CumulativeHistoryPoint(today, delta, nextVal)
+                    m.copy(currentValue = nextVal, cumulativeHistory = m.cumulativeHistory + pt)
+                } else m
+            }
+            s.copy(
+                compoundingMetrics = next,
+                ev = s.ev + EventRecord(t = System.currentTimeMillis(), d = today, n = metricId, c = 1, x = 15)
+            )
+        }
+    }
+
+    fun logScreenTimeSession(appName: String, durationMinutes: Int, isIntentional: Boolean) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        updateState(toast = if (isIntentional) "Logged intentional usage" else "Logged doomscroll awareness") { s ->
+            val session = ScreenTimeSessionRecord(
+                id = "st_$now",
+                appName = appName.trim(),
+                date = today,
+                timestamp = now,
+                durationMinutes = durationMinutes.coerceAtLeast(1),
+                isIntentional = isIntentional
+            )
+            s.copy(screenTimeSessions = listOf(session) + s.screenTimeSessions)
+        }
+    }
+
+    fun addScreenTimeApp(name: String, ceilingMinutes: Int, isRisk: Boolean) {
+        updateState(toast = "Monitored app '$name' added") { s ->
+            val app = ScreenTimeAppUsage(
+                id = "sta_${System.currentTimeMillis()}",
+                name = name.trim(),
+                dailyCeilingMinutes = ceilingMinutes.coerceAtLeast(5),
+                isDoomscrollRisk = isRisk
+            )
+            s.copy(screenTimeApps = listOf(app) + s.screenTimeApps)
+        }
+    }
+
+    fun addRelationshipContact(name: String, relType: String, cadenceDays: Int, channel: String) {
+        updateState(toast = "Added '$name' to Relationship Circle") { s ->
+            val c = RelationshipContact(
+                id = "rel_${System.currentTimeMillis()}",
+                name = name.trim(),
+                relationshipType = relType,
+                targetCadenceDays = cadenceDays.coerceAtLeast(1),
+                preferredChannel = channel
+            )
+            s.copy(relationshipContacts = listOf(c) + s.relationshipContacts)
+        }
+    }
+
+    fun checkInRelationshipContact(contactId: String) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        updateState(toast = "🤝 Check-in logged (+15 XP, +2 🪙)") { s ->
+            var contactName = "Friend"
+            val nextContacts = s.relationshipContacts.map {
+                if (it.id == contactId) {
+                    contactName = it.name
+                    it.copy(lastCheckInDate = today, totalCheckIns = it.totalCheckIns + 1)
+                } else it
+            }
+            val deed = ImpactDeedRecord(
+                id = "imp_$now",
+                title = "Checked in with $contactName",
+                category = "relationship",
+                linkedContactId = contactId,
+                recipientName = contactName,
+                date = today,
+                timestamp = now,
+                xpEarned = 15,
+                coinsEarned = 2
+            )
+            s.copy(
+                relationshipContacts = nextContacts,
+                impactDeeds = listOf(deed) + s.impactDeeds,
+                ev = s.ev + EventRecord(t = now, d = today, n = "rel_$contactId", c = 1, x = 15),
+                coins = s.coins + 2
+            )
+        }
+    }
+
+    fun logImpactOrGoodDeed(title: String, target: String) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        updateState(toast = "💛 Kindness deed logged (+15 XP, +2 🪙)") { s ->
+            val good = GoodDeedEntry(id = "gd_$now", d = today, tm = "12:00", target = target, text = title.trim())
+            val imp = ImpactDeedRecord(id = "imp_$now", title = title.trim(), recipientType = target, date = today, timestamp = now, xpEarned = 15, coinsEarned = 2)
+            s.copy(
+                goodDeeds = listOf(good) + s.goodDeeds,
+                impactDeeds = listOf(imp) + s.impactDeeds,
+                ev = s.ev + EventRecord(t = now, d = today, n = "good_deed", c = 1, x = 15),
+                coins = s.coins + 2
+            )
+        }
+    }
+
+    // === ALARMS, REMINDERS, HORIZON PLANS & FRICTION ===
+    fun upsertMultiDayAlarm(alarm: MultiDayAlarm) {
+        updateState(rescheduleAlarms = true, toast = "Saved alarm '${alarm.label}'") { s ->
+            val existing = s.multiDayAlarms.orEmpty()
+            val next = if (existing.any { it.id == alarm.id }) existing.map { if (it.id == alarm.id) alarm else it } else listOf(alarm) + existing
+            s.copy(multiDayAlarms = next)
+        }
+    }
+
+    fun toggleAlarmByEntityId(entityId: String, enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.toggleAlarmByEntityId(entityId, enabled)
+            scheduler.cancelAlarm(entityId)
+            scheduler.scheduleAllFromRoom()
+            showToast(if (enabled) "Alarm armed" else "Alarm paused")
+        }
+    }
+
+    fun deleteAlarmByEntityId(entityId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            scheduler.cancelAlarm(entityId)
+            repository.deleteAlarmByEntityId(entityId)
+            scheduler.scheduleAllFromRoom()
+            showToast("Alarm deleted")
+        }
+    }
+
+    fun addQuickAlert(alert: AlertItem) {
+        updateState(rescheduleAlarms = true, toast = "Saved alert '${alert.n}'") { s ->
+            s.copy(rm = listOf(alert) + s.rm)
+        }
+    }
+
+    fun updateAdaptiveSettings(allowHardAlarms: Boolean, defaultDeliveryMode: String, quietStart: String, quietEnd: String) {
+        updateState(rescheduleAlarms = true, toast = "Updated delivery & quiet-hours settings") { s ->
+            val base = s.adaptiveReminderSettings ?: AdaptiveReminderEngine.DEFAULT_SETTINGS
+            s.copy(
+                adaptiveReminderSettings = base.copy(
+                    allowHardAlarms = allowHardAlarms,
+                    defaultDeliveryMode = defaultDeliveryMode,
+                    quietHoursStart = quietStart,
+                    quietHoursEnd = quietEnd
+                )
+            )
+        }
+    }
+
+    fun snoozeAdaptiveReminder(reminderId: String, minutes: Int = 30) {
+        val until = System.currentTimeMillis() + minutes * 60_000L
+        updateState(toast = "Snoozed reminder for ${minutes}m") { s ->
+            val base = s.adaptiveReminderSettings ?: AdaptiveReminderEngine.DEFAULT_SETTINGS
+            s.copy(adaptiveReminderSettings = base.copy(snoozedUntil = base.snoozedUntil + (reminderId to until)))
+        }
+    }
+
+    fun dismissAdaptiveReminderToday(reminderId: String) {
+        val today = DateTimeUtils.todayStr()
+        updateState(toast = "Dismissed for today") { s ->
+            val base = s.adaptiveReminderSettings ?: AdaptiveReminderEngine.DEFAULT_SETTINGS
+            s.copy(adaptiveReminderSettings = base.copy(dismissedToday = base.dismissedToday + (reminderId to today)))
+        }
+    }
+
+    fun addFutureHorizonPlan(plan: FutureHorizonPlan) {
+        updateState(rescheduleAlarms = true, toast = "Saved Future Horizon plan '${plan.title}'") { s ->
+            val curr = s.futureHorizonPlans.orEmpty()
+            val next = if (curr.any { it.id == plan.id }) curr.map { if (it.id == plan.id) plan else it } else listOf(plan) + curr
+            s.copy(futureHorizonPlans = next)
+        }
+    }
+
+    fun toggleFutureChecklistItem(planId: String, itemId: String) {
+        updateState { s ->
+            s.copy(futureHorizonPlans = s.futureHorizonPlans.orEmpty().map { p ->
+                if (p.id == planId) {
+                    p.copy(checklistItems = p.checklistItems.map { c ->
+                        if (c.id == itemId) c.copy(completed = !c.completed) else c
+                    })
+                } else p
+            })
+        }
+    }
+
+    fun deleteFutureHorizonPlan(planId: String) {
+        updateState(rescheduleAlarms = true, toast = "Horizon plan removed") { s ->
+            s.copy(futureHorizonPlans = s.futureHorizonPlans.orEmpty().filterNot { it.id == planId })
+        }
+    }
+
+    fun logFrictionReason(taskId: String, taskTitle: String, reason: String, note: String?) {
+        val now = System.currentTimeMillis()
+        updateState(toast = "Friction logged without judgment") { s ->
+            val entry = FrictionLogEntry(
+                id = "fric_$now",
+                taskId = taskId,
+                taskTitle = taskTitle,
+                reason = reason,
+                note = note?.takeIf { it.isNotBlank() },
+                customNote = note?.takeIf { it.isNotBlank() },
+                timestamp = now,
+                actionTaken = "pause"
+            )
+            s.copy(frictionLogs = listOf(entry) + s.frictionLogs.orEmpty())
+        }
+    }
+
+    // === UNIVERSAL QUICK ADD ===
+    fun submitQuickAdd(
+        kind: String, // 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'exploration'
+        title: String,
+        categoryOrPillar: String,
+        durationMinutes: Int,
+        startTime: String,
+        dateStr: String
+    ) {
+        if (title.isBlank()) return
+        val now = System.currentTimeMillis()
+        updateState(rescheduleAlarms = kind == "timeblock", toast = "Created $kind '$title'") { s ->
+            when (kind) {
+                "timeblock" -> {
+                    val tbTask = TimeBlockTask(
+                        id = "tb_$now",
+                        title = title.trim(),
+                        category = categoryOrPillar,
+                        estimatedDurationMinutes = durationMinutes,
+                        actualDurationMinutes = durationMinutes,
+                        scheduledTime = startTime,
+                        plannedEndTime = DateTimeUtils.formatMinutesToTime(DateTimeUtils.parseTimeMinutes(startTime) + durationMinutes),
+                        date = dateStr,
+                        inTimeline = true
+                    )
+                    val connectedBlock = RelationshipEngine.timeBlockTaskToConnectedTimeBlock(tbTask, nowMs = now)
+                    s.copy(
+                        timeBlocks = s.timeBlocks.orEmpty() + tbTask,
+                        connectedTimeBlocks = s.connectedTimeBlocks.orEmpty() + connectedBlock
+                    )
+                }
+                "task" -> {
+                    val (task, tb) = RelationshipEngine.createQuickAddTask(
+                        QuickAddTaskParams(
+                            title = title.trim(),
+                            pillar = categoryOrPillar,
+                            estimatedDurationMinutes = durationMinutes,
+                            scheduledDate = dateStr
+                        ),
+                        nowMs = now
+                    )
+                    s.copy(
+                        connectedTasks = s.connectedTasks.orEmpty() + task,
+                        connectedTimeBlocks = if (tb != null) s.connectedTimeBlocks.orEmpty() + tb else s.connectedTimeBlocks
+                    )
+                }
+                "goal" -> {
+                    val goal = RelationshipEngine.createQuickAddGoal(
+                        QuickAddGoalParams(title = title.trim(), pillar = categoryOrPillar),
+                        nowMs = now
+                    )
+                    s.copy(connectedGoals = s.connectedGoals.orEmpty() + goal)
+                }
+                "exploration" -> {
+                    val item = ExplorationItem(id = "exp_$now", title = title.trim(), createdAt = now, updatedAt = now)
+                    s.copy(explorationItems = listOf(item) + s.explorationItems.orEmpty())
+                }
+                else -> {
+                    val parentPillar = s.nodes.firstOrNull { it.p == "0" && (it.id == categoryOrPillar || it.n.contains(categoryOrPillar, true)) }?.id
+                        ?: s.nodes.firstOrNull { it.p == "0" }?.id
+                        ?: "learn"
+                    val node = NodeItem(
+                        id = "n_$now",
+                        p = parentPillar,
+                        e = if (kind == "skill") "🌱" else "✨",
+                        n = title.trim(),
+                        k = "check",
+                        g = 1,
+                        nature = if (kind == "skill") "skill" else "habit",
+                        routineTime = "anytime"
+                    )
+                    s.copy(nodes = s.nodes + node)
+                }
+            }
+        }
+    }
+
+    // === SETTINGS, REWARDS, PIN, CLEANUP & SAF BACKUP / ENCRYPTED TOKEN ===
+    fun redeemReward(rewardId: String) {
+        updateState { s ->
+            val reward = s.rewardShop.firstOrNull { it.id == rewardId } ?: return@updateState s
+            if (s.coins < reward.cost) {
+                showToast("Need ${reward.cost - s.coins} more coins")
+                s
+            } else {
+                showToast("🎁 Redeemed '${reward.title}'!")
+                val nextShop = s.rewardShop.map {
+                    if (it.id == rewardId) it.copy(redeemedCount = (it.redeemedCount ?: 0) + 1) else it
+                }
+                val extraToken = if (reward.title.contains("Rest", ignoreCase = true) || reward.title.contains("Shield", ignoreCase = true)) 1 else 0
+                s.copy(
+                    coins = s.coins - reward.cost,
+                    restDayTokens = s.restDayTokens + extraToken,
+                    rewardShop = nextShop
+                )
+            }
+        }
+    }
+
+    fun buyRestDayShield(costCoins: Int = 15) {
+        updateState { s ->
+            if (s.coins < costCoins) {
+                showToast("Need ${costCoins - s.coins} more coins for a Rest-Day Shield")
+                s
+            } else {
+                showToast("🛡️ Acquired +1 Rest-Day Shield Token!")
+                s.copy(coins = s.coins - costCoins, restDayTokens = s.restDayTokens + 1)
+            }
+        }
+    }
+
+    fun saveProfile(name: String, coreStatement: String, sprintTitle: String) {
+        val currentPreset = prefs.value.stylePreset
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.settingsStore.setProfileAndTheme(name, currentPreset)
+        }
+        updateState(toast = "Profile & Identity Compass saved") { s ->
+            s.copy(
+                userSettings = buildJsonObject { put("name", JsonPrimitive(name.trim())) },
+                identityCompass = buildJsonObject { put("coreStatement", JsonPrimitive(coreStatement.trim())) },
+                sprintGoal = buildJsonObject { put("title", JsonPrimitive(sprintTitle.trim())) }
+            )
+        }
+    }
+
+    fun updateThemePersonalization(nextTheme: ThemePersonalizationSettings) {
+        val presetName = nextTheme.activePreset ?: nextTheme.preset ?: "modern_glass"
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.settingsStore.setProfileAndTheme(prefs.value.userName, presetName)
+        }
+        updateState(toast = "Updated sanctuary theme ($presetName)") { s ->
+            s.copy(themePersonalization = nextTheme)
+        }
+    }
+
+    fun savePinConfiguration(
+        rawPin: String,
+        lockAppLaunch: Boolean,
+        lockJournal: Boolean,
+        lockUrges: Boolean,
+        lockReviews: Boolean
+    ) {
+        val cleanPin = rawPin.trim()
+        val enabled = cleanPin.length == 4
+        val hash = if (enabled) com.selfcarehero.nativeapp.domain.PinSecurity.hashPin(cleanPin) else ""
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.settingsStore.setPin(
+                rawPin = if (enabled) cleanPin else "",
+                lockApp = lockAppLaunch,
+                lockJournal = lockJournal,
+                lockUrges = lockUrges,
+                lockReviews = lockReviews
+            )
+        }
+        updateState(toast = if (enabled) "🔐 SHA-256 PIN lock saved" else "PIN protection disabled") { s ->
+            s.copy(
+                pinLockEnabled = enabled,
+                pinHash = hash,
+                lockAppLaunch = enabled && lockAppLaunch,
+                lockJournal = enabled && lockJournal,
+                lockUrges = enabled && lockUrges,
+                lockReviews = enabled && lockReviews
+            )
+        }
+    }
+
+    fun clearDemoAndPlaceholders() {
+        val regex = Regex("\\b(test|dummy|placeholder|sample|todo)\\b", RegexOption.IGNORE_CASE)
+        updateState(rescheduleAlarms = true, toast = "🧹 Cleared placeholder/sample items") { s ->
+            s.copy(
+                timeBlocks = s.timeBlocks.orEmpty().filterNot { regex.containsMatchIn(it.title) },
+                connectedTimeBlocks = s.connectedTimeBlocks.orEmpty().filterNot { regex.containsMatchIn(it.title) },
+                advancedReminders = s.advancedReminders.orEmpty().filterNot { regex.containsMatchIn(it.title) },
+                multiDayAlarms = s.multiDayAlarms.orEmpty().filterNot { regex.containsMatchIn(it.label) },
+                nodes = s.nodes.filterNot { it.p != "0" && regex.containsMatchIn(it.n) }
+            )
+        }
+    }
+
+    fun performFactoryReset() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val fresh = SeedDataFactory.createInitialState()
+            repository.persistFullState(fresh)
+            scheduler.scheduleAllFromRoom()
+            showToast("🔄 Sanctuary reset to clean v24 starter state")
+        }
+    }
+
+    fun previewSafImportFromUri(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            safManager.readUtf8FromUri(uri).onSuccess { jsonText ->
+                val validation = repository.previewImportJson(jsonText)
+                _pendingImportPreview.value = validation
+                showToast(if (validation.valid) "Parsed ${validation.sourceFormat}" else "Rejected: ${validation.error}")
+            }.onFailure { err ->
+                showToast("Read failed: ${err.message}")
+            }
+        }
+    }
+
+    fun exportSafBackupToUri(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val json = repository.buildNativeExportJson()
+            safManager.writeUtf8ToUri(uri, json).onSuccess { bytes ->
+                showToast("📥 Exported native JSON ($bytes bytes)")
+            }.onFailure { err ->
+                showToast("Export failed: ${err.message}")
+            }
+        }
+    }
+
+    fun commitPendingImport() {
+        val preview = _pendingImportPreview.value ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.commitValidatedImport(preview).onSuccess {
+                scheduler.scheduleAllFromRoom()
+                _pendingImportPreview.value = null
+                showToast("✅ Restored from JSON backup cleanly!")
+                sendWidgetUpdateBroadcast()
+            }.onFailure { err ->
+                showToast("Import error: ${err.message}")
+            }
+        }
+    }
+
+    fun dismissPendingImport() {
+        _pendingImportPreview.value = null
+    }
+
+    fun generateEncryptedSyncToken(passphrase: String) {
+        viewModelScope.launch(Dispatchers.Default) {
+            runCatching {
+                val payload = EncryptedBackupCodec.encryptAppState(appState.value, passphrase, label = "Encrypted Backup")
+                EncryptedBackupCodec.exportSyncToken(payload)
+            }.onSuccess { token ->
+                _encryptedSyncToken.value = token
+                showToast("🔐 Generated AES-GCM encrypted backup token")
+            }.onFailure { err ->
+                showToast("Encryption error: ${err.message}")
+            }
+        }
+    }
+
+    fun restoreFromEncryptedSyncToken(token: String, passphrase: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val payload = EncryptedBackupCodec.importSyncToken(token)
+                EncryptedBackupCodec.decryptAppState(payload, passphrase)
+            }.onSuccess { restored ->
+                repository.persistFullState(restored, importSource = "encrypted_sync_token")
+                scheduler.scheduleAllFromRoom()
+                showToast("🔓 Decrypted & restored sanctuary!")
+                sendWidgetUpdateBroadcast()
+            }.onFailure { err ->
+                showToast("Decrypt failed: ${err.message}")
+            }
+        }
+    }
+
+    suspend fun copyMediaToAppStorage(uri: Uri, subdir: String, prefix: String): Result<String> {
+        return withContext(Dispatchers.IO) {
+            safManager.copyUriToAppStorage(uri, subdir = subdir, filePrefix = prefix)
+        }
+    }
+
+    fun appendCopilotChat(prompt: String) {
+        val trimmed = prompt.trim()
+        if (trimmed.isBlank()) return
+        val reply = OfflineCopilotEngine.answerOfflinePrompt(trimmed, appState.value)
+        val now = System.currentTimeMillis()
+        updateState { s ->
+            val userMsg = AiChatMessage(id = "msg_u_$now", isUser = true, text = trimmed, timestamp = now)
+            val botMsg = AiChatMessage(id = "msg_a_${now + 1}", isUser = false, text = reply, timestamp = now + 1)
+            s.copy(aiChatHistory = (s.aiChatHistory + userMsg + botMsg).takeLast(30))
+        }
+    }
+
+    fun formatCopilotBriefing() = OfflineCopilotEngine.analyzeStateForBriefing(appState.value)
+}

@@ -1,0 +1,655 @@
+package com.selfcarehero.nativeapp.ui.screens
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.selfcarehero.nativeapp.domain.AdaptiveReminderEngine
+import com.selfcarehero.nativeapp.domain.AdvanceReminderOffset
+import com.selfcarehero.nativeapp.domain.AlertItem
+import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.FutureChecklistItem
+import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
+import com.selfcarehero.nativeapp.domain.MultiDayAlarm
+import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun RemindersScreen(
+    viewModel: SanctuaryViewModel,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val appState by viewModel.appState.collectAsState()
+    val permissions by viewModel.permissionSnapshot.collectAsState()
+    val activeReminders by viewModel.activeReminders.collectAsState()
+    val alarmsInRoom by viewModel.alarms.collectAsState()
+    val frictionLogs by viewModel.frictionLogs.collectAsState()
+
+    val settings = appState.adaptiveReminderSettings ?: AdaptiveReminderEngine.DEFAULT_SETTINGS
+    var subTab by remember { mutableStateOf("cockpit") } // cockpit | multiday | feed | horizon
+    var showCreateAlarm by remember { mutableStateOf(false) }
+    var editingAlarm by remember { mutableStateOf<MultiDayAlarm?>(null) }
+    var showCreateQuickAlert by remember { mutableStateOf(false) }
+    var showCreateHorizon by remember { mutableStateOf(false) }
+    var showOemTips by remember { mutableStateOf(false) }
+
+    // Global delivery form drafts
+    var allowHard by remember(settings) { mutableStateOf(settings.allowHardAlarms ?: true) }
+    var defaultMode by remember(settings) { mutableStateOf(settings.defaultDeliveryMode ?: "normal") }
+    var quietStart by remember(settings) { mutableStateOf(settings.quietHoursStart) }
+    var quietEnd by remember(settings) { mutableStateOf(settings.quietHoursEnd) }
+
+    val requestNotifLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        viewModel.refreshPermissions()
+        viewModel.showToast(if (granted) "Notifications granted!" else "Notification permission denied")
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // 1. Header & Tab Switcher
+        item {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column {
+                            Text("⏰ Alarms, Reminders & Reliability", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                            Text(
+                                "${alarmsInRoom.count { it.enabled }} active Room schedules • ${activeReminders.size} adaptive alerts",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            "cockpit" to "Permissions & Test",
+                            "multiday" to "Alarms (${appState.multiDayAlarms.orEmpty().size + appState.rm.size})",
+                            "feed" to "Adaptive (${activeReminders.size})",
+                            "horizon" to "Future Plans (${appState.futureHorizonPlans.orEmpty().size})"
+                        ).forEach { (id, label) ->
+                            FilterChip(selected = subTab == id, onClick = { subTab = id }, label = { Text(label, fontSize = 11.sp) })
+                        }
+                    }
+                }
+            }
+        }
+
+        when (subTab) {
+            "cockpit" -> {
+                item {
+                    SanctuarySectionCard(
+                        title = "ANDROID PERMISSION & RELIABILITY COCKPIT",
+                        actionLabel = "Refresh",
+                        onAction = { viewModel.refreshPermissions() }
+                    ) {
+                        PermissionRow(
+                            label = "Post Notifications (Android 13+)",
+                            granted = permissions.notificationsGranted,
+                            actionLabel = "Grant",
+                            onFix = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    requestNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    context.startActivity(viewModel.scheduler.buildNotificationSettingsIntent())
+                                }
+                            }
+                        )
+                        PermissionRow(
+                            label = "Exact Alarms (AlarmManager)",
+                            granted = permissions.exactAlarmGranted,
+                            actionLabel = "Allow Exact",
+                            onFix = { context.startActivity(viewModel.scheduler.buildExactAlarmSettingsIntent()) }
+                        )
+                        PermissionRow(
+                            label = "Full-Screen Lockscreen Alarm Intent (Android 14+)",
+                            granted = permissions.fullScreenIntentGranted,
+                            actionLabel = "Enable FSI",
+                            onFix = { context.startActivity(viewModel.scheduler.buildFullScreenIntentSettingsIntent()) }
+                        )
+                        PermissionRow(
+                            label = "Unrestricted Battery Usage (Recommended)",
+                            granted = permissions.ignoringBatteryOptimizations,
+                            actionLabel = "Battery Settings",
+                            onFix = { context.startActivity(viewModel.scheduler.buildBatteryOptimizationSettingsIntent()) }
+                        )
+
+                        OutlinedButton(onClick = { showOemTips = !showOemTips }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (showOemTips) "Hide Samsung / Xiaomi Guidance" else "Samsung One UI & Xiaomi MIUI Guidance")
+                        }
+                        if (showOemTips) {
+                            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                                Text(
+                                    "• Samsung: Settings > Apps > Self-Care Hero Native > Battery > Unrestricted, and disable 'Put unused apps to sleep'.\n" +
+                                        "• Xiaomi/POCO/Redmi: Enable 'Autostart' and 'Show on Lock Screen' in App Info > Other permissions.\n" +
+                                        "• Android System Rule: Force-stopping an app from System Settings cancels all AlarmManager alarms until you reopen the app.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.fillMaxWidth().padding(10.dp)
+                                )
+                            }
+                        }
+
+                        HorizontalDivider()
+                        Text("VERIFY LIVE DELIVERY IN 5 SECONDS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            Button(
+                                onClick = {
+                                    viewModel.scheduler.scheduleQuickTestAlarm(5, hardMode = true)
+                                    viewModel.showToast("🔒 Hard lockscreen alarm fires in 5s — lock screen to test!")
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("5s Hard Alarm") }
+                            OutlinedButton(
+                                onClick = {
+                                    viewModel.scheduler.scheduleQuickTestAlarm(5, hardMode = false)
+                                    viewModel.showToast("🔔 Normal exact reminder fires in 5s")
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("5s Normal Alert") }
+                        }
+                    }
+                }
+
+                item {
+                    SanctuarySectionCard(title = "GLOBAL DELIVERY & QUIET HOURS") {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Allow Hard Lockscreen Alarms", fontWeight = FontWeight.SemiBold)
+                                Text("Uses Full-Screen Intent (zero overlay permission needed)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(checked = allowHard, onCheckedChange = { allowHard = it })
+                        }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("normal" to "Default: Normal Alert", "hard" to "Default: Hard Lockscreen").forEach { (m, label) ->
+                                FilterChip(selected = defaultMode == m, onClick = { defaultMode = m }, label = { Text(label, fontSize = 11.sp) })
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(value = quietStart, onValueChange = { quietStart = it }, label = { Text("Quiet Start HH:mm") }, singleLine = true, modifier = Modifier.weight(1f))
+                            OutlinedTextField(value = quietEnd, onValueChange = { quietEnd = it }, label = { Text("Quiet End HH:mm") }, singleLine = true, modifier = Modifier.weight(1f))
+                        }
+                        Button(
+                            onClick = { viewModel.updateAdaptiveSettings(allowHard, defaultMode, quietStart, quietEnd) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Save Global Alarm Settings") }
+                    }
+                }
+            }
+
+            "multiday" -> {
+                item {
+                    SanctuarySectionCard(
+                        title = "MULTI-DAY & RECURRING ALARMS",
+                        actionLabel = "+ New Alarm",
+                        onAction = { editingAlarm = null; showCreateAlarm = true }
+                    ) {
+                        val multiList = appState.multiDayAlarms.orEmpty()
+                        if (multiList.isEmpty()) {
+                            Text("No custom Multi-Day alarms yet. Create weekday, interval, or multi-time schedules with custom audio.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        multiList.forEach { al ->
+                            val entityKey = "mda:${al.id}"
+                            val roomEnabled = alarmsInRoom.firstOrNull { it.id == entityKey }?.enabled ?: al.enabled
+                            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f).clickable { editingAlarm = al; showCreateAlarm = true }) {
+                                        Text("${if (al.deliveryMode == "hard") "🚨" else "⏰"} ${al.label}", fontWeight = FontWeight.Bold)
+                                        Text(
+                                            "${al.times.joinToString(", ")} • every ${al.intervalDays}d • ${al.deliveryMode?.uppercase() ?: "NORMAL"}${if (!al.customAudioUrl.isNullOrBlank()) " • 🎵 Custom Ringtone" else ""}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = roomEnabled,
+                                        onCheckedChange = { enabled ->
+                                            viewModel.toggleAlarmByEntityId(entityKey, enabled)
+                                        }
+                                    )
+                                    IconButton(onClick = { viewModel.deleteAlarmByEntityId(entityKey) }) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider()
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("QUICK / MED / PRAYER ALERTS (${appState.rm.size})", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                            OutlinedButton(onClick = { showCreateQuickAlert = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                                Text("+ Quick Alert", fontSize = 11.sp)
+                            }
+                        }
+                        appState.rm.forEach { rm ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("${rm.icon ?: "🔔"} ${rm.n}", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        "${rm.tm} • ${rm.type ?: "custom"}${rm.pillsCount?.let { " • $it pills left" } ?: ""}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                IconButton(onClick = { viewModel.deleteAlarmByEntityId("rm:${rm.id}") }) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Delete Alert", tint = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            "feed" -> {
+                item {
+                    SanctuarySectionCard(title = "ADAPTIVE SMART REMINDERS") {
+                        if (activeReminders.isEmpty()) {
+                            Text("All adaptive reminders cleared or inside Quiet Hours.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        activeReminders.forEach { rem ->
+                            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("${rem.icon} ${rem.title}", fontWeight = FontWeight.Bold)
+                                        Text(rem.dueTimeLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                    }
+                                    Text(rem.message, style = MaterialTheme.typography.bodySmall)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(onClick = { viewModel.snoozeAdaptiveReminder(rem.id, 30) }, modifier = Modifier.weight(1f)) {
+                                            Text("Snooze 30m", fontSize = 11.sp)
+                                        }
+                                        Button(onClick = { viewModel.dismissAdaptiveReminderToday(rem.id) }, modifier = Modifier.weight(1f)) {
+                                            Text("Dismiss Today", fontSize = 11.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (frictionLogs.isNotEmpty() || appState.frictionLogs.orEmpty().isNotEmpty()) {
+                    item {
+                        SanctuarySectionCard(title = "RECENT FRICTION LOGS") {
+                            appState.frictionLogs.orEmpty().take(10).forEach { f ->
+                                Text("• ${f.taskTitle ?: f.taskId}: ${f.reason}${f.note?.let { " — $it" } ?: ""}", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            }
+
+            "horizon" -> {
+                item {
+                    SanctuarySectionCard(
+                        title = "FUTURE HORIZON PLANNING & ADVANCE OFFSETS",
+                        actionLabel = "+ Horizon Plan",
+                        onAction = { showCreateHorizon = true }
+                    ) {
+                        val plans = appState.futureHorizonPlans.orEmpty()
+                        if (plans.isEmpty()) {
+                            Text("Plan future events, exams, trips, or milestones with multi-tier advance alarms (months, weeks, days, hours).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        plans.forEach { plan ->
+                            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("📅 ${plan.title}", fontWeight = FontWeight.Black)
+                                            Text("${plan.startDate} ${plan.startTime ?: ""} • ${plan.advanceReminders.size} advance offsets", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        IconButton(onClick = { viewModel.deleteFutureHorizonPlan(plan.id) }) {
+                                            Icon(Icons.Default.Delete, contentDescription = "Delete Plan", tint = MaterialTheme.colorScheme.error)
+                                        }
+                                    }
+                                    plan.checklistItems.forEach { chk ->
+                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable {
+                                            viewModel.toggleFutureChecklistItem(plan.id, chk.id)
+                                        }) {
+                                            Checkbox(checked = chk.completed, onCheckedChange = { viewModel.toggleFutureChecklistItem(plan.id, chk.id) })
+                                            Text(chk.text, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCreateAlarm) {
+        MultiDayAlarmDialog(
+            initial = editingAlarm,
+            onDismiss = { showCreateAlarm = false },
+            onPickRingtone = { uri, onPicked ->
+                scope.launch {
+                    viewModel.copyMediaToAppStorage(uri, subdir = "ringtones", prefix = "alarm").onSuccess { path ->
+                        onPicked(path)
+                        viewModel.showToast("🎵 Ringtone copied to app storage")
+                    }.onFailure { err ->
+                        viewModel.showToast("Audio pick failed: ${err.message}")
+                    }
+                }
+            },
+            onSave = { alarm ->
+                viewModel.upsertMultiDayAlarm(alarm)
+                showCreateAlarm = false
+            }
+        )
+    }
+
+    if (showCreateQuickAlert) {
+        var name by remember { mutableStateOf("") }
+        var time by remember { mutableStateOf("08:00") }
+        var type by remember { mutableStateOf("medicine") }
+        var pillsStr by remember { mutableStateOf("30") }
+        Dialog(onDismissRequest = { showCreateQuickAlert = false }) {
+            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
+                Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("New Quick / Medicine Alert", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("medicine" to "💊 Medicine", "prayer" to "🕌 Prayer", "custom" to "🔔 Custom").forEach { (id, lbl) ->
+                            FilterChip(selected = type == id, onClick = { type = id }, label = { Text(lbl, fontSize = 11.sp) })
+                        }
+                    }
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Alert Label") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = time, onValueChange = { time = it }, label = { Text("Time HH:mm") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    if (type == "medicine") {
+                        OutlinedTextField(value = pillsStr, onValueChange = { pillsStr = it.filter(Char::isDigit) }, label = { Text("Starting Pill Count") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { showCreateQuickAlert = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        Button(
+                            onClick = {
+                                if (name.isNotBlank()) {
+                                    viewModel.addQuickAlert(
+                                        AlertItem(
+                                            id = "alt_${System.currentTimeMillis()}",
+                                            n = name.trim(),
+                                            icon = if (type == "medicine") "💊" else if (type == "prayer") "🕌" else "🔔",
+                                            type = type,
+                                            active = true,
+                                            tm = time.ifBlank { "08:00" },
+                                            pillsCount = if (type == "medicine") pillsStr.toIntOrNull() ?: 30 else null,
+                                            pillsLowThreshold = if (type == "medicine") 5 else null
+                                        )
+                                    )
+                                    showCreateQuickAlert = false
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Save") }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCreateHorizon) {
+        var title by remember { mutableStateOf("") }
+        var startDate by remember { mutableStateOf(DateTimeUtils.addDays(DateTimeUtils.todayStr(), 7)) }
+        var startTime by remember { mutableStateOf("09:00") }
+        var offsetDays by remember { mutableStateOf("1") }
+        var hard by remember { mutableStateOf(false) }
+        var checkText by remember { mutableStateOf("") }
+        Dialog(onDismissRequest = { showCreateHorizon = false }) {
+            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
+                Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("New Future Horizon Plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Event / Milestone Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = startDate, onValueChange = { startDate = it }, label = { Text("Date YYYY-MM-DD") }, singleLine = true, modifier = Modifier.weight(1.1f))
+                        OutlinedTextField(value = startTime, onValueChange = { startTime = it }, label = { Text("Time HH:mm") }, singleLine = true, modifier = Modifier.weight(0.9f))
+                    }
+                    OutlinedTextField(value = offsetDays, onValueChange = { offsetDays = it.filter(Char::isDigit) }, label = { Text("Remind Days Before") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = checkText, onValueChange = { checkText = it }, label = { Text("Prep Checklist Item (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Hard Lockscreen Advance Alarm", style = MaterialTheme.typography.bodySmall)
+                        Switch(checked = hard, onCheckedChange = { hard = it })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { showCreateHorizon = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        Button(
+                            onClick = {
+                                if (title.isNotBlank()) {
+                                    val now = System.currentTimeMillis()
+                                    viewModel.addFutureHorizonPlan(
+                                        FutureHorizonPlan(
+                                            id = "fhp_$now",
+                                            title = title.trim(),
+                                            startDate = startDate.ifBlank { DateTimeUtils.todayStr() },
+                                            startTime = startTime.ifBlank { "09:00" },
+                                            advanceReminders = listOf(
+                                                AdvanceReminderOffset(
+                                                    id = "adv_$now",
+                                                    offsetUnit = "days",
+                                                    offsetValue = (offsetDays.toIntOrNull() ?: 1).coerceAtLeast(1),
+                                                    enabled = true,
+                                                    intensity = if (hard) "hard" else "normal"
+                                                )
+                                            ),
+                                            checklistItems = if (checkText.isNotBlank()) {
+                                                listOf(FutureChecklistItem("fchk_$now", checkText.trim(), false))
+                                            } else emptyList(),
+                                            createdAt = now,
+                                            updatedAt = now
+                                        )
+                                    )
+                                    showCreateHorizon = false
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Save Plan") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionRow(
+    label: String,
+    granted: Boolean,
+    actionLabel: String,
+    onFix: () -> Unit
+) {
+    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                Icon(
+                    imageVector = if (granted) Icons.Default.CheckCircle else Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = if (granted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(18.dp)
+                )
+                Column {
+                    Text(label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (granted) "Granted & Active" else "Needs Permission",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (granted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+            if (!granted) {
+                Button(onClick = onFix, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
+                    Text(actionLabel, fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MultiDayAlarmDialog(
+    initial: MultiDayAlarm?,
+    onDismiss: () -> Unit,
+    onPickRingtone: (android.net.Uri, (String) -> Unit) -> Unit,
+    onSave: (MultiDayAlarm) -> Unit
+) {
+    var label by remember { mutableStateOf(initial?.label ?: "") }
+    var message by remember { mutableStateOf(initial?.customMessage ?: "") }
+    var timesText by remember { mutableStateOf(initial?.times?.joinToString(", ") ?: "08:00") }
+    var intervalStr by remember { mutableStateOf((initial?.intervalDays ?: 1).toString()) }
+    var deliveryMode by remember { mutableStateOf(initial?.deliveryMode ?: "hard") }
+    var vibration by remember { mutableStateOf(initial?.vibrationPattern ?: "pulse") }
+    var customAudioUrl by remember { mutableStateOf(initial?.customAudioUrl ?: "") }
+    var selectedDays by remember { mutableStateOf(initial?.daysOfWeek?.toSet() ?: setOf(0, 1, 2, 3, 4, 5, 6)) }
+
+    val audioLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            onPickRingtone(uri) { copiedPath ->
+                customAudioUrl = copiedPath
+            }
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(if (initial == null) "New Multi-Day Alarm" else "Edit Alarm", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Alarm Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = timesText, onValueChange = { timesText = it }, label = { Text("Times HH:mm (comma-separated)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = intervalStr, onValueChange = { intervalStr = it.filter(Char::isDigit) }, label = { Text("Repeat Interval (days)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+
+                Text("Weekdays", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(0 to "Sun", 1 to "Mon", 2 to "Tue", 3 to "Wed", 4 to "Thu", 5 to "Fri", 6 to "Sat").forEach { (idx, name) ->
+                        FilterChip(
+                            selected = idx in selectedDays,
+                            onClick = { selectedDays = if (idx in selectedDays) selectedDays - idx else selectedDays + idx },
+                            label = { Text(name, fontSize = 10.sp) }
+                        )
+                    }
+                }
+
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = deliveryMode == "normal", onClick = { deliveryMode = "normal" }, label = { Text("🔔 Normal", fontSize = 11.sp) })
+                    FilterChip(selected = deliveryMode == "hard", onClick = { deliveryMode = "hard" }, label = { Text("🚨 Hard Lockscreen", fontSize = 11.sp) })
+                }
+
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("none", "subtle", "pulse", "sos", "continuous").forEach { vib ->
+                        FilterChip(selected = vibration == vib, onClick = { vibration = vib }, label = { Text("Vib: $vib", fontSize = 10.sp) })
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = { audioLauncher.launch(arrayOf("audio/*")) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.LibraryMusic, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (customAudioUrl.isBlank()) "Pick Custom Ringtone (SAF)" else "🎵 Ringtone Selected")
+                }
+
+                OutlinedTextField(value = message, onValueChange = { message = it }, label = { Text("Reminder Message (optional)") }, modifier = Modifier.fillMaxWidth())
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                    Button(
+                        onClick = {
+                            if (label.isNotBlank()) {
+                                val parsedTimes = timesText.split(",").map { it.trim() }.filter { it.matches(Regex("\\d{2}:\\d{2}")) }
+                                    .ifEmpty { listOf("08:00") }
+                                onSave(
+                                    (initial ?: MultiDayAlarm(
+                                        id = "mda_${System.currentTimeMillis()}",
+                                        startDate = DateTimeUtils.todayStr()
+                                    )).copy(
+                                        label = label.trim(),
+                                        times = parsedTimes,
+                                        intervalDays = (intervalStr.toIntOrNull() ?: 1).coerceAtLeast(1),
+                                        daysOfWeek = selectedDays.sorted(),
+                                        deliveryMode = deliveryMode,
+                                        vibrationPattern = vibration,
+                                        customAudioUrl = customAudioUrl.takeIf { it.isNotBlank() },
+                                        customMessage = message.trim().takeIf { it.isNotBlank() },
+                                        enabled = true
+                                    )
+                                )
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Save Alarm") }
+                }
+            }
+        }
+    }
+}

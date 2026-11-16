@@ -70,11 +70,11 @@ Chunk: (1/2/3/4)  Last commit: <hash>
 
 ## 5. Building and testing
 
-- Run the Gradle build and unit tests after each meaningful change. Fix failures before moving on.
-- Every APK you hand over must be named clearly (version and chunk) and listed with its SHA-256, the source commit hash, and whether it was tested on a real device.
+- Run the Gradle build (`assembleDebug`) and unit tests (`testDebugUnitTest`) after each meaningful group of files. Fix failures before moving on. Never leave `native/` broken.
+- **No premature APK uploads/links:** Do NOT upload APKs or give download links after steps or chunks. Wait until all chunks are done, say `"ready for the APK, say the word"`, and only build/verify/upload the signed release APK (two tested links + size + SHA-256) when the user replies `"give me the APK"`.
 - **Compiling here in AI Studio is the main path** (`ANDROID_HOME=/opt/android-sdk`, `./native/gradlew testDebugUnitTest assembleDebug`). If a fresh container lacks `/opt/android-sdk` or JDK 17, install `openjdk-17-jdk-headless` and Android SDK 35 (`platforms;android-35`, `build-tools;35.0.0`, `platform-tools`). GitHub Actions (`.github/workflows/native.yml`) is kept as a backup only.
-- Test builds must be signed with the **same key every time** (`native/debug-only.keystore`), or the phone will refuse to update the app. This is the one exception to the "no keystores in the repo" rule in `HANDOFF.md`. The **release** key never goes in the repo, is not shared in chat, and stays with the user.
-- Install problems: bisect with small test APKs as described in `HANDOFF.md` Chunk 1.
+- Test/debug builds use `native/debug-only.keystore`; the **release** key stays outside the repo / is not shared in chat when finalized.
+- Remove install-confirmation waiting gates: finish Chunk 2, then Chunk 3, then Chunk 4 in small verified steps.
 
 ## 6. Git safety (always)
 
@@ -107,8 +107,8 @@ Pushed code that builds, a session log, an updated chunk table, ticked items in 
 Repo: https://github.com/mobinis/Self-care-and-life-changing-v3. AI Studio's GitHub sync pushes the workspace to `main`. In AI Studio you cannot run git or make branches. Safety comes from **a backup branch plus a separate folder**.
 
 - **Backup first (first session only).** Ask the user to create it on GitHub and wait for their OK: open the repo in the phone browser, tap the branch button (it says `main`), type `backup-before-native-rewrite`, then tap "Create branch from main".
-- **Separate folder.** Put all native code in `native/`, docs in `docs/`, workflows in `.github/workflows/`. Do not edit `app/`, `android/`, `src/`, `package.json` or the existing `build-apk.yml`. The only allowed change to old code is the small data export button in `HANDOFF.md` Chunk 2. Copy verified APKs to `public/downloads/` and upload to two direct file hosts when handing a test build to the user.
-- **Compile here (main path).** Compile `native/` directly in AI Studio using JDK 17, Android SDK 35 (`/opt/android-sdk`), and `./gradlew testDebugUnitTest assembleDebug`, signed with `native/debug-only.keystore`. Verify every APK with `apksigner verify`, `aapt2 dump badging`, and `zipalign -c`, then test direct file-host download links return full byte size. `.github/workflows/native.yml` is backup only.
-- **Honest status words.** Use `"written, not compiled"` before building, `"built"` only after running the build + APK checks here and showing the result, and `"tested on a phone"` only after user confirmation.
-- **End of session.** Write the session log in `docs/sessions/`, update the chunk table in `HANDOFF.md`, then tell the user to sync to GitHub from the GitHub tab and check that it says "in sync". Unsynced work is lost work. Then send the 5-line summary.
-- **Old claims are unverified.** Earlier AI Studio sessions claimed everything was built and verified, and the user still could not find or install an app. Do not repeat that. Show the user exact APK check results, working links + SHA-256, and whether it was tested on a phone.
+- **Separate folder.** Put all native code in `native/`, docs in `docs/`, workflows in `.github/workflows/`. Do not edit `app/`, `android/`, `src/`, `package.json` or the existing `build-apk.yml`. The only allowed change to old code is the small data export button in `HANDOFF.md` Chunk 2 (not needed because `src/` already has JSON export).
+- **Compile here (main path) — hold APK uploads until requested.** Compile `native/` directly in AI Studio using JDK 17, Android SDK 35 (`/opt/android-sdk`), and `./gradlew testDebugUnitTest assembleDebug` after each group of files so the build stays green. Do NOT upload or share any APK or download link after steps or chunks. When Chunks 2–4 are all done and every `docs/PARITY.md` item is implemented or has a written skip reason, tell the user `"ready for the APK, say the word"`. Only when the user says `"give me the APK"`, build the signed release APK, verify with `apksigner verify`, `aapt2 dump badging`, and `zipalign -c`, and provide two tested direct download links with exact byte size and SHA-256.
+- **Honest status words.** Use `"written, not compiled"` before building, `"built"` only after running the build + checks here and showing the result, and `"tested on a phone"` only after user confirmation.
+- **End of session.** Write the session log in `docs/sessions/`, update the chunk table in `HANDOFF.md`, then remind the user to press **Sync** in the GitHub tab and check that it says "in sync". Unsynced work is lost work. Keep updates to 5 lines or fewer.
+- **Old claims are unverified.** Earlier AI Studio sessions claimed everything was built and verified without working results. Always report exact compile/test counts honestly.
