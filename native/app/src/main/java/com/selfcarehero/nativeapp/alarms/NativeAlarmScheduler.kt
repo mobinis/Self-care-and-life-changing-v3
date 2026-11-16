@@ -1,19 +1,23 @@
 package com.selfcarehero.nativeapp.alarms
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.selfcarehero.nativeapp.MainActivity
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
+import com.selfcarehero.nativeapp.domain.AdaptiveReminderEngine
 import com.selfcarehero.nativeapp.domain.AlarmNextTriggerCalculator
 import com.selfcarehero.nativeapp.domain.ScheduledAlarmInstance
 
@@ -27,9 +31,55 @@ data class AlarmPermissionSnapshot(
         get() = notificationsGranted && exactAlarmGranted && fullScreenIntentGranted
 }
 
+data class AlarmHealthReport(
+    val permissions: AlarmPermissionSnapshot,
+    val notificationsEnabledInSystem: Boolean,
+    val hardChannelUsable: Boolean,
+    val normalChannelUsable: Boolean,
+    val hardChannelBypassDnd: Boolean,
+    val backgroundRestricted: Boolean,
+    val powerSaveModeActive: Boolean,
+    val dndActive: Boolean,
+    val alarmVolumeLevel: Int,
+    val alarmVolumeMax: Int,
+    val scheduledCount: Int,
+    val nextAlarmAtMs: Long?,
+    val nextAlarmTitle: String?,
+    val lastRescheduledAtMs: Long,
+    val lastFiredAtMs: Long,
+    val lastFiredTitle: String?,
+    val lastScheduleMode: String
+) {
+    val isAlarmVolumeZero: Boolean get() = alarmVolumeLevel <= 0
+    val batteryHealthy: Boolean get() = permissions.ignoringBatteryOptimizations && !backgroundRestricted
+
+    val passedChecksCount: Int
+        get() = listOf(
+            permissions.notificationsGranted && notificationsEnabledInSystem,
+            hardChannelUsable && normalChannelUsable,
+            permissions.exactAlarmGranted,
+            permissions.fullScreenIntentGranted,
+            batteryHealthy,
+            !isAlarmVolumeZero,
+            !dndActive || hardChannelBypassDnd,
+            !powerSaveModeActive || permissions.ignoringBatteryOptimizations
+        ).count { it }
+
+    val totalChecksCount: Int get() = 8
+
+    val allCriticalReady: Boolean
+        get() = permissions.notificationsGranted &&
+            notificationsEnabledInSystem &&
+            hardChannelUsable &&
+            permissions.exactAlarmGranted &&
+            permissions.fullScreenIntentGranted &&
+            !isAlarmVolumeZero
+}
+
 class NativeAlarmScheduler(context: Context) {
     private val appContext = context.applicationContext
     private val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun getPermissionSnapshot(): AlarmPermissionSnapshot {
         val notifGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -65,6 +115,55 @@ class NativeAlarmScheduler(context: Context) {
         )
     }
 
+    fun getAlarmHealthReport(): AlarmHealthReport {
+        AlarmChannelManager.ensureChannels(appContext)
+        val snap = getPermissionSnapshot()
+        val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val am = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val pm = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
+        val actMgr = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+
+        val systemNotifEnabled = NotificationManagerCompat.from(appContext).areNotificationsEnabled()
+        val hardChannelOk = AlarmChannelManager.isChannelUsable(appContext, AlarmChannelManager.CHANNEL_HARD_ALARMS)
+        val normalChannelOk = AlarmChannelManager.isChannelUsable(appContext, AlarmChannelManager.CHANNEL_NORMAL_REMINDERS)
+        val bypassDnd = AlarmChannelManager.canChannelBypassDnd(appContext, AlarmChannelManager.CHANNEL_HARD_ALARMS)
+        val bgRestricted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            actMgr.isBackgroundRestricted
+        } else false
+        val dndActive = nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
+
+        val alarmVol = am.getStreamVolume(AudioManager.STREAM_ALARM)
+        val alarmMax = am.getStreamMaxVolume(AudioManager.STREAM_ALARM).coerceAtLeast(1)
+        val nextClock = alarmManager.nextAlarmClock
+
+        return AlarmHealthReport(
+            permissions = snap,
+            notificationsEnabledInSystem = systemNotifEnabled,
+            hardChannelUsable = hardChannelOk,
+            normalChannelUsable = normalChannelOk,
+            hardChannelBypassDnd = bypassDnd,
+            backgroundRestricted = bgRestricted,
+            powerSaveModeActive = pm.isPowerSaveMode,
+            dndActive = dndActive,
+            alarmVolumeLevel = alarmVol,
+            alarmVolumeMax = alarmMax,
+            scheduledCount = prefs.getStringSet(KEY_SCHEDULED_KEYS, emptySet())?.size ?: 0,
+            nextAlarmAtMs = nextClock?.triggerTime,
+            nextAlarmTitle = prefs.getString(KEY_NEXT_ALARM_TITLE, null),
+            lastRescheduledAtMs = prefs.getLong(KEY_LAST_RESCHEDULED_AT, 0L),
+            lastFiredAtMs = prefs.getLong(KEY_LAST_FIRED_AT, 0L),
+            lastFiredTitle = prefs.getString(KEY_LAST_FIRED_TITLE, null),
+            lastScheduleMode = prefs.getString(KEY_LAST_SCHEDULE_MODE, "pending") ?: "pending"
+        )
+    }
+
+    fun recordAlarmFired(title: String, mode: String, firedAtMs: Long = System.currentTimeMillis()) {
+        prefs.edit()
+            .putLong(KEY_LAST_FIRED_AT, firedAtMs)
+            .putString(KEY_LAST_FIRED_TITLE, "$title ($mode)")
+            .apply()
+    }
+
     fun buildExactAlarmSettingsIntent(): Intent {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
@@ -94,33 +193,67 @@ class NativeAlarmScheduler(context: Context) {
         }
     }
 
+    fun buildChannelSettingsIntent(channelId: String = AlarmChannelManager.CHANNEL_HARD_ALARMS): Intent {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, appContext.packageName)
+                putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        } else {
+            buildNotificationSettingsIntent()
+        }
+    }
+
     fun buildBatteryOptimizationSettingsIntent(): Intent {
         return Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
     }
 
-    private fun buildAppDetailsSettingsIntent(): Intent {
+    fun buildSoundSettingsIntent(): Intent {
+        return Intent(Settings.ACTION_SOUND_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+
+    fun buildPowerSaverSettingsIntent(): Intent {
+        return Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+
+    fun buildAppDetailsSettingsIntent(): Intent {
         return Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
             data = Uri.parse("package:${appContext.packageName}")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
     }
 
-    suspend fun scheduleAllFromRoom(): Int {
+    suspend fun scheduleAllFromRoom(minLeadMs: Long = 0L): Int {
         AlarmChannelManager.ensureChannels(appContext)
         val repo = SanctuaryRepository(appContext)
         val state = repo.ensureInitialized()
         val settings = repo.settingsStore.getSnapshot()
+        val adaptive = state.adaptiveReminderSettings ?: AdaptiveReminderEngine.DEFAULT_SETTINGS
 
         val plan = AlarmNextTriggerCalculator.buildReschedulePlan(
             multiDayAlarms = state.multiDayAlarms.orEmpty(),
             alerts = state.rm,
             timeBlocks = state.timeBlocks.orEmpty(),
             horizonPlans = state.futureHorizonPlans.orEmpty(),
-            defaultDeliveryMode = settings.defaultDeliveryMode,
-            nowEpochMs = System.currentTimeMillis()
+            defaultDeliveryMode = adaptive.defaultDeliveryMode ?: settings.defaultDeliveryMode,
+            nowEpochMs = System.currentTimeMillis(),
+            minLeadMs = minLeadMs,
+            allowHardAlarms = adaptive.allowHardAlarms ?: true
         )
+
+        // Cancel stale/removed alarms that are no longer in the active reschedule plan
+        val newKeys = plan.map { it.uniqueKey }.toSet()
+        val prevKeys = prefs.getStringSet(KEY_SCHEDULED_KEYS, emptySet()).orEmpty()
+        (prevKeys - newKeys).forEach { staleKey ->
+            cancelAlarm(staleKey)
+        }
 
         var scheduledCount = 0
         plan.forEach { instance ->
@@ -128,6 +261,14 @@ class NativeAlarmScheduler(context: Context) {
                 scheduledCount++
             }
         }
+
+        val earliest = plan.minByOrNull { it.triggerAtEpochMs }
+        prefs.edit()
+            .putStringSet(KEY_SCHEDULED_KEYS, newKeys)
+            .putLong(KEY_LAST_RESCHEDULED_AT, System.currentTimeMillis())
+            .putString(KEY_NEXT_ALARM_TITLE, earliest?.title)
+            .apply()
+
         return scheduledCount
     }
 
@@ -135,6 +276,7 @@ class NativeAlarmScheduler(context: Context) {
         AlarmChannelManager.ensureChannels(appContext)
         val triggerIntent = Intent(appContext, AlarmReceiver::class.java).apply {
             action = AlarmReceiver.ACTION_TRIGGER_ALARM
+            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             putExtra(AlarmReceiver.EXTRA_UNIQUE_KEY, instance.uniqueKey)
             putExtra(AlarmReceiver.EXTRA_SOURCE_ID, instance.sourceId)
             putExtra(AlarmReceiver.EXTRA_SOURCE_TYPE, instance.sourceType)
@@ -162,6 +304,7 @@ class NativeAlarmScheduler(context: Context) {
         } else true
 
         return try {
+            val modeLabel: String
             if (isHard && canExact) {
                 val showIntent = PendingIntent.getActivity(
                     appContext,
@@ -173,19 +316,23 @@ class NativeAlarmScheduler(context: Context) {
                 )
                 val info = AlarmManager.AlarmClockInfo(instance.triggerAtEpochMs, showIntent)
                 alarmManager.setAlarmClock(info, pendingIntent)
+                modeLabel = "setAlarmClock"
             } else if (canExact) {
                 alarmManager.setExactAndAllowWhileIdle(
                     AlarmManager.RTC_WAKEUP,
                     instance.triggerAtEpochMs,
                     pendingIntent
                 )
+                modeLabel = "setExactAndAllowWhileIdle"
             } else {
                 alarmManager.setAndAllowWhileIdle(
                     AlarmManager.RTC_WAKEUP,
                     instance.triggerAtEpochMs,
                     pendingIntent
                 )
+                modeLabel = "inexactFallback"
             }
+            prefs.edit().putString(KEY_LAST_SCHEDULE_MODE, modeLabel).apply()
             true
         } catch (_: SecurityException) {
             alarmManager.setAndAllowWhileIdle(
@@ -193,15 +340,17 @@ class NativeAlarmScheduler(context: Context) {
                 instance.triggerAtEpochMs,
                 pendingIntent
             )
+            prefs.edit().putString(KEY_LAST_SCHEDULE_MODE, "inexactFallback").apply()
             true
         } catch (_: Exception) {
             false
         }
     }
 
-    fun scheduleQuickTestAlarm(delaySeconds: Int = 5, hardMode: Boolean): ScheduledAlarmInstance {
+    fun scheduleQuickTestAlarm(delaySeconds: Int = 10, hardMode: Boolean): ScheduledAlarmInstance {
         val now = System.currentTimeMillis()
-        val triggerMs = now + delaySeconds * 1000L
+        val safeDelay = delaySeconds.coerceIn(3, 120)
+        val triggerMs = now + safeDelay * 1000L
         val mode = if (hardMode) "hard" else "normal"
         val key = "test:${mode}:$now"
         val instance = ScheduledAlarmInstance(
@@ -209,9 +358,9 @@ class NativeAlarmScheduler(context: Context) {
             sourceId = if (hardMode) "test_hard_alarm" else "test_normal_reminder",
             sourceType = "test",
             requestCode = AlarmNextTriggerCalculator.stableRequestCode(key),
-            title = if (hardMode) "Hard Lockscreen Alarm Test" else "Normal Exact Reminder Test",
+            title = if (hardMode) "10s Hard Alarm Health Test" else "10s Normal Reminder Test",
             message = if (hardMode) {
-                "Lock screen bypass active — complete or log friction reason to silence."
+                "Foreground Service + Lockscreen wake verified. Complete or log friction to silence."
             } else {
                 "Exact notification fired on schedule via AlarmManager."
             },
@@ -233,24 +382,29 @@ class NativeAlarmScheduler(context: Context) {
         title: String,
         message: String,
         deliveryMode: String,
-        snoozeMinutes: Int
+        snoozeMinutes: Int,
+        soundPreset: String = "chime",
+        customAudioUrl: String? = null,
+        vibrationPattern: String? = null
     ): ScheduledAlarmInstance {
-        val triggerMs = System.currentTimeMillis() + snoozeMinutes.coerceAtLeast(1) * 60_000L
+        val now = System.currentTimeMillis()
+        val triggerMs = AlarmNextTriggerCalculator.computeSnoozeTriggerMs(now, snoozeMinutes)
         val key = "snooze:$sourceId"
+        val cleanTitle = title.replace(Regex(" \\(Snoozed \\d+m\\)$"), "")
         val instance = ScheduledAlarmInstance(
             uniqueKey = key,
             sourceId = sourceId,
             sourceType = sourceType,
             requestCode = AlarmNextTriggerCalculator.stableRequestCode(key),
-            title = "$title (Snoozed ${snoozeMinutes}m)",
+            title = "$cleanTitle (Snoozed ${snoozeMinutes.coerceAtLeast(1)}m)",
             message = message,
             triggerAtEpochMs = triggerMs,
             deliveryMode = deliveryMode,
-            snoozeDurationMinutes = snoozeMinutes,
+            snoozeDurationMinutes = snoozeMinutes.coerceAtLeast(1),
             category = "snoozed",
-            soundPreset = "chime",
-            customAudioUrl = null,
-            vibrationPattern = if (deliveryMode == "hard" || deliveryMode == "intrusive") "continuous" else "pulse"
+            soundPreset = soundPreset,
+            customAudioUrl = customAudioUrl,
+            vibrationPattern = vibrationPattern ?: if (deliveryMode == "hard" || deliveryMode == "intrusive") "continuous" else "pulse"
         )
         scheduleInstance(instance)
         return instance
@@ -271,5 +425,15 @@ class NativeAlarmScheduler(context: Context) {
             alarmManager.cancel(pi)
             pi.cancel()
         }
+    }
+
+    companion object {
+        private const val PREFS_NAME = "selfcare_alarm_reliability_prefs"
+        private const val KEY_SCHEDULED_KEYS = "scheduled_keys"
+        private const val KEY_LAST_RESCHEDULED_AT = "last_rescheduled_at"
+        private const val KEY_LAST_FIRED_AT = "last_fired_at"
+        private const val KEY_LAST_FIRED_TITLE = "last_fired_title"
+        private const val KEY_LAST_SCHEDULE_MODE = "last_schedule_mode"
+        private const val KEY_NEXT_ALARM_TITLE = "next_alarm_title"
     }
 }

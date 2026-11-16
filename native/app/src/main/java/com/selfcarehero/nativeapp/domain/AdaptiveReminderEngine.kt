@@ -448,20 +448,23 @@ object AlarmNextTriggerCalculator {
     }
 
     /**
-     * Computes the exact next trigger epoch milliseconds strictly after [nowEpochMs].
-     * Returns null if disabled or targetDate has already passed.
+     * Computes the exact next trigger epoch milliseconds strictly after `(nowEpochMs + minLeadMs)`.
+     * [minLeadMs] prevents immediate re-fire loops if AlarmManager wakes up slightly early or on
+     * the exact boundary minute. Returns null if disabled or targetDate has already passed.
      */
     fun computeNextTriggerMs(
         alarm: MultiDayAlarm,
         nowEpochMs: Long,
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        minLeadMs: Long = 0L
     ): Long? {
         if (!alarm.enabled) return null
 
-        val nowZdt = Instant.ofEpochMilli(nowEpochMs).atZone(zoneId)
+        val cutoffEpochMs = nowEpochMs + minLeadMs.coerceAtLeast(0L)
+        val nowZdt = Instant.ofEpochMilli(cutoffEpochMs).atZone(zoneId)
         val today = nowZdt.toLocalDate()
 
-        // 1. Fixed targetDate one-shot mode (when targetDate specified and intervalDays <= 0 or no recurring weekdays)
+        // 1. Fixed targetDate one-shot mode (when targetDate specified and no recurring interval/weekdays)
         val targetDateStr = alarm.targetDate?.takeIf { it.isNotBlank() }
         if (targetDateStr != null) {
             val tDate = DateTimeUtils.parseDateISO(targetDateStr)
@@ -469,7 +472,7 @@ object AlarmNextTriggerCalculator {
             val candidateTimes = resolveTimesForDay(alarm, jsDow)
             val futureTrigger = candidateTimes
                 .map { t -> LocalDateTime.of(tDate, t).atZone(zoneId).toInstant().toEpochMilli() }
-                .firstOrNull { it > nowEpochMs }
+                .firstOrNull { it > cutoffEpochMs }
             if (futureTrigger != null) return futureTrigger
             if (alarm.intervalDays <= 1 && alarm.daysOfWeek.isNullOrEmpty() && alarm.perDayTimes.isNullOrEmpty()) {
                 return null
@@ -485,8 +488,8 @@ object AlarmNextTriggerCalculator {
         val interval = alarm.intervalDays.coerceAtLeast(1)
         val allowedDays = resolveAllowedDays(alarm)
 
-        // Search horizon: up to max(interval * 2, 370) days forward
-        val searchDays = (interval * 2).coerceAtLeast(60).coerceAtMost(400)
+        // Expanded search horizon handles sparse intervalDays + weekday intersections across year boundaries
+        val searchDays = (interval * 7).coerceIn(400, 1460)
         val scanStartDate = if (anchorDate.isAfter(today)) anchorDate else today
 
         for (dayOffset in 0..searchDays) {
@@ -503,7 +506,7 @@ object AlarmNextTriggerCalculator {
             val dayTimes = resolveTimesForDay(alarm, jsDow)
             val firstFuture = dayTimes
                 .map { t -> LocalDateTime.of(candidateDate, t).atZone(zoneId).toInstant().toEpochMilli() }
-                .firstOrNull { it > nowEpochMs }
+                .firstOrNull { it > cutoffEpochMs }
 
             if (firstFuture != null) {
                 return firstFuture
@@ -518,7 +521,8 @@ object AlarmNextTriggerCalculator {
     fun computeNextTriggerMs(
         alert: AlertItem,
         nowEpochMs: Long,
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        minLeadMs: Long = 0L
     ): Long? {
         if (alert.active == false) return null
         val synthesized = MultiDayAlarm(
@@ -526,11 +530,19 @@ object AlarmNextTriggerCalculator {
             label = alert.n,
             times = alert.times?.takeIf { it.isNotEmpty() } ?: listOf(alert.tm.ifBlank { "09:00" }),
             intervalDays = 1,
-            startDate = DateTimeUtils.formatEpochToLocalDate(nowEpochMs, zoneId),
+            startDate = DateTimeUtils.formatEpochToLocalDate(nowEpochMs + minLeadMs.coerceAtLeast(0L), zoneId),
             enabled = true,
             daysOfWeek = alert.days
         )
-        return computeNextTriggerMs(synthesized, nowEpochMs, zoneId)
+        return computeNextTriggerMs(synthesized, nowEpochMs, zoneId, minLeadMs)
+    }
+
+    fun computeSnoozeTriggerMs(
+        nowEpochMs: Long,
+        snoozeMinutes: Int
+    ): Long {
+        val clampedMins = snoozeMinutes.coerceIn(1, 24 * 60)
+        return nowEpochMs + clampedMins * 60_000L
     }
 
     /**
@@ -544,13 +556,19 @@ object AlarmNextTriggerCalculator {
         horizonPlans: List<FutureHorizonPlan> = emptyList(),
         defaultDeliveryMode: String = "normal",
         nowEpochMs: Long = System.currentTimeMillis(),
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        minLeadMs: Long = 0L,
+        allowHardAlarms: Boolean = true
     ): List<ScheduledAlarmInstance> {
         val scheduled = mutableListOf<ScheduledAlarmInstance>()
+        fun resolveMode(requested: String?): String {
+            val raw = requested ?: defaultDeliveryMode
+            return if (!allowHardAlarms && (raw == "hard" || raw == "intrusive")) "normal" else raw
+        }
 
         multiDayAlarms.forEach { alarm ->
-            val nextMs = computeNextTriggerMs(alarm, nowEpochMs, zoneId) ?: return@forEach
-            val mode = alarm.deliveryMode ?: defaultDeliveryMode
+            val nextMs = computeNextTriggerMs(alarm, nowEpochMs, zoneId, minLeadMs) ?: return@forEach
+            val mode = resolveMode(alarm.deliveryMode)
             val key = "mda:${alarm.id}"
             scheduled.add(
                 ScheduledAlarmInstance(
@@ -572,7 +590,7 @@ object AlarmNextTriggerCalculator {
         }
 
         alerts.forEach { alert ->
-            val nextMs = computeNextTriggerMs(alert, nowEpochMs, zoneId) ?: return@forEach
+            val nextMs = computeNextTriggerMs(alert, nowEpochMs, zoneId, minLeadMs) ?: return@forEach
             val key = "rm:${alert.id}"
             scheduled.add(
                 ScheduledAlarmInstance(
@@ -583,7 +601,7 @@ object AlarmNextTriggerCalculator {
                     title = alert.n,
                     message = alert.medNote ?: alert.skillName ?: "Scheduled ${alert.type ?: "custom"} reminder",
                     triggerAtEpochMs = nextMs,
-                    deliveryMode = defaultDeliveryMode,
+                    deliveryMode = resolveMode(defaultDeliveryMode),
                     snoozeDurationMinutes = 10,
                     category = alert.type ?: "custom",
                     soundPreset = "chime",
@@ -593,13 +611,15 @@ object AlarmNextTriggerCalculator {
             )
         }
 
+        val cutoffMs = nowEpochMs + minLeadMs.coerceAtLeast(0L)
         timeBlocks.forEach { tb ->
             if (tb.completed || !tb.inTimeline || tb.date.isBlank() || tb.scheduledTime.isBlank()) return@forEach
             val wantsAlarm = tb.hardAlarmEnabled == true || tb.reminderEnabled == true
             if (!wantsAlarm) return@forEach
             val triggerMs = DateTimeUtils.parseLocalDateTimeEpoch(tb.date, tb.scheduledTime, zoneId)
-            if (triggerMs <= nowEpochMs) return@forEach
+            if (triggerMs <= cutoffMs) return@forEach
             val key = "tb:${tb.id}"
+            val mode = resolveMode(if (tb.hardAlarmEnabled == true) "hard" else "normal")
             scheduled.add(
                 ScheduledAlarmInstance(
                     uniqueKey = key,
@@ -609,12 +629,12 @@ object AlarmNextTriggerCalculator {
                     title = tb.title,
                     message = "Time Block starting at ${tb.scheduledTime} (${tb.estimatedDurationMinutes}m)",
                     triggerAtEpochMs = triggerMs,
-                    deliveryMode = if (tb.hardAlarmEnabled == true) "hard" else "normal",
+                    deliveryMode = mode,
                     snoozeDurationMinutes = 5,
                     category = tb.category,
                     soundPreset = "chime",
                     customAudioUrl = null,
-                    vibrationPattern = if (tb.hardAlarmEnabled == true) "continuous" else "pulse"
+                    vibrationPattern = if (mode == "hard") "continuous" else "pulse"
                 )
             )
         }
@@ -634,8 +654,9 @@ object AlarmNextTriggerCalculator {
                     offsetUnit = offset.offsetUnit,
                     zoneId = zoneId
                 )
-                if (triggerMs <= nowEpochMs) return@forEach
+                if (triggerMs <= cutoffMs) return@forEach
                 val key = "hz:${plan.id}:${offset.id}"
+                val mode = resolveMode(offset.intensity)
                 scheduled.add(
                     ScheduledAlarmInstance(
                         uniqueKey = key,
@@ -645,12 +666,12 @@ object AlarmNextTriggerCalculator {
                         title = "${plan.title} (${DateTimeUtils.formatOffsetLabel(offset.offsetValue, offset.offsetUnit)})",
                         message = plan.description.ifBlank { "Upcoming plan on ${plan.startDate}" },
                         triggerAtEpochMs = triggerMs,
-                        deliveryMode = offset.intensity,
+                        deliveryMode = mode,
                         snoozeDurationMinutes = 15,
                         category = plan.category,
                         soundPreset = "chime",
                         customAudioUrl = offset.customSoundUri ?: plan.customAudioUrl,
-                        vibrationPattern = if (offset.intensity == "hard") "continuous" else "pulse"
+                        vibrationPattern = if (mode == "hard") "continuous" else "pulse"
                     )
                 )
             }

@@ -99,6 +99,7 @@ fun TodayScreen(
     modifier: Modifier = Modifier
 ) {
     val appState by viewModel.appState.collectAsState()
+    val alarmHealth by viewModel.alarmHealth.collectAsState()
     val activeReminders by viewModel.activeReminders.collectAsState()
     val activeRoutine by viewModel.activeRoutine.collectAsState()
 
@@ -165,6 +166,58 @@ fun TodayScreen(
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // 0. Alarm Health Alert Banner (shown whenever critical alarm/FSI/volume checks fail)
+        if (!alarmHealth.allCriticalReady) {
+            item {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            viewModel.selectRemindersSubTab("health")
+                            onNavigate(SanctuaryRoute.REMINDERS)
+                        },
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
+                        ) {
+                            Text(
+                                text = "⏰ Alarm Health Check (${alarmHealth.passedChecksCount}/${alarmHealth.totalChecksCount})",
+                                fontWeight = FontWeight.Black,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                text = "One or more phone alarm settings need attention so alarms never ring silently or late.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                viewModel.selectRemindersSubTab("health")
+                                onNavigate(SanctuaryRoute.REMINDERS)
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                        ) {
+                            Text("Fix Now")
+                        }
+                    }
+                }
+            }
+        }
+
         // 1. MVD / Low-Energy Banner & Rest-Day Shield
         if (appState.mvdModeEnabled == true || appState.lowEnergyMode) {
             item {

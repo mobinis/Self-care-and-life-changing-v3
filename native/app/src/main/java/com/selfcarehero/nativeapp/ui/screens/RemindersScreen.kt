@@ -1,7 +1,5 @@
 package com.selfcarehero.nativeapp.ui.screens
 
-import android.Manifest
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -24,13 +22,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -52,7 +45,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,34 +65,25 @@ fun RemindersScreen(
     viewModel: SanctuaryViewModel,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val appState by viewModel.appState.collectAsState()
-    val permissions by viewModel.permissionSnapshot.collectAsState()
+    val alarmHealth by viewModel.alarmHealth.collectAsState()
+    val subTab by viewModel.selectedRemindersSubTab.collectAsState()
     val activeReminders by viewModel.activeReminders.collectAsState()
     val alarmsInRoom by viewModel.alarms.collectAsState()
     val frictionLogs by viewModel.frictionLogs.collectAsState()
 
     val settings = appState.adaptiveReminderSettings ?: AdaptiveReminderEngine.DEFAULT_SETTINGS
-    var subTab by remember { mutableStateOf("cockpit") } // cockpit | multiday | feed | horizon
     var showCreateAlarm by remember { mutableStateOf(false) }
     var editingAlarm by remember { mutableStateOf<MultiDayAlarm?>(null) }
     var showCreateQuickAlert by remember { mutableStateOf(false) }
     var showCreateHorizon by remember { mutableStateOf(false) }
-    var showOemTips by remember { mutableStateOf(false) }
 
     // Global delivery form drafts
     var allowHard by remember(settings) { mutableStateOf(settings.allowHardAlarms ?: true) }
     var defaultMode by remember(settings) { mutableStateOf(settings.defaultDeliveryMode ?: "normal") }
     var quietStart by remember(settings) { mutableStateOf(settings.quietHoursStart) }
     var quietEnd by remember(settings) { mutableStateOf(settings.quietHoursEnd) }
-
-    val requestNotifLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        viewModel.refreshPermissions()
-        viewModel.showToast(if (granted) "Notifications granted!" else "Notification permission denied")
-    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -128,12 +111,16 @@ fun RemindersScreen(
 
                     Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(
-                            "cockpit" to "Permissions & Test",
+                            "health" to "Health Check (${alarmHealth.passedChecksCount}/${alarmHealth.totalChecksCount})",
                             "multiday" to "Alarms (${appState.multiDayAlarms.orEmpty().size + appState.rm.size})",
                             "feed" to "Adaptive (${activeReminders.size})",
                             "horizon" to "Future Plans (${appState.futureHorizonPlans.orEmpty().size})"
                         ).forEach { (id, label) ->
-                            FilterChip(selected = subTab == id, onClick = { subTab = id }, label = { Text(label, fontSize = 11.sp) })
+                            FilterChip(
+                                selected = subTab == id,
+                                onClick = { viewModel.selectRemindersSubTab(id) },
+                                label = { Text(label, fontSize = 11.sp) }
+                            )
                         }
                     }
                 }
@@ -141,78 +128,17 @@ fun RemindersScreen(
         }
 
         when (subTab) {
-            "cockpit" -> {
+            "health" -> {
                 item {
-                    SanctuarySectionCard(
-                        title = "ANDROID PERMISSION & RELIABILITY COCKPIT",
-                        actionLabel = "Refresh",
-                        onAction = { viewModel.refreshPermissions() }
-                    ) {
-                        PermissionRow(
-                            label = "Post Notifications (Android 13+)",
-                            granted = permissions.notificationsGranted,
-                            actionLabel = "Grant",
-                            onFix = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    requestNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                } else {
-                                    context.startActivity(viewModel.scheduler.buildNotificationSettingsIntent())
-                                }
-                            }
-                        )
-                        PermissionRow(
-                            label = "Exact Alarms (AlarmManager)",
-                            granted = permissions.exactAlarmGranted,
-                            actionLabel = "Allow Exact",
-                            onFix = { context.startActivity(viewModel.scheduler.buildExactAlarmSettingsIntent()) }
-                        )
-                        PermissionRow(
-                            label = "Full-Screen Lockscreen Alarm Intent (Android 14+)",
-                            granted = permissions.fullScreenIntentGranted,
-                            actionLabel = "Enable FSI",
-                            onFix = { context.startActivity(viewModel.scheduler.buildFullScreenIntentSettingsIntent()) }
-                        )
-                        PermissionRow(
-                            label = "Unrestricted Battery Usage (Recommended)",
-                            granted = permissions.ignoringBatteryOptimizations,
-                            actionLabel = "Battery Settings",
-                            onFix = { context.startActivity(viewModel.scheduler.buildBatteryOptimizationSettingsIntent()) }
-                        )
-
-                        OutlinedButton(onClick = { showOemTips = !showOemTips }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (showOemTips) "Hide Samsung / Xiaomi Guidance" else "Samsung One UI & Xiaomi MIUI Guidance")
-                        }
-                        if (showOemTips) {
-                            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                                Text(
-                                    "• Samsung: Settings > Apps > Self-Care Hero Native > Battery > Unrestricted, and disable 'Put unused apps to sleep'.\n" +
-                                        "• Xiaomi/POCO/Redmi: Enable 'Autostart' and 'Show on Lock Screen' in App Info > Other permissions.\n" +
-                                        "• Android System Rule: Force-stopping an app from System Settings cancels all AlarmManager alarms until you reopen the app.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.fillMaxWidth().padding(10.dp)
-                                )
-                            }
-                        }
-
-                        HorizontalDivider()
-                        Text("VERIFY LIVE DELIVERY IN 5 SECONDS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            Button(
-                                onClick = {
-                                    viewModel.scheduler.scheduleQuickTestAlarm(5, hardMode = true)
-                                    viewModel.showToast("🔒 Hard lockscreen alarm fires in 5s — lock screen to test!")
-                                },
-                                modifier = Modifier.weight(1f)
-                            ) { Text("5s Hard Alarm") }
-                            OutlinedButton(
-                                onClick = {
-                                    viewModel.scheduler.scheduleQuickTestAlarm(5, hardMode = false)
-                                    viewModel.showToast("🔔 Normal exact reminder fires in 5s")
-                                },
-                                modifier = Modifier.weight(1f)
-                            ) { Text("5s Normal Alert") }
-                        }
-                    }
+                    AlarmHealthCheckSection(
+                        health = alarmHealth,
+                        scheduler = viewModel.scheduler,
+                        onRefresh = { viewModel.refreshAlarmHealth() },
+                        onTriggerQuickTest = { delaySeconds, hardMode ->
+                            viewModel.triggerQuickAlarmTest(delaySeconds, hardMode)
+                        },
+                        onToast = { viewModel.showToast(it) }
+                    )
                 }
 
                 item {
@@ -506,44 +432,6 @@ fun RemindersScreen(
                             modifier = Modifier.weight(1f)
                         ) { Text("Save Plan") }
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PermissionRow(
-    label: String,
-    granted: Boolean,
-    actionLabel: String,
-    onFix: () -> Unit
-) {
-    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                Icon(
-                    imageVector = if (granted) Icons.Default.CheckCircle else Icons.Default.Warning,
-                    contentDescription = null,
-                    tint = if (granted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(18.dp)
-                )
-                Column {
-                    Text(label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                    Text(
-                        if (granted) "Granted & Active" else "Needs Permission",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (granted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-            if (!granted) {
-                Button(onClick = onFix, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
-                    Text(actionLabel, fontSize = 11.sp)
                 }
             }
         }

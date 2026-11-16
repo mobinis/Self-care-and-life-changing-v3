@@ -239,7 +239,11 @@ private fun SanctuaryAppRoot(viewModel: SanctuaryViewModel) {
                     composable(SanctuaryRoute.SETTINGS.route) {
                         SettingsScreen(
                             viewModel = viewModel,
-                            isDarkMode = isDarkMode
+                            isDarkMode = isDarkMode,
+                            onOpenAlarmHealth = {
+                                viewModel.selectRemindersSubTab("health")
+                                navigateTo(SanctuaryRoute.REMINDERS)
+                            }
                         )
                     }
                 }
@@ -258,6 +262,10 @@ private fun SanctuaryAppRoot(viewModel: SanctuaryViewModel) {
                 onDismiss = { viewModel.setActionSheetOpen(false) },
                 onOpenQuickAdd = { viewModel.setQuickAddOpen(true) },
                 onNavigate = { route, hub -> navigateTo(route, hub) },
+                onOpenAlarmHealth = {
+                    viewModel.selectRemindersSubTab("health")
+                    navigateTo(SanctuaryRoute.REMINDERS)
+                },
                 onOpenBreathPacer = { viewModel.setBreathPacerOpen(true) },
                 onOpenFocusTimer = { viewModel.openFocusSession(null) },
                 onOpenCopilot = { viewModel.setCopilotOpen(true) },

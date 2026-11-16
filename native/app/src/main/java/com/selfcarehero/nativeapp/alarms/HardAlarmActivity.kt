@@ -1,18 +1,15 @@
 package com.selfcarehero.nativeapp.alarms
 
-import android.app.KeyguardManager
 import android.app.NotificationManager
+import android.content.BroadcastReceiver
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.MediaPlayer
-import android.media.RingtoneManager
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
@@ -51,61 +48,101 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.ui.theme.SelfCareHeroNativeTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
+/**
+ * Lockscreen full-screen alarm UI. Audio & vibration are owned by [AlarmRingingService] so
+ * sound/vibration continue uninterrupted even if this activity is backgrounded or launched via
+ * Full-Screen Intent notification; this activity sends silence/stop commands to the service.
+ */
 class HardAlarmActivity : ComponentActivity() {
-    private var mediaPlayer: MediaPlayer? = null
-    private var vibrator: Vibrator? = null
-    private var soundMuted = false
+    private var payloadState = mutableStateOf(AlarmUiPayload())
+    private var silencedState = mutableStateOf(false)
+    private var receiverRegistered = false
+
+    private val stopBroadcastReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == AlarmRingingService.ACTION_ALARM_RINGING_STOPPED) {
+                finish()
+            }
+        }
+    }
+
+    private data class AlarmUiPayload(
+        val sourceId: String = "hard_alarm",
+        val sourceType: String = "multi_day_alarm",
+        val title: String = "Hard Lockscreen Alarm",
+        val message: String = "Full-Screen Intent alarm active. Complete or log friction to dismiss.",
+        val deliveryMode: String = "hard",
+        val snoozeMins: Int = 5,
+        val notifId: Int = -1,
+        val soundPreset: String = "chime",
+        val customAudioUrl: String? = null,
+        val vibrationPattern: String = "continuous"
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureLockScreenBehavior()
         enableEdgeToEdge()
 
-        val sourceId = intent.getStringExtra(AlarmReceiver.EXTRA_SOURCE_ID) ?: "hard_alarm"
-        val sourceType = intent.getStringExtra(AlarmReceiver.EXTRA_SOURCE_TYPE) ?: "multi_day_alarm"
-        val title = intent.getStringExtra(AlarmReceiver.EXTRA_TITLE) ?: "Hard Lockscreen Alarm"
-        val message = intent.getStringExtra(AlarmReceiver.EXTRA_MESSAGE)
-            ?: "Full-Screen Intent alarm active. Complete or log friction to dismiss."
-        val deliveryMode = intent.getStringExtra(AlarmReceiver.EXTRA_DELIVERY_MODE) ?: "hard"
-        val snoozeMins = intent.getIntExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, 5)
-        val notifId = intent.getIntExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID, -1)
-        val customAudioUrl = intent.getStringExtra(AlarmReceiver.EXTRA_CUSTOM_AUDIO_URL)
-        val vibrationPattern = intent.getStringExtra(AlarmReceiver.EXTRA_VIBRATION_PATTERN) ?: "continuous"
+        // Prevent accidental Back press from dismissing a ringing alarm without acting
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                // Deliberate no-op while alarm is active
+            }
+        })
 
-        startAlarmFeedback(customAudioUrl = customAudioUrl, vibrationKey = vibrationPattern)
+        payloadState.value = extractPayload(intent)
+        silencedState.value = AlarmRingingService.isSilenced
+
+        // Ensure service is running if activity was launched standalone
+        if (!AlarmRingingService.isRinging) {
+            ContextCompat.startForegroundService(
+                applicationContext,
+                AlarmRingingService.buildStartIntent(applicationContext, intent)
+            )
+        }
 
         val repo = SanctuaryRepository(applicationContext)
         val scheduler = NativeAlarmScheduler(applicationContext)
 
         setContent {
             val scope = rememberCoroutineScope()
+            val p by payloadState
+            val isMuted by silencedState
             SelfCareHeroNativeTheme(isDarkMode = true) {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     HardAlarmScreen(
-                        title = title,
-                        message = message,
-                        snoozeMinutes = snoozeMins,
-                        isMuted = soundMuted,
+                        title = p.title,
+                        message = p.message,
+                        snoozeMinutes = p.snoozeMins,
+                        isMuted = isMuted,
                         onToggleMute = {
-                            soundMuted = !soundMuted
-                            if (soundMuted) {
-                                stopAlarmFeedback()
+                            if (!isMuted) {
+                                AlarmRingingService.silenceOnly(applicationContext)
+                                silencedState.value = true
                             } else {
-                                startAlarmFeedback(customAudioUrl = customAudioUrl, vibrationKey = vibrationPattern)
+                                AlarmKlaxonPlayer.start(
+                                    context = applicationContext,
+                                    customAudioUrl = p.customAudioUrl,
+                                    vibrationKey = p.vibrationPattern
+                                )
+                                silencedState.value = false
                             }
                         },
                         onCompleteAndLog = {
-                            stopAlarmFeedback()
-                            clearNotification(notifId)
+                            val current = payloadState.value
+                            AlarmRingingService.stopRinging(applicationContext)
+                            clearNotification(current.notifId)
                             scope.launch(Dispatchers.IO) {
                                 repo.logAlarmActionAndFriction(
-                                    taskId = sourceId,
-                                    taskTitle = title,
+                                    taskId = current.sourceId,
+                                    taskTitle = current.title,
                                     actionTaken = "complete",
                                     reason = "completed_on_hard_alarm"
                                 )
@@ -113,35 +150,40 @@ class HardAlarmActivity : ComponentActivity() {
                             finish()
                         },
                         onSnoozeWithFriction = { minutes, reasonKey, customNote ->
-                            stopAlarmFeedback()
-                            clearNotification(notifId)
+                            val current = payloadState.value
+                            AlarmRingingService.stopRinging(applicationContext)
+                            clearNotification(current.notifId)
                             scope.launch(Dispatchers.IO) {
                                 repo.logAlarmActionAndFriction(
-                                    taskId = sourceId,
-                                    taskTitle = title,
+                                    taskId = current.sourceId,
+                                    taskTitle = current.title,
                                     actionTaken = "snooze",
                                     reason = reasonKey,
                                     snoozeMinutes = minutes,
                                     note = customNote
                                 )
                                 scheduler.scheduleSnooze(
-                                    sourceId = sourceId,
-                                    sourceType = sourceType,
-                                    title = title,
-                                    message = message,
-                                    deliveryMode = deliveryMode,
-                                    snoozeMinutes = minutes
+                                    sourceId = current.sourceId,
+                                    sourceType = current.sourceType,
+                                    title = current.title,
+                                    message = current.message,
+                                    deliveryMode = current.deliveryMode,
+                                    snoozeMinutes = minutes,
+                                    soundPreset = current.soundPreset,
+                                    customAudioUrl = current.customAudioUrl,
+                                    vibrationPattern = current.vibrationPattern
                                 )
                             }
                             finish()
                         },
                         onDismissWithFriction = { reasonKey, customNote ->
-                            stopAlarmFeedback()
-                            clearNotification(notifId)
+                            val current = payloadState.value
+                            AlarmRingingService.stopRinging(applicationContext)
+                            clearNotification(current.notifId)
                             scope.launch(Dispatchers.IO) {
                                 repo.logAlarmActionAndFriction(
-                                    taskId = sourceId,
-                                    taskTitle = title,
+                                    taskId = current.sourceId,
+                                    taskTitle = current.title,
                                     actionTaken = "dismiss",
                                     reason = reasonKey,
                                     note = customNote
@@ -158,103 +200,70 @@ class HardAlarmActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        payloadState.value = extractPayload(intent)
+        silencedState.value = AlarmRingingService.isSilenced
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (!receiverRegistered) {
+            ContextCompat.registerReceiver(
+                this,
+                stopBroadcastReceiver,
+                IntentFilter(AlarmRingingService.ACTION_ALARM_RINGING_STOPPED),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            receiverRegistered = true
+        }
+    }
+
+    override fun onStop() {
+        if (receiverRegistered) {
+            runCatching { unregisterReceiver(stopBroadcastReceiver) }
+            receiverRegistered = false
+        }
+        super.onStop()
+    }
+
+    private fun extractPayload(src: Intent): AlarmUiPayload {
+        return AlarmUiPayload(
+            sourceId = src.getStringExtra(AlarmReceiver.EXTRA_SOURCE_ID) ?: "hard_alarm",
+            sourceType = src.getStringExtra(AlarmReceiver.EXTRA_SOURCE_TYPE) ?: "multi_day_alarm",
+            title = src.getStringExtra(AlarmReceiver.EXTRA_TITLE) ?: "Hard Lockscreen Alarm",
+            message = src.getStringExtra(AlarmReceiver.EXTRA_MESSAGE)
+                ?: "Full-Screen Intent alarm active. Complete or log friction to dismiss.",
+            deliveryMode = src.getStringExtra(AlarmReceiver.EXTRA_DELIVERY_MODE) ?: "hard",
+            snoozeMins = src.getIntExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, 5),
+            notifId = src.getIntExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID, -1),
+            soundPreset = src.getStringExtra(AlarmReceiver.EXTRA_SOUND_PRESET) ?: "chime",
+            customAudioUrl = src.getStringExtra(AlarmReceiver.EXTRA_CUSTOM_AUDIO_URL),
+            vibrationPattern = src.getStringExtra(AlarmReceiver.EXTRA_VIBRATION_PATTERN) ?: "continuous"
+        )
+    }
+
+    /**
+     * Lockscreen flags adapted from AOSP DeskClock (`AlarmActivity.kt`, Apache 2.0):
+     * displays over lockscreen & wakes display without popping up an immediate keyguard prompt.
+     */
     private fun configureLockScreenBehavior() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
-            val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-            km.requestDismissKeyguard(this, null)
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                    WindowManager.LayoutParams.FLAG_ALLOW_LOCK_WHILE_SCREEN_ON
+            )
         } else {
             @Suppress("DEPRECATION")
             window.addFlags(
                 WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
+                    WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                    WindowManager.LayoutParams.FLAG_ALLOW_LOCK_WHILE_SCREEN_ON
             )
-        }
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    }
-
-    private fun startAlarmFeedback(customAudioUrl: String? = null, vibrationKey: String = "continuous") {
-        try {
-            val defaultUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            val chosenUri = customAudioUrl?.takeIf { it.isNotBlank() }?.let { raw ->
-                runCatching {
-                    if (raw.startsWith("/")) android.net.Uri.fromFile(java.io.File(raw))
-                    else android.net.Uri.parse(raw)
-                }.getOrNull()
-            } ?: defaultUri
-
-            if (chosenUri != null && mediaPlayer == null) {
-                mediaPlayer = MediaPlayer().apply {
-                    setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_ALARM)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build()
-                    )
-                    try {
-                        setDataSource(applicationContext, chosenUri)
-                    } catch (_: Exception) {
-                        if (defaultUri != null && chosenUri != defaultUri) {
-                            reset()
-                            setAudioAttributes(
-                                AudioAttributes.Builder()
-                                    .setUsage(AudioAttributes.USAGE_ALARM)
-                                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                    .build()
-                            )
-                            setDataSource(applicationContext, defaultUri)
-                        } else {
-                            throw IllegalStateException("No audio URI playable")
-                        }
-                    }
-                    isLooping = true
-                    prepare()
-                    start()
-                }
-            }
-        } catch (_: Exception) {
-            // Audio may be unavailable on emulators/silent hardware; vibration remains active
-        }
-
-        if (vibrationKey == "none") return
-
-        try {
-            val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
-            } else {
-                @Suppress("DEPRECATION")
-                getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-            }
-            vibrator = vib
-            val pattern = when (vibrationKey) {
-                "subtle" -> longArrayOf(0L, 180L, 600L, 180L, 1200L)
-                "pulse" -> longArrayOf(0L, 300L, 250L, 300L, 650L)
-                "sos" -> longArrayOf(0L, 150L, 120L, 150L, 120L, 150L, 300L, 420L, 150L, 420L, 150L, 420L, 500L)
-                else -> longArrayOf(0L, 500L, 350L, 500L, 350L)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                vib.vibrate(VibrationEffect.createWaveform(pattern, 0))
-            } else {
-                @Suppress("DEPRECATION")
-                vib.vibrate(pattern, 0)
-            }
-        } catch (_: Exception) {
-        }
-    }
-
-    private fun stopAlarmFeedback() {
-        try {
-            mediaPlayer?.stop()
-            mediaPlayer?.release()
-        } catch (_: Exception) {
-        } finally {
-            mediaPlayer = null
-        }
-        try {
-            vibrator?.cancel()
-        } catch (_: Exception) {
         }
     }
 
@@ -263,11 +272,6 @@ class HardAlarmActivity : ComponentActivity() {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.cancel(notifId)
         }
-    }
-
-    override fun onDestroy() {
-        stopAlarmFeedback()
-        super.onDestroy()
     }
 }
 

@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.os.UserManagerCompat
 import com.selfcarehero.nativeapp.MainActivity
 import com.selfcarehero.nativeapp.R
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
@@ -32,7 +33,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 "SelfCareHero::AlarmReceiverWakeLock"
             ).apply {
                 setReferenceCounted(false)
-                acquire(12_000L)
+                acquire(15_000L)
             }
             try {
                 AlarmChannelManager.ensureChannels(appContext)
@@ -46,70 +47,89 @@ class AlarmReceiver : BroadcastReceiver() {
                 val customAudioUrl = intent.getStringExtra(EXTRA_CUSTOM_AUDIO_URL)
                 val vibrationPattern = intent.getStringExtra(EXTRA_VIBRATION_PATTERN) ?: "pulse"
                 val reqCode = intent.getIntExtra(EXTRA_REQUEST_CODE, sourceId.hashCode() and 0x7FFFFFFF)
-                val notifId = (reqCode % 900_000) + 1000
+                val notifId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, (reqCode % 900_000) + 1000)
 
-                val repo = SanctuaryRepository(appContext)
                 val scheduler = NativeAlarmScheduler(appContext)
 
                 when (action) {
                     ACTION_MARK_DONE -> {
-                        repo.logAlarmActionAndFriction(
-                            taskId = sourceId,
-                            taskTitle = title,
-                            actionTaken = "complete",
-                            reason = "completed_from_notification"
-                        )
+                        AlarmRingingService.stopRinging(appContext)
+                        if (UserManagerCompat.isUserUnlocked(appContext)) {
+                            SanctuaryRepository(appContext).logAlarmActionAndFriction(
+                                taskId = sourceId,
+                                taskTitle = title,
+                                actionTaken = "complete",
+                                reason = "completed_from_notification"
+                            )
+                        }
                         val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                         nm.cancel(notifId)
                     }
 
                     ACTION_SNOOZE -> {
-                        repo.logAlarmActionAndFriction(
-                            taskId = sourceId,
-                            taskTitle = title,
-                            actionTaken = "snooze",
-                            reason = "notification_quick_snooze",
-                            snoozeMinutes = snoozeMins
-                        )
+                        AlarmRingingService.stopRinging(appContext)
+                        if (UserManagerCompat.isUserUnlocked(appContext)) {
+                            SanctuaryRepository(appContext).logAlarmActionAndFriction(
+                                taskId = sourceId,
+                                taskTitle = title,
+                                actionTaken = "snooze",
+                                reason = "notification_quick_snooze",
+                                snoozeMinutes = snoozeMins
+                            )
+                        }
                         scheduler.scheduleSnooze(
                             sourceId = sourceId,
                             sourceType = sourceType,
                             title = title,
                             message = message,
                             deliveryMode = deliveryMode,
-                            snoozeMinutes = snoozeMins
+                            snoozeMinutes = snoozeMins,
+                            soundPreset = soundPreset,
+                            customAudioUrl = customAudioUrl,
+                            vibrationPattern = vibrationPattern
                         )
+                        val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                        nm.cancel(notifId)
+                    }
+
+                    ACTION_DISMISS -> {
+                        AlarmRingingService.stopRinging(appContext)
+                        if (UserManagerCompat.isUserUnlocked(appContext)) {
+                            SanctuaryRepository(appContext).logAlarmActionAndFriction(
+                                taskId = sourceId,
+                                taskTitle = title,
+                                actionTaken = "dismiss",
+                                reason = "dismissed_from_notification"
+                            )
+                        }
                         val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                         nm.cancel(notifId)
                     }
 
                     ACTION_TRIGGER_ALARM -> {
                         val isHard = deliveryMode == "hard" || deliveryMode == "intrusive"
-                        repo.dao.updateAlarmTriggerAudit(
-                            id = if (sourceType == "multi_day_alarm") "mda:$sourceId" else if (sourceType == "alert_item") "rm:$sourceId" else sourceId,
-                            firedAt = System.currentTimeMillis(),
-                            status = "fired:$deliveryMode",
-                            nextTrigger = null
-                        )
+                        val nowMs = System.currentTimeMillis()
+                        scheduler.recordAlarmFired(title = title, mode = deliveryMode, firedAtMs = nowMs)
 
-                        if (sourceType != "test") {
-                            scheduler.scheduleAllFromRoom()
+                        if (UserManagerCompat.isUserUnlocked(appContext)) {
+                            val repo = SanctuaryRepository(appContext)
+                            repo.dao.updateAlarmTriggerAudit(
+                                id = if (sourceType == "multi_day_alarm") "mda:$sourceId" else if (sourceType == "alert_item") "rm:$sourceId" else sourceId,
+                                firedAt = nowMs,
+                                status = "fired:$deliveryMode",
+                                nextTrigger = null
+                            )
+
+                            if (sourceType != "test") {
+                                // Advance minimum lead by 65 seconds so exact-minute / slight early wakeup never loops same occurrence
+                                scheduler.scheduleAllFromRoom(minLeadMs = 65_000L)
+                            }
                         }
 
                         if (isHard) {
-                            postHardAlarmNotification(
-                                context = appContext,
-                                notifId = notifId,
-                                sourceId = sourceId,
-                                sourceType = sourceType,
-                                title = title,
-                                message = message,
-                                deliveryMode = deliveryMode,
-                                snoozeMins = snoozeMins,
-                                soundPreset = soundPreset,
-                                customAudioUrl = customAudioUrl,
-                                vibrationPattern = vibrationPattern,
-                                requestCode = reqCode
+                            ContextCompat.startForegroundService(
+                                appContext,
+                                AlarmRingingService.buildStartIntent(appContext, intent)
                             )
                         } else {
                             postNormalNotification(
@@ -121,6 +141,9 @@ class AlarmReceiver : BroadcastReceiver() {
                                 message = message,
                                 deliveryMode = deliveryMode,
                                 snoozeMins = snoozeMins,
+                                soundPreset = soundPreset,
+                                customAudioUrl = customAudioUrl,
+                                vibrationPattern = vibrationPattern,
                                 requestCode = reqCode
                             )
                         }
@@ -146,7 +169,7 @@ class AlarmReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun postHardAlarmNotification(
+    private fun postNormalNotification(
         context: Context,
         notifId: Int,
         sourceId: String,
@@ -158,77 +181,6 @@ class AlarmReceiver : BroadcastReceiver() {
         soundPreset: String,
         customAudioUrl: String?,
         vibrationPattern: String,
-        requestCode: Int
-    ) {
-        val fullScreenIntent = Intent(context, HardAlarmActivity::class.java).apply {
-            addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP
-            )
-            putExtra(EXTRA_SOURCE_ID, sourceId)
-            putExtra(EXTRA_SOURCE_TYPE, sourceType)
-            putExtra(EXTRA_TITLE, title)
-            putExtra(EXTRA_MESSAGE, message)
-            putExtra(EXTRA_DELIVERY_MODE, deliveryMode)
-            putExtra(EXTRA_SNOOZE_MINUTES, snoozeMins)
-            putExtra(EXTRA_SOUND_PRESET, soundPreset)
-            putExtra(EXTRA_CUSTOM_AUDIO_URL, customAudioUrl)
-            putExtra(EXTRA_VIBRATION_PATTERN, vibrationPattern)
-            putExtra(EXTRA_NOTIFICATION_ID, notifId)
-        }
-
-        val fullScreenPi = PendingIntent.getActivity(
-            context,
-            requestCode + 20_000,
-            fullScreenIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        if (!canPostNotifications(context)) {
-            context.startActivity(fullScreenIntent)
-            return
-        }
-
-        val notification = NotificationCompat.Builder(context, AlarmChannelManager.CHANNEL_HARD_ALARMS)
-            .setSmallIcon(R.mipmap.ic_launcher_round)
-            .setContentTitle("🔔 $title")
-            .setContentText(message)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setAutoCancel(true)
-            .setOngoing(true)
-            .setFullScreenIntent(fullScreenPi, true)
-            .setContentIntent(fullScreenPi)
-            .build()
-
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(notifId, notification)
-
-        // If Full-Screen Intent is allowed & device unlocked/interactive, also launch activity directly
-        val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-        val canFsi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            nm.canUseFullScreenIntent()
-        } else true
-        if (canFsi && pm.isInteractive) {
-            try {
-                context.startActivity(fullScreenIntent)
-            } catch (_: Exception) {
-                // Full-screen notification remains active as safe fallback
-            }
-        }
-    }
-
-    private fun postNormalNotification(
-        context: Context,
-        notifId: Int,
-        sourceId: String,
-        sourceType: String,
-        title: String,
-        message: String,
-        deliveryMode: String,
-        snoozeMins: Int,
         requestCode: Int
     ) {
         if (!canPostNotifications(context)) return
@@ -251,6 +203,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 putExtra(EXTRA_SOURCE_TYPE, sourceType)
                 putExtra(EXTRA_TITLE, title)
                 putExtra(EXTRA_REQUEST_CODE, requestCode)
+                putExtra(EXTRA_NOTIFICATION_ID, notifId)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -266,7 +219,11 @@ class AlarmReceiver : BroadcastReceiver() {
                 putExtra(EXTRA_MESSAGE, message)
                 putExtra(EXTRA_DELIVERY_MODE, deliveryMode)
                 putExtra(EXTRA_SNOOZE_MINUTES, snoozeMins)
+                putExtra(EXTRA_SOUND_PRESET, soundPreset)
+                putExtra(EXTRA_CUSTOM_AUDIO_URL, customAudioUrl)
+                putExtra(EXTRA_VIBRATION_PATTERN, vibrationPattern)
                 putExtra(EXTRA_REQUEST_CODE, requestCode)
+                putExtra(EXTRA_NOTIFICATION_ID, notifId)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -293,6 +250,7 @@ class AlarmReceiver : BroadcastReceiver() {
         const val ACTION_TRIGGER_ALARM = "com.selfcarehero.nativeapp.ACTION_TRIGGER_ALARM"
         const val ACTION_MARK_DONE = "com.selfcarehero.nativeapp.ACTION_MARK_DONE"
         const val ACTION_SNOOZE = "com.selfcarehero.nativeapp.ACTION_SNOOZE"
+        const val ACTION_DISMISS = "com.selfcarehero.nativeapp.ACTION_DISMISS"
 
         const val EXTRA_UNIQUE_KEY = "extra_unique_key"
         const val EXTRA_SOURCE_ID = "extra_source_id"

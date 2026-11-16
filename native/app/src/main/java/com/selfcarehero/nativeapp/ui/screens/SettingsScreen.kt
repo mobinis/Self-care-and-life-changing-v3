@@ -71,11 +71,13 @@ import kotlin.math.roundToInt
 fun SettingsScreen(
     viewModel: SanctuaryViewModel,
     isDarkMode: Boolean,
+    onOpenAlarmHealth: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val appState by viewModel.appState.collectAsState()
+    val alarmHealth by viewModel.alarmHealth.collectAsState()
     val prefs by viewModel.prefs.collectAsState()
     val preview by viewModel.pendingImportPreview.collectAsState()
     val syncToken by viewModel.encryptedSyncToken.collectAsState()
@@ -176,6 +178,35 @@ fun SettingsScreen(
 
         when (subTab) {
             "profile" -> {
+                item {
+                    SanctuarySectionCard(
+                        title = "ALARM RELIABILITY & HEALTH CHECK (${alarmHealth.passedChecksCount}/${alarmHealth.totalChecksCount})",
+                        actionLabel = "Open Health Check",
+                        onAction = {
+                            viewModel.selectRemindersSubTab("health")
+                            onOpenAlarmHealth()
+                        }
+                    ) {
+                        Text(
+                            text = if (alarmHealth.allCriticalReady) {
+                                "✅ Exact alarms, notifications, lockscreen alerts, and alarm volume look healthy. ${alarmHealth.scheduledCount} schedules armed."
+                            } else {
+                                "⚠️ One or more critical settings need attention so reminders and hard alarms always fire on time."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (alarmHealth.allCriticalReady) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                        )
+                        Button(
+                            onClick = {
+                                viewModel.selectRemindersSubTab("health")
+                                onOpenAlarmHealth()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Open Alarm Health Check & 10s Test")
+                        }
+                    }
+                }
                 item {
                     SanctuarySectionCard(title = "PROFILE & IDENTITY COMPASS") {
                         OutlinedTextField(value = userName, onValueChange = { userName = it }, label = { Text("Display Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())

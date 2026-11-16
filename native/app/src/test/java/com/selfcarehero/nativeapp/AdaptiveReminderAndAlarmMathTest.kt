@@ -171,4 +171,156 @@ class AdaptiveReminderAndAlarmMathTest {
         assertTrue(plan.any { it.sourceType == "horizon_offset" && it.triggerAtEpochMs == epoch("2026-05-22T09:00:00") })
         assertTrue(plan.all { it.requestCode >= 0 })
     }
+
+    @Test
+    fun minLeadGuardPreventsImmediateRefireLoopWhenWakingEarlyOrOnExactMinute() {
+        val dailyAlarm = MultiDayAlarm(
+            id = "a_refire",
+            label = "Morning Pillar",
+            times = listOf("08:00"),
+            intervalDays = 1,
+            startDate = "2026-05-15",
+            enabled = true
+        )
+        // Wakes up 2 seconds BEFORE 08:00:00 (07:59:58) -> with minLeadMs = 65_000L must skip to May 16 08:00!
+        val wokenEarly = epoch("2026-05-15T07:59:58")
+        assertEquals(
+            epoch("2026-05-16T08:00:00"),
+            AlarmNextTriggerCalculator.computeNextTriggerMs(dailyAlarm, wokenEarly, utcZone, minLeadMs = 65_000L)
+        )
+        // Wakes up exactly at 08:00:00 -> still advances to May 16 08:00
+        assertEquals(
+            epoch("2026-05-16T08:00:00"),
+            AlarmNextTriggerCalculator.computeNextTriggerMs(dailyAlarm, epoch("2026-05-15T08:00:00"), utcZone, minLeadMs = 65_000L)
+        )
+        // Legacy AlertItem respects minLeadMs as well
+        val alert = AlertItem(id = "med1", n = "Vitamin D", active = true, tm = "08:00")
+        assertEquals(
+            epoch("2026-05-16T08:00:00"),
+            AlarmNextTriggerCalculator.computeNextTriggerMs(alert, wokenEarly, utcZone, minLeadMs = 65_000L)
+        )
+    }
+
+    @Test
+    fun dstSpringForwardAndFallBackProduceExactLocalClockTriggers() {
+        val nyZone = ZoneId.of("America/New_York")
+        // Spring-forward: Sunday 2026-03-08 clocks jump 02:00 -> 03:00 EDT
+        val morningAlarm = MultiDayAlarm(
+            id = "a_dst",
+            label = "DST Alarm",
+            times = listOf("02:30", "07:00"),
+            intervalDays = 1,
+            startDate = "2026-03-07",
+            enabled = true
+        )
+        val beforeSpringMidnight = LocalDateTime.parse("2026-03-08T00:30:00").atZone(nyZone).toInstant().toEpochMilli()
+        val springTrigger = AlarmNextTriggerCalculator.computeNextTriggerMs(morningAlarm, beforeSpringMidnight, nyZone)!!
+        val springZdt = Instant.ofEpochMilli(springTrigger).atZone(nyZone)
+        assertEquals(2026, springZdt.year)
+        assertEquals(3, springZdt.monthValue)
+        assertEquals(8, springZdt.dayOfMonth)
+        // In New York on 2026-03-08, 02:30 local gap resolves to 03:30 EDT cleanly (before 07:00)
+        assertEquals(3, springZdt.hour)
+        assertEquals(30, springZdt.minute)
+
+        // Fall-back: Sunday 2026-11-01 01:00-02:00 repeats; after 07:00 trigger rolls cleanly to Nov 2
+        val nov1After = LocalDateTime.parse("2026-11-01T08:00:00").atZone(nyZone).toInstant().toEpochMilli()
+        val nov2Trigger = AlarmNextTriggerCalculator.computeNextTriggerMs(
+            morningAlarm.copy(times = listOf("07:00")),
+            nov1After,
+            nyZone
+        )!!
+        val nov2Zdt = Instant.ofEpochMilli(nov2Trigger).atZone(nyZone)
+        assertEquals(11, nov2Zdt.monthValue)
+        assertEquals(2, nov2Zdt.dayOfMonth)
+        assertEquals(7, nov2Zdt.hour)
+    }
+
+    @Test
+    fun timezoneShiftReschedulesAtNewLocalTimeForSameInstant() {
+        val alarm = MultiDayAlarm(
+            id = "a_tz",
+            label = "Evening Wind-Down",
+            times = listOf("21:00"),
+            intervalDays = 1,
+            startDate = "2026-05-01",
+            enabled = true
+        )
+        val instant = Instant.parse("2026-05-15T12:00:00Z").toEpochMilli()
+        val laTrigger = AlarmNextTriggerCalculator.computeNextTriggerMs(alarm, instant, ZoneId.of("America/Los_Angeles"))!!
+        val tokyoTrigger = AlarmNextTriggerCalculator.computeNextTriggerMs(alarm, instant, ZoneId.of("Asia/Tokyo"))!!
+
+        val laZdt = Instant.ofEpochMilli(laTrigger).atZone(ZoneId.of("America/Los_Angeles"))
+        val tokyoZdt = Instant.ofEpochMilli(tokyoTrigger).atZone(ZoneId.of("Asia/Tokyo"))
+        assertEquals(21, laZdt.hour)
+        assertEquals(21, tokyoZdt.hour)
+        // Tokyo 21:00 JST on May 15 already passed at 12:00Z! Wait: 12:00Z = 21:00 JST exactly, so strict > skips to May 16 21:00 JST
+        assertEquals(16, tokyoZdt.dayOfMonth)
+        assertEquals(15, laZdt.dayOfMonth)
+    }
+
+    @Test
+    fun sparseIntervalPlusWeekdayIntersectionFindsYearBoundaryMatch() {
+        // 2026-05-17 is Sunday; interval=14 + Sundays only -> lands on Sundays every 2 weeks, including across Dec->Jan
+        val biweeklySunday = MultiDayAlarm(
+            id = "a_biweekly",
+            label = "Biweekly Review",
+            times = listOf("18:00"),
+            intervalDays = 14,
+            daysOfWeek = listOf(0),
+            startDate = "2026-05-17",
+            enabled = true
+        )
+        val trigger = AlarmNextTriggerCalculator.computeNextTriggerMs(
+            biweeklySunday,
+            epoch("2026-12-21T10:00:00"),
+            utcZone
+        )
+        // 2026-05-17 + 210 days (15 * 14) = 2026-12-13; +14d = 2026-12-27 (Sunday)
+        assertEquals(epoch("2026-12-27T18:00:00"), trigger)
+    }
+
+    @Test
+    fun allowHardAlarmsDowngradeAndSnoozeMathClampSafely() {
+        val plan = AlarmNextTriggerCalculator.buildReschedulePlan(
+            multiDayAlarms = listOf(
+                MultiDayAlarm(
+                    id = "m_hard",
+                    label = "Wake",
+                    times = listOf("07:00"),
+                    deliveryMode = "hard",
+                    customAudioUrl = "/data/user/0/custom.mp3",
+                    vibrationPattern = "sos",
+                    startDate = "2026-05-15",
+                    enabled = true
+                )
+            ),
+            timeBlocks = listOf(
+                TimeBlockTask(id = "tb_h", title = "Deep Work", date = "2026-05-16", scheduledTime = "10:00", hardAlarmEnabled = true, inTimeline = true)
+            ),
+            horizonPlans = listOf(
+                FutureHorizonPlan(
+                    id = "hz_h",
+                    title = "Flight",
+                    startDate = "2026-05-20",
+                    startTime = "08:00",
+                    advanceReminders = listOf(AdvanceReminderOffset(id = "o1", offsetUnit = "hours", offsetValue = 2, enabled = true, intensity = "intrusive"))
+                )
+            ),
+            nowEpochMs = epoch("2026-05-15T12:00:00"),
+            zoneId = utcZone,
+            allowHardAlarms = false
+        )
+        assertEquals(3, plan.size)
+        assertTrue(plan.all { it.deliveryMode == "normal" })
+        val mda = plan.first { it.uniqueKey == "mda:m_hard" }
+        assertEquals("/data/user/0/custom.mp3", mda.customAudioUrl)
+        assertEquals("sos", mda.vibrationPattern)
+
+        // Snooze clamping: <=0 -> 1 min, normal -> exact mins, huge -> capped at 24h (1440m)
+        val base = 1_700_000_000_000L
+        assertEquals(base + 60_000L, AlarmNextTriggerCalculator.computeSnoozeTriggerMs(base, 0))
+        assertEquals(base + 10 * 60_000L, AlarmNextTriggerCalculator.computeSnoozeTriggerMs(base, 10))
+        assertEquals(base + 1440 * 60_000L, AlarmNextTriggerCalculator.computeSnoozeTriggerMs(base, 9999))
+    }
 }

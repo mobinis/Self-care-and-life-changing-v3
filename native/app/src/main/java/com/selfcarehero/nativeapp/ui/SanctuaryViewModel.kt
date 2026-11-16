@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.selfcarehero.nativeapp.alarms.AlarmChannelManager
+import com.selfcarehero.nativeapp.alarms.AlarmHealthReport
 import com.selfcarehero.nativeapp.alarms.AlarmPermissionSnapshot
 import com.selfcarehero.nativeapp.alarms.NativeAlarmScheduler
 import com.selfcarehero.nativeapp.data.AlarmReminderEntity
@@ -154,6 +155,12 @@ class SanctuaryViewModel(
     private val _permissionSnapshot = MutableStateFlow(scheduler.getPermissionSnapshot())
     val permissionSnapshot: StateFlow<AlarmPermissionSnapshot> = _permissionSnapshot.asStateFlow()
 
+    private val _alarmHealth = MutableStateFlow(scheduler.getAlarmHealthReport())
+    val alarmHealth: StateFlow<AlarmHealthReport> = _alarmHealth.asStateFlow()
+
+    private val _selectedRemindersSubTab = MutableStateFlow("health")
+    val selectedRemindersSubTab: StateFlow<String> = _selectedRemindersSubTab.asStateFlow()
+
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
 
@@ -192,6 +199,7 @@ class SanctuaryViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val loaded = repository.ensureInitialized()
             scheduler.scheduleAllFromRoom()
+            refreshAlarmHealth()
             // Update comeback bonus check
             val today = DateTimeUtils.todayStr()
             if (loaded.lastVisitDate.isNotBlank() && loaded.lastVisitDate != today) {
@@ -220,8 +228,29 @@ class SanctuaryViewModel(
         savedStateHandle["isUnlocked"] = false
     }
 
-    fun refreshPermissions() {
+    fun selectRemindersSubTab(tab: String) {
+        _selectedRemindersSubTab.value = tab
+    }
+
+    fun refreshAlarmHealth() {
         _permissionSnapshot.value = scheduler.getPermissionSnapshot()
+        _alarmHealth.value = scheduler.getAlarmHealthReport()
+    }
+
+    fun refreshPermissions() {
+        refreshAlarmHealth()
+    }
+
+    fun triggerQuickAlarmTest(delaySeconds: Int = 10, hardMode: Boolean) {
+        scheduler.scheduleQuickTestAlarm(delaySeconds = delaySeconds, hardMode = hardMode)
+        refreshAlarmHealth()
+        showToast(
+            if (hardMode) {
+                "🚨 Hard lockscreen test alarm armed for ${delaySeconds}s — lock screen now to verify!"
+            } else {
+                "🔔 Normal exact reminder test armed for ${delaySeconds}s"
+            }
+        )
     }
 
     fun setActionSheetOpen(open: Boolean) { _showActionSheet.value = open }
@@ -293,6 +322,7 @@ class SanctuaryViewModel(
             repository.persistFullState(next)
             if (rescheduleAlarms) {
                 scheduler.scheduleAllFromRoom()
+                refreshAlarmHealth()
             }
             if (afterProg.level > beforeLvl) {
                 showToast("🎉 Level Up! You reached Level ${afterProg.level} (${afterProg.rankTitle})!")
@@ -1386,6 +1416,7 @@ class SanctuaryViewModel(
             repository.toggleAlarmByEntityId(entityId, enabled)
             scheduler.cancelAlarm(entityId)
             scheduler.scheduleAllFromRoom()
+            refreshAlarmHealth()
             showToast(if (enabled) "Alarm armed" else "Alarm paused")
         }
     }
@@ -1395,6 +1426,7 @@ class SanctuaryViewModel(
             scheduler.cancelAlarm(entityId)
             repository.deleteAlarmByEntityId(entityId)
             scheduler.scheduleAllFromRoom()
+            refreshAlarmHealth()
             showToast("Alarm deleted")
         }
     }
@@ -1662,6 +1694,7 @@ class SanctuaryViewModel(
             val fresh = SeedDataFactory.createInitialState()
             repository.persistFullState(fresh)
             scheduler.scheduleAllFromRoom()
+            refreshAlarmHealth()
             showToast("🔄 Sanctuary reset to clean v24 starter state")
         }
     }
@@ -1694,6 +1727,7 @@ class SanctuaryViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             repository.commitValidatedImport(preview).onSuccess {
                 scheduler.scheduleAllFromRoom()
+                refreshAlarmHealth()
                 _pendingImportPreview.value = null
                 showToast("✅ Restored from JSON backup cleanly!")
                 sendWidgetUpdateBroadcast()
@@ -1729,6 +1763,7 @@ class SanctuaryViewModel(
             }.onSuccess { restored ->
                 repository.persistFullState(restored, importSource = "encrypted_sync_token")
                 scheduler.scheduleAllFromRoom()
+                refreshAlarmHealth()
                 showToast("🔓 Decrypted & restored sanctuary!")
                 sendWidgetUpdateBroadcast()
             }.onFailure { err ->

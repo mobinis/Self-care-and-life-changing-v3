@@ -20,9 +20,10 @@
 -keep class com.selfcarehero.nativeapp.data.AppDatabase_Impl { *; }
 -keep class com.selfcarehero.nativeapp.data.SanctuaryDao_Impl { *; }
 
-# Keep Manifest-registered Activities, Receivers, and Home-Screen Widget Provider
+# Keep Manifest-registered Activities, Services, Receivers, and Home-Screen Widget Provider
 -keep public class com.selfcarehero.nativeapp.MainActivity { *; }
 -keep public class com.selfcarehero.nativeapp.alarms.HardAlarmActivity { *; }
+-keep public class com.selfcarehero.nativeapp.alarms.AlarmRingingService { *; }
 -keep public class com.selfcarehero.nativeapp.alarms.AlarmReceiver { *; }
 -keep public class com.selfcarehero.nativeapp.alarms.BootReceiver { *; }
 -keep public class com.selfcarehero.nativeapp.widget.SelfCareHeroWidgetProvider { *; }

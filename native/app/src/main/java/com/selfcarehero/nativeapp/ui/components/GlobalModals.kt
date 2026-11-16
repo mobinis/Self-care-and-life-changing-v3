@@ -69,6 +69,7 @@ fun QuickActionSpeedDialSheet(
     onDismiss: () -> Unit,
     onOpenQuickAdd: () -> Unit,
     onNavigate: (SanctuaryRoute, GrowthHub?) -> Unit,
+    onOpenAlarmHealth: () -> Unit = { onNavigate(SanctuaryRoute.REMINDERS, null) },
     onOpenBreathPacer: () -> Unit,
     onOpenFocusTimer: () -> Unit,
     onOpenCopilot: () -> Unit,
@@ -109,6 +110,7 @@ fun QuickActionSpeedDialSheet(
             }
 
             val gridItems = listOf(
+                Triple("🛡️ Alarm Health", "10s test & 1-tap fixes") { onOpenAlarmHealth() },
                 Triple("⏱️ Time Block", "Plan schedule slots") { onNavigate(SanctuaryRoute.TIME_BLOCK, null) },
                 Triple("💪 Log Workout", "Calisthenics & reps") { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.BODY) },
                 Triple("🪞 Reflect & Journal", "Mood & weekly review") { onNavigate(SanctuaryRoute.REFLECT, null) },

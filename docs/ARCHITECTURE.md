@@ -82,13 +82,23 @@ native/
 
 ---
 
-## 5. Planned Native Alarm Architecture (Chunk 2)
+## 5. Hardened Native Alarm Architecture (DeskClock + Fossify Clock Audited)
 
-- Reminders stored natively in Room (`MultiDayAlarmEntity`, `AlertEntity`, `FutureHorizonPlanEntity`, `TimeBlockEntity`), zero WebView dependency.
-- Before scheduling: verify `AlarmManager.canScheduleExactAlarms()` on API 31+ (redirect to `ACTION_REQUEST_SCHEDULE_EXACT_ALARM` if missing) and `NotificationManager.canUseFullScreenIntent()` on API 34+ (redirect to `ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT` if denied).
-- Hard alarms use `AlarmManager.setAlarmClock(...)` (shows system alarm clock status & wakes reliably from Doze) targeting a dedicated `IMPORTANCE_HIGH` channel (`USAGE_ALARM`).
-- `HardAlarmActivity` calls `setShowWhenLocked(true)` and `setTurnScreenOn(true)` (API 27+) and is launched via `NotificationCompat.Builder.setFullScreenIntent(...)` — **no `SYSTEM_ALERT_WINDOW` permission**.
-- `BootReceiver` handles `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET`, and `TIMEZONE_CHANGED` to reschedule all enabled future alarms.
+- **Comparison Basis:** Audited AOSP **DeskClock** (Apache 2.0, credited in `THIRD_PARTY_NOTICES.md`) and **Fossify Clock** (GPL-3.0, behavioral comparison only — zero GPL source copied).
+- **Schedule Reliability (`NativeAlarmScheduler`):**
+  - Hard alarms call `AlarmManager.setAlarmClock(...)` (`Intent.FLAG_RECEIVER_FOREGROUND` on the PendingIntent); normal alarms use `setExactAndAllowWhileIdle(...)`, falling back cleanly to `setAndAllowWhileIdle(...)` if `SCHEDULE_EXACT_ALARM` is denied.
+  - Tracks `scheduled_keys` in SharedPreferences to cancel stale/deleted alarms on reschedule, and logs `last_rescheduled_at`, `last_fired_at`, and `last_schedule_mode` telemetry.
+  - Refire protection: `AlarmReceiver` passes `minLeadMs = 65_000L` to `scheduleAllFromRoom()` so waking early or on the exact minute cannot immediately re-arm the same firing slot.
+- **Foreground Service Ringing (`AlarmRingingService` + `AlarmKlaxonPlayer`):**
+  - Instead of playing sound inside `HardAlarmActivity` (which fails silently if background launch is restricted), `AlarmReceiver` holds a brief wake lock and starts `AlarmRingingService` (`FOREGROUND_SERVICE_MEDIA_PLAYBACK`).
+  - `AlarmRingingService` holds a partial CPU `WakeLock`, posts a persistent `CATEGORY_ALARM` / `PRIORITY_MAX` Full-Screen Intent notification on `CHANNEL_HARD_ALARMS` (silent OS channel sound so the service owns playback without clashing), exposes inline **Done (+20 XP) / Snooze / Dismiss** actions, and auto-silences after 5 minutes to `CHANNEL_MISSED_ALARMS`.
+  - `AlarmKlaxonPlayer` runs on a dedicated `HandlerThread("selfcare-alarm-klaxon")` using `AudioAttributes.USAGE_ALARM` + `AUDIOFOCUS_GAIN_TRANSIENT`, gradual volume crescendo ramp, URI fallback chain (`customAudioUrl` -> `TYPE_ALARM` -> `TYPE_RINGTONE` -> `TYPE_NOTIFICATION` -> `ToneGenerator`), and `VibrationAttributes.USAGE_ALARM` (API 33+) / `AudioAttributes.USAGE_ALARM` (API 26–32).
+- **Lockscreen Activity (`HardAlarmActivity`):**
+  - Configured with `setShowWhenLocked(true)`, `setTurnScreenOn(true)`, `FLAG_KEEP_SCREEN_ON`, `FLAG_ALLOW_LOCK_WHILE_SCREEN_ON`, `onNewIntent()`, Back-key blocking via `OnBackPressedCallback`, and `ACTION_ALARM_RINGING_STOPPED` sync — **zero `SYSTEM_ALERT_WINDOW` permission**.
+- **Reboot, Time, Timezone, Locale, Package & Permission Recovery (`BootReceiver`):**
+  - Listens to `BOOT_COMPLETED`, `LOCKED_BOOT_COMPLETED`, `QUICKBOOT_POWERON`, `com.htc.intent.action.QUICKBOOT_POWERON`, `TIME_SET`, `TIMEZONE_CHANGED`, `LOCALE_CHANGED`, `MY_PACKAGE_REPLACED`, and `SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`, guarded with `UserManagerCompat.isUserUnlocked`.
+- **Alarm Health Check UI (`AlarmHealthCheckSection`):**
+  - Live diagnostic cards + 1-tap fix intents for notifications, channels, exact alarms, FSI lockscreen alerts, battery optimization, background restriction, Battery Saver, DND override, and `STREAM_ALARM` volume, plus **"Test alarm in 10 seconds"**.
 
 ---
 
@@ -118,28 +128,32 @@ Chunk 2 will implement an offline SAF picker (`ACTION_OPEN_DOCUMENT`) inside `na
 - **2026-11-15 (Chunk 2):** Confirmed via `src/` audit (`cloudCryptoBackup.ts`, `googleDriveService.ts`, `TimeBlockingView.tsx`, `GlobalMindMapTree.tsx`, `GrowthScreen.tsx`) that Firebase/Google Drive cloud sync is intentionally omitted offline-first in `native/` unless later requested.
 - **2026-11-16 (Chunk 3 & 4):** Completed full Jetpack Compose Material 3 UI parity across all 8 routes (`Today`, `Time Block`, `Growth` 11 hubs + Orbital Mind Map + Calisthenics Player, `Insights` Radar/Heatmap/Execution, `Reflect`, `Urge Surfing`, `Reminders & Permission Cockpit`, `Settings` 5 theme presets + PIN + Rewards + SAF/AES backup), replaced `SelfCareWidgetProvider` with `SelfCareHeroWidgetProvider` (`ACTION_WIDGET_UPDATE` + `FLAG_IMMUTABLE`), bumped `versionCode = 3` (`3.0.0`), enabled R8 (`isMinifyEnabled = true`, `isShrinkResources = true`) with explicit `kotlinx.serialization`/Room/Receiver keep rules, and signed release builds via external PKCS12 keystore kept outside the repo.
 
+- **2026-11-16 (Alarm Hardening Pass):** Audited AOSP DeskClock (Apache 2.0) and Fossify Clock (GPL-3.0 behavioral comparison only); added `AlarmRingingService` (`FOREGROUND_SERVICE_MEDIA_PLAYBACK`), `AlarmKlaxonPlayer` (`HandlerThread`, `USAGE_ALARM` audio + vibration, crescendo, fallback tones), stale PendingIntent pruning + `minLeadMs` refire guard, expanded `BootReceiver` filters (`QUICKBOOT_POWERON`, `LOCALE_CHANGED`, `SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`), `AlarmHealthCheckSection` with 1-tap Settings fixes & 10s test alarm, and `THIRD_PARTY_NOTICES.md`.
+
 ---
 
 ## 8. Chunk 4 Manifest, SDK & Store Compliance Notes
 
-- **Minimal Manifest Permissions (`native/app/src/main/AndroidManifest.xml`):** Only `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `USE_FULL_SCREEN_INTENT`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, and `VIBRATE`. **Zero `SYSTEM_ALERT_WINDOW`**, zero `INTERNET`, and zero `google-services.json` / Firebase SDK dependencies.
+- **Minimal Manifest Permissions (`native/app/src/main/AndroidManifest.xml`):** Only `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `USE_FULL_SCREEN_INTENT`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE`, `FOREGROUND_SERVICE`, and `FOREGROUND_SERVICE_MEDIA_PLAYBACK`. **Zero `SYSTEM_ALERT_WINDOW`**, zero `INTERNET`, and zero `google-services.json` / Firebase SDK dependencies.
 - **SDK Choice (`minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`):**
   - `minSdk = 26` ensures native `NotificationChannel` importance controls, adaptive icons, and `java.time` without core library desugaring overhead.
-  - `compileSdk = 35` / `targetSdk = 35` satisfies Android 15 edge-to-edge behavior, runtime `POST_NOTIFICATIONS` (API 33+), `canScheduleExactAlarms()` (API 31+), and `canUseFullScreenIntent()` (API 34+).
+  - `compileSdk = 35` / `targetSdk = 35` satisfies Android 15 edge-to-edge behavior, runtime `POST_NOTIFICATIONS` (API 33+), `canScheduleExactAlarms()` (API 31+), `canUseFullScreenIntent()` (API 34+), and Android 14+ foreground service type enforcement (`mediaPlayback`).
 - **Play Store Caveats:**
   - `USE_EXACT_ALARM` is ideal for personal sideloading (auto-granted), but Google Play restricts `USE_EXACT_ALARM` strictly to declared alarm-clock / calendar apps. If publishing a habit app to Play Store later, remove `USE_EXACT_ALARM` and rely solely on user-granted `SCHEDULE_EXACT_ALARM`.
-  - Android OS guarantees that force-stopping any app from System Settings cancels scheduled `AlarmManager` triggers until the user opens the app again; Samsung One UI / Xiaomi MIUI autostart & battery guidance in `RemindersScreen` mitigates OS background killing.
+  - Android OS guarantees that force-stopping any app from System Settings cancels scheduled `AlarmManager` triggers until the user opens the app again; Samsung One UI / Xiaomi MIUI autostart & battery guidance in `AlarmHealthCheckSection` mitigates OS background killing.
 - **Signing & Coexistence:** Release `applicationId` stays `com.aistudio.selfcarehero.kzpvqw.native` so v3.0.0 installs cleanly alongside any legacy v2.5.0 WebView build without signature collisions. Keep the single external release keystore outside the repo so every future native upgrade installs seamlessly in-place.
 
 ---
 
-## 9. Manual Physical Phone Test Checklist (Chunk 4)
+## 9. Manual Physical Phone Test Checklist (Priority Alarm Verification)
 
-Run these checks on the real device before deleting the legacy `app/`, `android/`, `src/`, or `build_apk_tmp/` folders:
-1. **Install Speed & Coexistence (Android 12 / 13 / 14 / 15):** Verify `SelfCareHero-Native-v3.0.0-release.apk` installs in under ~10 seconds without hanging or Play Protect stalls.
-2. **Permission Denial Recovery:** Deny Notifications, Exact Alarms, Full-Screen Intent, and Battery Exemption -> open **Alarms > Permissions & Test** -> verify each row shows *Needs Permission*, opens the exact OS Settings page on tap, and turns *Granted & Active* immediately upon returning.
-3. **Lockscreen & Locked Phone Alarm:** Schedule a **5s Hard Alarm**, lock the screen immediately, and confirm `HardAlarmActivity` wakes the screen over the lockscreen, loops ringtone/vibration, and requires selecting a Friction Reason before Snooze/Dismiss.
-4. **Doze & Swipe Away (`Recent Apps`):** Schedule a multi-day or normal exact alarm 2+ minutes out, swipe Self-Care Hero out of Recents, let screen sit idle, and verify the alarm/notification still fires on time (note: do *not* Force Stop in Settings).
-5. **Device Reboot Persistence:** With at least one enabled alarm scheduled, reboot the phone, unlock once, and verify `BootReceiver` reschedules alarms from Room without opening the app manually.
-6. **Legacy Data Import:** Export a `.json` backup from the older web/WebView app (Schema v19–v24), open **Settings > Backup & Reset > Import JSON**, verify entity inventory counts in preview, tap **Restore All**, and confirm XP, streaks, habits, time blocks, and journals match.
+Run these checks on the real phone before deleting legacy `app/`, `android/`, `src/`, or `build_apk_tmp/`:
+1. **Alarm Health Check Preflight & Permission Denials:** Deny Notifications, Exact Alarms, Full-Screen Intent, and Battery Exemption -> open **Alarms -> Health Check** -> verify every failing item shows a 1-tap **Fix** button, tap each fix button to grant in OS Settings, return, and verify the score reads healthy.
+2. **Screen On:** Tap **"Test alarm in 10 seconds"**, keep the screen on and unlocked, and confirm the high-priority heads-up notification + `AlarmRingingService` sound/vibration fires at 10s with working **Done / Snooze / Dismiss** actions.
+3. **Screen Locked:** Tap **"Test alarm in 10 seconds"** and immediately lock the phone. Confirm `HardAlarmActivity` turns the screen on over the lockscreen, ramps up alarm audio + vibration cleanly, ignores Back-key bypass, and requires Friction Reason selection to Snooze/Dismiss.
+4. **App Swiped Away:** Arm an alarm or 10s test, swipe Self-Care Hero out of the Recent Apps switcher, wait (both screen on and screen locked), and verify the alarm still fires cleanly (note: do *not* Force Stop in OS Settings).
+5. **After Reboot:** Schedule an active alarm, reboot the phone, unlock once after boot, and verify `BootReceiver` automatically re-arms AlarmManager and the alarm rings at its scheduled time without manually opening Self-Care Hero.
+6. **Do Not Disturb (DND):** Enable Android Do Not Disturb, check **Alarm Health Check -> 9. Do Not Disturb**, grant channel DND override if prompted, run **"Test alarm in 10 seconds"**, and verify hard alarm audio + vibration still break through.
+7. **Battery Saver:** Turn on Android **Battery Saver**, run **"Test alarm in 10 seconds"** (both hard `setAlarmClock` alarm and normal reminder), and verify timely wake without Doze deferral.
+8. **Legacy Data Import:** Export a `.json` backup from the older web/WebView app (Schema v19–v24), open **Settings > Backup & Reset > Import JSON**, verify counts in preview, tap **Restore All**, and verify alarms automatically reschedule in **Alarm Health Check**.
 

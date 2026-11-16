@@ -1,0 +1,312 @@
+package com.selfcarehero.nativeapp.alarms
+
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import com.selfcarehero.nativeapp.R
+
+/**
+ * Foreground Service owning active alarm ringing lifecycle (audio, vibration, WakeLock, and FSI
+ * notification) adapted from AOSP DeskClock (`AlarmService.kt` + `AlarmNotifications.kt`, Apache 2.0).
+ * Ensures alarms still ring reliably on Android 12-15 even when screen is locked, unlocked, or
+ * background activity launches are restricted.
+ */
+class AlarmRingingService : Service() {
+
+    private var wakeLock: PowerManager.WakeLock? = null
+    private val autoSilenceHandler = Handler(Looper.getMainLooper())
+    private var currentNotifId: Int = DEFAULT_RINGING_NOTIF_ID
+    private var currentTitle: String = "Self-Care Hard Alarm"
+    private var currentMessage: String = "Tap to complete or log friction reason."
+    private var currentSourceId: String = ""
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val action = intent?.action ?: ACTION_START_RINGING
+        when (action) {
+            ACTION_START_RINGING -> startRinging(intent)
+            ACTION_SILENCE_ONLY -> {
+                AlarmKlaxonPlayer.stop(applicationContext)
+                isSilenced = true
+            }
+            ACTION_STOP_RINGING -> stopRingingAndSelf()
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun startRinging(intent: Intent?) {
+        AlarmChannelManager.ensureChannels(applicationContext)
+        acquireRingingWakeLock()
+
+        val sourceId = intent?.getStringExtra(AlarmReceiver.EXTRA_SOURCE_ID) ?: "hard_alarm"
+        val sourceType = intent?.getStringExtra(AlarmReceiver.EXTRA_SOURCE_TYPE) ?: "multi_day_alarm"
+        val title = intent?.getStringExtra(AlarmReceiver.EXTRA_TITLE) ?: "Self-Care Hard Alarm"
+        val message = intent?.getStringExtra(AlarmReceiver.EXTRA_MESSAGE)
+            ?: "Full-Screen Intent alarm active. Complete or log friction to dismiss."
+        val deliveryMode = intent?.getStringExtra(AlarmReceiver.EXTRA_DELIVERY_MODE) ?: "hard"
+        val snoozeMins = intent?.getIntExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, 5) ?: 5
+        val soundPreset = intent?.getStringExtra(AlarmReceiver.EXTRA_SOUND_PRESET) ?: "chime"
+        val customAudioUrl = intent?.getStringExtra(AlarmReceiver.EXTRA_CUSTOM_AUDIO_URL)
+        val vibrationPattern = intent?.getStringExtra(AlarmReceiver.EXTRA_VIBRATION_PATTERN) ?: "continuous"
+        val reqCode = intent?.getIntExtra(AlarmReceiver.EXTRA_REQUEST_CODE, 7001) ?: 7001
+        val notifId = ((reqCode % 900_000) + 1000).coerceAtLeast(1000)
+
+        currentNotifId = notifId
+        currentTitle = title
+        currentMessage = message
+        currentSourceId = sourceId
+        activeSourceId = sourceId
+        isRinging = true
+        isSilenced = false
+
+        val activityIntent = Intent(applicationContext, HardAlarmActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_NO_USER_ACTION
+            )
+            putExtra(AlarmReceiver.EXTRA_SOURCE_ID, sourceId)
+            putExtra(AlarmReceiver.EXTRA_SOURCE_TYPE, sourceType)
+            putExtra(AlarmReceiver.EXTRA_TITLE, title)
+            putExtra(AlarmReceiver.EXTRA_MESSAGE, message)
+            putExtra(AlarmReceiver.EXTRA_DELIVERY_MODE, deliveryMode)
+            putExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, snoozeMins)
+            putExtra(AlarmReceiver.EXTRA_SOUND_PRESET, soundPreset)
+            putExtra(AlarmReceiver.EXTRA_CUSTOM_AUDIO_URL, customAudioUrl)
+            putExtra(AlarmReceiver.EXTRA_VIBRATION_PATTERN, vibrationPattern)
+            putExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID, notifId)
+            putExtra(AlarmReceiver.EXTRA_REQUEST_CODE, reqCode)
+        }
+
+        val fullScreenPi = PendingIntent.getActivity(
+            applicationContext,
+            reqCode + 20_000,
+            activityIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val donePi = PendingIntent.getBroadcast(
+            applicationContext,
+            reqCode + 40_000,
+            Intent(applicationContext, AlarmReceiver::class.java).apply {
+                action = AlarmReceiver.ACTION_MARK_DONE
+                putExtra(AlarmReceiver.EXTRA_SOURCE_ID, sourceId)
+                putExtra(AlarmReceiver.EXTRA_SOURCE_TYPE, sourceType)
+                putExtra(AlarmReceiver.EXTRA_TITLE, title)
+                putExtra(AlarmReceiver.EXTRA_REQUEST_CODE, reqCode)
+                putExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID, notifId)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val snoozePi = PendingIntent.getBroadcast(
+            applicationContext,
+            reqCode + 50_000,
+            Intent(applicationContext, AlarmReceiver::class.java).apply {
+                action = AlarmReceiver.ACTION_SNOOZE
+                putExtra(AlarmReceiver.EXTRA_SOURCE_ID, sourceId)
+                putExtra(AlarmReceiver.EXTRA_SOURCE_TYPE, sourceType)
+                putExtra(AlarmReceiver.EXTRA_TITLE, title)
+                putExtra(AlarmReceiver.EXTRA_MESSAGE, message)
+                putExtra(AlarmReceiver.EXTRA_DELIVERY_MODE, deliveryMode)
+                putExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, snoozeMins)
+                putExtra(AlarmReceiver.EXTRA_SOUND_PRESET, soundPreset)
+                putExtra(AlarmReceiver.EXTRA_CUSTOM_AUDIO_URL, customAudioUrl)
+                putExtra(AlarmReceiver.EXTRA_VIBRATION_PATTERN, vibrationPattern)
+                putExtra(AlarmReceiver.EXTRA_REQUEST_CODE, reqCode)
+                putExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID, notifId)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val dismissPi = PendingIntent.getBroadcast(
+            applicationContext,
+            reqCode + 60_000,
+            Intent(applicationContext, AlarmReceiver::class.java).apply {
+                action = AlarmReceiver.ACTION_DISMISS
+                putExtra(AlarmReceiver.EXTRA_SOURCE_ID, sourceId)
+                putExtra(AlarmReceiver.EXTRA_SOURCE_TYPE, sourceType)
+                putExtra(AlarmReceiver.EXTRA_TITLE, title)
+                putExtra(AlarmReceiver.EXTRA_REQUEST_CODE, reqCode)
+                putExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID, notifId)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(applicationContext, AlarmChannelManager.CHANNEL_HARD_ALARMS)
+            .setSmallIcon(R.mipmap.ic_launcher_round)
+            .setContentTitle("🚨 $title")
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setLocalOnly(true)
+            .setContentIntent(fullScreenPi)
+            .setFullScreenIntent(fullScreenPi, true)
+            .addAction(0, "Done (+20 XP)", donePi)
+            .addAction(0, "Snooze ${snoozeMins}m", snoozePi)
+            .addAction(0, "Dismiss", dismissPi)
+            .build()
+
+        val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        } else 0
+        ServiceCompat.startForeground(this, notifId, notification, fgsType)
+
+        AlarmKlaxonPlayer.start(
+            context = applicationContext,
+            customAudioUrl = customAudioUrl,
+            vibrationKey = vibrationPattern,
+            crescendoMs = 6_000L
+        )
+
+        scheduleAutoSilenceTimeout()
+
+        // Best-effort direct open when interactive & allowed; FSI notification guarantees lockscreen wake
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val canFsi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            nm.canUseFullScreenIntent()
+        } else true
+        if (canFsi && pm.isInteractive) {
+            runCatching { startActivity(activityIntent) }
+        }
+    }
+
+    private fun scheduleAutoSilenceTimeout() {
+        autoSilenceHandler.removeCallbacksAndMessages(null)
+        autoSilenceHandler.postDelayed({
+            if (isRinging) {
+                postMissedAlarmNotification(currentNotifId + 50_000, currentTitle, currentMessage)
+                stopRingingAndSelf()
+            }
+        }, MAX_RING_DURATION_MS)
+    }
+
+    private fun postMissedAlarmNotification(missedNotifId: Int, title: String, message: String) {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val missedNotif = NotificationCompat.Builder(applicationContext, AlarmChannelManager.CHANNEL_MISSED_ALARMS)
+            .setSmallIcon(R.mipmap.ic_launcher_round)
+            .setContentTitle("Missed alarm: $title")
+            .setContentText("$message (silenced after 5 min)")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setAutoCancel(true)
+            .build()
+        runCatching { nm.notify(missedNotifId, missedNotif) }
+    }
+
+    private fun acquireRingingWakeLock() {
+        if (wakeLock?.isHeld == true) return
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        wakeLock = pm.newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK,
+            "SelfCareHero::AlarmRingingWakeLock"
+        ).apply {
+            setReferenceCounted(false)
+            acquire(MAX_RING_DURATION_MS + 30_000L)
+        }
+    }
+
+    private fun releaseRingingWakeLock() {
+        try {
+            wakeLock?.let { if (it.isHeld) it.release() }
+        } catch (_: Exception) {
+        } finally {
+            wakeLock = null
+        }
+    }
+
+    private fun stopRingingAndSelf() {
+        autoSilenceHandler.removeCallbacksAndMessages(null)
+        AlarmKlaxonPlayer.stop(applicationContext)
+        isRinging = false
+        isSilenced = false
+        activeSourceId = null
+
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.cancel(currentNotifId)
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+
+        sendBroadcast(
+            Intent(ACTION_ALARM_RINGING_STOPPED).apply {
+                setPackage(packageName)
+                putExtra(AlarmReceiver.EXTRA_SOURCE_ID, currentSourceId)
+            }
+        )
+
+        releaseRingingWakeLock()
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        autoSilenceHandler.removeCallbacksAndMessages(null)
+        AlarmKlaxonPlayer.stop(applicationContext)
+        isRinging = false
+        isSilenced = false
+        activeSourceId = null
+        releaseRingingWakeLock()
+        super.onDestroy()
+    }
+
+    companion object {
+        const val ACTION_START_RINGING = "com.selfcarehero.nativeapp.ACTION_START_RINGING"
+        const val ACTION_SILENCE_ONLY = "com.selfcarehero.nativeapp.ACTION_SILENCE_ONLY"
+        const val ACTION_STOP_RINGING = "com.selfcarehero.nativeapp.ACTION_STOP_RINGING"
+        const val ACTION_ALARM_RINGING_STOPPED = "com.selfcarehero.nativeapp.ACTION_ALARM_RINGING_STOPPED"
+
+        private const val DEFAULT_RINGING_NOTIF_ID = 7001
+        private const val MAX_RING_DURATION_MS = 5 * 60_000L
+
+        @Volatile
+        var isRinging: Boolean = false
+            private set
+
+        @Volatile
+        var isSilenced: Boolean = false
+            private set
+
+        @Volatile
+        var activeSourceId: String? = null
+            private set
+
+        fun buildStartIntent(context: Context, sourceIntent: Intent): Intent {
+            return Intent(context, AlarmRingingService::class.java).apply {
+                action = ACTION_START_RINGING
+                putExtras(sourceIntent)
+            }
+        }
+
+        fun silenceOnly(context: Context) {
+            runCatching {
+                context.startService(
+                    Intent(context, AlarmRingingService::class.java).apply { action = ACTION_SILENCE_ONLY }
+                )
+            }
+        }
+
+        fun stopRinging(context: Context) {
+            AlarmKlaxonPlayer.stop(context.applicationContext)
+            runCatching {
+                context.startService(
+                    Intent(context, AlarmRingingService::class.java).apply { action = ACTION_STOP_RINGING }
+                )
+            }
+        }
+    }
+}

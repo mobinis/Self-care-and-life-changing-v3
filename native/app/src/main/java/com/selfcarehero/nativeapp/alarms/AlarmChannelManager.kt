@@ -1,5 +1,6 @@
 package com.selfcarehero.nativeapp.alarms
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -9,7 +10,11 @@ import android.os.Build
 
 object AlarmChannelManager {
     const val CHANNEL_NORMAL_REMINDERS = "selfcare_normal_reminders_v1"
-    const val CHANNEL_HARD_ALARMS = "selfcare_hard_alarms_v1"
+    // Silent/vibration-light visual notification channel for Hard Alarms: AlarmRingingService plays
+    // the custom/default USAGE_ALARM audio & looping vibration so Notification sound never clashes
+    // or stops early if the user has channel sound quirks.
+    const val CHANNEL_HARD_ALARMS = "selfcare_hard_alarms_v2"
+    const val CHANNEL_MISSED_ALARMS = "selfcare_missed_alarms_v1"
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -23,29 +28,56 @@ object AlarmChannelManager {
             description = "Exact-time reminders for daily habits, hydration, meds, and upcoming plans."
             enableVibration(true)
             vibrationPattern = longArrayOf(0L, 250L, 150L, 250L)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
-
-        val alarmSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-        val alarmAttrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
 
         val hardChannel = NotificationChannel(
             CHANNEL_HARD_ALARMS,
             "Hard Lock-Screen Alarms",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Full-screen wake-up & deep-work alarms that override lock screen and require friction acknowledgment."
-            setSound(alarmSoundUri, alarmAttrs)
-            enableVibration(true)
-            vibrationPattern = longArrayOf(0L, 600L, 300L, 600L, 300L, 600L)
+            description = "Full-screen alarms managed by AlarmRingingService. Keep enabled at High importance."
+            // AlarmRingingService owns looping USAGE_ALARM ringtone & vibration; channel sound is null
+            // so the OS doesn't double-play a short ding alongside AlarmKlaxonPlayer.
+            setSound(null, null)
+            enableVibration(false)
             setBypassDnd(true)
-            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+
+        val missedChannel = NotificationChannel(
+            CHANNEL_MISSED_ALARMS,
+            "Missed Alarms",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Shown when a hard alarm timed out after ringing unattended."
+            val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            setSound(
+                alarmUri,
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
 
         manager.createNotificationChannel(normalChannel)
         manager.createNotificationChannel(hardChannel)
+        manager.createNotificationChannel(missedChannel)
+    }
+
+    fun isChannelUsable(context: Context, channelId: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val ch = manager.getNotificationChannel(channelId) ?: return true
+        return ch.importance >= NotificationManager.IMPORTANCE_HIGH
+    }
+
+    fun canChannelBypassDnd(context: Context, channelId: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val ch = manager.getNotificationChannel(channelId) ?: return false
+        return ch.canBypassDnd()
     }
 }
