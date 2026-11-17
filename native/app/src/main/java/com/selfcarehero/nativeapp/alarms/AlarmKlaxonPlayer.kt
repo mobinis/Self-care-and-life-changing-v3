@@ -118,8 +118,9 @@ object AlarmKlaxonPlayer {
             .build()
 
         for (uri in candidateUris) {
+            var candidatePlayer: MediaPlayer? = null
             try {
-                val player = MediaPlayer().apply {
+                candidatePlayer = MediaPlayer().apply {
                     setAudioAttributes(alarmAttrs)
                     setDataSource(context, uri)
                     isLooping = true
@@ -133,10 +134,11 @@ object AlarmKlaxonPlayer {
                     setVolume(initialVol, initialVol)
                     start()
                 }
-                mediaPlayer = player
+                mediaPlayer = candidatePlayer
                 startedPlayer = true
                 break
             } catch (_: Exception) {
+                runCatching { candidatePlayer?.release() }
                 // Try next URI in fallback chain
             }
         }
@@ -201,6 +203,7 @@ object AlarmKlaxonPlayer {
                 @Suppress("DEPRECATION")
                 context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
             }
+            if (!vib.hasVibrator()) return
             vibrator = vib
             val pattern = when (vibrationKey) {
                 "subtle" -> longArrayOf(0L, 180L, 600L, 180L, 1200L)

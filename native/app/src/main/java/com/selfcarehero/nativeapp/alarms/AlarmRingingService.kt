@@ -29,6 +29,8 @@ class AlarmRingingService : Service() {
     private var currentTitle: String = "Self-Care Hard Alarm"
     private var currentMessage: String = "Tap to complete or log friction reason."
     private var currentSourceId: String = ""
+    private var currentCustomAudioUrl: String? = null
+    private var currentVibrationPattern: String = "continuous"
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -39,6 +41,17 @@ class AlarmRingingService : Service() {
             ACTION_SILENCE_ONLY -> {
                 AlarmKlaxonPlayer.stop(applicationContext)
                 isSilenced = true
+            }
+            ACTION_RESUME_RINGING -> {
+                if (isRinging) {
+                    isSilenced = false
+                    AlarmKlaxonPlayer.start(
+                        context = applicationContext,
+                        customAudioUrl = currentCustomAudioUrl,
+                        vibrationKey = currentVibrationPattern,
+                        crescendoMs = 6_000L
+                    )
+                }
             }
             ACTION_STOP_RINGING -> stopRingingAndSelf()
         }
@@ -62,10 +75,22 @@ class AlarmRingingService : Service() {
         val reqCode = intent?.getIntExtra(AlarmReceiver.EXTRA_REQUEST_CODE, 7001) ?: 7001
         val notifId = ((reqCode % 900_000) + 1000).coerceAtLeast(1000)
 
+        if (isRinging && currentNotifId != notifId) {
+            postMissedAlarmNotification(
+                missedNotifId = currentNotifId + 50_000,
+                title = currentTitle,
+                detailText = "$currentMessage (superseded by $title)"
+            )
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            runCatching { nm.cancel(currentNotifId) }
+        }
+
         currentNotifId = notifId
         currentTitle = title
         currentMessage = message
         currentSourceId = sourceId
+        currentCustomAudioUrl = customAudioUrl
+        currentVibrationPattern = vibrationPattern
         activeSourceId = sourceId
         isRinging = true
         isSilenced = false
@@ -192,18 +217,23 @@ class AlarmRingingService : Service() {
         autoSilenceHandler.removeCallbacksAndMessages(null)
         autoSilenceHandler.postDelayed({
             if (isRinging) {
-                postMissedAlarmNotification(currentNotifId + 50_000, currentTitle, currentMessage)
+                postMissedAlarmNotification(
+                    missedNotifId = currentNotifId + 50_000,
+                    title = currentTitle,
+                    detailText = "$currentMessage (silenced after 5 min)"
+                )
                 stopRingingAndSelf()
             }
         }, MAX_RING_DURATION_MS)
     }
 
-    private fun postMissedAlarmNotification(missedNotifId: Int, title: String, message: String) {
+    private fun postMissedAlarmNotification(missedNotifId: Int, title: String, detailText: String) {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val missedNotif = NotificationCompat.Builder(applicationContext, AlarmChannelManager.CHANNEL_MISSED_ALARMS)
             .setSmallIcon(R.mipmap.ic_launcher_round)
             .setContentTitle("Missed alarm: $title")
-            .setContentText("$message (silenced after 5 min)")
+            .setContentText(detailText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(detailText))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
@@ -240,7 +270,7 @@ class AlarmRingingService : Service() {
         activeSourceId = null
 
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.cancel(currentNotifId)
+        runCatching { nm.cancel(currentNotifId) }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
 
         sendBroadcast(
@@ -267,6 +297,7 @@ class AlarmRingingService : Service() {
     companion object {
         const val ACTION_START_RINGING = "com.selfcarehero.nativeapp.ACTION_START_RINGING"
         const val ACTION_SILENCE_ONLY = "com.selfcarehero.nativeapp.ACTION_SILENCE_ONLY"
+        const val ACTION_RESUME_RINGING = "com.selfcarehero.nativeapp.ACTION_RESUME_RINGING"
         const val ACTION_STOP_RINGING = "com.selfcarehero.nativeapp.ACTION_STOP_RINGING"
         const val ACTION_ALARM_RINGING_STOPPED = "com.selfcarehero.nativeapp.ACTION_ALARM_RINGING_STOPPED"
 
@@ -300,12 +331,25 @@ class AlarmRingingService : Service() {
             }
         }
 
+        fun resumeRinging(context: Context) {
+            runCatching {
+                context.startService(
+                    Intent(context, AlarmRingingService::class.java).apply { action = ACTION_RESUME_RINGING }
+                )
+            }
+        }
+
         fun stopRinging(context: Context) {
             AlarmKlaxonPlayer.stop(context.applicationContext)
-            runCatching {
+            val dispatched = runCatching {
                 context.startService(
                     Intent(context, AlarmRingingService::class.java).apply { action = ACTION_STOP_RINGING }
                 )
+            }.isSuccess
+            if (!dispatched) {
+                isRinging = false
+                isSilenced = false
+                activeSourceId = null
             }
         }
     }

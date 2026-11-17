@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -87,6 +88,7 @@ class HardAlarmActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        volumeControlStream = AudioManager.STREAM_ALARM
         configureLockScreenBehavior()
         enableEdgeToEdge()
 
@@ -102,10 +104,12 @@ class HardAlarmActivity : ComponentActivity() {
 
         // Ensure service is running if activity was launched standalone
         if (!AlarmRingingService.isRinging) {
-            ContextCompat.startForegroundService(
-                applicationContext,
-                AlarmRingingService.buildStartIntent(applicationContext, intent)
-            )
+            runCatching {
+                ContextCompat.startForegroundService(
+                    applicationContext,
+                    AlarmRingingService.buildStartIntent(applicationContext, intent)
+                )
+            }
         }
 
         val repo = SanctuaryRepository(applicationContext)
@@ -127,17 +131,22 @@ class HardAlarmActivity : ComponentActivity() {
                                 AlarmRingingService.silenceOnly(applicationContext)
                                 silencedState.value = true
                             } else {
-                                AlarmKlaxonPlayer.start(
-                                    context = applicationContext,
-                                    customAudioUrl = p.customAudioUrl,
-                                    vibrationKey = p.vibrationPattern
-                                )
+                                if (AlarmRingingService.isRinging) {
+                                    AlarmRingingService.resumeRinging(applicationContext)
+                                } else {
+                                    AlarmKlaxonPlayer.start(
+                                        context = applicationContext,
+                                        customAudioUrl = p.customAudioUrl,
+                                        vibrationKey = p.vibrationPattern
+                                    )
+                                }
                                 silencedState.value = false
                             }
                         },
                         onCompleteAndLog = {
                             val current = payloadState.value
                             AlarmRingingService.stopRinging(applicationContext)
+                            scheduler.clearPendingSnooze(current.sourceId)
                             clearNotification(current.notifId)
                             scope.launch(Dispatchers.IO) {
                                 repo.logAlarmActionAndFriction(
@@ -179,6 +188,7 @@ class HardAlarmActivity : ComponentActivity() {
                         onDismissWithFriction = { reasonKey, customNote ->
                             val current = payloadState.value
                             AlarmRingingService.stopRinging(applicationContext)
+                            scheduler.clearPendingSnooze(current.sourceId)
                             clearNotification(current.notifId)
                             scope.launch(Dispatchers.IO) {
                                 repo.logAlarmActionAndFriction(

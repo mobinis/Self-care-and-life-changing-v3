@@ -19,7 +19,11 @@ import com.selfcarehero.nativeapp.MainActivity
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderEngine
 import com.selfcarehero.nativeapp.domain.AlarmNextTriggerCalculator
+import com.selfcarehero.nativeapp.domain.PendingSnoozeRecord
+import com.selfcarehero.nativeapp.domain.SanctuaryJson
 import com.selfcarehero.nativeapp.domain.ScheduledAlarmInstance
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.encodeToString
 
 data class AlarmPermissionSnapshot(
     val notificationsGranted: Boolean,
@@ -236,17 +240,26 @@ class NativeAlarmScheduler(context: Context) {
         val state = repo.ensureInitialized()
         val settings = repo.settingsStore.getSnapshot()
         val adaptive = state.adaptiveReminderSettings ?: AdaptiveReminderEngine.DEFAULT_SETTINGS
+        val nowMs = System.currentTimeMillis()
+        val allowHard = adaptive.allowHardAlarms ?: true
 
-        val plan = AlarmNextTriggerCalculator.buildReschedulePlan(
+        val basePlan = AlarmNextTriggerCalculator.buildReschedulePlan(
             multiDayAlarms = state.multiDayAlarms.orEmpty(),
             alerts = state.rm,
             timeBlocks = state.timeBlocks.orEmpty(),
             horizonPlans = state.futureHorizonPlans.orEmpty(),
             defaultDeliveryMode = adaptive.defaultDeliveryMode ?: settings.defaultDeliveryMode,
-            nowEpochMs = System.currentTimeMillis(),
+            nowEpochMs = nowMs,
             minLeadMs = minLeadMs,
-            allowHardAlarms = adaptive.allowHardAlarms ?: true
+            allowHardAlarms = allowHard
         )
+
+        val activeSnoozes = getPendingSnoozes(nowMs)
+        savePendingSnoozes(activeSnoozes)
+        val snoozeInstances = activeSnoozes.map {
+            AlarmNextTriggerCalculator.toScheduledInstance(it, allowHardAlarms = allowHard)
+        }
+        val plan = (basePlan + snoozeInstances).sortedBy { it.triggerAtEpochMs }
 
         // Cancel stale/removed alarms that are no longer in the active reschedule plan
         val newKeys = plan.map { it.uniqueKey }.toSet()
@@ -310,7 +323,12 @@ class NativeAlarmScheduler(context: Context) {
                     appContext,
                     instance.requestCode + 10_000,
                     Intent(appContext, MainActivity::class.java).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                        addFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK or
+                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        )
+                        putExtra(MainActivity.EXTRA_OPEN_ROUTE, "reminders")
                     },
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
@@ -388,26 +406,76 @@ class NativeAlarmScheduler(context: Context) {
         vibrationPattern: String? = null
     ): ScheduledAlarmInstance {
         val now = System.currentTimeMillis()
-        val triggerMs = AlarmNextTriggerCalculator.computeSnoozeTriggerMs(now, snoozeMinutes)
+        val clampedMins = snoozeMinutes.coerceAtLeast(1)
+        val triggerMs = AlarmNextTriggerCalculator.computeSnoozeTriggerMs(now, clampedMins)
         val key = "snooze:$sourceId"
         val cleanTitle = title.replace(Regex(" \\(Snoozed \\d+m\\)$"), "")
-        val instance = ScheduledAlarmInstance(
+        val resolvedVib = vibrationPattern
+            ?: if (deliveryMode == "hard" || deliveryMode == "intrusive") "continuous" else "pulse"
+
+        val record = PendingSnoozeRecord(
             uniqueKey = key,
             sourceId = sourceId,
             sourceType = sourceType,
-            requestCode = AlarmNextTriggerCalculator.stableRequestCode(key),
-            title = "$cleanTitle (Snoozed ${snoozeMinutes.coerceAtLeast(1)}m)",
+            title = "$cleanTitle (Snoozed ${clampedMins}m)",
             message = message,
             triggerAtEpochMs = triggerMs,
             deliveryMode = deliveryMode,
-            snoozeDurationMinutes = snoozeMinutes.coerceAtLeast(1),
-            category = "snoozed",
+            snoozeDurationMinutes = clampedMins,
             soundPreset = soundPreset,
             customAudioUrl = customAudioUrl,
-            vibrationPattern = vibrationPattern ?: if (deliveryMode == "hard" || deliveryMode == "intrusive") "continuous" else "pulse"
+            vibrationPattern = resolvedVib
         )
+        val updatedList = AlarmNextTriggerCalculator.pruneActiveSnoozes(
+            getPendingSnoozes(now).filterNot { it.sourceId == sourceId } + record,
+            nowEpochMs = now
+        )
+        savePendingSnoozes(updatedList)
+
+        val currentKeys = prefs.getStringSet(KEY_SCHEDULED_KEYS, emptySet()).orEmpty() + key
+        prefs.edit().putStringSet(KEY_SCHEDULED_KEYS, currentKeys).apply()
+
+        val instance = AlarmNextTriggerCalculator.toScheduledInstance(record)
         scheduleInstance(instance)
         return instance
+    }
+
+    fun getPendingSnoozes(nowEpochMs: Long = System.currentTimeMillis()): List<PendingSnoozeRecord> {
+        val raw = prefs.getString(KEY_PENDING_SNOOZES, null) ?: return emptyList()
+        val decoded = runCatching {
+            SanctuaryJson.decodeFromString(ListSerializer(PendingSnoozeRecord.serializer()), raw)
+        }.getOrDefault(emptyList())
+        return AlarmNextTriggerCalculator.pruneActiveSnoozes(decoded, nowEpochMs)
+    }
+
+    private fun savePendingSnoozes(records: List<PendingSnoozeRecord>) {
+        if (records.isEmpty()) {
+            prefs.edit().remove(KEY_PENDING_SNOOZES).apply()
+        } else {
+            val encoded = runCatching { SanctuaryJson.encodeToString(records) }.getOrNull()
+            if (encoded != null) {
+                prefs.edit().putString(KEY_PENDING_SNOOZES, encoded).apply()
+            }
+        }
+    }
+
+    fun clearPendingSnooze(sourceId: String) {
+        if (sourceId.isBlank()) return
+        val key = "snooze:$sourceId"
+        cancelAlarm(key)
+        val remaining = getPendingSnoozes().filterNot { it.sourceId == sourceId || it.uniqueKey == key }
+        savePendingSnoozes(remaining)
+        val currentKeys = prefs.getStringSet(KEY_SCHEDULED_KEYS, emptySet()).orEmpty() - key
+        prefs.edit().putStringSet(KEY_SCHEDULED_KEYS, currentKeys).apply()
+    }
+
+    fun clearAllPendingSnoozes() {
+        val current = getPendingSnoozes()
+        current.forEach { cancelAlarm(it.uniqueKey) }
+        val snoozeKeys = current.map { it.uniqueKey }.toSet()
+        savePendingSnoozes(emptyList())
+        val currentKeys = prefs.getStringSet(KEY_SCHEDULED_KEYS, emptySet()).orEmpty() - snoozeKeys
+        prefs.edit().putStringSet(KEY_SCHEDULED_KEYS, currentKeys).apply()
     }
 
     fun cancelAlarm(uniqueKey: String) {
@@ -435,5 +503,6 @@ class NativeAlarmScheduler(context: Context) {
         private const val KEY_LAST_FIRED_TITLE = "last_fired_title"
         private const val KEY_LAST_SCHEDULE_MODE = "last_schedule_mode"
         private const val KEY_NEXT_ALARM_TITLE = "next_alarm_title"
+        private const val KEY_PENDING_SNOOZES = "pending_snoozes_json"
     }
 }

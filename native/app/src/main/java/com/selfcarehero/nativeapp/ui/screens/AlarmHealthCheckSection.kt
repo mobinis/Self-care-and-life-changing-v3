@@ -167,6 +167,36 @@ fun AlarmHealthCheckSection(
             HorizontalDivider()
 
             Text("LIVE PHONE VERIFICATION", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+            val preflightWarnings = buildList {
+                if (!health.permissions.exactAlarmGranted) {
+                    add("Exact Alarms denied -> 10s test falls back to delayed inexact timing.")
+                }
+                if (!health.permissions.notificationsGranted || !health.notificationsEnabledInSystem) {
+                    add("Notifications disabled -> test alerts cannot be displayed.")
+                }
+                if (!health.permissions.fullScreenIntentGranted) {
+                    add("Full-Screen Alerts denied -> lockscreen test posts banner only.")
+                }
+                if (health.isAlarmVolumeZero) {
+                    add("Alarm Volume is 0 -> hard alarm will vibrate/flash silently.")
+                }
+            }
+            if (preflightWarnings.isNotEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
+                ) {
+                    Text(
+                        text = preflightWarnings.joinToString("\n• ", prefix = "• "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(10.dp)
+                    )
+                }
+            }
             if (testCountdownSec > 0) {
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                     Text(

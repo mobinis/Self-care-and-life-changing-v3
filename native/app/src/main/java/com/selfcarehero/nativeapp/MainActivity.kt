@@ -1,5 +1,6 @@
 package com.selfcarehero.nativeapp
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -27,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -69,23 +71,48 @@ object NativeCoreMetadata {
 }
 
 class MainActivity : ComponentActivity() {
+    private val pendingOpenRoute = mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AlarmChannelManager.ensureChannels(applicationContext)
+        pendingOpenRoute.value = intent?.getStringExtra(EXTRA_OPEN_ROUTE)
 
         setContent {
             val viewModel: SanctuaryViewModel = viewModel()
-            SanctuaryAppRoot(viewModel = viewModel)
+            val pendingRoute by pendingOpenRoute
+            SanctuaryAppRoot(
+                viewModel = viewModel,
+                pendingRoute = pendingRoute,
+                onConsumePendingRoute = { pendingOpenRoute.value = null }
+            )
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra(EXTRA_OPEN_ROUTE)?.let { route ->
+            pendingOpenRoute.value = route
+        }
+    }
+
+    companion object {
+        const val EXTRA_OPEN_ROUTE = "extra_open_route"
     }
 }
 
 @Composable
-private fun SanctuaryAppRoot(viewModel: SanctuaryViewModel) {
+private fun SanctuaryAppRoot(
+    viewModel: SanctuaryViewModel,
+    pendingRoute: String? = null,
+    onConsumePendingRoute: () -> Unit = {}
+) {
     val appState by viewModel.appState.collectAsState()
     val prefs by viewModel.prefs.collectAsState()
     val activeReminders by viewModel.activeReminders.collectAsState()
+    val alarmHealth by viewModel.alarmHealth.collectAsState()
     val isUnlocked by viewModel.isUnlocked.collectAsState()
     val toastMessage by viewModel.toastMessage.collectAsState()
     val showActionSheet by viewModel.showActionSheet.collectAsState()
@@ -155,6 +182,14 @@ private fun SanctuaryAppRoot(viewModel: SanctuaryViewModel) {
                 }
                 launchSingleTop = true
                 restoreState = true
+            }
+        }
+
+        LaunchedEffect(pendingRoute, requiresAppLaunchPin) {
+            if (!requiresAppLaunchPin && pendingRoute == SanctuaryRoute.REMINDERS.route) {
+                viewModel.selectRemindersSubTab(if (alarmHealth.allCriticalReady) "multiday" else "health")
+                navigateTo(SanctuaryRoute.REMINDERS)
+                onConsumePendingRoute()
             }
         }
 

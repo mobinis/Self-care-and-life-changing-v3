@@ -1,5 +1,6 @@
 package com.selfcarehero.nativeapp.domain
 
+import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -7,6 +8,21 @@ import java.time.LocalTime
 import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+@Serializable
+data class PendingSnoozeRecord(
+    val uniqueKey: String,
+    val sourceId: String,
+    val sourceType: String,
+    val title: String,
+    val message: String,
+    val triggerAtEpochMs: Long,
+    val deliveryMode: String,
+    val snoozeDurationMinutes: Int,
+    val soundPreset: String = "chime",
+    val customAudioUrl: String? = null,
+    val vibrationPattern: String = "pulse"
+)
 
 data class MultiQuietHoursResult(
     val isQuiet: Boolean,
@@ -683,5 +699,43 @@ object AlarmNextTriggerCalculator {
     fun stableRequestCode(uniqueKey: String): Int {
         // Positive deterministic 31-bit hash suitable for PendingIntent requestCode
         return uniqueKey.hashCode() and 0x7FFFFFFF
+    }
+
+    fun toScheduledInstance(
+        record: PendingSnoozeRecord,
+        allowHardAlarms: Boolean = true
+    ): ScheduledAlarmInstance {
+        val effectiveMode = if (!allowHardAlarms && (record.deliveryMode == "hard" || record.deliveryMode == "intrusive")) {
+            "normal"
+        } else {
+            record.deliveryMode
+        }
+        return ScheduledAlarmInstance(
+            uniqueKey = record.uniqueKey,
+            sourceId = record.sourceId,
+            sourceType = record.sourceType,
+            requestCode = stableRequestCode(record.uniqueKey),
+            title = record.title,
+            message = record.message,
+            triggerAtEpochMs = record.triggerAtEpochMs,
+            deliveryMode = effectiveMode,
+            snoozeDurationMinutes = record.snoozeDurationMinutes.coerceAtLeast(1),
+            category = "snoozed",
+            soundPreset = record.soundPreset,
+            customAudioUrl = record.customAudioUrl,
+            vibrationPattern = record.vibrationPattern
+        )
+    }
+
+    fun pruneActiveSnoozes(
+        records: List<PendingSnoozeRecord>,
+        nowEpochMs: Long
+    ): List<PendingSnoozeRecord> {
+        return records
+            .filter { it.triggerAtEpochMs > nowEpochMs && it.sourceId.isNotBlank() }
+            .groupBy { it.uniqueKey }
+            .values
+            .map { group -> group.maxBy { it.triggerAtEpochMs } }
+            .sortedBy { it.triggerAtEpochMs }
     }
 }

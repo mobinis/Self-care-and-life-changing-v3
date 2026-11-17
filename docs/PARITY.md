@@ -97,14 +97,14 @@
 - [x] Urge Analytics (`avgIntensityDrop`, `successRate`, top triggers & sensations).
 
 ### 2.7 Reminders, Alarms & Resilience (`RemindersScreen.kt`, `HardAlarmActivity.kt`, `AlarmReceiver.kt`, `BootReceiver.kt`, `NativeAlarmScheduler.kt`)
-- [x] **Delivery Modes**: `normal` (high-importance notification with Complete & Snooze actions) vs. `hard` / `intrusive` (`AlarmManager.setAlarmClock` + full-screen intent lockscreen `HardAlarmActivity`, zero `SYSTEM_ALERT_WINDOW`).
+- [x] **Delivery Modes**: `normal` (high-importance notification with Complete & Snooze actions) vs. `hard` / `intrusive` (`AlarmManager.setAlarmClock` with `showIntent` deep-link to Reminders + `AlarmRingingService` FGS & FSI fallback notification + `AlarmKlaxonPlayer` `USAGE_ALARM` audio/vibration + `HardAlarmActivity` with `STREAM_ALARM` volume key binding, overlapping-alarm Missed handoff, persistent snooze restoration across reboots/reschedules, and zero `SYSTEM_ALERT_WINDOW`).
 - [x] Global Default Intensity (`defaultDeliveryMode`) + `allowHardAlarms` safety toggle + per-reminder override.
 - [x] **Multi-Day Alarms (`MultiDayAlarm`)**: multiple times per day, `intervalDays`, `daysOfWeek`, SAF custom audio ringtone picker copied into app storage, vibration pattern (`none`/`subtle`/`pulse`/`sos`/`continuous`), snooze duration.
 - [x] **Quick / Medicine / Prayer Alerts (`AlertItem`)**: `custom`, `medicine` (pill count), `prayer`.
 - [x] **Adaptive Reminders Engine**: scans due routines, targets, relationship check-ins, circadian screen curfew & caffeine cutoff, learning items, roadmap steps; respects **Quiet Hours** (`quietHoursStart`–`quietHoursEnd` & `QuietHourSchedule`).
 - [x] **Future Horizon Planning (`FutureHorizonPlan`)**: multi-tier advance reminder offsets (`days`, etc.), interactive checklists.
 - [x] **Friction Log (`FrictionLogEntry`)**: zero-judgment capture of why a task/alarm was missed or snoozed (structured `FrictionReason` values + notes).
-- [x] **Permission & Diagnostic Cockpit**: live status + 1-tap Settings deep links for Notifications (`POST_NOTIFICATIONS`), Exact Alarms (`SCHEDULE_EXACT_ALARM`), Full-Screen Intent (`USE_FULL_SCREEN_INTENT`), Battery optimization, 5s Hard/Normal verification alarm buttons, and Samsung One UI / Xiaomi MIUI guidance.
+- [x] **Permission & Diagnostic Cockpit (`AlarmHealthCheckSection`)**: live status + 1-tap Settings deep links for Notifications (`POST_NOTIFICATIONS`), OS notifications toggle, High-importance Alarm/Reminder channels, Exact Alarms (`SCHEDULE_EXACT_ALARM`), Full-Screen Intent (`USE_FULL_SCREEN_INTENT`), Battery optimization exemption, Background restriction, Battery Saver, Do Not Disturb override, and Alarm audio volume — plus `"Test alarm in 10 seconds"` (Hard & Normal modes with countdown & preflight warnings) and Samsung One UI / Xiaomi MIUI guidance.
 
 ### 2.8 Settings, Theme, Gamification & Backup (`SettingsScreen.kt`, `SelfCareHeroWidgetProvider.kt`, `GlobalModals.kt`)
 - [x] Profile & Identity Compass editor (`userSettings.name`, `identityCompass.coreStatement`, `sprintGoal.title`) + SAF custom avatar/icon picker.
@@ -144,15 +144,15 @@ All fields in `src/types/index.ts` -> Room entities + `StateVaultEntity` / DataS
 
 ## 5. Automated Test Baseline -> Kotlin JUnit 4 (`native/app/src/test/`)
 
-**39/39 JVM JUnit tests across 10 suites:**
+**45/45 JVM JUnit tests across 10 suites:**
 - [x] `SkeletonSanityTest.kt` (2 tests): package suffix & zero-`SYSTEM_ALERT_WINDOW` profile.
 - [x] `XpStreakAndSm2Test.kt` (6 tests): XP leveling, Daily Three streak, MVD filter, rest-day shield, comeback bonus, SM-2, focus rewards.
 - [x] `TimeBlockingEngineTest.kt` (5 tests): chrono sort, planned vs actual, consecutive series, overlaps/gaps/free-slots, week workload, categories, sync.
 - [x] `CalendarGridAndShutdownSyncTest.kt` (3 tests): `GoogleCalendarTimeGrid` columns, shutdown rollover, bidirectional day-note sync, offline copilot.
-- [x] `AdaptiveReminderAndAlarmMathTest.kt` (5 tests): quiet hours + schedules, circadian/relationship alerts, multi-day/interval/weekday/per-day/one-shot alarm math.
+- [x] `AdaptiveReminderAndAlarmMathTest.kt` (11 tests): quiet hours + schedules, circadian/relationship alerts, multi-day/interval/weekday/per-day/one-shot alarm math, `minLeadMs` early-wake anti-refire guard, DST spring-forward/fall-back & timezone shifts, sparse interval+weekday year boundary, `allowHardAlarms` downgrade & snooze clamping, `PendingSnoozeRecord` pruning/dedup/restoration.
 - [x] `DateTimeAndHorizonTest.kt` (5 tests): local datetime without UTC drift, month-end leap/non-leap advance offsets, JS weekday mapping.
 - [x] `PinSecurityBackupMigrationTest.kt` (4 tests): salted SHA-256 PIN, FNV-1a checksum, v2 export roundtrip, legacy snapshot/garbage rejection, v19->v24 migration.
 - [x] `EncryptedBackupAndGrowthLabTest.kt` (3 tests): PBKDF2+AES-GCM-256 backup + Base64 sync token roundtrip, wrong passphrase error, exploration conversion & reading PPM.
 - [x] `RelationshipAndAnalyticsTest.kt` (3 tests): 14 domains, non-destructive detach, quick-add adapters, mood correlations, urge analytics, pillar radar, friction pattern analysis, review aggregation.
 - [x] `Chunk3UiAndWidgetContractTest.kt` (3 tests): 8 navigation routes, 11 `GrowthHub` tabs, `ThemePresets` hex/density/radius parsing, `MIGRATION_1_2`, widget update action.
-- [ ] Room instrumentation DAO/migration & Compose `androidTest` *(Skipped in headless AI Studio container — no Android emulator/device attached; `AppDatabase` SQL, `MIGRATION_1_2`, and all domain/UI state contracts are covered via JVM JUnit + `lintDebug` + release build, and physical device behavior is verified via the Chunk 4 manual checklist).*
+- [ ] Room instrumentation DAO/migration & Compose `androidTest` *(Skipped in headless AI Studio container — no Android emulator/device attached; `AppDatabase` SQL, `MIGRATION_1_2`, and all domain/UI state contracts are covered via JVM JUnit + `lintDebug` + debug/release builds, and physical device behavior is verified via the Chunk 4 manual checklist).*

@@ -9,6 +9,7 @@ import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.CircadianConfig
 import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
 import com.selfcarehero.nativeapp.domain.MultiDayAlarm
+import com.selfcarehero.nativeapp.domain.PendingSnoozeRecord
 import com.selfcarehero.nativeapp.domain.QuietHourSchedule
 import com.selfcarehero.nativeapp.domain.RelationshipContact
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
@@ -322,5 +323,69 @@ class AdaptiveReminderAndAlarmMathTest {
         assertEquals(base + 60_000L, AlarmNextTriggerCalculator.computeSnoozeTriggerMs(base, 0))
         assertEquals(base + 10 * 60_000L, AlarmNextTriggerCalculator.computeSnoozeTriggerMs(base, 10))
         assertEquals(base + 1440 * 60_000L, AlarmNextTriggerCalculator.computeSnoozeTriggerMs(base, 9999))
+    }
+
+    @Test
+    fun pendingSnoozePruningDeduplicatesDropsExpiredAndRestoresInstances() {
+        val now = 1_700_000_000_000L
+        val records = listOf(
+            PendingSnoozeRecord(
+                uniqueKey = "snooze:expired",
+                sourceId = "expired",
+                sourceType = "multi_day_alarm",
+                title = "Old (Snoozed 5m)",
+                message = "Old",
+                triggerAtEpochMs = now - 1_000L,
+                deliveryMode = "hard",
+                snoozeDurationMinutes = 5
+            ),
+            PendingSnoozeRecord(
+                uniqueKey = "snooze:a1",
+                sourceId = "a1",
+                sourceType = "multi_day_alarm",
+                title = "Stretch (Snoozed 5m)",
+                message = "Time to stretch",
+                triggerAtEpochMs = now + 120_000L,
+                deliveryMode = "hard",
+                snoozeDurationMinutes = 5
+            ),
+            PendingSnoozeRecord(
+                uniqueKey = "snooze:a1",
+                sourceId = "a1",
+                sourceType = "multi_day_alarm",
+                title = "Stretch (Snoozed 10m)",
+                message = "Time to stretch",
+                triggerAtEpochMs = now + 600_000L,
+                deliveryMode = "hard",
+                snoozeDurationMinutes = 10,
+                customAudioUrl = "/data/user/0/bell.mp3",
+                vibrationPattern = "sos"
+            ),
+            PendingSnoozeRecord(
+                uniqueKey = "snooze:a2",
+                sourceId = "a2",
+                sourceType = "alert_item",
+                title = "Water (Snoozed 5m)",
+                message = "Hydrate",
+                triggerAtEpochMs = now + 300_000L,
+                deliveryMode = "normal",
+                snoozeDurationMinutes = 5
+            )
+        )
+
+        val pruned = AlarmNextTriggerCalculator.pruneActiveSnoozes(records, nowEpochMs = now)
+        assertEquals(2, pruned.size)
+        // Sorted chronologically: a2 (+300s) before latest a1 (+600s)
+        assertEquals("snooze:a2", pruned[0].uniqueKey)
+        assertEquals("snooze:a1", pruned[1].uniqueKey)
+        assertEquals(now + 600_000L, pruned[1].triggerAtEpochMs)
+
+        // Downgrades hard snooze to normal if allowHardAlarms=false, preserving audio & vibration
+        val restored = AlarmNextTriggerCalculator.toScheduledInstance(pruned[1], allowHardAlarms = false)
+        assertEquals("normal", restored.deliveryMode)
+        assertEquals("snoozed", restored.category)
+        assertEquals("/data/user/0/bell.mp3", restored.customAudioUrl)
+        assertEquals("sos", restored.vibrationPattern)
+        assertEquals(AlarmNextTriggerCalculator.stableRequestCode("snooze:a1"), restored.requestCode)
     }
 }

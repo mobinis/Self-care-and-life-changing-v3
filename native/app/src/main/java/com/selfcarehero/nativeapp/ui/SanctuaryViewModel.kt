@@ -244,13 +244,20 @@ class SanctuaryViewModel(
     fun triggerQuickAlarmTest(delaySeconds: Int = 10, hardMode: Boolean) {
         scheduler.scheduleQuickTestAlarm(delaySeconds = delaySeconds, hardMode = hardMode)
         refreshAlarmHealth()
-        showToast(
-            if (hardMode) {
+        val report = _alarmHealth.value
+        val msg = when {
+            !report.permissions.exactAlarmGranted ->
+                "⚠️ Exact Alarms denied — test scheduled inexact (~${delaySeconds}s+)! Tap Allow Exact Alarms below."
+            !report.permissions.notificationsGranted || !report.notificationsEnabledInSystem ->
+                "⚠️ Notifications blocked — enable Notifications so the ${delaySeconds}s test alert is visible!"
+            hardMode && !report.permissions.fullScreenIntentGranted ->
+                "⚠️ ${delaySeconds}s Hard test armed (notification-only until Full-Screen Intent is allowed)."
+            hardMode ->
                 "🚨 Hard lockscreen test alarm armed for ${delaySeconds}s — lock screen now to verify!"
-            } else {
+            else ->
                 "🔔 Normal exact reminder test armed for ${delaySeconds}s"
-            }
-        )
+        }
+        showToast(msg)
     }
 
     fun setActionSheetOpen(open: Boolean) { _showActionSheet.value = open }
@@ -821,7 +828,10 @@ class SanctuaryViewModel(
         val nowIso = java.time.Instant.now().toString()
         val today = DateTimeUtils.todayStr()
         val nowMs = System.currentTimeMillis()
-        updateState(toast = "Check-in recorded ($outcome)") { s ->
+        if (outcome == "completed" || outcome == "overran") {
+            scheduler.clearPendingSnooze(blockId)
+        }
+        updateState(rescheduleAlarms = true, toast = "Check-in recorded ($outcome)") { s ->
             val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
             val isCompleted = outcome == "completed" || outcome == "overran"
             val nextTasks = tbState.tasks.map { tb ->
@@ -933,7 +943,7 @@ class SanctuaryViewModel(
 
     fun performDailyShutdown(dateStr: String, rolloverToTomorrow: Boolean) {
         val tomorrowStr = LocalDate.parse(dateStr).plusDays(1).toString()
-        updateState(toast = "Daily Shutdown complete!") { s ->
+        updateState(rescheduleAlarms = true, toast = "Daily Shutdown complete!") { s ->
             val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
             val res = TimeBlockingEngine.prepareDailyShutdownRollover(
                 tbState.tasks,
@@ -1415,6 +1425,9 @@ class SanctuaryViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             repository.toggleAlarmByEntityId(entityId, enabled)
             scheduler.cancelAlarm(entityId)
+            if (!enabled) {
+                scheduler.clearPendingSnooze(entityId.removePrefix("mda:").removePrefix("rm:"))
+            }
             scheduler.scheduleAllFromRoom()
             refreshAlarmHealth()
             showToast(if (enabled) "Alarm armed" else "Alarm paused")
@@ -1424,6 +1437,7 @@ class SanctuaryViewModel(
     fun deleteAlarmByEntityId(entityId: String) {
         viewModelScope.launch(Dispatchers.IO) {
             scheduler.cancelAlarm(entityId)
+            scheduler.clearPendingSnooze(entityId.removePrefix("mda:").removePrefix("rm:"))
             repository.deleteAlarmByEntityId(entityId)
             scheduler.scheduleAllFromRoom()
             refreshAlarmHealth()
@@ -1692,6 +1706,7 @@ class SanctuaryViewModel(
     fun performFactoryReset() {
         viewModelScope.launch(Dispatchers.IO) {
             val fresh = SeedDataFactory.createInitialState()
+            scheduler.clearAllPendingSnoozes()
             repository.persistFullState(fresh)
             scheduler.scheduleAllFromRoom()
             refreshAlarmHealth()
