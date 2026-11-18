@@ -1237,15 +1237,15 @@ export const TimeBlockingView: React.FC = () => {
       <div className="p-3.5 sm:p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col gap-3">
         {/* Tier 1: Main View Tabs & Primary Action CTAs */}
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
-          {/* Segmented View Switcher: Day Grid | Phone Stream | Phone Stack | Cards | Week | Month | Heatmap */}
-          <div className="flex items-center gap-1 bg-[var(--surface-card-warm)] p-1 rounded-2xl border border-[var(--border-subtle)] overflow-x-auto scrollbar-none max-w-full">
+          {/* Segmented View Switcher: Day Grid | Phone Stream | Phone Stack | Cards | Week | Heatmap */}
+          <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1 bg-[var(--surface-card-warm)] p-1 rounded-2xl border border-[var(--border-subtle)] max-w-full">
             <button
               onClick={() => {
                 soundManager.playChime('click');
                 setActiveTab('hourly');
                 setDaySubView('grid');
               }}
-              className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
+              className={`px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center justify-center gap-1.5 ${
                 activeTab === 'hourly' && daySubView === 'grid'
                   ? 'bg-[var(--accent-amber)] text-white shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1261,7 +1261,7 @@ export const TimeBlockingView: React.FC = () => {
                 setActiveTab('hourly');
                 setDaySubView('phone-stream');
               }}
-              className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
+              className={`px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center justify-center gap-1.5 ${
                 activeTab === 'hourly' && daySubView === 'phone-stream'
                   ? 'bg-[var(--accent-amber)] text-white shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1277,7 +1277,7 @@ export const TimeBlockingView: React.FC = () => {
                 setActiveTab('hourly');
                 setDaySubView('phone-stack');
               }}
-              className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
+              className={`px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center justify-center gap-1.5 ${
                 activeTab === 'hourly' && daySubView === 'phone-stack'
                   ? 'bg-[var(--accent-amber)] text-white shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1293,7 +1293,7 @@ export const TimeBlockingView: React.FC = () => {
                 setActiveTab('hourly');
                 setDaySubView('cards');
               }}
-              className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
+              className={`px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center justify-center gap-1.5 ${
                 activeTab === 'hourly' && daySubView === 'cards'
                   ? 'bg-[var(--accent-amber)] text-white shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1309,7 +1309,7 @@ export const TimeBlockingView: React.FC = () => {
                 setActiveTab('calendar');
                 setCalendarSubView('week');
               }}
-              className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
+              className={`px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center justify-center gap-1.5 ${
                 activeTab === 'calendar' && calendarSubView === 'week'
                   ? 'bg-[var(--accent-amber)] text-white shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1324,7 +1324,7 @@ export const TimeBlockingView: React.FC = () => {
                 soundManager.playChime('click');
                 setActiveTab('heatmap');
               }}
-              className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
+              className={`px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center justify-center gap-1.5 ${
                 activeTab === 'heatmap'
                   ? 'bg-[var(--accent-amber)] text-white shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

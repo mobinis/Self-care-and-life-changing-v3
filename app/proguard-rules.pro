@@ -1,7 +1,14 @@
 # BloomQuest ProGuard / R8 Rules
 
-# Preserve Kotlin Serialization annotations and serializers
--keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+# Preserve Kotlin Serialization, Annotations, and WebView JS Bridges
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,JavascriptInterface
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keep class com.example.selfcarehero.MainActivity$BloomQuestJsInterface { *; }
+-keep class com.example.selfcarehero.model.** { *; }
+-keep class androidx.webkit.** { *; }
+
 -dontwarn kotlinx.serialization.**
 -keepclassmembers class * {
     @kotlinx.serialization.SerialInfo <fields>;
@@ -15,6 +22,12 @@
 
 # Coroutines
 -dontwarn kotlinx.coroutines.**
+
+# Firebase / Credentials
+-dontwarn com.google.firebase.**
+-dontwarn com.google.android.gms.**
+-dontwarn javax.annotation.**
+-dontwarn org.codehaus.**
 
 # ONNX Runtime Android
 -keep class ai.onnxruntime.** { *; }

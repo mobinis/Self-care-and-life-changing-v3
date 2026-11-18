@@ -234,39 +234,15 @@ export const SettingsScreen: React.FC = () => {
 
   return (
     <div className="space-y-4 animate-fade-in pb-12">
-      {/* Header bar */}
-      <div className="flex items-center justify-between p-3.5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)]">
-        <div className="flex items-center gap-2.5">
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              setActiveTab('today');
-            }}
-            aria-label="Back to Today"
-            className="w-10 h-10 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-all active:scale-95"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-          <div>
-            <h1 className="text-base sm:text-lg font-black text-[var(--text-primary)] leading-tight">
-              Settings & Controls
-            </h1>
-            <p className="text-[11px] font-medium text-[var(--text-muted)]">
-              Personalize, safeguard, and calibrate your sanctuary
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Segmented Navigation Tabs */}
-      <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] overflow-x-auto scrollbar-none">
+      {/* Segmented Navigation Tabs (All 6 tabs visible without horizontal clipping) */}
+      <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)]">
         {[
-          { id: 'profile', label: 'Profile', icon: <User className="w-4 h-4" /> },
-          { id: 'resilience', label: 'Resilience', icon: <Shield className="w-4 h-4" /> },
-          { id: 'appearance', label: 'Appearance', icon: <Palette className="w-4 h-4" /> },
-          { id: 'notifications', label: 'Alarms', icon: <Bell className="w-4 h-4" /> },
-          { id: 'data', label: 'Data & Privacy', icon: <HardDrive className="w-4 h-4" /> },
-          { id: 'about', label: 'About', icon: <Info className="w-4 h-4" /> }
+          { id: 'profile', label: 'Profile', icon: <User className="w-3.5 h-3.5 shrink-0" /> },
+          { id: 'resilience', label: 'Resilience', icon: <Shield className="w-3.5 h-3.5 shrink-0" /> },
+          { id: 'appearance', label: 'Appearance', icon: <Palette className="w-3.5 h-3.5 shrink-0" /> },
+          { id: 'notifications', label: 'Alarms', icon: <Bell className="w-3.5 h-3.5 shrink-0" /> },
+          { id: 'data', label: 'Data & Privacy', icon: <HardDrive className="w-3.5 h-3.5 shrink-0" /> },
+          { id: 'about', label: 'About', icon: <Info className="w-3.5 h-3.5 shrink-0" /> }
         ].map(tab => {
           const isActive = activeSubTab === tab.id;
           return (
@@ -276,14 +252,14 @@ export const SettingsScreen: React.FC = () => {
                 soundManager.playChime('click');
                 setActiveSubTab(tab.id as SettingsTab);
               }}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all active:scale-95 ${
+              className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] sm:text-xs font-bold whitespace-nowrap transition-all active:scale-95 ${
                 isActive
                   ? 'bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/30 shadow-xs'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
               {tab.icon}
-              <span>{tab.label}</span>
+              <span className="truncate">{tab.label}</span>
             </button>
           );
         })}

@@ -80,10 +80,14 @@ data class AlarmHealthReport(
             !isAlarmVolumeZero
 }
 
-class NativeAlarmScheduler(context: Context) {
+class NativeAlarmScheduler(
+    context: Context,
+    private val scheduleGateway: AlarmScheduleGateway = AndroidAlarmScheduleGateway(context.applicationContext)
+) {
     private val appContext = context.applicationContext
     private val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val router = AlarmInstanceRouter(scheduleGateway)
 
     fun getPermissionSnapshot(): AlarmPermissionSnapshot {
         val notifGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -287,78 +291,13 @@ class NativeAlarmScheduler(context: Context) {
 
     fun scheduleInstance(instance: ScheduledAlarmInstance): Boolean {
         AlarmChannelManager.ensureChannels(appContext)
-        val triggerIntent = Intent(appContext, AlarmReceiver::class.java).apply {
-            action = AlarmReceiver.ACTION_TRIGGER_ALARM
-            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-            putExtra(AlarmReceiver.EXTRA_UNIQUE_KEY, instance.uniqueKey)
-            putExtra(AlarmReceiver.EXTRA_SOURCE_ID, instance.sourceId)
-            putExtra(AlarmReceiver.EXTRA_SOURCE_TYPE, instance.sourceType)
-            putExtra(AlarmReceiver.EXTRA_TITLE, instance.title)
-            putExtra(AlarmReceiver.EXTRA_MESSAGE, instance.message)
-            putExtra(AlarmReceiver.EXTRA_DELIVERY_MODE, instance.deliveryMode)
-            putExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, instance.snoozeDurationMinutes)
-            putExtra(AlarmReceiver.EXTRA_CATEGORY, instance.category)
-            putExtra(AlarmReceiver.EXTRA_SOUND_PRESET, instance.soundPreset)
-            putExtra(AlarmReceiver.EXTRA_CUSTOM_AUDIO_URL, instance.customAudioUrl)
-            putExtra(AlarmReceiver.EXTRA_VIBRATION_PATTERN, instance.vibrationPattern)
-            putExtra(AlarmReceiver.EXTRA_REQUEST_CODE, instance.requestCode)
-        }
-
-        val pendingIntent = PendingIntent.getBroadcast(
-            appContext,
-            instance.requestCode,
-            triggerIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val isHard = instance.deliveryMode == "hard" || instance.deliveryMode == "intrusive"
         val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             alarmManager.canScheduleExactAlarms()
         } else true
 
         return try {
-            val modeLabel: String
-            if (isHard && canExact) {
-                val showIntent = PendingIntent.getActivity(
-                    appContext,
-                    instance.requestCode + 10_000,
-                    Intent(appContext, MainActivity::class.java).apply {
-                        addFlags(
-                            Intent.FLAG_ACTIVITY_NEW_TASK or
-                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                                Intent.FLAG_ACTIVITY_SINGLE_TOP
-                        )
-                        putExtra(MainActivity.EXTRA_OPEN_ROUTE, "reminders")
-                    },
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                val info = AlarmManager.AlarmClockInfo(instance.triggerAtEpochMs, showIntent)
-                alarmManager.setAlarmClock(info, pendingIntent)
-                modeLabel = "setAlarmClock"
-            } else if (canExact) {
-                alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    instance.triggerAtEpochMs,
-                    pendingIntent
-                )
-                modeLabel = "setExactAndAllowWhileIdle"
-            } else {
-                alarmManager.setAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    instance.triggerAtEpochMs,
-                    pendingIntent
-                )
-                modeLabel = "inexactFallback"
-            }
-            prefs.edit().putString(KEY_LAST_SCHEDULE_MODE, modeLabel).apply()
-            true
-        } catch (_: SecurityException) {
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                instance.triggerAtEpochMs,
-                pendingIntent
-            )
-            prefs.edit().putString(KEY_LAST_SCHEDULE_MODE, "inexactFallback").apply()
+            val dispatched = router.schedule(instance, canScheduleExactAlarms = canExact)
+            prefs.edit().putString(KEY_LAST_SCHEDULE_MODE, dispatched.modeLabel).apply()
             true
         } catch (_: Exception) {
             false
@@ -479,20 +418,7 @@ class NativeAlarmScheduler(context: Context) {
     }
 
     fun cancelAlarm(uniqueKey: String) {
-        val reqCode = AlarmNextTriggerCalculator.stableRequestCode(uniqueKey)
-        val intent = Intent(appContext, AlarmReceiver::class.java).apply {
-            action = AlarmReceiver.ACTION_TRIGGER_ALARM
-        }
-        val pi = PendingIntent.getBroadcast(
-            appContext,
-            reqCode,
-            intent,
-            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-        )
-        if (pi != null) {
-            alarmManager.cancel(pi)
-            pi.cancel()
-        }
+        router.cancel(uniqueKey)
     }
 
     companion object {

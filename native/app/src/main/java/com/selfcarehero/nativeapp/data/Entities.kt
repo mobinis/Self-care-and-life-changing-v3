@@ -149,3 +149,31 @@ data class StateVaultEntity(
     val updatedAtEpochMs: Long,
     val fullStateJson: String
 )
+
+@Entity(
+    tableName = "alarm_instances",
+    indices = [
+        Index(value = ["uniqueKey"], unique = true),
+        Index(value = ["sourceId"]),
+        Index(value = ["state"]),
+        Index(value = ["plannedTriggerMs"])
+    ]
+)
+data class AlarmInstanceEntity(
+    @PrimaryKey val instanceId: String,
+    val sourceId: String,
+    val uniqueKey: String,
+    val sourceType: String,
+    val title: String,
+    val message: String = "",
+    val state: String, // SCHEDULED | RINGING | SNOOZED | DISMISSED | MISSED
+    val deliveryMode: String,
+    val plannedTriggerMs: Long,
+    val snoozeUntilMs: Long?,
+    val snoozeMinutes: Int = 10,
+    val soundPreset: String = "chime",
+    val customAudioUrl: String? = null,
+    val vibrationPattern: String = "pulse",
+    val createdAtMs: Long,
+    val updatedAtMs: Long
+)

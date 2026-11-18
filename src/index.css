@@ -82,6 +82,14 @@ body.dark {
 }
 
 @layer base {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
   body {
     background-color: var(--bg-canvas);
     color: var(--text-primary);
@@ -90,6 +98,10 @@ body.dark {
     overscroll-behavior-y: contain;
     transition: background-color 0.2s ease, color 0.2s ease;
   }
+}
+
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 4px);
 }
 
 /* Glass OS Utility Classes */

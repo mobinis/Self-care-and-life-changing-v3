@@ -52,6 +52,7 @@ declare global {
     BloomQuestNative?: {
       postMessage: (jsonStr: string) => string;
       getPermissionStatus: () => string;
+      setSystemTheme?: (isDark: boolean) => void;
     };
     BloomQuestNativeBridge?: {
       postMessage: (jsonStr: string) => void;

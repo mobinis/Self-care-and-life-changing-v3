@@ -388,4 +388,129 @@ class AdaptiveReminderAndAlarmMathTest {
         assertEquals("sos", restored.vibrationPattern)
         assertEquals(AlarmNextTriggerCalculator.stableRequestCode("snooze:a1"), restored.requestCode)
     }
+
+    @Test
+    fun alarmInstanceRouterDispatchesEachDeliveryModeToExpectedGatewayMethod() {
+        val calls = mutableListOf<String>()
+        val fakeGateway = object : com.selfcarehero.nativeapp.alarms.AlarmScheduleGateway {
+            override fun scheduleAlarmClock(instance: com.selfcarehero.nativeapp.domain.ScheduledAlarmInstance) {
+                calls.add("alarmClock:${instance.uniqueKey}")
+            }
+
+            override fun scheduleExactAllowWhileIdle(instance: com.selfcarehero.nativeapp.domain.ScheduledAlarmInstance) {
+                calls.add("exact:${instance.uniqueKey}")
+            }
+
+            override fun scheduleNudge(instance: com.selfcarehero.nativeapp.domain.ScheduledAlarmInstance, delayMs: Long) {
+                calls.add("nudge:${instance.uniqueKey}:$delayMs")
+            }
+
+            override fun scheduleInexactFallback(instance: com.selfcarehero.nativeapp.domain.ScheduledAlarmInstance) {
+                calls.add("inexact:${instance.uniqueKey}")
+            }
+
+            override fun cancelScheduled(uniqueKey: String, requestCode: Int) {
+                calls.add("cancel:$uniqueKey:$requestCode")
+            }
+        }
+        val fixedNow = 1_700_000_000_000L
+        val router = com.selfcarehero.nativeapp.alarms.AlarmInstanceRouter(fakeGateway) { fixedNow }
+
+        fun makeInstance(key: String, mode: String) = com.selfcarehero.nativeapp.domain.ScheduledAlarmInstance(
+            uniqueKey = key,
+            sourceId = key,
+            sourceType = "multi_day_alarm",
+            requestCode = AlarmNextTriggerCalculator.stableRequestCode(key),
+            title = "Test $mode",
+            message = "msg",
+            triggerAtEpochMs = fixedNow + 90_000L,
+            deliveryMode = mode,
+            snoozeDurationMinutes = 5,
+            category = "routine",
+            soundPreset = "chime",
+            customAudioUrl = null,
+            vibrationPattern = "pulse"
+        )
+
+        assertEquals(
+            com.selfcarehero.nativeapp.alarms.ScheduleDispatchMethod.ALARM_CLOCK,
+            router.schedule(makeInstance("k_hard", "hard"), canScheduleExactAlarms = true)
+        )
+        assertEquals(
+            com.selfcarehero.nativeapp.alarms.ScheduleDispatchMethod.ALARM_CLOCK,
+            router.schedule(makeInstance("k_intrusive", "intrusive"), canScheduleExactAlarms = true)
+        )
+        assertEquals(
+            com.selfcarehero.nativeapp.alarms.ScheduleDispatchMethod.EXACT_ALLOW_WHILE_IDLE,
+            router.schedule(makeInstance("k_normal", "normal"), canScheduleExactAlarms = true)
+        )
+        assertEquals(
+            com.selfcarehero.nativeapp.alarms.ScheduleDispatchMethod.NUDGE_WORK,
+            router.schedule(makeInstance("k_nudge", "nudge"), canScheduleExactAlarms = true)
+        )
+        assertEquals(
+            com.selfcarehero.nativeapp.alarms.ScheduleDispatchMethod.INEXACT_FALLBACK,
+            router.schedule(makeInstance("k_denied", "hard"), canScheduleExactAlarms = false)
+        )
+
+        assertEquals(
+            listOf(
+                "alarmClock:k_hard",
+                "alarmClock:k_intrusive",
+                "exact:k_normal",
+                "nudge:k_nudge:90000",
+                "inexact:k_denied"
+            ),
+            calls
+        )
+    }
+
+    @Test
+    fun nextTriggerCalculatorHandlesLeapDayMonthEndAndDstFallBackOverlap() {
+        // 1. Month end: Jan 31 -> Feb 1, and Feb 28 in non-leap year 2026 -> Mar 1
+        val daily = MultiDayAlarm(
+            id = "a_month_end",
+            label = "Night Routine",
+            times = listOf("22:00"),
+            intervalDays = 1,
+            startDate = "2026-01-01",
+            enabled = true
+        )
+        assertEquals(
+            epoch("2026-02-01T22:00:00"),
+            AlarmNextTriggerCalculator.computeNextTriggerMs(daily, epoch("2026-01-31T22:30:00"), utcZone)
+        )
+        assertEquals(
+            epoch("2026-03-01T22:00:00"),
+            AlarmNextTriggerCalculator.computeNextTriggerMs(daily, epoch("2026-02-28T22:30:00"), utcZone)
+        )
+
+        // 2. Leap day 2028-02-29 resolves cleanly and rolls to 2028-03-01
+        assertEquals(
+            epoch("2028-02-29T22:00:00"),
+            AlarmNextTriggerCalculator.computeNextTriggerMs(daily, epoch("2028-02-28T22:30:00"), utcZone)
+        )
+        assertEquals(
+            epoch("2028-03-01T22:00:00"),
+            AlarmNextTriggerCalculator.computeNextTriggerMs(daily, epoch("2028-02-29T22:30:00"), utcZone)
+        )
+
+        // 3. DST Fall-back overlap hour (America/New_York 2026-11-01 01:00..02:00 happens twice: -04:00 then -05:00)
+        // Before first 01:30 EDT, trigger selects first occurrence cleanly
+        val nyZone = ZoneId.of("America/New_York")
+        val earlyNightAlarm = MultiDayAlarm(
+            id = "a_overlap",
+            label = "Overlap Check",
+            times = listOf("01:30"),
+            intervalDays = 1,
+            startDate = "2026-10-31",
+            enabled = true
+        )
+        val beforeOverlapMs = LocalDateTime.parse("2026-11-01T00:30:00").atZone(nyZone).toInstant().toEpochMilli()
+        val firstOverlapTrigger = AlarmNextTriggerCalculator.computeNextTriggerMs(earlyNightAlarm, beforeOverlapMs, nyZone)!!
+        val firstZdt = Instant.ofEpochMilli(firstOverlapTrigger).atZone(nyZone)
+        assertEquals(1, firstZdt.hour)
+        assertEquals(30, firstZdt.minute)
+        assertEquals("-04:00", firstZdt.offset.id)
+    }
 }

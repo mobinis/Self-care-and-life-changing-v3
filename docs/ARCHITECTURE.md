@@ -46,8 +46,8 @@ Why v2.5.0 (`com.aistudio.selfcarehero.kzpvqw` / `com.bloomquest.sanctuary`) may
 - **Stack:** Kotlin 2.0.21, Jetpack Compose BOM `2024.12.01`, Material 3 `1.3.1`, AGP `8.7.3`, Gradle `8.10.2`.
 - **`minSdk = 26` (Android 8.0 Oreo):**
   - Guarantees native `NotificationChannel` support, `adaptive-icon` launcher resources, and `java.time` without desugaring complexity.
-- **`compileSdk = 35` / `targetSdk = 35` (Android 15):**
-  - Required for edge-to-edge compliance, `POST_NOTIFICATIONS` (API 33+), `SCHEDULE_EXACT_ALARM` (API 31+), `USE_FULL_SCREEN_INTENT` permission gating (`canUseFullScreenIntent` on API 34+), and proper foreground/alarm behavior.
+- **`compileSdk = 36` / `targetSdk = 36` (Android 16):**
+  - Aligns with current Google Play / platform behavior changes: predictive back (`android:enableOnBackInvokedCallback="true"`, `OnBackPressedCallback` only, zero legacy `onBackPressed`), non-opt-out edge-to-edge with Compose window/IME insets, `POST_NOTIFICATIONS` (API 33+), `SCHEDULE_EXACT_ALARM` / `USE_EXACT_ALARM` (API 31+/33+), `canUseFullScreenIntent()` (API 34+), and Android 14–16 foreground service quotas.
 - **Persistence (Chunk 2):** Room (`AppDatabase` with explicit `Migration` objects from v1 upward) + Jetpack DataStore (`Preferences`) for theme, PIN hash, MVD state, and reminder defaults. No Firebase (`google-services` omitted).
 
 ---
@@ -58,7 +58,7 @@ Why v2.5.0 (`com.aistudio.selfcarehero.kzpvqw` / `com.bloomquest.sanctuary`) may
 native/
   build.gradle.kts              # Root plugins (AGP, Kotlin, Compose)
   settings.gradle.kts           # Standalone rootProject ("SelfCareHeroNative"), includes :app
-  gradle.properties             # AndroidX + JVM memory + suppressUnsupportedCompileSdk=35
+  gradle.properties             # AndroidX + JVM memory + suppressUnsupportedCompileSdk=35,36
   gradlew / gradlew.bat / gradle/
   debug-only.keystore           # Committed debug-only key for consistent sideload updates
   app/
@@ -131,14 +131,16 @@ Chunk 2 will implement an offline SAF picker (`ACTION_OPEN_DOCUMENT`) inside `na
 - **2026-11-16 (Alarm Hardening Pass):** Audited AOSP DeskClock (Apache 2.0) and Fossify Clock (GPL-3.0 behavioral comparison only); added `AlarmRingingService` (`FOREGROUND_SERVICE_MEDIA_PLAYBACK`), `AlarmKlaxonPlayer` (`HandlerThread`, `USAGE_ALARM` audio + vibration, crescendo, fallback tones), stale PendingIntent pruning + `minLeadMs` refire guard, expanded `BootReceiver` filters (`QUICKBOOT_POWERON`, `LOCALE_CHANGED`, `SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`), `AlarmHealthCheckSection` with 1-tap Settings fixes & 10s test alarm, and `THIRD_PARTY_NOTICES.md`.
 - **2026-11-17 (Alarm Hardening Audit Follow-Up):** Deep side-by-side audit against DeskClock & Fossify Clock closed 7 concrete reliability edge cases: `ForegroundServiceStartNotAllowedException` FSI fallback notification in `AlarmReceiver`, persisted `PendingSnoozeRecord` restoration across reboots/reschedules, overlapping-alarm Missed handoff + `ACTION_RESUME_RINGING` in `AlarmRingingService`, failed `MediaPlayer.release()` + `hasVibrator()` guard in `AlarmKlaxonPlayer`, `STREAM_ALARM` volume key binding + snooze cleanup in `HardAlarmActivity`, `AlarmClockInfo.showIntent` deep-link to `SanctuaryRoute.REMINDERS` in `MainActivity`, `rescheduleAlarms = true` on block check-in/shutdown + 10s test preflight permission warnings, and accurate `BootReceiver` doc sync.
 
+- **2026-11-18 (Hardening Part 1):** Upgraded `compileSdk = 36` and `targetSdk = 36` (Android 16), enabled `android:enableOnBackInvokedCallback="true"`, verified zero `onBackPressed()` or edge-to-edge opt-out usages, and created `docs/HARDENING.md` as the hardening scoreboard + Android 16/17 + MASVS + deletion tracker.
+
 ---
 
 ## 8. Chunk 4 Manifest, SDK & Store Compliance Notes
 
 - **Minimal Manifest Permissions (`native/app/src/main/AndroidManifest.xml`):** Only `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `USE_FULL_SCREEN_INTENT`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE`, `FOREGROUND_SERVICE`, and `FOREGROUND_SERVICE_MEDIA_PLAYBACK`. **Zero `SYSTEM_ALERT_WINDOW`**, zero `INTERNET`, and zero `google-services.json` / Firebase SDK dependencies.
-- **SDK Choice (`minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`):**
+- **SDK Choice (`minSdk = 26`, `compileSdk = 36`, `targetSdk = 36`):**
   - `minSdk = 26` ensures native `NotificationChannel` importance controls, adaptive icons, and `java.time` without core library desugaring overhead.
-  - `compileSdk = 35` / `targetSdk = 35` satisfies Android 15 edge-to-edge behavior, runtime `POST_NOTIFICATIONS` (API 33+), `canScheduleExactAlarms()` (API 31+), `canUseFullScreenIntent()` (API 34+), and Android 14+ foreground service type enforcement (`mediaPlayback`).
+  - `compileSdk = 36` / `targetSdk = 36` satisfies Android 16 predictive back, non-opt-out edge-to-edge behavior, runtime `POST_NOTIFICATIONS` (API 33+), `canScheduleExactAlarms()` (API 31+), `canUseFullScreenIntent()` (API 34+), and Android 14–16 foreground service type/quota enforcement (`mediaPlayback`).
 - **Play Store Caveats:**
   - `USE_EXACT_ALARM` is ideal for personal sideloading (auto-granted), but Google Play restricts `USE_EXACT_ALARM` strictly to declared alarm-clock / calendar apps. If publishing a habit app to Play Store later, remove `USE_EXACT_ALARM` and rely solely on user-granted `SCHEDULE_EXACT_ALARM`.
   - Android OS guarantees that force-stopping any app from System Settings cancels scheduled `AlarmManager` triggers until the user opens the app again; Samsung One UI / Xiaomi MIUI autostart & battery guidance in `AlarmHealthCheckSection` mitigates OS background killing.

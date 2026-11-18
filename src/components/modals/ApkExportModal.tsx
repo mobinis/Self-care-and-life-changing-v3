@@ -45,15 +45,31 @@ import {
 import { soundManager } from '../../utils/soundHaptics';
 import { AiModelOption, AiSuggestedDownloadResource } from '../../types';
 
+interface ApkMirrorEntry {
+  name: string;
+  variant?: string;
+  url: string;
+  sha256?: string;
+  sizeBytes?: number;
+  verified?: boolean;
+}
+
 interface ApkStatusResponse {
   apkAvailable: boolean;
   apkFileName: string;
+  apkVariant?: string;
   apkSize: number;
   apkSha256: string | null;
   apkDownloadUrl: string;
+  debugApkAvailable?: boolean;
+  debugApkFileName?: string;
+  debugApkSize?: number;
+  debugApkSha256?: string | null;
+  debugApkDownloadUrl?: string;
   legacyDownloadUrl?: string;
   zipAvailable: boolean;
   zipSize: number;
+  mirrors?: ApkMirrorEntry[];
   repoUrl?: string;
   actionsUrl?: string;
   releasesUrl?: string;
@@ -463,44 +479,80 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                 </a>
               </div>
 
-              {/* Host 2 & 3: External File Hosts & Repositories */}
+              {/* Host 2 & 3: External Cloud Mirrors (Catbox / 0x0 / Tmpfiles) & CI */}
               <div className="pt-2 border-t border-[#384A41]/50 space-y-2">
-                <span className="text-[10px] font-black uppercase tracking-wider text-[#859A90]">
-                  External Mirrors & Cloud CI
-                </span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[#859A90]">
+                    External Mirrors & Debug Variant
+                  </span>
+                  {apkStatus?.debugApkAvailable && apkStatus.debugApkDownloadUrl && (
+                    <a
+                      href={apkStatus.debugApkDownloadUrl}
+                      download={apkStatus.debugApkFileName || 'BloomQuest-v5-debug.apk'}
+                      className="text-[10px] font-bold text-[#38BDF8] hover:underline flex items-center gap-1"
+                    >
+                      <Download className="w-3 h-3" />
+                      <span>
+                        Debug APK ({((apkStatus.debugApkSize || 0) / (1024 * 1024)).toFixed(2)} MB)
+                      </span>
+                    </a>
+                  )}
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <a
-                    href={apkStatus?.releasesUrl || 'https://github.com/mobinis/Self-care-and-life-changing-v3/releases'}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between p-2.5 rounded-xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] text-xs font-bold text-[#F4F7F4] hover:bg-[#242D29] transition-all light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
-                  >
-                    <div className="flex items-center gap-2">
-                      <ExternalLink className="w-3.5 h-3.5 text-[#34D399]" />
-                      <span>GitHub Releases Host</span>
-                    </div>
-                    <span className="text-[10px] text-[#859A90]">Tags</span>
-                  </a>
+                  {(apkStatus?.mirrors && apkStatus.mirrors.length > 0) ? (
+                    apkStatus.mirrors.map((mirror, idx) => (
+                      <a
+                        key={`${mirror.name}-${idx}`}
+                        href={mirror.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] text-xs font-bold text-[#F4F7F4] hover:bg-[#242D29] transition-all light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <ExternalLink className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
+                          <span className="truncate">{mirror.name}</span>
+                        </div>
+                        <span className="text-[10px] text-[#859A90] shrink-0 ml-2">
+                          {mirror.variant || 'APK'}
+                        </span>
+                      </a>
+                    ))
+                  ) : (
+                    <>
+                      <a
+                        href={apkStatus?.releasesUrl || 'https://github.com/mobinis/Self-care-and-life-changing-v3/releases'}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] text-xs font-bold text-[#F4F7F4] hover:bg-[#242D29] transition-all light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                      >
+                        <div className="flex items-center gap-2">
+                          <ExternalLink className="w-3.5 h-3.5 text-[#34D399]" />
+                          <span>GitHub Releases Host</span>
+                        </div>
+                        <span className="text-[10px] text-[#859A90]">Tags</span>
+                      </a>
 
-                  <a
-                    href={apkStatus?.actionsUrl || 'https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/build-apk.yml'}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between p-2.5 rounded-xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] text-xs font-bold text-[#F4F7F4] hover:bg-[#242D29] transition-all light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
-                  >
-                    <div className="flex items-center gap-2">
-                      <ExternalLink className="w-3.5 h-3.5 text-[#38BDF8]" />
-                      <span>GitHub CI APK Builder</span>
-                    </div>
-                    <span className="text-[10px] text-[#859A90]">build-apk.yml</span>
-                  </a>
+                      <a
+                        href={apkStatus?.actionsUrl || 'https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/build-apk.yml'}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] text-xs font-bold text-[#F4F7F4] hover:bg-[#242D29] transition-all light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                      >
+                        <div className="flex items-center gap-2">
+                          <ExternalLink className="w-3.5 h-3.5 text-[#38BDF8]" />
+                          <span>GitHub CI APK Builder</span>
+                        </div>
+                        <span className="text-[10px] text-[#859A90]">build-apk.yml</span>
+                      </a>
+                    </>
+                  )}
                 </div>
 
                 {/* Live SHA-256 Checksum pill only shown when real APK file exists on disk */}
                 {apkStatus?.apkAvailable && apkStatus.apkSha256 && (
                   <div className="p-2.5 rounded-xl bg-[#161C19] border border-[#384A41]/70 flex items-center justify-between gap-2 text-[10px] font-mono text-[#859A90]">
                     <div className="truncate">
-                      <span className="text-[#34D399] font-bold">SHA-256: </span>
+                      <span className="text-[#34D399] font-bold">Release SHA-256: </span>
                       <span>{apkStatus.apkSha256}</span>
                     </div>
                     <button

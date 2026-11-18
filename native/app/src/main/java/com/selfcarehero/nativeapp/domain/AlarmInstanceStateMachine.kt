@@ -1,0 +1,203 @@
+package com.selfcarehero.nativeapp.domain
+
+/**
+ * Pure alarm occurrence state machine adapted from AOSP DeskClock's AlarmInstance pattern
+ * (Apache-2.0 License): SCHEDULED -> RINGING -> SNOOZED -> DISMISSED | MISSED.
+ */
+enum class AlarmInstanceState {
+    SCHEDULED,
+    RINGING,
+    SNOOZED,
+    DISMISSED,
+    MISSED;
+
+    companion object {
+        fun fromRaw(raw: String?): AlarmInstanceState {
+            return entries.firstOrNull { it.name.equals(raw?.trim(), ignoreCase = true) } ?: SCHEDULED
+        }
+    }
+}
+
+data class AlarmInstanceRecord(
+    val instanceId: String,
+    val sourceId: String,
+    val uniqueKey: String,
+    val sourceType: String,
+    val title: String,
+    val message: String,
+    val state: AlarmInstanceState,
+    val deliveryMode: String,
+    val plannedTriggerMs: Long,
+    val snoozeUntilMs: Long? = null,
+    val snoozeMinutes: Int = 10,
+    val soundPreset: String = "chime",
+    val customAudioUrl: String? = null,
+    val vibrationPattern: String = "pulse",
+    val createdAtMs: Long,
+    val updatedAtMs: Long
+) {
+    val effectiveTriggerMs: Long
+        get() = if (state == AlarmInstanceState.SNOOZED && snoozeUntilMs != null) {
+            snoozeUntilMs
+        } else {
+            plannedTriggerMs
+        }
+}
+
+data class RebootRecoveryPlan(
+    val activeToSchedule: List<AlarmInstanceRecord>,
+    val transitionedToMissed: List<AlarmInstanceRecord>
+)
+
+object AlarmInstanceStateMachine {
+    const val DEFAULT_MISSED_GRACE_MS = 15 * 60_000L
+
+    fun createScheduled(
+        instance: ScheduledAlarmInstance,
+        nowMs: Long
+    ): AlarmInstanceRecord {
+        return AlarmInstanceRecord(
+            instanceId = instance.uniqueKey,
+            sourceId = instance.sourceId,
+            uniqueKey = instance.uniqueKey,
+            sourceType = instance.sourceType,
+            title = instance.title,
+            message = instance.message,
+            state = AlarmInstanceState.SCHEDULED,
+            deliveryMode = instance.deliveryMode,
+            plannedTriggerMs = instance.triggerAtEpochMs,
+            snoozeUntilMs = null,
+            snoozeMinutes = instance.snoozeDurationMinutes,
+            soundPreset = instance.soundPreset,
+            customAudioUrl = instance.customAudioUrl,
+            vibrationPattern = instance.vibrationPattern,
+            createdAtMs = nowMs,
+            updatedAtMs = nowMs
+        )
+    }
+
+    fun transitionToRinging(
+        record: AlarmInstanceRecord,
+        nowMs: Long
+    ): AlarmInstanceRecord {
+        val next = when (record.state) {
+            AlarmInstanceState.SCHEDULED,
+            AlarmInstanceState.SNOOZED,
+            AlarmInstanceState.RINGING -> AlarmInstanceState.RINGING
+            AlarmInstanceState.DISMISSED,
+            AlarmInstanceState.MISSED -> AlarmInstanceState.RINGING
+        }
+        return record.copy(state = next, updatedAtMs = nowMs)
+    }
+
+    fun transitionToSnoozed(
+        record: AlarmInstanceRecord,
+        snoozeMinutes: Int,
+        nowMs: Long
+    ): AlarmInstanceRecord {
+        val clampedMins = snoozeMinutes.coerceIn(1, 24 * 60)
+        val snoozeUntil = AlarmNextTriggerCalculator.computeSnoozeTriggerMs(nowMs, clampedMins)
+        return record.copy(
+            state = AlarmInstanceState.SNOOZED,
+            snoozeUntilMs = snoozeUntil,
+            snoozeMinutes = clampedMins,
+            updatedAtMs = nowMs
+        )
+    }
+
+    fun transitionToDismissed(
+        record: AlarmInstanceRecord,
+        nowMs: Long
+    ): AlarmInstanceRecord {
+        return record.copy(
+            state = AlarmInstanceState.DISMISSED,
+            snoozeUntilMs = null,
+            updatedAtMs = nowMs
+        )
+    }
+
+    fun transitionToMissed(
+        record: AlarmInstanceRecord,
+        nowMs: Long
+    ): AlarmInstanceRecord {
+        return record.copy(
+            state = AlarmInstanceState.MISSED,
+            updatedAtMs = nowMs
+        )
+    }
+
+    /**
+     * Reconciles persisted instances after a reboot, crash, or clock shift:
+     * - Future SCHEDULED and SNOOZED instances remain active and are rescheduled cleanly.
+     * - RINGING instances interrupted by power-off become MISSED.
+     * - Past-due SCHEDULED/SNOOZED older than [missedGraceMs] become MISSED.
+     * - Past-due SCHEDULED/SNOOZED within [missedGraceMs] remain scheduled for immediate catch-up.
+     */
+    fun reconcileAfterReboot(
+        persisted: List<AlarmInstanceRecord>,
+        nowMs: Long,
+        missedGraceMs: Long = DEFAULT_MISSED_GRACE_MS
+    ): RebootRecoveryPlan {
+        val toSchedule = mutableListOf<AlarmInstanceRecord>()
+        val missed = mutableListOf<AlarmInstanceRecord>()
+
+        persisted.forEach { record ->
+            when (record.state) {
+                AlarmInstanceState.RINGING -> {
+                    missed.add(transitionToMissed(record, nowMs))
+                }
+                AlarmInstanceState.SCHEDULED,
+                AlarmInstanceState.SNOOZED -> {
+                    val targetMs = record.effectiveTriggerMs
+                    if (targetMs > nowMs) {
+                        toSchedule.add(record)
+                    } else if (nowMs - targetMs <= missedGraceMs) {
+                        toSchedule.add(
+                            if (record.state == AlarmInstanceState.SNOOZED) {
+                                record.copy(snoozeUntilMs = nowMs + 1_500L, updatedAtMs = nowMs)
+                            } else {
+                                record.copy(plannedTriggerMs = nowMs + 1_500L, updatedAtMs = nowMs)
+                            }
+                        )
+                    } else {
+                        missed.add(transitionToMissed(record, nowMs))
+                    }
+                }
+                AlarmInstanceState.DISMISSED,
+                AlarmInstanceState.MISSED -> Unit
+            }
+        }
+
+        return RebootRecoveryPlan(
+            activeToSchedule = toSchedule.sortedBy { it.effectiveTriggerMs },
+            transitionedToMissed = missed
+        )
+    }
+
+    fun toScheduledAlarmInstance(
+        record: AlarmInstanceRecord,
+        allowHardAlarms: Boolean = true
+    ): ScheduledAlarmInstance {
+        val rawMode = record.deliveryMode
+        val effectiveMode = if (!allowHardAlarms && (rawMode == "hard" || rawMode == "intrusive")) {
+            "normal"
+        } else {
+            rawMode
+        }
+        return ScheduledAlarmInstance(
+            uniqueKey = record.uniqueKey,
+            sourceId = record.sourceId,
+            sourceType = record.sourceType,
+            requestCode = AlarmNextTriggerCalculator.stableRequestCode(record.uniqueKey),
+            title = record.title,
+            message = record.message,
+            triggerAtEpochMs = record.effectiveTriggerMs,
+            deliveryMode = effectiveMode,
+            snoozeDurationMinutes = record.snoozeMinutes.coerceAtLeast(1),
+            category = if (record.state == AlarmInstanceState.SNOOZED) "snoozed" else "routine",
+            soundPreset = record.soundPreset,
+            customAudioUrl = record.customAudioUrl,
+            vibrationPattern = record.vibrationPattern
+        )
+    }
+}

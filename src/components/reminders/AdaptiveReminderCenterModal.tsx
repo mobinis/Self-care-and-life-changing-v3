@@ -86,7 +86,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
   const [editingReminderId, setEditingReminderId] = useState<string | null>(null);
   const [customTitle, setCustomTitle] = useState<string>('');
   const [customTime, setCustomTime] = useState<string>('14:00');
-  const [customDate, setCustomDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
+  const [customDate, setCustomDate] = useState<string>(() => formatLocalDateStr(new Date()));
   const [customDeliveryMode, setCustomDeliveryMode] = useState<'normal' | 'intrusive'>('normal');
   const [customSoundPreset, setCustomSoundPreset] = useState<string>('tibetan_bell');
   const [customVibration, setCustomVibration] = useState<'none' | 'subtle' | 'pulse' | 'continuous'>('pulse');
@@ -147,30 +147,30 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
   const getUrgencyBorder = (urgency: AdaptiveUrgency) => {
     switch (urgency) {
       case 'critical':
-        return 'border-red-500/70 bg-red-950/20';
+        return 'border-red-500/70 bg-red-500/10';
       case 'urgent':
-        return 'border-[#E5A93C]/70 bg-[#2E2308]/30';
+        return 'border-[#E5A93C]/70 bg-amber-500/10';
       case 'due_now':
-        return 'border-[#3D7D62]/70 bg-[#1B2721]/30';
+        return 'border-[#3D7D62]/60 bg-emerald-500/10';
       case 'upcoming':
-        return 'border-blue-500/50 bg-blue-950/20';
+        return 'border-blue-500/50 bg-blue-500/10';
       default:
-        return 'border-[#384A41] bg-[#1B211E]/40';
+        return 'border-[var(--border-subtle)] bg-[var(--surface-card-warm)]';
     }
   };
 
   const getUrgencyBadge = (urgency: AdaptiveUrgency) => {
     switch (urgency) {
       case 'critical':
-        return <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-red-500/20 text-red-400 border border-red-500/30">Urgent</span>;
+        return <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-red-500/20 text-red-500 border border-red-500/30">Urgent</span>;
       case 'urgent':
-        return <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-[#E5A93C]/20 text-[#E5A93C] border border-[#E5A93C]/30">High Priority</span>;
+        return <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-[#E5A93C]/20 text-[#D9822B] border border-[#E5A93C]/30">High Priority</span>;
       case 'due_now':
-        return <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-[#3D7D62]/20 text-[#68BA96] border border-[#3D7D62]/30">Due Now</span>;
+        return <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-[#3D7D62]/20 text-[#3D7D62] border border-[#3D7D62]/30">Due Now</span>;
       case 'upcoming':
-        return <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-blue-500/20 text-blue-400 border border-blue-500/30">Upcoming</span>;
+        return <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-blue-500/20 text-blue-500 border border-blue-500/30">Upcoming</span>;
       default:
-        return <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-[#242D29] text-[#859A90]">Gentle</span>;
+        return <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-[var(--surface-card)] text-[var(--text-muted)] border border-[var(--border-subtle)]">Gentle</span>;
     }
   };
 
@@ -297,9 +297,9 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
           </div>
         </div>
 
-        {/* Filter Navigation Tabs */}
+        {/* Filter Navigation Tabs (wrapped so zero tabs clip off-screen) */}
         {selectedFilter !== 'settings' && (
-          <div className="flex items-center gap-1.5 p-2 overflow-x-auto border-b border-[#384A41]/40 scrollbar-none bg-[#161C19] light:bg-[#F2EFE9]">
+          <div className="flex flex-wrap items-center gap-1.5 p-2 border-b border-[var(--border-subtle)] bg-[var(--surface-card-warm)]">
             <button
               onClick={() => setSelectedFilter('all')}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all ${
@@ -544,7 +544,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                         label: 'Weekday Morning Focus Anchor',
                         times: ['07:00'],
                         intervalDays: 1,
-                        startDate: new Date().toISOString().split('T')[0],
+                        startDate: formatLocalDateStr(new Date()),
                         enabled: true,
                         soundChime: true,
                         presetType: 'weekdays',
@@ -564,7 +564,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                         label: 'Weekend Mindful Rejuvenation',
                         times: ['08:30'],
                         intervalDays: 1,
-                        startDate: new Date().toISOString().split('T')[0],
+                        startDate: formatLocalDateStr(new Date()),
                         enabled: true,
                         soundChime: true,
                         presetType: 'weekends',
@@ -584,7 +584,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                         label: 'Daily Midday Reset & Hydration',
                         times: ['12:30'],
                         intervalDays: 1,
-                        startDate: new Date().toISOString().split('T')[0],
+                        startDate: formatLocalDateStr(new Date()),
                         enabled: true,
                         soundChime: true,
                         presetType: 'daily',
@@ -604,7 +604,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                         label: 'Alternate Calisthenics Day',
                         times: ['17:00'],
                         intervalDays: 2,
-                        startDate: new Date().toISOString().split('T')[0],
+                        startDate: formatLocalDateStr(new Date()),
                         enabled: true,
                         soundChime: true,
                         presetType: 'custom',
@@ -643,7 +643,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                         label: newAlarmLabel.trim(),
                         times: [newAlarmTime],
                         intervalDays: newAlarmInterval,
-                        startDate: new Date().toISOString().split('T')[0],
+                        startDate: formatLocalDateStr(new Date()),
                         enabled: true,
                         soundChime: true,
                         presetType: newAlarmPreset,

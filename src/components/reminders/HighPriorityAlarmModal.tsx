@@ -81,10 +81,13 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
     soundManager.stopContinuousAlarm();
     soundManager.playChime('success');
     confetti({ particleCount: 40, spread: 60, origin: { y: 0.6 } });
-    awardXp(20, `Acknowledged alarm: ${reminder.title}`);
-    awardCoins(2);
-    if (onClose) onClose();
-    else dismissActiveAlarm();
+    if (onClose) {
+      awardXp(20, `Acknowledged alarm: ${reminder.title}`);
+      awardCoins(2);
+      onClose();
+    } else {
+      dismissActiveAlarm(true);
+    }
   };
 
   const confirmSnoozeWithFriction = (minutes: number) => {

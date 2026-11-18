@@ -390,10 +390,10 @@ export const TodayScreen: React.FC = () => {
                 Lv.{level} {rankTitle}
               </span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tracking-tight truncate">
+            <h2 className="text-xl sm:text-3xl font-black text-[var(--text-primary)] tracking-tight leading-tight">
               {greeting}
             </h2>
-            <p className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)] mt-0.5 truncate">
+            <p className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)] mt-0.5 leading-snug">
               {subGreeting}
             </p>
           </div>
@@ -542,26 +542,26 @@ export const TodayScreen: React.FC = () => {
 
       {/* 3. Today's Agenda / Today's Plan (Visual Reference Pattern A & B) */}
       <section aria-label="Today schedule and agenda" className="glass-card p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
-        <div className="flex items-center justify-between mb-3 px-1">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider whitespace-nowrap">
               Today's Agenda
             </span>
-            <span className="text-[11px] font-mono font-bold text-[var(--accent-amber)]">
+            <span className="text-[11px] font-mono font-bold text-[var(--accent-amber)] whitespace-nowrap">
               {todayScheduleBlocks.filter(b => b.isCompleted || b.outcome === 'completed').length}/{todayScheduleBlocks.length} Done
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => {
                 soundManager.playChime('click');
                 setHorizonToEdit(null);
                 setIsHorizonModalOpen(true);
               }}
-              className="text-[11px] font-bold text-emerald-500 hover:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1 rounded-xl border border-emerald-500/30 flex items-center gap-1 active:scale-95 transition-all"
+              className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1 rounded-xl border border-emerald-500/30 flex items-center gap-1 whitespace-nowrap active:scale-95 transition-all"
             >
-              <Compass className="w-3 h-3" />
+              <Compass className="w-3 h-3 shrink-0" />
               <span>Future Horizons</span>
             </button>
             <button
@@ -569,10 +569,10 @@ export const TodayScreen: React.FC = () => {
                 soundManager.playChime('click');
                 setActiveTab('timeblocking');
               }}
-              className="text-[11px] font-bold text-[var(--accent-amber)] hover:underline flex items-center gap-0.5"
+              className="text-[11px] font-bold text-[var(--accent-amber)] hover:underline flex items-center gap-0.5 whitespace-nowrap"
             >
               <span>View All</span>
-              <ChevronRight className="w-3.5 h-3.5" />
+              <ChevronRight className="w-3.5 h-3.5 shrink-0" />
             </button>
           </div>
         </div>

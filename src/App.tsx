@@ -106,6 +106,10 @@ const AppContent: React.FC = () => {
     isUnlocked,
     toastMessage,
     setActiveTab,
+    isActionSheetOpen,
+    setIsActionSheetOpen,
+    isQuickAddOpen,
+    setIsQuickAddOpen,
     isReminderModalOpen,
     setIsReminderModalOpen,
     isVariantModalOpen,
@@ -118,6 +122,78 @@ const AppContent: React.FC = () => {
   } = useApp();
   const [isBreathPacerOpen, setIsBreathPacerOpen] = useState(false);
   const [isFocusSessionOpen, setIsFocusSessionOpen] = useState(false);
+
+  // Sync Android system bar light/dark theme cleanly inside native WebView APK
+  useEffect(() => {
+    try {
+      window.BloomQuestNative?.setSystemTheme?.(Boolean(state.isDarkMode));
+    } catch {
+      // ignore in browser
+    }
+  }, [state.isDarkMode]);
+
+  // Native Android hardware Back button handler: close top modal or navigate back to Home tab before exiting
+  useEffect(() => {
+    (window as any).__bloomQuestHandleBack = (): 'handled' | 'exit' => {
+      if (isFocusSessionOpen) {
+        setIsFocusSessionOpen(false);
+        return 'handled';
+      }
+      if (isBreathPacerOpen) {
+        setIsBreathPacerOpen(false);
+        return 'handled';
+      }
+      if (isQuickAddOpen) {
+        setIsQuickAddOpen(false);
+        return 'handled';
+      }
+      if (isActionSheetOpen) {
+        setIsActionSheetOpen(false);
+        return 'handled';
+      }
+      if (isReminderModalOpen) {
+        setIsReminderModalOpen(false);
+        return 'handled';
+      }
+      if (isCopilotOpen) {
+        setIsCopilotOpen(false);
+        return 'handled';
+      }
+      if (isExportModalOpen) {
+        setIsExportModalOpen(false);
+        return 'handled';
+      }
+      if (isVariantModalOpen) {
+        setIsVariantModalOpen(false);
+        return 'handled';
+      }
+      if (activeTab !== 'today') {
+        setActiveTab('today');
+        return 'handled';
+      }
+      return 'exit';
+    };
+    return () => {
+      delete (window as any).__bloomQuestHandleBack;
+    };
+  }, [
+    isFocusSessionOpen,
+    isBreathPacerOpen,
+    isQuickAddOpen,
+    isActionSheetOpen,
+    isReminderModalOpen,
+    isCopilotOpen,
+    isExportModalOpen,
+    isVariantModalOpen,
+    activeTab,
+    setActiveTab,
+    setIsActionSheetOpen,
+    setIsQuickAddOpen,
+    setIsReminderModalOpen,
+    setIsCopilotOpen,
+    setIsExportModalOpen,
+    setIsVariantModalOpen
+  ]);
 
   // Global Keyboard Shortcut: Pressing 'q' or 'Ctrl+K' when outside input fields triggers Quick Add
   useEffect(() => {

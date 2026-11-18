@@ -42,16 +42,12 @@ export const PillarBalanceRadarChart: React.FC = () => {
     };
   }, [state.readingSessions, state.learnStack, state.roadmapSteps, state.workoutSessions, state.jr, state.urges, state.virtueRecords]);
 
-  // Center coordinate: (120, 120), radius: 80
-  const cx = 120;
-  const cy = 120;
-  const r = 80;
+  // Center coordinate: (160, 125), radius: 66 — leaves clear room for side/top/bottom labels
+  const cx = 160;
+  const cy = 125;
+  const r = 66;
 
   // Vertex points:
-  // Top: Learn (0 deg / -90 deg from horizontal) -> (cx, cy - r * (learn/100))
-  // Right: Build (90 deg) -> (cx + r * (build/100), cy)
-  // Bottom: Body (180 deg) -> (cx, cy + r * (body/100))
-  // Left: Mind (270 deg) -> (cx - r * (mind/100), cy)
   const pLearn = { x: cx, y: cy - (r * pillarScores.learn) / 100 };
   const pBuild = { x: cx + (r * pillarScores.build) / 100, y: cy };
   const pBody = { x: cx, y: cy + (r * pillarScores.body) / 100 };
@@ -74,14 +70,14 @@ export const PillarBalanceRadarChart: React.FC = () => {
     <div className="p-4 sm:p-5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col gap-4">
       {/* Header */}
       <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
-        <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-2xl bg-[var(--accent-amber-light)] text-[var(--accent-amber)] flex items-center justify-center font-bold text-lg border border-[var(--accent-amber)]/25 shadow-xs">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-10 h-10 rounded-2xl bg-[var(--accent-amber-light)] text-[var(--accent-amber)] flex items-center justify-center font-bold text-lg border border-[var(--accent-amber)]/25 shadow-xs shrink-0">
             🕸️
           </div>
-          <div>
-            <h3 className="text-sm font-black text-[var(--text-primary)] flex items-center gap-2">
-              <span>Pillar Balance Radar Chart</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-sage-light)] text-[var(--accent-sage)] font-bold border border-[var(--accent-sage)]/30 uppercase tracking-wider">
+          <div className="min-w-0">
+            <h3 className="text-sm font-black text-[var(--text-primary)] flex items-center gap-2 flex-wrap">
+              <span>Pillar Balance Radar</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-sage-light)] text-[var(--accent-sage)] font-bold border border-[var(--accent-sage)]/30 uppercase tracking-wider whitespace-nowrap">
                 Spider Graph
               </span>
             </h3>
@@ -93,9 +89,9 @@ export const PillarBalanceRadarChart: React.FC = () => {
       </div>
 
       {/* Spider / Radar SVG Canvas */}
-      <div className="flex flex-col sm:flex-row items-center justify-around gap-4 p-4 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)]">
-        <div className="relative w-64 h-64 flex items-center justify-center">
-          <svg viewBox="0 0 240 240" className="w-full h-full select-none drop-shadow-xs">
+      <div className="flex flex-col sm:flex-row items-center justify-around gap-4 p-3 sm:p-4 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)]">
+        <div className="relative w-full max-w-[300px] aspect-[320/250] flex items-center justify-center">
+          <svg viewBox="0 0 320 250" className="w-full h-full select-none drop-shadow-xs">
             {/* Concentric Guideline Polygons (100%, 75%, 50%, 25%) */}
             <polygon points={`${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`} fill="none" stroke="currentColor" strokeWidth="1.2" className="text-[var(--border-subtle)]" />
             <polygon points={`${cx},${cy - r * 0.75} ${cx + r * 0.75},${cy} ${cx},${cy + r * 0.75} ${cx - r * 0.75},${cy}`} fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="2,2" className="text-[var(--border-subtle)]" />
@@ -103,8 +99,8 @@ export const PillarBalanceRadarChart: React.FC = () => {
             <polygon points={`${cx},${cy - r * 0.25} ${cx + r * 0.25},${cy} ${cx},${cy + r * 0.25} ${cx - r * 0.25},${cy}`} fill="none" stroke="currentColor" strokeWidth="0.8" className="text-[var(--border-subtle)]" />
 
             {/* Crosshair Axes */}
-            <line x1={cx} y1={cy - r - 10} x2={cx} y2={cy + r + 10} stroke="currentColor" strokeWidth="1.2" strokeDasharray="3,3" className="text-[var(--border-subtle)]" />
-            <line x1={cx - r - 10} y1={cy} x2={cx + r + 10} y2={cy} stroke="currentColor" strokeWidth="1.2" strokeDasharray="3,3" className="text-[var(--border-subtle)]" />
+            <line x1={cx} y1={cy - r - 8} x2={cx} y2={cy + r + 8} stroke="currentColor" strokeWidth="1.2" strokeDasharray="3,3" className="text-[var(--border-subtle)]" />
+            <line x1={cx - r - 8} y1={cy} x2={cx + r + 8} y2={cy} stroke="currentColor" strokeWidth="1.2" strokeDasharray="3,3" className="text-[var(--border-subtle)]" />
 
             {/* Current Balance Shape */}
             <polygon
@@ -121,17 +117,17 @@ export const PillarBalanceRadarChart: React.FC = () => {
             <circle cx={pBody.x} cy={pBody.y} r="5" fill="#06B6D4" stroke="#FFFFFF" strokeWidth="1.5" />
             <circle cx={pMind.x} cy={pMind.y} r="5" fill="#8B5CF6" stroke="#FFFFFF" strokeWidth="1.5" />
 
-            {/* Axis Category Labels */}
-            <text x={cx} y="18" textAnchor="middle" fontSize="10" fontWeight="800" fill="var(--text-primary)">
+            {/* Axis Category Labels placed clearly outside outer diamond */}
+            <text x={cx} y="24" textAnchor="middle" fontSize="10.5" fontWeight="800" fill="var(--text-primary)">
               🧠 LEARN ({pillarScores.learn}%)
             </text>
-            <text x="228" y={cy + 3} textAnchor="end" fontSize="10" fontWeight="800" fill="var(--text-primary)">
+            <text x={cx + r + 14} y={cy + 4} textAnchor="start" fontSize="10.5" fontWeight="800" fill="var(--text-primary)">
               🛠️ BUILD ({pillarScores.build}%)
             </text>
-            <text x={cx} y="234" textAnchor="middle" fontSize="10" fontWeight="800" fill="var(--text-primary)">
+            <text x={cx} y="232" textAnchor="middle" fontSize="10.5" fontWeight="800" fill="var(--text-primary)">
               💪 BODY ({pillarScores.body}%)
             </text>
-            <text x="12" y={cy + 3} textAnchor="start" fontSize="10" fontWeight="800" fill="var(--text-primary)">
+            <text x={cx - r - 14} y={cy + 4} textAnchor="end" fontSize="10.5" fontWeight="800" fill="var(--text-primary)">
               🧘 MIND ({pillarScores.mind}%)
             </text>
           </svg>

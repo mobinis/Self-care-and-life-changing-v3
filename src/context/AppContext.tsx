@@ -4291,6 +4291,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           alertLevel: normalizeDeliveryMode(matchedMda.deliveryMode) === 'hard' ? 'high_priority' : 'normal',
           deliveryMode: matchedMda.deliveryMode || 'hard',
           soundPreset: matchedMda.soundPreset || 'digital_siren',
+          customAudioUrl: matchedMda.customAudioUrl,
           vibrationPattern: matchedMda.vibrationPattern || 'sos',
           snoozeCount: 0,
           snoozeDurationMinutes: matchedMda.snoozeDurationMinutes || 10,

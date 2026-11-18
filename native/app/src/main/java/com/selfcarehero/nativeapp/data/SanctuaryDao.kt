@@ -111,6 +111,37 @@ interface SanctuaryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFrictionLog(item: FrictionLogEntity)
 
+    // === Persisted Alarm Instances State Machine ===
+    @Query("SELECT * FROM alarm_instances ORDER BY plannedTriggerMs ASC")
+    fun observeAlarmInstances(): Flow<List<AlarmInstanceEntity>>
+
+    @Query("SELECT * FROM alarm_instances ORDER BY plannedTriggerMs ASC")
+    suspend fun getAlarmInstancesSync(): List<AlarmInstanceEntity>
+
+    @Query("SELECT * FROM alarm_instances WHERE state IN ('SCHEDULED', 'SNOOZED', 'RINGING') ORDER BY plannedTriggerMs ASC")
+    suspend fun getActiveAlarmInstancesSync(): List<AlarmInstanceEntity>
+
+    @Query("SELECT * FROM alarm_instances WHERE uniqueKey = :uniqueKey LIMIT 1")
+    suspend fun getAlarmInstanceByKeySync(uniqueKey: String): AlarmInstanceEntity?
+
+    @Query("SELECT * FROM alarm_instances WHERE sourceId = :sourceId ORDER BY updatedAtMs DESC LIMIT 1")
+    suspend fun getLatestInstanceForSourceSync(sourceId: String): AlarmInstanceEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAlarmInstance(instance: AlarmInstanceEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAlarmInstances(items: List<AlarmInstanceEntity>)
+
+    @Query("UPDATE alarm_instances SET state = :state, snoozeUntilMs = :snoozeUntilMs, updatedAtMs = :updatedAtMs WHERE uniqueKey = :uniqueKey")
+    suspend fun updateAlarmInstanceStateByKey(uniqueKey: String, state: String, snoozeUntilMs: Long?, updatedAtMs: Long)
+
+    @Query("UPDATE alarm_instances SET state = :state, snoozeUntilMs = :snoozeUntilMs, updatedAtMs = :updatedAtMs WHERE sourceId = :sourceId AND state IN ('SCHEDULED', 'SNOOZED', 'RINGING')")
+    suspend fun updateActiveInstanceStateForSource(sourceId: String, state: String, snoozeUntilMs: Long?, updatedAtMs: Long)
+
+    @Query("DELETE FROM alarm_instances WHERE state IN ('DISMISSED', 'MISSED') AND updatedAtMs < :cutoffMs")
+    suspend fun pruneOldAlarmInstances(cutoffMs: Long)
+
     // === Clear Helpers for Full Atomic Replace ===
     @Query("DELETE FROM skill_nodes")
     suspend fun clearNodes()

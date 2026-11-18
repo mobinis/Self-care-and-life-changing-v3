@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { LearnedItem } from '../../types';
 import { soundManager } from '../../utils/soundHaptics';
+import { DateUtils } from '../../utils/dateUtils';
 import { X, Sparkles, BookOpen, Brain, Tag, Bookmark, Check } from 'lucide-react';
 
 interface Props {
@@ -88,7 +89,7 @@ export const EditLearnedItemModal: React.FC<Props> = ({ isOpen, onClose, itemToE
         repetitions: 0,
         easeFactor: 2.5,
         intervalDays: 1,
-        nextReviewDate: new Date().toISOString().split('T')[0],
+        nextReviewDate: DateUtils.todayStr(),
         masteryLevel: 'seedling',
         isFavorite
       });

@@ -80,15 +80,16 @@ export const ThingsILearnedView: React.FC = () => {
     });
   }, [learnedItems, selectedPillar, searchQuery]);
 
-  const currentDeckItem = deckItems[deckIndex];
+  const safeDeckIndex = deckItems.length > 0 ? Math.min(deckIndex, deckItems.length - 1) : 0;
+  const currentDeckItem = deckItems[safeDeckIndex];
   const isCurrentDue = currentDeckItem ? isLearnedItemDue(currentDeckItem, today) : false;
 
   const handleGradeRecall = (grade: number) => {
     if (!currentDeckItem) return;
     reviewLearnedItem(currentDeckItem.id, grade);
     setIsCardFlipped(false);
-    if (deckIndex < deckItems.length - 1) {
-      setDeckIndex(prev => prev + 1);
+    if (safeDeckIndex < deckItems.length - 1) {
+      setDeckIndex(safeDeckIndex + 1);
     } else {
       setDeckIndex(0);
     }
@@ -214,7 +215,7 @@ export const ThingsILearnedView: React.FC = () => {
               {/* Deck Progress Bar */}
               <div className="flex items-center justify-between text-xs px-1">
                 <span className="font-bold text-[var(--text-muted)]">
-                  Card {deckIndex + 1} of {deckItems.length}
+                  Card {safeDeckIndex + 1} of {deckItems.length}
                 </span>
                 <div className="flex items-center gap-2 text-xs">
                   {isCurrentDue ? (
