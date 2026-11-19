@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -57,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,11 +92,11 @@ fun TimeBlockingScreen(
 ) {
     val appState by viewModel.appState.collectAsState()
     val today = remember { DateTimeUtils.todayStr() }
-    var selectedDate by remember { mutableStateOf(today) }
-    var mainTab by remember { mutableStateOf("hourly") } // hourly | calendar | heatmap | categories
-    var hourlyStyle by remember { mutableStateOf(appState.activeTimeBlockingViewStyle ?: "grid") } // grid | stream | stack | cards
-    var calendarSubView by remember { mutableStateOf("3day") } // day | 3day | week | month | schedule
-    var categoryFilter by remember { mutableStateOf("all") }
+    var selectedDate by rememberSaveable { mutableStateOf(today) }
+    var mainTab by rememberSaveable { mutableStateOf("hourly") } // hourly | calendar | heatmap | categories
+    var hourlyStyle by rememberSaveable(appState.activeTimeBlockingViewStyle) { mutableStateOf(appState.activeTimeBlockingViewStyle ?: "grid") } // grid | stream | stack | cards
+    var calendarSubView by rememberSaveable { mutableStateOf("3day") } // day | 3day | week | month | schedule
+    var categoryFilter by rememberSaveable { mutableStateOf("all") }
 
     // Search & filters
     var agendaQuery by remember { mutableStateOf("") }
@@ -189,16 +191,14 @@ fun TimeBlockingScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             IconButton(
-                                onClick = { selectedDate = DateTimeUtils.addDays(selectedDate, -1) },
-                                modifier = Modifier.size(34.dp)
+                                onClick = { selectedDate = DateTimeUtils.addDays(selectedDate, -1) }
                             ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous Day") }
                             Column {
                                 Text(DateTimeUtils.getDayLabel(selectedDate), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
                                 Text(selectedDate, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             IconButton(
-                                onClick = { selectedDate = DateTimeUtils.addDays(selectedDate, 1) },
-                                modifier = Modifier.size(34.dp)
+                                onClick = { selectedDate = DateTimeUtils.addDays(selectedDate, 1) }
                             ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next Day") }
                         }
 
@@ -857,6 +857,7 @@ private fun GoogleCalendarGridCompose(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TimeBlockRowCard(
     block: TimeBlockTask,
@@ -890,18 +891,34 @@ private fun TimeBlockRowCard(
                     Icon(Icons.Default.Alarm, contentDescription = "Hard Alarm", tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
                 }
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { onAdjustMinutes(-15) }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Remove, contentDescription = "-15m", modifier = Modifier.size(16.dp)) }
-                IconButton(onClick = { onAdjustMinutes(15) }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Add, contentDescription = "+15m", modifier = Modifier.size(16.dp)) }
-                OutlinedButton(onClick = onFocus, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("Focus", fontSize = 11.sp) }
-                Button(onClick = onCheckIn, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                IconButton(onClick = { onAdjustMinutes(-15) }) { Icon(Icons.Default.Remove, contentDescription = "-15m", modifier = Modifier.size(18.dp)) }
+                IconButton(onClick = { onAdjustMinutes(15) }) { Icon(Icons.Default.Add, contentDescription = "+15m", modifier = Modifier.size(18.dp)) }
+                OutlinedButton(
+                    onClick = onFocus,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                ) { Text("Focus", fontSize = 11.sp) }
+                Button(
+                    onClick = onCheckIn,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                ) {
                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(3.dp))
                     Text(if (isDone) "Update" else "Check In", fontSize = 11.sp)
                 }
-                IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Edit, contentDescription = "Edit", modifier = Modifier.size(15.dp)) }
-                OutlinedButton(onClick = onSendToPool, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)) { Text("Pool", fontSize = 10.sp) }
-                IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Delete, contentDescription = "Delete", modifier = Modifier.size(15.dp)) }
+                IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, contentDescription = "Edit", modifier = Modifier.size(18.dp)) }
+                OutlinedButton(
+                    onClick = onSendToPool,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                ) { Text("Pool", fontSize = 11.sp) }
+                IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Delete", modifier = Modifier.size(18.dp)) }
             }
         }
     }

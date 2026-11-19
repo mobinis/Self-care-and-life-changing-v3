@@ -171,6 +171,7 @@ class BackupSafManager(
         subdir: String = "imported_media",
         filePrefix: String = "asset"
     ): Result<String> {
+        var dest: File? = null
         return try {
             val mime = context.contentResolver.getType(uri).orEmpty()
             val ext = when {
@@ -183,17 +184,34 @@ class BackupSafManager(
                 mime.contains("mp4") || mime.contains("m4a") -> "m4a"
                 else -> "bin"
             }
-            val dir = File(context.filesDir, subdir).apply { mkdirs() }
-            val dest = File(dir, "${filePrefix}_${System.currentTimeMillis()}.$ext")
+            val safeSubdir = sanitizeStorageSegment(subdir, fallback = "imported_media")
+            val safePrefix = sanitizeStorageSegment(filePrefix, fallback = "asset")
+            val dir = File(context.filesDir, safeSubdir).apply { mkdirs() }
+            val target = File(dir, "${safePrefix}_${System.currentTimeMillis()}.$ext")
+            if (target.canonicalFile.parentFile != dir.canonicalFile) {
+                return Result.failure(SecurityException("Resolved destination outside app storage directory."))
+            }
+            dest = target
             val input = context.contentResolver.openInputStream(uri)
                 ?: return Result.failure(IllegalStateException("Could not open selected media file."))
             input.use { src ->
-                dest.outputStream().use { out ->
-                    src.copyTo(out)
+                target.outputStream().use { out ->
+                    val buf = ByteArray(8192)
+                    var total = 0L
+                    while (true) {
+                        val read = src.read(buf)
+                        if (read <= 0) break
+                        total += read
+                        if (total > MAX_MEDIA_COPY_BYTES) {
+                            throw IllegalArgumentException("Selected media exceeds 15 MiB limit.")
+                        }
+                        out.write(buf, 0, read)
+                    }
                 }
             }
-            Result.success(dest.absolutePath)
+            Result.success(target.absolutePath)
         } catch (err: Exception) {
+            runCatching { dest?.delete() }
             Result.failure(err)
         }
     }
@@ -201,5 +219,14 @@ class BackupSafManager(
     companion object {
         private const val RESTORE_POINTS_DIR = "restore_points"
         private const val PRE_IMPORT_FILENAME = "pre_import_latest.json"
+        const val MAX_MEDIA_COPY_BYTES = 15L * 1024L * 1024L
+
+        fun sanitizeStorageSegment(raw: String, fallback: String): String {
+            val cleaned = raw
+                .replace("..", "")
+                .replace(Regex("[^A-Za-z0-9_-]"), "_")
+                .trim('_')
+            return cleaned.ifBlank { fallback }.take(48)
+        }
     }
 }

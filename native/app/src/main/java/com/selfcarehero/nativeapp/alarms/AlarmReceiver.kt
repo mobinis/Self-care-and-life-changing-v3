@@ -23,9 +23,10 @@ import kotlinx.coroutines.launch
 class AlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action ?: return
+        if (action !in SUPPORTED_ACTIONS) return
         val pendingResult = goAsync()
         val appContext = context.applicationContext
-        val action = intent.action ?: ACTION_TRIGGER_ALARM
 
         CoroutineScope(Dispatchers.IO).launch {
             val pm = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -400,5 +401,12 @@ class AlarmReceiver : BroadcastReceiver() {
         const val EXTRA_VIBRATION_PATTERN = "extra_vibration_pattern"
         const val EXTRA_REQUEST_CODE = "extra_request_code"
         const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
+
+        private val SUPPORTED_ACTIONS = setOf(
+            ACTION_TRIGGER_ALARM,
+            ACTION_MARK_DONE,
+            ACTION_SNOOZE,
+            ACTION_DISMISS
+        )
     }
 }

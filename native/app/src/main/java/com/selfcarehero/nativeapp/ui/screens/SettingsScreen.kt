@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CleaningServices
@@ -50,6 +52,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +60,8 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -91,7 +96,7 @@ fun SettingsScreen(
     val preImportRestorePointMs by viewModel.preImportRestorePointMs.collectAsState()
     val syncToken by viewModel.encryptedSyncToken.collectAsState()
 
-    var subTab by remember { mutableStateOf("profile") } // profile | themes | security | rewards | backup
+    var subTab by rememberSaveable { mutableStateOf("profile") } // profile | themes | security | rewards | backup
 
     // Profile drafts
     val savedName = remember(appState.userSettings, prefs.userName) {
@@ -259,10 +264,13 @@ fun SettingsScreen(
                             val isChecked = h.id in selectedIds
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth().clickable {
-                                    val next = if (isChecked) selectedIds - h.id else selectedIds + h.id
-                                    viewModel.setMvdEssentialIds(next.toList())
-                                }
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clickable {
+                                        val next = if (isChecked) selectedIds - h.id else selectedIds + h.id
+                                        viewModel.setMvdEssentialIds(next.toList())
+                                    }
                             ) {
                                 Checkbox(checked = isChecked, onCheckedChange = {
                                     val next = if (it) selectedIds + h.id else selectedIds - h.id
@@ -355,6 +363,8 @@ fun SettingsScreen(
                         value = newPin,
                         onValueChange = { newPin = it.filter(Char::isDigit).take(4) },
                         label = { Text("4-Digit PIN (leave blank + Save to disable)") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -495,6 +505,8 @@ fun SettingsScreen(
                             value = encPassphrase,
                             onValueChange = { encPassphrase = it },
                             label = { Text("Archive Passphrase (min 6 chars for .scb)") },
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -592,6 +604,7 @@ fun SettingsScreen(
     if (showFactoryResetConfirm) {
         var resetText by remember { mutableStateOf("") }
         var pinInput by remember { mutableStateOf("") }
+        var verifyingPin by remember { mutableStateOf(false) }
         val needsPin = appState.pinLockEnabled && appState.pinHash.isNotBlank()
         val lockoutState = PinLockoutState(
             failedAttempts = prefs.pinFailedAttempts,
@@ -608,7 +621,8 @@ fun SettingsScreen(
                 delay(500L)
             }
         }
-        Dialog(onDismissRequest = { showFactoryResetConfirm = false }) {
+        Dialog(onDismissRequest = { if (!verifyingPin) showFactoryResetConfirm = false }) {
+            ScreenSecurityEffect(secure = true)
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Confirm Factory Reset", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.error)
@@ -618,11 +632,16 @@ fun SettingsScreen(
                         OutlinedTextField(
                             value = pinInput,
                             onValueChange = { pinInput = it.filter(Char::isDigit).take(4) },
-                            enabled = remainingCooldownSec <= 0,
+                            enabled = remainingCooldownSec <= 0 && !verifyingPin,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                             label = {
                                 Text(
-                                    if (remainingCooldownSec > 0) "Locked for ${remainingCooldownSec}s"
-                                    else "Verify 4-Digit PIN"
+                                    when {
+                                        remainingCooldownSec > 0 -> "Locked for ${remainingCooldownSec}s"
+                                        verifyingPin -> "Verifying PIN..."
+                                        else -> "Verify 4-Digit PIN"
+                                    }
                                 )
                             },
                             singleLine = true,
@@ -630,7 +649,7 @@ fun SettingsScreen(
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { showFactoryResetConfirm = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        OutlinedButton(onClick = { showFactoryResetConfirm = false }, enabled = !verifyingPin, modifier = Modifier.weight(1f)) { Text("Cancel") }
                         Button(
                             onClick = {
                                 if (resetText.trim() != "RESET") {
@@ -638,19 +657,23 @@ fun SettingsScreen(
                                 } else if (needsPin && remainingCooldownSec > 0) {
                                     viewModel.showToast("PIN entry locked for ${remainingCooldownSec}s")
                                 } else {
-                                    val pinOk = !needsPin || viewModel.verifyPinWithRateLimit(pinInput)
-                                    if (pinOk) {
-                                        viewModel.performFactoryReset()
-                                        showFactoryResetConfirm = false
-                                    } else {
-                                        viewModel.showToast("Invalid PIN")
+                                    scope.launch {
+                                        verifyingPin = true
+                                        val pinOk = !needsPin || viewModel.verifyPinWithRateLimit(pinInput)
+                                        verifyingPin = false
+                                        if (pinOk) {
+                                            viewModel.performFactoryReset()
+                                            showFactoryResetConfirm = false
+                                        } else {
+                                            viewModel.showToast("Invalid PIN")
+                                        }
                                     }
                                 }
                             },
-                            enabled = !needsPin || remainingCooldownSec <= 0,
+                            enabled = (!needsPin || remainingCooldownSec <= 0) && !verifyingPin,
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                             modifier = Modifier.weight(1f)
-                        ) { Text("Reset") }
+                        ) { Text(if (verifyingPin) "Checking..." else "Reset") }
                     }
                 }
             }

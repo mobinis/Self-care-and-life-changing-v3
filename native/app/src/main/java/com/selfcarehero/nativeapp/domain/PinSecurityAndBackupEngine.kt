@@ -104,7 +104,7 @@ object PinAttemptLimiter {
             return state.copy(failedAttempts = nextCount, lockedUntilEpochMs = 0L)
         }
         val exponent = (nextCount - FREE_ATTEMPTS_BEFORE_LOCKOUT - 1).coerceIn(0, 4)
-        val cooldownMs = min(MAX_LOCKOUT_MS, BASE_LOCKOUT_MS shl exponent)
+        val cooldownMs = if (exponent >= 3) MAX_LOCKOUT_MS else min(MAX_LOCKOUT_MS, BASE_LOCKOUT_MS shl exponent)
         return PinLockoutState(
             failedAttempts = nextCount,
             lockedUntilEpochMs = nowMs + cooldownMs
@@ -133,9 +133,15 @@ object PinSecurity {
     ): String {
         require(salt.size >= 8) { "Salt must be at least 8 bytes" }
         require(iterations >= 1_000) { "PBKDF2 iterations too low" }
-        val spec = PBEKeySpec(pin.toCharArray(), salt, iterations, HASH_BITS)
-        val derived = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-        return "$FORMAT_V2_PREFIX$$iterations$${bytesToHex(salt)}$${bytesToHex(derived)}"
+        val chars = pin.toCharArray()
+        val spec = PBEKeySpec(chars, salt, iterations, HASH_BITS)
+        return try {
+            val derived = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+            "$FORMAT_V2_PREFIX$$iterations$${bytesToHex(salt)}$${bytesToHex(derived)}"
+        } finally {
+            spec.clearPassword()
+            chars.fill('\u0000')
+        }
     }
 
     fun isLegacyHash(storedHash: String): Boolean {
@@ -151,9 +157,15 @@ object PinSecurity {
             if (iterations !in 1_000..2_000_000) return false
             val salt = hexToBytesOrNull(parts[2]) ?: return false
             val expected = hexToBytesOrNull(parts[3]) ?: return false
-            val spec = PBEKeySpec(inputPin.toCharArray(), salt, iterations, expected.size * 8)
-            val actual = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-            return MessageDigest.isEqual(expected, actual)
+            val chars = inputPin.toCharArray()
+            val spec = PBEKeySpec(chars, salt, iterations, expected.size * 8)
+            return try {
+                val actual = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+                MessageDigest.isEqual(expected, actual)
+            } finally {
+                spec.clearPassword()
+                chars.fill('\u0000')
+            }
         }
         // Backward-compatible verification for legacy v1 unsalted static SHA-256 PINs
         val legacyExpected = hexToBytesOrNull(storedHash) ?: return false

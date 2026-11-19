@@ -113,4 +113,18 @@ class AlarmPermissionPolicyTest {
         assertTrue(evalExempt.powerSaveHealthy)
         assertTrue(evalExempt.batteryHealthy)
     }
+
+    @Test
+    fun android11AndUpSurfacesUnusedAppHibernationWarningWhilePreserving8CoreChecks() {
+        val hibernating = baselineSignals(sdkInt = 30).copy(unusedAppHibernationExempt = false)
+        val eval = AlarmPermissionPolicy.evaluate(hibernating)
+        assertFalse(eval.unusedAppHibernationExempt)
+        assertEquals(8, eval.totalChecksCount)
+        assertEquals(8, eval.passedChecksCount)
+        assertTrue(eval.preflightWarnings.any { it.contains("Unused-app hibernation") })
+        assertEquals(AlarmPermissionPolicy.PermissionFixAction.APP_DETAILS_SETTINGS, eval.recommendedPrimaryFix)
+
+        val preAndroid11 = baselineSignals(sdkInt = 29).copy(unusedAppHibernationExempt = false)
+        assertTrue(AlarmPermissionPolicy.evaluate(preAndroid11).unusedAppHibernationExempt)
+    }
 }

@@ -65,7 +65,8 @@ data class AlarmHealthReport(
     val lastFiredTitle: String?,
     val lastScheduleMode: String,
     val evaluatedHealth: AlarmPermissionPolicy.EvaluatedPermissionHealth? = null,
-    val lastResultSummary: String = "No alarm events recorded yet"
+    val lastResultSummary: String = "No alarm events recorded yet",
+    val unusedAppHibernationExempt: Boolean = true
 ) {
     val isAlarmVolumeZero: Boolean get() = alarmVolumeLevel <= 0
     val batteryHealthy: Boolean get() = permissions.ignoringBatteryOptimizations && !backgroundRestricted
@@ -166,6 +167,11 @@ class NativeAlarmScheduler(
         val alarmVol = am.getStreamVolume(AudioManager.STREAM_ALARM)
         val alarmMax = am.getStreamMaxVolume(AudioManager.STREAM_ALARM).coerceAtLeast(1)
         val powerSaveActive = pm.isPowerSaveMode
+        val hibernationExempt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching { appContext.packageManager.isAutoRevokeWhitelisted }.getOrDefault(true)
+        } else {
+            true
+        }
 
         val evaluated = AlarmPermissionPolicy.evaluate(
             AlarmPermissionPolicy.RawAlarmSystemSignals(
@@ -183,7 +189,8 @@ class NativeAlarmScheduler(
                 backgroundRestricted = bgRestricted,
                 powerSaveModeActive = powerSaveActive,
                 dndActive = dndActive,
-                alarmVolumeLevel = alarmVol
+                alarmVolumeLevel = alarmVol,
+                unusedAppHibernationExempt = hibernationExempt
             )
         )
 
@@ -209,7 +216,8 @@ class NativeAlarmScheduler(
             lastScheduleMode = prefs.getString(KEY_LAST_SCHEDULE_MODE, "pending") ?: "pending",
             evaluatedHealth = evaluated,
             lastResultSummary = prefs.getString(KEY_LAST_EVENT_SUMMARY, "No alarm events recorded yet")
-                ?: "No alarm events recorded yet"
+                ?: "No alarm events recorded yet",
+            unusedAppHibernationExempt = hibernationExempt
         )
     }
 

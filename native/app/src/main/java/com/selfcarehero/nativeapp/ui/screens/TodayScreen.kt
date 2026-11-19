@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -56,6 +57,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,8 +110,8 @@ fun TodayScreen(
     val today = remember { DateTimeUtils.todayStr() }
     val progression = remember(appState.ev) { XpAndStreakEngine.computeProgression(appState.ev) }
 
-    var routineFilter by remember { mutableStateOf("all") }
-    var expandHabits by remember { mutableStateOf(false) }
+    var routineFilter by rememberSaveable { mutableStateOf("all") }
+    var expandHabits by rememberSaveable { mutableStateOf(false) }
     var showEditChecklist by remember { mutableStateOf(false) }
     var frictionTarget by remember { mutableStateOf<Triple<String, String, String?>?>(null) }
     var showHorizonDialog by remember { mutableStateOf(false) }
@@ -525,16 +527,14 @@ fun TodayScreen(
 
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     IconButton(
-                                        onClick = { frictionTarget = Triple(habit.id, habit.n, null) },
-                                        modifier = Modifier.size(32.dp)
+                                        onClick = { frictionTarget = Triple(habit.id, habit.n, null) }
                                     ) {
-                                        Icon(Icons.Default.WarningAmber, contentDescription = "Log Friction", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Icon(Icons.Default.WarningAmber, contentDescription = "Log Friction", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     when (habit.k) {
                                         "count" -> {
                                             IconButton(
-                                                onClick = { if (count > 0) viewModel.logHabitDelta(habit.id, -1, 0) },
-                                                modifier = Modifier.size(32.dp)
+                                                onClick = { if (count > 0) viewModel.logHabitDelta(habit.id, -1, 0) }
                                             ) { Icon(Icons.Default.Remove, contentDescription = "Decrease") }
                                             Text("$count/$targetGoal", fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium)
                                             Button(
@@ -957,13 +957,21 @@ fun SanctuarySectionCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (actionLabel != null && onAction != null) {
-                    Text(
-                        text = actionLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.clickable(onClick = onAction)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onAction)
+                            .padding(horizontal = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = actionLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
                 }
             }
             content()

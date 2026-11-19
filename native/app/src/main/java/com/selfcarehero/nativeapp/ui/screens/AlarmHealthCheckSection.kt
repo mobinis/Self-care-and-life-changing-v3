@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -140,9 +141,10 @@ fun AlarmHealthCheckSection(
                         onRefresh()
                         onToast("Alarm health refreshed")
                     },
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Recheck", fontSize = 11.sp)
                 }
@@ -449,7 +451,22 @@ fun AlarmHealthCheckSection(
             onFix = { launchSafeSettings(context, scheduler.buildSoundSettingsIntent(), scheduler) }
         )
 
-        OutlinedButton(onClick = { showOemGuideModal = true }, modifier = Modifier.fillMaxWidth()) {
+        HealthCheckRow(
+            title = "11. Unused-App Hibernation Exemption (Android 11+)",
+            detail = if (health.unusedAppHibernationExempt) {
+                "Exempt: Android will not auto-pause alarms or strip permissions when unused."
+            } else {
+                "Pause app activity if unused is ON — disable in App Info so Android never hibernates scheduled alarms."
+            },
+            healthy = health.unusedAppHibernationExempt,
+            fixLabel = "Open App Info",
+            onFix = { launchSafeSettings(context, scheduler.buildAppDetailsSettingsIntent(), scheduler) }
+        )
+
+        OutlinedButton(
+            onClick = { showOemGuideModal = true },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        ) {
             Text("Phone Battery Survival Guide (7 Brands + DND Rules)")
         }
     }
@@ -560,15 +577,17 @@ private fun HealthCheckRow(
             if (healthy) {
                 OutlinedButton(
                     onClick = onFix,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    Text("Inspect", fontSize = 10.sp)
+                    Text("Inspect", fontSize = 11.sp)
                 }
             } else {
                 Button(
                     onClick = onFix,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(fixLabel, fontSize = 11.sp)
                 }

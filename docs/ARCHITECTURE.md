@@ -1,6 +1,6 @@
 # Self-Care Hero Native — Architecture & Technical Decisions
 
-**Updated:** 2026-11-16 (Chunk 4 Release v3.0.0)  
+**Updated:** 2026-11-19 (Chunk 4 Hardening Parts 1–7 Complete, Release v3.0.0)  
 **Target Module:** `native/` (standalone Gradle root project)  
 **Package:** `com.selfcarehero.nativeapp`  
 **Chunk 1 Application ID:** `com.aistudio.selfcarehero.kzpvqw.native` (suffixed `.native` to coexist without signature conflicts during install bisect; final release plan reviewed in Chunk 4).
@@ -96,7 +96,7 @@ native/
 - **Lockscreen Activity (`HardAlarmActivity`):**
   - Configured with `setShowWhenLocked(true)`, `setTurnScreenOn(true)`, `FLAG_KEEP_SCREEN_ON`, `FLAG_ALLOW_LOCK_WHILE_SCREEN_ON`, `volumeControlStream = AudioManager.STREAM_ALARM`, `onNewIntent()`, Back-key blocking via `OnBackPressedCallback`, and `ACTION_ALARM_RINGING_STOPPED` sync — **zero `SYSTEM_ALERT_WINDOW` permission**.
 - **Reboot, Time, Timezone, Locale, Package & Permission Recovery (`BootReceiver`):**
-  - Listens to `BOOT_COMPLETED`, `QUICKBOOT_POWERON`, `com.htc.intent.action.QUICKBOOT_POWERON`, `TIME_SET`, `TIMEZONE_CHANGED`, `LOCALE_CHANGED`, `MY_PACKAGE_REPLACED`, and `SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`, guarded with `UserManagerCompat.isUserUnlocked` (`LOCKED_BOOT_COMPLETED` is intentionally omitted because Room data uses credential-encrypted storage unlocked on first unlock).
+  - Listens to `LOCKED_BOOT_COMPLETED` (rescheduling via `DeviceProtectedAlarmStore` JSON snapshot while credential-encrypted Room is locked), `BOOT_COMPLETED`, `QUICKBOOT_POWERON`, `com.htc.intent.action.QUICKBOOT_POWERON`, `TIME_SET`, `TIMEZONE_CHANGED`, `LOCALE_CHANGED`, `MY_PACKAGE_REPLACED`, and `SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`, guarded with `UserManagerCompat.isUserUnlocked`.
 - **Alarm Health Check UI (`AlarmHealthCheckSection`):**
   - Live diagnostic cards + 1-tap fix intents for notifications, channels, exact alarms, FSI lockscreen alerts, battery optimization, background restriction, Battery Saver, DND override, and `STREAM_ALARM` volume, plus **"Test alarm in 10 seconds"** with explicit preflight permission/volume warnings.
 
@@ -133,6 +133,7 @@ Chunk 2 will implement an offline SAF picker (`ACTION_OPEN_DOCUMENT`) inside `na
 
 - **2026-11-18 (Hardening Part 1):** Upgraded `compileSdk = 36` and `targetSdk = 36` (Android 16), enabled `android:enableOnBackInvokedCallback="true"`, verified zero `onBackPressed()` or edge-to-edge opt-out usages, and created `docs/HARDENING.md` as the hardening scoreboard + Android 16/17 + MASVS + deletion tracker.
 - **2026-11-19 (Hardening Part 2–3):** Verified all 67 alarm/domain unit tests + `lintDebug` (0 errors); added OWASP 600,000-iteration PBKDF2 + AES-256-GCM ZIP `.scb` archive backup/restore via SAF (`MAX_BACKUP_BYTES = 25 MiB`, header AAD, zip-slip/bomb caps), encrypted pre-import restore points, `backup_rules.xml` / `data_extraction_rules.xml` DB exclusions, and `AndroidKeystoreJournalCipher` local-at-rest AEAD encryption on Room journal & vault payloads.
+- **2026-11-19 (Hardening Parts 4–7):** Completed full OWASP MASVS L1/L2 security hardening (fail-closed `AlarmReceiver.SUPPORTED_ACTIONS` check, `FLAG_SECURE` via `ScreenSecurityEffect` on PIN/Security screens & Factory Reset dialog + `DialogWindowProvider`, `RecentsPrivacyEffect`, `PasswordVisualTransformation` on PIN/passphrase/reset fields, 210k PBKDF2 PIN + `PinAttemptLimiter` + `BiometricPrompt`, `network_security_config.xml` with zero `INTERNET`, ProGuard `Log` strip), Android 8–17 audit (`isAutoRevokeWhitelisted` API 30+ check + `AlarmHealthCheckSection` 11th row), UI/Accessibility/`StrictMode` hardening (`SelfCareHeroApp` debug `StrictMode`, `Dispatchers.Default`/`IO` offload for PBKDF2 & alarm health, `widthIn(max = 900.dp)` tablet centering, 48dp touch targets with documented 22dp Calendar grid exception, `rememberSaveable`/`SavedStateHandle` state survival), and verified 73/73 JVM unit tests across 16 suites plus `lintDebug` (0 errors).
 
 ---
 

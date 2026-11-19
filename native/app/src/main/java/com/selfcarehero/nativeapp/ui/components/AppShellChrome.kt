@@ -11,12 +11,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -90,17 +93,23 @@ fun SanctuaryHeaderBar(
     val mvdOn = appState.mvdModeEnabled == true
     var moreExpanded by remember { mutableStateOf(false) }
 
-    Surface(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        tonalElevation = 2.dp
+            .statusBarsPadding(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 900.dp)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            tonalElevation = 2.dp
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -164,7 +173,7 @@ fun SanctuaryHeaderBar(
                     ) {
                         Surface(
                             modifier = Modifier
-                                .size(38.dp)
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable {
                                     haptic.performIfEnabled(style.hapticsEnabled)
@@ -193,7 +202,9 @@ fun SanctuaryHeaderBar(
                             Text(
                                 text = "Lv.${progression.level} • 🪙${appState.coins} • 🔥${appState.dailyThreeStreak.cur}d",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -201,12 +212,12 @@ fun SanctuaryHeaderBar(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
                     // MVD quick toggle
                     Surface(
                         modifier = Modifier
-                            .height(36.dp)
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .clickable {
                                 haptic.performIfEnabled(style.hapticsEnabled)
@@ -221,20 +232,21 @@ fun SanctuaryHeaderBar(
                         )
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
                                 Icons.Default.Shield,
                                 contentDescription = null,
-                                modifier = Modifier.size(15.dp),
+                                modifier = Modifier.size(14.dp),
                                 tint = if (mvdOn) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
                                 text = if (mvdOn) "MVD ON" else "MVD",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
+                                maxLines = 1,
                                 color = if (mvdOn) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -246,8 +258,7 @@ fun SanctuaryHeaderBar(
                             onClick = {
                                 haptic.performIfEnabled(style.hapticsEnabled)
                                 onOpenReminders()
-                            },
-                            modifier = Modifier.size(36.dp)
+                            }
                         ) {
                             Icon(
                                 Icons.Default.Notifications,
@@ -282,8 +293,7 @@ fun SanctuaryHeaderBar(
                         onClick = {
                             haptic.performIfEnabled(style.hapticsEnabled)
                             onToggleTheme()
-                        },
-                        modifier = Modifier.size(36.dp)
+                        }
                     ) {
                         Icon(
                             imageVector = if (isDarkMode) Icons.Default.LightMode else Icons.Default.DarkMode,
@@ -296,8 +306,7 @@ fun SanctuaryHeaderBar(
                     // Overflow More Utilities Menu
                     Box {
                         IconButton(
-                            onClick = { moreExpanded = true },
-                            modifier = Modifier.size(36.dp)
+                            onClick = { moreExpanded = true }
                         ) {
                             Icon(
                                 Icons.Default.MoreHoriz,
@@ -362,6 +371,7 @@ fun SanctuaryHeaderBar(
                 )
             }
         }
+        }
     }
 }
 
@@ -380,11 +390,13 @@ fun SanctuaryBottomBar(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         tonalElevation = 6.dp
     ) {
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .widthIn(max = 900.dp)
                 .navigationBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceAround
         ) {
@@ -452,6 +464,7 @@ fun SanctuaryBottomBar(
                 modifier = Modifier.weight(1f)
             )
         }
+        }
     }
 }
 
@@ -466,15 +479,17 @@ private fun BottomNavTabItem(
     val tint = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         modifier = modifier
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
+            .semantics(mergeDescendants = true) {}
+            .padding(vertical = 4.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.Center
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = label,
+            contentDescription = null,
             tint = tint,
             modifier = Modifier.size(22.dp)
         )
@@ -483,7 +498,8 @@ private fun BottomNavTabItem(
             fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = tint,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -510,7 +526,9 @@ fun FloatingToastBanner(
                     text = message.orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

@@ -11,6 +11,7 @@ import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.PinSecurity
 import com.selfcarehero.nativeapp.domain.SanctuaryJson
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
+import com.selfcarehero.nativeapp.importexport.BackupSafManager
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -160,5 +161,17 @@ class PinSecurityBackupMigrationTest {
         assertEquals(true, migrated.mvdModeEnabled)
         assertTrue(migrated.learnedItems!!.isNotEmpty())
         assertTrue(migrated.quietHourSchedules!!.isNotEmpty())
+    }
+
+    @Test
+    fun pinSecurityRejectsMalformedHashesAndSafSanitizesPathTraversalSegments() {
+        assertFalse(PinSecurity.verifyPin("1234", "v2\$100\$deadbeef\$deadbeef")) // below min iterations
+        assertFalse(PinSecurity.verifyPin("1234", "v2\$9999999\$deadbeef\$deadbeef")) // above max iterations
+        assertFalse(PinSecurity.verifyPin("1234", "v2\$210000\$not_hex\$abcd"))
+        assertFalse(PinSecurity.verifyPin("1234", "v2\$210000\$deadbeef")) // wrong segment count
+
+        assertEquals("icons", BackupSafManager.sanitizeStorageSegment("../../icons", "fallback"))
+        assertEquals("fallback", BackupSafManager.sanitizeStorageSegment("../../../..", "fallback"))
+        assertEquals("alarm_tone_1", BackupSafManager.sanitizeStorageSegment("alarm/tone:1", "asset"))
     }
 }

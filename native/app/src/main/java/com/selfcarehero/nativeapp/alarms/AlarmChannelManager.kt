@@ -70,7 +70,7 @@ object AlarmChannelManager {
     fun isChannelUsable(context: Context, channelId: String): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val ch = manager.getNotificationChannel(channelId) ?: return true
+        val ch = manager.getNotificationChannel(channelId) ?: return false
         return ch.importance >= NotificationManager.IMPORTANCE_HIGH
     }
 

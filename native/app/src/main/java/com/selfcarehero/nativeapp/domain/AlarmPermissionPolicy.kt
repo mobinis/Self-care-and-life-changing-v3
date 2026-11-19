@@ -7,6 +7,7 @@ package com.selfcarehero.nativeapp.domain
 object AlarmPermissionPolicy {
     const val ANDROID_8_O = 26
     const val ANDROID_9_P = 28
+    const val ANDROID_11_R = 30
     const val ANDROID_12_S = 31
     const val ANDROID_13_TIRAMISU = 33
     const val ANDROID_14_UPSIDE_DOWN_CAKE = 34
@@ -39,7 +40,8 @@ object AlarmPermissionPolicy {
         val backgroundRestricted: Boolean,
         val powerSaveModeActive: Boolean,
         val dndActive: Boolean,
-        val alarmVolumeLevel: Int
+        val alarmVolumeLevel: Int,
+        val unusedAppHibernationExempt: Boolean = true
     )
 
     data class EvaluatedPermissionHealth(
@@ -54,6 +56,7 @@ object AlarmPermissionPolicy {
         val powerSaveHealthy: Boolean,
         val dndHealthy: Boolean,
         val isAlarmVolumeZero: Boolean,
+        val unusedAppHibernationExempt: Boolean,
         val passedChecksCount: Int,
         val totalChecksCount: Int,
         val allCriticalReady: Boolean,
@@ -86,6 +89,12 @@ object AlarmPermissionPolicy {
             signals.backgroundRestricted
         } else {
             false
+        }
+
+        val hibernationExempt = if (signals.sdkInt >= ANDROID_11_R) {
+            signals.unusedAppHibernationExempt
+        } else {
+            true
         }
 
         val hardChannelUsable = AlarmRingingPolicy.isChannelImportanceUsable(
@@ -138,6 +147,9 @@ object AlarmPermissionPolicy {
             if (alarmVolumeZero) {
                 add("Alarm Volume is 0 -> hard alarm will vibrate/flash silently.")
             }
+            if (!hibernationExempt) {
+                add("Unused-app hibernation active (Android 11+) -> OS can pause alarms if app stays unopened for months.")
+            }
         }
 
         val primaryFix = when {
@@ -151,6 +163,7 @@ object AlarmPermissionPolicy {
             alarmVolumeZero -> PermissionFixAction.SOUND_SETTINGS
             !dndHealthy -> PermissionFixAction.CHANNEL_SETTINGS
             !powerSaveHealthy -> PermissionFixAction.POWER_SAVER_SETTINGS
+            !hibernationExempt -> PermissionFixAction.APP_DETAILS_SETTINGS
             else -> null
         }
 
@@ -166,6 +179,7 @@ object AlarmPermissionPolicy {
             powerSaveHealthy = powerSaveHealthy,
             dndHealthy = dndHealthy,
             isAlarmVolumeZero = alarmVolumeZero,
+            unusedAppHibernationExempt = hibernationExempt,
             passedChecksCount = checks.count { it },
             totalChecksCount = checks.size,
             allCriticalReady = allCriticalReady,

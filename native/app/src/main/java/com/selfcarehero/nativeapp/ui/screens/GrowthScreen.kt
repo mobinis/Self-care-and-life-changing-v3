@@ -332,11 +332,11 @@ private fun DomainsSkillsHubSection(
                             )
                         }
                         Row {
-                            IconButton(onClick = { onEditNode(null, pillar.id) }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Default.Add, contentDescription = "Add Skill", modifier = Modifier.size(16.dp))
+                            IconButton(onClick = { onEditNode(null, pillar.id) }) {
+                                Icon(Icons.Default.Add, contentDescription = "Add Skill", modifier = Modifier.size(18.dp))
                             }
-                            IconButton(onClick = { onEditNode(pillar, "0") }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Default.Edit, contentDescription = "Edit Pillar", modifier = Modifier.size(16.dp))
+                            IconButton(onClick = { onEditNode(pillar, "0") }) {
+                                Icon(Icons.Default.Edit, contentDescription = "Edit Pillar", modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -375,14 +375,13 @@ private fun DomainsSkillsHubSection(
                                             }
                                         }
                                         Row {
-                                            IconButton(onClick = { onEditNode(kid, pillar.id) }, modifier = Modifier.size(28.dp)) {
-                                                Icon(Icons.Default.Edit, contentDescription = "Edit", modifier = Modifier.size(14.dp))
+                                            IconButton(onClick = { onEditNode(kid, pillar.id) }) {
+                                                Icon(Icons.Default.Edit, contentDescription = "Edit", modifier = Modifier.size(18.dp))
                                             }
                                             IconButton(
-                                                onClick = { viewModel.archiveNodeItem(kid.id, kid.isArchived != true) },
-                                                modifier = Modifier.size(28.dp)
+                                                onClick = { viewModel.archiveNodeItem(kid.id, kid.isArchived != true) }
                                             ) {
-                                                Icon(Icons.Default.Delete, contentDescription = "Archive", modifier = Modifier.size(14.dp))
+                                                Icon(Icons.Default.Delete, contentDescription = "Archive", modifier = Modifier.size(18.dp))
                                             }
                                         }
                                     }
@@ -665,8 +664,8 @@ private fun RoadmapHubSection(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            IconButton(onClick = { viewModel.deleteRoadmapGoal(goal.id) }, modifier = Modifier.size(30.dp)) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete Goal", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
+                            IconButton(onClick = { viewModel.deleteRoadmapGoal(goal.id) }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Delete Goal", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
                             }
                         }
                         if (goal.description.isNotBlank()) {
@@ -695,8 +694,8 @@ private fun RoadmapHubSection(
                                         textDecoration = if (st.isCompleted) TextDecoration.LineThrough else null
                                     )
                                 }
-                                IconButton(onClick = { viewModel.deleteRoadmapStep(st.id) }, modifier = Modifier.size(26.dp)) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Remove Step", modifier = Modifier.size(13.dp))
+                                IconButton(onClick = { viewModel.deleteRoadmapStep(st.id) }) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Remove Step", modifier = Modifier.size(16.dp))
                                 }
                             }
                         }

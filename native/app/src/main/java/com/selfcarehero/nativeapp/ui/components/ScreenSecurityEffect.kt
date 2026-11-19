@@ -8,6 +8,8 @@ import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.fragment.app.FragmentActivity
 
 tailrec fun Context.findActivity(): Activity? = when (this) {
@@ -23,14 +25,16 @@ tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
 }
 
 /**
- * Applies `WindowManager.LayoutParams.FLAG_SECURE` while this screen is active (lock/PIN screens)
+ * Applies `WindowManager.LayoutParams.FLAG_SECURE` while this screen or dialog is active
  * so screenshots and Recents previews cannot capture sensitive credentials or unlocked private vaults.
  */
 @Composable
 fun ScreenSecurityEffect(secure: Boolean = true) {
     val context = LocalContext.current
-    DisposableEffect(context, secure) {
-        val window = context.findActivity()?.window
+    val view = LocalView.current
+    DisposableEffect(view, context, secure) {
+        val dialogWindow = (view.parent as? DialogWindowProvider)?.window
+        val window = dialogWindow ?: context.findActivity()?.window
         val hadSecureBefore = window != null &&
             (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
         if (window != null && secure) {

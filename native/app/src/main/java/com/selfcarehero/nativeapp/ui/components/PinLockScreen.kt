@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +54,10 @@ import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.PinSecurity
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.performIfEnabled
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun PinLockGateScreen(
@@ -63,7 +67,7 @@ fun PinLockGateScreen(
     storedHash: String,
     lockoutState: PinLockoutState = PinLockoutState(),
     biometricEnabled: Boolean = false,
-    onAttemptPin: ((String) -> Boolean)? = null,
+    onAttemptPin: (suspend (String) -> Boolean)? = null,
     onUnlocked: () -> Unit,
     onDismiss: (() -> Unit)? = null
 ) {
@@ -73,9 +77,11 @@ fun PinLockGateScreen(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val style = LocalSanctuaryStyle.current
+    val scope = rememberCoroutineScope()
 
     var pinInput by remember { mutableStateOf("") }
     var isError by remember { mutableStateOf(false) }
+    var isVerifying by remember { mutableStateOf(false) }
     var biometricError by remember { mutableStateOf<String?>(null) }
     var remainingCooldownSec by remember(lockoutState.lockedUntilEpochMs) {
         mutableIntStateOf(PinAttemptLimiter.remainingCooldownSeconds(lockoutState))
@@ -119,17 +125,27 @@ fun PinLockGateScreen(
     }
 
     fun handleDigit(digit: String) {
-        if (pinInput.length >= 4 || isError || remainingCooldownSec > 0) return
+        if (pinInput.length >= 4 || isError || isVerifying || remainingCooldownSec > 0) return
         haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.TextHandleMove)
         val next = pinInput + digit
         pinInput = next
         if (next.length == 4) {
-            val verified = onAttemptPin?.invoke(next) ?: PinSecurity.verifyPin(next, storedHash)
-            if (verified) {
-                haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
-                onUnlocked()
-            } else {
-                isError = true
+            isVerifying = true
+            scope.launch {
+                val verified = if (onAttemptPin != null) {
+                    onAttemptPin(next)
+                } else {
+                    withContext(Dispatchers.Default) {
+                        PinSecurity.verifyPin(next, storedHash)
+                    }
+                }
+                isVerifying = false
+                if (verified) {
+                    haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
+                    onUnlocked()
+                } else {
+                    isError = true
+                }
             }
         }
     }
@@ -173,6 +189,7 @@ fun PinLockGateScreen(
             Spacer(modifier = Modifier.height(6.dp))
             val statusMessage = when {
                 remainingCooldownSec > 0 -> "Too many incorrect attempts. Try again in ${remainingCooldownSec}s."
+                isVerifying -> "Verifying PIN..."
                 isError -> "Incorrect PIN. Try again."
                 !biometricError.isNullOrBlank() -> biometricError!!
                 else -> subtitle
@@ -221,7 +238,7 @@ fun PinLockGateScreen(
                 listOf("7", "8", "9"),
                 listOf("", "0", "DEL")
             )
-            val padEnabled = remainingCooldownSec <= 0
+            val padEnabled = remainingCooldownSec <= 0 && !isVerifying
             Column(
                 modifier = Modifier.widthIn(max = 300.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)

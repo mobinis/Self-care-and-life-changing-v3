@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,8 +64,8 @@ fun InsightsScreen(
     modifier: Modifier = Modifier
 ) {
     val appState by viewModel.appState.collectAsState()
-    var horizonDays by remember { mutableIntStateOf(30) }
-    var subTab by remember { mutableStateOf("radar") } // radar | matrix | deep | execution
+    var horizonDays by rememberSaveable { mutableIntStateOf(30) }
+    var subTab by rememberSaveable { mutableStateOf("radar") } // radar | matrix | deep | execution
 
     val radar = remember(appState, horizonDays) {
         AnalyticsAndReviewEngine.computeMultiAxisPillarRadar(appState, days = horizonDays)

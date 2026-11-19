@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,16 +91,16 @@ fun UrgeSurfingScreen(
         return
     }
 
-    var secondsLeft by remember { mutableIntStateOf(600) }
-    var running by remember { mutableStateOf(false) }
+    var secondsLeft by rememberSaveable { mutableIntStateOf(600) }
+    var running by rememberSaveable { mutableStateOf(false) }
     var wavePhase by remember { mutableFloatStateOf(0f) }
 
-    var preIntensity by remember { mutableIntStateOf(7) }
-    var postIntensity by remember { mutableIntStateOf(3) }
-    var trigger by remember { mutableStateOf("Late Evening Screen Trigger") }
-    var want by remember { mutableStateOf("Compulsive scrolling / snack") }
-    var choice by remember { mutableStateOf("Box Breathing & herbal tea") }
-    var note by remember { mutableStateOf("") }
+    var preIntensity by rememberSaveable { mutableIntStateOf(7) }
+    var postIntensity by rememberSaveable { mutableIntStateOf(3) }
+    var trigger by rememberSaveable { mutableStateOf("Late Evening Screen Trigger") }
+    var want by rememberSaveable { mutableStateOf("Compulsive scrolling / snack") }
+    var choice by rememberSaveable { mutableStateOf("Box Breathing & herbal tea") }
+    var note by rememberSaveable { mutableStateOf("") }
     var selectedSensations by remember { mutableStateOf(listOf("Facial Heat / Flush", "Restless Limbs")) }
     var selectedContexts by remember { mutableStateOf(listOf("Late Evening", "Boredom / Aimless")) }
     var showAddAntiGoal by remember { mutableStateOf(false) }

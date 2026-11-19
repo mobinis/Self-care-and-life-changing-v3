@@ -192,7 +192,9 @@ class SanctuaryViewModel(
     )
     val alarmHealth: StateFlow<AlarmHealthReport> = _alarmHealth.asStateFlow()
 
-    private val _selectedRemindersSubTab = MutableStateFlow("health")
+    private val _selectedRemindersSubTab = MutableStateFlow(
+        savedStateHandle.get<String>("remindersSubTab") ?: "health"
+    )
     val selectedRemindersSubTab: StateFlow<String> = _selectedRemindersSubTab.asStateFlow()
 
     private val _toastMessage = MutableStateFlow<String?>(null)
@@ -240,7 +242,7 @@ class SanctuaryViewModel(
             val loaded = repository.ensureInitialized()
             scheduler.runWatchdogReconciliation(source = "app_open")
             scheduler.scheduleAllFromRoom()
-            refreshAlarmHealth()
+            refreshAlarmHealthInternal()
             // Update comeback bonus check
             val today = DateTimeUtils.todayStr()
             if (loaded.lastVisitDate.isNotBlank() && loaded.lastVisitDate != today) {
@@ -267,25 +269,25 @@ class SanctuaryViewModel(
         }
     }
 
-    fun verifyPinWithRateLimit(inputPin: String): Boolean {
+    suspend fun verifyPinWithRateLimit(inputPin: String): Boolean = withContext(Dispatchers.Default) {
         val snap = prefs.value
         val lockout = com.selfcarehero.nativeapp.domain.PinLockoutState(
             failedAttempts = snap.pinFailedAttempts,
             lockedUntilEpochMs = snap.pinLockedUntilEpochMs
         )
         if (com.selfcarehero.nativeapp.domain.PinAttemptLimiter.isLockedOut(lockout)) {
-            return false
+            return@withContext false
         }
         val stored = appState.value.pinHash
         val ok = com.selfcarehero.nativeapp.domain.PinSecurity.verifyPin(inputPin, stored)
         if (ok) {
-            viewModelScope.launch(Dispatchers.IO) {
+            withContext(Dispatchers.IO) {
                 repository.settingsStore.resetPinAttempts()
             }
             if (com.selfcarehero.nativeapp.domain.PinSecurity.isLegacyHash(stored)) {
                 val upgradedHash = com.selfcarehero.nativeapp.domain.PinSecurity.hashPin(inputPin)
                 val cur = appState.value
-                viewModelScope.launch(Dispatchers.IO) {
+                withContext(Dispatchers.IO) {
                     repository.settingsStore.setPin(
                         rawPin = inputPin,
                         lockApp = cur.lockAppLaunch,
@@ -299,11 +301,11 @@ class SanctuaryViewModel(
                 updateState { s -> s.copy(pinHash = upgradedHash) }
             }
         } else {
-            viewModelScope.launch(Dispatchers.IO) {
+            withContext(Dispatchers.IO) {
                 repository.settingsStore.recordPinFailure()
             }
         }
-        return ok
+        ok
     }
 
     fun lockSession() {
@@ -313,11 +315,18 @@ class SanctuaryViewModel(
 
     fun selectRemindersSubTab(tab: String) {
         _selectedRemindersSubTab.value = tab
+        savedStateHandle["remindersSubTab"] = tab
+    }
+
+    private fun refreshAlarmHealthInternal() {
+        _permissionSnapshot.value = scheduler.getPermissionSnapshot()
+        _alarmHealth.value = scheduler.getAlarmHealthReport()
     }
 
     fun refreshAlarmHealth() {
-        _permissionSnapshot.value = scheduler.getPermissionSnapshot()
-        _alarmHealth.value = scheduler.getAlarmHealthReport()
+        viewModelScope.launch(Dispatchers.IO) {
+            refreshAlarmHealthInternal()
+        }
     }
 
     fun refreshPermissions() {
@@ -325,22 +334,24 @@ class SanctuaryViewModel(
     }
 
     fun triggerQuickAlarmTest(delaySeconds: Int = 10, hardMode: Boolean) {
-        scheduler.scheduleQuickTestAlarm(delaySeconds = delaySeconds, hardMode = hardMode)
-        refreshAlarmHealth()
-        val report = _alarmHealth.value
-        val msg = when {
-            !report.permissions.exactAlarmGranted ->
-                "⚠️ Exact Alarms denied — test scheduled inexact (~${delaySeconds}s+)! Tap Allow Exact Alarms below."
-            !report.permissions.notificationsGranted || !report.notificationsEnabledInSystem ->
-                "⚠️ Notifications blocked — enable Notifications so the ${delaySeconds}s test alert is visible!"
-            hardMode && !report.permissions.fullScreenIntentGranted ->
-                "⚠️ ${delaySeconds}s Hard test armed (notification-only until Full-Screen Intent is allowed)."
-            hardMode ->
-                "🚨 Hard lockscreen test alarm armed for ${delaySeconds}s — lock screen now to verify!"
-            else ->
-                "🔔 Normal exact reminder test armed for ${delaySeconds}s"
+        viewModelScope.launch(Dispatchers.IO) {
+            scheduler.scheduleQuickTestAlarm(delaySeconds = delaySeconds, hardMode = hardMode)
+            refreshAlarmHealthInternal()
+            val report = _alarmHealth.value
+            val msg = when {
+                !report.permissions.exactAlarmGranted ->
+                    "⚠️ Exact Alarms denied — test scheduled inexact (~${delaySeconds}s+)! Tap Allow Exact Alarms below."
+                !report.permissions.notificationsGranted || !report.notificationsEnabledInSystem ->
+                    "⚠️ Notifications blocked — enable Notifications so the ${delaySeconds}s test alert is visible!"
+                hardMode && !report.permissions.fullScreenIntentGranted ->
+                    "⚠️ ${delaySeconds}s Hard test armed (notification-only until Full-Screen Intent is allowed)."
+                hardMode ->
+                    "🚨 Hard lockscreen test alarm armed for ${delaySeconds}s — lock screen now to verify!"
+                else ->
+                    "🔔 Normal exact reminder test armed for ${delaySeconds}s"
+            }
+            showToast(msg)
         }
-        showToast(msg)
     }
 
     fun setActionSheetOpen(open: Boolean) { _showActionSheet.value = open }
@@ -1766,28 +1777,30 @@ class SanctuaryViewModel(
     ) {
         val cleanPin = rawPin.trim()
         val enabled = cleanPin.length == 4
-        val hash = if (enabled) com.selfcarehero.nativeapp.domain.PinSecurity.hashPin(cleanPin) else ""
-        viewModelScope.launch(Dispatchers.IO) {
-            repository.settingsStore.setPin(
-                rawPin = if (enabled) cleanPin else "",
-                lockApp = lockAppLaunch,
-                lockJournal = lockJournal,
-                lockUrges = lockUrges,
-                lockReviews = lockReviews,
-                biometricEnabled = biometricEnabled,
-                precomputedHash = hash
-            )
-        }
-        updateState(toast = if (enabled) "🔐 Salted PBKDF2 PIN lock saved" else "PIN protection disabled") { s ->
-            s.copy(
-                pinLockEnabled = enabled,
-                pinHash = hash,
-                lockAppLaunch = enabled && lockAppLaunch,
-                lockJournal = enabled && lockJournal,
-                lockUrges = enabled && lockUrges,
-                lockReviews = enabled && lockReviews,
-                biometricUnlockEnabled = enabled && biometricEnabled
-            )
+        viewModelScope.launch(Dispatchers.Default) {
+            val hash = if (enabled) com.selfcarehero.nativeapp.domain.PinSecurity.hashPin(cleanPin) else ""
+            withContext(Dispatchers.IO) {
+                repository.settingsStore.setPin(
+                    rawPin = if (enabled) cleanPin else "",
+                    lockApp = lockAppLaunch,
+                    lockJournal = lockJournal,
+                    lockUrges = lockUrges,
+                    lockReviews = lockReviews,
+                    biometricEnabled = biometricEnabled,
+                    precomputedHash = hash
+                )
+            }
+            updateState(toast = if (enabled) "🔐 Salted PBKDF2 PIN lock saved" else "PIN protection disabled") { s ->
+                s.copy(
+                    pinLockEnabled = enabled,
+                    pinHash = hash,
+                    lockAppLaunch = enabled && lockAppLaunch,
+                    lockJournal = enabled && lockJournal,
+                    lockUrges = enabled && lockUrges,
+                    lockReviews = enabled && lockReviews,
+                    biometricUnlockEnabled = enabled && biometricEnabled
+                )
+            }
         }
     }
 
@@ -1810,7 +1823,7 @@ class SanctuaryViewModel(
             scheduler.clearAllPendingSnoozes()
             repository.persistFullState(fresh)
             scheduler.scheduleAllFromRoom()
-            refreshAlarmHealth()
+            refreshAlarmHealthInternal()
             showToast("🔄 Sanctuary reset to clean v24 starter state")
         }
     }

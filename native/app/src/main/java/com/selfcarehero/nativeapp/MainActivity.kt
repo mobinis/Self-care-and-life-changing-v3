@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -46,8 +47,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.selfcarehero.nativeapp.alarms.AlarmChannelManager
-import com.selfcarehero.nativeapp.alarms.AlarmWatchdogWorker
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.ui.GrowthHub
@@ -84,8 +83,6 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        AlarmChannelManager.ensureChannels(applicationContext)
-        AlarmWatchdogWorker.ensureScheduled(applicationContext)
         pendingOpenRoute.value = intent?.getStringExtra(EXTRA_OPEN_ROUTE)
 
         setContent {
@@ -262,12 +259,15 @@ private fun SanctuaryAppRoot(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
+                    .padding(innerPadding),
+                contentAlignment = Alignment.TopCenter
             ) {
                 NavHost(
                     navController = navController,
                     startDestination = SanctuaryRoute.TODAY.route,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 900.dp)
                 ) {
                     composable(SanctuaryRoute.TODAY.route) {
                         TodayScreen(

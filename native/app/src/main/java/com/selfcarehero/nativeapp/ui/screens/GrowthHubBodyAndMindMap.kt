@@ -312,8 +312,8 @@ fun MindMapOrbitalCanvasSection(
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold
                                 )
-                                IconButton(onClick = { metadataEditTarget = skill }, modifier = Modifier.size(28.dp)) {
-                                    Icon(Icons.Default.Edit, contentDescription = "Edit Metadata", modifier = Modifier.size(14.dp))
+                                IconButton(onClick = { metadataEditTarget = skill }) {
+                                    Icon(Icons.Default.Edit, contentDescription = "Edit Metadata", modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -435,14 +435,14 @@ fun MindMapOrbitalCanvasSection(
                 ) {
                     Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)) {
                         Row {
-                            IconButton(onClick = { zoom = (zoom - 0.2f).coerceAtLeast(0.45f) }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Default.ZoomOut, contentDescription = "Zoom Out", modifier = Modifier.size(16.dp))
+                            IconButton(onClick = { zoom = (zoom - 0.2f).coerceAtLeast(0.45f) }) {
+                                Icon(Icons.Default.ZoomOut, contentDescription = "Zoom Out", modifier = Modifier.size(18.dp))
                             }
-                            IconButton(onClick = { zoom = 1f; panOffset = Offset.Zero }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Default.Refresh, contentDescription = "Reset Map", modifier = Modifier.size(16.dp))
+                            IconButton(onClick = { zoom = 1f; panOffset = Offset.Zero }) {
+                                Icon(Icons.Default.Refresh, contentDescription = "Reset Map", modifier = Modifier.size(18.dp))
                             }
-                            IconButton(onClick = { zoom = (zoom + 0.2f).coerceAtMost(2.5f) }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Default.ZoomIn, contentDescription = "Zoom In", modifier = Modifier.size(16.dp))
+                            IconButton(onClick = { zoom = (zoom + 0.2f).coerceAtMost(2.5f) }) {
+                                Icon(Icons.Default.ZoomIn, contentDescription = "Zoom In", modifier = Modifier.size(18.dp))
                             }
                         }
                     }
