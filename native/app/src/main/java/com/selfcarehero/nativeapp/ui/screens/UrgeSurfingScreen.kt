@@ -69,16 +69,23 @@ fun UrgeSurfingScreen(
     modifier: Modifier = Modifier
 ) {
     val appState by viewModel.appState.collectAsState()
+    val prefs by viewModel.prefs.collectAsState()
     val isUnlocked by viewModel.isUnlocked.collectAsState()
 
     if (appState.pinLockEnabled && appState.lockUrges && !isUnlocked && appState.pinHash.isNotBlank()) {
         PinLockGateScreen(
+            modifier = modifier,
             title = "Urge Surfing Sanctuary",
             subtitle = "Enter your 4-digit PIN to open protected recovery logs",
             storedHash = appState.pinHash,
+            lockoutState = com.selfcarehero.nativeapp.domain.PinLockoutState(
+                failedAttempts = prefs.pinFailedAttempts,
+                lockedUntilEpochMs = prefs.pinLockedUntilEpochMs
+            ),
+            biometricEnabled = appState.biometricUnlockEnabled == true || prefs.biometricUnlockEnabled,
+            onAttemptPin = { viewModel.verifyPinWithRateLimit(it) },
             onUnlocked = { viewModel.markUnlocked() },
-            onDismiss = onBack,
-            modifier = modifier
+            onDismiss = onBack
         )
         return
     }

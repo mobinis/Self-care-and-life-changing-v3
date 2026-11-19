@@ -78,17 +78,26 @@ fun ReflectScreen(
     modifier: Modifier = Modifier
 ) {
     val appState by viewModel.appState.collectAsState()
+    val prefs by viewModel.prefs.collectAsState()
     val isUnlocked by viewModel.isUnlocked.collectAsState()
     val today = remember { DateTimeUtils.todayStr() }
+    val lockoutState = com.selfcarehero.nativeapp.domain.PinLockoutState(
+        failedAttempts = prefs.pinFailedAttempts,
+        lockedUntilEpochMs = prefs.pinLockedUntilEpochMs
+    )
+    val biometricEnabled = appState.biometricUnlockEnabled == true || prefs.biometricUnlockEnabled
 
     if (appState.pinLockEnabled && appState.lockJournal && !isUnlocked && appState.pinHash.isNotBlank()) {
         PinLockGateScreen(
+            modifier = modifier,
             title = "Confidential Reflection Sanctuary",
             subtitle = "Enter your 4-digit PIN to read or write journal entries",
             storedHash = appState.pinHash,
+            lockoutState = lockoutState,
+            biometricEnabled = biometricEnabled,
+            onAttemptPin = { viewModel.verifyPinWithRateLimit(it) },
             onUnlocked = { viewModel.markUnlocked() },
-            onDismiss = onBack,
-            modifier = modifier
+            onDismiss = onBack
         )
         return
     }
@@ -382,6 +391,9 @@ fun ReflectScreen(
                 title = "Unlock Review Synthesis",
                 subtitle = "Enter PIN to access your protected reviews",
                 storedHash = appState.pinHash,
+                lockoutState = lockoutState,
+                biometricEnabled = biometricEnabled,
+                onAttemptPin = { viewModel.verifyPinWithRateLimit(it) },
                 onUnlocked = {
                     val target = reviewPinGateFor
                     reviewPinGateFor = null

@@ -29,6 +29,7 @@ data class MultiQuietHoursResult(
     val activeSchedule: QuietHourSchedule? = null
 )
 
+@Serializable
 data class ScheduledAlarmInstance(
     val uniqueKey: String,
     val sourceId: String,
@@ -608,6 +609,7 @@ object AlarmNextTriggerCalculator {
         alerts.forEach { alert ->
             val nextMs = computeNextTriggerMs(alert, nowEpochMs, zoneId, minLeadMs) ?: return@forEach
             val key = "rm:${alert.id}"
+            val alertMode = resolveMode(alert.deliveryMode)
             scheduled.add(
                 ScheduledAlarmInstance(
                     uniqueKey = key,
@@ -617,12 +619,12 @@ object AlarmNextTriggerCalculator {
                     title = alert.n,
                     message = alert.medNote ?: alert.skillName ?: "Scheduled ${alert.type ?: "custom"} reminder",
                     triggerAtEpochMs = nextMs,
-                    deliveryMode = resolveMode(defaultDeliveryMode),
+                    deliveryMode = alertMode,
                     snoozeDurationMinutes = 10,
                     category = alert.type ?: "custom",
                     soundPreset = "chime",
                     customAudioUrl = null,
-                    vibrationPattern = "pulse"
+                    vibrationPattern = if (alertMode == "hard" || alertMode == "intrusive") "continuous" else "pulse"
                 )
             )
         }

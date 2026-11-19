@@ -19,8 +19,10 @@ import kotlinx.coroutines.launch
 class SelfCareHeroWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action ?: return
+        if (action !in SUPPORTED_ACTIONS) return
         super.onReceive(context, intent)
-        if (intent.action == ACTION_WIDGET_UPDATE) {
+        if (action == ACTION_WIDGET_UPDATE) {
             val mgr = AppWidgetManager.getInstance(context)
             val ids = mgr.getAppWidgetIds(ComponentName(context, SelfCareHeroWidgetProvider::class.java))
             if (ids.isNotEmpty()) {
@@ -77,5 +79,13 @@ class SelfCareHeroWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_WIDGET_UPDATE = "com.selfcarehero.nativeapp.ACTION_WIDGET_UPDATE"
+        private val SUPPORTED_ACTIONS = setOf(
+            ACTION_WIDGET_UPDATE,
+            AppWidgetManager.ACTION_APPWIDGET_UPDATE,
+            AppWidgetManager.ACTION_APPWIDGET_ENABLED,
+            AppWidgetManager.ACTION_APPWIDGET_DISABLED,
+            AppWidgetManager.ACTION_APPWIDGET_DELETED,
+            AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED
+        )
     }
 }

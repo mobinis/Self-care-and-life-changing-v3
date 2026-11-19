@@ -72,6 +72,7 @@ fun RemindersScreen(
     val activeReminders by viewModel.activeReminders.collectAsState()
     val alarmsInRoom by viewModel.alarms.collectAsState()
     val frictionLogs by viewModel.frictionLogs.collectAsState()
+    val alarmEvents by viewModel.alarmEvents.collectAsState()
 
     val settings = appState.adaptiveReminderSettings ?: AdaptiveReminderEngine.DEFAULT_SETTINGS
     var showCreateAlarm by remember { mutableStateOf(false) }
@@ -133,6 +134,8 @@ fun RemindersScreen(
                     AlarmHealthCheckSection(
                         health = alarmHealth,
                         scheduler = viewModel.scheduler,
+                        alarmEvents = alarmEvents,
+                        onBuildDiagnosticLog = { viewModel.buildAlarmDiagnosticLogText() },
                         onRefresh = { viewModel.refreshAlarmHealth() },
                         onTriggerQuickTest = { delaySeconds, hardMode ->
                             viewModel.triggerQuickAlarmTest(delaySeconds, hardMode)
@@ -212,13 +215,23 @@ fun RemindersScreen(
                             }
                         }
                         appState.rm.forEach { rm ->
+                            val isHardAlert = rm.deliveryMode == "hard" || rm.deliveryMode == "intrusive"
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text("${rm.icon ?: "🔔"} ${rm.n}", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
                                     Text(
-                                        "${rm.tm} • ${rm.type ?: "custom"}${rm.pillsCount?.let { " • $it pills left" } ?: ""}",
+                                        "${rm.tm} • ${rm.type ?: "custom"} • ${if (isHardAlert) "🚨 Hard Alarm" else "🔔 Normal"}${rm.pillsCount?.let { " • $it pills left" } ?: ""}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("Alarm", style = MaterialTheme.typography.labelSmall, fontSize = 9.sp)
+                                    Switch(
+                                        checked = isHardAlert,
+                                        onCheckedChange = { checked ->
+                                            viewModel.toggleQuickAlertDeliveryMode(rm.id, checked)
+                                        }
                                     )
                                 }
                                 IconButton(onClick = { viewModel.deleteAlarmByEntityId("rm:${rm.id}") }) {
@@ -334,6 +347,7 @@ fun RemindersScreen(
         var time by remember { mutableStateOf("08:00") }
         var type by remember { mutableStateOf("medicine") }
         var pillsStr by remember { mutableStateOf("30") }
+        var treatAsHardAlarm by remember { mutableStateOf(false) }
         Dialog(onDismissRequest = { showCreateQuickAlert = false }) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -347,6 +361,17 @@ fun RemindersScreen(
                     OutlinedTextField(value = time, onValueChange = { time = it }, label = { Text("Time HH:mm") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (type == "medicine") {
                         OutlinedTextField(value = pillsStr, onValueChange = { pillsStr = it.filter(Char::isDigit) }, label = { Text("Starting Pill Count") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text("Treat this reminder as an alarm", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                            Text("Wakes lockscreen, loops sound, and bypasses DND", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = treatAsHardAlarm, onCheckedChange = { treatAsHardAlarm = it })
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(onClick = { showCreateQuickAlert = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
@@ -362,7 +387,8 @@ fun RemindersScreen(
                                             active = true,
                                             tm = time.ifBlank { "08:00" },
                                             pillsCount = if (type == "medicine") pillsStr.toIntOrNull() ?: 30 else null,
-                                            pillsLowThreshold = if (type == "medicine") 5 else null
+                                            pillsLowThreshold = if (type == "medicine") 5 else null,
+                                            deliveryMode = if (treatAsHardAlarm) "hard" else "normal"
                                         )
                                     )
                                     showCreateQuickAlert = false

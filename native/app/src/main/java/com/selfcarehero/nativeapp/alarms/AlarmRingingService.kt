@@ -13,12 +13,19 @@ import android.os.Looper
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.os.UserManagerCompat
 import com.selfcarehero.nativeapp.R
+import com.selfcarehero.nativeapp.data.SanctuaryRepository
+import com.selfcarehero.nativeapp.domain.AlarmInstanceState
+import com.selfcarehero.nativeapp.domain.AlarmRingingPolicy
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * Foreground Service owning active alarm ringing lifecycle (audio, vibration, WakeLock, and FSI
  * notification) adapted from AOSP DeskClock (`AlarmService.kt` + `AlarmNotifications.kt`, Apache 2.0).
- * Ensures alarms still ring reliably on Android 12-15 even when screen is locked, unlocked, or
+ * Ensures alarms still ring reliably on Android 12-16 even when screen is locked, unlocked, or
  * background activity launches are restricted.
  */
 class AlarmRingingService : Service() {
@@ -26,6 +33,7 @@ class AlarmRingingService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private val autoSilenceHandler = Handler(Looper.getMainLooper())
     private var currentNotifId: Int = DEFAULT_RINGING_NOTIF_ID
+    private var currentUniqueKey: String = ""
     private var currentTitle: String = "Self-Care Hard Alarm"
     private var currentMessage: String = "Tap to complete or log friction reason."
     private var currentSourceId: String = ""
@@ -39,17 +47,19 @@ class AlarmRingingService : Service() {
         when (action) {
             ACTION_START_RINGING -> startRinging(intent)
             ACTION_SILENCE_ONLY -> {
+                AlarmKlaxonPlayer.setUserSilenced(true)
                 AlarmKlaxonPlayer.stop(applicationContext)
                 isSilenced = true
             }
             ACTION_RESUME_RINGING -> {
                 if (isRinging) {
                     isSilenced = false
+                    AlarmKlaxonPlayer.setUserSilenced(false)
                     AlarmKlaxonPlayer.start(
                         context = applicationContext,
                         customAudioUrl = currentCustomAudioUrl,
                         vibrationKey = currentVibrationPattern,
-                        crescendoMs = 6_000L
+                        crescendoMs = AlarmRingingPolicy.DEFAULT_CRESCENDO_MS
                     )
                 }
             }
@@ -59,10 +69,12 @@ class AlarmRingingService : Service() {
     }
 
     private fun startRinging(intent: Intent?) {
+        AlarmChannelManager.recreateDeletedChannelsIfNeeded(applicationContext)
         AlarmChannelManager.ensureChannels(applicationContext)
         acquireRingingWakeLock()
 
         val sourceId = intent?.getStringExtra(AlarmReceiver.EXTRA_SOURCE_ID) ?: "hard_alarm"
+        val uniqueKey = intent?.getStringExtra(AlarmReceiver.EXTRA_UNIQUE_KEY) ?: "active:$sourceId"
         val sourceType = intent?.getStringExtra(AlarmReceiver.EXTRA_SOURCE_TYPE) ?: "multi_day_alarm"
         val title = intent?.getStringExtra(AlarmReceiver.EXTRA_TITLE) ?: "Self-Care Hard Alarm"
         val message = intent?.getStringExtra(AlarmReceiver.EXTRA_MESSAGE)
@@ -76,24 +88,40 @@ class AlarmRingingService : Service() {
         val notifId = ((reqCode % 900_000) + 1000).coerceAtLeast(1000)
 
         if (isRinging && currentNotifId != notifId) {
+            val supersededKey = currentUniqueKey
             postMissedAlarmNotification(
                 missedNotifId = currentNotifId + 50_000,
                 title = currentTitle,
                 detailText = "$currentMessage (superseded by $title)"
+            )
+            persistStateTransitionIfUnlocked(
+                uniqueKey = supersededKey,
+                state = AlarmInstanceState.MISSED,
+                eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_MISSED,
+                eventDetail = "superseded_by_concurrent_alarm"
             )
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             runCatching { nm.cancel(currentNotifId) }
         }
 
         currentNotifId = notifId
+        currentUniqueKey = uniqueKey
         currentTitle = title
         currentMessage = message
         currentSourceId = sourceId
         currentCustomAudioUrl = customAudioUrl
         currentVibrationPattern = vibrationPattern
         activeSourceId = sourceId
+        activeUniqueKey = uniqueKey
         isRinging = true
         isSilenced = false
+
+        persistStateTransitionIfUnlocked(
+            uniqueKey = uniqueKey,
+            state = AlarmInstanceState.RINGING,
+            eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_RINGING_STARTED,
+            eventDetail = "mode=$deliveryMode;notifId=$notifId"
+        )
 
         val activityIntent = Intent(applicationContext, HardAlarmActivity::class.java).apply {
             addFlags(
@@ -102,6 +130,7 @@ class AlarmRingingService : Service() {
                     Intent.FLAG_ACTIVITY_SINGLE_TOP or
                     Intent.FLAG_ACTIVITY_NO_USER_ACTION
             )
+            putExtra(AlarmReceiver.EXTRA_UNIQUE_KEY, uniqueKey)
             putExtra(AlarmReceiver.EXTRA_SOURCE_ID, sourceId)
             putExtra(AlarmReceiver.EXTRA_SOURCE_TYPE, sourceType)
             putExtra(AlarmReceiver.EXTRA_TITLE, title)
@@ -127,6 +156,7 @@ class AlarmRingingService : Service() {
             reqCode + 40_000,
             Intent(applicationContext, AlarmReceiver::class.java).apply {
                 action = AlarmReceiver.ACTION_MARK_DONE
+                putExtra(AlarmReceiver.EXTRA_UNIQUE_KEY, uniqueKey)
                 putExtra(AlarmReceiver.EXTRA_SOURCE_ID, sourceId)
                 putExtra(AlarmReceiver.EXTRA_SOURCE_TYPE, sourceType)
                 putExtra(AlarmReceiver.EXTRA_TITLE, title)
@@ -141,6 +171,7 @@ class AlarmRingingService : Service() {
             reqCode + 50_000,
             Intent(applicationContext, AlarmReceiver::class.java).apply {
                 action = AlarmReceiver.ACTION_SNOOZE
+                putExtra(AlarmReceiver.EXTRA_UNIQUE_KEY, uniqueKey)
                 putExtra(AlarmReceiver.EXTRA_SOURCE_ID, sourceId)
                 putExtra(AlarmReceiver.EXTRA_SOURCE_TYPE, sourceType)
                 putExtra(AlarmReceiver.EXTRA_TITLE, title)
@@ -161,6 +192,7 @@ class AlarmRingingService : Service() {
             reqCode + 60_000,
             Intent(applicationContext, AlarmReceiver::class.java).apply {
                 action = AlarmReceiver.ACTION_DISMISS
+                putExtra(AlarmReceiver.EXTRA_UNIQUE_KEY, uniqueKey)
                 putExtra(AlarmReceiver.EXTRA_SOURCE_ID, sourceId)
                 putExtra(AlarmReceiver.EXTRA_SOURCE_TYPE, sourceType)
                 putExtra(AlarmReceiver.EXTRA_TITLE, title)
@@ -197,7 +229,7 @@ class AlarmRingingService : Service() {
             context = applicationContext,
             customAudioUrl = customAudioUrl,
             vibrationKey = vibrationPattern,
-            crescendoMs = 6_000L
+            crescendoMs = AlarmRingingPolicy.DEFAULT_CRESCENDO_MS
         )
 
         scheduleAutoSilenceTimeout()
@@ -217,14 +249,49 @@ class AlarmRingingService : Service() {
         autoSilenceHandler.removeCallbacksAndMessages(null)
         autoSilenceHandler.postDelayed({
             if (isRinging) {
+                persistStateTransitionIfUnlocked(
+                    uniqueKey = currentUniqueKey,
+                    state = AlarmInstanceState.MISSED,
+                    eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_MISSED,
+                    eventDetail = "auto_silence_timeout_10m"
+                )
                 postMissedAlarmNotification(
                     missedNotifId = currentNotifId + 50_000,
                     title = currentTitle,
-                    detailText = "$currentMessage (silenced after 5 min)"
+                    detailText = "$currentMessage (silenced after 10 min)"
                 )
                 stopRingingAndSelf()
             }
         }, MAX_RING_DURATION_MS)
+    }
+
+    private fun persistStateTransitionIfUnlocked(
+        uniqueKey: String,
+        state: AlarmInstanceState,
+        eventType: String? = null,
+        eventDetail: String = ""
+    ) {
+        if (uniqueKey.isBlank() || !UserManagerCompat.isUserUnlocked(applicationContext)) return
+        val nowMs = System.currentTimeMillis()
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching {
+                val repo = SanctuaryRepository(applicationContext)
+                repo.dao.updateAlarmInstanceStateByKey(
+                    uniqueKey = uniqueKey,
+                    state = state.name,
+                    snoozeUntilMs = null,
+                    updatedAtMs = nowMs
+                )
+                if (!eventType.isNullOrBlank()) {
+                    repo.recordAlarmEvent(
+                        alarmId = uniqueKey,
+                        eventType = eventType,
+                        detail = eventDetail,
+                        timestampMs = nowMs
+                    )
+                }
+            }
+        }
     }
 
     private fun postMissedAlarmNotification(missedNotifId: Int, title: String, detailText: String) {
@@ -268,6 +335,7 @@ class AlarmRingingService : Service() {
         isRinging = false
         isSilenced = false
         activeSourceId = null
+        activeUniqueKey = null
 
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         runCatching { nm.cancel(currentNotifId) }
@@ -290,6 +358,7 @@ class AlarmRingingService : Service() {
         isRinging = false
         isSilenced = false
         activeSourceId = null
+        activeUniqueKey = null
         releaseRingingWakeLock()
         super.onDestroy()
     }
@@ -302,7 +371,7 @@ class AlarmRingingService : Service() {
         const val ACTION_ALARM_RINGING_STOPPED = "com.selfcarehero.nativeapp.ACTION_ALARM_RINGING_STOPPED"
 
         private const val DEFAULT_RINGING_NOTIF_ID = 7001
-        private const val MAX_RING_DURATION_MS = 5 * 60_000L
+        private const val MAX_RING_DURATION_MS = AlarmRingingPolicy.MAX_RING_DURATION_MS
 
         @Volatile
         var isRinging: Boolean = false
@@ -314,6 +383,10 @@ class AlarmRingingService : Service() {
 
         @Volatile
         var activeSourceId: String? = null
+            private set
+
+        @Volatile
+        var activeUniqueKey: String? = null
             private set
 
         fun buildStartIntent(context: Context, sourceIntent: Intent): Intent {
@@ -350,6 +423,7 @@ class AlarmRingingService : Service() {
                 isRinging = false
                 isSilenced = false
                 activeSourceId = null
+                activeUniqueKey = null
             }
         }
     }

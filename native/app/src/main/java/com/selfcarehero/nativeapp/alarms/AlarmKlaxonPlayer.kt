@@ -16,6 +16,7 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import com.selfcarehero.nativeapp.domain.AlarmRingingPolicy
 import java.io.File
 
 /**
@@ -27,8 +28,11 @@ object AlarmKlaxonPlayer {
     private const val MSG_START = 1
     private const val MSG_STOP = 2
     private const val MSG_RAMP_VOLUME = 3
+    private const val MSG_PAUSE_FOR_FOCUS = 4
+    private const val MSG_DUCK_FOR_FOCUS = 5
+    private const val MSG_RESUME_FROM_FOCUS = 6
     private const val VOLUME_STEP_INTERVAL_MS = 100L
-    private const val DEFAULT_CRESCENDO_MS = 8_000L
+    private const val DEFAULT_CRESCENDO_MS = AlarmRingingPolicy.DEFAULT_CRESCENDO_MS
 
     private val lock = Any()
     private var handler: Handler? = null
@@ -38,6 +42,8 @@ object AlarmKlaxonPlayer {
     private var audioFocusRequest: AudioFocusRequest? = null
     private var startTimestampMs: Long = 0L
     private var crescendoDurationMs: Long = DEFAULT_CRESCENDO_MS
+    private var currentConfig: PlayConfig? = null
+    private var focusState = AlarmRingingPolicy.AudioFocusState(isRinging = false, userSilenced = false)
 
     @Volatile
     var isPlaying: Boolean = false
@@ -58,6 +64,8 @@ object AlarmKlaxonPlayer {
         val appContext = context.applicationContext
         val cfg = PlayConfig(customAudioUrl, vibrationKey, crescendoMs)
         synchronized(lock) {
+            currentConfig = cfg
+            focusState = AlarmRingingPolicy.AudioFocusState(isRinging = true, userSilenced = false)
             val h = getOrCreateHandler(appContext)
             h.removeMessages(MSG_START)
             h.removeMessages(MSG_RAMP_VOLUME)
@@ -65,13 +73,24 @@ object AlarmKlaxonPlayer {
         }
     }
 
+    fun setUserSilenced(silenced: Boolean) {
+        synchronized(lock) {
+            focusState = focusState.copy(userSilenced = silenced)
+        }
+    }
+
     fun stop(context: Context) {
         val appContext = context.applicationContext
         synchronized(lock) {
+            currentConfig = null
+            focusState = AlarmRingingPolicy.AudioFocusState(isRinging = false, userSilenced = false)
             val h = handler
             if (h != null) {
                 h.removeMessages(MSG_START)
                 h.removeMessages(MSG_RAMP_VOLUME)
+                h.removeMessages(MSG_PAUSE_FOR_FOCUS)
+                h.removeMessages(MSG_DUCK_FOR_FOCUS)
+                h.removeMessages(MSG_RESUME_FROM_FOCUS)
                 h.sendEmptyMessage(MSG_STOP)
             } else {
                 stopOnWorkerThread(appContext)
@@ -87,7 +106,7 @@ object AlarmKlaxonPlayer {
                 when (msg.what) {
                     MSG_START -> {
                         val cfg = msg.obj as PlayConfig
-                        stopOnWorkerThread(appContext)
+                        stopPlaybackOnlyOnWorkerThread()
                         startOnWorkerThread(appContext, cfg)
                     }
                     MSG_RAMP_VOLUME -> {
@@ -95,9 +114,10 @@ object AlarmKlaxonPlayer {
                             sendEmptyMessageDelayed(MSG_RAMP_VOLUME, VOLUME_STEP_INTERVAL_MS)
                         }
                     }
-                    MSG_STOP -> {
-                        stopOnWorkerThread(appContext)
-                    }
+                    MSG_PAUSE_FOR_FOCUS -> pauseForTransientFocusOnWorkerThread()
+                    MSG_DUCK_FOR_FOCUS -> runCatching { mediaPlayer?.setVolume(0.25f, 0.25f) }
+                    MSG_RESUME_FROM_FOCUS -> resumeAfterFocusGainOnWorkerThread(appContext)
+                    MSG_STOP -> stopOnWorkerThread(appContext)
                 }
             }
         }.also { handler = it }
@@ -125,7 +145,6 @@ object AlarmKlaxonPlayer {
                     setDataSource(context, uri)
                     isLooping = true
                     setOnErrorListener { _, _, _ ->
-                        // Fallback beep if streaming fails mid-play
                         startEmergencyToneFallback()
                         true
                     }
@@ -139,7 +158,6 @@ object AlarmKlaxonPlayer {
                 break
             } catch (_: Exception) {
                 runCatching { candidatePlayer?.release() }
-                // Try next URI in fallback chain
             }
         }
 
@@ -152,16 +170,47 @@ object AlarmKlaxonPlayer {
         startVibration(context, cfg.vibrationKey)
     }
 
+    private fun pauseForTransientFocusOnWorkerThread() {
+        handler?.removeMessages(MSG_RAMP_VOLUME)
+        runCatching { mediaPlayer?.let { if (it.isPlaying) it.pause() } }
+        runCatching { toneGenerator?.stopTone() }
+        runCatching { vibrator?.cancel() }
+    }
+
+    private fun resumeAfterFocusGainOnWorkerThread(context: Context) {
+        val cfg = currentConfig ?: return
+        val player = mediaPlayer
+        if (player != null) {
+            runCatching {
+                player.start()
+                val gain = AlarmRingingPolicy.crescendoGain(
+                    elapsedMs = System.currentTimeMillis() - startTimestampMs,
+                    crescendoDurationMs = crescendoDurationMs
+                )
+                player.setVolume(gain, gain)
+                if (gain < 1.0f) {
+                    handler?.sendEmptyMessageDelayed(MSG_RAMP_VOLUME, VOLUME_STEP_INTERVAL_MS)
+                }
+            }.onFailure {
+                startEmergencyToneFallback()
+            }
+        } else {
+            startEmergencyToneFallback()
+        }
+        startVibration(context, cfg.vibrationKey)
+    }
+
     private fun adjustVolumeStep(): Boolean {
         val player = mediaPlayer ?: return false
-        if (crescendoDurationMs <= 0L) {
-            runCatching { player.setVolume(1.0f, 1.0f) }
+        if (focusState.pausedByTransientFocus || focusState.duckedByFocus || focusState.userSilenced) {
             return false
         }
-        val elapsed = (System.currentTimeMillis() - startTimestampMs).coerceAtLeast(0L)
-        val fraction = (elapsed.toFloat() / crescendoDurationMs.toFloat()).coerceIn(0.15f, 1.0f)
-        runCatching { player.setVolume(fraction, fraction) }
-        return fraction < 1.0f
+        val gain = AlarmRingingPolicy.crescendoGain(
+            elapsedMs = System.currentTimeMillis() - startTimestampMs,
+            crescendoDurationMs = crescendoDurationMs
+        )
+        runCatching { player.setVolume(gain, gain) }
+        return gain < 1.0f
     }
 
     private fun buildCandidateUris(customAudioUrl: String?): List<Uri> {
@@ -190,7 +239,6 @@ object AlarmKlaxonPlayer {
                 startTone(ToneGenerator.TONE_SUP_RINGTONE)
             }
         } catch (_: Exception) {
-            // Hardware audio unavailable (e.g., headless environment)
         }
     }
 
@@ -231,9 +279,28 @@ object AlarmKlaxonPlayer {
         }
     }
 
+    private fun handleFocusCallback(appContext: Context, focusChange: Int) {
+        val action: AlarmRingingPolicy.PlaybackAction
+        val h: Handler?
+        synchronized(lock) {
+            val (nextState, resolvedAction) = AlarmRingingPolicy.onAudioFocusChange(focusState, focusChange)
+            focusState = nextState
+            action = resolvedAction
+            h = handler
+        }
+        when (action) {
+            AlarmRingingPolicy.PlaybackAction.PAUSE_FOR_CALL_OR_FOCUS -> h?.sendEmptyMessage(MSG_PAUSE_FOR_FOCUS)
+            AlarmRingingPolicy.PlaybackAction.DUCK_VOLUME -> h?.sendEmptyMessage(MSG_DUCK_FOR_FOCUS)
+            AlarmRingingPolicy.PlaybackAction.RESUME_FULL_PLAYBACK -> h?.sendEmptyMessage(MSG_RESUME_FROM_FOCUS)
+            AlarmRingingPolicy.PlaybackAction.STOP_PLAYBACK -> stop(appContext)
+            AlarmRingingPolicy.PlaybackAction.NONE -> Unit
+        }
+    }
+
     private fun requestAlarmAudioFocus(context: Context) {
         try {
-            val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val appContext = context.applicationContext
+            val am = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                 .setAudioAttributes(
                     AudioAttributes.Builder()
@@ -241,7 +308,10 @@ object AlarmKlaxonPlayer {
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                 )
-                .setAcceptsDelayedFocusGain(false)
+                .setAcceptsDelayedFocusGain(true)
+                .setOnAudioFocusChangeListener { change ->
+                    handleFocusCallback(appContext, change)
+                }
                 .build()
             audioFocusRequest = req
             am.requestAudioFocus(req)
@@ -260,8 +330,7 @@ object AlarmKlaxonPlayer {
         }
     }
 
-    private fun stopOnWorkerThread(context: Context) {
-        isPlaying = false
+    private fun stopPlaybackOnlyOnWorkerThread() {
         try {
             mediaPlayer?.let {
                 if (it.isPlaying) it.stop()
@@ -284,6 +353,11 @@ object AlarmKlaxonPlayer {
         } finally {
             vibrator = null
         }
+    }
+
+    private fun stopOnWorkerThread(context: Context) {
+        isPlaying = false
+        stopPlaybackOnlyOnWorkerThread()
         abandonAlarmAudioFocus(context)
     }
 }

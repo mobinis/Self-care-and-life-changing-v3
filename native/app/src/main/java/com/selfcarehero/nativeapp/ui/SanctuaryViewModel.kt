@@ -9,7 +9,9 @@ import androidx.lifecycle.viewModelScope
 import com.selfcarehero.nativeapp.alarms.AlarmChannelManager
 import com.selfcarehero.nativeapp.alarms.AlarmHealthReport
 import com.selfcarehero.nativeapp.alarms.AlarmPermissionSnapshot
+import com.selfcarehero.nativeapp.alarms.AlarmWatchdogWorker
 import com.selfcarehero.nativeapp.alarms.NativeAlarmScheduler
+import com.selfcarehero.nativeapp.data.AlarmEventEntity
 import com.selfcarehero.nativeapp.data.AlarmReminderEntity
 import com.selfcarehero.nativeapp.data.FrictionLogEntity
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
@@ -140,6 +142,9 @@ class SanctuaryViewModel(
     val frictionLogs: StateFlow<List<FrictionLogEntity>> = repository.frictionLogsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    val alarmEvents: StateFlow<List<AlarmEventEntity>> = repository.alarmEventsFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val activeReminders: StateFlow<List<AdaptiveReminderItem>> = combine(appState, prefs) { st, _ ->
         AdaptiveReminderEngine.generateAdaptiveReminders(st)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -152,10 +157,39 @@ class SanctuaryViewModel(
     private val _isUnlocked = MutableStateFlow(savedStateHandle.get<Boolean>("isUnlocked") ?: false)
     val isUnlocked: StateFlow<Boolean> = _isUnlocked.asStateFlow()
 
-    private val _permissionSnapshot = MutableStateFlow(scheduler.getPermissionSnapshot())
+    private val _permissionSnapshot = MutableStateFlow(
+        AlarmPermissionSnapshot(
+            notificationsGranted = true,
+            exactAlarmGranted = true,
+            fullScreenIntentGranted = true,
+            ignoringBatteryOptimizations = false
+        )
+    )
     val permissionSnapshot: StateFlow<AlarmPermissionSnapshot> = _permissionSnapshot.asStateFlow()
 
-    private val _alarmHealth = MutableStateFlow(scheduler.getAlarmHealthReport())
+    private val _alarmHealth = MutableStateFlow(
+        AlarmHealthReport(
+            permissions = _permissionSnapshot.value,
+            notificationsEnabledInSystem = true,
+            hardChannelUsable = true,
+            normalChannelUsable = true,
+            hardChannelBypassDnd = false,
+            backgroundRestricted = false,
+            powerSaveModeActive = false,
+            dndActive = false,
+            alarmVolumeLevel = 5,
+            alarmVolumeMax = 7,
+            scheduledCount = 0,
+            nextAlarmAtMs = null,
+            nextAlarmTitle = null,
+            lastRescheduledAtMs = 0L,
+            lastFiredAtMs = 0L,
+            lastFiredTitle = null,
+            lastScheduleMode = "pending",
+            evaluatedHealth = null,
+            lastResultSummary = "Loading..."
+        )
+    )
     val alarmHealth: StateFlow<AlarmHealthReport> = _alarmHealth.asStateFlow()
 
     private val _selectedRemindersSubTab = MutableStateFlow("health")
@@ -188,6 +222,9 @@ class SanctuaryViewModel(
     private val _pendingImportPreview = MutableStateFlow<BackupValidationResult?>(null)
     val pendingImportPreview: StateFlow<BackupValidationResult?> = _pendingImportPreview.asStateFlow()
 
+    private val _preImportRestorePointMs = MutableStateFlow<Long?>(null)
+    val preImportRestorePointMs: StateFlow<Long?> = _preImportRestorePointMs.asStateFlow()
+
     private val _activeRoutine = MutableStateFlow<RoutineFlow?>(null)
     val activeRoutine: StateFlow<RoutineFlow?> = _activeRoutine.asStateFlow()
 
@@ -195,9 +232,13 @@ class SanctuaryViewModel(
     val encryptedSyncToken: StateFlow<String> = _encryptedSyncToken.asStateFlow()
 
     init {
-        AlarmChannelManager.ensureChannels(application)
         viewModelScope.launch(Dispatchers.IO) {
+            AlarmChannelManager.recreateDeletedChannelsIfNeeded(application)
+            AlarmChannelManager.ensureChannels(application)
+            AlarmWatchdogWorker.ensureScheduled(application)
+            _preImportRestorePointMs.value = safManager.getPreImportRestorePointTimestamp()
             val loaded = repository.ensureInitialized()
+            scheduler.runWatchdogReconciliation(source = "app_open")
             scheduler.scheduleAllFromRoom()
             refreshAlarmHealth()
             // Update comeback bonus check
@@ -221,6 +262,48 @@ class SanctuaryViewModel(
     fun markUnlocked() {
         _isUnlocked.value = true
         savedStateHandle["isUnlocked"] = true
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.settingsStore.resetPinAttempts()
+        }
+    }
+
+    fun verifyPinWithRateLimit(inputPin: String): Boolean {
+        val snap = prefs.value
+        val lockout = com.selfcarehero.nativeapp.domain.PinLockoutState(
+            failedAttempts = snap.pinFailedAttempts,
+            lockedUntilEpochMs = snap.pinLockedUntilEpochMs
+        )
+        if (com.selfcarehero.nativeapp.domain.PinAttemptLimiter.isLockedOut(lockout)) {
+            return false
+        }
+        val stored = appState.value.pinHash
+        val ok = com.selfcarehero.nativeapp.domain.PinSecurity.verifyPin(inputPin, stored)
+        if (ok) {
+            viewModelScope.launch(Dispatchers.IO) {
+                repository.settingsStore.resetPinAttempts()
+            }
+            if (com.selfcarehero.nativeapp.domain.PinSecurity.isLegacyHash(stored)) {
+                val upgradedHash = com.selfcarehero.nativeapp.domain.PinSecurity.hashPin(inputPin)
+                val cur = appState.value
+                viewModelScope.launch(Dispatchers.IO) {
+                    repository.settingsStore.setPin(
+                        rawPin = inputPin,
+                        lockApp = cur.lockAppLaunch,
+                        lockJournal = cur.lockJournal,
+                        lockUrges = cur.lockUrges,
+                        lockReviews = cur.lockReviews == true,
+                        biometricEnabled = cur.biometricUnlockEnabled == true,
+                        precomputedHash = upgradedHash
+                    )
+                }
+                updateState { s -> s.copy(pinHash = upgradedHash) }
+            }
+        } else {
+            viewModelScope.launch(Dispatchers.IO) {
+                repository.settingsStore.recordPinFailure()
+            }
+        }
+        return ok
     }
 
     fun lockSession() {
@@ -1451,6 +1534,20 @@ class SanctuaryViewModel(
         }
     }
 
+    fun toggleQuickAlertDeliveryMode(alertId: String, hardMode: Boolean) {
+        val mode = if (hardMode) "hard" else "normal"
+        updateState(
+            rescheduleAlarms = true,
+            toast = if (hardMode) "🚨 Reminder promoted to Hard Alarm" else "🔔 Set to Normal Reminder"
+        ) { s ->
+            s.copy(rm = s.rm.map { if (it.id == alertId) it.copy(deliveryMode = mode) else it })
+        }
+    }
+
+    fun buildAlarmDiagnosticLogText(): String {
+        return scheduler.buildDiagnosticReportText(_alarmHealth.value, alarmEvents.value)
+    }
+
     fun updateAdaptiveSettings(allowHardAlarms: Boolean, defaultDeliveryMode: String, quietStart: String, quietEnd: String) {
         updateState(rescheduleAlarms = true, toast = "Updated delivery & quiet-hours settings") { s ->
             val base = s.adaptiveReminderSettings ?: AdaptiveReminderEngine.DEFAULT_SETTINGS
@@ -1664,7 +1761,8 @@ class SanctuaryViewModel(
         lockAppLaunch: Boolean,
         lockJournal: Boolean,
         lockUrges: Boolean,
-        lockReviews: Boolean
+        lockReviews: Boolean,
+        biometricEnabled: Boolean = false
     ) {
         val cleanPin = rawPin.trim()
         val enabled = cleanPin.length == 4
@@ -1675,17 +1773,20 @@ class SanctuaryViewModel(
                 lockApp = lockAppLaunch,
                 lockJournal = lockJournal,
                 lockUrges = lockUrges,
-                lockReviews = lockReviews
+                lockReviews = lockReviews,
+                biometricEnabled = biometricEnabled,
+                precomputedHash = hash
             )
         }
-        updateState(toast = if (enabled) "🔐 SHA-256 PIN lock saved" else "PIN protection disabled") { s ->
+        updateState(toast = if (enabled) "🔐 Salted PBKDF2 PIN lock saved" else "PIN protection disabled") { s ->
             s.copy(
                 pinLockEnabled = enabled,
                 pinHash = hash,
                 lockAppLaunch = enabled && lockAppLaunch,
                 lockJournal = enabled && lockJournal,
                 lockUrges = enabled && lockUrges,
-                lockReviews = enabled && lockReviews
+                lockReviews = enabled && lockReviews,
+                biometricUnlockEnabled = enabled && biometricEnabled
             )
         }
     }
@@ -1737,17 +1838,70 @@ class SanctuaryViewModel(
         }
     }
 
+    fun exportEncryptedArchiveToUri(uri: Uri, passphrase: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val archiveBytes = repository.buildEncryptedArchiveBytes(passphrase)
+                safManager.writeBytesToUri(uri, archiveBytes).getOrThrow()
+            }.onSuccess { bytes ->
+                showToast("🔐 Exported AES-256 encrypted .scb archive ($bytes bytes)")
+            }.onFailure { err ->
+                showToast("Encrypted export failed: ${err.message}")
+            }
+        }
+    }
+
+    fun previewEncryptedArchiveFromUri(uri: Uri, passphrase: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            safManager.readBytesFromUri(uri).onSuccess { bytes ->
+                val validation = repository.previewEncryptedArchive(bytes, passphrase)
+                _pendingImportPreview.value = validation
+                showToast(
+                    if (validation.valid) "🔓 Decrypted & verified archive (${validation.sourceFormat})"
+                    else "Rejected: ${validation.error}"
+                )
+            }.onFailure { err ->
+                showToast("Encrypted read failed: ${err.message}")
+            }
+        }
+    }
+
     fun commitPendingImport() {
         val preview = _pendingImportPreview.value ?: return
         viewModelScope.launch(Dispatchers.IO) {
+            val snapshotJson = runCatching { repository.buildNativeExportJson() }.getOrNull()
+            if (snapshotJson != null) {
+                safManager.savePreImportRestorePoint(snapshotJson).onSuccess { ts ->
+                    _preImportRestorePointMs.value = ts
+                }
+            }
             repository.commitValidatedImport(preview).onSuccess {
                 scheduler.scheduleAllFromRoom()
                 refreshAlarmHealth()
                 _pendingImportPreview.value = null
-                showToast("✅ Restored from JSON backup cleanly!")
+                showToast("✅ Restored cleanly! (Pre-import restore point saved)")
                 sendWidgetUpdateBroadcast()
             }.onFailure { err ->
                 showToast("Import error: ${err.message}")
+            }
+        }
+    }
+
+    fun restoreLastPreImportSnapshot() {
+        viewModelScope.launch(Dispatchers.IO) {
+            safManager.readPreImportRestorePoint().onSuccess { rawJson ->
+                val validation = repository.previewImportJson(rawJson)
+                if (!validation.valid || validation.parsedState == null) {
+                    showToast("Restore point unreadable: ${validation.error}")
+                } else {
+                    repository.persistFullState(validation.parsedState, importSource = "pre_import_restore_point")
+                    scheduler.scheduleAllFromRoom()
+                    refreshAlarmHealth()
+                    showToast("⏪ Restored snapshot from before last import")
+                    sendWidgetUpdateBroadcast()
+                }
+            }.onFailure { err ->
+                showToast(err.message ?: "No pre-import restore point available")
             }
         }
     }
@@ -1776,10 +1930,16 @@ class SanctuaryViewModel(
                 val payload = EncryptedBackupCodec.importSyncToken(token)
                 EncryptedBackupCodec.decryptAppState(payload, passphrase)
             }.onSuccess { restored ->
+                val snapshotJson = runCatching { repository.buildNativeExportJson() }.getOrNull()
+                if (snapshotJson != null) {
+                    safManager.savePreImportRestorePoint(snapshotJson).onSuccess { ts ->
+                        _preImportRestorePointMs.value = ts
+                    }
+                }
                 repository.persistFullState(restored, importSource = "encrypted_sync_token")
                 scheduler.scheduleAllFromRoom()
                 refreshAlarmHealth()
-                showToast("🔓 Decrypted & restored sanctuary!")
+                showToast("🔓 Decrypted & restored sanctuary! (Restore point saved)")
                 sendWidgetUpdateBroadcast()
             }.onFailure { err ->
                 showToast("Decrypt failed: ${err.message}")

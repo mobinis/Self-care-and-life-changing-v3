@@ -13,11 +13,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -29,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,12 +41,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.selfcarehero.nativeapp.domain.PinAttemptLimiter
+import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.PinSecurity
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.performIfEnabled
@@ -49,17 +57,42 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun PinLockGateScreen(
+    modifier: Modifier = Modifier,
     title: String = "Self-Care Hero",
     subtitle: String = "Enter your 4-digit PIN to access your sanctuary",
     storedHash: String,
+    lockoutState: PinLockoutState = PinLockoutState(),
+    biometricEnabled: Boolean = false,
+    onAttemptPin: ((String) -> Boolean)? = null,
     onUnlocked: () -> Unit,
-    onDismiss: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    onDismiss: (() -> Unit)? = null
 ) {
-    var pinInput by remember { mutableStateOf("") }
-    var isError by remember { mutableStateOf(false) }
+    // OWASP MASVS: Prevent screenshots and Recents thumbnails while PIN/Lock gate is visible
+    ScreenSecurityEffect(secure = true)
+
+    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val style = LocalSanctuaryStyle.current
+
+    var pinInput by remember { mutableStateOf("") }
+    var isError by remember { mutableStateOf(false) }
+    var biometricError by remember { mutableStateOf<String?>(null) }
+    var remainingCooldownSec by remember(lockoutState.lockedUntilEpochMs) {
+        mutableIntStateOf(PinAttemptLimiter.remainingCooldownSeconds(lockoutState))
+    }
+
+    val biometricReady = remember(context, biometricEnabled) {
+        biometricEnabled && BiometricAuthHelper.canAuthenticate(context)
+    }
+
+    LaunchedEffect(lockoutState.lockedUntilEpochMs) {
+        while (true) {
+            val rem = PinAttemptLimiter.remainingCooldownSeconds(lockoutState)
+            remainingCooldownSec = rem
+            if (rem <= 0) break
+            delay(500L)
+        }
+    }
 
     LaunchedEffect(isError) {
         if (isError) {
@@ -69,13 +102,30 @@ fun PinLockGateScreen(
         }
     }
 
+    fun triggerBiometricPrompt() {
+        BiometricAuthHelper.showPrompt(
+            context = context,
+            title = title,
+            subtitle = "Verify your identity to unlock",
+            onSuccess = {
+                biometricError = null
+                haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
+                onUnlocked()
+            },
+            onError = { msg ->
+                biometricError = msg
+            }
+        )
+    }
+
     fun handleDigit(digit: String) {
-        if (pinInput.length >= 4 || isError) return
+        if (pinInput.length >= 4 || isError || remainingCooldownSec > 0) return
         haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.TextHandleMove)
         val next = pinInput + digit
         pinInput = next
         if (next.length == 4) {
-            if (PinSecurity.verifyPin(next, storedHash)) {
+            val verified = onAttemptPin?.invoke(next) ?: PinSecurity.verifyPin(next, storedHash)
+            if (verified) {
                 haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
                 onUnlocked()
             } else {
@@ -91,6 +141,7 @@ fun PinLockGateScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -120,10 +171,20 @@ fun PinLockGateScreen(
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(6.dp))
+            val statusMessage = when {
+                remainingCooldownSec > 0 -> "Too many incorrect attempts. Try again in ${remainingCooldownSec}s."
+                isError -> "Incorrect PIN. Try again."
+                !biometricError.isNullOrBlank() -> biometricError!!
+                else -> subtitle
+            }
             Text(
-                text = if (isError) "Incorrect PIN. Try again." else subtitle,
+                text = statusMessage,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (isError || remainingCooldownSec > 0 || !biometricError.isNullOrBlank()) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 textAlign = TextAlign.Center
             )
 
@@ -133,12 +194,12 @@ fun PinLockGateScreen(
                 repeat(4) { idx ->
                     val filled = pinInput.length > idx
                     val dotColor = when {
-                        isError -> MaterialTheme.colorScheme.error
+                        isError || remainingCooldownSec > 0 -> MaterialTheme.colorScheme.error
                         filled -> MaterialTheme.colorScheme.primary
                         else -> MaterialTheme.colorScheme.background
                     }
                     val borderColor = when {
-                        isError -> MaterialTheme.colorScheme.error
+                        isError || remainingCooldownSec > 0 -> MaterialTheme.colorScheme.error
                         filled -> MaterialTheme.colorScheme.primary
                         else -> MaterialTheme.colorScheme.outline
                     }
@@ -160,6 +221,7 @@ fun PinLockGateScreen(
                 listOf("7", "8", "9"),
                 listOf("", "0", "DEL")
             )
+            val padEnabled = remainingCooldownSec <= 0
             Column(
                 modifier = Modifier.widthIn(max = 300.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -180,6 +242,7 @@ fun PinLockGateScreen(
                                             pinInput = pinInput.dropLast(1)
                                         }
                                     },
+                                    enabled = padEnabled,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(56.dp)
@@ -191,6 +254,7 @@ fun PinLockGateScreen(
                             } else {
                                 Button(
                                     onClick = { handleDigit(key) },
+                                    enabled = padEnabled,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(56.dp),
@@ -213,9 +277,25 @@ fun PinLockGateScreen(
                 }
             }
 
+            if (biometricReady) {
+                Spacer(modifier = Modifier.height(16.dp))
+                OutlinedButton(
+                    onClick = { triggerBiometricPrompt() },
+                    modifier = Modifier.height(48.dp),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Icon(Icons.Default.Fingerprint, contentDescription = "Unlock with biometrics")
+                    Spacer(Modifier.width(8.dp))
+                    Text("Unlock with Biometrics")
+                }
+            }
+
             if (onDismiss != null) {
-                Spacer(modifier = Modifier.height(20.dp))
-                OutlinedButton(onClick = onDismiss) {
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.height(48.dp)
+                ) {
                     Text("Go Back")
                 }
             }

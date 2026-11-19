@@ -14,7 +14,14 @@ object AlarmWatchdogPolicy {
         val missingPlanKeys: List<String>,
         val hardClockDesynced: Boolean,
         val needsReschedule: Boolean
-    )
+    ) {
+        val reason: String
+            get() = buildList {
+                if (overdueMissedRecords.isNotEmpty()) add("overdue=${overdueMissedRecords.size}")
+                if (missingPlanKeys.isNotEmpty()) add("missing=${missingPlanKeys.size}")
+                if (hardClockDesynced) add("clock_desynced")
+            }.ifEmpty { listOf("in_sync") }.joinToString(",")
+    }
 
     fun evaluateWatchdog(
         persistedRecords: List<AlarmInstanceRecord>,

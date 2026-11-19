@@ -7,7 +7,9 @@ import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BackupEngine
 import com.selfcarehero.nativeapp.domain.BackupValidationResult
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.EncryptedBackupCodec
 import com.selfcarehero.nativeapp.domain.FrictionLogEntry
+import com.selfcarehero.nativeapp.domain.JournalTextCipher
 import com.selfcarehero.nativeapp.domain.MultiDayAlarm
 import com.selfcarehero.nativeapp.domain.SM2ReviewOutput
 import com.selfcarehero.nativeapp.domain.SanctuaryJson
@@ -18,7 +20,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 
-class SanctuaryRepository(context: Context) {
+class SanctuaryRepository(
+    context: Context,
+    private val atRestCipher: JournalTextCipher = AndroidKeystoreJournalCipher.default()
+) {
     private val appContext = context.applicationContext
     val db: AppDatabase = AppDatabase.getInstance(appContext)
     val dao: SanctuaryDao = db.sanctuaryDao()
@@ -29,7 +34,8 @@ class SanctuaryRepository(context: Context) {
             SeedDataFactory.createInitialState()
         } else {
             try {
-                SanctuaryJson.decodeFromString(AppState.serializer(), vault.fullStateJson)
+                val decodedJson = atRestCipher.decrypt(vault.fullStateJson)
+                SanctuaryJson.decodeFromString(AppState.serializer(), decodedJson)
             } catch (_: Exception) {
                 SeedDataFactory.createInitialState()
             }
@@ -38,12 +44,14 @@ class SanctuaryRepository(context: Context) {
 
     val alarmsFlow: Flow<List<AlarmReminderEntity>> = dao.observeAlarms()
     val frictionLogsFlow: Flow<List<FrictionLogEntity>> = dao.observeFrictionLogs()
+    val alarmEventsFlow: Flow<List<AlarmEventEntity>> = dao.observeAlarmEvents()
 
     suspend fun ensureInitialized(): AppState {
         val vault = dao.getPrimaryVaultSync()
         if (vault != null) {
             return try {
-                SanctuaryJson.decodeFromString(AppState.serializer(), vault.fullStateJson)
+                val decodedJson = atRestCipher.decrypt(vault.fullStateJson)
+                SanctuaryJson.decodeFromString(AppState.serializer(), decodedJson)
             } catch (_: Exception) {
                 val seed = SeedDataFactory.createInitialState()
                 persistFullState(seed)
@@ -64,11 +72,12 @@ class SanctuaryRepository(context: Context) {
     ) {
         val migrated = BackupEngine.migrateToLatest(state, nowMs = nowMs)
         val fullJson = SanctuaryJson.encodeToString(migrated)
+        val sealedVaultJson = atRestCipher.encrypt(fullJson)
         val vault = StateVaultEntity(
             singletonKey = "primary",
             schemaVersion = migrated.v,
             updatedAtEpochMs = nowMs,
-            fullStateJson = fullJson
+            fullStateJson = sealedVaultJson
         )
 
         val nodes = migrated.nodes.map { n ->
@@ -149,7 +158,7 @@ class SanctuaryRepository(context: Context) {
                         sourceType = "alert_item",
                         label = a.n,
                         enabled = a.active != false,
-                        deliveryMode = defaultMode,
+                        deliveryMode = a.deliveryMode ?: defaultMode,
                         timesCsv = (a.times ?: listOf(a.tm)).joinToString(","),
                         intervalDays = 1,
                         startDate = DateTimeUtils.todayStr(),
@@ -200,10 +209,10 @@ class SanctuaryRepository(context: Context) {
                 id = j.id,
                 dateStr = j.d,
                 mood = j.m,
-                text = j.t,
+                text = atRestCipher.encrypt(j.t),
                 tagsCsv = j.g.joinToString(","),
                 sessionDate = j.timeBlockingSessionDate,
-                jsonPayload = SanctuaryJson.encodeToString(j)
+                jsonPayload = atRestCipher.encrypt(SanctuaryJson.encodeToString(j))
             )
         }
 
@@ -392,6 +401,16 @@ class SanctuaryRepository(context: Context) {
         return BackupEngine.validateAndPrepareImport(rawJson, current)
     }
 
+    suspend fun previewEncryptedArchive(archiveBytes: ByteArray, passphrase: String): BackupValidationResult {
+        val current = getCurrentAppStateSync()
+        return EncryptedBackupCodec.decryptBackupArchive(archiveBytes, passphrase, currentState = current)
+    }
+
+    suspend fun buildEncryptedArchiveBytes(passphrase: String): ByteArray {
+        val current = getCurrentAppStateSync()
+        return EncryptedBackupCodec.encryptBackupArchive(current, passphrase)
+    }
+
     suspend fun commitValidatedImport(validation: BackupValidationResult): Result<AppState> {
         val parsed = validation.parsedState
             ?: return Result.failure(IllegalArgumentException(validation.error ?: "Invalid backup payload"))
@@ -403,5 +422,25 @@ class SanctuaryRepository(context: Context) {
         val current = getCurrentAppStateSync()
         val payload = BackupEngine.createExportPayload(current, variantId = "native")
         return SanctuaryJson.encodeToString(payload)
+    }
+
+    suspend fun recordAlarmEvent(
+        alarmId: String,
+        eventType: String,
+        detail: String = "",
+        timestampMs: Long = System.currentTimeMillis()
+    ) {
+        val normalizedType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.normalizeEventType(eventType)
+        val safeId = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.sanitizeAlarmId(alarmId)
+        val safeDetail = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.sanitizeTechnicalDetail(detail)
+        dao.recordAlarmEventAndPrune(
+            AlarmEventEntity(
+                timestampMs = timestampMs,
+                alarmId = safeId,
+                eventType = normalizedType,
+                detail = safeDetail
+            ),
+            maxRows = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.MAX_EVENT_ROWS
+        )
     }
 }

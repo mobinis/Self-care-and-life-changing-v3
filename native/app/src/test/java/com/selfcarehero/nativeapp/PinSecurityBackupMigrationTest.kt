@@ -1,23 +1,27 @@
 package com.selfcarehero.nativeapp
 
+import com.selfcarehero.nativeapp.data.AppDatabase
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BackupEngine
 import com.selfcarehero.nativeapp.domain.ConnectedTask
 import com.selfcarehero.nativeapp.domain.MultiDayAlarm
 import com.selfcarehero.nativeapp.domain.NodeItem
+import com.selfcarehero.nativeapp.domain.PinAttemptLimiter
+import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.PinSecurity
 import com.selfcarehero.nativeapp.domain.SanctuaryJson
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -26,14 +30,69 @@ class PinSecurityBackupMigrationTest {
     private val fixedClock = Clock.fixed(Instant.parse("2026-05-15T12:00:00Z"), ZoneId.of("UTC"))
 
     @Test
-    fun pinSecurityProducesSaltedSha256Hash() {
+    fun pinSecurityProducesSaltedPbkdf2HashAndVerifiesLegacySha256() {
         val h1 = PinSecurity.hashPin("1234")
         val h2 = PinSecurity.hashPin("1234")
-        assertEquals(64, h1.length)
-        assertEquals(h1, h2)
+        assertTrue(h1.startsWith("v2\$${PinSecurity.PBKDF2_PIN_ITERATIONS}\$"))
+        assertEquals(4, h1.split('$').size)
+        assertNotEquals(h1, h2) // Random per-hash salt ensures unique outputs
         assertNotEquals("1234", h1)
+        assertFalse(PinSecurity.isLegacyHash(h1))
         assertTrue(PinSecurity.verifyPin("1234", h1))
         assertFalse(PinSecurity.verifyPin("9999", h1))
+
+        // Backward-compatible verification of legacy v1 SHA-256 hashes (auto-upgraded on login)
+        val legacyHash = MessageDigest.getInstance("SHA-256")
+            .digest(("bloomquest_salt_v1" + "1234").toByteArray(StandardCharsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        assertTrue(PinSecurity.isLegacyHash(legacyHash))
+        assertTrue(PinSecurity.verifyPin("1234", legacyHash))
+        assertFalse(PinSecurity.verifyPin("0000", legacyHash))
+    }
+
+    @Test
+    fun pinAttemptLimiterAppliesExponentialCooldownAndResetsOnSuccess() {
+        val t0 = 1_700_000_000_000L
+        var state = PinLockoutState()
+
+        // First 4 failures do not lock out
+        repeat(4) {
+            state = PinAttemptLimiter.recordFailure(state, t0)
+            assertFalse(PinAttemptLimiter.isLockedOut(state, t0))
+        }
+        assertEquals(4, state.failedAttempts)
+
+        // 5th -> 30s, 6th -> 60s, 7th -> 120s, 8th+ -> capped at 300s
+        state = PinAttemptLimiter.recordFailure(state, t0)
+        assertTrue(PinAttemptLimiter.isLockedOut(state, t0))
+        assertEquals(30, PinAttemptLimiter.remainingCooldownSeconds(state, t0))
+
+        state = PinAttemptLimiter.recordFailure(state, t0)
+        assertEquals(60, PinAttemptLimiter.remainingCooldownSeconds(state, t0))
+
+        state = PinAttemptLimiter.recordFailure(state, t0)
+        assertEquals(120, PinAttemptLimiter.remainingCooldownSeconds(state, t0))
+
+        state = PinAttemptLimiter.recordFailure(state, t0)
+        assertEquals(300, PinAttemptLimiter.remainingCooldownSeconds(state, t0))
+
+        state = PinAttemptLimiter.recordFailure(state, t0)
+        assertEquals(300, PinAttemptLimiter.remainingCooldownSeconds(state, t0))
+
+        assertFalse(PinAttemptLimiter.isLockedOut(state, t0 + 301_000L))
+        val cleared = PinAttemptLimiter.recordSuccess()
+        assertEquals(0, cleared.failedAttempts)
+        assertEquals(0L, cleared.lockedUntilEpochMs)
+    }
+
+    @Test
+    fun databaseMigrationsPreserveVersionsThroughRoomV4() {
+        assertEquals(1, AppDatabase.MIGRATION_1_2.startVersion)
+        assertEquals(2, AppDatabase.MIGRATION_1_2.endVersion)
+        assertEquals(2, AppDatabase.MIGRATION_2_3.startVersion)
+        assertEquals(3, AppDatabase.MIGRATION_2_3.endVersion)
+        assertEquals(3, AppDatabase.MIGRATION_3_4.startVersion)
+        assertEquals(4, AppDatabase.MIGRATION_3_4.endVersion)
     }
 
     @Test

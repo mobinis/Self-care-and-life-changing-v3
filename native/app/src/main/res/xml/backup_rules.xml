@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Step 3.2: Exclude sensitive databases, prefs, DataStore, and local restore snapshots from unencrypted Android Auto Backup. -->
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="file" path="datastore" />
+    <exclude domain="file" path="restore_points" />
+    <exclude domain="file" path="imported_media" />
+    <exclude domain="file" path="direct_boot_alarm_snapshot.json" />
+</full-backup-content>

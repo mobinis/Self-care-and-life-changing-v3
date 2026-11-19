@@ -74,6 +74,7 @@ class HardAlarmActivity : ComponentActivity() {
     }
 
     private data class AlarmUiPayload(
+        val uniqueKey: String = "",
         val sourceId: String = "hard_alarm",
         val sourceType: String = "multi_day_alarm",
         val title: String = "Hard Lockscreen Alarm",
@@ -147,6 +148,7 @@ class HardAlarmActivity : ComponentActivity() {
                             val current = payloadState.value
                             AlarmRingingService.stopRinging(applicationContext)
                             scheduler.clearPendingSnooze(current.sourceId)
+                            scheduler.markInstanceDismissed(current.uniqueKey.ifBlank { null }, current.sourceId)
                             clearNotification(current.notifId)
                             scope.launch(Dispatchers.IO) {
                                 repo.logAlarmActionAndFriction(
@@ -189,6 +191,7 @@ class HardAlarmActivity : ComponentActivity() {
                             val current = payloadState.value
                             AlarmRingingService.stopRinging(applicationContext)
                             scheduler.clearPendingSnooze(current.sourceId)
+                            scheduler.markInstanceDismissed(current.uniqueKey.ifBlank { null }, current.sourceId)
                             clearNotification(current.notifId)
                             scope.launch(Dispatchers.IO) {
                                 repo.logAlarmActionAndFriction(
@@ -240,6 +243,7 @@ class HardAlarmActivity : ComponentActivity() {
 
     private fun extractPayload(src: Intent): AlarmUiPayload {
         return AlarmUiPayload(
+            uniqueKey = src.getStringExtra(AlarmReceiver.EXTRA_UNIQUE_KEY) ?: "",
             sourceId = src.getStringExtra(AlarmReceiver.EXTRA_SOURCE_ID) ?: "hard_alarm",
             sourceType = src.getStringExtra(AlarmReceiver.EXTRA_SOURCE_TYPE) ?: "multi_day_alarm",
             title = src.getStringExtra(AlarmReceiver.EXTRA_TITLE) ?: "Hard Lockscreen Alarm",

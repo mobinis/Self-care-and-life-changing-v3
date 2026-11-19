@@ -10,10 +10,14 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
+import java.security.SecureRandom
 import java.time.Clock
 import java.time.Instant
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sqrt
 
 @Serializable
@@ -67,18 +71,106 @@ data class BackupValidationResult(
     val inventoryDiff: List<InventoryDiffItem> = emptyList()
 )
 
+data class PinLockoutState(
+    val failedAttempts: Int = 0,
+    val lockedUntilEpochMs: Long = 0L
+)
+
+/**
+ * Exponential cooldown rate limiter for failed PIN attempts (OWASP MASVS Auth):
+ * 4 free attempts -> 5th fail locks 30s -> 6th 60s -> 7th 120s -> 8th+ 300s (5 minutes).
+ */
+object PinAttemptLimiter {
+    const val FREE_ATTEMPTS_BEFORE_LOCKOUT = 4
+    private const val BASE_LOCKOUT_MS = 30_000L
+    private const val MAX_LOCKOUT_MS = 300_000L
+
+    fun remainingCooldownMs(state: PinLockoutState, nowMs: Long = System.currentTimeMillis()): Long {
+        return max(0L, state.lockedUntilEpochMs - nowMs)
+    }
+
+    fun remainingCooldownSeconds(state: PinLockoutState, nowMs: Long = System.currentTimeMillis()): Int {
+        val rem = remainingCooldownMs(state, nowMs)
+        return if (rem <= 0L) 0 else ((rem + 999L) / 1000L).toInt()
+    }
+
+    fun isLockedOut(state: PinLockoutState, nowMs: Long = System.currentTimeMillis()): Boolean {
+        return remainingCooldownMs(state, nowMs) > 0L
+    }
+
+    fun recordFailure(state: PinLockoutState, nowMs: Long = System.currentTimeMillis()): PinLockoutState {
+        val nextCount = state.failedAttempts + 1
+        if (nextCount <= FREE_ATTEMPTS_BEFORE_LOCKOUT) {
+            return state.copy(failedAttempts = nextCount, lockedUntilEpochMs = 0L)
+        }
+        val exponent = (nextCount - FREE_ATTEMPTS_BEFORE_LOCKOUT - 1).coerceIn(0, 4)
+        val cooldownMs = min(MAX_LOCKOUT_MS, BASE_LOCKOUT_MS shl exponent)
+        return PinLockoutState(
+            failedAttempts = nextCount,
+            lockedUntilEpochMs = nowMs + cooldownMs
+        )
+    }
+
+    fun recordSuccess(): PinLockoutState = PinLockoutState(failedAttempts = 0, lockedUntilEpochMs = 0L)
+}
+
 object PinSecurity {
-    private const val SALT = "bloomquest_salt_v1"
+    private const val LEGACY_SALT = "bloomquest_salt_v1"
+    private const val FORMAT_V2_PREFIX = "v2"
+    const val PBKDF2_PIN_ITERATIONS = 210_000
+    private const val SALT_BYTES = 16
+    private const val HASH_BITS = 256
 
     fun hashPin(pin: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        val bytes = digest.digest((SALT + pin).toByteArray(StandardCharsets.UTF_8))
-        return bytes.joinToString("") { "%02x".format(it) }
+        val salt = ByteArray(SALT_BYTES).also { SecureRandom().nextBytes(it) }
+        return hashPinWithSalt(pin, salt, PBKDF2_PIN_ITERATIONS)
+    }
+
+    fun hashPinWithSalt(
+        pin: String,
+        salt: ByteArray,
+        iterations: Int = PBKDF2_PIN_ITERATIONS
+    ): String {
+        require(salt.size >= 8) { "Salt must be at least 8 bytes" }
+        require(iterations >= 1_000) { "PBKDF2 iterations too low" }
+        val spec = PBEKeySpec(pin.toCharArray(), salt, iterations, HASH_BITS)
+        val derived = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        return "$FORMAT_V2_PREFIX$$iterations$${bytesToHex(salt)}$${bytesToHex(derived)}"
+    }
+
+    fun isLegacyHash(storedHash: String): Boolean {
+        return storedHash.isNotBlank() && !storedHash.startsWith("$FORMAT_V2_PREFIX$")
     }
 
     fun verifyPin(inputPin: String, storedHash: String): Boolean {
         if (storedHash.isBlank()) return true
-        return hashPin(inputPin) == storedHash
+        if (storedHash.startsWith("$FORMAT_V2_PREFIX$")) {
+            val parts = storedHash.split('$')
+            if (parts.size != 4) return false
+            val iterations = parts[1].toIntOrNull() ?: return false
+            if (iterations !in 1_000..2_000_000) return false
+            val salt = hexToBytesOrNull(parts[2]) ?: return false
+            val expected = hexToBytesOrNull(parts[3]) ?: return false
+            val spec = PBEKeySpec(inputPin.toCharArray(), salt, iterations, expected.size * 8)
+            val actual = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+            return MessageDigest.isEqual(expected, actual)
+        }
+        // Backward-compatible verification for legacy v1 unsalted static SHA-256 PINs
+        val legacyExpected = hexToBytesOrNull(storedHash) ?: return false
+        val legacyActual = MessageDigest.getInstance("SHA-256")
+            .digest((LEGACY_SALT + inputPin).toByteArray(StandardCharsets.UTF_8))
+        return MessageDigest.isEqual(legacyExpected, legacyActual)
+    }
+
+    private fun bytesToHex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
+
+    private fun hexToBytesOrNull(hex: String): ByteArray? {
+        if (hex.isEmpty() || hex.length % 2 != 0) return null
+        return runCatching {
+            ByteArray(hex.length / 2) { i ->
+                hex.substring(i * 2, i * 2 + 2).toInt(16).toByte()
+            }
+        }.getOrNull()
     }
 }
 

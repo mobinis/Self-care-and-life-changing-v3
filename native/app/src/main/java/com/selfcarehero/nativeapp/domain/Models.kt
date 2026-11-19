@@ -169,7 +169,8 @@ data class AlertItem(
     val repeatRule: String? = null,
     val pillsCount: Int? = null,
     val pillsLowThreshold: Int? = null,
-    val medNote: String? = null
+    val medNote: String? = null,
+    val deliveryMode: String? = null // 'normal' | 'hard'
 )
 
 @Serializable
@@ -1395,6 +1396,7 @@ data class AppState(
     val lockUrges: Boolean = true,
     val lockAppLaunch: Boolean = false,
     val lockReviews: Boolean? = null,
+    val biometricUnlockEnabled: Boolean? = null,
     val roadmapGoals: List<RoadmapGoal> = emptyList(),
     val roadmapSteps: List<RoadmapStep> = emptyList(),
     val roadmapTags: List<RoadmapTag> = emptyList(),

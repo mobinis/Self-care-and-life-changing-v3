@@ -76,6 +76,30 @@ object AlarmInstanceStateMachine {
         )
     }
 
+    fun createOrUpdateScheduled(
+        existing: AlarmInstanceRecord?,
+        instance: ScheduledAlarmInstance,
+        nowMs: Long
+    ): AlarmInstanceRecord {
+        if (existing == null) return createScheduled(instance, nowMs)
+        return existing.copy(
+            sourceId = instance.sourceId,
+            uniqueKey = instance.uniqueKey,
+            sourceType = instance.sourceType,
+            title = instance.title,
+            message = instance.message,
+            state = AlarmInstanceState.SCHEDULED,
+            deliveryMode = instance.deliveryMode,
+            plannedTriggerMs = instance.triggerAtEpochMs,
+            snoozeUntilMs = null,
+            snoozeMinutes = instance.snoozeDurationMinutes,
+            soundPreset = instance.soundPreset,
+            customAudioUrl = instance.customAudioUrl,
+            vibrationPattern = instance.vibrationPattern,
+            updatedAtMs = nowMs
+        )
+    }
+
     fun transitionToRinging(
         record: AlarmInstanceRecord,
         nowMs: Long
@@ -126,17 +150,61 @@ object AlarmInstanceStateMachine {
         )
     }
 
+    fun handleConcurrentRing(
+        currentlyRinging: AlarmInstanceRecord,
+        incoming: AlarmInstanceRecord,
+        nowMs: Long
+    ): Pair<AlarmInstanceRecord, AlarmInstanceRecord> {
+        val prevOutcome = if (currentlyRinging.uniqueKey != incoming.uniqueKey) {
+            transitionToMissed(currentlyRinging, nowMs)
+        } else {
+            transitionToRinging(currentlyRinging, nowMs)
+        }
+        val nextOutcome = transitionToRinging(incoming, nowMs)
+        return prevOutcome to nextOutcome
+    }
+
+    fun mergeActiveSnoozes(
+        roomRecords: List<AlarmInstanceRecord>,
+        prefSnoozes: List<PendingSnoozeRecord>,
+        nowMs: Long
+    ): List<PendingSnoozeRecord> {
+        val fromRoom = roomRecords
+            .filter { it.state == AlarmInstanceState.SNOOZED && it.effectiveTriggerMs > nowMs }
+            .map { rec ->
+                PendingSnoozeRecord(
+                    uniqueKey = rec.uniqueKey,
+                    sourceId = rec.sourceId,
+                    sourceType = rec.sourceType,
+                    title = rec.title,
+                    message = rec.message,
+                    triggerAtEpochMs = rec.effectiveTriggerMs,
+                    deliveryMode = rec.deliveryMode,
+                    snoozeDurationMinutes = rec.snoozeMinutes.coerceAtLeast(1),
+                    soundPreset = rec.soundPreset,
+                    customAudioUrl = rec.customAudioUrl,
+                    vibrationPattern = rec.vibrationPattern
+                )
+            }
+        val fromPrefs = prefSnoozes.filter { it.triggerAtEpochMs > nowMs }
+        val byKey = linkedMapOf<String, PendingSnoozeRecord>()
+        fromPrefs.forEach { byKey[it.uniqueKey] = it }
+        fromRoom.forEach { byKey[it.uniqueKey] = it }
+        return byKey.values.sortedBy { it.triggerAtEpochMs }
+    }
+
     /**
      * Reconciles persisted instances after a reboot, crash, or clock shift:
      * - Future SCHEDULED and SNOOZED instances remain active and are rescheduled cleanly.
-     * - RINGING instances interrupted by power-off become MISSED.
+     * - RINGING instances interrupted by power-off become MISSED unless in [excludeLiveRingingKeys].
      * - Past-due SCHEDULED/SNOOZED older than [missedGraceMs] become MISSED.
      * - Past-due SCHEDULED/SNOOZED within [missedGraceMs] remain scheduled for immediate catch-up.
      */
     fun reconcileAfterReboot(
         persisted: List<AlarmInstanceRecord>,
         nowMs: Long,
-        missedGraceMs: Long = DEFAULT_MISSED_GRACE_MS
+        missedGraceMs: Long = DEFAULT_MISSED_GRACE_MS,
+        excludeLiveRingingKeys: Set<String> = emptySet()
     ): RebootRecoveryPlan {
         val toSchedule = mutableListOf<AlarmInstanceRecord>()
         val missed = mutableListOf<AlarmInstanceRecord>()
@@ -144,7 +212,9 @@ object AlarmInstanceStateMachine {
         persisted.forEach { record ->
             when (record.state) {
                 AlarmInstanceState.RINGING -> {
-                    missed.add(transitionToMissed(record, nowMs))
+                    if (record.uniqueKey !in excludeLiveRingingKeys) {
+                        missed.add(transitionToMissed(record, nowMs))
+                    }
                 }
                 AlarmInstanceState.SCHEDULED,
                 AlarmInstanceState.SNOOZED -> {

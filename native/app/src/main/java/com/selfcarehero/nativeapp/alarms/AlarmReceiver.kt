@@ -15,6 +15,7 @@ import androidx.core.os.UserManagerCompat
 import com.selfcarehero.nativeapp.MainActivity
 import com.selfcarehero.nativeapp.R
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
+import com.selfcarehero.nativeapp.domain.AlarmInstanceState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -36,6 +37,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 acquire(15_000L)
             }
             try {
+                AlarmChannelManager.recreateDeletedChannelsIfNeeded(appContext)
                 AlarmChannelManager.ensureChannels(appContext)
                 val uniqueKey = intent.getStringExtra(EXTRA_UNIQUE_KEY) ?: ""
                 val sourceId = intent.getStringExtra(EXTRA_SOURCE_ID) ?: "alarm"
@@ -56,6 +58,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     ACTION_MARK_DONE -> {
                         AlarmRingingService.stopRinging(appContext)
                         scheduler.clearPendingSnooze(sourceId)
+                        scheduler.markInstanceDismissed(uniqueKey.ifBlank { null }, sourceId)
                         if (UserManagerCompat.isUserUnlocked(appContext)) {
                             SanctuaryRepository(appContext).logAlarmActionAndFriction(
                                 taskId = sourceId,
@@ -97,6 +100,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     ACTION_DISMISS -> {
                         AlarmRingingService.stopRinging(appContext)
                         scheduler.clearPendingSnooze(sourceId)
+                        scheduler.markInstanceDismissed(uniqueKey.ifBlank { null }, sourceId)
                         if (UserManagerCompat.isUserUnlocked(appContext)) {
                             SanctuaryRepository(appContext).logAlarmActionAndFriction(
                                 taskId = sourceId,
@@ -116,6 +120,12 @@ class AlarmReceiver : BroadcastReceiver() {
                             scheduler.clearPendingSnooze(sourceId)
                         }
                         scheduler.recordAlarmFired(title = title, mode = deliveryMode, firedAtMs = nowMs)
+                        scheduler.recordEventSync(
+                            alarmId = uniqueKey.ifBlank { sourceId },
+                            eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_FIRED,
+                            detail = "mode=$deliveryMode;sourceType=$sourceType",
+                            timestampMs = nowMs
+                        )
 
                         if (UserManagerCompat.isUserUnlocked(appContext)) {
                             val repo = SanctuaryRepository(appContext)
@@ -125,6 +135,14 @@ class AlarmReceiver : BroadcastReceiver() {
                                 status = "fired:$deliveryMode",
                                 nextTrigger = null
                             )
+                            if (uniqueKey.isNotBlank()) {
+                                repo.dao.updateAlarmInstanceStateByKey(
+                                    uniqueKey = uniqueKey,
+                                    state = if (isHard) AlarmInstanceState.RINGING.name else AlarmInstanceState.DISMISSED.name,
+                                    snoozeUntilMs = null,
+                                    updatedAtMs = nowMs
+                                )
+                            }
 
                             if (sourceType != "test") {
                                 // Advance minimum lead by 65 seconds so exact-minute / slight early wakeup never loops same occurrence
@@ -140,11 +158,17 @@ class AlarmReceiver : BroadcastReceiver() {
                                 )
                             }.isSuccess
                             if (!startedService) {
+                                scheduler.recordEventSync(
+                                    alarmId = uniqueKey.ifBlank { sourceId },
+                                    eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_ERROR,
+                                    detail = "fgs_start_rejected_fallback_fsi"
+                                )
                                 // Android 12+ may reject background FGS if SCHEDULE_EXACT_ALARM was denied (inexact fallback).
                                 // Post high-priority FSI notification + best-effort klaxon so the user never silently misses the alarm.
                                 postHardFallbackNotification(
                                     context = appContext,
                                     notifId = notifId,
+                                    uniqueKey = uniqueKey,
                                     sourceId = sourceId,
                                     sourceType = sourceType,
                                     title = title,
@@ -167,6 +191,7 @@ class AlarmReceiver : BroadcastReceiver() {
                             postNormalNotification(
                                 context = appContext,
                                 notifId = notifId,
+                                uniqueKey = uniqueKey,
                                 sourceId = sourceId,
                                 sourceType = sourceType,
                                 title = title,
@@ -204,6 +229,7 @@ class AlarmReceiver : BroadcastReceiver() {
     private fun postHardFallbackNotification(
         context: Context,
         notifId: Int,
+        uniqueKey: String,
         sourceId: String,
         sourceType: String,
         title: String,
@@ -223,6 +249,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP
             )
+            putExtra(EXTRA_UNIQUE_KEY, uniqueKey)
             putExtra(EXTRA_SOURCE_ID, sourceId)
             putExtra(EXTRA_SOURCE_TYPE, sourceType)
             putExtra(EXTRA_TITLE, title)
@@ -243,9 +270,9 @@ class AlarmReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val donePi = buildActionPi(context, ACTION_MARK_DONE, requestCode + 40_000, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
-        val snoozePi = buildActionPi(context, ACTION_SNOOZE, requestCode + 50_000, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
-        val dismissPi = buildActionPi(context, ACTION_DISMISS, requestCode + 60_000, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
+        val donePi = buildActionPi(context, ACTION_MARK_DONE, requestCode + 40_000, uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
+        val snoozePi = buildActionPi(context, ACTION_SNOOZE, requestCode + 50_000, uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
+        val dismissPi = buildActionPi(context, ACTION_DISMISS, requestCode + 60_000, uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
 
         val notification = NotificationCompat.Builder(context, AlarmChannelManager.CHANNEL_HARD_ALARMS)
             .setSmallIcon(R.mipmap.ic_launcher_round)
@@ -270,6 +297,7 @@ class AlarmReceiver : BroadcastReceiver() {
     private fun postNormalNotification(
         context: Context,
         notifId: Int,
+        uniqueKey: String,
         sourceId: String,
         sourceType: String,
         title: String,
@@ -293,8 +321,8 @@ class AlarmReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val donePi = buildActionPi(context, ACTION_MARK_DONE, requestCode + 40_000, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
-        val snoozePi = buildActionPi(context, ACTION_SNOOZE, requestCode + 50_000, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
+        val donePi = buildActionPi(context, ACTION_MARK_DONE, requestCode + 40_000, uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
+        val snoozePi = buildActionPi(context, ACTION_SNOOZE, requestCode + 50_000, uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
 
         val notification = NotificationCompat.Builder(context, AlarmChannelManager.CHANNEL_NORMAL_REMINDERS)
             .setSmallIcon(R.mipmap.ic_launcher_round)
@@ -318,6 +346,7 @@ class AlarmReceiver : BroadcastReceiver() {
         context: Context,
         actionName: String,
         piReqCode: Int,
+        uniqueKey: String,
         sourceId: String,
         sourceType: String,
         title: String,
@@ -335,6 +364,7 @@ class AlarmReceiver : BroadcastReceiver() {
             piReqCode,
             Intent(context, AlarmReceiver::class.java).apply {
                 action = actionName
+                putExtra(EXTRA_UNIQUE_KEY, uniqueKey)
                 putExtra(EXTRA_SOURCE_ID, sourceId)
                 putExtra(EXTRA_SOURCE_TYPE, sourceType)
                 putExtra(EXTRA_TITLE, title)

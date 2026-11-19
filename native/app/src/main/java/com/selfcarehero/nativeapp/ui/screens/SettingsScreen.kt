@@ -42,9 +42,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,15 +54,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
-import com.selfcarehero.nativeapp.domain.PinSecurity
+import com.selfcarehero.nativeapp.domain.PinAttemptLimiter
+import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.components.BiometricAuthHelper
+import com.selfcarehero.nativeapp.ui.components.ScreenSecurityEffect
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -71,15 +78,17 @@ import kotlin.math.roundToInt
 fun SettingsScreen(
     viewModel: SanctuaryViewModel,
     isDarkMode: Boolean,
-    onOpenAlarmHealth: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenAlarmHealth: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val appState by viewModel.appState.collectAsState()
     val alarmHealth by viewModel.alarmHealth.collectAsState()
     val prefs by viewModel.prefs.collectAsState()
     val preview by viewModel.pendingImportPreview.collectAsState()
+    val preImportRestorePointMs by viewModel.preImportRestorePointMs.collectAsState()
     val syncToken by viewModel.encryptedSyncToken.collectAsState()
 
     var subTab by remember { mutableStateOf("profile") } // profile | themes | security | rewards | backup
@@ -109,17 +118,23 @@ fun SettingsScreen(
     var haptics by remember(theme) { mutableStateOf(theme.enableHaptics ?: true) }
     var soundMuted by remember(theme) { mutableStateOf(theme.soundTunePreference == "muted") }
 
-    // PIN drafts
+    // PIN & Biometric drafts
     var newPin by remember { mutableStateOf("") }
     var lockApp by remember(appState.lockAppLaunch) { mutableStateOf(appState.lockAppLaunch) }
     var lockJournal by remember(appState.lockJournal) { mutableStateOf(appState.lockJournal) }
     var lockUrges by remember(appState.lockUrges) { mutableStateOf(appState.lockUrges) }
     var lockReviews by remember(appState.lockReviews) { mutableStateOf(appState.lockReviews ?: true) }
+    val biometricHardwareAvailable = remember(context) { BiometricAuthHelper.canAuthenticate(context) }
+    var biometricEnabled by remember(appState.biometricUnlockEnabled, prefs.biometricUnlockEnabled) {
+        mutableStateOf(appState.biometricUnlockEnabled == true || prefs.biometricUnlockEnabled)
+    }
 
     // Encrypted backup drafts
     var encPassphrase by remember { mutableStateOf("") }
     var pasteToken by remember { mutableStateOf("") }
     var showFactoryResetConfirm by remember { mutableStateOf(false) }
+
+    ScreenSecurityEffect(secure = subTab == "security" || showFactoryResetConfirm)
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -146,6 +161,18 @@ fun SettingsScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) viewModel.previewSafImportFromUri(uri)
+    }
+
+    val exportEncryptedArchiveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        if (uri != null) viewModel.exportEncryptedArchiveToUri(uri, encPassphrase)
+    }
+
+    val importEncryptedArchiveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.previewEncryptedArchiveFromUri(uri, encPassphrase)
     }
 
     LazyColumn(
@@ -314,9 +341,13 @@ fun SettingsScreen(
             }
 
             "security" -> item {
-                SanctuarySectionCard(title = "SHA-256 PIN APP & VAULT LOCK") {
+                SanctuarySectionCard(title = "PBKDF2 PIN & BIOMETRIC VAULT LOCK") {
                     Text(
-                        if (appState.pinLockEnabled) "PIN Lock is ACTIVE across selected modules." else "Enter any 4-digit PIN to protect private vaults.",
+                        if (appState.pinLockEnabled) {
+                            "PIN Lock is ACTIVE (salted PBKDF2-HMAC-SHA256) with attempt rate-limiting and screenshot protection."
+                        } else {
+                            "Enter any 4-digit PIN to protect private vaults with PBKDF2-HMAC-SHA256."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -343,8 +374,34 @@ fun SettingsScreen(
                         Text("Lock Weekly/Monthly Reviews", style = MaterialTheme.typography.bodySmall)
                         Switch(checked = lockReviews, onCheckedChange = { lockReviews = it })
                     }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text("Unlock with Biometrics (Fingerprint / Face)", style = MaterialTheme.typography.bodySmall)
+                            if (!biometricHardwareAvailable) {
+                                Text(
+                                    "Set up fingerprint or face unlock in phone settings to enable biometrics.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = biometricEnabled && biometricHardwareAvailable,
+                            enabled = biometricHardwareAvailable,
+                            onCheckedChange = { biometricEnabled = it }
+                        )
+                    }
                     Button(
-                        onClick = { viewModel.savePinConfiguration(newPin, lockApp, lockJournal, lockUrges, lockReviews) },
+                        onClick = {
+                            viewModel.savePinConfiguration(
+                                rawPin = newPin,
+                                lockAppLaunch = lockApp,
+                                lockJournal = lockJournal,
+                                lockUrges = lockUrges,
+                                lockReviews = lockReviews,
+                                biometricEnabled = biometricEnabled && biometricHardwareAvailable
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -428,19 +485,57 @@ fun SettingsScreen(
                 }
 
                 item {
-                    SanctuarySectionCard(title = "ZERO-KNOWLEDGE AES-GCM-256 SYNC TOKEN") {
+                    SanctuarySectionCard(title = "ENCRYPTED ARCHIVE (.scb ZIP + AES-256-GCM)") {
                         Text(
-                            "Offline-first PBKDF2-SHA256 encrypted backup token (replaces external cloud sync cleanly).",
+                            "Recommended: compresses & encrypts your full backup into a single authenticated .scb archive (PBKDF2 600,000 rounds + AES-GCM-256) and saves a pre-import restore point before overwriting.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         OutlinedTextField(
                             value = encPassphrase,
                             onValueChange = { encPassphrase = it },
-                            label = { Text("Encryption Passphrase (min 4 chars)") },
+                            label = { Text("Archive Passphrase (min 6 chars for .scb)") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            Button(
+                                onClick = {
+                                    exportEncryptedArchiveLauncher.launch("selfcare-hero-backup-${DateTimeUtils.todayStr()}.scb")
+                                },
+                                enabled = encPassphrase.length >= 6,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Export .scb") }
+                            OutlinedButton(
+                                onClick = {
+                                    importEncryptedArchiveLauncher.launch(arrayOf("application/octet-stream", "*/*"))
+                                },
+                                enabled = encPassphrase.isNotEmpty(),
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Decrypt & Preview") }
+                        }
+
+                        if (preImportRestorePointMs != null) {
+                            val rpText = java.time.Instant.ofEpochMilli(preImportRestorePointMs!!)
+                                .atZone(java.time.ZoneId.systemDefault())
+                                .toLocalTime()
+                                .let { "%02d:%02d".format(it.hour, it.minute) }
+                            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        "Pre-import restore snapshot saved ($rpText)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    OutlinedButton(
+                                        onClick = { viewModel.restoreLastPreImportSnapshot() },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("⏪ Restore Pre-Import Snapshot") }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider()
                         Button(
                             onClick = { viewModel.generateEncryptedSyncToken(encPassphrase) },
                             enabled = encPassphrase.length >= 4,
@@ -459,7 +554,6 @@ fun SettingsScreen(
                             }
                         }
 
-                        HorizontalDivider()
                         OutlinedTextField(
                             value = pasteToken,
                             onValueChange = { pasteToken = it },
@@ -470,7 +564,7 @@ fun SettingsScreen(
                             onClick = { viewModel.restoreFromEncryptedSyncToken(pasteToken, encPassphrase) },
                             enabled = pasteToken.isNotBlank() && encPassphrase.isNotBlank(),
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Decrypt & Restore Sanctuary") }
+                        ) { Text("Decrypt Token & Restore") }
                     }
                 }
 
@@ -499,6 +593,21 @@ fun SettingsScreen(
         var resetText by remember { mutableStateOf("") }
         var pinInput by remember { mutableStateOf("") }
         val needsPin = appState.pinLockEnabled && appState.pinHash.isNotBlank()
+        val lockoutState = PinLockoutState(
+            failedAttempts = prefs.pinFailedAttempts,
+            lockedUntilEpochMs = prefs.pinLockedUntilEpochMs
+        )
+        var remainingCooldownSec by remember(lockoutState.lockedUntilEpochMs) {
+            mutableIntStateOf(PinAttemptLimiter.remainingCooldownSeconds(lockoutState))
+        }
+        LaunchedEffect(lockoutState.lockedUntilEpochMs) {
+            while (true) {
+                val rem = PinAttemptLimiter.remainingCooldownSeconds(lockoutState)
+                remainingCooldownSec = rem
+                if (rem <= 0) break
+                delay(500L)
+            }
+        }
         Dialog(onDismissRequest = { showFactoryResetConfirm = false }) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -506,20 +615,39 @@ fun SettingsScreen(
                     Text("Type RESET below to wipe all local data back to the v24 starter state.", style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(value = resetText, onValueChange = { resetText = it }, label = { Text("Type RESET") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (needsPin) {
-                        OutlinedTextField(value = pinInput, onValueChange = { pinInput = it.filter(Char::isDigit).take(4) }, label = { Text("Verify 4-Digit PIN") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(
+                            value = pinInput,
+                            onValueChange = { pinInput = it.filter(Char::isDigit).take(4) },
+                            enabled = remainingCooldownSec <= 0,
+                            label = {
+                                Text(
+                                    if (remainingCooldownSec > 0) "Locked for ${remainingCooldownSec}s"
+                                    else "Verify 4-Digit PIN"
+                                )
+                            },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(onClick = { showFactoryResetConfirm = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
                         Button(
                             onClick = {
-                                val pinOk = !needsPin || PinSecurity.verifyPin(pinInput, appState.pinHash)
-                                if (resetText.trim() == "RESET" && pinOk) {
-                                    viewModel.performFactoryReset()
-                                    showFactoryResetConfirm = false
+                                if (resetText.trim() != "RESET") {
+                                    viewModel.showToast("Type RESET to confirm")
+                                } else if (needsPin && remainingCooldownSec > 0) {
+                                    viewModel.showToast("PIN entry locked for ${remainingCooldownSec}s")
                                 } else {
-                                    viewModel.showToast("Type RESET and enter valid PIN")
+                                    val pinOk = !needsPin || viewModel.verifyPinWithRateLimit(pinInput)
+                                    if (pinOk) {
+                                        viewModel.performFactoryReset()
+                                        showFactoryResetConfirm = false
+                                    } else {
+                                        viewModel.showToast("Invalid PIN")
+                                    }
                                 }
                             },
+                            enabled = !needsPin || remainingCooldownSec <= 0,
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                             modifier = Modifier.weight(1f)
                         ) { Text("Reset") }

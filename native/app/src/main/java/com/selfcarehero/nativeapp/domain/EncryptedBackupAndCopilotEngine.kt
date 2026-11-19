@@ -2,10 +2,17 @@ package com.selfcarehero.nativeapp.domain
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
@@ -28,7 +35,7 @@ data class EncryptedCloudPayload(
     val version: Int = 1,
     val algorithm: String = "AES-GCM-256",
     val kdf: String = "PBKDF2-SHA256",
-    val iterations: Int = 100_000,
+    val iterations: Int = EncryptedBackupCodec.PBKDF2_ITERATIONS,
     val saltHex: String,
     val ivHex: String,
     val ciphertextHex: String,
@@ -39,13 +46,20 @@ data class EncryptedCloudPayload(
 )
 
 /**
- * Zero-knowledge client-side backup encryption matching src/utils/cloudCryptoBackup.ts:
- * PBKDF2WithHmacSHA256 (100,000 iterations) + AES-256-GCM (96-bit IV, 128-bit auth tag).
+ * Zero-knowledge client-side backup encryption (Playbook Step 3.1):
+ * PBKDF2WithHmacSHA256 (600,000 iterations per OWASP guidance) + AES-256-GCM (96-bit IV, 128-bit auth tag).
+ * Supports both ZIP-compressed binary `.scb` backup archives and Base64 sync tokens (with legacy 100k decrypt).
  */
 object EncryptedBackupCodec {
-    private const val PBKDF2_ITERATIONS = 100_000
+    const val PBKDF2_ITERATIONS = 600_000
+    const val MAX_BACKUP_BYTES = 25 * 1024 * 1024 // 25 MiB cap against memory exhaustion / zip bombs
+    private const val ARCHIVE_MAGIC = "SCHB1"
+    private const val ARCHIVE_VERSION = 1
     private const val KEY_LENGTH_BITS = 256
     private const val GCM_TAG_BITS = 128
+    private const val SALT_BYTES = 16
+    private const val IV_BYTES = 12
+    private const val ZIP_ENTRY_NAME = "backup.json"
 
     fun encryptAppState(
         state: AppState,
@@ -59,8 +73,8 @@ object EncryptedBackupCodec {
         val plaintextBytes = rawJson.toByteArray(StandardCharsets.UTF_8)
 
         val rng = SecureRandom()
-        val salt = ByteArray(16).also { rng.nextBytes(it) }
-        val iv = ByteArray(12).also { rng.nextBytes(it) }
+        val salt = ByteArray(SALT_BYTES).also { rng.nextBytes(it) }
+        val iv = ByteArray(IV_BYTES).also { rng.nextBytes(it) }
 
         val key = deriveAesKey(passphrase, salt, PBKDF2_ITERATIONS)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -122,6 +136,172 @@ object EncryptedBackupCodec {
             String(Base64.getDecoder().decode(cleaned), StandardCharsets.UTF_8)
         }.getOrElse { cleaned }
         return SanctuaryJson.decodeFromString(EncryptedCloudPayload.serializer(), jsonText)
+    }
+
+    /**
+     * Packs an ExportPayload into a ZIP stream ("backup.json"), then encrypts with AES-256-GCM
+     * using PBKDF2-HMAC-SHA256 (600k iterations) and header-bound AAD.
+     */
+    fun encryptBackupArchive(
+        state: AppState,
+        passphrase: String,
+        iterations: Int = PBKDF2_ITERATIONS,
+        nowMs: Long = System.currentTimeMillis()
+    ): ByteArray {
+        require(passphrase.length >= 6) { "Archive backup passphrase must be at least 6 characters" }
+        require(iterations in 1_000..2_000_000) { "Invalid PBKDF2 iteration count" }
+
+        val payload = BackupEngine.createExportPayload(state, variantId = "native_scb", nowMs = nowMs)
+        val payloadJson = SanctuaryJson.encodeToString(payload).toByteArray(StandardCharsets.UTF_8)
+        require(payloadJson.size <= MAX_BACKUP_BYTES) { "Export exceeds maximum backup limit (${MAX_BACKUP_BYTES / (1024 * 1024)} MiB)." }
+
+        val zipBytes = ByteArrayOutputStream().use { rawOut ->
+            ZipOutputStream(rawOut).use { zos ->
+                val entry = ZipEntry(ZIP_ENTRY_NAME).apply { time = nowMs }
+                zos.putNextEntry(entry)
+                zos.write(payloadJson)
+                zos.closeEntry()
+            }
+            rawOut.toByteArray()
+        }
+
+        val rng = SecureRandom()
+        val salt = ByteArray(SALT_BYTES).also { rng.nextBytes(it) }
+        val iv = ByteArray(IV_BYTES).also { rng.nextBytes(it) }
+        val header = buildArchiveHeader(ARCHIVE_VERSION, iterations, salt, iv)
+
+        val key = deriveAesKey(passphrase, salt, iterations)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
+        cipher.updateAAD(header)
+        val ciphertext = cipher.doFinal(zipBytes)
+
+        return ByteArrayOutputStream(header.size + ciphertext.size).use { out ->
+            out.write(header)
+            out.write(ciphertext)
+            out.toByteArray()
+        }
+    }
+
+    /**
+     * Authenticates header + decrypts AES-256-GCM archive, safely extracts "backup.json"
+     * with zip-slip and zip-bomb caps, and runs full BackupEngine validation.
+     */
+    fun decryptBackupArchive(
+        archiveBytes: ByteArray,
+        passphrase: String,
+        currentState: AppState? = null,
+        maxBytes: Int = MAX_BACKUP_BYTES
+    ): BackupValidationResult {
+        if (passphrase.isEmpty()) {
+            return BackupValidationResult(valid = false, error = "Passphrase is required to open encrypted backup.")
+        }
+        val minSize = 5 + 4 + 4 + SALT_BYTES + IV_BYTES + 16 + 1
+        if (archiveBytes.size < minSize) {
+            return BackupValidationResult(valid = false, error = "Encrypted backup file is truncated or too small.")
+        }
+        if (archiveBytes.size > maxBytes) {
+            return BackupValidationResult(
+                valid = false,
+                error = "Encrypted backup exceeds maximum safe size (${maxBytes / (1024 * 1024)} MiB)."
+            )
+        }
+
+        val input = DataInputStream(ByteArrayInputStream(archiveBytes))
+        val magicBytes = ByteArray(5)
+        input.readFully(magicBytes)
+        val magic = String(magicBytes, StandardCharsets.US_ASCII)
+        if (magic != ARCHIVE_MAGIC) {
+            return BackupValidationResult(valid = false, error = "Unrecognized encrypted backup header (expected .scb archive).")
+        }
+        val version = input.readInt()
+        if (version != ARCHIVE_VERSION) {
+            return BackupValidationResult(valid = false, error = "Unsupported encrypted backup format version: v$version.")
+        }
+        val iterations = input.readInt()
+        if (iterations !in 1_000..2_000_000) {
+            return BackupValidationResult(valid = false, error = "Corrupted KDF iteration count in backup header.")
+        }
+        val salt = ByteArray(SALT_BYTES).also { input.readFully(it) }
+        val iv = ByteArray(IV_BYTES).also { input.readFully(it) }
+
+        val headerLen = 5 + 4 + 4 + SALT_BYTES + IV_BYTES
+        val header = archiveBytes.copyOfRange(0, headerLen)
+        val ciphertext = archiveBytes.copyOfRange(headerLen, archiveBytes.size)
+
+        val zipBytes = try {
+            val key = deriveAesKey(passphrase, salt, iterations)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
+            cipher.updateAAD(header)
+            cipher.doFinal(ciphertext)
+        } catch (_: Exception) {
+            return BackupValidationResult(
+                valid = false,
+                error = "Decryption failed: wrong passphrase, tampered header, or damaged file."
+            )
+        }
+
+        val jsonText = try {
+            extractJsonFromZipBounded(zipBytes, maxBytes)
+        } catch (err: Exception) {
+            return BackupValidationResult(
+                valid = false,
+                error = err.message ?: "Encrypted archive contained unreadable zip content."
+            )
+        }
+
+        return BackupEngine.validateAndPrepareImport(jsonText, currentState)
+    }
+
+    private fun buildArchiveHeader(
+        version: Int,
+        iterations: Int,
+        salt: ByteArray,
+        iv: ByteArray
+    ): ByteArray {
+        return ByteArrayOutputStream(5 + 4 + 4 + salt.size + iv.size).use { raw ->
+            DataOutputStream(raw).use { dos ->
+                dos.write(ARCHIVE_MAGIC.toByteArray(StandardCharsets.US_ASCII))
+                dos.writeInt(version)
+                dos.writeInt(iterations)
+                dos.write(salt)
+                dos.write(iv)
+            }
+            raw.toByteArray()
+        }
+    }
+
+    private fun extractJsonFromZipBounded(zipBytes: ByteArray, maxBytes: Int): String {
+        ZipInputStream(ByteArrayInputStream(zipBytes)).use { zis ->
+            var entry = zis.nextEntry
+            while (entry != null) {
+                if (!entry.isDirectory) {
+                    val name = entry.name
+                    if (name.contains("..") || name.startsWith("/") || name.startsWith("\\")) {
+                        throw IllegalArgumentException("Unsafe zip path rejected.")
+                    }
+                    if (name == ZIP_ENTRY_NAME || name.endsWith(".json")) {
+                        val out = ByteArrayOutputStream()
+                        val buf = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val read = zis.read(buf)
+                            if (read <= 0) break
+                            total += read
+                            if (total > maxBytes) {
+                                throw IllegalArgumentException("Decompressed backup exceeds safe size limit.")
+                            }
+                            out.write(buf, 0, read)
+                        }
+                        return String(out.toByteArray(), StandardCharsets.UTF_8)
+                    }
+                }
+                zis.closeEntry()
+                entry = zis.nextEntry
+            }
+        }
+        throw IllegalArgumentException("Missing backup.json inside encrypted archive.")
     }
 
     private fun deriveAesKey(passphrase: String, salt: ByteArray, iterations: Int): SecretKeySpec {

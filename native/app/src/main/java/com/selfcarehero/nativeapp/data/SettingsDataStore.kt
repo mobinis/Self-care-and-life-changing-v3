@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.selfcarehero.nativeapp.domain.AppState
+import com.selfcarehero.nativeapp.domain.PinAttemptLimiter
+import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.PinSecurity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -33,6 +35,9 @@ data class UserPreferencesSnapshot(
     val lockUrges: Boolean = false,
     val lockAppLaunch: Boolean = false,
     val lockReviews: Boolean = false,
+    val biometricUnlockEnabled: Boolean = false,
+    val pinFailedAttempts: Int = 0,
+    val pinLockedUntilEpochMs: Long = 0L,
     val defaultDeliveryMode: String = "normal",
     val allowHardAlarms: Boolean = true,
     val quietHoursStart: String = "22:30",
@@ -62,6 +67,9 @@ class SettingsDataStore(context: Context) {
         val LOCK_URGES = booleanPreferencesKey("lock_urges")
         val LOCK_APP_LAUNCH = booleanPreferencesKey("lock_app_launch")
         val LOCK_REVIEWS = booleanPreferencesKey("lock_reviews")
+        val BIOMETRIC_UNLOCK_ENABLED = booleanPreferencesKey("biometric_unlock_enabled")
+        val PIN_FAILED_ATTEMPTS = intPreferencesKey("pin_failed_attempts")
+        val PIN_LOCKED_UNTIL_MS = longPreferencesKey("pin_locked_until_ms")
         val DEFAULT_DELIVERY_MODE = stringPreferencesKey("default_delivery_mode")
         val ALLOW_HARD_ALARMS = booleanPreferencesKey("allow_hard_alarms")
         val QUIET_HOURS_START = stringPreferencesKey("quiet_hours_start")
@@ -88,6 +96,9 @@ class SettingsDataStore(context: Context) {
             lockUrges = prefs[Keys.LOCK_URGES] ?: false,
             lockAppLaunch = prefs[Keys.LOCK_APP_LAUNCH] ?: false,
             lockReviews = prefs[Keys.LOCK_REVIEWS] ?: false,
+            biometricUnlockEnabled = prefs[Keys.BIOMETRIC_UNLOCK_ENABLED] ?: false,
+            pinFailedAttempts = prefs[Keys.PIN_FAILED_ATTEMPTS] ?: 0,
+            pinLockedUntilEpochMs = prefs[Keys.PIN_LOCKED_UNTIL_MS] ?: 0L,
             defaultDeliveryMode = prefs[Keys.DEFAULT_DELIVERY_MODE] ?: "normal",
             allowHardAlarms = prefs[Keys.ALLOW_HARD_ALARMS] ?: true,
             quietHoursStart = prefs[Keys.QUIET_HOURS_START] ?: "22:30",
@@ -126,9 +137,11 @@ class SettingsDataStore(context: Context) {
         lockApp: Boolean = false,
         lockJournal: Boolean = false,
         lockUrges: Boolean = false,
-        lockReviews: Boolean = false
+        lockReviews: Boolean = false,
+        biometricEnabled: Boolean = false,
+        precomputedHash: String? = null
     ) {
-        val hash = if (rawPin.isBlank()) "" else PinSecurity.hashPin(rawPin)
+        val hash = precomputedHash ?: if (rawPin.isBlank()) "" else PinSecurity.hashPin(rawPin)
         dataStore.edit { prefs ->
             prefs[Keys.PIN_LOCK_ENABLED] = hash.isNotBlank()
             prefs[Keys.PIN_HASH] = hash
@@ -136,6 +149,30 @@ class SettingsDataStore(context: Context) {
             prefs[Keys.LOCK_JOURNAL] = lockJournal && hash.isNotBlank()
             prefs[Keys.LOCK_URGES] = lockUrges && hash.isNotBlank()
             prefs[Keys.LOCK_REVIEWS] = lockReviews && hash.isNotBlank()
+            prefs[Keys.BIOMETRIC_UNLOCK_ENABLED] = biometricEnabled && hash.isNotBlank()
+            prefs[Keys.PIN_FAILED_ATTEMPTS] = 0
+            prefs[Keys.PIN_LOCKED_UNTIL_MS] = 0L
+        }
+    }
+
+    suspend fun recordPinFailure(nowMs: Long = System.currentTimeMillis()): PinLockoutState {
+        var nextState = PinLockoutState()
+        dataStore.edit { prefs ->
+            val current = PinLockoutState(
+                failedAttempts = prefs[Keys.PIN_FAILED_ATTEMPTS] ?: 0,
+                lockedUntilEpochMs = prefs[Keys.PIN_LOCKED_UNTIL_MS] ?: 0L
+            )
+            nextState = PinAttemptLimiter.recordFailure(current, nowMs)
+            prefs[Keys.PIN_FAILED_ATTEMPTS] = nextState.failedAttempts
+            prefs[Keys.PIN_LOCKED_UNTIL_MS] = nextState.lockedUntilEpochMs
+        }
+        return nextState
+    }
+
+    suspend fun resetPinAttempts() {
+        dataStore.edit { prefs ->
+            prefs[Keys.PIN_FAILED_ATTEMPTS] = 0
+            prefs[Keys.PIN_LOCKED_UNTIL_MS] = 0L
         }
     }
 
@@ -175,6 +212,7 @@ class SettingsDataStore(context: Context) {
                 prefs[Keys.LOCK_JOURNAL] = state.lockJournal == true
                 prefs[Keys.LOCK_URGES] = state.lockUrges == true
                 prefs[Keys.LOCK_REVIEWS] = state.lockReviews == true
+                prefs[Keys.BIOMETRIC_UNLOCK_ENABLED] = state.biometricUnlockEnabled == true
             }
             if (importSource != null) {
                 prefs[Keys.LAST_IMPORT_TIMESTAMP] = nowMs

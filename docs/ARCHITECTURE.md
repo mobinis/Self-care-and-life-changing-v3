@@ -132,6 +132,7 @@ Chunk 2 will implement an offline SAF picker (`ACTION_OPEN_DOCUMENT`) inside `na
 - **2026-11-17 (Alarm Hardening Audit Follow-Up):** Deep side-by-side audit against DeskClock & Fossify Clock closed 7 concrete reliability edge cases: `ForegroundServiceStartNotAllowedException` FSI fallback notification in `AlarmReceiver`, persisted `PendingSnoozeRecord` restoration across reboots/reschedules, overlapping-alarm Missed handoff + `ACTION_RESUME_RINGING` in `AlarmRingingService`, failed `MediaPlayer.release()` + `hasVibrator()` guard in `AlarmKlaxonPlayer`, `STREAM_ALARM` volume key binding + snooze cleanup in `HardAlarmActivity`, `AlarmClockInfo.showIntent` deep-link to `SanctuaryRoute.REMINDERS` in `MainActivity`, `rescheduleAlarms = true` on block check-in/shutdown + 10s test preflight permission warnings, and accurate `BootReceiver` doc sync.
 
 - **2026-11-18 (Hardening Part 1):** Upgraded `compileSdk = 36` and `targetSdk = 36` (Android 16), enabled `android:enableOnBackInvokedCallback="true"`, verified zero `onBackPressed()` or edge-to-edge opt-out usages, and created `docs/HARDENING.md` as the hardening scoreboard + Android 16/17 + MASVS + deletion tracker.
+- **2026-11-19 (Hardening Part 2–3):** Verified all 67 alarm/domain unit tests + `lintDebug` (0 errors); added OWASP 600,000-iteration PBKDF2 + AES-256-GCM ZIP `.scb` archive backup/restore via SAF (`MAX_BACKUP_BYTES = 25 MiB`, header AAD, zip-slip/bomb caps), encrypted pre-import restore points, `backup_rules.xml` / `data_extraction_rules.xml` DB exclusions, and `AndroidKeystoreJournalCipher` local-at-rest AEAD encryption on Room journal & vault payloads.
 
 ---
 
@@ -144,19 +145,28 @@ Chunk 2 will implement an offline SAF picker (`ACTION_OPEN_DOCUMENT`) inside `na
 - **Play Store Caveats:**
   - `USE_EXACT_ALARM` is ideal for personal sideloading (auto-granted), but Google Play restricts `USE_EXACT_ALARM` strictly to declared alarm-clock / calendar apps. If publishing a habit app to Play Store later, remove `USE_EXACT_ALARM` and rely solely on user-granted `SCHEDULE_EXACT_ALARM`.
   - Android OS guarantees that force-stopping any app from System Settings cancels scheduled `AlarmManager` triggers until the user opens the app again; Samsung One UI / Xiaomi MIUI autostart & battery guidance in `AlarmHealthCheckSection` mitigates OS background killing.
-- **Signing & Coexistence:** Release `applicationId` stays `com.aistudio.selfcarehero.kzpvqw.native` so v3.0.0 installs cleanly alongside any legacy v2.5.0 WebView build without signature collisions. Keep the single external release keystore outside the repo so every future native upgrade installs seamlessly in-place.
+- **Signing & Coexistence:** Release `applicationId` stays `com.aistudio.selfcarehero.kzpvqw.native` until user confirms a permanent reverse-domain ID (`com.selfcarehero.app` recommended). Keep the single external release keystore outside the repo so every future native upgrade installs seamlessly in-place.
 
 ---
 
 ## 9. Manual Physical Phone Test Checklist (Priority Alarm Verification)
 
-Run these checks on the real phone before deleting legacy `app/`, `android/`, `src/`, or `build_apk_tmp/`:
-1. **Alarm Health Check Preflight & Permission Denials:** Deny Notifications, Exact Alarms, Full-Screen Intent, and Battery Exemption -> open **Alarms -> Health Check** -> verify every failing item shows a 1-tap **Fix** button, tap each fix button to grant in OS Settings, return, and verify the score reads healthy.
-2. **Screen On:** Tap **"Test alarm in 10 seconds"**, keep the screen on and unlocked, and confirm the high-priority heads-up notification + `AlarmRingingService` sound/vibration fires at 10s with working **Done / Snooze / Dismiss** actions.
-3. **Screen Locked:** Tap **"Test alarm in 10 seconds"** and immediately lock the phone. Confirm `HardAlarmActivity` turns the screen on over the lockscreen, ramps up alarm audio + vibration cleanly, ignores Back-key bypass, and requires Friction Reason selection to Snooze/Dismiss.
-4. **App Swiped Away:** Arm an alarm or 10s test, swipe Self-Care Hero out of the Recent Apps switcher, wait (both screen on and screen locked), and verify the alarm still fires cleanly (note: do *not* Force Stop in OS Settings).
-5. **After Reboot:** Schedule an active alarm, reboot the phone, unlock once after boot, and verify `BootReceiver` automatically re-arms AlarmManager and the alarm rings at its scheduled time without manually opening Self-Care Hero.
-6. **Do Not Disturb (DND):** Enable Android Do Not Disturb, check **Alarm Health Check -> 9. Do Not Disturb**, grant channel DND override if prompted, run **"Test alarm in 10 seconds"**, and verify hard alarm audio + vibration still break through.
-7. **Battery Saver:** Turn on Android **Battery Saver**, run **"Test alarm in 10 seconds"** (both hard `setAlarmClock` alarm and normal reminder), and verify timely wake without Doze deferral.
-8. **Legacy Data Import:** Export a `.json` backup from the older web/WebView app (Schema v19–v24), open **Settings > Backup & Reset > Import JSON**, verify counts in preview, tap **Restore All**, and verify alarms automatically reschedule in **Alarm Health Check**.
+See `docs/PHONE_TEST_LIST.md` for the full 14-scenario real-phone alarm matrix (including screen on/locked, swiped away, reboot before/after unlock, DND, Battery Saver, same-minute collisions, timezone/clock shifts, permission revocation, airplane mode, and active phone call audio focus).
+
+---
+
+## 10. Future Multi-Device Sync Architecture (Design Only — Step 3.4, Not Built)
+
+If cross-device sync is requested later, **no proprietary backend server or plaintext cloud database** should ever be added. Two zero-knowledge designs fit Self-Care Hero cleanly:
+
+1. **Option A (Zero-Permission, Zero-OAuth Default): SAF Synced-Folder `.scb` Envelope (`ACTION_OPEN_DOCUMENT_TREE`)**
+   - User grants persisted read/write access (`takePersistableUriPermission`) to one folder inside an external sync provider already on their phone (Syncthing, Nextcloud, Google Drive folder, FolderSync, Proton Drive).
+   - App writes monotonically versioned, timestamped `.scb` archives (`selfcare-sync-<deviceId>-<epochMs>.scb`) encrypted with the same **PBKDF2-HMAC-SHA256 (600,000 rounds) + AES-256-GCM + zip-bounded `ExportPayload`** envelope (`EncryptedBackupCodec`).
+   - On open/foreground, compare latest remote `.scb` header/checksum against `lastImportedSyncTimestamp`: prompt user with the existing `BackupValidationResult` inventory diff modal before applying (never silently clobber newer local edits).
+
+2. **Option B (Optional Convenience): Google Drive `drive.appdata` Encrypted Blob**
+   - Uses narrowest OAuth scope (`DriveScopes.DRIVE_APPDATA`) to store a single private, hidden `selfcare-vault.scb` file unreadable by any third-party app.
+   - All encryption/decryption remains 100% client-side in `EncryptedBackupCodec` before bytes ever cross TLS; server compromises expose only ciphertext.
+   - **Conflict Resolution Strategy:** Device-stamped monotonic `updatedAtEpochMs` + explicit 3-way field/collection merge preview (union append for append-only logs `ev`, `jr`, `urges`, `frictionLogs`; last-writer-wins with user confirmation for `nodes`, `timeBlocks`, alarms).
+
 

@@ -80,4 +80,18 @@ object AlarmChannelManager {
         val ch = manager.getNotificationChannel(channelId) ?: return false
         return ch.canBypassDnd()
     }
+
+    fun recreateDeletedChannelsIfNeeded(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val missing = listOf(
+            CHANNEL_NORMAL_REMINDERS,
+            CHANNEL_HARD_ALARMS,
+            CHANNEL_MISSED_ALARMS
+        ).any { manager.getNotificationChannel(it) == null }
+        if (missing) {
+            ensureChannels(context)
+        }
+        return missing
+    }
 }

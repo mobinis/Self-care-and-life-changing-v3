@@ -3,6 +3,8 @@ package com.selfcarehero.nativeapp.data
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.selfcarehero.nativeapp.domain.AlarmInstanceRecord
+import com.selfcarehero.nativeapp.domain.AlarmInstanceState
 
 @Entity(
     tableName = "skill_nodes",
@@ -177,3 +179,58 @@ data class AlarmInstanceEntity(
     val createdAtMs: Long,
     val updatedAtMs: Long
 )
+
+fun AlarmInstanceEntity.toDomainRecord(): AlarmInstanceRecord = AlarmInstanceRecord(
+    instanceId = instanceId,
+    sourceId = sourceId,
+    uniqueKey = uniqueKey,
+    sourceType = sourceType,
+    title = title,
+    message = message,
+    state = AlarmInstanceState.fromRaw(state),
+    deliveryMode = deliveryMode,
+    plannedTriggerMs = plannedTriggerMs,
+    snoozeUntilMs = snoozeUntilMs,
+    snoozeMinutes = snoozeMinutes,
+    soundPreset = soundPreset,
+    customAudioUrl = customAudioUrl,
+    vibrationPattern = vibrationPattern,
+    createdAtMs = createdAtMs,
+    updatedAtMs = updatedAtMs
+)
+
+fun AlarmInstanceRecord.toEntity(): AlarmInstanceEntity = AlarmInstanceEntity(
+    instanceId = instanceId,
+    sourceId = sourceId,
+    uniqueKey = uniqueKey,
+    sourceType = sourceType,
+    title = title,
+    message = message,
+    state = state.name,
+    deliveryMode = deliveryMode,
+    plannedTriggerMs = plannedTriggerMs,
+    snoozeUntilMs = snoozeUntilMs,
+    snoozeMinutes = snoozeMinutes,
+    soundPreset = soundPreset,
+    customAudioUrl = customAudioUrl,
+    vibrationPattern = vibrationPattern,
+    createdAtMs = createdAtMs,
+    updatedAtMs = updatedAtMs
+)
+
+@Entity(
+    tableName = "alarm_events",
+    indices = [
+        Index(value = ["timestampMs"]),
+        Index(value = ["alarmId"]),
+        Index(value = ["eventType"])
+    ]
+)
+data class AlarmEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val timestampMs: Long,
+    val alarmId: String,
+    val eventType: String, // scheduled | rescheduled | fired | ringing_started | snoozed | dismissed | missed | error
+    val detail: String = ""
+)
+

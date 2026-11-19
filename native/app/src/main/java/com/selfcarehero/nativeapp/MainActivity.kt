@@ -2,11 +2,11 @@ package com.selfcarehero.nativeapp
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -19,8 +19,10 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,9 +31,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
@@ -42,7 +47,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.selfcarehero.nativeapp.alarms.AlarmChannelManager
+import com.selfcarehero.nativeapp.alarms.AlarmWatchdogWorker
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
@@ -52,6 +59,7 @@ import com.selfcarehero.nativeapp.ui.components.FocusSessionModal
 import com.selfcarehero.nativeapp.ui.components.OfflineCopilotDialog
 import com.selfcarehero.nativeapp.ui.components.PinLockGateScreen
 import com.selfcarehero.nativeapp.ui.components.QuickActionSpeedDialSheet
+import com.selfcarehero.nativeapp.ui.components.RecentsPrivacyEffect
 import com.selfcarehero.nativeapp.ui.components.SanctuaryBottomBar
 import com.selfcarehero.nativeapp.ui.components.SanctuaryHeaderBar
 import com.selfcarehero.nativeapp.ui.components.UniversalQuickAddDialog
@@ -70,13 +78,14 @@ object NativeCoreMetadata {
     const val PERMISSION_PROFILE = "Alarms + Notifications + Full-Screen Intent (zero SYSTEM_ALERT_WINDOW)"
 }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val pendingOpenRoute = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AlarmChannelManager.ensureChannels(applicationContext)
+        AlarmWatchdogWorker.ensureScheduled(applicationContext)
         pendingOpenRoute.value = intent?.getStringExtra(EXTRA_OPEN_ROUTE)
 
         setContent {
@@ -130,6 +139,8 @@ private fun SanctuaryAppRoot(
         viewModel.refreshPermissions()
     }
 
+    var hubPassphrase by rememberSaveable { mutableStateOf("") }
+
     val openBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -146,11 +157,29 @@ private fun SanctuaryAppRoot(
         }
     }
 
+    val createEncryptedBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportEncryptedArchiveToUri(uri, hubPassphrase)
+        }
+    }
+
+    val openEncryptedBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.previewEncryptedArchiveFromUri(uri, hubPassphrase)
+        }
+    }
+
     SelfCareHeroNativeTheme(
         isDarkMode = isDarkMode,
         themeSettings = appState.themePersonalization,
         presetOverride = prefs.stylePreset
     ) {
+        RecentsPrivacyEffect(hideInRecents = appState.pinLockEnabled && appState.pinHash.isNotBlank())
+
         val requiresAppLaunchPin = appState.pinLockEnabled &&
             appState.lockAppLaunch &&
             appState.pinHash.isNotBlank() &&
@@ -161,6 +190,12 @@ private fun SanctuaryAppRoot(
                 title = "Self-Care Hero Sanctuary",
                 subtitle = "Enter your 4-digit PIN to unlock",
                 storedHash = appState.pinHash,
+                lockoutState = PinLockoutState(
+                    failedAttempts = prefs.pinFailedAttempts,
+                    lockedUntilEpochMs = prefs.pinLockedUntilEpochMs
+                ),
+                biometricEnabled = appState.biometricUnlockEnabled == true || prefs.biometricUnlockEnabled,
+                onAttemptPin = { viewModel.verifyPinWithRateLimit(it) },
                 onUnlocked = { viewModel.markUnlocked() }
             )
             return@SelfCareHeroNativeTheme
@@ -357,6 +392,7 @@ private fun SanctuaryAppRoot(
 
         if (showBackupHub) {
             val preview by viewModel.pendingImportPreview.collectAsState()
+            val preImportRestoreMs by viewModel.preImportRestorePointMs.collectAsState()
             Dialog(onDismissRequest = { viewModel.setBackupHubOpen(false) }) {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
@@ -367,16 +403,41 @@ private fun SanctuaryAppRoot(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text("💾 SAF Backup & Restore", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
                         Text(
-                            "Export portable JSON (v20–v24 compatible) or import any saved backup cleanly.",
+                            "Export encrypted .scb ZIP archives (AES-256-GCM + 600k PBKDF2) or portable JSON (v20–v24).",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        OutlinedTextField(
+                            value = hubPassphrase,
+                            onValueChange = { hubPassphrase = it },
+                            label = { Text("Passphrase (min 6 chars for .scb)") },
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             Button(
+                                onClick = {
+                                    createEncryptedBackupLauncher.launch("selfcare-hero-backup-${DateTimeUtils.todayStr()}.scb")
+                                },
+                                enabled = hubPassphrase.length >= 6,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Export .scb") }
+                            OutlinedButton(
+                                onClick = {
+                                    openEncryptedBackupLauncher.launch(arrayOf("application/octet-stream", "*/*"))
+                                },
+                                enabled = hubPassphrase.isNotEmpty(),
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Import .scb") }
+                        }
+                        HorizontalDivider()
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(
                                 onClick = {
                                     createBackupLauncher.launch("selfcare-hero-native-${DateTimeUtils.todayStr()}.json")
                                 },
@@ -388,6 +449,12 @@ private fun SanctuaryAppRoot(
                                 },
                                 modifier = Modifier.weight(1f)
                             ) { Text("Import JSON") }
+                        }
+                        if (preImportRestoreMs != null) {
+                            OutlinedButton(
+                                onClick = { viewModel.restoreLastPreImportSnapshot() },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("⏪ Restore Pre-Import Snapshot") }
                         }
                         if (preview != null) {
                             val p = preview!!

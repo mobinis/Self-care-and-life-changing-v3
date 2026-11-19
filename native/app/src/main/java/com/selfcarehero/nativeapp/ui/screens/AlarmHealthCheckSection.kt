@@ -17,9 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
@@ -42,13 +45,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.alarms.AlarmChannelManager
 import com.selfcarehero.nativeapp.alarms.AlarmHealthReport
 import com.selfcarehero.nativeapp.alarms.NativeAlarmScheduler
+import com.selfcarehero.nativeapp.data.AlarmEventEntity
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
@@ -58,14 +65,18 @@ import java.time.format.DateTimeFormatter
 fun AlarmHealthCheckSection(
     health: AlarmHealthReport,
     scheduler: NativeAlarmScheduler,
+    alarmEvents: List<AlarmEventEntity> = emptyList(),
+    onBuildDiagnosticLog: () -> String = { scheduler.buildDiagnosticReportText(health, alarmEvents) },
     onRefresh: () -> Unit,
     onTriggerQuickTest: (delaySeconds: Int, hardMode: Boolean) -> Unit,
     onToast: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
     var testCountdownSec by remember { mutableIntStateOf(0) }
     var testModeLabel by remember { mutableStateOf("") }
-    var showOemTips by remember { mutableStateOf(false) }
+    var showOemGuideModal by remember { mutableStateOf(false) }
+    var showEventHistory by remember { mutableStateOf(false) }
 
     val requestNotifLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -161,6 +172,12 @@ fun AlarmHealthCheckSection(
                     if (health.lastFiredAtMs > 0L) {
                         Text("• Last fired: ${formatEpochShort(health.lastFiredAtMs)} — ${health.lastFiredTitle ?: "OK"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    Text(
+                        text = "• Last alarm result: ${health.lastResultSummary}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
 
@@ -232,6 +249,51 @@ fun AlarmHealthCheckSection(
                 Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Test notification reminder in 10 seconds")
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = {
+                        val logText = onBuildDiagnosticLog()
+                        clipboardManager.setText(AnnotatedString(logText))
+                        onToast("📋 Copied non-PII diagnostic log (${alarmEvents.size} events)")
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy Log", modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Copy Log", fontSize = 12.sp)
+                }
+                OutlinedButton(
+                    onClick = { showEventHistory = !showEventHistory },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(if (showEventHistory) "Hide Events" else "Events (${alarmEvents.size})", fontSize = 12.sp)
+                }
+            }
+
+            if (showEventHistory) {
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text("ALARM DIAGNOSTIC EVENTS (ZERO PERSONAL TEXT)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                        if (alarmEvents.isEmpty()) {
+                            Text("No events recorded yet.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            alarmEvents.take(20).forEach { ev ->
+                                Text(
+                                    text = "${formatEpochShort(ev.timestampMs)} • ${ev.eventType} • ${ev.alarmId}${if (ev.detail.isNotBlank()) " (${ev.detail})" else ""}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (ev.eventType == "error" || ev.eventType == "missed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -387,21 +449,62 @@ fun AlarmHealthCheckSection(
             onFix = { launchSafeSettings(context, scheduler.buildSoundSettingsIntent(), scheduler) }
         )
 
-        OutlinedButton(onClick = { showOemTips = !showOemTips }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (showOemTips) "Hide Manufacturer & Android Rules" else "Manufacturer Checklist (Samsung / Xiaomi / Pixel)")
+        OutlinedButton(onClick = { showOemGuideModal = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("Phone Battery Survival Guide (7 Brands + DND Rules)")
         }
-        if (showOemTips) {
-            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                Text(
-                    "• Samsung One UI: App Info > Battery > Unrestricted, and Settings > Battery > Background usage limits > Never auto sleeping apps.\n" +
-                        "• Xiaomi MIUI / HyperOS / POCO: App Info > Autostart ON + Other permissions > Show on Lock Screen & Display pop-up windows.\n" +
-                        "• Permissions Auto-Reset: In App Info, turn OFF 'Pause app activity if unused'.\n" +
-                        "• Android OS Rule: 'Force stop' in App Info stops all receivers until you reopen the app; normal recent-apps swipe preserves alarms.",
-                    style = MaterialTheme.typography.labelSmall,
+    }
+
+    if (showOemGuideModal) {
+        Dialog(onDismissRequest = { showOemGuideModal = false }) {
+            Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(10.dp)
-                )
+                        .padding(16.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Phone Settings That Stop Alarms (7 Brands)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text(
+                        "Reference summary adapted from dontkillmyapp.com & Android OS alarm rules. Pick your phone brand below and set App Battery to Unrestricted.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    listOf(
+                        "Samsung (One UI)" to "App Info > Battery > Unrestricted. Also open Settings > Battery > Background usage limits > Never auto sleeping apps and add Self-Care Hero. Turn OFF Put unused apps to sleep.",
+                        "Xiaomi / MIUI / HyperOS / POCO" to "App Info > Autostart ON, Battery saver > No restrictions. Also App Info > Other permissions > Show on Lock screen + Display pop-up windows while running in background. Lock app card in Recents.",
+                        "Oppo / Realme (ColorOS)" to "App Info > Battery usage > Allow foreground & background activity + Allow auto-launch. Turn OFF Sleep standby optimization in Battery > More settings, and lock app in Recents.",
+                        "Vivo / iQOO (FuntouchOS / OriginOS)" to "iManager / Settings > Battery > Background power consumption management > set Self-Care Hero to High background power usage. Enable Autostart in Permissions.",
+                        "Huawei / Honor (EMUI / MagicOS)" to "Settings > Apps > App launch > switch Self-Care Hero to Manage manually, and enable Auto-launch, Secondary launch, and Run in background.",
+                        "OnePlus (OxygenOS)" to "App Info > Battery usage > Allow background activity + Allow auto-launch. In Settings > Battery > More settings, disable Sleep standby optimization.",
+                        "Google Pixel / Stock Android" to "App Info > App battery usage > Allow background usage > tap text and select Unrestricted (not Optimized). Keep Hard Alarms channel enabled to bypass Do Not Disturb.",
+                        "Unused-App Hibernation (Android 11+)" to "In App Info > turn OFF 'Pause app activity if unused'. Android can revoke alarm & notification permissions after months of inactivity if enabled.",
+                        "Do Not Disturb & Reminder Strength" to "Android normally lets real Clock/Alarm channels ring during DND while silencing normal reminders. Toggle 'Alarm' ON for critical Quick Alerts or choose Hard Lockscreen mode, and enable 'Override Do Not Disturb' on Hard Lockscreen Alarms channel.",
+                        "Force Stop vs Swiping App Away" to "Swiping an app out of Recents preserves scheduled AlarmManager alarms. Using 'Force stop' in App Info stops all receivers & alarms until you manually open the app again."
+                    ).forEach { (brand, steps) ->
+                        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(brand, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                                Text(steps, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { launchSafeSettings(context, scheduler.buildAppDetailsSettingsIntent(), scheduler) },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("App Info", fontSize = 11.sp) }
+                        OutlinedButton(
+                            onClick = { launchSafeSettings(context, scheduler.buildBatteryOptimizationSettingsIntent(), scheduler) },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Battery", fontSize = 11.sp) }
+                    }
+                    Button(onClick = { showOemGuideModal = false }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Close Guide")
+                    }
+                }
             }
         }
     }

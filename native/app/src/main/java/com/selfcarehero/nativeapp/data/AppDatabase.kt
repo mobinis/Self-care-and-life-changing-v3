@@ -18,9 +18,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         JournalEntryEntity::class,
         FrictionLogEntity::class,
         StateVaultEntity::class,
-        AlarmInstanceEntity::class
+        AlarmInstanceEntity::class,
+        AlarmEventEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -46,32 +47,23 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_2_3: Migration = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
-                    """
-                    CREATE TABLE IF NOT EXISTS `alarm_instances` (
-                        `instanceId` TEXT NOT NULL,
-                        `sourceId` TEXT NOT NULL,
-                        `uniqueKey` TEXT NOT NULL,
-                        `sourceType` TEXT NOT NULL,
-                        `title` TEXT NOT NULL,
-                        `message` TEXT NOT NULL DEFAULT '',
-                        `state` TEXT NOT NULL,
-                        `deliveryMode` TEXT NOT NULL,
-                        `plannedTriggerMs` INTEGER NOT NULL,
-                        `snoozeUntilMs` INTEGER,
-                        `snoozeMinutes` INTEGER NOT NULL DEFAULT 10,
-                        `soundPreset` TEXT NOT NULL DEFAULT 'chime',
-                        `customAudioUrl` TEXT,
-                        `vibrationPattern` TEXT NOT NULL DEFAULT 'pulse',
-                        `createdAtMs` INTEGER NOT NULL,
-                        `updatedAtMs` INTEGER NOT NULL,
-                        PRIMARY KEY(`instanceId`)
-                    )
-                    """.trimIndent()
+                    "CREATE TABLE IF NOT EXISTS `alarm_instances` (`instanceId` TEXT NOT NULL, `sourceId` TEXT NOT NULL, `uniqueKey` TEXT NOT NULL, `sourceType` TEXT NOT NULL, `title` TEXT NOT NULL, `message` TEXT NOT NULL, `state` TEXT NOT NULL, `deliveryMode` TEXT NOT NULL, `plannedTriggerMs` INTEGER NOT NULL, `snoozeUntilMs` INTEGER, `snoozeMinutes` INTEGER NOT NULL, `soundPreset` TEXT NOT NULL, `customAudioUrl` TEXT, `vibrationPattern` TEXT NOT NULL, `createdAtMs` INTEGER NOT NULL, `updatedAtMs` INTEGER NOT NULL, PRIMARY KEY(`instanceId`))"
                 )
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_alarm_instances_uniqueKey` ON `alarm_instances` (`uniqueKey`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_alarm_instances_sourceId` ON `alarm_instances` (`sourceId`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_alarm_instances_state` ON `alarm_instances` (`state`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_alarm_instances_plannedTriggerMs` ON `alarm_instances` (`plannedTriggerMs`)")
+            }
+        }
+
+        val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `alarm_events` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `timestampMs` INTEGER NOT NULL, `alarmId` TEXT NOT NULL, `eventType` TEXT NOT NULL, `detail` TEXT NOT NULL)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_alarm_events_timestampMs` ON `alarm_events` (`timestampMs`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_alarm_events_alarmId` ON `alarm_events` (`alarmId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_alarm_events_eventType` ON `alarm_events` (`eventType`)")
             }
         }
 
@@ -82,7 +74,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DB_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }
