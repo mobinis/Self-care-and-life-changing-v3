@@ -401,6 +401,7 @@ class AlarmReceiver : BroadcastReceiver() {
         const val EXTRA_VIBRATION_PATTERN = "extra_vibration_pattern"
         const val EXTRA_REQUEST_CODE = "extra_request_code"
         const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
+        const val EXTRA_RING_TIMEOUT_MS = "extra_ring_timeout_ms"
 
         private val SUPPORTED_ACTIONS = setOf(
             ACTION_TRIGGER_ALARM,

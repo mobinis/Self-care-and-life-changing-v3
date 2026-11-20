@@ -45,7 +45,8 @@ data class UserPreferencesSnapshot(
     val lastImportTimestamp: Long = 0L,
     val lastImportSource: String = "",
     val userName: String = "Sanctuary Explorer",
-    val stylePreset: String = "modern_glass"
+    val stylePreset: String = "modern_glass",
+    val userAvatarPath: String = ""
 )
 
 class SettingsDataStore(context: Context) {
@@ -78,6 +79,9 @@ class SettingsDataStore(context: Context) {
         val LAST_IMPORT_SOURCE = stringPreferencesKey("last_import_source")
         val USER_NAME = stringPreferencesKey("user_name")
         val STYLE_PRESET = stringPreferencesKey("style_preset")
+        val USER_AVATAR_PATH = stringPreferencesKey("user_avatar_path")
+        val SELFTEST_PROBE_TOKEN = stringPreferencesKey("__selftest_probe_token")
+        val SELFTEST_STATE_JSON = stringPreferencesKey("__selftest_state_json")
     }
 
     val preferencesFlow: Flow<UserPreferencesSnapshot> = dataStore.data.map { prefs: Preferences ->
@@ -106,7 +110,8 @@ class SettingsDataStore(context: Context) {
             lastImportTimestamp = prefs[Keys.LAST_IMPORT_TIMESTAMP] ?: 0L,
             lastImportSource = prefs[Keys.LAST_IMPORT_SOURCE] ?: "",
             userName = prefs[Keys.USER_NAME] ?: "Sanctuary Explorer",
-            stylePreset = prefs[Keys.STYLE_PRESET] ?: "modern_glass"
+            stylePreset = prefs[Keys.STYLE_PRESET] ?: "modern_glass",
+            userAvatarPath = prefs[Keys.USER_AVATAR_PATH] ?: ""
         )
     }
 
@@ -176,11 +181,40 @@ class SettingsDataStore(context: Context) {
         }
     }
 
-    suspend fun setProfileAndTheme(userName: String, stylePreset: String) {
+    suspend fun setProfileAndTheme(userName: String, stylePreset: String, avatarPath: String? = null) {
         dataStore.edit { prefs ->
             if (userName.isNotBlank()) prefs[Keys.USER_NAME] = userName.trim()
             if (stylePreset.isNotBlank()) prefs[Keys.STYLE_PRESET] = stylePreset
+            if (avatarPath != null) prefs[Keys.USER_AVATAR_PATH] = avatarPath.trim()
         }
+    }
+
+    suspend fun getSelfTestJson(): String? = dataStore.data.first()[Keys.SELFTEST_STATE_JSON]
+
+    suspend fun saveSelfTestJson(json: String) {
+        dataStore.edit { prefs ->
+            prefs[Keys.SELFTEST_STATE_JSON] = json
+        }
+    }
+
+    suspend fun probeWriteReadDelete(token: String): Pair<Boolean, Boolean> {
+        var readMatched = false
+        var cleanedUp = false
+        try {
+            dataStore.edit { prefs ->
+                prefs[Keys.SELFTEST_PROBE_TOKEN] = token
+            }
+            val readBack = dataStore.data.first()[Keys.SELFTEST_PROBE_TOKEN]
+            readMatched = readBack == token
+        } finally {
+            runCatching {
+                dataStore.edit { prefs ->
+                    prefs.remove(Keys.SELFTEST_PROBE_TOKEN)
+                }
+                cleanedUp = dataStore.data.first()[Keys.SELFTEST_PROBE_TOKEN] == null
+            }
+        }
+        return readMatched to cleanedUp
     }
 
     suspend fun syncFromAppState(state: AppState, importSource: String? = null, nowMs: Long = System.currentTimeMillis()) {

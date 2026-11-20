@@ -205,6 +205,9 @@ class AndroidAlarmScheduleGateway(
             putExtra(AlarmReceiver.EXTRA_CUSTOM_AUDIO_URL, instance.customAudioUrl)
             putExtra(AlarmReceiver.EXTRA_VIBRATION_PATTERN, instance.vibrationPattern)
             putExtra(AlarmReceiver.EXTRA_REQUEST_CODE, instance.requestCode)
+            if (instance.ringTimeoutMs != null && instance.ringTimeoutMs > 0L) {
+                putExtra(AlarmReceiver.EXTRA_RING_TIMEOUT_MS, instance.ringTimeoutMs)
+            }
         }
         return PendingIntent.getBroadcast(
             appContext,

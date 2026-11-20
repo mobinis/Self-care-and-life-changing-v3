@@ -43,7 +43,8 @@ data class ScheduledAlarmInstance(
     val category: String,
     val soundPreset: String,
     val customAudioUrl: String?,
-    val vibrationPattern: String
+    val vibrationPattern: String,
+    val ringTimeoutMs: Long? = null
 )
 
 object AdaptiveReminderEngine {

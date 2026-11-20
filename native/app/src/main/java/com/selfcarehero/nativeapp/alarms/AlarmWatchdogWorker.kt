@@ -35,7 +35,7 @@ class AlarmWatchdogWorker(
     }
 
     companion object {
-        private const val UNIQUE_WORK_NAME = "selfcare_alarm_watchdog_15m"
+        const val UNIQUE_WORK_NAME = "selfcare_alarm_watchdog_15m"
 
         fun ensureScheduled(context: Context) {
             if (!UserManagerCompat.isUserUnlocked(context)) return

@@ -135,6 +135,8 @@ Chunk 2 will implement an offline SAF picker (`ACTION_OPEN_DOCUMENT`) inside `na
 - **2026-11-19 (Hardening Part 2–3):** Verified all 67 alarm/domain unit tests + `lintDebug` (0 errors); added OWASP 600,000-iteration PBKDF2 + AES-256-GCM ZIP `.scb` archive backup/restore via SAF (`MAX_BACKUP_BYTES = 25 MiB`, header AAD, zip-slip/bomb caps), encrypted pre-import restore points, `backup_rules.xml` / `data_extraction_rules.xml` DB exclusions, and `AndroidKeystoreJournalCipher` local-at-rest AEAD encryption on Room journal & vault payloads.
 - **2026-11-19 (Hardening Parts 4–7):** Completed full OWASP MASVS L1/L2 security hardening (fail-closed `AlarmReceiver.SUPPORTED_ACTIONS` check, `FLAG_SECURE` via `ScreenSecurityEffect` on PIN/Security screens & Factory Reset dialog + `DialogWindowProvider`, `RecentsPrivacyEffect`, `PasswordVisualTransformation` on PIN/passphrase/reset fields, 210k PBKDF2 PIN + `PinAttemptLimiter` + `BiometricPrompt`, `network_security_config.xml` with zero `INTERNET`, ProGuard `Log` strip), Android 8–17 audit (`isAutoRevokeWhitelisted` API 30+ check + `AlarmHealthCheckSection` 11th row), UI/Accessibility/`StrictMode` hardening (`SelfCareHeroApp` debug `StrictMode`, `Dispatchers.Default`/`IO` offload for PBKDF2 & alarm health, `widthIn(max = 900.dp)` tablet centering, 48dp touch targets with documented 22dp Calendar grid exception, `rememberSaveable`/`SavedStateHandle` state survival), and verified 73/73 JVM unit tests across 16 suites plus `lintDebug` (0 errors).
 
+- **2026-11-19 (Device Self-Test & Checklist):** Added **Settings → "Device self-test & checklist"** (`SelfTestEngine.kt`, `DeviceSelfTestRunner.kt`, `SelfTestSection.kt`, `docs/SELFTEST_SPEC.md`, `docs/PHONE_TEST_CHECKLIST.md`): non-destructive A1–A13 automatic probes (`__selftest_*` tagged DB/DataStore/file/scheduling checks cleaned in `finally`, in-memory 600k AES-GCM + PIN round-trips never touching user PIN/alarms), B1–B6 guided hardware tests (including short timeout override on `sourceType = "test"` for real B6 Missed notification verification), C1–C12 persistent device checklist with `__selftest_reboot_3m` cross-reboot log preservation in `NativeAlarmScheduler`, and D zero-PII 100-event clipboard report. Also fixed `customAvatarPath` persistence in `SettingsDataStore` / `SanctuaryViewModel.saveProfile`. Verified `79/79` JVM unit tests (17 suites) + `lintDebug` (0 errors) + `assembleDebug` (`app-debug.apk`).
+
 ---
 
 ## 8. Chunk 4 Manifest, SDK & Store Compliance Notes
@@ -152,7 +154,7 @@ Chunk 2 will implement an offline SAF picker (`ACTION_OPEN_DOCUMENT`) inside `na
 
 ## 9. Manual Physical Phone Test Checklist (Priority Alarm Verification)
 
-See `docs/PHONE_TEST_LIST.md` for the full 14-scenario real-phone alarm matrix (including screen on/locked, swiped away, reboot before/after unlock, DND, Battery Saver, same-minute collisions, timezone/clock shifts, permission revocation, airplane mode, and active phone call audio focus).
+See `docs/PHONE_TEST_CHECKLIST.md` (mirrored inside Settings → *"Device self-test & checklist"*) and `docs/PHONE_TEST_LIST.md` for the full real-phone test matrix (including screen on/locked, swiped away, reboot before/after unlock, DND, Battery Saver, same-minute collisions, timezone/clock shifts, permission revocation, airplane mode, and active phone call audio focus).
 
 ---
 

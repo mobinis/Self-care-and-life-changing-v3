@@ -451,7 +451,10 @@ class NativeAlarmScheduler(
         }
 
         val catchUpInstances = recoveryPlan.activeToSchedule
-            .filter { it.state == AlarmInstanceState.SCHEDULED && it.sourceType != "test" }
+            .filter {
+                it.state == AlarmInstanceState.SCHEDULED &&
+                    (it.sourceType != "test" || it.uniqueKey == "__selftest_reboot_3m")
+            }
             .map { AlarmInstanceStateMachine.toScheduledAlarmInstance(it, allowHardAlarms = allowHard) }
             .filter { catchUp -> basePlan.none { it.uniqueKey == catchUp.uniqueKey } }
 
@@ -546,7 +549,15 @@ class NativeAlarmScheduler(
             prefSnoozes = getPendingSnoozes(nowMs),
             nowMs = nowMs
         ).map { AlarmNextTriggerCalculator.toScheduledInstance(it, allowHardAlarms = allowHard) }
-        val expectedPlan = (basePlan + snoozeInstances).distinctBy { it.uniqueKey }
+        val rebootProbeInstance = persistedRecords
+            .firstOrNull {
+                it.uniqueKey == "__selftest_reboot_3m" &&
+                    it.state == AlarmInstanceState.SCHEDULED &&
+                    it.plannedTriggerMs > nowMs
+            }
+            ?.let { AlarmInstanceStateMachine.toScheduledAlarmInstance(it, allowHardAlarms = allowHard) }
+        val expectedPlan = (basePlan + snoozeInstances + listOfNotNull(rebootProbeInstance))
+            .distinctBy { it.uniqueKey }
 
         val nextSystemClockMs = alarmManager.nextAlarmClock?.triggerTime
         val decision = AlarmWatchdogPolicy.evaluateWatchdog(
@@ -711,6 +722,67 @@ class NativeAlarmScheduler(
         )
         scheduleInstance(instance)
         return instance
+    }
+
+    suspend fun scheduleSelfTestAlarm(
+        uniqueKey: String,
+        title: String,
+        message: String,
+        triggerAtEpochMs: Long,
+        hardMode: Boolean,
+        ringTimeoutMs: Long? = null,
+        persistToRoomAndDirectBoot: Boolean = false
+    ): ScheduledAlarmInstance {
+        val now = System.currentTimeMillis()
+        val mode = if (hardMode) "hard" else "normal"
+        val reqCode = AlarmNextTriggerCalculator.stableRequestCode(uniqueKey)
+        val instance = ScheduledAlarmInstance(
+            uniqueKey = uniqueKey,
+            sourceId = uniqueKey,
+            sourceType = "test",
+            requestCode = reqCode,
+            title = title,
+            message = message,
+            triggerAtEpochMs = triggerAtEpochMs,
+            deliveryMode = mode,
+            snoozeDurationMinutes = 5,
+            category = "routine",
+            soundPreset = "chime",
+            customAudioUrl = null,
+            vibrationPattern = if (hardMode) "continuous" else "pulse",
+            ringTimeoutMs = ringTimeoutMs
+        )
+        if (persistToRoomAndDirectBoot) {
+            val repo = SanctuaryRepository(appContext)
+            val rec = AlarmInstanceStateMachine.createScheduled(instance, now)
+            repo.dao.upsertAlarmInstance(rec.toEntity())
+            directBootStore.upsertSingleInstance(instance, now)
+        }
+        scheduleInstance(instance)
+        return instance
+    }
+
+    suspend fun cancelSelfTestAlarm(uniqueKey: String) {
+        cancelAlarm(uniqueKey)
+        runCatching { directBootStore.removeByKey(uniqueKey) }
+        if (UserManagerCompat.isUserUnlocked(appContext)) {
+            runCatching {
+                SanctuaryRepository(appContext).dao.deleteAlarmInstanceById(uniqueKey)
+            }
+        }
+    }
+
+    fun hasTriggerPendingIntent(uniqueKey: String): Boolean {
+        val reqCode = AlarmNextTriggerCalculator.stableRequestCode(uniqueKey)
+        val intent = Intent(appContext, AlarmReceiver::class.java).apply {
+            action = AlarmReceiver.ACTION_TRIGGER_ALARM
+        }
+        return PendingIntent.getBroadcast(
+            appContext,
+            reqCode,
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        ) != null
     }
 
     fun scheduleSnooze(

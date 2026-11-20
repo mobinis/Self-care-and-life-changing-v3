@@ -86,6 +86,14 @@ class AlarmRingingService : Service() {
         val vibrationPattern = intent?.getStringExtra(AlarmReceiver.EXTRA_VIBRATION_PATTERN) ?: "continuous"
         val reqCode = intent?.getIntExtra(AlarmReceiver.EXTRA_REQUEST_CODE, 7001) ?: 7001
         val notifId = ((reqCode % 900_000) + 1000).coerceAtLeast(1000)
+        val requestedTimeoutMs = if (sourceType == "test") {
+            intent?.getLongExtra(AlarmReceiver.EXTRA_RING_TIMEOUT_MS, 0L)
+                ?.takeIf { it > 0L }
+                ?.coerceIn(5_000L, MAX_RING_DURATION_MS)
+                ?: MAX_RING_DURATION_MS
+        } else {
+            MAX_RING_DURATION_MS
+        }
 
         if (isRinging && currentNotifId != notifId) {
             val supersededKey = currentUniqueKey
@@ -232,7 +240,7 @@ class AlarmRingingService : Service() {
             crescendoMs = AlarmRingingPolicy.DEFAULT_CRESCENDO_MS
         )
 
-        scheduleAutoSilenceTimeout()
+        scheduleAutoSilenceTimeout(requestedTimeoutMs)
 
         // Best-effort direct open when interactive & allowed; FSI notification guarantees lockscreen wake
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -245,24 +253,26 @@ class AlarmRingingService : Service() {
         }
     }
 
-    private fun scheduleAutoSilenceTimeout() {
+    private fun scheduleAutoSilenceTimeout(timeoutMs: Long = MAX_RING_DURATION_MS) {
         autoSilenceHandler.removeCallbacksAndMessages(null)
         autoSilenceHandler.postDelayed({
             if (isRinging) {
+                val secs = (timeoutMs / 1000L).coerceAtLeast(1L)
+                val label = if (timeoutMs < 60_000L) "${secs}s" else "${timeoutMs / 60_000L}m"
                 persistStateTransitionIfUnlocked(
                     uniqueKey = currentUniqueKey,
                     state = AlarmInstanceState.MISSED,
                     eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_MISSED,
-                    eventDetail = "auto_silence_timeout_10m"
+                    eventDetail = "auto_silence_timeout_$label"
                 )
                 postMissedAlarmNotification(
                     missedNotifId = currentNotifId + 50_000,
                     title = currentTitle,
-                    detailText = "$currentMessage (silenced after 10 min)"
+                    detailText = "$currentMessage (silenced after $label)"
                 )
                 stopRingingAndSelf()
             }
-        }, MAX_RING_DURATION_MS)
+        }, timeoutMs)
     }
 
     private fun persistStateTransitionIfUnlocked(

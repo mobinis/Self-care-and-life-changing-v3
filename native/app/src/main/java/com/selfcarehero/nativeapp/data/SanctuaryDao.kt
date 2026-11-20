@@ -167,6 +167,12 @@ interface SanctuaryDao {
     @Query("DELETE FROM alarm_events")
     suspend fun clearAlarmEvents()
 
+    @Query("DELETE FROM alarm_instances WHERE instanceId = :instanceId")
+    suspend fun deleteAlarmInstanceById(instanceId: String)
+
+    @Query("DELETE FROM alarm_events WHERE alarmId = :alarmId")
+    suspend fun deleteAlarmEventsByAlarmId(alarmId: String)
+
     // === Clear Helpers for Full Atomic Replace ===
     @Query("DELETE FROM skill_nodes")
     suspend fun clearNodes()

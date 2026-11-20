@@ -95,12 +95,19 @@ fun SettingsScreen(
     val preview by viewModel.pendingImportPreview.collectAsState()
     val preImportRestorePointMs by viewModel.preImportRestorePointMs.collectAsState()
     val syncToken by viewModel.encryptedSyncToken.collectAsState()
+    val selfTestState by viewModel.selfTestState.collectAsState()
+    val isRunningSelfTest by viewModel.isRunningSelfTest.collectAsState()
+    val guidedCountdownSec by viewModel.guidedCountdownSeconds.collectAsState()
+    val guidedCountdownLabel by viewModel.guidedCountdownLabel.collectAsState()
 
-    var subTab by rememberSaveable { mutableStateOf("profile") } // profile | themes | security | rewards | backup
+    var subTab by rememberSaveable { mutableStateOf("profile") } // profile | themes | security | rewards | backup | selftest
 
     // Profile drafts
     val savedName = remember(appState.userSettings, prefs.userName) {
         appState.userSettings?.get("name")?.jsonPrimitive?.contentOrNull ?: prefs.userName
+    }
+    val savedAvatar = remember(appState.userSettings, prefs.userAvatarPath) {
+        appState.userSettings?.get("avatarPath")?.jsonPrimitive?.contentOrNull ?: prefs.userAvatarPath
     }
     val savedStatement = remember(appState.identityCompass) {
         appState.identityCompass?.get("coreStatement")?.jsonPrimitive?.contentOrNull ?: ""
@@ -111,7 +118,7 @@ fun SettingsScreen(
     var userName by remember(savedName) { mutableStateOf(savedName) }
     var coreStatement by remember(savedStatement) { mutableStateOf(savedStatement) }
     var sprintTitle by remember(savedSprint) { mutableStateOf(savedSprint) }
-    var customAvatarPath by remember { mutableStateOf("") }
+    var customAvatarPath by remember(savedAvatar) { mutableStateOf(savedAvatar) }
 
     // Theme drafts
     val theme = appState.themePersonalization ?: ThemePersonalizationSettings()
@@ -148,6 +155,7 @@ fun SettingsScreen(
             scope.launch {
                 viewModel.copyMediaToAppStorage(uri, subdir = "icons", prefix = "avatar").onSuccess { path ->
                     customAvatarPath = path
+                    viewModel.saveProfile(userName, coreStatement, sprintTitle, path)
                     viewModel.showToast("🖼️ Custom sanctuary icon saved locally")
                 }.onFailure { err ->
                     viewModel.showToast("Icon error: ${err.message}")
@@ -196,6 +204,7 @@ fun SettingsScreen(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(
                             "profile" to "Profile & MVD",
+                            "selftest" to "Device self-test & checklist",
                             "themes" to "Themes & Feel",
                             "security" to "PIN Security",
                             "rewards" to "Reward Shop",
@@ -237,6 +246,12 @@ fun SettingsScreen(
                         ) {
                             Text("Open Alarm Health Check & 10s Test")
                         }
+                        OutlinedButton(
+                            onClick = { subTab = "selftest" },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Open Device Self-Test & Checklist")
+                        }
                     }
                 }
                 item {
@@ -250,7 +265,7 @@ fun SettingsScreen(
                                 Spacer(Modifier.width(6.dp))
                                 Text(if (customAvatarPath.isBlank()) "Custom Icon" else "Icon Saved")
                             }
-                            Button(onClick = { viewModel.saveProfile(userName, coreStatement, sprintTitle) }, modifier = Modifier.weight(1f)) {
+                            Button(onClick = { viewModel.saveProfile(userName, coreStatement, sprintTitle, customAvatarPath) }, modifier = Modifier.weight(1f)) {
                                 Text("Save Profile")
                             }
                         }
@@ -598,6 +613,14 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            "selftest" -> selfTestAndChecklistItems(
+                viewModel = viewModel,
+                state = selfTestState,
+                isRunning = isRunningSelfTest,
+                countdownSeconds = guidedCountdownSec,
+                countdownLabel = guidedCountdownLabel
+            )
         }
     }
 

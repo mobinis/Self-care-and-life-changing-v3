@@ -1,0 +1,264 @@
+package com.selfcarehero.nativeapp
+
+import com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy
+import com.selfcarehero.nativeapp.domain.ChecklistStatus
+import com.selfcarehero.nativeapp.domain.GuidedAnswer
+import com.selfcarehero.nativeapp.domain.PersistedSelfTestState
+import com.selfcarehero.nativeapp.domain.SelfTestDeviceInfoSnapshot
+import com.selfcarehero.nativeapp.domain.SelfTestEngine
+import com.selfcarehero.nativeapp.domain.SelfTestFixAction
+import com.selfcarehero.nativeapp.domain.SelfTestStatus
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.ZoneId
+
+class SelfTestEngineAndReportTest {
+
+    private val now = 1_763_550_000_000L
+
+    private fun sampleDeviceInfo() = SelfTestDeviceInfoSnapshot(
+        versionName = "3.0.0",
+        versionCode = 3L,
+        androidRelease = "16",
+        sdkInt = 36,
+        manufacturer = "Google",
+        model = "Pixel 9",
+        timeZoneId = "UTC",
+        localeTag = "en-US"
+    )
+
+    @Test
+    fun catalogsContainRequiredAutoGuidedAndChecklistCounts() {
+        val state = PersistedSelfTestState()
+        assertEquals(13, state.autoResults.size)
+        assertEquals(6, state.guidedTests.size)
+        assertEquals(4, state.guidedTests.first { it.id == SelfTestEngine.GUIDED_B1_SCREEN_ON }.questions.size)
+        assertEquals(12, state.checklist.size)
+        assertEquals(0, SelfTestEngine.computeSummary(state).passed)
+        assertEquals(31, SelfTestEngine.computeSummary(state).needMe)
+    }
+
+    @Test
+    fun inMemoryCryptoPinAndAlarmMathSelfTestsPass() {
+        val backupRes = SelfTestEngine.runEncryptedBackupMemoryTest(now, iterations = 10_000)
+        assertEquals(SelfTestStatus.PASS, backupRes.status)
+
+        val pinRes = SelfTestEngine.runPinRoundTripTest(now)
+        assertEquals(SelfTestStatus.PASS, pinRes.status)
+
+        val mathRes = SelfTestEngine.runAlarmMathCasesOnDevice(now)
+        assertEquals(SelfTestStatus.PASS, mathRes.status)
+    }
+
+    @Test
+    fun realSchedulingDecisionHandlesPassMaskedErrorAndMissingExact() {
+        val pass = SelfTestEngine.evaluateRealSchedulingResult(
+            canScheduleExact = true,
+            pendingIntentCreated = true,
+            expectedTriggerMs = now + 3_600_000L,
+            nextAlarmClockMs = now + 3_600_500L,
+            roomCopyPresent = true,
+            directBootCopyPresent = true,
+            cleanedUp = true,
+            errorMessage = null,
+            nowMs = now
+        )
+        assertEquals(SelfTestStatus.PASS, pass.status)
+
+        val masked = SelfTestEngine.evaluateRealSchedulingResult(
+            canScheduleExact = true,
+            pendingIntentCreated = true,
+            expectedTriggerMs = now + 3_600_000L,
+            nextAlarmClockMs = now + 600_000L,
+            roomCopyPresent = true,
+            directBootCopyPresent = true,
+            cleanedUp = true,
+            errorMessage = null,
+            nowMs = now
+        )
+        assertEquals(SelfTestStatus.NEEDS_ATTENTION, masked.status)
+
+        val noExact = SelfTestEngine.evaluateRealSchedulingResult(
+            canScheduleExact = false,
+            pendingIntentCreated = true,
+            expectedTriggerMs = now + 3_600_000L,
+            nextAlarmClockMs = null,
+            roomCopyPresent = true,
+            directBootCopyPresent = true,
+            cleanedUp = true,
+            errorMessage = null,
+            nowMs = now
+        )
+        assertEquals(SelfTestStatus.NEEDS_ATTENTION, noExact.status)
+        assertEquals(SelfTestFixAction.OPEN_EXACT_ALARM_SETTINGS, noExact.fixAction)
+
+        val missingDirectBoot = SelfTestEngine.evaluateRealSchedulingResult(
+            canScheduleExact = true,
+            pendingIntentCreated = true,
+            expectedTriggerMs = now + 3_600_000L,
+            nextAlarmClockMs = now + 3_600_000L,
+            roomCopyPresent = true,
+            directBootCopyPresent = false,
+            cleanedUp = true,
+            errorMessage = null,
+            nowMs = now
+        )
+        assertEquals(SelfTestStatus.FAIL, missingDirectBoot.status)
+
+        val couldNotRun = SelfTestEngine.evaluateRealSchedulingResult(
+            canScheduleExact = false,
+            pendingIntentCreated = false,
+            expectedTriggerMs = now + 3_600_000L,
+            nextAlarmClockMs = null,
+            roomCopyPresent = false,
+            directBootCopyPresent = false,
+            cleanedUp = true,
+            errorMessage = "SecurityException",
+            nowMs = now
+        )
+        assertEquals(SelfTestStatus.COULD_NOT_RUN, couldNotRun.status)
+    }
+
+    @Test
+    fun permissionsAndReceiverEvaluatorsIdentifyExactBlockersAndNeverFakePass() {
+        val baseSignals = SelfTestEngine.PermissionAuditSignals(
+            sdkInt = 35,
+            exactAlarmGranted = true,
+            notificationsGranted = true,
+            systemNotificationsEnabled = true,
+            fullScreenIntentGranted = true,
+            hardChannelUsable = true,
+            normalChannelUsable = true,
+            hardBypassDnd = true,
+            ignoringBatteryOptimizations = true,
+            backgroundRestricted = false,
+            alarmVolumeLevel = 5,
+            alarmVolumeMax = 7,
+            dndActive = false,
+            powerSaveActive = false
+        )
+        assertEquals(SelfTestStatus.PASS, SelfTestEngine.evaluatePermissionsAndSettings(baseSignals, now).status)
+
+        val noExact = SelfTestEngine.evaluatePermissionsAndSettings(
+            baseSignals.copy(exactAlarmGranted = false),
+            now
+        )
+        assertEquals(SelfTestStatus.FAIL, noExact.status)
+        assertEquals(SelfTestFixAction.OPEN_EXACT_ALARM_SETTINGS, noExact.fixAction)
+
+        val zeroVol = SelfTestEngine.evaluatePermissionsAndSettings(
+            baseSignals.copy(alarmVolumeLevel = 0),
+            now
+        )
+        assertEquals(SelfTestStatus.NEEDS_ATTENTION, zeroVol.status)
+        assertEquals(SelfTestFixAction.OPEN_SOUND_SETTINGS, zeroVol.fixAction)
+
+        val fullReceivers = SelfTestEngine.ReceiverManifestSignals(
+            hasBootCompleted = true,
+            hasLockedBootCompleted = true,
+            hasTimeSet = true,
+            hasTimezoneChanged = true,
+            hasPackageReplaced = true,
+            bootReceiverDirectBootAware = true,
+            alarmReceiverDirectBootAware = true,
+            ringingServiceDirectBootAware = true,
+            hardActivityDirectBootAware = true
+        )
+        assertEquals(SelfTestStatus.PASS, SelfTestEngine.evaluateReceiversAndDirectBoot(fullReceivers, null, now).status)
+        assertEquals(
+            SelfTestStatus.FAIL,
+            SelfTestEngine.evaluateReceiversAndDirectBoot(fullReceivers.copy(hasLockedBootCompleted = false), null, now).status
+        )
+        assertEquals(
+            SelfTestStatus.COULD_NOT_RUN,
+            SelfTestEngine.evaluateReceiversAndDirectBoot(null, "NameNotFoundException", now).status
+        )
+    }
+
+    @Test
+    fun reboot3MinLogEvaluatorDetectsFiredAndRescheduleEvents() {
+        val armedAt = now - 200_000L
+        val target = now - 20_000L
+        val events = listOf(
+            AlarmEventDiagnosticPolicy.DiagnosticEventRow(
+                timestampMs = now - 90_000L,
+                alarmId = "boot_receiver",
+                eventType = AlarmEventDiagnosticPolicy.EVENT_RESCHEDULED,
+                detail = "trigger=BOOT_COMPLETED"
+            ),
+            AlarmEventDiagnosticPolicy.DiagnosticEventRow(
+                timestampMs = target + 200L,
+                alarmId = "__selftest_reboot_3m",
+                eventType = AlarmEventDiagnosticPolicy.EVENT_FIRED,
+                detail = "mode=hard"
+            )
+        )
+        val result = SelfTestEngine.evaluateReboot3MinLog(armedAt, target, events, now, ZoneId.of("UTC"))
+        assertTrue(result.contains("FIRED after reboot"))
+        assertTrue(result.contains("Boot reschedule=true"))
+    }
+
+    @Test
+    fun summaryAndCopyReportCapAt100EventsAndExcludePersonalNotes() {
+        val autoUpdated = SelfTestEngine.defaultAutoCatalog().mapIndexed { idx, item ->
+            when (idx) {
+                0, 1, 2 -> item.copy(status = SelfTestStatus.PASS, reason = "ok", checkedAtMs = now)
+                3 -> item.copy(status = SelfTestStatus.FAIL, reason = "broken", checkedAtMs = now)
+                else -> item.copy(status = SelfTestStatus.COULD_NOT_RUN, reason = "n/a", checkedAtMs = now)
+            }
+        }
+        val guidedUpdated = SelfTestEngine.defaultGuidedTests().map { g ->
+            when (g.id) {
+                SelfTestEngine.GUIDED_B1_SCREEN_ON -> g.copy(
+                    questions = g.questions.map { it.copy(answer = GuidedAnswer.YES, answeredAtMs = now) }
+                )
+                SelfTestEngine.GUIDED_B4_VIBRATION -> g.copy(
+                    questions = g.questions.map { it.copy(answer = GuidedAnswer.NO, answeredAtMs = now) }
+                )
+                else -> g
+            }
+        }
+        val checklistUpdated = SelfTestEngine.defaultPhoneChecklist().mapIndexed { idx, c ->
+            when (idx) {
+                0 -> c.copy(status = ChecklistStatus.PASS, note = "SECRET_PERSONAL_JOURNAL_TEXT_123", updatedAtMs = now)
+                else -> c
+            }
+        }
+        val state = PersistedSelfTestState(
+            lastAutoRunAtMs = now,
+            autoResults = autoUpdated,
+            guidedTests = guidedUpdated,
+            checklist = checklistUpdated
+        )
+        val summary = SelfTestEngine.computeSummary(state)
+        assertEquals(5, summary.passed) // 3 auto + 1 guided + 1 checklist
+        assertEquals(2, summary.failed) // 1 auto + 1 guided
+        assertEquals(24, summary.needMe) // 9 auto + 4 guided + 11 checklist
+        assertEquals("5 passed, 2 failed, 24 need me", summary.headline)
+
+        val events = (1..135).map { idx ->
+            AlarmEventDiagnosticPolicy.DiagnosticEventRow(
+                timestampMs = now - idx * 1000L,
+                alarmId = "mda_$idx",
+                eventType = AlarmEventDiagnosticPolicy.EVENT_SCHEDULED,
+                detail = "seq=$idx"
+            )
+        }
+        val report = SelfTestEngine.formatCopyReport(
+            deviceInfo = sampleDeviceInfo(),
+            state = state,
+            events = events,
+            nowMs = now,
+            zoneId = ZoneId.of("UTC"),
+            maxEvents = 100
+        )
+        assertTrue(report.contains("5 passed, 2 failed, 24 need me"))
+        assertTrue(report.contains("Last 100 Alarm Events"))
+        assertTrue(report.contains("mda_100"))
+        assertFalse(report.contains("mda_101"))
+        assertFalse(report.contains("SECRET_PERSONAL_JOURNAL_TEXT_123"))
+        assertTrue(report.contains("hasNote=true"))
+    }
+}

@@ -10,6 +10,7 @@ import com.selfcarehero.nativeapp.alarms.AlarmChannelManager
 import com.selfcarehero.nativeapp.alarms.AlarmHealthReport
 import com.selfcarehero.nativeapp.alarms.AlarmPermissionSnapshot
 import com.selfcarehero.nativeapp.alarms.AlarmWatchdogWorker
+import com.selfcarehero.nativeapp.alarms.DeviceSelfTestRunner
 import com.selfcarehero.nativeapp.alarms.NativeAlarmScheduler
 import com.selfcarehero.nativeapp.data.AlarmEventEntity
 import com.selfcarehero.nativeapp.data.AlarmReminderEntity
@@ -62,7 +63,13 @@ import com.selfcarehero.nativeapp.domain.RoutineFlow
 import com.selfcarehero.nativeapp.domain.SM2ReviewInput
 import com.selfcarehero.nativeapp.domain.ScreenTimeAppUsage
 import com.selfcarehero.nativeapp.domain.ScreenTimeSessionRecord
+import com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy
+import com.selfcarehero.nativeapp.domain.ChecklistStatus
+import com.selfcarehero.nativeapp.domain.GuidedAnswer
+import com.selfcarehero.nativeapp.domain.PersistedSelfTestState
+import com.selfcarehero.nativeapp.domain.SanctuaryJson
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
+import com.selfcarehero.nativeapp.domain.SelfTestEngine
 import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
 import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
@@ -81,6 +88,7 @@ import com.selfcarehero.nativeapp.domain.WorkoutSessionRecord
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.importexport.BackupSafManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -129,6 +137,7 @@ class SanctuaryViewModel(
     val repository = SanctuaryRepository(application)
     val scheduler = NativeAlarmScheduler(application)
     val safManager = BackupSafManager(application)
+    val selfTestRunner = DeviceSelfTestRunner(application)
 
     val appState: StateFlow<AppState> = repository.appStateFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, SeedDataFactory.createInitialState())
@@ -233,6 +242,20 @@ class SanctuaryViewModel(
     private val _encryptedSyncToken = MutableStateFlow("")
     val encryptedSyncToken: StateFlow<String> = _encryptedSyncToken.asStateFlow()
 
+    private val _selfTestState = MutableStateFlow(PersistedSelfTestState())
+    val selfTestState: StateFlow<PersistedSelfTestState> = _selfTestState.asStateFlow()
+
+    private val _isRunningSelfTest = MutableStateFlow(false)
+    val isRunningSelfTest: StateFlow<Boolean> = _isRunningSelfTest.asStateFlow()
+
+    private val _guidedCountdownSeconds = MutableStateFlow(0)
+    val guidedCountdownSeconds: StateFlow<Int> = _guidedCountdownSeconds.asStateFlow()
+
+    private val _guidedCountdownLabel = MutableStateFlow("")
+    val guidedCountdownLabel: StateFlow<String> = _guidedCountdownLabel.asStateFlow()
+
+    private var guidedCountdownJob: Job? = null
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             AlarmChannelManager.recreateDeletedChannelsIfNeeded(application)
@@ -243,6 +266,7 @@ class SanctuaryViewModel(
             scheduler.runWatchdogReconciliation(source = "app_open")
             scheduler.scheduleAllFromRoom()
             refreshAlarmHealthInternal()
+            loadSelfTestStateAndRefreshRebootLog()
             // Update comeback bonus check
             val today = DateTimeUtils.todayStr()
             if (loaded.lastVisitDate.isNotBlank() && loaded.lastVisitDate != today) {
@@ -1743,14 +1767,20 @@ class SanctuaryViewModel(
         }
     }
 
-    fun saveProfile(name: String, coreStatement: String, sprintTitle: String) {
+    fun saveProfile(name: String, coreStatement: String, sprintTitle: String, avatarPath: String? = null) {
         val currentPreset = prefs.value.stylePreset
+        val resolvedAvatar = avatarPath?.takeIf { it.isNotBlank() } ?: prefs.value.userAvatarPath
         viewModelScope.launch(Dispatchers.IO) {
-            repository.settingsStore.setProfileAndTheme(name, currentPreset)
+            repository.settingsStore.setProfileAndTheme(name, currentPreset, resolvedAvatar)
         }
         updateState(toast = "Profile & Identity Compass saved") { s ->
             s.copy(
-                userSettings = buildJsonObject { put("name", JsonPrimitive(name.trim())) },
+                userSettings = buildJsonObject {
+                    put("name", JsonPrimitive(name.trim()))
+                    if (resolvedAvatar.isNotBlank()) {
+                        put("avatarPath", JsonPrimitive(resolvedAvatar))
+                    }
+                },
                 identityCompass = buildJsonObject { put("coreStatement", JsonPrimitive(coreStatement.trim())) },
                 sprintGoal = buildJsonObject { put("title", JsonPrimitive(sprintTitle.trim())) }
             )
@@ -1979,4 +2009,268 @@ class SanctuaryViewModel(
     }
 
     fun formatCopilotBriefing() = OfflineCopilotEngine.analyzeStateForBriefing(appState.value)
+
+    // === DEVICE SELF-TEST & INTERACTIVE CHECKLIST ===
+    private suspend fun loadSelfTestStateAndRefreshRebootLog() {
+        val raw = runCatching { repository.settingsStore.getSelfTestJson() }.getOrNull()
+        val parsed = if (!raw.isNullOrBlank()) {
+            runCatching {
+                SanctuaryJson.decodeFromString(PersistedSelfTestState.serializer(), raw)
+            }.getOrNull()
+        } else null
+        var merged = SelfTestEngine.mergeWithCatalog(parsed ?: PersistedSelfTestState())
+        if (merged.rebootProbe.armedAtMs > 0L) {
+            val events = repository.dao.getLatestAlarmEventsSync(limit = 150).map {
+                AlarmEventDiagnosticPolicy.DiagnosticEventRow(it.timestampMs, it.alarmId, it.eventType, it.detail)
+            }
+            val summary = SelfTestEngine.evaluateReboot3MinLog(
+                armedAtMs = merged.rebootProbe.armedAtMs,
+                expectedTriggerMs = merged.rebootProbe.expectedTriggerMs,
+                events = events,
+                nowMs = System.currentTimeMillis()
+            )
+            merged = merged.copy(
+                rebootProbe = merged.rebootProbe.copy(lastCheckedAtMs = System.currentTimeMillis(), summary = summary)
+            )
+            persistSelfTestState(merged)
+        }
+        _selfTestState.value = merged
+    }
+
+    private suspend fun persistSelfTestState(state: PersistedSelfTestState) {
+        _selfTestState.value = state
+        runCatching {
+            repository.settingsStore.saveSelfTestJson(
+                SanctuaryJson.encodeToString(PersistedSelfTestState.serializer(), state)
+            )
+        }
+    }
+
+    fun runAllAutomaticSelfTests() {
+        if (_isRunningSelfTest.value) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _isRunningSelfTest.value = true
+            try {
+                val results = selfTestRunner.runAllAutomaticChecks { _, latest ->
+                    val current = _selfTestState.value
+                    val updated = current.autoResults.map { item ->
+                        if (item.id == latest.id) latest else item
+                    }
+                    _selfTestState.value = current.copy(autoResults = updated)
+                }
+                val finalState = SelfTestEngine.mergeWithCatalog(
+                    _selfTestState.value.copy(
+                        lastAutoRunAtMs = System.currentTimeMillis(),
+                        autoResults = results
+                    )
+                )
+                persistSelfTestState(finalState)
+                refreshAlarmHealthInternal()
+                val summary = SelfTestEngine.computeSummary(finalState)
+                showToast("Self-test done: ${summary.autoPassed}/${summary.autoTotal} automatic checks passed")
+            } finally {
+                _isRunningSelfTest.value = false
+            }
+        }
+    }
+
+    fun ensureWatchdogAndRecheck() {
+        viewModelScope.launch(Dispatchers.IO) {
+            AlarmWatchdogWorker.ensureScheduled(getApplication())
+            showToast("Watchdog job re-enqueued — re-running checks...")
+            runAllAutomaticSelfTests()
+        }
+    }
+
+    fun triggerGuidedSelfTest(testId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            when (testId) {
+                SelfTestEngine.GUIDED_B1_SCREEN_ON -> {
+                    scheduler.scheduleSelfTestAlarm(
+                        uniqueKey = "__selftest_b1_10s",
+                        title = "Self-Test B1: Screen-On Ring (10s)",
+                        message = "Verify loud ringing, alarm screen visibility, Snooze and Dismiss.",
+                        triggerAtEpochMs = now + 10_000L,
+                        hardMode = true
+                    )
+                    startGuidedCountdown(10, "B1 Screen-On Ring Test")
+                    showToast("B1 armed for 10 seconds — stay on screen")
+                }
+                SelfTestEngine.GUIDED_B2_LOCKED -> {
+                    scheduler.scheduleSelfTestAlarm(
+                        uniqueKey = "__selftest_b2_30s",
+                        title = "Self-Test B2: Lockscreen Wake (30s)",
+                        message = "Did your screen turn on and show this alarm over the lockscreen?",
+                        triggerAtEpochMs = now + 30_000L,
+                        hardMode = true
+                    )
+                    startGuidedCountdown(30, "B2 Locked-Screen Test (lock phone now)")
+                    showToast("B2 armed for 30s — press power button to lock screen now")
+                }
+                SelfTestEngine.GUIDED_B3_SWIPED -> {
+                    scheduler.scheduleSelfTestAlarm(
+                        uniqueKey = "__selftest_b3_60s",
+                        title = "Self-Test B3: Swiped-Away Test (60s)",
+                        message = "App survived swipe from Recents and triggered on schedule.",
+                        triggerAtEpochMs = now + 60_000L,
+                        hardMode = true
+                    )
+                    startGuidedCountdown(60, "B3 Swiped-Away Test (swipe app from Recents)")
+                    showToast("B3 armed for 60s — swipe Self-Care Hero from Recents now")
+                }
+                SelfTestEngine.GUIDED_B4_VIBRATION -> {
+                    val (_, msg) = selfTestRunner.playSelfTestVibration()
+                    showToast(msg)
+                }
+                SelfTestEngine.GUIDED_B5_NOTIFICATION -> {
+                    val (_, msg) = selfTestRunner.postSelfTestReminderNotification()
+                    showToast(msg)
+                }
+                SelfTestEngine.GUIDED_B6_MISSED -> {
+                    scheduler.scheduleSelfTestAlarm(
+                        uniqueKey = "__selftest_b6_missed",
+                        title = "Self-Test B6: Leave Unanswered (Missed Test)",
+                        message = "Do not dismiss! Will auto-silence in 12s and post Missed notification.",
+                        triggerAtEpochMs = now + 10_000L,
+                        hardMode = true,
+                        ringTimeoutMs = 12_000L
+                    )
+                    startGuidedCountdown(22, "B6 Missed-Alarm Test (triggers in 10s, times out at 22s)")
+                    showToast("B6 armed — leave alarm untouched for ~22s to verify Missed notification")
+                }
+            }
+            val next = _selfTestState.value.copy(
+                guidedTests = _selfTestState.value.guidedTests.map { g ->
+                    if (g.id == testId) g.copy(lastTriggeredAtMs = now) else g
+                }
+            )
+            persistSelfTestState(next)
+            refreshAlarmHealthInternal()
+        }
+    }
+
+    private fun startGuidedCountdown(seconds: Int, label: String) {
+        guidedCountdownJob?.cancel()
+        guidedCountdownJob = viewModelScope.launch {
+            _guidedCountdownLabel.value = label
+            for (rem in seconds downTo 0) {
+                _guidedCountdownSeconds.value = rem
+                if (rem == 0) break
+                delay(1_000L)
+            }
+            _guidedCountdownLabel.value = ""
+        }
+    }
+
+    fun answerGuidedQuestion(testId: String, questionId: String, answer: GuidedAnswer) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            val current = _selfTestState.value
+            val updated = current.copy(
+                guidedTests = current.guidedTests.map { g ->
+                    if (g.id != testId) {
+                        g
+                    } else {
+                        g.copy(
+                            questions = g.questions.map { q ->
+                                if (q.id == questionId) q.copy(answer = answer, answeredAtMs = now) else q
+                            }
+                        )
+                    }
+                }
+            )
+            persistSelfTestState(updated)
+        }
+    }
+
+    fun setChecklistItemStatus(itemId: String, status: ChecklistStatus) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            val current = _selfTestState.value
+            val updated = current.copy(
+                checklist = current.checklist.map { item ->
+                    if (item.id == itemId) item.copy(status = status, updatedAtMs = now) else item
+                }
+            )
+            persistSelfTestState(updated)
+        }
+    }
+
+    fun updateChecklistItemNote(itemId: String, note: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            val current = _selfTestState.value
+            val updated = current.copy(
+                checklist = current.checklist.map { item ->
+                    if (item.id == itemId) item.copy(note = note, updatedAtMs = now) else item
+                }
+            )
+            persistSelfTestState(updated)
+        }
+    }
+
+    fun arm3MinRebootProbe() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            val triggerAt = now + 180_000L
+            scheduler.scheduleSelfTestAlarm(
+                uniqueKey = "__selftest_reboot_3m",
+                title = "Self-Test Reboot Probe (3m)",
+                message = "Reboot recovery verified! BootReceiver kept this alarm alive across restart.",
+                triggerAtEpochMs = triggerAt,
+                hardMode = true,
+                persistToRoomAndDirectBoot = true
+            )
+            val probe = _selfTestState.value.rebootProbe.copy(
+                armedAtMs = now,
+                expectedTriggerMs = triggerAt,
+                lastCheckedAtMs = now,
+                summary = "Armed for 3 minutes from now. Reboot your phone now, then check the event log after reboot."
+            )
+            persistSelfTestState(_selfTestState.value.copy(rebootProbe = probe))
+            refreshAlarmHealthInternal()
+            showToast("3-min reboot test alarm armed — reboot your phone now!")
+        }
+    }
+
+    fun check3MinRebootProbeLog() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            val current = _selfTestState.value
+            val events = repository.dao.getLatestAlarmEventsSync(limit = 150).map {
+                AlarmEventDiagnosticPolicy.DiagnosticEventRow(it.timestampMs, it.alarmId, it.eventType, it.detail)
+            }
+            val summary = SelfTestEngine.evaluateReboot3MinLog(
+                armedAtMs = current.rebootProbe.armedAtMs,
+                expectedTriggerMs = current.rebootProbe.expectedTriggerMs,
+                events = events,
+                nowMs = now
+            )
+            persistSelfTestState(
+                current.copy(
+                    rebootProbe = current.rebootProbe.copy(lastCheckedAtMs = now, summary = summary)
+                )
+            )
+            showToast("Reboot probe log refreshed")
+        }
+    }
+
+    fun buildFullSelfTestCopyReport(): String {
+        val deviceInfo = selfTestRunner.captureDeviceInfo()
+        val rows = alarmEvents.value.take(100).map {
+            AlarmEventDiagnosticPolicy.DiagnosticEventRow(
+                timestampMs = it.timestampMs,
+                alarmId = it.alarmId,
+                eventType = it.eventType,
+                detail = it.detail
+            )
+        }
+        return SelfTestEngine.formatCopyReport(
+            deviceInfo = deviceInfo,
+            state = _selfTestState.value,
+            events = rows,
+            nowMs = System.currentTimeMillis()
+        )
+    }
 }
