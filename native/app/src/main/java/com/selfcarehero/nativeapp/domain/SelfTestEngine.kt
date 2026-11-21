@@ -1003,9 +1003,15 @@ object SelfTestEngine {
     ): String {
         if (armedAtMs <= 0L) return "Not armed yet."
         val sinceArmed = events.filter { it.timestampMs >= armedAtMs }
-        val rescheduled = sinceArmed.firstOrNull {
+        val bootEvents = sinceArmed.filter {
             it.alarmId == "boot_receiver" && it.eventType == AlarmEventDiagnosticPolicy.EVENT_RESCHEDULED
         }
+        val lockedBoot = bootEvents.firstOrNull { it.detail.contains("LOCKED_BOOT_COMPLETED") }
+        val unlockedBoot = bootEvents.firstOrNull {
+            it.detail.contains("BOOT_COMPLETED") && !it.detail.contains("LOCKED_BOOT_COMPLETED") ||
+                it.detail.contains("QUICKBOOT_POWERON")
+        }
+        val rescheduled = unlockedBoot ?: lockedBoot ?: bootEvents.firstOrNull()
         val fired = sinceArmed.firstOrNull {
             it.alarmId.contains("selftest_reboot_3m") &&
                 (it.eventType == AlarmEventDiagnosticPolicy.EVENT_FIRED ||
@@ -1015,15 +1021,16 @@ object SelfTestEngine {
             it.alarmId.contains("selftest_reboot_3m") && it.eventType == AlarmEventDiagnosticPolicy.EVENT_MISSED
         }
         val targetStr = formatShortTime(expectedTriggerMs, zoneId)
+        val bootFlags = "LockedBoot=${lockedBoot != null};Boot=${unlockedBoot != null}"
         return when {
             fired != null ->
-                "FIRED after reboot! Boot reschedule=${rescheduled != null} | Triggered at ${formatShortTime(fired.timestampMs, zoneId)}."
+                "FIRED after reboot! Boot reschedule=${rescheduled != null} ($bootFlags) | Triggered at ${formatShortTime(fired.timestampMs, zoneId)}."
             missed != null ->
-                "MISSED (${missed.detail}) at ${formatShortTime(missed.timestampMs, zoneId)}. Boot reschedule=${rescheduled != null}."
+                "MISSED (${missed.detail}) at ${formatShortTime(missed.timestampMs, zoneId)}. Boot reschedule=${rescheduled != null} ($bootFlags)."
             nowMs < expectedTriggerMs ->
-                "Armed for $targetStr (${((expectedTriggerMs - nowMs) / 1000L).coerceAtLeast(0L)}s left). Boot reschedule=${rescheduled != null}."
+                "Armed for $targetStr (${((expectedTriggerMs - nowMs) / 1000L).coerceAtLeast(0L)}s left). $bootFlags."
             rescheduled != null ->
-                "BootReceiver rescheduled (${rescheduled.detail}), but no fired event logged after $targetStr yet."
+                "BootReceiver rescheduled (${rescheduled.detail}; $bootFlags), but no fired event logged after $targetStr yet."
             else ->
                 "Past $targetStr with neither BootReceiver reschedule nor fired event found in log yet."
         }

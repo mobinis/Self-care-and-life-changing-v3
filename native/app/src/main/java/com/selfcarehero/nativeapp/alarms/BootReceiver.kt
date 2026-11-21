@@ -8,6 +8,8 @@ import androidx.core.os.UserManagerCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Reschedules all enabled alarms and updates notification channels on:
@@ -25,6 +27,7 @@ class BootReceiver : BroadcastReceiver() {
         }
         val pendingResult = goAsync()
         val appContext = context.applicationContext
+        val actionShort = action.substringAfterLast('.')
         CoroutineScope(Dispatchers.IO).launch {
             val pm = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
             val wakeLock = pm.newWakeLock(
@@ -35,21 +38,31 @@ class BootReceiver : BroadcastReceiver() {
                 acquire(20_000L)
             }
             try {
-                AlarmChannelManager.recreateDeletedChannelsIfNeeded(appContext)
-                AlarmChannelManager.ensureChannels(appContext)
-                val scheduler = NativeAlarmScheduler(appContext)
-                if (UserManagerCompat.isUserUnlocked(appContext)) {
-                    scheduler.recordEventSync(
-                        alarmId = "boot_receiver",
-                        eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_RESCHEDULED,
-                        detail = "trigger=${action.substringAfterLast('.')}"
-                    )
-                    scheduler.scheduleAllFromRoom()
-                    AlarmWatchdogWorker.ensureScheduled(appContext)
-                } else {
-                    // Direct Boot window before first unlock: credential-encrypted Room is locked,
-                    // so reschedule from the device-protected JSON snapshot.
-                    scheduler.scheduleFromDeviceProtectedStore()
+                bootMutex.withLock {
+                    AlarmChannelManager.recreateDeletedChannelsIfNeeded(appContext)
+                    AlarmChannelManager.ensureChannels(appContext)
+                    val scheduler = NativeAlarmScheduler(appContext)
+                    // Always reschedule from device-protected storage FIRST (milliseconds, works before unlock
+                    // AND immediately at BOOT_COMPLETED prior to slower Room/Keystore cold-start initialization).
+                    val directBootCount = scheduler.scheduleFromDeviceProtectedStore()
+                    if (UserManagerCompat.isUserUnlocked(appContext)) {
+                        scheduler.flushDirectBootEventsToRoom()
+                        scheduler.recordEventSync(
+                            alarmId = "boot_receiver",
+                            eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_RESCHEDULED,
+                            detail = "trigger=$actionShort;directBoot=$directBootCount"
+                        )
+                        scheduler.scheduleAllFromRoom()
+                        AlarmWatchdogWorker.ensureScheduled(appContext)
+                    } else {
+                        // Direct Boot window before first unlock: CE storage is locked, so record event
+                        // safely into DeviceProtectedAlarmStore (flushed into Room as soon as user unlocks).
+                        scheduler.recordEventSync(
+                            alarmId = "boot_receiver",
+                            eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_RESCHEDULED,
+                            detail = "trigger=$actionShort;directBoot=$directBootCount"
+                        )
+                    }
                 }
             } finally {
                 if (wakeLock.isHeld) {
@@ -61,6 +74,7 @@ class BootReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        private val bootMutex = Mutex()
         private const val ACTION_EXACT_ALARM_STATE_CHANGED =
             "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"
         private const val ACTION_QUICKBOOT_POWERON = "android.intent.action.QUICKBOOT_POWERON"

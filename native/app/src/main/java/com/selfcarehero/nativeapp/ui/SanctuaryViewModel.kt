@@ -2020,6 +2020,7 @@ class SanctuaryViewModel(
         } else null
         var merged = SelfTestEngine.mergeWithCatalog(parsed ?: PersistedSelfTestState())
         if (merged.rebootProbe.armedAtMs > 0L) {
+            scheduler.flushDirectBootEventsToRoom()
             val events = repository.dao.getLatestAlarmEventsSync(limit = 150).map {
                 AlarmEventDiagnosticPolicy.DiagnosticEventRow(it.timestampMs, it.alarmId, it.eventType, it.detail)
             }
@@ -2237,6 +2238,7 @@ class SanctuaryViewModel(
     fun check3MinRebootProbeLog() {
         viewModelScope.launch(Dispatchers.IO) {
             val now = System.currentTimeMillis()
+            scheduler.flushDirectBootEventsToRoom()
             val current = _selfTestState.value
             val events = repository.dao.getLatestAlarmEventsSync(limit = 150).map {
                 AlarmEventDiagnosticPolicy.DiagnosticEventRow(it.timestampMs, it.alarmId, it.eventType, it.detail)

@@ -120,6 +120,9 @@ class AlarmReceiver : BroadcastReceiver() {
                         if (uniqueKey.startsWith("snooze:")) {
                             scheduler.clearPendingSnooze(sourceId)
                         }
+                        if (sourceType == "test" && uniqueKey.isNotBlank()) {
+                            scheduler.removeFromDirectBootStore(uniqueKey)
+                        }
                         scheduler.recordAlarmFired(title = title, mode = deliveryMode, firedAtMs = nowMs)
                         scheduler.recordEventSync(
                             alarmId = uniqueKey.ifBlank { sourceId },

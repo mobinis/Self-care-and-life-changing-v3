@@ -281,8 +281,19 @@ class AlarmRingingService : Service() {
         eventType: String? = null,
         eventDetail: String = ""
     ) {
-        if (uniqueKey.isBlank() || !UserManagerCompat.isUserUnlocked(applicationContext)) return
+        if (uniqueKey.isBlank()) return
         val nowMs = System.currentTimeMillis()
+        if (!UserManagerCompat.isUserUnlocked(applicationContext)) {
+            if (!eventType.isNullOrBlank()) {
+                runCatching {
+                    val normType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.normalizeEventType(eventType)
+                    val safeId = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.sanitizeAlarmId(uniqueKey)
+                    val safeDetail = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.sanitizeTechnicalDetail(eventDetail)
+                    DeviceProtectedAlarmStore(applicationContext).appendEvent(safeId, normType, safeDetail, nowMs)
+                }
+            }
+            return
+        }
         CoroutineScope(Dispatchers.IO).launch {
             runCatching {
                 val repo = SanctuaryRepository(applicationContext)

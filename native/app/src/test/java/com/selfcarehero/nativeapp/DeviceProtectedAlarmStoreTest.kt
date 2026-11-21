@@ -74,4 +74,36 @@ class DeviceProtectedAlarmStoreTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun nearPastBootAlarmSchedulesSafeCatchUpAndPreUnlockEventsDrainOnce() {
+        val tempDir = Files.createTempDirectory("direct_boot_catchup_test").toFile()
+        try {
+            val file = tempDir.resolve("direct_boot_alarm_snapshot.json")
+            val eventsFile = tempDir.resolve("direct_boot_alarm_events.json")
+            val store = DeviceProtectedAlarmStore(file, eventsFile)
+            val armedAt = 1_700_000_000_000L
+            val targetAt = armedAt + 180_000L
+            val rebootCheckAt = targetAt + 45_000L // booted 45s after planned trigger
+
+            val probe = sampleInstance("__selftest_reboot_3m", targetAt)
+                .copy(uniqueKey = "__selftest_reboot_3m", sourceId = "__selftest_reboot_3m")
+            store.upsertSingleInstance(probe, armedAt)
+
+            val upcoming = store.loadUpcoming(rebootCheckAt)
+            assertEquals(1, upcoming.size)
+            assertEquals(rebootCheckAt + DirectBootAlarmCodec.CATCH_UP_DELAY_MS, upcoming.single().triggerAtEpochMs)
+
+            store.appendEvent("boot_receiver", "rescheduled", "trigger=LOCKED_BOOT_COMPLETED;directBoot=1", rebootCheckAt)
+            store.appendEvent("__selftest_reboot_3m", "fired", "mode=hard;preUnlock=true", rebootCheckAt + 8_000L)
+
+            val drained = store.drainEvents()
+            assertEquals(2, drained.size)
+            assertEquals("boot_receiver", drained[0].alarmId)
+            assertEquals("__selftest_reboot_3m", drained[1].alarmId)
+            assertTrue(store.drainEvents().isEmpty())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
 }

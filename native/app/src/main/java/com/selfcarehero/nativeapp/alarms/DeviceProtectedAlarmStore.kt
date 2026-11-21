@@ -1,9 +1,11 @@
 package com.selfcarehero.nativeapp.alarms
 
 import android.content.Context
+import com.selfcarehero.nativeapp.domain.AlarmInstanceStateMachine
 import com.selfcarehero.nativeapp.domain.SanctuaryJson
 import com.selfcarehero.nativeapp.domain.ScheduledAlarmInstance
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.encodeToString
 import java.io.File
 
@@ -14,8 +16,18 @@ data class DirectBootAlarmSnapshot(
     val instances: List<ScheduledAlarmInstance> = emptyList()
 )
 
+@Serializable
+data class DirectBootEventEntry(
+    val timestampMs: Long,
+    val alarmId: String,
+    val eventType: String,
+    val detail: String = ""
+)
+
 object DirectBootAlarmCodec {
     const val DEFAULT_MAX_CACHED_ALARMS = 32
+    const val DEFAULT_MAX_EVENTS = 40
+    const val CATCH_UP_DELAY_MS = 8_000L
 
     fun buildSnapshot(
         instances: List<ScheduledAlarmInstance>,
@@ -45,24 +57,48 @@ object DirectBootAlarmCodec {
         }.getOrDefault(DirectBootAlarmSnapshot())
     }
 
+    fun encodeEvents(events: List<DirectBootEventEntry>): String {
+        return SanctuaryJson.encodeToString(ListSerializer(DirectBootEventEntry.serializer()), events)
+    }
+
+    fun decodeEvents(raw: String?): List<DirectBootEventEntry> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            SanctuaryJson.decodeFromString(ListSerializer(DirectBootEventEntry.serializer()), raw)
+        }.getOrDefault(emptyList())
+    }
+
     fun upcomingForReschedule(
         snapshot: DirectBootAlarmSnapshot,
-        nowMs: Long
+        nowMs: Long,
+        missedGraceMs: Long = AlarmInstanceStateMachine.DEFAULT_MISSED_GRACE_MS,
+        catchUpDelayMs: Long = CATCH_UP_DELAY_MS
     ): List<ScheduledAlarmInstance> {
         return snapshot.instances
-            .filter { it.triggerAtEpochMs >= nowMs - 15_000L }
+            .filter { it.triggerAtEpochMs >= nowMs - missedGraceMs }
+            .map { inst ->
+                if (inst.triggerAtEpochMs <= nowMs + 2_000L) {
+                    inst.copy(triggerAtEpochMs = nowMs + catchUpDelayMs)
+                } else {
+                    inst
+                }
+            }
             .sortedBy { it.triggerAtEpochMs }
     }
 }
 
 /**
- * Device-protected storage copy of the next scheduled alarms so LOCKED_BOOT_COMPLETED can
- * restore alarms on Android after reboot before the user first unlocks the screen.
+ * Device-protected storage copy of the next scheduled alarms AND pre-unlock alarm/boot logs
+ * so LOCKED_BOOT_COMPLETED can restore alarms and record events before the user first unlocks.
  */
 class DeviceProtectedAlarmStore(
-    private val storeFile: File
+    private val storeFile: File,
+    private val eventsFile: File = File(storeFile.parentFile ?: File("."), EVENTS_FILENAME)
 ) {
-    constructor(context: Context) : this(resolveDeviceProtectedFile(context))
+    constructor(context: Context) : this(
+        storeFile = resolveDeviceProtectedFile(context),
+        eventsFile = resolveDeviceProtectedEventsFile(context)
+    )
 
     @Synchronized
     fun savePlan(
@@ -71,7 +107,7 @@ class DeviceProtectedAlarmStore(
         maxItems: Int = DirectBootAlarmCodec.DEFAULT_MAX_CACHED_ALARMS
     ): DirectBootAlarmSnapshot {
         val snapshot = DirectBootAlarmCodec.buildSnapshot(instances, nowMs, maxItems)
-        writeSnapshotAtomic(snapshot)
+        writeAtomic(storeFile, DirectBootAlarmCodec.encode(snapshot))
         return snapshot
     }
 
@@ -102,14 +138,41 @@ class DeviceProtectedAlarmStore(
         return DirectBootAlarmCodec.upcomingForReschedule(loadSnapshot(), nowMs)
     }
 
-    private fun writeSnapshotAtomic(snapshot: DirectBootAlarmSnapshot) {
+    @Synchronized
+    fun appendEvent(
+        alarmId: String,
+        eventType: String,
+        detail: String = "",
+        timestampMs: Long = System.currentTimeMillis()
+    ) {
+        val current = loadEventsLocked()
+        val updated = (current + DirectBootEventEntry(timestampMs, alarmId, eventType, detail))
+            .takeLast(DirectBootAlarmCodec.DEFAULT_MAX_EVENTS)
+        writeAtomic(eventsFile, DirectBootAlarmCodec.encodeEvents(updated))
+    }
+
+    @Synchronized
+    fun drainEvents(): List<DirectBootEventEntry> {
+        val events = loadEventsLocked()
+        if (events.isNotEmpty()) {
+            runCatching { eventsFile.delete() }
+        }
+        return events
+    }
+
+    private fun loadEventsLocked(): List<DirectBootEventEntry> {
+        if (!eventsFile.exists()) return emptyList()
+        val raw = runCatching { eventsFile.readText() }.getOrNull()
+        return DirectBootAlarmCodec.decodeEvents(raw)
+    }
+
+    private fun writeAtomic(target: File, encoded: String) {
         runCatching {
-            storeFile.parentFile?.mkdirs()
-            val encoded = DirectBootAlarmCodec.encode(snapshot)
-            val tmpFile = File(storeFile.parentFile, "${storeFile.name}.tmp")
+            target.parentFile?.mkdirs()
+            val tmpFile = File(target.parentFile, "${target.name}.tmp")
             tmpFile.writeText(encoded)
-            if (!tmpFile.renameTo(storeFile)) {
-                storeFile.writeText(encoded)
+            if (!tmpFile.renameTo(target)) {
+                target.writeText(encoded)
                 tmpFile.delete()
             }
         }
@@ -117,10 +180,16 @@ class DeviceProtectedAlarmStore(
 
     companion object {
         const val STORE_FILENAME = "direct_boot_alarm_snapshot.json"
+        const val EVENTS_FILENAME = "direct_boot_alarm_events.json"
 
         fun resolveDeviceProtectedFile(context: Context): File {
             val deviceContext = context.createDeviceProtectedStorageContext()
             return File(deviceContext.noBackupFilesDir, STORE_FILENAME)
+        }
+
+        fun resolveDeviceProtectedEventsFile(context: Context): File {
+            val deviceContext = context.createDeviceProtectedStorageContext()
+            return File(deviceContext.noBackupFilesDir, EVENTS_FILENAME)
         }
     }
 }

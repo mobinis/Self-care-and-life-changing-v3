@@ -183,10 +183,22 @@ class SelfTestEngineAndReportTest {
         val target = now - 20_000L
         val events = listOf(
             AlarmEventDiagnosticPolicy.DiagnosticEventRow(
+                timestampMs = now - 10_000L,
+                alarmId = "boot_receiver",
+                eventType = AlarmEventDiagnosticPolicy.EVENT_RESCHEDULED,
+                detail = "trigger=TIME_SET"
+            ),
+            AlarmEventDiagnosticPolicy.DiagnosticEventRow(
                 timestampMs = now - 90_000L,
                 alarmId = "boot_receiver",
                 eventType = AlarmEventDiagnosticPolicy.EVENT_RESCHEDULED,
-                detail = "trigger=BOOT_COMPLETED"
+                detail = "trigger=LOCKED_BOOT_COMPLETED;directBoot=1"
+            ),
+            AlarmEventDiagnosticPolicy.DiagnosticEventRow(
+                timestampMs = now - 60_000L,
+                alarmId = "boot_receiver",
+                eventType = AlarmEventDiagnosticPolicy.EVENT_RESCHEDULED,
+                detail = "trigger=BOOT_COMPLETED;directBoot=1"
             ),
             AlarmEventDiagnosticPolicy.DiagnosticEventRow(
                 timestampMs = target + 200L,
@@ -197,7 +209,7 @@ class SelfTestEngineAndReportTest {
         )
         val result = SelfTestEngine.evaluateReboot3MinLog(armedAt, target, events, now, ZoneId.of("UTC"))
         assertTrue(result.contains("FIRED after reboot"))
-        assertTrue(result.contains("Boot reschedule=true"))
+        assertTrue(result.contains("LockedBoot=true;Boot=true"))
     }
 
     @Test

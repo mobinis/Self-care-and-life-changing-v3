@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.net.Uri
@@ -102,9 +103,19 @@ class NativeAlarmScheduler(
 ) {
     private val appContext = context.applicationContext
     private val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val router = AlarmInstanceRouter(scheduleGateway)
     private val directBootStore = DeviceProtectedAlarmStore(appContext)
+    private val devicePrefs: SharedPreferences by lazy {
+        appContext.createDeviceProtectedStorageContext()
+            .getSharedPreferences(DEVICE_PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    private fun cePrefsOrNull(): SharedPreferences? {
+        if (!UserManagerCompat.isUserUnlocked(appContext)) return null
+        return runCatching {
+            appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        }.getOrNull()
+    }
 
     fun getPermissionSnapshot(): AlarmPermissionSnapshot {
         val notifGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -196,6 +207,7 @@ class NativeAlarmScheduler(
 
         val nextClock = alarmManager.nextAlarmClock
 
+        val p = cePrefsOrNull() ?: devicePrefs
         return AlarmHealthReport(
             permissions = snap,
             notificationsEnabledInSystem = systemNotifEnabled,
@@ -207,15 +219,15 @@ class NativeAlarmScheduler(
             dndActive = dndActive,
             alarmVolumeLevel = alarmVol,
             alarmVolumeMax = alarmMax,
-            scheduledCount = prefs.getStringSet(KEY_SCHEDULED_KEYS, emptySet())?.size ?: 0,
+            scheduledCount = p.getStringSet(KEY_SCHEDULED_KEYS, emptySet())?.size ?: 0,
             nextAlarmAtMs = nextClock?.triggerTime,
-            nextAlarmTitle = prefs.getString(KEY_NEXT_ALARM_TITLE, null),
-            lastRescheduledAtMs = prefs.getLong(KEY_LAST_RESCHEDULED_AT, 0L),
-            lastFiredAtMs = prefs.getLong(KEY_LAST_FIRED_AT, 0L),
-            lastFiredTitle = prefs.getString(KEY_LAST_FIRED_TITLE, null),
-            lastScheduleMode = prefs.getString(KEY_LAST_SCHEDULE_MODE, "pending") ?: "pending",
+            nextAlarmTitle = p.getString(KEY_NEXT_ALARM_TITLE, null),
+            lastRescheduledAtMs = p.getLong(KEY_LAST_RESCHEDULED_AT, 0L),
+            lastFiredAtMs = p.getLong(KEY_LAST_FIRED_AT, 0L),
+            lastFiredTitle = p.getString(KEY_LAST_FIRED_TITLE, null),
+            lastScheduleMode = p.getString(KEY_LAST_SCHEDULE_MODE, "pending") ?: "pending",
             evaluatedHealth = evaluated,
-            lastResultSummary = prefs.getString(KEY_LAST_EVENT_SUMMARY, "No alarm events recorded yet")
+            lastResultSummary = p.getString(KEY_LAST_EVENT_SUMMARY, "No alarm events recorded yet")
                 ?: "No alarm events recorded yet",
             unusedAppHibernationExempt = hibernationExempt
         )
@@ -223,7 +235,8 @@ class NativeAlarmScheduler(
 
     fun recordAlarmFired(title: String, mode: String, firedAtMs: Long = System.currentTimeMillis()) {
         val summary = "fired ($mode) at ${java.time.Instant.ofEpochMilli(firedAtMs)}"
-        prefs.edit()
+        val target = cePrefsOrNull() ?: devicePrefs
+        target.edit()
             .putLong(KEY_LAST_FIRED_AT, firedAtMs)
             .putString(KEY_LAST_FIRED_TITLE, "$title ($mode)")
             .putString(KEY_LAST_EVENT_SUMMARY, summary)
@@ -240,8 +253,13 @@ class NativeAlarmScheduler(
         val safeId = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.sanitizeAlarmId(alarmId)
         val safeDetail = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.sanitizeTechnicalDetail(detail)
         val summary = "$normType [$safeId]" + if (safeDetail.isNotBlank()) " ($safeDetail)" else ""
-        prefs.edit().putString(KEY_LAST_EVENT_SUMMARY, summary).apply()
-        if (!UserManagerCompat.isUserUnlocked(appContext)) return
+        val p = cePrefsOrNull()
+        if (p == null) {
+            devicePrefs.edit().putString(KEY_LAST_EVENT_SUMMARY, summary).apply()
+            directBootStore.appendEvent(safeId, normType, safeDetail, timestampMs)
+            return
+        }
+        p.edit().putString(KEY_LAST_EVENT_SUMMARY, summary).apply()
         CoroutineScope(Dispatchers.IO).launch {
             runCatching {
                 SanctuaryRepository(appContext).recordAlarmEvent(
@@ -264,8 +282,13 @@ class NativeAlarmScheduler(
         val safeId = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.sanitizeAlarmId(alarmId)
         val safeDetail = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.sanitizeTechnicalDetail(detail)
         val summary = "$normType [$safeId]" + if (safeDetail.isNotBlank()) " ($safeDetail)" else ""
-        prefs.edit().putString(KEY_LAST_EVENT_SUMMARY, summary).apply()
-        if (!UserManagerCompat.isUserUnlocked(appContext)) return
+        val p = cePrefsOrNull()
+        if (p == null) {
+            devicePrefs.edit().putString(KEY_LAST_EVENT_SUMMARY, summary).apply()
+            directBootStore.appendEvent(safeId, normType, safeDetail, timestampMs)
+            return
+        }
+        p.edit().putString(KEY_LAST_EVENT_SUMMARY, summary).apply()
         runCatching {
             SanctuaryRepository(appContext).recordAlarmEvent(
                 alarmId = safeId,
@@ -274,6 +297,31 @@ class NativeAlarmScheduler(
                 timestampMs = timestampMs
             )
         }
+    }
+
+    suspend fun flushDirectBootEventsToRoom(): Int {
+        if (!UserManagerCompat.isUserUnlocked(appContext)) return 0
+        val buffered = directBootStore.drainEvents()
+        if (buffered.isEmpty()) return 0
+        var written = 0
+        runCatching {
+            val repo = SanctuaryRepository(appContext)
+            buffered.forEach { entry ->
+                repo.recordAlarmEvent(
+                    alarmId = entry.alarmId,
+                    eventType = entry.eventType,
+                    detail = entry.detail,
+                    timestampMs = entry.timestampMs
+                )
+                written++
+            }
+        }
+        return written
+    }
+
+    fun removeFromDirectBootStore(uniqueKey: String) {
+        if (uniqueKey.isBlank()) return
+        runCatching { directBootStore.removeByKey(uniqueKey) }
     }
 
     fun buildDiagnosticReportText(
@@ -401,6 +449,10 @@ class NativeAlarmScheduler(
     }
 
     suspend fun scheduleAllFromRoom(minLeadMs: Long = 0L): Int {
+        if (!UserManagerCompat.isUserUnlocked(appContext)) {
+            return scheduleFromDeviceProtectedStore()
+        }
+        flushDirectBootEventsToRoom()
         AlarmChannelManager.recreateDeletedChannelsIfNeeded(appContext)
         AlarmChannelManager.ensureChannels(appContext)
         val repo = SanctuaryRepository(appContext)
@@ -417,7 +469,8 @@ class NativeAlarmScheduler(
         val recoveryPlan = AlarmInstanceStateMachine.reconcileAfterReboot(
             persisted = persistedRecords,
             nowMs = nowMs,
-            excludeLiveRingingKeys = liveKeys
+            excludeLiveRingingKeys = liveKeys,
+            catchUpLeadMs = DirectBootAlarmCodec.CATCH_UP_DELAY_MS
         )
         if (recoveryPlan.transitionedToMissed.isNotEmpty()) {
             repo.dao.upsertAlarmInstances(recoveryPlan.transitionedToMissed.map { it.toEntity() })
@@ -486,7 +539,8 @@ class NativeAlarmScheduler(
 
         // 4. Cancel stale/removed alarms that are no longer in the active reschedule plan
         val newKeys = plan.map { it.uniqueKey }.toSet()
-        val prevKeys = prefs.getStringSet(KEY_SCHEDULED_KEYS, emptySet()).orEmpty()
+        val cePrefs = cePrefsOrNull()
+        val prevKeys = cePrefs?.getStringSet(KEY_SCHEDULED_KEYS, emptySet()).orEmpty()
         (prevKeys - newKeys).forEach { staleKey ->
             cancelAlarm(staleKey)
             if (staleKey !in liveKeys) {
@@ -509,11 +563,11 @@ class NativeAlarmScheduler(
         directBootStore.savePlan(plan, nowMs)
 
         val earliest = plan.minByOrNull { it.triggerAtEpochMs }
-        prefs.edit()
-            .putStringSet(KEY_SCHEDULED_KEYS, newKeys)
-            .putLong(KEY_LAST_RESCHEDULED_AT, System.currentTimeMillis())
-            .putString(KEY_NEXT_ALARM_TITLE, earliest?.title)
-            .apply()
+        cePrefs?.edit()
+            ?.putStringSet(KEY_SCHEDULED_KEYS, newKeys)
+            ?.putLong(KEY_LAST_RESCHEDULED_AT, System.currentTimeMillis())
+            ?.putString(KEY_NEXT_ALARM_TITLE, earliest?.title)
+            ?.apply()
 
         recordEventSync(
             alarmId = "scheduler",
@@ -599,10 +653,10 @@ class NativeAlarmScheduler(
             scheduleAllFromRoom()
         }
 
-        prefs.edit()
-            .putLong(KEY_LAST_WATCHDOG_AT, nowMs)
-            .putString(KEY_LAST_WATCHDOG_SOURCE, source)
-            .apply()
+        cePrefsOrNull()?.edit()
+            ?.putLong(KEY_LAST_WATCHDOG_AT, nowMs)
+            ?.putString(KEY_LAST_WATCHDOG_SOURCE, source)
+            ?.apply()
 
         return decision
     }
@@ -678,7 +732,9 @@ class NativeAlarmScheduler(
 
         return try {
             val dispatched = router.schedule(instance, canScheduleExactAlarms = canExact)
-            prefs.edit().putString(KEY_LAST_SCHEDULE_MODE, dispatched.modeLabel).apply()
+            (cePrefsOrNull() ?: devicePrefs).edit()
+                .putString(KEY_LAST_SCHEDULE_MODE, dispatched.modeLabel)
+                .apply()
             recordEventAsync(
                 alarmId = instance.uniqueKey,
                 eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_SCHEDULED,
@@ -752,11 +808,22 @@ class NativeAlarmScheduler(
             vibrationPattern = if (hardMode) "continuous" else "pulse",
             ringTimeoutMs = ringTimeoutMs
         )
-        if (persistToRoomAndDirectBoot) {
+        if (persistToRoomAndDirectBoot && UserManagerCompat.isUserUnlocked(appContext)) {
             val repo = SanctuaryRepository(appContext)
             val rec = AlarmInstanceStateMachine.createScheduled(instance, now)
             repo.dao.upsertAlarmInstance(rec.toEntity())
             directBootStore.upsertSingleInstance(instance, now)
+            val cePrefs = cePrefsOrNull()
+            if (cePrefs != null) {
+                val keys = cePrefs.getStringSet(KEY_SCHEDULED_KEYS, emptySet()).orEmpty() + uniqueKey
+                cePrefs.edit().putStringSet(KEY_SCHEDULED_KEYS, keys).apply()
+            }
+            recordEventSync(
+                alarmId = uniqueKey,
+                eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_SCHEDULED,
+                detail = "mode=$mode;rebootProbe=armed;leadSec=${((triggerAtEpochMs - now) / 1000L).coerceAtLeast(0L)}",
+                timestampMs = now
+            )
         }
         scheduleInstance(instance)
         return instance
@@ -823,8 +890,9 @@ class NativeAlarmScheduler(
         )
         savePendingSnoozes(updatedList)
 
-        val currentKeys = prefs.getStringSet(KEY_SCHEDULED_KEYS, emptySet()).orEmpty() + key
-        prefs.edit().putStringSet(KEY_SCHEDULED_KEYS, currentKeys).apply()
+        val cePrefs = cePrefsOrNull()
+        val currentKeys = cePrefs?.getStringSet(KEY_SCHEDULED_KEYS, emptySet()).orEmpty() + key
+        cePrefs?.edit()?.putStringSet(KEY_SCHEDULED_KEYS, currentKeys)?.apply()
 
         val instance = AlarmNextTriggerCalculator.toScheduledInstance(record)
         scheduleInstance(instance)
@@ -851,7 +919,8 @@ class NativeAlarmScheduler(
     }
 
     fun getPendingSnoozes(nowEpochMs: Long = System.currentTimeMillis()): List<PendingSnoozeRecord> {
-        val raw = prefs.getString(KEY_PENDING_SNOOZES, null) ?: return emptyList()
+        val cePrefs = cePrefsOrNull() ?: return emptyList()
+        val raw = cePrefs.getString(KEY_PENDING_SNOOZES, null) ?: return emptyList()
         val decoded = runCatching {
             SanctuaryJson.decodeFromString(ListSerializer(PendingSnoozeRecord.serializer()), raw)
         }.getOrDefault(emptyList())
@@ -859,12 +928,13 @@ class NativeAlarmScheduler(
     }
 
     private fun savePendingSnoozes(records: List<PendingSnoozeRecord>) {
+        val cePrefs = cePrefsOrNull() ?: return
         if (records.isEmpty()) {
-            prefs.edit().remove(KEY_PENDING_SNOOZES).apply()
+            cePrefs.edit().remove(KEY_PENDING_SNOOZES).apply()
         } else {
             val encoded = runCatching { SanctuaryJson.encodeToString(records) }.getOrNull()
             if (encoded != null) {
-                prefs.edit().putString(KEY_PENDING_SNOOZES, encoded).apply()
+                cePrefs.edit().putString(KEY_PENDING_SNOOZES, encoded).apply()
             }
         }
     }
@@ -875,10 +945,11 @@ class NativeAlarmScheduler(
         cancelAlarm(key)
         directBootStore.removeByKey(key)
         markInstanceDismissed(uniqueKey = key, sourceId = sourceId)
+        val cePrefs = cePrefsOrNull() ?: return
         val remaining = getPendingSnoozes().filterNot { it.sourceId == sourceId || it.uniqueKey == key }
         savePendingSnoozes(remaining)
-        val currentKeys = prefs.getStringSet(KEY_SCHEDULED_KEYS, emptySet()).orEmpty() - key
-        prefs.edit().putStringSet(KEY_SCHEDULED_KEYS, currentKeys).apply()
+        val currentKeys = cePrefs.getStringSet(KEY_SCHEDULED_KEYS, emptySet()).orEmpty() - key
+        cePrefs.edit().putStringSet(KEY_SCHEDULED_KEYS, currentKeys).apply()
     }
 
     fun clearAllPendingSnoozes() {
@@ -888,10 +959,11 @@ class NativeAlarmScheduler(
             directBootStore.removeByKey(it.uniqueKey)
             markInstanceDismissed(uniqueKey = it.uniqueKey, sourceId = it.sourceId)
         }
+        val cePrefs = cePrefsOrNull() ?: return
         val snoozeKeys = current.map { it.uniqueKey }.toSet()
         savePendingSnoozes(emptyList())
-        val currentKeys = prefs.getStringSet(KEY_SCHEDULED_KEYS, emptySet()).orEmpty() - snoozeKeys
-        prefs.edit().putStringSet(KEY_SCHEDULED_KEYS, currentKeys).apply()
+        val currentKeys = cePrefs.getStringSet(KEY_SCHEDULED_KEYS, emptySet()).orEmpty() - snoozeKeys
+        cePrefs.edit().putStringSet(KEY_SCHEDULED_KEYS, currentKeys).apply()
     }
 
     fun cancelAlarm(uniqueKey: String) {
@@ -900,6 +972,7 @@ class NativeAlarmScheduler(
 
     companion object {
         private const val PREFS_NAME = "selfcare_alarm_reliability_prefs"
+        private const val DEVICE_PREFS_NAME = "selfcare_direct_boot_prefs"
         private const val KEY_SCHEDULED_KEYS = "scheduled_keys"
         private const val KEY_LAST_RESCHEDULED_AT = "last_rescheduled_at"
         private const val KEY_LAST_FIRED_AT = "last_fired_at"

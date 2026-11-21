@@ -204,10 +204,12 @@ object AlarmInstanceStateMachine {
         persisted: List<AlarmInstanceRecord>,
         nowMs: Long,
         missedGraceMs: Long = DEFAULT_MISSED_GRACE_MS,
-        excludeLiveRingingKeys: Set<String> = emptySet()
+        excludeLiveRingingKeys: Set<String> = emptySet(),
+        catchUpLeadMs: Long = 1_500L
     ): RebootRecoveryPlan {
         val toSchedule = mutableListOf<AlarmInstanceRecord>()
         val missed = mutableListOf<AlarmInstanceRecord>()
+        val safeCatchUpLeadMs = catchUpLeadMs.coerceAtLeast(1_500L)
 
         persisted.forEach { record ->
             when (record.state) {
@@ -224,9 +226,9 @@ object AlarmInstanceStateMachine {
                     } else if (nowMs - targetMs <= missedGraceMs) {
                         toSchedule.add(
                             if (record.state == AlarmInstanceState.SNOOZED) {
-                                record.copy(snoozeUntilMs = nowMs + 1_500L, updatedAtMs = nowMs)
+                                record.copy(snoozeUntilMs = nowMs + safeCatchUpLeadMs, updatedAtMs = nowMs)
                             } else {
-                                record.copy(plannedTriggerMs = nowMs + 1_500L, updatedAtMs = nowMs)
+                                record.copy(plannedTriggerMs = nowMs + safeCatchUpLeadMs, updatedAtMs = nowMs)
                             }
                         )
                     } else {

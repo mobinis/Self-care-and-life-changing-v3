@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.os.UserManagerCompat
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.ui.theme.SelfCareHeroNativeTheme
 import kotlinx.coroutines.Dispatchers
@@ -113,7 +114,6 @@ class HardAlarmActivity : ComponentActivity() {
             }
         }
 
-        val repo = SanctuaryRepository(applicationContext)
         val scheduler = NativeAlarmScheduler(applicationContext)
 
         setContent {
@@ -150,12 +150,22 @@ class HardAlarmActivity : ComponentActivity() {
                             scheduler.clearPendingSnooze(current.sourceId)
                             scheduler.markInstanceDismissed(current.uniqueKey.ifBlank { null }, current.sourceId)
                             clearNotification(current.notifId)
-                            scope.launch(Dispatchers.IO) {
-                                repo.logAlarmActionAndFriction(
-                                    taskId = current.sourceId,
-                                    taskTitle = current.title,
-                                    actionTaken = "complete",
-                                    reason = "completed_on_hard_alarm"
+                            if (UserManagerCompat.isUserUnlocked(applicationContext)) {
+                                scope.launch(Dispatchers.IO) {
+                                    runCatching {
+                                        SanctuaryRepository(applicationContext).logAlarmActionAndFriction(
+                                            taskId = current.sourceId,
+                                            taskTitle = current.title,
+                                            actionTaken = "complete",
+                                            reason = "completed_on_hard_alarm"
+                                        )
+                                    }
+                                }
+                            } else {
+                                scheduler.recordEventAsync(
+                                    alarmId = current.uniqueKey.ifBlank { current.sourceId },
+                                    eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_DISMISSED,
+                                    detail = "source=${current.sourceId};preUnlock=complete"
                                 )
                             }
                             finish()
@@ -165,14 +175,24 @@ class HardAlarmActivity : ComponentActivity() {
                             AlarmRingingService.stopRinging(applicationContext)
                             clearNotification(current.notifId)
                             scope.launch(Dispatchers.IO) {
-                                repo.logAlarmActionAndFriction(
-                                    taskId = current.sourceId,
-                                    taskTitle = current.title,
-                                    actionTaken = "snooze",
-                                    reason = reasonKey,
-                                    snoozeMinutes = minutes,
-                                    note = customNote
-                                )
+                                if (UserManagerCompat.isUserUnlocked(applicationContext)) {
+                                    runCatching {
+                                        SanctuaryRepository(applicationContext).logAlarmActionAndFriction(
+                                            taskId = current.sourceId,
+                                            taskTitle = current.title,
+                                            actionTaken = "snooze",
+                                            reason = reasonKey,
+                                            snoozeMinutes = minutes,
+                                            note = customNote
+                                        )
+                                    }
+                                } else {
+                                    scheduler.recordEventSync(
+                                        alarmId = current.uniqueKey.ifBlank { current.sourceId },
+                                        eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_SNOOZED,
+                                        detail = "minutes=$minutes;reason=$reasonKey;preUnlock=true"
+                                    )
+                                }
                                 scheduler.scheduleSnooze(
                                     sourceId = current.sourceId,
                                     sourceType = current.sourceType,
@@ -193,13 +213,23 @@ class HardAlarmActivity : ComponentActivity() {
                             scheduler.clearPendingSnooze(current.sourceId)
                             scheduler.markInstanceDismissed(current.uniqueKey.ifBlank { null }, current.sourceId)
                             clearNotification(current.notifId)
-                            scope.launch(Dispatchers.IO) {
-                                repo.logAlarmActionAndFriction(
-                                    taskId = current.sourceId,
-                                    taskTitle = current.title,
-                                    actionTaken = "dismiss",
-                                    reason = reasonKey,
-                                    note = customNote
+                            if (UserManagerCompat.isUserUnlocked(applicationContext)) {
+                                scope.launch(Dispatchers.IO) {
+                                    runCatching {
+                                        SanctuaryRepository(applicationContext).logAlarmActionAndFriction(
+                                            taskId = current.sourceId,
+                                            taskTitle = current.title,
+                                            actionTaken = "dismiss",
+                                            reason = reasonKey,
+                                            note = customNote
+                                        )
+                                    }
+                                }
+                            } else {
+                                scheduler.recordEventAsync(
+                                    alarmId = current.uniqueKey.ifBlank { current.sourceId },
+                                    eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_DISMISSED,
+                                    detail = "source=${current.sourceId};reason=$reasonKey;preUnlock=true"
                                 )
                             }
                             finish()
