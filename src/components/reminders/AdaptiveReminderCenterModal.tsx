@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   Bell,
@@ -36,6 +36,16 @@ import {
 } from '../../utils/adaptiveReminderEngine';
 import { nativeReminderBridge } from '../../services/nativeReminderBridge';
 import { parseLocalDateTime, formatLocalDateStr } from '../../utils/horizonPlanningEngine';
+import { CustomSoundField } from '../common/CustomSoundField';
+import { CustomIconField } from '../common/CustomIconField';
+import { EntityIcon } from '../common/EntityIcon';
+import {
+  getCachedMediaAssetSync,
+  getMediaAsset,
+  isMediaRef,
+  StoredMediaAsset
+} from '../../services/mediaStore';
+import { isCustomAudioRef, resolveSoundSelection } from '../../utils/mediaValidation';
 
 interface Props {
   isOpen: boolean;
@@ -89,6 +99,8 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
   const [customDate, setCustomDate] = useState<string>(() => formatLocalDateStr(new Date()));
   const [customDeliveryMode, setCustomDeliveryMode] = useState<'normal' | 'intrusive'>('normal');
   const [customSoundPreset, setCustomSoundPreset] = useState<string>('tibetan_bell');
+  const [customAudioUrl, setCustomAudioUrl] = useState<string | undefined>(undefined);
+  const [customIcon, setCustomIcon] = useState<string>('🔔');
   const [customVibration, setCustomVibration] = useState<'none' | 'subtle' | 'pulse' | 'continuous'>('pulse');
   const [customSnoozeMinutes, setCustomSnoozeMinutes] = useState<number>(10);
 
@@ -99,37 +111,65 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
   const [newQuietEnd, setNewQuietEnd] = useState('11:30');
   const [allowHighPriorityBypass, setAllowHighPriorityBypass] = useState(true);
 
-  // New Alarm Form State
+  // New / Edit Alarm Form State
+  const [editingAlarmId, setEditingAlarmId] = useState<string | null>(null);
   const [newAlarmLabel, setNewAlarmLabel] = useState<string>('');
   const [newAlarmTime, setNewAlarmTime] = useState<string>('07:30');
   const [newAlarmPreset, setNewAlarmPreset] = useState<'weekdays' | 'weekends' | 'daily' | 'custom'>('weekdays');
   const [newAlarmInterval, setNewAlarmInterval] = useState<number>(1);
+  const [newAlarmSoundPreset, setNewAlarmSoundPreset] = useState<string>('zen_bell');
+  const [newAlarmCustomAudioUrl, setNewAlarmCustomAudioUrl] = useState<string | undefined>(undefined);
+  const [newAlarmCustomIcon, setNewAlarmCustomIcon] = useState<string>('⏰');
   const [isAddingAlarm, setIsAddingAlarm] = useState<boolean>(false);
+  const [resolvedAudioAssets, setResolvedAudioAssets] = useState<Record<string, StoredMediaAsset | null>>({});
 
-  // Web Audio Alarm Preview Beep
-  const playAlarmPreviewSound = () => {
-    try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (!AudioCtx) {
-        soundManager.playChime('timer');
-        return;
-      }
-      const ctx = new AudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(587.33, ctx.currentTime);
-      osc.frequency.setValueAtTime(880, ctx.currentTime + 0.12);
-      osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.24);
-      gain.gain.setValueAtTime(0.2, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.45);
-    } catch {
-      soundManager.playChime('timer');
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    const refs = new Set<string>();
+    for (const r of state.advancedReminders || []) {
+      const candidate = r.customAudioUrl || r.customAudioKey;
+      if (candidate && isMediaRef(candidate)) refs.add(candidate);
     }
+    for (const a of state.multiDayAlarms || []) {
+      if (a.customAudioUrl && isMediaRef(a.customAudioUrl)) refs.add(a.customAudioUrl);
+    }
+    if (refs.size === 0) return;
+
+    Promise.all(
+      Array.from(refs).map(async (ref) => {
+        const cached = getCachedMediaAssetSync(ref);
+        if (cached) return [ref, cached] as const;
+        const loaded = await getMediaAsset(ref);
+        return [ref, loaded] as const;
+      })
+    ).then((entries) => {
+      if (!active) return;
+      setResolvedAudioAssets((prev) => {
+        const next = { ...prev };
+        for (const [ref, asset] of entries) {
+          next[ref] = asset;
+        }
+        return next;
+      });
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, state.advancedReminders, state.multiDayAlarms]);
+
+  const previewSoundSelection = async (soundPreset?: string | null, customAudio?: string | null) => {
+    soundManager.stopContinuousAlarm();
+    if (customAudio && isCustomAudioRef(customAudio)) {
+      const started = await soundManager.playCustomAudio(customAudio, false);
+      if (started) return;
+    }
+    if (soundPreset && soundPreset !== 'custom') {
+      soundManager.playPresetPreview(soundPreset);
+      return;
+    }
+    soundManager.playChime('reminder');
   };
 
   if (!isOpen) return null;
@@ -263,34 +303,40 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
 
           <div className="flex items-center gap-1.5">
             <button
+              type="button"
               onClick={() => {
                 soundManager.playChime('click');
                 updateAdaptiveReminderSettings({ soundEnabled: !settings.soundEnabled });
               }}
+              aria-label={settings.soundEnabled ? 'Mute sound chimes' : 'Enable sound chimes'}
               title={settings.soundEnabled ? 'Mute sound chimes' : 'Enable sound chimes'}
-              className="p-2 rounded-xl bg-[#1B211E] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] light:bg-white light:border-[#E5E3DA]"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-xl bg-[#1B211E] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] light:bg-white light:border-[#E5E3DA]"
             >
               {settings.soundEnabled ? <Volume2 className="w-4 h-4 text-[#3D7D62]" /> : <VolumeX className="w-4 h-4 text-[#859A90]" />}
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 soundManager.playChime('click');
                 setSelectedFilter(selectedFilter === 'settings' ? 'all' : 'settings');
               }}
-              className={`p-2 rounded-xl border transition-all ${
+              className={`min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-xl border transition-all ${
                 selectedFilter === 'settings'
                   ? 'bg-[#3D7D62] border-[#3D7D62] text-white'
                   : 'bg-[#1B211E] border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] light:bg-white light:border-[#E5E3DA]'
               }`}
+              aria-label="Reminder Settings"
               title="Reminder Settings"
             >
               <Settings className="w-4 h-4" />
             </button>
 
             <button
+              type="button"
               onClick={onClose}
-              className="p-2 rounded-xl bg-[#1B211E] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] light:bg-white light:border-[#E5E3DA]"
+              aria-label="Close"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-xl bg-[#1B211E] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] light:bg-white light:border-[#E5E3DA]"
             >
               <X className="w-4 h-4" />
             </button>
@@ -523,8 +569,9 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                     </h3>
                   </div>
                   <button
-                    onClick={playAlarmPreviewSound}
-                    className="px-2.5 py-1 rounded-xl bg-[#242D29] border border-[#384A41] text-[11px] font-bold text-[#34D399] hover:border-[#3D7D62] flex items-center gap-1.5 transition-all light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                    type="button"
+                    onClick={() => previewSoundSelection('zen_bell', undefined)}
+                    className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[11px] font-bold text-[#34D399] hover:border-[#3D7D62] flex items-center gap-1.5 transition-all light:bg-[#FAF9F5] light:border-[#E5E3DA]"
                     title="Test alarm chime sound"
                   >
                     <Play className="w-3 h-3 fill-current" />
@@ -619,15 +666,35 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                 </div>
               </div>
 
-              {/* Add Custom Alarm Button & Form */}
+              {/* Add / Edit Custom Alarm Button & Form */}
               <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] light:bg-white light:border-[#E5E3DA] space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-black uppercase tracking-wider text-[#859A90]">
-                    Create Custom Alarm
+                    {editingAlarmId ? 'Edit Alarm' : 'Create Custom Alarm'}
                   </h4>
                   <button
-                    onClick={() => setIsAddingAlarm(!isAddingAlarm)}
-                    className="px-2.5 py-1 rounded-xl bg-[#3D7D62] text-white text-xs font-bold flex items-center gap-1 active:scale-95 transition-all"
+                    type="button"
+                    onClick={() => {
+                      if (isAddingAlarm) {
+                        setIsAddingAlarm(false);
+                        setEditingAlarmId(null);
+                        setNewAlarmLabel('');
+                        setNewAlarmSoundPreset('zen_bell');
+                        setNewAlarmCustomAudioUrl(undefined);
+                        setNewAlarmCustomIcon('⏰');
+                      } else {
+                        setEditingAlarmId(null);
+                        setNewAlarmLabel('');
+                        setNewAlarmTime('07:30');
+                        setNewAlarmPreset('weekdays');
+                        setNewAlarmInterval(1);
+                        setNewAlarmSoundPreset('zen_bell');
+                        setNewAlarmCustomAudioUrl(undefined);
+                        setNewAlarmCustomIcon('⏰');
+                        setIsAddingAlarm(true);
+                      }
+                    }}
+                    className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[#3D7D62] text-white text-xs font-bold flex items-center gap-1 active:scale-95 transition-all"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{isAddingAlarm ? 'Cancel' : 'New Alarm'}</span>
@@ -639,24 +706,48 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                     onSubmit={e => {
                       e.preventDefault();
                       if (!newAlarmLabel.trim()) return;
-                      addMultiDayAlarm({
-                        label: newAlarmLabel.trim(),
-                        times: [newAlarmTime],
-                        intervalDays: newAlarmInterval,
-                        startDate: formatLocalDateStr(new Date()),
-                        enabled: true,
-                        soundChime: true,
-                        presetType: newAlarmPreset,
-                        daysOfWeek:
-                          newAlarmPreset === 'weekdays'
-                            ? [1, 2, 3, 4, 5]
-                            : newAlarmPreset === 'weekends'
-                            ? [0, 6]
-                            : newAlarmPreset === 'daily'
-                            ? [0, 1, 2, 3, 4, 5, 6]
-                            : undefined
-                      });
+                      const daysOfWeek =
+                        newAlarmPreset === 'weekdays'
+                          ? [1, 2, 3, 4, 5]
+                          : newAlarmPreset === 'weekends'
+                          ? [0, 6]
+                          : newAlarmPreset === 'daily'
+                          ? [0, 1, 2, 3, 4, 5, 6]
+                          : undefined;
+                      const iconToSave = newAlarmCustomIcon && newAlarmCustomIcon !== '⏰' ? newAlarmCustomIcon : null;
+
+                      if (editingAlarmId) {
+                        updateMultiDayAlarm(editingAlarmId, {
+                          label: newAlarmLabel.trim(),
+                          times: [newAlarmTime],
+                          intervalDays: newAlarmInterval,
+                          presetType: newAlarmPreset,
+                          daysOfWeek,
+                          soundPreset: newAlarmSoundPreset || 'zen_bell',
+                          customAudioUrl: newAlarmCustomAudioUrl,
+                          customIcon: iconToSave
+                        });
+                        showToast(`Updated alarm "${newAlarmLabel.trim()}"`);
+                      } else {
+                        addMultiDayAlarm({
+                          label: newAlarmLabel.trim(),
+                          times: [newAlarmTime],
+                          intervalDays: newAlarmInterval,
+                          startDate: formatLocalDateStr(new Date()),
+                          enabled: true,
+                          soundChime: true,
+                          presetType: newAlarmPreset,
+                          daysOfWeek,
+                          soundPreset: newAlarmSoundPreset || 'zen_bell',
+                          customAudioUrl: newAlarmCustomAudioUrl,
+                          customIcon: iconToSave
+                        });
+                      }
+                      setEditingAlarmId(null);
                       setNewAlarmLabel('');
+                      setNewAlarmSoundPreset('zen_bell');
+                      setNewAlarmCustomAudioUrl(undefined);
+                      setNewAlarmCustomIcon('⏰');
                       setIsAddingAlarm(false);
                     }}
                     className="space-y-3 pt-2 border-t border-[#384A41]/50"
@@ -714,11 +805,29 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                       </div>
                     )}
 
+                    <CustomIconField
+                      value={newAlarmCustomIcon}
+                      defaultIcon="⏰"
+                      label="Alarm Icon"
+                      onChange={icon => setNewAlarmCustomIcon(icon)}
+                    />
+
+                    <CustomSoundField
+                      soundPreset={newAlarmSoundPreset}
+                      customAudioUrl={newAlarmCustomAudioUrl}
+                      defaultPreset="zen_bell"
+                      label="Alarm Sound"
+                      onChange={next => {
+                        setNewAlarmSoundPreset(next.soundPreset);
+                        setNewAlarmCustomAudioUrl(next.customAudioUrl);
+                      }}
+                    />
+
                     <button
                       type="submit"
-                      className="w-full py-2 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-black shadow-xs active:scale-98 transition-all"
+                      className="min-h-[44px] w-full py-2.5 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-black shadow-xs active:scale-98 transition-all"
                     >
-                      Save & Schedule Alarm
+                      {editingAlarmId ? 'Update Alarm' : 'Save & Schedule Alarm'}
                     </button>
                   </form>
                 )}
@@ -736,65 +845,117 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                     <p className="text-xs text-[#859A90]">No alarms scheduled yet. Tap a quick preset above to start!</p>
                   </div>
                 ) : (
-                  state.multiDayAlarms.map(alarm => (
-                    <div
-                      key={alarm.id}
-                      className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
-                        alarm.enabled
-                          ? 'border-[#3D7D62]/60 bg-[#1E2923]/40 light:bg-[#EBF4EE] light:border-[#3D7D62]/40'
-                          : 'border-[#384A41]/40 bg-[#1B211E]/30 opacity-60 light:bg-white light:border-[#E5E3DA]'
-                      }`}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">
-                            {alarm.label}
-                          </span>
-                          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#3D7D62]/20 text-[#34D399] border border-[#3D7D62]/30">
-                            {alarm.times.join(', ')}
-                          </span>
+                  state.multiDayAlarms.map(alarm => {
+                    const refKey = alarm.customAudioUrl;
+                    const assetChecked = refKey && isMediaRef(refKey) ? refKey in resolvedAudioAssets : true;
+                    const resolvedAsset = refKey && isMediaRef(refKey) ? resolvedAudioAssets[refKey] : undefined;
+                    const alarmSoundState = resolveSoundSelection({
+                      soundPreset: alarm.soundPreset,
+                      customAudioUrl: alarm.customAudioUrl,
+                      defaultPreset: 'zen_bell',
+                      asset: resolvedAsset,
+                      assetChecked
+                    });
+
+                    return (
+                      <div
+                        key={alarm.id}
+                        className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap ${
+                          alarm.enabled
+                            ? 'border-[#3D7D62]/60 bg-[#1E2923]/40 light:bg-[#EBF4EE] light:border-[#3D7D62]/40'
+                            : 'border-[#384A41]/40 bg-[#1B211E]/30 opacity-60 light:bg-white light:border-[#E5E3DA]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <div className="w-10 h-10 rounded-xl bg-[#242D29] border border-[#384A41] light:bg-white light:border-[#E5E3DA] flex items-center justify-center overflow-hidden shrink-0">
+                            <EntityIcon
+                              icon={alarm.customIcon || '⏰'}
+                              fallback="⏰"
+                              alt={alarm.label}
+                              sizeClass="w-10 h-10 rounded-xl object-cover"
+                              textClass="text-lg"
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E] truncate">
+                                {alarm.label}
+                              </span>
+                              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#3D7D62]/20 text-[#34D399] border border-[#3D7D62]/30">
+                                {alarm.times.join(', ')}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-2 mt-1 text-[10px] text-[#859A90] light:text-[#5C655E] flex-wrap">
+                              {alarm.presetType === 'weekdays' && <span>Mon – Fri</span>}
+                              {alarm.presetType === 'weekends' && <span>Sat & Sun</span>}
+                              {alarm.presetType === 'daily' && <span>Every Day</span>}
+                              {(!alarm.presetType || alarm.presetType === 'custom') && <span>Every {alarm.intervalDays} Days</span>}
+                              <span>•</span>
+                              <span className={alarmSoundState.kind === 'missing_fallback' ? 'text-amber-400 font-semibold' : ''}>
+                                {alarmSoundState.label}
+                              </span>
+                            </div>
+                          </div>
                         </div>
 
-                        <div className="flex items-center gap-2 mt-1.5 text-[10px] text-[#859A90] light:text-[#5C655E] flex-wrap">
-                          {alarm.presetType === 'weekdays' && <span>📅 Mon – Fri</span>}
-                          {alarm.presetType === 'weekends' && <span>📅 Sat & Sun</span>}
-                          {alarm.presetType === 'daily' && <span>☀️ Every Single Day</span>}
-                          {alarm.presetType === 'custom' && <span>🔄 Every {alarm.intervalDays} Days</span>}
-                          <span>•</span>
-                          <span>Starts: {alarm.startDate}</span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingAlarmId(alarm.id);
+                              setNewAlarmLabel(alarm.label);
+                              setNewAlarmTime((alarm.times && alarm.times[0]) || '07:30');
+                              setNewAlarmPreset(alarm.presetType || 'custom');
+                              setNewAlarmInterval(alarm.intervalDays || 1);
+                              setNewAlarmSoundPreset(alarm.soundPreset && alarm.soundPreset !== 'custom' ? alarm.soundPreset : 'zen_bell');
+                              setNewAlarmCustomAudioUrl(alarm.customAudioUrl);
+                              setNewAlarmCustomIcon(alarm.customIcon || '⏰');
+                              setIsAddingAlarm(true);
+                              soundManager.playChime('click');
+                            }}
+                            className="min-h-[44px] min-w-[44px] p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#87A96B] flex items-center justify-center light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                            aria-label={`Edit alarm ${alarm.label}`}
+                            title="Edit alarm"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => previewSoundSelection(alarm.soundPreset, alarm.customAudioUrl)}
+                            className="min-h-[44px] min-w-[44px] p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#34D399] flex items-center justify-center light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                            aria-label={`Preview sound for ${alarm.label}`}
+                            title="Preview sound"
+                          >
+                            <Play className="w-4 h-4 fill-current" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => toggleMultiDayAlarm(alarm.id)}
+                            className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
+                              alarm.enabled
+                                ? 'bg-[#3D7D62] text-white shadow-xs'
+                                : 'bg-[#242D29] text-[#859A90] light:bg-[#FAF9F5] light:border light:border-[#E5E3DA]'
+                            }`}
+                          >
+                            {alarm.enabled ? 'ON' : 'OFF'}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => deleteMultiDayAlarm(alarm.id)}
+                            className="min-h-[44px] min-w-[44px] p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-red-400 flex items-center justify-center light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                            aria-label={`Delete alarm ${alarm.label}`}
+                            title="Delete alarm"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         </div>
                       </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          onClick={playAlarmPreviewSound}
-                          className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#34D399] light:bg-[#FAF9F5] light:border-[#E5E3DA]"
-                          title="Preview sound"
-                        >
-                          <Play className="w-3.5 h-3.5 fill-current" />
-                        </button>
-
-                        <button
-                          onClick={() => toggleMultiDayAlarm(alarm.id)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
-                            alarm.enabled
-                              ? 'bg-[#3D7D62] text-white shadow-xs'
-                              : 'bg-[#242D29] text-[#859A90] light:bg-[#FAF9F5] light:border light:border-[#E5E3DA]'
-                          }`}
-                        >
-                          {alarm.enabled ? 'ON' : 'OFF'}
-                        </button>
-
-                        <button
-                          onClick={() => deleteMultiDayAlarm(alarm.id)}
-                          className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-red-400 light:bg-[#FAF9F5] light:border-[#E5E3DA]"
-                          title="Delete alarm"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </div>
@@ -931,8 +1092,10 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                       </button>
 
                       <button
+                        type="button"
                         onClick={() => deleteQuietHourSchedule(schedule.id)}
-                        className="p-2 rounded-xl bg-[#242D29] text-[#859A90] hover:text-rose-400"
+                        aria-label={`Delete quiet schedule ${schedule.name}`}
+                        className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-xl bg-[#242D29] text-[#859A90] hover:text-rose-400"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -961,13 +1124,19 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                         setIsAddingCustomReminder(false);
                         setEditingReminderId(null);
                         setCustomTitle('');
+                        setCustomSoundPreset('tibetan_bell');
+                        setCustomAudioUrl(undefined);
+                        setCustomIcon('🔔');
                       } else {
                         setIsAddingCustomReminder(true);
                         setEditingReminderId(null);
                         setCustomTitle('');
+                        setCustomSoundPreset('tibetan_bell');
+                        setCustomAudioUrl(undefined);
+                        setCustomIcon('🔔');
                       }
                     }}
-                    className="px-3 py-1.5 rounded-xl bg-[#3D7D62] text-white text-xs font-bold flex items-center gap-1 active:scale-95 transition-all shadow-xs"
+                    className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[#3D7D62] text-white text-xs font-bold flex items-center gap-1 active:scale-95 transition-all shadow-xs"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{isAddingCustomReminder ? 'Cancel' : 'New Reminder'}</span>
@@ -992,7 +1161,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                           await nativeReminderBridge.requestNotificationPermission();
                           await refreshNativePermissions?.();
                         }}
-                        className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all ${
+                        className={`min-h-[44px] px-2 py-1 rounded-lg text-[10px] font-bold border transition-all ${
                           nativePermissions.notificationsAllowed
                             ? 'bg-[#3D7D62]/20 border-[#3D7D62]/40 text-[#87A96B]'
                             : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
@@ -1006,7 +1175,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                           await nativeReminderBridge.requestExactAlarmPermission();
                           await refreshNativePermissions?.();
                         }}
-                        className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all ${
+                        className={`min-h-[44px] px-2 py-1 rounded-lg text-[10px] font-bold border transition-all ${
                           nativePermissions.exactAlarmAllowed
                             ? 'bg-[#3D7D62]/20 border-[#3D7D62]/40 text-[#87A96B]'
                             : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
@@ -1020,7 +1189,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                           await nativeReminderBridge.requestOverlayPermission();
                           await refreshNativePermissions?.();
                         }}
-                        className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all ${
+                        className={`min-h-[44px] px-2 py-1 rounded-lg text-[10px] font-bold border transition-all ${
                           nativePermissions.overlayAllowed
                             ? 'bg-[#3D7D62]/20 border-[#3D7D62]/40 text-[#87A96B]'
                             : 'bg-rose-500/15 border-rose-500/40 text-rose-300'
@@ -1039,8 +1208,9 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                       </span>
                     </div>
                     <button
+                      type="button"
                       onClick={handleToggleWebNotifications}
-                      className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-[#3D7D62]/20 border border-[#3D7D62]/40 text-[#87A96B] hover:bg-[#3D7D62]/30 transition-all"
+                      className="min-h-[44px] px-3 py-1 rounded-lg text-[11px] font-bold bg-[#3D7D62]/20 border border-[#3D7D62]/40 text-[#87A96B] hover:bg-[#3D7D62]/30 transition-all"
                     >
                       {typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted'
                         ? '✓ Active / Granted'
@@ -1057,6 +1227,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                       if (!customTitle.trim()) return;
                       const targetDate = parseLocalDateTime(customDate, customTime);
                       const assignedId = editingReminderId || ('custom_' + Date.now());
+                      const iconToSave = customIcon && customIcon !== '🔔' ? customIcon : null;
 
                       if (editingReminderId) {
                         updateAdvancedReminder(editingReminderId, {
@@ -1065,6 +1236,9 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                           alertLevel: customDeliveryMode === 'intrusive' ? 'high_priority' : 'normal',
                           deliveryMode: customDeliveryMode,
                           soundPreset: customSoundPreset,
+                          customAudioUrl: customAudioUrl,
+                          customAudioKey: customAudioUrl,
+                          customIcon: iconToSave,
                           vibrationPattern: customVibration,
                           snoozeDurationMinutes: customSnoozeMinutes
                         });
@@ -1079,6 +1253,9 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                           alertLevel: customDeliveryMode === 'intrusive' ? 'high_priority' : 'normal',
                           deliveryMode: customDeliveryMode,
                           soundPreset: customSoundPreset,
+                          customAudioUrl: customAudioUrl,
+                          customAudioKey: customAudioUrl,
+                          customIcon: iconToSave,
                           vibrationPattern: customVibration,
                           snoozeDurationMinutes: customSnoozeMinutes,
                           status: 'pending'
@@ -1095,6 +1272,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                           deliveryMode: 'hard',
                           type: 'reminder',
                           soundPreset: customSoundPreset,
+                          customSoundUri: customAudioUrl,
                           vibrationPattern: customVibration,
                           snoozeDurationMinutes: customSnoozeMinutes
                         }).catch(() => {});
@@ -1103,6 +1281,9 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                       }
 
                       setCustomTitle('');
+                      setCustomSoundPreset('tibetan_bell');
+                      setCustomAudioUrl(undefined);
+                      setCustomIcon('🔔');
                       setIsAddingCustomReminder(false);
                     }}
                     className="space-y-3.5 pt-3 border-t border-[#384A41]/50"
@@ -1149,9 +1330,11 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                       </label>
                       <div className="grid grid-cols-2 gap-2">
                         {/* Option 1: Normal Notification */}
-                        <div
+                        <button
+                          type="button"
+                          aria-pressed={customDeliveryMode === 'normal'}
                           onClick={() => setCustomDeliveryMode('normal')}
-                          className={`p-3 rounded-xl border cursor-pointer transition-all flex flex-col gap-1 ${
+                          className={`min-h-[44px] p-3 rounded-xl border text-left transition-all flex flex-col gap-1 ${
                             customDeliveryMode === 'normal'
                               ? 'bg-[#3D7D62]/20 border-[#3D7D62] text-white light:bg-[#EBF4EE]'
                               : 'bg-[#242D29] border-[#384A41] text-[#859A90] light:bg-[#FAF9F5] light:border-[#E5E3DA]'
@@ -1164,12 +1347,14 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                           <span className="text-[10px] leading-tight text-[#859A90] light:text-[#5C655E]">
                             Standard notification shade & peaceful chime
                           </span>
-                        </div>
+                        </button>
 
                         {/* Option 2: Intrusive Alarm */}
-                        <div
+                        <button
+                          type="button"
+                          aria-pressed={customDeliveryMode === 'intrusive'}
                           onClick={() => setCustomDeliveryMode('intrusive')}
-                          className={`p-3 rounded-xl border cursor-pointer transition-all flex flex-col gap-1 ${
+                          className={`min-h-[44px] p-3 rounded-xl border text-left transition-all flex flex-col gap-1 ${
                             customDeliveryMode === 'intrusive'
                               ? 'bg-rose-950/40 border-rose-600 text-white light:bg-rose-50'
                               : 'bg-[#242D29] border-[#384A41] text-[#859A90] light:bg-[#FAF9F5] light:border-[#E5E3DA]'
@@ -1182,32 +1367,37 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                           <span className="text-[10px] leading-tight text-[#859A90] light:text-[#5C655E]">
                             Full-screen attention alert, continuous tone & snooze
                           </span>
-                        </div>
+                        </button>
                       </div>
                     </div>
 
-                    {/* Sound, Vibration & Snooze Config */}
-                    <div className="grid grid-cols-3 gap-2">
-                      <div>
-                        <label className="text-[10px] font-bold text-[#859A90]">Sound Tune</label>
-                        <select
-                          value={customSoundPreset}
-                          onChange={e => setCustomSoundPreset(e.target.value)}
-                          className="w-full mt-1 p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[11px] text-[#F4F7F4] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
-                        >
-                          <option value="tibetan_bell">Tibetan Bell</option>
-                          <option value="sine_chime">Harmonic Chime</option>
-                          <option value="referee_whistle">Referee Whistle</option>
-                          <option value="digital_siren">Digital Siren</option>
-                        </select>
-                      </div>
+                    {/* Custom Icon & Sound Selection */}
+                    <CustomIconField
+                      value={customIcon}
+                      defaultIcon="🔔"
+                      label="Reminder Icon"
+                      onChange={icon => setCustomIcon(icon)}
+                    />
 
+                    <CustomSoundField
+                      soundPreset={customSoundPreset}
+                      customAudioUrl={customAudioUrl}
+                      defaultPreset="tibetan_bell"
+                      label="Reminder Sound"
+                      onChange={next => {
+                        setCustomSoundPreset(next.soundPreset);
+                        setCustomAudioUrl(next.customAudioUrl);
+                      }}
+                    />
+
+                    {/* Vibration & Snooze Config */}
+                    <div className="grid grid-cols-2 gap-2">
                       <div>
                         <label className="text-[10px] font-bold text-[#859A90]">Vibration</label>
                         <select
                           value={customVibration}
                           onChange={e => setCustomVibration(e.target.value as any)}
-                          className="w-full mt-1 p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[11px] text-[#F4F7F4] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                          className="w-full mt-1 p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[11px] text-[#F4F7F4] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
                         >
                           <option value="pulse">Pulse</option>
                           <option value="subtle">Subtle</option>
@@ -1221,7 +1411,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                         <select
                           value={customSnoozeMinutes}
                           onChange={e => setCustomSnoozeMinutes(parseInt(e.target.value) || 10)}
-                          className="w-full mt-1 p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[11px] text-[#F4F7F4] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+                          className="w-full mt-1 p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[11px] text-[#F4F7F4] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
                         >
                           <option value="5">5 min</option>
                           <option value="10">10 min</option>
@@ -1245,18 +1435,20 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                               alertLevel: 'high_priority',
                               deliveryMode: 'intrusive',
                               soundPreset: customSoundPreset,
+                              customAudioUrl: customAudioUrl,
+                              customIcon: customIcon && customIcon !== '🔔' ? customIcon : null,
                               vibrationPattern: customVibration,
                               snoozeCount: 0,
                               snoozeDurationMinutes: customSnoozeMinutes,
                               status: 'triggered'
                             });
                           } else {
-                            soundManager.playChime('reminder');
+                            previewSoundSelection(customSoundPreset, customAudioUrl);
                             soundManager.vibrate([30, 40, 30]);
                             showToast(`🔔 Normal Preview: "${customTitle || 'Mindful Reminder'}"`);
                           }
                         }}
-                        className="py-2.5 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#859A90] hover:text-white flex items-center gap-1 active:scale-95 transition-all light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                        className="min-h-[44px] py-2.5 px-3.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#859A90] hover:text-white flex items-center gap-1.5 active:scale-95 transition-all light:bg-[#FAF9F5] light:border-[#E5E3DA]"
                       >
                         <Play className="w-3.5 h-3.5 fill-current" />
                         <span>Test Alert</span>
@@ -1264,7 +1456,7 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
 
                       <button
                         type="submit"
-                        className="flex-1 py-2.5 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-black shadow-xs active:scale-98 transition-all"
+                        className="min-h-[44px] flex-1 py-2.5 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-black shadow-xs active:scale-98 transition-all"
                       >
                         {editingReminderId ? 'Update Reminder' : 'Save & Schedule Reminder'}
                       </button>
@@ -1289,41 +1481,66 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                     const isIntrusive = rem.deliveryMode === 'intrusive' || rem.alertLevel === 'high_priority';
                     const timeStr = new Date(rem.scheduledTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
                     const dateStr = new Date(rem.scheduledTime).toLocaleDateString([], { month: 'short', day: 'numeric' });
+                    const audioRef = rem.customAudioUrl || rem.customAudioKey;
+                    const assetChecked = audioRef && isMediaRef(audioRef) ? audioRef in resolvedAudioAssets : true;
+                    const resolvedAsset = audioRef && isMediaRef(audioRef) ? resolvedAudioAssets[audioRef] : undefined;
+                    const remSoundState = resolveSoundSelection({
+                      soundPreset: rem.soundPreset,
+                      customAudioUrl: rem.customAudioUrl,
+                      customAudioKey: rem.customAudioKey,
+                      defaultPreset: 'tibetan_bell',
+                      asset: resolvedAsset,
+                      assetChecked
+                    });
 
                     return (
                       <div
                         key={rem.id}
-                        className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+                        className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap ${
                           isIntrusive
                             ? 'border-rose-700/50 bg-rose-950/20 light:bg-rose-50 light:border-rose-300'
                             : 'border-[#3D7D62]/40 bg-[#1E2923]/30 light:bg-[#EBF4EE] light:border-[#3D7D62]/30'
                         }`}
                       >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">
-                              {rem.title}
-                            </span>
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold flex items-center gap-1 ${
-                              isIntrusive
-                                ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
-                                : 'bg-[#3D7D62]/20 text-[#34D399] border border-[#3D7D62]/30'
-                            }`}>
-                              <span>{isIntrusive ? '🚨 Intrusive Alarm' : '🔔 Normal'}</span>
-                            </span>
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <div className="w-10 h-10 rounded-xl bg-[#242D29] border border-[#384A41] light:bg-white light:border-[#E5E3DA] flex items-center justify-center overflow-hidden shrink-0">
+                            <EntityIcon
+                              icon={rem.customIcon || '🔔'}
+                              fallback="🔔"
+                              alt={rem.title}
+                              sizeClass="w-10 h-10 rounded-xl object-cover"
+                              textClass="text-lg"
+                            />
                           </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E] truncate">
+                                {rem.title}
+                              </span>
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold flex items-center gap-1 ${
+                                isIntrusive
+                                  ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+                                  : 'bg-[#3D7D62]/20 text-[#34D399] border border-[#3D7D62]/30'
+                              }`}>
+                                <span>{isIntrusive ? '🚨 Intrusive Alarm' : '🔔 Normal'}</span>
+                              </span>
+                            </div>
 
-                          <div className="flex items-center gap-2 mt-1 text-[10px] text-[#859A90] light:text-[#5C655E] flex-wrap">
-                            <span>🕒 {timeStr} ({dateStr})</span>
-                            <span>•</span>
-                            <span>Tune: {rem.soundPreset || 'Chime'}</span>
-                            <span>•</span>
-                            <span>Snooze: {rem.snoozeDurationMinutes || 10}m</span>
+                            <div className="flex items-center gap-2 mt-1 text-[10px] text-[#859A90] light:text-[#5C655E] flex-wrap">
+                              <span>{timeStr} ({dateStr})</span>
+                              <span>•</span>
+                              <span className={remSoundState.kind === 'missing_fallback' ? 'text-amber-400 font-semibold' : ''}>
+                                Sound: {remSoundState.label}
+                              </span>
+                              <span>•</span>
+                              <span>Snooze: {rem.snoozeDurationMinutes || 10}m</span>
+                            </div>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">
                           <button
+                            type="button"
                             onClick={() => {
                               setEditingReminderId(rem.id);
                               setCustomTitle(rem.title);
@@ -1334,42 +1551,49 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
                               setCustomTime(`${hours}:${minutes}`);
                               setCustomDeliveryMode(rem.deliveryMode === 'intrusive' || rem.alertLevel === 'high_priority' ? 'intrusive' : 'normal');
                               setCustomSoundPreset(rem.soundPreset || 'tibetan_bell');
+                              setCustomAudioUrl(rem.customAudioUrl || rem.customAudioKey);
+                              setCustomIcon(rem.customIcon || '🔔');
                               setCustomVibration((rem.vibrationPattern as any) || 'pulse');
                               setCustomSnoozeMinutes(rem.snoozeDurationMinutes || 10);
                               setIsAddingCustomReminder(true);
                               soundManager.playChime('click');
                             }}
-                            className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#87A96B] light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                            className="min-h-[44px] min-w-[44px] p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#87A96B] flex items-center justify-center light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                            aria-label={`Edit reminder ${rem.title}`}
                             title="Edit reminder"
                           >
-                            <Edit3 className="w-3.5 h-3.5" />
+                            <Edit3 className="w-4 h-4" />
                           </button>
 
                           <button
+                            type="button"
                             onClick={() => {
                               if (isIntrusive) {
                                 triggerAlarmModal(rem);
                               } else {
-                                soundManager.playChime('reminder');
+                                previewSoundSelection(rem.soundPreset, rem.customAudioUrl || rem.customAudioKey);
                                 soundManager.vibrate([30, 40, 30]);
                                 showToast(`🔔 Normal Notification: "${rem.title}"`);
                               }
                             }}
-                            className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-white light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                            className="min-h-[44px] min-w-[44px] p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-white flex items-center justify-center light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                            aria-label={`Test reminder ${rem.title}`}
                             title="Test alert immediately"
                           >
-                            <Play className="w-3.5 h-3.5 fill-current" />
+                            <Play className="w-4 h-4 fill-current" />
                           </button>
 
                           <button
+                            type="button"
                             onClick={() => {
                               nativeReminderBridge.cancelReminder(rem.id).catch(() => {});
                               deleteAdvancedReminder(rem.id);
                             }}
-                            className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-rose-400 light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                            className="min-h-[44px] min-w-[44px] p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-rose-400 flex items-center justify-center light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                            aria-label={`Delete reminder ${rem.title}`}
                             title="Delete reminder"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       </div>
@@ -1555,8 +1779,9 @@ export const AdaptiveReminderCenterModal: React.FC<Props> = ({
         <div className="p-3 border-t border-[#384A41]/70 bg-[#161C19] flex items-center justify-between text-[11px] text-[#859A90] light:bg-[#F2EFE9] light:border-[#E5E3DA]">
           <span>⚡ 100% Offline & Private on-device evaluation</span>
           <button
+            type="button"
             onClick={onClose}
-            className="px-3 py-1 rounded-xl bg-[#242D29] text-[#F4F7F4] font-bold light:bg-white light:border light:border-[#E5E3DA] light:text-[#1C221E]"
+            className="min-h-[44px] px-4 py-1.5 rounded-xl bg-[#242D29] text-[#F4F7F4] font-bold light:bg-white light:border light:border-[#E5E3DA] light:text-[#1C221E]"
           >
             Close
           </button>

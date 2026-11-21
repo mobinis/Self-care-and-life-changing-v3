@@ -108,11 +108,13 @@ export const PillarEditorModal: React.FC<PillarEditorModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               onClose();
             }}
-            className="p-1.5 rounded-xl bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F7F6F2] light:text-[#5C655E]"
+            aria-label="Close pillar editor"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 rounded-xl bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F7F6F2] light:text-[#5C655E]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -177,6 +179,7 @@ export const PillarEditorModal: React.FC<PillarEditorModalProps> = ({
               <CustomMediaPicker
                 showIconPicker={true}
                 showAudioPicker={false}
+                defaultIcon="🏛️"
                 currentIconUrl={emoji}
                 onSelectIcon={(url) => {
                   soundManager.playChime('click');
@@ -199,8 +202,10 @@ export const PillarEditorModal: React.FC<PillarEditorModalProps> = ({
                       soundManager.playChime('click');
                       setColor(c.hex);
                     }}
+                    aria-label={`Select accent color ${c.name}`}
+                    aria-pressed={color === c.hex}
                     title={c.name}
-                    className={`h-8 rounded-xl flex items-center justify-center transition-all ${
+                    className={`min-h-[36px] h-8 rounded-xl flex items-center justify-center transition-all ${
                       color === c.hex ? 'ring-2 ring-white scale-105' : 'hover:scale-95'
                     }`}
                     style={{ backgroundColor: c.hex }}

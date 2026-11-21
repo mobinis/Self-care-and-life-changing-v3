@@ -176,8 +176,10 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[#242D29] border border-[#384A41] flex items-center justify-center text-[#859A90] hover:text-white light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+            aria-label="Close checklist editor"
+            className="min-h-[44px] min-w-[44px] rounded-full bg-[#242D29] border border-[#384A41] flex items-center justify-center text-[#859A90] hover:text-white light:bg-[#F7F6F2] light:border-[#E5E3DA]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -238,16 +240,14 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
               </div>
 
               {/* Emoji Picker & Custom Logo Upload */}
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider">
-                    Habit Icon / Custom Logo
-                  </label>
-                  <EntityIcon icon={formEmoji || '✨'} sizeClass="w-7 h-7" textClass="text-lg" />
-                </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider">
+                  Habit Icon / Custom Logo
+                </label>
                 <CustomMediaPicker
                   showIconPicker={true}
                   showAudioPicker={false}
+                  defaultIcon="✨"
                   currentIconUrl={formEmoji}
                   onSelectIcon={(url) => {
                     soundManager.playChime('click');
@@ -466,7 +466,9 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
                     <button
                       type="button"
                       onClick={() => toggleLowEnergyEssential(habit.id)}
-                      className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-all ${
+                      aria-label={isEssential ? `Unmark ${habit.n} as low energy essential` : `Mark ${habit.n} as low energy essential`}
+                      aria-pressed={isEssential}
+                      className={`min-h-[44px] min-w-[44px] rounded-xl border flex items-center justify-center transition-all ${
                         isEssential
                           ? 'bg-[#2E2308] border-[#E5A93C] text-[#E5A93C] shadow-xs'
                           : 'bg-[#1B211E] border-[#384A41] text-[#859A90] hover:text-[#E5A93C] light:bg-white light:border-[#E5E3DA]'
@@ -480,7 +482,8 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
                     <button
                       type="button"
                       onClick={() => handleStartEdit(habit)}
-                      className="w-8 h-8 rounded-xl bg-[#1B211E] border border-[#384A41] text-[#859A90] hover:text-white flex items-center justify-center transition-all light:bg-white light:border-[#E5E3DA]"
+                      aria-label={`Edit habit ${habit.n}`}
+                      className="min-h-[44px] min-w-[44px] rounded-xl bg-[#1B211E] border border-[#384A41] text-[#859A90] hover:text-white flex items-center justify-center transition-all light:bg-white light:border-[#E5E3DA]"
                       title="Edit Habit"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
@@ -490,7 +493,8 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
                     <button
                       type="button"
                       onClick={() => handleDelete(habit.id, habit.n)}
-                      className="w-8 h-8 rounded-xl bg-[#1B211E] border border-[#384A41] text-[#859A90] hover:text-[#EF4444] flex items-center justify-center transition-all light:bg-white light:border-[#E5E3DA]"
+                      aria-label={`Delete habit ${habit.n}`}
+                      className="min-h-[44px] min-w-[44px] rounded-xl bg-[#1B211E] border border-[#384A41] text-[#859A90] hover:text-[#EF4444] flex items-center justify-center transition-all light:bg-white light:border-[#E5E3DA]"
                       title="Delete Habit"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

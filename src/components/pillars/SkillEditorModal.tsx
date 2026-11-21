@@ -157,11 +157,13 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               onClose();
             }}
-            className="p-1.5 rounded-xl bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F7F6F2] light:text-[#5C655E]"
+            aria-label="Close skill editor"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 rounded-xl bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F7F6F2] light:text-[#5C655E]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -220,6 +222,7 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
             <CustomMediaPicker
               showIconPicker={true}
               showAudioPicker={false}
+              defaultIcon="🌱"
               currentIconUrl={emoji}
               onSelectIcon={(url) => {
                 soundManager.playChime('click');

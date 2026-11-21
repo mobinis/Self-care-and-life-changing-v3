@@ -29,6 +29,8 @@ import {
 import { CANONICAL_DOMAIN_SEEDS } from '../../services/relationshipEngine';
 import type { TaskPillar, TaskPriority, GoalPriority, TimeBlockDesignation } from '../../types/relationships';
 import type { CategoryTag } from '../../types';
+import { CustomIconField } from '../common/CustomIconField';
+import { CustomSoundField } from '../common/CustomSoundField';
 
 export const UniversalQuickAddModal: React.FC = () => {
   const {
@@ -108,6 +110,7 @@ export const UniversalQuickAddModal: React.FC = () => {
   const [habitPillar, setHabitPillar] = useState<'learn' | 'build' | 'body' | 'mind' | 'care' | 'faith'>('body');
   const [habitNotes, setHabitNotes] = useState('');
   const [habitEssential, setHabitEssential] = useState<boolean>(true);
+  const [habitCustomIcon, setHabitCustomIcon] = useState<string>('✨');
 
   // Skill Form State
   const [skillName, setSkillName] = useState('');
@@ -119,6 +122,8 @@ export const UniversalQuickAddModal: React.FC = () => {
   const [reminderTime, setReminderTime] = useState('12:00');
   const [reminderDeliveryMode, setReminderDeliveryMode] = useState<'normal' | 'intrusive'>('normal');
   const [reminderSound, setReminderSound] = useState('tibetan_bell');
+  const [reminderCustomAudioUrl, setReminderCustomAudioUrl] = useState<string | undefined>(undefined);
+  const [reminderCustomIcon, setReminderCustomIcon] = useState<string>('🔔');
   const [reminderSnooze, setReminderSnooze] = useState<number>(10);
 
   // Wisdom / Things I Learned Form State
@@ -296,13 +301,14 @@ export const UniversalQuickAddModal: React.FC = () => {
     addSkillNode({
       n: habitName.trim(),
       p: habitPillar,
-      e: '✨',
+      e: habitCustomIcon || '✨',
       k: 'check',
       g: 1,
       nature: 'skill',
       importance: habitEssential ? 'high' : 'medium',
       isCustom: true
     });
+    setHabitCustomIcon('✨');
     awardXp(10, 'Created habit');
     awardCoins(2);
     soundManager.playChime('success');
@@ -361,10 +367,15 @@ export const UniversalQuickAddModal: React.FC = () => {
       alertLevel: reminderDeliveryMode === 'intrusive' ? 'high_priority' : 'normal',
       deliveryMode: reminderDeliveryMode,
       soundPreset: reminderSound,
+      customAudioUrl: reminderCustomAudioUrl,
+      customAudioKey: reminderCustomAudioUrl,
+      customIcon: reminderCustomIcon && reminderCustomIcon !== '🔔' ? reminderCustomIcon : null,
       vibrationPattern: reminderDeliveryMode === 'intrusive' ? 'sos' : 'subtle',
       snoozeDurationMinutes: reminderSnooze,
       status: 'pending'
     });
+    setReminderCustomAudioUrl(undefined);
+    setReminderCustomIcon('🔔');
 
     awardXp(10, 'Created reminder');
     awardCoins(2);
@@ -427,8 +438,9 @@ export const UniversalQuickAddModal: React.FC = () => {
           </div>
 
           <button
+            type="button"
             onClick={handleClose}
-            className="w-8 h-8 rounded-full bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-white flex items-center justify-center transition-all light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+            className="min-h-[44px] min-w-[44px] w-11 h-11 rounded-full bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-white flex items-center justify-center transition-all light:bg-[#F7F6F2] light:border-[#E5E3DA]"
             aria-label="Close Quick Add"
           >
             <X className="w-4 h-4" />
@@ -977,7 +989,8 @@ export const UniversalQuickAddModal: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setMilestones(milestones.filter((_, i) => i !== idx))}
-                          className="w-7 h-7 rounded-lg text-[#859A90] hover:text-red-400 flex items-center justify-center"
+                          aria-label={`Remove milestone ${idx + 1}`}
+                          className="min-h-[44px] min-w-[44px] w-11 h-11 rounded-lg text-[#859A90] hover:text-red-400 flex items-center justify-center"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -1062,6 +1075,13 @@ export const UniversalQuickAddModal: React.FC = () => {
                   className="w-4 h-4 rounded accent-[#3D7D62] cursor-pointer"
                 />
               </div>
+
+              <CustomIconField
+                value={habitCustomIcon}
+                defaultIcon="✨"
+                label="Habit Icon"
+                onChange={icon => setHabitCustomIcon(icon)}
+              />
 
               <button
                 type="submit"
@@ -1188,11 +1208,12 @@ export const UniversalQuickAddModal: React.FC = () => {
                   {/* Normal Mode */}
                   <button
                     type="button"
+                    aria-pressed={reminderDeliveryMode === 'normal'}
                     onClick={() => {
                       setReminderDeliveryMode('normal');
                       soundManager.playChime('click');
                     }}
-                    className={`p-3 rounded-xl border text-left transition-all ${
+                    className={`min-h-[44px] p-3 rounded-xl border text-left transition-all ${
                       reminderDeliveryMode === 'normal'
                         ? 'bg-[#3D7D62]/20 border-[#3D7D62] shadow-sm'
                         : 'bg-[#1B211E] border-[#384A41] hover:border-[#859A90] light:bg-white light:border-[#E5E3DA]'
@@ -1217,11 +1238,12 @@ export const UniversalQuickAddModal: React.FC = () => {
                   {/* Intrusive Mode */}
                   <button
                     type="button"
+                    aria-pressed={reminderDeliveryMode === 'intrusive'}
                     onClick={() => {
                       setReminderDeliveryMode('intrusive');
                       soundManager.playChime('urgent');
                     }}
-                    className={`p-3 rounded-xl border text-left transition-all ${
+                    className={`min-h-[44px] p-3 rounded-xl border text-left transition-all ${
                       reminderDeliveryMode === 'intrusive'
                         ? 'bg-red-950/40 border-red-500 shadow-sm'
                         : 'bg-[#1B211E] border-[#384A41] hover:border-[#859A90] light:bg-white light:border-[#E5E3DA]'
@@ -1245,39 +1267,39 @@ export const UniversalQuickAddModal: React.FC = () => {
                 </div>
               </div>
 
-              {/* Sound & Snooze Preset */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
-                    Audio Chime Preset
-                  </label>
-                  <select
-                    value={reminderSound}
-                    onChange={e => setReminderSound(e.target.value)}
-                    className="w-full py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
-                  >
-                    <option value="tibetan_bell">🔔 Tibetan Meditation Bell</option>
-                    <option value="sine_chime">✨ Pristine Sine Chime</option>
-                    <option value="referee_whistle">⚡ Energetic Whistle</option>
-                    <option value="digital_siren">🚨 Urgent Digital Alarm</option>
-                  </select>
-                </div>
+              {/* Sound, Icon & Snooze Config */}
+              <CustomIconField
+                value={reminderCustomIcon}
+                defaultIcon="🔔"
+                label="Reminder Icon"
+                onChange={icon => setReminderCustomIcon(icon)}
+              />
 
-                <div>
-                  <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
-                    Snooze Duration
-                  </label>
-                  <select
-                    value={reminderSnooze}
-                    onChange={e => setReminderSnooze(parseInt(e.target.value, 10))}
-                    className="w-full py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
-                  >
-                    <option value="5">5 minutes</option>
-                    <option value="10">10 minutes</option>
-                    <option value="15">15 minutes</option>
-                    <option value="30">30 minutes</option>
-                  </select>
-                </div>
+              <CustomSoundField
+                soundPreset={reminderSound}
+                customAudioUrl={reminderCustomAudioUrl}
+                defaultPreset="tibetan_bell"
+                label="Alarm Sound"
+                onChange={next => {
+                  setReminderSound(next.soundPreset);
+                  setReminderCustomAudioUrl(next.customAudioUrl);
+                }}
+              />
+
+              <div>
+                <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                  Snooze Duration
+                </label>
+                <select
+                  value={reminderSnooze}
+                  onChange={e => setReminderSnooze(parseInt(e.target.value, 10))}
+                  className="w-full py-2.5 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                >
+                  <option value="5">5 minutes</option>
+                  <option value="10">10 minutes</option>
+                  <option value="15">15 minutes</option>
+                  <option value="30">30 minutes</option>
+                </select>
               </div>
 
               <button

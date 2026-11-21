@@ -10,6 +10,14 @@ import {
   AlertTriangle,
   Volume2
 } from 'lucide-react';
+import { EntityIcon } from '../common/EntityIcon';
+import {
+  getCachedMediaAssetSync,
+  getMediaAsset,
+  isMediaRef,
+  StoredMediaAsset
+} from '../../services/mediaStore';
+import { resolveSoundSelection } from '../../utils/mediaValidation';
 
 interface Props {
   reminder?: AdvancedReminder | null;
@@ -42,6 +50,40 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
   const [selectedFrictionReason, setSelectedFrictionReason] = useState<FrictionReason | null>(null);
   const [frictionNote, setFrictionNote] = useState<string>('');
   const [frictionWarning, setFrictionWarning] = useState<boolean>(false);
+  const [resolvedAudioAsset, setResolvedAudioAsset] = useState<StoredMediaAsset | null | undefined>(undefined);
+  const [audioAssetChecked, setAudioAssetChecked] = useState<boolean>(true);
+
+  const customAudio = reminder?.customAudioUrl || reminder?.customAudioKey;
+
+  useEffect(() => {
+    let active = true;
+    if (!customAudio || !isMediaRef(customAudio)) {
+      setResolvedAudioAsset(undefined);
+      setAudioAssetChecked(true);
+      return;
+    }
+    const cached = getCachedMediaAssetSync(customAudio);
+    if (cached) {
+      setResolvedAudioAsset(cached);
+      setAudioAssetChecked(true);
+      return;
+    }
+    setAudioAssetChecked(false);
+    getMediaAsset(customAudio)
+      .then((asset) => {
+        if (!active) return;
+        setResolvedAudioAsset(asset);
+        setAudioAssetChecked(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setResolvedAudioAsset(null);
+        setAudioAssetChecked(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [customAudio]);
 
   useEffect(() => {
     if (!reminder) return;
@@ -51,24 +93,31 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
     setFrictionNote('');
     setFrictionWarning(false);
 
-    const customAudio = reminder.customAudioUrl || reminder.customAudioKey;
     soundManager.startContinuousAlarm(reminder.soundPreset, customAudio);
 
     const interval = setInterval(() => {
-      setSecondsElapsed(prev => prev + 1);
+      setSecondsElapsed((prev) => prev + 1);
     }, 1000);
 
     return () => {
       clearInterval(interval);
       soundManager.stopContinuousAlarm();
     };
-  }, [reminder]);
+  }, [reminder, customAudio]);
 
   if (!reminder) return null;
 
+  const soundState = resolveSoundSelection({
+    soundPreset: reminder.soundPreset,
+    customAudioUrl: reminder.customAudioUrl,
+    customAudioKey: reminder.customAudioKey,
+    defaultPreset: 'urgent_beacon',
+    asset: resolvedAudioAsset,
+    assetChecked: audioAssetChecked
+  });
+
   const toggleMute = () => {
     if (isMuted) {
-      const customAudio = reminder.customAudioUrl || reminder.customAudioKey;
       soundManager.startContinuousAlarm(reminder.soundPreset, customAudio);
       setIsMuted(false);
     } else {
@@ -157,7 +206,7 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
               <button
                 type="button"
                 onClick={toggleMute}
-                className={`px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1 border transition-all ${
+                className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 border transition-all ${
                   isMuted
                     ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
                     : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
@@ -176,8 +225,18 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
 
           {/* Main Title & Context */}
           <div className="text-center flex flex-col items-center gap-3">
-            <div className="w-16 h-16 rounded-3xl bg-[#252D22] border-2 border-[#87A96B] flex items-center justify-center text-[#87A96B] shadow-xl animate-bounce">
-              <Bell className="w-8 h-8" />
+            <div className="w-16 h-16 rounded-3xl bg-[#252D22] border-2 border-[#87A96B] flex items-center justify-center text-[#87A96B] shadow-xl overflow-hidden animate-bounce">
+              {reminder.customIcon ? (
+                <EntityIcon
+                  icon={reminder.customIcon}
+                  fallback="🔔"
+                  alt={reminder.title}
+                  sizeClass="w-16 h-16 rounded-3xl object-cover"
+                  textClass="text-4xl"
+                />
+              ) : (
+                <Bell className="w-8 h-8" />
+              )}
             </div>
 
             <div>
@@ -196,7 +255,7 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
           </div>
 
           {/* Tabular Numerals Time Display */}
-          <div className="p-4 rounded-2xl bg-[#1C2419] border border-[#2B3827] flex items-center justify-around text-center">
+          <div className="p-4 rounded-2xl bg-[#1C2419] border border-[#2B3827] flex items-center justify-around text-center gap-2">
             <div>
               <div className="text-[11px] font-semibold uppercase text-[#859A90] tracking-wider">Scheduled Time</div>
               <div className="text-xl font-mono font-black text-[#87A96B]">
@@ -204,15 +263,11 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
               </div>
             </div>
             <div className="w-px h-8 bg-[#2B3827]" />
-            <div>
+            <div className="min-w-0 max-w-[160px]">
               <div className="text-[11px] font-semibold uppercase text-[#859A90] tracking-wider">Sound Tune</div>
-              <div className="text-xs font-bold text-[#F4F7F2] capitalize flex items-center justify-center gap-1 mt-1">
-                <Volume2 className="w-3.5 h-3.5 text-[#E5A93C]" />
-                <span>
-                  {(reminder.customAudioUrl || reminder.customAudioKey)
-                    ? 'Device Custom Audio'
-                    : (reminder.soundPreset || 'zen_bell').replace(/_/g, ' ')}
-                </span>
+              <div className="text-xs font-bold text-[#F4F7F2] flex items-center justify-center gap-1 mt-1 truncate">
+                <Volume2 className="w-3.5 h-3.5 text-[#E5A93C] shrink-0" />
+                <span className="truncate">{soundState.label}</span>
               </div>
             </div>
             <div className="w-px h-8 bg-[#2B3827]" />
@@ -223,6 +278,12 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
               </div>
             </div>
           </div>
+
+          {soundState.fallbackWarning && (
+            <div className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs text-center">
+              {soundState.fallbackWarning}
+            </div>
+          )}
 
           {/* Complete Action */}
           <button
@@ -235,9 +296,11 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
           </button>
 
           {/* Inline Friction-Logging Selector Required Before Snooze or Miss */}
-          <div className={`p-3.5 rounded-2xl bg-[#1C2419] border flex flex-col gap-2.5 transition-all ${
-            frictionWarning && !selectedFrictionReason ? 'border-amber-400 ring-2 ring-amber-400/30' : 'border-[#2B3827]'
-          }`}>
+          <div
+            className={`p-3.5 rounded-2xl bg-[#1C2419] border flex flex-col gap-2.5 transition-all ${
+              frictionWarning && !selectedFrictionReason ? 'border-amber-400 ring-2 ring-amber-400/30' : 'border-[#2B3827]'
+            }`}
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-[#F4F7F2] uppercase tracking-wider flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
@@ -260,7 +323,7 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
                       setFrictionWarning(false);
                       soundManager.playChime('click');
                     }}
-                    className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold transition-all text-left truncate ${
+                    className={`min-h-[44px] px-2.5 py-2 rounded-xl border text-[11px] font-bold transition-all text-left truncate ${
                       isSelected
                         ? 'bg-amber-500/25 border-amber-400 text-amber-200 ring-1 ring-amber-400/60'
                         : 'bg-[#252D22] border-[#33402E] text-zinc-300 hover:text-white hover:border-amber-400/60'
@@ -286,7 +349,7 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
                 type="button"
                 onClick={() => confirmSnoozeWithFriction(5)}
                 disabled={!selectedFrictionReason}
-                className="flex-1 py-2 rounded-xl bg-[#252D22] border border-[#33402E] text-xs font-bold text-[#F4F7F2] hover:border-[#87A96B] disabled:opacity-45 disabled:cursor-not-allowed active:scale-95 transition-all"
+                className="flex-1 min-h-[44px] py-2 rounded-xl bg-[#252D22] border border-[#33402E] text-xs font-bold text-[#F4F7F2] hover:border-[#87A96B] disabled:opacity-45 disabled:cursor-not-allowed active:scale-95 transition-all"
               >
                 Snooze 5m
               </button>
@@ -294,7 +357,7 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
                 type="button"
                 onClick={() => confirmSnoozeWithFriction(15)}
                 disabled={!selectedFrictionReason}
-                className="flex-1 py-2 rounded-xl bg-[#252D22] border border-[#33402E] text-xs font-bold text-[#F4F7F2] hover:border-[#87A96B] disabled:opacity-45 disabled:cursor-not-allowed active:scale-95 transition-all"
+                className="flex-1 min-h-[44px] py-2 rounded-xl bg-[#252D22] border border-[#33402E] text-xs font-bold text-[#F4F7F2] hover:border-[#87A96B] disabled:opacity-45 disabled:cursor-not-allowed active:scale-95 transition-all"
               >
                 Snooze 15m
               </button>
@@ -302,7 +365,7 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
                 type="button"
                 onClick={() => confirmSnoozeWithFriction(30)}
                 disabled={!selectedFrictionReason}
-                className="flex-1 py-2 rounded-xl bg-[#252D22] border border-[#33402E] text-xs font-bold text-[#F4F7F2] hover:border-[#87A96B] disabled:opacity-45 disabled:cursor-not-allowed active:scale-95 transition-all"
+                className="flex-1 min-h-[44px] py-2 rounded-xl bg-[#252D22] border border-[#33402E] text-xs font-bold text-[#F4F7F2] hover:border-[#87A96B] disabled:opacity-45 disabled:cursor-not-allowed active:scale-95 transition-all"
               >
                 Snooze 30m
               </button>
@@ -313,7 +376,7 @@ export const HighPriorityAlarmModal: React.FC<Props> = ({ reminder: propReminder
                 type="button"
                 onClick={confirmDismissWithFriction}
                 disabled={!selectedFrictionReason}
-                className="py-1.5 px-4 rounded-xl border border-rose-500/40 bg-rose-500/10 text-xs font-bold text-rose-300 hover:bg-rose-500/20 disabled:opacity-45 disabled:cursor-not-allowed active:scale-95 transition-all"
+                className="min-h-[44px] py-1.5 px-4 rounded-xl border border-rose-500/40 bg-rose-500/10 text-xs font-bold text-rose-300 hover:bg-rose-500/20 disabled:opacity-45 disabled:cursor-not-allowed active:scale-95 transition-all"
               >
                 Log Miss & Dismiss
               </button>

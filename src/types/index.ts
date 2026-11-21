@@ -676,6 +676,7 @@ export interface AdvancedReminder {
   soundPreset: string;
   customAudioKey?: string;
   customAudioUrl?: string;
+  customIcon?: string | null;
   vibrationPattern: 'none' | 'subtle' | 'pulse' | 'sos' | 'continuous';
   repeatIntervalMinutes?: number;
   maxRepetitions?: number;
@@ -836,6 +837,7 @@ export interface MultiDayAlarm {
   snoozeDurationMinutes?: number;
   soundPreset?: string;
   customAudioUrl?: string;
+  customIcon?: string | null;
   vibrationPattern?: 'none' | 'subtle' | 'pulse' | 'sos' | 'continuous';
 }
 

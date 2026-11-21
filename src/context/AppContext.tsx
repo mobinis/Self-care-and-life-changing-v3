@@ -4292,6 +4292,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           deliveryMode: matchedMda.deliveryMode || 'hard',
           soundPreset: matchedMda.soundPreset || 'digital_siren',
           customAudioUrl: matchedMda.customAudioUrl,
+          customIcon: matchedMda.customIcon,
           vibrationPattern: matchedMda.vibrationPattern || 'sos',
           snoozeCount: 0,
           snoozeDurationMinutes: matchedMda.snoozeDurationMinutes || 10,
@@ -4690,7 +4691,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             });
           } else {
             firedAlertKeysRef.current.add(dedupeKey);
-            if (settings.soundEnabled) soundManager.playChime('reminder');
+            if (settings.soundEnabled) {
+              const remCustomAudio = rem.customAudioUrl || rem.customAudioKey;
+              if (remCustomAudio && (remCustomAudio.startsWith('media://') || remCustomAudio.startsWith('data:audio'))) {
+                soundManager.playCustomAudio(remCustomAudio, false).then((ok) => {
+                  if (!ok) soundManager.playPresetPreview(rem.soundPreset || 'zen_bell');
+                });
+              } else if (rem.soundPreset && rem.soundPreset !== 'custom') {
+                soundManager.playPresetPreview(rem.soundPreset);
+              } else {
+                soundManager.playChime('reminder');
+              }
+            }
             soundManager.vibrate([120, 80, 120]);
             showToast(`🔔 Reminder: ${rem.title}`);
             sendAdaptiveWebNotification(`🔔 ${rem.title}`, {
@@ -4761,6 +4773,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
                 deliveryMode: 'hard',
                 soundPreset: alarm.soundPreset || 'digital_siren',
                 customAudioUrl: alarm.customAudioUrl,
+                customIcon: alarm.customIcon,
                 vibrationPattern: alarm.vibrationPattern || 'sos',
                 snoozeCount: 0,
                 snoozeDurationMinutes: alarm.snoozeDurationMinutes || 10,
@@ -4871,6 +4884,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
                   ? plan.customAudioUrl
                   : 'urgent_beacon',
                 customAudioUrl: plan.customAudioUrl,
+                customIcon: plan.customLogoUrl,
                 vibrationPattern: 'sos',
                 snoozeCount: 0,
                 snoozeDurationMinutes: 10,

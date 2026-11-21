@@ -214,7 +214,7 @@ export const FutureHorizonPlanningModal: React.FC<Props> = ({
             type="button"
             onClick={onClose}
             aria-label="Close horizon modal"
-            className="p-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-all shrink-0"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-all shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -366,6 +366,7 @@ export const FutureHorizonPlanningModal: React.FC<Props> = ({
                     <input
                       type="checkbox"
                       checked={offset.enabled}
+                      aria-label={`Enable ${formatOffsetLabel(offset.offsetValue, offset.offsetUnit)} reminder`}
                       onChange={() => toggleAdvanceReminder(offset.id)}
                       className="w-4 h-4 rounded accent-[var(--accent-sage)] cursor-pointer shrink-0"
                     />
@@ -396,8 +397,8 @@ export const FutureHorizonPlanningModal: React.FC<Props> = ({
                     <button
                       type="button"
                       onClick={() => handleRemoveOffset(offset.id)}
-                      aria-label="Remove offset"
-                      className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-500 transition-colors"
+                      aria-label={`Remove ${formatOffsetLabel(offset.offsetValue, offset.offsetUnit)} offset`}
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-500 transition-colors"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -455,7 +456,7 @@ export const FutureHorizonPlanningModal: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => setShowMediaPicker(!showMediaPicker)}
-                className="text-xs font-bold text-[var(--accent-sage)] hover:underline"
+                className="min-h-[44px] px-2 text-xs font-bold text-[var(--accent-sage)] hover:underline"
               >
                 {showMediaPicker ? 'Hide Customizer' : 'Customize Logo & Device Audio'}
               </button>
@@ -463,6 +464,9 @@ export const FutureHorizonPlanningModal: React.FC<Props> = ({
 
             {showMediaPicker && (
               <CustomMediaPicker
+                defaultIcon="✈️"
+                defaultSoundPreset="zen_bell"
+                defaultExpanded={true}
                 currentIconUrl={customLogoUrl}
                 currentAudioUrl={customAudioUrl}
                 onSelectIcon={(url) => setCustomLogoUrl(url)}
@@ -495,7 +499,8 @@ export const FutureHorizonPlanningModal: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={handleAddChecklistItem}
-                className="p-2 rounded-xl bg-[var(--accent-sage)] text-white font-bold active:scale-95 transition-all"
+                aria-label="Add checklist item"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-xl bg-[var(--accent-sage)] text-white font-bold active:scale-95 transition-all shrink-0"
               >
                 <Plus className="w-4 h-4" />
               </button>
@@ -507,16 +512,17 @@ export const FutureHorizonPlanningModal: React.FC<Props> = ({
                   key={item.id}
                   className="flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs"
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <input
                       type="checkbox"
                       checked={item.completed}
+                      aria-label={`Mark ${item.text} complete`}
                       onChange={() => {
                         setChecklistItems((prev) =>
                           prev.map((i) => (i.id === item.id ? { ...i, completed: !i.completed } : i))
                         );
                       }}
-                      className="w-4 h-4 rounded accent-[var(--accent-sage)]"
+                      className="w-4 h-4 rounded accent-[var(--accent-sage)] shrink-0"
                     />
                     <span className={item.completed ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}>
                       {item.text}
@@ -525,7 +531,8 @@ export const FutureHorizonPlanningModal: React.FC<Props> = ({
                   <button
                     type="button"
                     onClick={() => handleRemoveChecklistItem(item.id)}
-                    className="text-[var(--text-muted)] hover:text-rose-500 p-1"
+                    aria-label={`Remove checklist item ${item.text}`}
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[var(--text-muted)] hover:text-rose-500 p-1 shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
