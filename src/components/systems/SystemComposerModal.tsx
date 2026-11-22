@@ -1,7 +1,35 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import type { LifeSystem, SystemPriority, SystemActionLevel } from '../../types/systems';
 import type { NodeItem } from '../../types';
-import { X, ChevronDown, ChevronUp, Sparkles, Check, HelpCircle } from 'lucide-react';
+import { X, ChevronDown, ChevronUp, Sparkles, Check, ShieldAlert, Link2, Bell } from 'lucide-react';
+import { CustomIconField } from '../common/CustomIconField';
+import { EntityIcon } from '../common/EntityIcon';
+
+interface SelectableGoal {
+  id: string;
+  title: string;
+}
+
+interface SelectableTarget {
+  id: string;
+  title: string;
+}
+
+interface SelectableRoutine {
+  id: string;
+  name: string;
+}
+
+interface SelectableReminder {
+  id: string;
+  title: string;
+  timeLabel?: string;
+}
+
+interface SelectableTimeBlock {
+  id: string;
+  title: string;
+}
 
 interface SystemComposerModalProps {
   isOpen: boolean;
@@ -9,6 +37,11 @@ interface SystemComposerModalProps {
   onSave: (systemData: Omit<LifeSystem, 'id' | 'createdAt' | 'updatedAt'>) => void;
   initialSystem?: LifeSystem | null;
   nodes: NodeItem[];
+  goals?: SelectableGoal[];
+  targets?: SelectableTarget[];
+  routines?: SelectableRoutine[];
+  reminders?: SelectableReminder[];
+  timeBlocks?: SelectableTimeBlock[];
 }
 
 export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
@@ -17,55 +50,95 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
   onSave,
   initialSystem,
   nodes,
+  goals = [],
+  targets = [],
+  routines = [],
+  reminders = [],
+  timeBlocks = [],
 }) => {
-  // Primary progressive disclosure fields
-  const [name, setName] = useState(initialSystem?.name || '');
-  const [icon, setIcon] = useState(initialSystem?.icon || '⚙️');
-  const [pillarId, setPillarId] = useState<string | null>(initialSystem?.pillarId || null);
-  const [purpose, setPurpose] = useState(initialSystem?.purpose || '');
-  const [whyItMatters, setWhyItMatters] = useState(initialSystem?.whyItMatters || '');
-  const [trigger, setTrigger] = useState(initialSystem?.trigger || '');
-  const [recoveryAction, setRecoveryAction] = useState(initialSystem?.recoveryAction || '');
+  const [name, setName] = useState('');
+  const [icon, setIcon] = useState('⚙️');
+  const [pillarId, setPillarId] = useState<string | null>(null);
+  const [purpose, setPurpose] = useState('');
+  const [whyItMatters, setWhyItMatters] = useState('');
+  const [trigger, setTrigger] = useState('');
+  const [recoveryAction, setRecoveryAction] = useState('');
 
-  // Minimum action
-  const [minTitle, setMinTitle] = useState(initialSystem?.minimum.title || '');
-  const [minDesc, setMinDesc] = useState(initialSystem?.minimum.description || '');
+  const [minTitle, setMinTitle] = useState('');
+  const [minDesc, setMinDesc] = useState('');
 
-  // Standard action
-  const [stdTitle, setStdTitle] = useState(initialSystem?.standard.title || '');
-  const [stdDesc, setStdDesc] = useState(initialSystem?.standard.description || '');
+  const [stdTitle, setStdTitle] = useState('');
+  const [stdDesc, setStdDesc] = useState('');
 
-  // More options fold (secondary)
+  const [showRealLifePlans, setShowRealLifePlans] = useState(false);
+  const [lowEnergyPlan, setLowEnergyPlan] = useState('');
+  const [badMoodPlan, setBadMoodPlan] = useState('');
+  const [timePressurePlan, setTimePressurePlan] = useState('');
+  const [travelFallback, setTravelFallback] = useState('');
+  const [interruptionPlan, setInterruptionPlan] = useState('');
+  const [emergencyPlan, setEmergencyPlan] = useState('');
+  const [illnessOrPainPause, setIllnessOrPainPause] = useState('');
+  const [weeklyReviewPrompt, setWeeklyReviewPrompt] = useState('');
+
   const [showMoreOptions, setShowMoreOptions] = useState(false);
-  const [stretchTitle, setStretchTitle] = useState(initialSystem?.stretch?.title || '');
-  const [stretchDesc, setStretchDesc] = useState(initialSystem?.stretch?.description || '');
-  const [selectedPracticeIds, setSelectedPracticeIds] = useState<string[]>(
-    initialSystem?.practiceIds || []
-  );
-  const [preferredTime, setPreferredTime] = useState<'morning' | 'afternoon' | 'evening' | 'anytime'>(
-    initialSystem?.preferredTime || 'anytime'
-  );
-  const [activeWeekdays, setActiveWeekdays] = useState<number[]>(
-    initialSystem?.activeWeekdays || [0, 1, 2, 3, 4, 5, 6]
-  );
-  const [reviewCadence, setReviewCadence] = useState<'weekly' | 'monthly'>(
-    initialSystem?.reviewCadence || 'weekly'
-  );
-  const [priority, setPriority] = useState<SystemPriority>(
-    initialSystem?.priority || 'normal'
-  );
-  const [isVisibleToday, setIsVisibleToday] = useState(
-    initialSystem?.isVisibleToday ?? true
-  );
-
+  const [stretchTitle, setStretchTitle] = useState('');
+  const [stretchDesc, setStretchDesc] = useState('');
+  const [selectedPracticeIds, setSelectedPracticeIds] = useState<string[]>([]);
+  const [linkedGoalIds, setLinkedGoalIds] = useState<string[]>([]);
+  const [linkedTargetIds, setLinkedTargetIds] = useState<string[]>([]);
+  const [linkedRoutineIds, setLinkedRoutineIds] = useState<string[]>([]);
+  const [linkedReminderIds, setLinkedReminderIds] = useState<string[]>([]);
+  const [linkedTimeBlockIds, setLinkedTimeBlockIds] = useState<string[]>([]);
+  const [preferredTime, setPreferredTime] = useState<'morning' | 'afternoon' | 'evening' | 'anytime'>('anytime');
+  const [activeWeekdays, setActiveWeekdays] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
+  const [reviewCadence, setReviewCadence] = useState<'weekly' | 'monthly'>('weekly');
+  const [priority, setPriority] = useState<SystemPriority>('normal');
+  const [isVisibleToday, setIsVisibleToday] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setName(initialSystem?.name || '');
+    setIcon(initialSystem?.icon || '⚙️');
+    setPillarId(initialSystem?.pillarId || null);
+    setPurpose(initialSystem?.purpose || '');
+    setWhyItMatters(initialSystem?.whyItMatters || '');
+    setTrigger(initialSystem?.trigger || '');
+    setRecoveryAction(initialSystem?.recoveryAction || '');
+    setMinTitle(initialSystem?.minimum.title || '');
+    setMinDesc(initialSystem?.minimum.description || '');
+    setStdTitle(initialSystem?.standard.title || '');
+    setStdDesc(initialSystem?.standard.description || '');
+    setStretchTitle(initialSystem?.stretch?.title || '');
+    setStretchDesc(initialSystem?.stretch?.description || '');
+    setLowEnergyPlan(initialSystem?.lowEnergyPlan || '');
+    setBadMoodPlan(initialSystem?.badMoodPlan || '');
+    setTimePressurePlan(initialSystem?.timePressurePlan || '');
+    setTravelFallback(initialSystem?.travelFallback || '');
+    setInterruptionPlan(initialSystem?.interruptionPlan || '');
+    setEmergencyPlan(initialSystem?.emergencyPlan || '');
+    setIllnessOrPainPause(initialSystem?.illnessOrPainPause || '');
+    setWeeklyReviewPrompt(initialSystem?.weeklyReviewPrompt || '');
+    setSelectedPracticeIds(initialSystem?.practiceIds || []);
+    setLinkedGoalIds(initialSystem?.linkedGoalIds || []);
+    setLinkedTargetIds(initialSystem?.linkedTargetIds || []);
+    setLinkedRoutineIds(initialSystem?.linkedRoutineIds || []);
+    setLinkedReminderIds(initialSystem?.linkedReminderIds || []);
+    setLinkedTimeBlockIds(initialSystem?.linkedTimeBlockIds || []);
+    setPreferredTime(initialSystem?.preferredTime || 'anytime');
+    setActiveWeekdays(initialSystem?.activeWeekdays || [0, 1, 2, 3, 4, 5, 6]);
+    setReviewCadence(initialSystem?.reviewCadence || 'weekly');
+    setPriority(initialSystem?.priority || 'normal');
+    setIsVisibleToday(initialSystem?.isVisibleToday ?? true);
+    setShowRealLifePlans(false);
+    setShowMoreOptions(false);
+    setErrors({});
+  }, [isOpen, initialSystem]);
 
   if (!isOpen) return null;
 
-  // Filter root pillars for category selector
-  const rootPillars = nodes.filter(n => n.p === '0');
-  // Available habit/skill practices to link
-  const availablePractices = nodes.filter(n => n.p !== '0');
+  const rootPillars = nodes.filter(n => n.p === '0' && !n.isArchived);
+  const availablePractices = nodes.filter(n => n.p !== '0' && !n.isArchived);
 
   const toggleWeekday = (day: number) => {
     setActiveWeekdays(prev =>
@@ -73,12 +146,8 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
     );
   };
 
-  const togglePractice = (practiceId: string) => {
-    setSelectedPracticeIds(prev =>
-      prev.includes(practiceId)
-        ? prev.filter(id => id !== practiceId)
-        : [...prev, practiceId]
-    );
+  const toggleId = (id: string, setter: React.Dispatch<React.SetStateAction<string[]>>) => {
+    setter(prev => (prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]));
   };
 
   const validate = (): boolean => {
@@ -98,16 +167,20 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
       level: 'minimum',
       title: minTitle.trim(),
       description: minDesc.trim(),
-      kind: 'check',
-      linkedPracticeIds: selectedPracticeIds.length > 0 ? selectedPracticeIds : undefined,
+      kind: initialSystem?.minimum.kind || 'check',
+      targetValue: initialSystem?.minimum.targetValue,
+      unit: initialSystem?.minimum.unit,
+      linkedPracticeIds: selectedPracticeIds.length > 0 ? selectedPracticeIds : initialSystem?.minimum.linkedPracticeIds,
     };
 
     const standard: SystemActionLevel = {
       level: 'standard',
       title: stdTitle.trim(),
       description: stdDesc.trim(),
-      kind: 'check',
-      linkedPracticeIds: selectedPracticeIds.length > 0 ? selectedPracticeIds : undefined,
+      kind: initialSystem?.standard.kind || 'check',
+      targetValue: initialSystem?.standard.targetValue,
+      unit: initialSystem?.standard.unit,
+      linkedPracticeIds: selectedPracticeIds.length > 0 ? selectedPracticeIds : initialSystem?.standard.linkedPracticeIds,
     };
 
     const stretch: SystemActionLevel | undefined = stretchTitle.trim()
@@ -115,8 +188,10 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
           level: 'stretch',
           title: stretchTitle.trim(),
           description: stretchDesc.trim(),
-          kind: 'check',
-          linkedPracticeIds: selectedPracticeIds.length > 0 ? selectedPracticeIds : undefined,
+          kind: initialSystem?.stretch?.kind || 'check',
+          targetValue: initialSystem?.stretch?.targetValue,
+          unit: initialSystem?.stretch?.unit,
+          linkedPracticeIds: selectedPracticeIds.length > 0 ? selectedPracticeIds : initialSystem?.stretch?.linkedPracticeIds,
         }
       : undefined;
 
@@ -128,11 +203,11 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
       domainId: initialSystem?.domainId || null,
       pillarId: pillarId || null,
       practiceIds: selectedPracticeIds,
-      linkedGoalIds: initialSystem?.linkedGoalIds || [],
-      linkedTargetIds: initialSystem?.linkedTargetIds || [],
-      linkedRoutineIds: initialSystem?.linkedRoutineIds || [],
-      linkedReminderIds: initialSystem?.linkedReminderIds || [],
-      linkedTimeBlockIds: initialSystem?.linkedTimeBlockIds || [],
+      linkedGoalIds,
+      linkedTargetIds,
+      linkedRoutineIds,
+      linkedReminderIds,
+      linkedTimeBlockIds,
       minimum,
       standard,
       stretch,
@@ -141,6 +216,16 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
       activeWeekdays,
       recoveryAction: recoveryAction.trim() || undefined,
       recoveryWindowMinutes: initialSystem?.recoveryWindowMinutes || 15,
+      lowEnergyPlan: lowEnergyPlan.trim() || undefined,
+      badMoodPlan: badMoodPlan.trim() || undefined,
+      timePressurePlan: timePressurePlan.trim() || undefined,
+      travelFallback: travelFallback.trim() || undefined,
+      interruptionPlan: interruptionPlan.trim() || undefined,
+      emergencyPlan: emergencyPlan.trim() || undefined,
+      illnessOrPainPause: illnessOrPainPause.trim() || undefined,
+      weeklyReviewPrompt: weeklyReviewPrompt.trim() || undefined,
+      pausedReason: initialSystem?.pausedReason,
+      pausedNote: initialSystem?.pausedNote,
       reviewCadence,
       priority,
       status: initialSystem?.status || 'active',
@@ -162,31 +247,37 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="system-composer-title"
     >
-      <div className="relative w-full max-w-lg rounded-t-3xl sm:rounded-3xl border border-stone-800 bg-[#161a17] p-6 shadow-2xl max-h-[92vh] flex flex-col">
+      <div className="relative w-full max-w-lg rounded-t-3xl sm:rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 sm:p-6 shadow-2xl max-h-[92vh] flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-stone-800 shrink-0">
+        <div className="flex items-center justify-between pb-4 border-b border-[var(--border-subtle)] shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-950/80 text-xl border border-emerald-800/50">
-              {icon || '⚙️'}
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-sage-light)] overflow-hidden border border-[var(--accent-sage)]/30 shrink-0">
+              <EntityIcon
+                icon={icon}
+                fallback="⚙️"
+                alt={name || 'System icon'}
+                sizeClass="w-10 h-10 rounded-2xl object-cover"
+                textClass="text-xl leading-none"
+              />
             </div>
             <div>
-              <h2 id="system-composer-title" className="text-lg font-bold text-stone-100">
+              <h2 id="system-composer-title" className="text-base sm:text-lg font-black text-[var(--text-primary)]">
                 {initialSystem ? 'Edit Life System' : 'Create Life System'}
               </h2>
-              <p className="text-xs text-stone-400">
-                Design a repeatable method to make progress effortless.
+              <p className="text-xs text-[var(--text-muted)]">
+                Design a repeatable method with minimum, standard, and recovery steps.
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-2xl bg-stone-800/80 text-stone-400 hover:text-white transition-colors"
+            className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors shrink-0"
             aria-label="Close dialog"
           >
             <X className="h-5 w-5" />
@@ -195,53 +286,48 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
 
         {/* Scrollable Form Content */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto pt-4 space-y-4 pr-1">
-          {/* System Name & Icon */}
-          <div className="grid grid-cols-[56px_1fr] gap-3">
-            <div>
-              <label className="block text-[11px] font-semibold text-stone-400 mb-1">
-                Icon
-              </label>
-              <input
-                type="text"
-                value={icon}
-                onChange={e => setIcon(e.target.value.slice(0, 4))}
-                className="w-full h-11 text-center text-xl rounded-2xl bg-stone-900 border border-stone-800 text-stone-100 focus:border-emerald-500 focus:outline-none"
-                placeholder="⚙️"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-stone-400 mb-1">
-                System Name <span className="text-rose-400">*</span>
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={e => setName(e.target.value)}
-                placeholder="e.g. Daily Movement & Mobility"
-                className={`w-full h-11 px-3.5 rounded-2xl bg-stone-900 border text-sm text-stone-100 placeholder-stone-500 focus:outline-none ${
-                  errors.name ? 'border-rose-500' : 'border-stone-800 focus:border-emerald-500'
-                }`}
-              />
-              {errors.name && <p className="text-[11px] text-rose-400 mt-1">{errors.name}</p>}
-            </div>
+          {/* System Name */}
+          <div>
+            <label htmlFor="sys-name" className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
+              System Name <span className="text-rose-500">*</span>
+            </label>
+            <input
+              id="sys-name"
+              type="text"
+              value={name}
+              onChange={e => setName(e.target.value)}
+              placeholder="e.g. Daily Movement & Mobility"
+              className={`w-full h-11 px-3.5 rounded-2xl bg-[var(--surface-card-warm)] border text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none ${
+                errors.name ? 'border-rose-500' : 'border-[var(--border-subtle)] focus:border-[var(--accent-sage)]'
+              }`}
+            />
+            {errors.name && <p className="text-[11px] text-rose-500 mt-1 font-semibold">{errors.name}</p>}
           </div>
+
+          {/* Custom Icon Picker (media:// backed via IndexedDB) */}
+          <CustomIconField
+            value={icon}
+            defaultIcon="⚙️"
+            label="System Icon"
+            onChange={setIcon}
+          />
 
           {/* Life Area / Pillar */}
           {rootPillars.length > 0 && (
             <div>
-              <label className="block text-[11px] font-semibold text-stone-400 mb-1">
+              <span className="block text-[11px] font-bold text-[var(--text-muted)] mb-1.5">
                 Life Area / Pillar
-              </label>
-              <div className="flex flex-wrap gap-2">
+              </span>
+              <div className="flex flex-wrap gap-1.5">
                 {rootPillars.map(p => (
                   <button
                     key={p.id}
                     type="button"
                     onClick={() => setPillarId(pillarId === p.id ? null : p.id)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                    className={`min-h-[44px] flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
                       pillarId === p.id
-                        ? 'bg-emerald-950/80 border-emerald-500 text-emerald-300'
-                        : 'bg-stone-900/80 border-stone-800 text-stone-400 hover:text-stone-200'
+                        ? 'bg-[var(--accent-sage)] border-[var(--accent-sage)] text-white'
+                        : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     <span>{p.e}</span>
@@ -254,80 +340,87 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
 
           {/* Purpose */}
           <div>
-            <label className="block text-[11px] font-semibold text-stone-400 mb-1">
+            <label htmlFor="sys-purpose" className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
               Purpose / Intention
             </label>
             <input
+              id="sys-purpose"
               type="text"
               value={purpose}
               onChange={e => setPurpose(e.target.value)}
               placeholder="e.g. Build vitality and stamina through gentle daily motion"
-              className="w-full h-11 px-3.5 rounded-2xl bg-stone-900 border border-stone-800 text-sm text-stone-100 placeholder-stone-500 focus:border-emerald-500 focus:outline-none"
+              className="w-full h-11 px-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-sage)] focus:outline-none"
             />
           </div>
 
           {/* Section: Action Levels */}
-          <div className="rounded-2xl border border-stone-800/80 bg-stone-900/40 p-4 space-y-3.5">
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card-warm)] p-3.5 space-y-3">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-emerald-400" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-stone-300">
-                Action Spectrum (Smallest to Standard)
+              <Sparkles className="h-4 w-4 text-[var(--accent-sage)]" />
+              <h3 className="text-xs font-black uppercase tracking-wider text-[var(--text-secondary)]">
+                Action Spectrum
               </h3>
             </div>
 
-            {/* Minimum Action (The Core Invariant) */}
-            <div className="rounded-xl border border-emerald-900/40 bg-[#131b14] p-3 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-emerald-400">
-                  1. Minimum (Smallest useful version) <span className="text-rose-400">*</span>
-                </span>
-                <span className="text-[10px] text-emerald-400/80 bg-emerald-950 px-2 py-0.5 rounded-md border border-emerald-800/40">
-                  Keeps momentum alive
+            {/* Minimum Action */}
+            <div className="rounded-xl border border-[var(--accent-sage)]/40 bg-[var(--surface-card)] p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <label htmlFor="sys-min-title" className="text-xs font-bold text-[var(--accent-sage)]">
+                  1. Minimum (Smallest useful version) <span className="text-rose-500">*</span>
+                </label>
+                <span className="text-[10px] font-semibold text-[var(--accent-sage)] bg-[var(--accent-sage-light)] px-2 py-0.5 rounded-md">
+                  Keeps system alive
                 </span>
               </div>
               <input
+                id="sys-min-title"
                 type="text"
                 value={minTitle}
                 onChange={e => setMinTitle(e.target.value)}
                 placeholder="e.g. 2 minutes of gentle mobility"
-                className={`w-full h-10 px-3 rounded-xl bg-stone-900 border text-xs text-stone-100 placeholder-stone-500 focus:outline-none ${
-                  errors.minTitle ? 'border-rose-500' : 'border-stone-800 focus:border-emerald-500'
+                className={`w-full h-10 px-3 rounded-xl bg-[var(--surface-card-warm)] border text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none ${
+                  errors.minTitle ? 'border-rose-500' : 'border-[var(--border-subtle)] focus:border-[var(--accent-sage)]'
                 }`}
               />
+              {errors.minTitle && <p className="text-[11px] text-rose-500 font-semibold">{errors.minTitle}</p>}
               <input
                 type="text"
+                aria-label="Minimum action description"
                 value={minDesc}
                 onChange={e => setMinDesc(e.target.value)}
-                placeholder="Optional description (e.g. Dynamic arm & neck circles before breakfast)"
-                className="w-full h-8 px-3 rounded-lg bg-stone-900/70 border border-stone-800/80 text-[11px] text-stone-300 placeholder-stone-600 focus:border-emerald-500 focus:outline-none"
+                placeholder="Optional description (e.g. Quick stretch before breakfast)"
+                className="w-full h-9 px-3 rounded-lg bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-sage)] focus:outline-none"
               />
             </div>
 
             {/* Standard Action */}
-            <div className="rounded-xl border border-stone-800 bg-[#161a17] p-3 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-stone-200">
-                  2. Standard (Normal version) <span className="text-rose-400">*</span>
-                </span>
-                <span className="text-[10px] text-stone-400 bg-stone-800 px-2 py-0.5 rounded-md">
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <label htmlFor="sys-std-title" className="text-xs font-bold text-[var(--text-primary)]">
+                  2. Standard (Normal version) <span className="text-rose-500">*</span>
+                </label>
+                <span className="text-[10px] font-semibold text-[var(--text-muted)] bg-[var(--surface-card-warm)] px-2 py-0.5 rounded-md border border-[var(--border-subtle)]">
                   Normal energy
                 </span>
               </div>
               <input
+                id="sys-std-title"
                 type="text"
                 value={stdTitle}
                 onChange={e => setStdTitle(e.target.value)}
                 placeholder="e.g. 15-minute focused brisk walk or circuit"
-                className={`w-full h-10 px-3 rounded-xl bg-stone-900 border text-xs text-stone-100 placeholder-stone-500 focus:outline-none ${
-                  errors.stdTitle ? 'border-rose-500' : 'border-stone-800 focus:border-emerald-500'
+                className={`w-full h-10 px-3 rounded-xl bg-[var(--surface-card-warm)] border text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none ${
+                  errors.stdTitle ? 'border-rose-500' : 'border-[var(--border-subtle)] focus:border-[var(--accent-sage)]'
                 }`}
               />
+              {errors.stdTitle && <p className="text-[11px] text-rose-500 font-semibold">{errors.stdTitle}</p>}
               <input
                 type="text"
+                aria-label="Standard action description"
                 value={stdDesc}
                 onChange={e => setStdDesc(e.target.value)}
                 placeholder="Optional details for standard execution"
-                className="w-full h-8 px-3 rounded-lg bg-stone-900/70 border border-stone-800/80 text-[11px] text-stone-300 placeholder-stone-600 focus:border-emerald-500 focus:outline-none"
+                className="w-full h-9 px-3 rounded-lg bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-sage)] focus:outline-none"
               />
             </div>
           </div>
@@ -335,73 +428,221 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
           {/* Trigger & Recovery */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-stone-400 mb-1">
+              <label htmlFor="sys-trigger" className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
                 Trigger / Anchor Cue
               </label>
               <input
+                id="sys-trigger"
                 type="text"
                 value={trigger}
                 onChange={e => setTrigger(e.target.value)}
-                placeholder="e.g. Right after morning tea"
-                className="w-full h-10 px-3 rounded-xl bg-stone-900 border border-stone-800 text-xs text-stone-100 placeholder-stone-500 focus:border-emerald-500 focus:outline-none"
+                placeholder="After [existing cue], I will..."
+                className="w-full h-10 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-sage)] focus:outline-none"
               />
+              <p className="mt-1 text-[10px] text-[var(--text-muted)]">
+                Format: After [existing cue], I will do [action] in [place/context].
+              </p>
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-stone-400 mb-1">
+              <label htmlFor="sys-recovery" className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
                 Recovery Action
               </label>
               <input
+                id="sys-recovery"
                 type="text"
                 value={recoveryAction}
                 onChange={e => setRecoveryAction(e.target.value)}
                 placeholder="e.g. 60s breathing before bed"
-                className="w-full h-10 px-3 rounded-xl bg-stone-900 border border-stone-800 text-xs text-stone-100 placeholder-stone-500 focus:border-emerald-500 focus:outline-none"
+                className="w-full h-10 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-sage)] focus:outline-none"
               />
+              <p className="mt-1 text-[10px] text-[var(--text-muted)]">
+                What happens after the original cue is missed without guilt.
+              </p>
             </div>
           </div>
 
+          {/* Real-Life Plans Fold (Hard Days & Fallbacks) */}
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => setShowRealLifePlans(prev => !prev)}
+              aria-expanded={showRealLifePlans}
+              className="min-h-[44px] flex items-center justify-between w-full rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] px-4 py-2.5 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+            >
+              <span className="flex items-center gap-2">
+                <ShieldAlert className="h-4 w-4 text-[var(--accent-amber)]" />
+                <span>Real-Life Plans (Hard Days & Fallbacks)</span>
+              </span>
+              {showRealLifePlans ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </button>
+
+            {showRealLifePlans && (
+              <div className="mt-3 space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card-warm)] p-4">
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Optional plans keep your method adaptable on difficult days. All fields are optional.
+                </p>
+
+                <div>
+                  <label htmlFor="sys-low-energy" className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
+                    Low-energy plan
+                  </label>
+                  <input
+                    id="sys-low-energy"
+                    type="text"
+                    value={lowEnergyPlan}
+                    onChange={e => setLowEnergyPlan(e.target.value)}
+                    placeholder="Smallest gentle substitute when drained"
+                    className="w-full h-10 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-sage)] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="sys-bad-mood" className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
+                    Bad-mood plan
+                  </label>
+                  <input
+                    id="sys-bad-mood"
+                    type="text"
+                    value={badMoodPlan}
+                    onChange={e => setBadMoodPlan(e.target.value)}
+                    placeholder="Zero-guilt, low-cognitive-load version"
+                    className="w-full h-10 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-sage)] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="sys-time-pressure" className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
+                    Time-pressure plan
+                  </label>
+                  <input
+                    id="sys-time-pressure"
+                    type="text"
+                    value={timePressurePlan}
+                    onChange={e => setTimePressurePlan(e.target.value)}
+                    placeholder="60-second single-step version when rushed"
+                    className="w-full h-10 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-sage)] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="sys-travel" className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
+                    Travel / environment fallback
+                  </label>
+                  <input
+                    id="sys-travel"
+                    type="text"
+                    value={travelFallback}
+                    onChange={e => setTravelFallback(e.target.value)}
+                    placeholder="Portable version requiring no home setup"
+                    className="w-full h-10 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-sage)] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="sys-interruption" className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
+                    Interruption recovery plan
+                  </label>
+                  <input
+                    id="sys-interruption"
+                    type="text"
+                    value={interruptionPlan}
+                    onChange={e => setInterruptionPlan(e.target.value)}
+                    placeholder="How to resume gently without catch-up guilt"
+                    className="w-full h-10 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-sage)] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="sys-emergency" className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
+                    Emergency pause rule
+                  </label>
+                  <input
+                    id="sys-emergency"
+                    type="text"
+                    value={emergencyPlan}
+                    onChange={e => setEmergencyPlan(e.target.value)}
+                    placeholder="Urgent real-world needs always pause this system safely"
+                    className="w-full h-10 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-sage)] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="sys-illness" className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
+                    Illness or pain pause condition
+                  </label>
+                  <input
+                    id="sys-illness"
+                    type="text"
+                    value={illnessOrPainPause}
+                    onChange={e => setIllnessOrPainPause(e.target.value)}
+                    placeholder="When to pause completely and prioritize rest"
+                    className="w-full h-10 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-sage)] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="sys-review-prompt" className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
+                    Weekly review reflection prompt
+                  </label>
+                  <input
+                    id="sys-review-prompt"
+                    type="text"
+                    value={weeklyReviewPrompt}
+                    onChange={e => setWeeklyReviewPrompt(e.target.value)}
+                    placeholder="Question to revisit during weekly review"
+                    className="w-full h-10 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-sage)] focus:outline-none"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* More Options Fold */}
-          <div className="pt-2">
+          <div className="pt-1">
             <button
               type="button"
               onClick={() => setShowMoreOptions(prev => !prev)}
-              className="flex items-center justify-between w-full rounded-2xl bg-stone-900/70 border border-stone-800 px-4 py-2.5 text-xs font-semibold text-stone-300 hover:text-white transition-colors"
+              aria-expanded={showMoreOptions}
+              className="min-h-[44px] flex items-center justify-between w-full rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] px-4 py-2.5 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
             >
-              <span>{showMoreOptions ? 'Hide advanced options' : 'More options (Stretch, practices, schedule)'}</span>
+              <span className="flex items-center gap-2">
+                <Link2 className="h-4 w-4 text-[var(--accent-sage)]" />
+                <span>{showMoreOptions ? 'Hide linking & schedule' : 'More options (Stretch, links, schedule)'}</span>
+              </span>
               {showMoreOptions ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </button>
 
             {showMoreOptions && (
-              <div className="mt-3 space-y-4 rounded-2xl border border-stone-800/80 bg-stone-900/30 p-4">
+              <div className="mt-3 space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card-warm)] p-4">
                 {/* Stretch Action */}
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-amber-400">
-                      Stretch Action (Optional high-energy version)
-                    </span>
-                  </div>
+                  <span className="text-xs font-bold text-[var(--accent-amber)] block">
+                    Stretch Action (Optional high-energy version)
+                  </span>
                   <input
                     type="text"
+                    aria-label="Stretch action title"
                     value={stretchTitle}
                     onChange={e => setStretchTitle(e.target.value)}
                     placeholder="e.g. 30-minute workout or trail run"
-                    className="w-full h-10 px-3 rounded-xl bg-stone-900 border border-stone-800 text-xs text-stone-100 placeholder-stone-500 focus:border-amber-500 focus:outline-none"
+                    className="w-full h-10 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-amber)] focus:outline-none"
                   />
                   <input
                     type="text"
+                    aria-label="Stretch action description"
                     value={stretchDesc}
                     onChange={e => setStretchDesc(e.target.value)}
                     placeholder="Optional details for stretch version"
-                    className="w-full h-8 px-3 rounded-lg bg-stone-900/70 border border-stone-800/80 text-[11px] text-stone-300 placeholder-stone-600 focus:border-amber-500 focus:outline-none"
+                    className="w-full h-9 px-3 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-amber)] focus:outline-none"
                   />
                 </div>
 
                 {/* Link Existing Practices */}
                 {availablePractices.length > 0 && (
                   <div>
-                    <label className="block text-[11px] font-semibold text-stone-400 mb-1.5">
-                      Link Existing Practices (for seamless completion via state.ev)
-                    </label>
+                    <span className="block text-[11px] font-bold text-[var(--text-muted)] mb-1.5">
+                      Link existing practices
+                    </span>
                     <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
                       {availablePractices.map(practice => {
                         const isSelected = selectedPracticeIds.includes(practice.id);
@@ -409,16 +650,169 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
                           <button
                             key={practice.id}
                             type="button"
-                            onClick={() => togglePractice(practice.id)}
-                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition-all ${
+                            onClick={() => toggleId(practice.id, setSelectedPracticeIds)}
+                            className={`min-h-[38px] flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition-all ${
                               isSelected
-                                ? 'bg-emerald-950 border-emerald-500 text-emerald-300'
-                                : 'bg-stone-900 border-stone-800 text-stone-400 hover:text-stone-300'
+                                ? 'bg-[var(--accent-sage)] border-[var(--accent-sage)] text-white font-bold'
+                                : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                             }`}
                           >
                             <span>{practice.e}</span>
                             <span>{practice.n}</span>
-                            {isSelected && <Check className="h-3 w-3 text-emerald-400 ml-0.5" />}
+                            {isSelected && <Check className="h-3 w-3 ml-0.5" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Link Goals */}
+                {goals.length > 0 && (
+                  <div>
+                    <span className="block text-[11px] font-bold text-[var(--text-muted)] mb-1.5">
+                      Link existing goals (optional)
+                    </span>
+                    <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
+                      {goals.map(goal => {
+                        const isSelected = linkedGoalIds.includes(goal.id);
+                        return (
+                          <button
+                            key={goal.id}
+                            type="button"
+                            onClick={() => toggleId(goal.id, setLinkedGoalIds)}
+                            className={`min-h-[36px] flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition-all ${
+                              isSelected
+                                ? 'bg-[var(--accent-sage)] border-[var(--accent-sage)] text-white font-bold'
+                                : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            <span className="truncate max-w-[200px]">🎯 {goal.title}</span>
+                            {isSelected && <Check className="h-3 w-3 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Link Measurable Targets */}
+                {targets.length > 0 && (
+                  <div>
+                    <span className="block text-[11px] font-bold text-[var(--text-muted)] mb-1.5">
+                      Link measurable targets (optional)
+                    </span>
+                    <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
+                      {targets.map(target => {
+                        const isSelected = linkedTargetIds.includes(target.id);
+                        return (
+                          <button
+                            key={target.id}
+                            type="button"
+                            onClick={() => toggleId(target.id, setLinkedTargetIds)}
+                            className={`min-h-[36px] flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition-all ${
+                              isSelected
+                                ? 'bg-[var(--accent-sage)] border-[var(--accent-sage)] text-white font-bold'
+                                : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            <span className="truncate max-w-[200px]">📏 {target.title}</span>
+                            {isSelected && <Check className="h-3 w-3 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Link Routines */}
+                {routines.length > 0 && (
+                  <div>
+                    <span className="block text-[11px] font-bold text-[var(--text-muted)] mb-1.5">
+                      Link existing routines (optional)
+                    </span>
+                    <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
+                      {routines.map(routine => {
+                        const isSelected = linkedRoutineIds.includes(routine.id);
+                        return (
+                          <button
+                            key={routine.id}
+                            type="button"
+                            onClick={() => toggleId(routine.id, setLinkedRoutineIds)}
+                            className={`min-h-[36px] flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition-all ${
+                              isSelected
+                                ? 'bg-[var(--accent-sage)] border-[var(--accent-sage)] text-white font-bold'
+                                : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            <span className="truncate max-w-[200px]">🔄 {routine.name}</span>
+                            {isSelected && <Check className="h-3 w-3 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Link Reminders (Read-Only Reference) */}
+                {reminders.length > 0 && (
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <span className="text-[11px] font-bold text-[var(--text-muted)] flex items-center gap-1">
+                        <Bell className="h-3 w-3 text-[var(--accent-amber)]" />
+                        <span>Reference existing reminders</span>
+                      </span>
+                      <span className="text-[10px] font-semibold text-[var(--text-muted)]">
+                        Read-only reference — alarm timing unchanged
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
+                      {reminders.map(rem => {
+                        const isSelected = linkedReminderIds.includes(rem.id);
+                        return (
+                          <button
+                            key={rem.id}
+                            type="button"
+                            onClick={() => toggleId(rem.id, setLinkedReminderIds)}
+                            className={`min-h-[36px] flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition-all ${
+                              isSelected
+                                ? 'bg-[var(--accent-amber)] border-[var(--accent-amber)] text-white font-bold'
+                                : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            <span className="truncate max-w-[210px]">
+                              🔔 {rem.title}{rem.timeLabel ? ` (${rem.timeLabel})` : ''}
+                            </span>
+                            {isSelected && <Check className="h-3 w-3 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Link Time Blocks */}
+                {timeBlocks.length > 0 && (
+                  <div>
+                    <span className="block text-[11px] font-bold text-[var(--text-muted)] mb-1.5">
+                      Link existing time blocks (optional)
+                    </span>
+                    <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
+                      {timeBlocks.map(block => {
+                        const isSelected = linkedTimeBlockIds.includes(block.id);
+                        return (
+                          <button
+                            key={block.id}
+                            type="button"
+                            onClick={() => toggleId(block.id, setLinkedTimeBlockIds)}
+                            className={`min-h-[36px] flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition-all ${
+                              isSelected
+                                ? 'bg-[var(--accent-sage)] border-[var(--accent-sage)] text-white font-bold'
+                                : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            <span className="truncate max-w-[200px]">⏱️ {block.title}</span>
+                            {isSelected && <Check className="h-3 w-3 shrink-0" />}
                           </button>
                         );
                       })}
@@ -429,13 +823,14 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
                 {/* Preferred Time & Priority */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold text-stone-400 mb-1">
+                    <label htmlFor="sys-time" className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
                       Preferred Time
                     </label>
                     <select
+                      id="sys-time"
                       value={preferredTime}
-                      onChange={e => setPreferredTime(e.target.value as any)}
-                      className="w-full h-10 px-3 rounded-xl bg-stone-900 border border-stone-800 text-xs text-stone-100 focus:border-emerald-500 focus:outline-none"
+                      onChange={e => setPreferredTime(e.target.value as 'morning' | 'afternoon' | 'evening' | 'anytime')}
+                      className="w-full h-10 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--accent-sage)] focus:outline-none"
                     >
                       <option value="morning">Morning</option>
                       <option value="afternoon">Afternoon</option>
@@ -445,13 +840,14 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-stone-400 mb-1">
+                    <label htmlFor="sys-priority" className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
                       System Priority
                     </label>
                     <select
+                      id="sys-priority"
                       value={priority}
-                      onChange={e => setPriority(e.target.value as any)}
-                      className="w-full h-10 px-3 rounded-xl bg-stone-900 border border-stone-800 text-xs text-stone-100 focus:border-emerald-500 focus:outline-none"
+                      onChange={e => setPriority(e.target.value as SystemPriority)}
+                      className="w-full h-10 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--accent-sage)] focus:outline-none"
                     >
                       <option value="essential">Essential (Top Priority)</option>
                       <option value="high">High</option>
@@ -463,9 +859,9 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
 
                 {/* Active Weekdays */}
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-400 mb-1.5">
+                  <span className="block text-[11px] font-bold text-[var(--text-muted)] mb-1.5">
                     Active Days
-                  </label>
+                  </span>
                   <div className="flex gap-1.5">
                     {weekdayLabels.map(w => {
                       const isActive = activeWeekdays.includes(w.value);
@@ -474,10 +870,10 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
                           key={w.value}
                           type="button"
                           onClick={() => toggleWeekday(w.value)}
-                          className={`flex-1 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                          className={`min-h-[36px] flex-1 py-1.5 rounded-xl text-xs font-bold border transition-all ${
                             isActive
-                              ? 'bg-emerald-950 border-emerald-500 text-emerald-300'
-                              : 'bg-stone-900 border-stone-800 text-stone-500 hover:text-stone-300'
+                              ? 'bg-[var(--accent-sage)] border-[var(--accent-sage)] text-white'
+                              : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                           }`}
                         >
                           {w.label}
@@ -487,19 +883,38 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
                   </div>
                 </div>
 
+                {/* Review Cadence */}
+                <div>
+                  <label htmlFor="sys-cadence" className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
+                    Review Cadence
+                  </label>
+                  <select
+                    id="sys-cadence"
+                    value={reviewCadence}
+                    onChange={e => setReviewCadence(e.target.value as 'weekly' | 'monthly')}
+                    className="w-full h-10 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--accent-sage)] focus:outline-none"
+                  >
+                    <option value="weekly">Weekly Review</option>
+                    <option value="monthly">Monthly Review</option>
+                  </select>
+                </div>
+
                 {/* Visible in Today Toggle */}
                 <div className="flex items-center justify-between pt-1">
                   <div>
-                    <p className="text-xs font-semibold text-stone-200">Visible on Today screen</p>
-                    <p className="text-[10px] text-stone-400">
-                      Eligible to appear as Today's focus system
+                    <p className="text-xs font-bold text-[var(--text-primary)]">Visible on Today screen</p>
+                    <p className="text-[10px] text-[var(--text-muted)]">
+                      Eligible to appear as Today's priority system
                     </p>
                   </div>
                   <button
                     type="button"
+                    role="switch"
+                    aria-checked={isVisibleToday}
+                    aria-label="Visible on Today screen"
                     onClick={() => setIsVisibleToday(prev => !prev)}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                      isVisibleToday ? 'bg-emerald-600' : 'bg-stone-800'
+                      isVisibleToday ? 'bg-[var(--accent-sage)]' : 'bg-stone-500/40'
                     }`}
                   >
                     <span
@@ -514,17 +929,17 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
           </div>
 
           {/* Submission Buttons (Min 44px touch targets) */}
-          <div className="pt-3 flex items-center gap-3 border-t border-stone-800">
+          <div className="pt-3 flex items-center gap-3 border-t border-[var(--border-subtle)]">
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[44px] flex-1 rounded-2xl border border-stone-800 bg-stone-900 text-xs font-semibold text-stone-300 hover:text-white transition-colors"
+              className="min-h-[44px] flex-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card-warm)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="min-h-[44px] flex-1 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow-lg shadow-emerald-950/40 transition-all active:scale-[0.98]"
+              className="min-h-[44px] flex-1 rounded-2xl bg-[var(--accent-sage)] hover:opacity-95 text-xs font-bold text-white shadow-sm transition-all active:scale-[0.98]"
             >
               {initialSystem ? 'Save Changes' : 'Create System'}
             </button>

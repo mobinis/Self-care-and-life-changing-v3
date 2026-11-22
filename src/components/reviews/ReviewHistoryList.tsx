@@ -25,6 +25,7 @@ import {
   RollingStreakRecap
 } from '../../utils/reviewEngine';
 import { soundManager } from '../../utils/soundHaptics';
+import { WeeklySystemReviewCard } from '../systems/WeeklySystemReviewCard';
 
 interface ReviewDueBannerProps {
   status: ReviewDueStatus;
@@ -296,6 +297,9 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
 
       {/* 4-Week Rolling Streak Recap Matrix */}
       <RollingStreakRecapCard recap={streakRecap} />
+
+      {/* Weekly Life Systems Review & Adjustments */}
+      <WeeklySystemReviewCard />
 
       {/* Top Action & Filter Controls */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] light:bg-white light:border-[#E5E3DA]">

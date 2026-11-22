@@ -4,6 +4,16 @@ export type SystemLevel = 'minimum' | 'standard' | 'stretch';
 export type SystemStatus = 'active' | 'paused' | 'archived';
 export type SystemPriority = 'essential' | 'high' | 'normal' | 'low';
 export type SystemActionKind = 'check' | 'count' | 'duration' | 'step' | 'existing_practice';
+export type SystemPauseReason = 'illness' | 'emergency' | 'travel' | 'rest' | 'custom';
+export type SystemConditionMode =
+  | 'normal'
+  | 'low_energy'
+  | 'bad_mood'
+  | 'time_pressure'
+  | 'travel'
+  | 'interruption'
+  | 'emergency'
+  | 'illness';
 
 export interface SystemActionLevel {
   level: SystemLevel;
@@ -37,6 +47,16 @@ export interface LifeSystem {
   activeWeekdays?: number[];
   recoveryAction?: string;
   recoveryWindowMinutes?: number;
+  lowEnergyPlan?: string;
+  badMoodPlan?: string;
+  timePressurePlan?: string;
+  travelFallback?: string;
+  interruptionPlan?: string;
+  emergencyPlan?: string;
+  illnessOrPainPause?: string;
+  pausedReason?: SystemPauseReason;
+  pausedNote?: string;
+  weeklyReviewPrompt?: string;
   reviewCadence: 'weekly' | 'monthly';
   lastReviewedAt?: number;
   nextReviewDate?: string;
@@ -81,6 +101,16 @@ export function normalizeLifeSystem(input: Partial<LifeSystem>): LifeSystem {
     activeWeekdays: input.activeWeekdays,
     recoveryAction: input.recoveryAction,
     recoveryWindowMinutes: input.recoveryWindowMinutes,
+    lowEnergyPlan: input.lowEnergyPlan,
+    badMoodPlan: input.badMoodPlan,
+    timePressurePlan: input.timePressurePlan,
+    travelFallback: input.travelFallback,
+    interruptionPlan: input.interruptionPlan,
+    emergencyPlan: input.emergencyPlan,
+    illnessOrPainPause: input.illnessOrPainPause,
+    pausedReason: input.pausedReason,
+    pausedNote: input.pausedNote,
+    weeklyReviewPrompt: input.weeklyReviewPrompt,
     reviewCadence: input.reviewCadence || 'weekly',
     lastReviewedAt: input.lastReviewedAt,
     nextReviewDate: input.nextReviewDate,

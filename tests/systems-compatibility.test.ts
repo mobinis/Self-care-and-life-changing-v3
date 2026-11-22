@@ -180,4 +180,83 @@ describe('Life Systems Compatibility & Safe Normalization (Phase 1)', () => {
     assert.equal(normalizedState.ev[1].n, 'habit_read');
     assert.equal((normalizedState as any).systemEvents, undefined, 'no duplicate systemEvents array should exist');
   });
+
+  it('normalizes and preserves all real-life contingency, pause metadata, and media:// icon fields across schema pass & backup', async () => {
+    const state = SeedData.createInitialState() as any;
+    const richSystem = normalizeLifeSystem({
+      id: 'sys_media_contingency',
+      name: 'Deep Reading Habit',
+      icon: 'media://img_custom_book_123',
+      purpose: 'Protect quiet reading daily',
+      lowEnergyPlan: 'Read 1 paragraph lying down',
+      badMoodPlan: '1-minute calm quote, no logging pressure',
+      timePressurePlan: 'Read 1 page while waiting',
+      travelFallback: 'Read ebook note offline on phone',
+      interruptionPlan: 'Pick up at the bookmark after dinner',
+      emergencyPlan: 'Pause immediately when family needs attention',
+      illnessOrPainPause: 'Rest eyes and pause without penalty',
+      pausedReason: 'illness',
+      pausedNote: 'Recovering from flu this week',
+      weeklyReviewPrompt: 'Was evening cue early enough?',
+      status: 'paused',
+      linkedGoalIds: ['g1'],
+      linkedTargetIds: ['t1'],
+      linkedRoutineIds: ['routine_morning'],
+      linkedReminderIds: ['r_daily_learn'],
+      linkedTimeBlockIds: ['tb1'],
+    });
+
+    state.systems = [richSystem];
+
+    const migrated1 = storagePersistence.ensureCompleteSchema(state);
+    const migrated2 = storagePersistence.ensureCompleteSchema(migrated1);
+    assert.equal(migrated2.systems[0].icon, 'media://img_custom_book_123');
+    assert.equal(migrated2.systems[0].lowEnergyPlan, 'Read 1 paragraph lying down');
+    assert.equal(migrated2.systems[0].badMoodPlan, '1-minute calm quote, no logging pressure');
+    assert.equal(migrated2.systems[0].timePressurePlan, 'Read 1 page while waiting');
+    assert.equal(migrated2.systems[0].travelFallback, 'Read ebook note offline on phone');
+    assert.equal(migrated2.systems[0].interruptionPlan, 'Pick up at the bookmark after dinner');
+    assert.equal(migrated2.systems[0].emergencyPlan, 'Pause immediately when family needs attention');
+    assert.equal(migrated2.systems[0].illnessOrPainPause, 'Rest eyes and pause without penalty');
+    assert.equal(migrated2.systems[0].pausedReason, 'illness');
+    assert.equal(migrated2.systems[0].pausedNote, 'Recovering from flu this week');
+    assert.equal(migrated2.systems[0].weeklyReviewPrompt, 'Was evening cue early enough?');
+
+    const backupJson = storagePersistence.exportBackup('selfcare_hero', migrated2);
+    const restored = await storagePersistence.importBackup('selfcare_hero', backupJson);
+    assert.equal(restored.systems?.[0].icon, 'media://img_custom_book_123');
+    assert.equal(restored.systems?.[0].pausedReason, 'illness');
+    assert.deepEqual(restored.systems?.[0].linkedReminderIds, ['r_daily_learn']);
+  });
+
+  it('retains media:// references while Layer 2 strips oversized inline base64 payloads', async () => {
+    const state = SeedData.createInitialState() as any;
+    const hugeBase64 = 'data:image/png;base64,' + 'A'.repeat(3_600_000);
+    state.systems = [
+      normalizeLifeSystem({
+        id: 'sys_media_ref',
+        name: 'Mobility',
+        icon: 'media://img_small_ref',
+      }),
+    ];
+    state.nodes = [
+      ...(state.nodes || []),
+      {
+        id: 'custom_bloated_node',
+        n: 'Bloated',
+        p: 'body',
+        e: hugeBase64,
+        k: 'check',
+        g: 1,
+      },
+    ];
+
+    await storagePersistence.saveToLayer2('selfcare_hero', state);
+    const layer2Raw = mockStorage.getItem('selfcare_hero_selfcare_hero_hardware_state');
+    assert.ok(layer2Raw, 'Layer 2 mirror should be saved');
+    assert.ok(!layer2Raw.includes('A'.repeat(10000)), 'Oversized base64 string must be stripped in Layer 2');
+    const parsedLayer2 = JSON.parse(layer2Raw);
+    assert.equal(parsedLayer2.data.systems[0].icon, 'media://img_small_ref', 'Lightweight media:// ref must survive Layer 2 mirroring');
+  });
 });
+

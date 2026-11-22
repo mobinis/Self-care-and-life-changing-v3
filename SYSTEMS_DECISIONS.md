@@ -40,3 +40,18 @@
   - `paused`
   Every system defines a `minimum` (smallest useful action doable on low energy), a `recovery` action, and contingency rules for low energy, bad mood, time pressure, and travel.
 - **Consequence:** High user resilience and adherence through real-life setbacks.
+
+---
+
+## Decision 6: Lightweight `media://` Custom Icon References in Life Systems
+- **Context:** Users can customize Life System icons with emoji presets or uploaded images, while Layer 2 mirrors (`Preferences` / `localStorage`) have strict ~5MB quota limits and strip `data:` URIs >2048 chars.
+- **Decision:** Reuse `CustomIconField`, `EntityIcon`, and `mediaStore.ts` (`IndexedDB`) to validate/store images and save only lightweight `media://` references in `LifeSystem.icon`.
+- **Consequence:** Zero oversized base64 duplication in `AppState`, `Preferences`, or `localStorage`, with automatic safe fallback to `⚙️` if media is absent.
+
+---
+
+## Decision 7: Strictly Isolated Companion Educational Guide
+- **Context:** Users requested a companion educational guide teaching the 12 core Life Systems concepts and 3 interactive exercises without touching live app state or alarms.
+- **Decision:** Deliver `/public/life-systems-guide.html` as a self-contained static HTML/CSS/JS asset persisting exclusively to `localStorage['bloomquest_educational_guide_v1']` with zero imports or bridges into `src/`, IndexedDB, or native alarms.
+- **Consequence:** Educational study never alters live habits, reminders, or backups.
+

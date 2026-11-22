@@ -4,6 +4,8 @@ import type {
   SystemLevel,
   SystemStatus,
   SystemActionLevel,
+  SystemConditionMode,
+  SystemPauseReason,
 } from '../types/systems';
 import { DateUtils } from './dateUtils';
 
@@ -26,6 +28,7 @@ export interface SystemStatusSummary {
   activeDaysThisWeek: number;
   frictionCount: number;
   missingPracticeIds: string[];
+  pausedReason?: SystemPauseReason;
 }
 
 export type SystemAdjustment =
@@ -79,18 +82,46 @@ export function isActionCompleted(
 }
 
 /**
+ * Formats a local Date instance as YYYY-MM-DD without UTC slicing.
+ */
+export function formatLocalDate(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Returns the local Monday YYYY-MM-DD for a given YYYY-MM-DD target date.
+ */
+export function getWeekMondayForDate(targetDateStr: string): string {
+  try {
+    const parts = targetDateStr.split('-').map(Number);
+    if (parts.length === 3 && !parts.some(Number.isNaN)) {
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      const day = d.getDay(); // 0 is Sunday, 1 is Monday
+      const diff = (day === 0 ? -6 : 1) - day;
+      d.setDate(d.getDate() + diff);
+      return formatLocalDate(d);
+    }
+  } catch {
+    // fallback
+  }
+  return DateUtils.currentWeekMondayStr();
+}
+
+/**
  * Computes the number of days this week where at least one practice linked to the system
  * had a positive completion event.
  */
 export function computeActiveDaysThisWeek(
   events: EventRecord[],
   practiceIds: string[],
-  targetDateStr: string
+  targetDateStr: string = DateUtils.todayStr()
 ): number {
   if (!practiceIds || practiceIds.length === 0 || !events || events.length === 0) return 0;
 
-  const mondayStr = DateUtils.currentWeekMondayStr();
-  // Monday through target date (or up to Sunday)
+  const mondayStr = getWeekMondayForDate(targetDateStr);
   const sundayStr = DateUtils.addDays(mondayStr, 6);
   const weekDates = DateUtils.getDatesBetween(mondayStr, sundayStr);
 
@@ -108,12 +139,12 @@ export function computeActiveDaysThisWeek(
 
 /**
  * Counts friction log occurrences associated with this system or its linked practices
- * over the last 14 days.
+ * over the last 14 days ending at targetDateStr.
  */
 export function countSystemFriction(
   frictionLogs: FrictionLogEntry[] | undefined,
   system: LifeSystem,
-  targetDateStr: string
+  targetDateStr: string = DateUtils.todayStr()
 ): number {
   if (!frictionLogs || frictionLogs.length === 0) return 0;
 
@@ -124,18 +155,14 @@ export function countSystemFriction(
     ...(system.stretch?.linkedPracticeIds || []),
   ]);
 
-  const windowStart = DateUtils.daysAgoStr(14);
+  const windowStart = DateUtils.addDays(targetDateStr, -14);
 
   return frictionLogs.filter(log => {
     const isLinked = allPracticeIds.has(log.taskId) || log.taskId === system.id;
     if (!isLinked) return false;
 
-    // Check time window if scheduled or timestamp is present
-    if (log.scheduledTime) {
-      return log.scheduledTime >= windowStart;
-    }
-    const logDate = new Date(log.timestamp).toISOString().split('T')[0];
-    return logDate >= windowStart;
+    const logDate = formatLocalDate(new Date(log.timestamp));
+    return logDate >= windowStart && logDate <= targetDateStr;
   }).length;
 }
 
@@ -296,6 +323,7 @@ export function computeSystemStatusSummary(
     activeDaysThisWeek,
     frictionCount,
     missingPracticeIds,
+    pausedReason: system.status === 'paused' ? system.pausedReason : undefined,
   };
 }
 
@@ -421,3 +449,344 @@ export function getAdjustmentExplanation(adjustment: SystemAdjustment): string {
       return 'The system is running steadily. No adjustments needed right now.';
   }
 }
+
+export interface SystemReviewItem {
+  system: LifeSystem;
+  summary: SystemStatusSummary;
+  suggestedAdjustment: SystemAdjustment;
+  adjustmentNote: string;
+}
+
+export interface WeeklySystemsOverview {
+  totalActiveSystems: number;
+  pausedSystemsCount: number;
+  systemsWithMomentumThisWeek: number;
+  averageActiveDaysThisWeek: number;
+  items: SystemReviewItem[];
+  systemsNeedingAdjustment: SystemReviewItem[];
+}
+
+/**
+ * Pure aggregator for weekly system review in Reflect and Insights.
+ */
+export function computeWeeklySystemsOverview(
+  systems: LifeSystem[],
+  state: AppState,
+  targetDateStr: string = DateUtils.todayStr()
+): WeeklySystemsOverview {
+  const activeSystems = systems.filter(s => s.status === 'active');
+  const pausedSystemsCount = systems.filter(s => s.status === 'paused').length;
+  const summaries = computeAllSystemSummaries(activeSystems, state, targetDateStr);
+
+  const items: SystemReviewItem[] = activeSystems.map(system => {
+    const summary = summaries.get(system.id) || computeSystemStatusSummary(system, state, targetDateStr);
+    const reasons = getSystemFrictionReasons(state.frictionLogs, system);
+    const suggestedAdjustment = suggestSystemAdjustment(summary, reasons);
+    return {
+      system,
+      summary,
+      suggestedAdjustment,
+      adjustmentNote: getAdjustmentExplanation(suggestedAdjustment),
+    };
+  });
+
+  const systemsNeedingAdjustment = items.filter(
+    item =>
+      item.summary.status === 'needs_adjustment' ||
+      (item.suggestedAdjustment !== 'no_change' && item.summary.frictionCount > 0)
+  );
+
+  const systemsWithMomentumThisWeek = items.filter(
+    item => item.summary.activeDaysThisWeek > 0
+  ).length;
+
+  const totalActiveDays = items.reduce((sum, item) => sum + item.summary.activeDaysThisWeek, 0);
+  const averageActiveDaysThisWeek =
+    activeSystems.length > 0 ? Math.round((totalActiveDays / activeSystems.length) * 10) / 10 : 0;
+
+  return {
+    totalActiveSystems: activeSystems.length,
+    pausedSystemsCount,
+    systemsWithMomentumThisWeek,
+    averageActiveDaysThisWeek,
+    items,
+    systemsNeedingAdjustment,
+  };
+}
+
+export interface ConditionActionPlan {
+  condition: SystemConditionMode;
+  label: string;
+  title: string;
+  guidance: string;
+  level: SystemLevel;
+  recommendPause: boolean;
+  suggestedPauseReason?: SystemPauseReason;
+}
+
+/**
+ * Pure selector returning the safest concrete next action or pause guidance
+ * for a given real-life condition without altering any reminder or schedule.
+ */
+export function selectActionForCondition(
+  system: LifeSystem,
+  condition: SystemConditionMode
+): ConditionActionPlan {
+  switch (condition) {
+    case 'low_energy':
+      return {
+        condition,
+        label: 'Low Energy Plan',
+        title: system.lowEnergyPlan?.trim() || system.minimum.title,
+        guidance:
+          system.lowEnergyPlan?.trim()
+            ? 'Low-energy fallback keeps your system alive without demanding normal capacity.'
+            : `Use your minimum (${system.minimum.title}) to protect your energy.`,
+        level: 'minimum',
+        recommendPause: false,
+      };
+    case 'bad_mood':
+      return {
+        condition,
+        label: 'Bad Mood / Low Bandwidth',
+        title: system.badMoodPlan?.trim() || system.minimum.title,
+        guidance:
+          system.badMoodPlan?.trim() ||
+          'Pick a low-cognitive-load version with zero guilt, or pause for rest if needed.',
+        level: 'minimum',
+        recommendPause: false,
+      };
+    case 'time_pressure':
+      return {
+        condition,
+        label: 'Time-Pressure Version',
+        title: system.timePressurePlan?.trim() || system.minimum.title,
+        guidance:
+          system.timePressurePlan?.trim() ||
+          'Use a 60-second single-step version or shift to recovery later without touching reminders.',
+        level: 'minimum',
+        recommendPause: false,
+      };
+    case 'travel':
+      return {
+        condition,
+        label: 'Travel / Context Change',
+        title: system.travelFallback?.trim() || system.minimum.title,
+        guidance:
+          system.travelFallback?.trim() ||
+          'Use a portable fallback that preserves purpose without needing home gear or schedule.',
+        level: 'minimum',
+        recommendPause: false,
+      };
+    case 'interruption':
+      return {
+        condition,
+        label: 'After Interruption',
+        title: system.interruptionPlan?.trim() || system.recoveryAction?.trim() || system.minimum.title,
+        guidance:
+          system.interruptionPlan?.trim() ||
+          'Resume gently with the smallest useful action. No catch-up punishment required.',
+        level: 'minimum',
+        recommendPause: false,
+      };
+    case 'emergency':
+      return {
+        condition,
+        label: 'Emergency Priority',
+        title: system.emergencyPlan?.trim() || 'Pause safely — urgent real-world needs come first.',
+        guidance:
+          'Safety and urgent priorities outrank app tracking. Pausing keeps your system intact without guilt.',
+        level: 'minimum',
+        recommendPause: true,
+        suggestedPauseReason: 'emergency',
+      };
+    case 'illness':
+      return {
+        condition,
+        label: 'Illness or Pain Care',
+        title: system.illnessOrPainPause?.trim() || 'Rest and recover — pause this system safely.',
+        guidance:
+          'Rest is care, not failure. Pause without penalty or choose only a gentle, non-strenuous option.',
+        level: 'minimum',
+        recommendPause: true,
+        suggestedPauseReason: 'illness',
+      };
+    case 'normal':
+    default:
+      return {
+        condition: 'normal',
+        label: 'Normal Path',
+        title: system.minimum.title,
+        guidance: system.minimum.description || system.standard.title,
+        level: 'minimum',
+        recommendPause: false,
+      };
+  }
+}
+
+export function formatPauseReasonLabel(reason?: SystemPauseReason): string {
+  switch (reason) {
+    case 'illness':
+      return 'Paused · Illness / Pain';
+    case 'emergency':
+      return 'Paused · Emergency';
+    case 'travel':
+      return 'Paused · Travel';
+    case 'rest':
+      return 'Paused · Rest';
+    case 'custom':
+      return 'Paused · Recovery';
+    default:
+      return 'Paused';
+  }
+}
+
+/**
+ * Selects today's active priority system, or falls back to a Today-visible paused system
+ * (e.g. paused due to illness or emergency) so the Today screen can reflect recovery/pause status calmly.
+ */
+export function selectTodaysSystemWithPausedFallback(
+  systems: LifeSystem[],
+  summaries: Map<string, SystemStatusSummary>,
+  targetDateStr: string = DateUtils.todayStr()
+): LifeSystem | null {
+  const activeMatch = selectTodaysSystem(systems, summaries, targetDateStr);
+  if (activeMatch) return activeMatch;
+
+  const pausedVisible = systems
+    .filter(s => s.status === 'paused' && s.isVisibleToday)
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+
+  return pausedVisible[0] || null;
+}
+
+export interface LinkedReminderReference {
+  id: string;
+  title: string;
+  timeLabel: string;
+  source: 'alert' | 'advanced' | 'multiday';
+}
+
+export interface LinkedEntitiesResolution {
+  goals: Array<{ id: string; title: string }>;
+  targets: Array<{ id: string; title: string; unit: string }>;
+  routines: Array<{ id: string; name: string; targetTime: string }>;
+  reminders: LinkedReminderReference[];
+  timeBlocks: Array<{ id: string; title: string; timeLabel: string }>;
+  missingIds: string[];
+}
+
+/**
+ * Pure read-only resolver for linked goals, targets, routines, reminders, and time blocks.
+ * Never mutates AppState or alarm schedules; tolerates deleted/missing IDs safely.
+ */
+export function resolveLinkedEntitiesSummary(
+  system: LifeSystem,
+  state: AppState
+): LinkedEntitiesResolution {
+  const missingIds: string[] = [];
+
+  const goals: Array<{ id: string; title: string }> = [];
+  const goalPool = [
+    ...(state.connectedGoals || []).map(g => ({ id: g.id, title: g.title })),
+    ...(state.roadmapGoals || []).map(g => ({ id: g.id, title: g.title })),
+  ];
+  for (const gid of system.linkedGoalIds || []) {
+    const found = goalPool.find(g => g.id === gid);
+    if (found) goals.push(found);
+    else missingIds.push(gid);
+  }
+
+  const targets: Array<{ id: string; title: string; unit: string }> = [];
+  for (const tid of system.linkedTargetIds || []) {
+    const found = (state.measurableTargets || []).find(t => t.id === tid);
+    if (found) targets.push({ id: found.id, title: found.title, unit: found.unit });
+    else missingIds.push(tid);
+  }
+
+  const routines: Array<{ id: string; name: string; targetTime: string }> = [];
+  for (const rid of system.linkedRoutineIds || []) {
+    const found = (state.routines || []).find(r => r.id === rid);
+    if (found) routines.push({ id: found.id, name: found.name, targetTime: found.targetTime });
+    else missingIds.push(rid);
+  }
+
+  const reminders: LinkedReminderReference[] = [];
+  for (const remId of system.linkedReminderIds || []) {
+    const alertHit = (state.rm || []).find(a => a.id === remId);
+    if (alertHit) {
+      reminders.push({
+        id: alertHit.id,
+        title: alertHit.n,
+        timeLabel: alertHit.tm || (alertHit.times?.[0] ?? ''),
+        source: 'alert',
+      });
+      continue;
+    }
+    const advHit = (state.advancedReminders || []).find(r => r.id === remId);
+    if (advHit) {
+      const d = new Date(advHit.scheduledTime);
+      const timeLabel = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      reminders.push({
+        id: advHit.id,
+        title: advHit.title,
+        timeLabel,
+        source: 'advanced',
+      });
+      continue;
+    }
+    const multiHit = (state.multiDayAlarms || []).find(m => m.id === remId);
+    if (multiHit) {
+      reminders.push({
+        id: multiHit.id,
+        title: multiHit.label,
+        timeLabel: multiHit.times?.[0] || '',
+        source: 'multiday',
+      });
+      continue;
+    }
+    missingIds.push(remId);
+  }
+
+  const timeBlocks: Array<{ id: string; title: string; timeLabel: string }> = [];
+  const blockPool = [
+    ...(state.timeBlocks || []).map(tb => ({
+      id: tb.id,
+      title: tb.title,
+      timeLabel: tb.scheduledTime || tb.date || '',
+    })),
+    ...(state.connectedTimeBlocks || []).map(cb => ({
+      id: cb.id,
+      title: cb.title,
+      timeLabel: cb.startTime || cb.date || '',
+    })),
+  ];
+  for (const bid of system.linkedTimeBlockIds || []) {
+    const found = blockPool.find(b => b.id === bid);
+    if (found) timeBlocks.push(found);
+    else missingIds.push(bid);
+  }
+
+  return {
+    goals,
+    targets,
+    routines,
+    reminders,
+    timeBlocks,
+    missingIds,
+  };
+}
+
+export function getWeeklySystemReflectionQuestions(): string[] {
+  return [
+    'What worked smoothly this week?',
+    'What created friction or hesitation?',
+    'Which condition (energy, mood, time, environment) made action hardest?',
+    'Was your minimum action genuinely small enough for a hard day?',
+    'Was your anchor trigger real and reliably noticed?',
+    'What single small adjustment would make next week easier?',
+    'What counts as enough during a hard week?',
+  ];
+}
+
+

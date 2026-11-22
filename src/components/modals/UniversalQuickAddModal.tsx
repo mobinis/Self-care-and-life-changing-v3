@@ -46,12 +46,13 @@ export const UniversalQuickAddModal: React.FC = () => {
     addSkillNode,
     addAdvancedReminder,
     addLearnedItem,
+    addLifeSystem,
     showToast,
     awardXp,
     awardCoins
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder' | 'wisdom'>('task');
+  const [activeTab, setActiveTab] = useState<'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder' | 'wisdom' | 'system'>('task');
 
   // Shared / Task Form State
   const [taskTitle, setTaskTitle] = useState('');
@@ -136,6 +137,16 @@ export const UniversalQuickAddModal: React.FC = () => {
   const [wisdomEmoji, setWisdomEmoji] = useState('💡');
   const [wisdomTags, setWisdomTags] = useState('insight, mental-model');
 
+  // Life System Form State
+  const [systemName, setSystemName] = useState('');
+  const [systemIcon, setSystemIcon] = useState('⚙️');
+  const [systemPurpose, setSystemPurpose] = useState('');
+  const [systemTrigger, setSystemTrigger] = useState('');
+  const [systemMinTitle, setSystemMinTitle] = useState('');
+  const [systemStdTitle, setSystemStdTitle] = useState('');
+  const [systemRecovery, setSystemRecovery] = useState('');
+  const [systemPracticeId, setSystemPracticeId] = useState('');
+
   // Error state
   const [validationError, setValidationError] = useState<string | null>(null);
 
@@ -162,6 +173,7 @@ export const UniversalQuickAddModal: React.FC = () => {
       setReminderDate(initialDate);
       if (quickAddPrefill.startTime) setReminderTime(quickAddPrefill.startTime);
       if (quickAddPrefill.title) setReminderTitle(quickAddPrefill.title);
+      if (quickAddPrefill.title) setSystemName(quickAddPrefill.title);
 
       setValidationError(null);
     }
@@ -417,6 +429,64 @@ export const UniversalQuickAddModal: React.FC = () => {
     setIsQuickAddOpen(false);
   };
 
+  // Submit Handler for Life System
+  const handleSystemSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!systemName.trim() || !systemMinTitle.trim() || !systemStdTitle.trim()) {
+      setValidationError('System name, minimum action, and standard action are required.');
+      soundManager.playChime('click');
+      return;
+    }
+
+    const practiceIds = systemPracticeId ? [systemPracticeId] : [];
+    const created = addLifeSystem({
+      name: systemName.trim(),
+      icon: systemIcon || '⚙️',
+      purpose: systemPurpose.trim() || `Support consistent action for ${systemName.trim()}`,
+      domainId: null,
+      pillarId: null,
+      practiceIds,
+      linkedGoalIds: [],
+      linkedTargetIds: [],
+      linkedRoutineIds: [],
+      linkedReminderIds: [],
+      linkedTimeBlockIds: [],
+      minimum: {
+        level: 'minimum',
+        title: systemMinTitle.trim(),
+        description: '',
+        kind: 'check',
+        linkedPracticeIds: practiceIds,
+      },
+      standard: {
+        level: 'standard',
+        title: systemStdTitle.trim(),
+        description: '',
+        kind: 'check',
+        linkedPracticeIds: practiceIds,
+      },
+      trigger: systemTrigger.trim() || undefined,
+      recoveryAction: systemRecovery.trim() || undefined,
+      preferredTime: 'anytime',
+      reviewCadence: 'weekly',
+      priority: 'normal',
+      status: 'active',
+      isVisibleToday: true,
+    });
+
+    setSystemName('');
+    setSystemIcon('⚙️');
+    setSystemPurpose('');
+    setSystemTrigger('');
+    setSystemMinTitle('');
+    setSystemStdTitle('');
+    setSystemRecovery('');
+    setSystemPracticeId('');
+
+    showToast(`⚙️ Life System "${created.name}" created (+30 XP)!`);
+    setIsQuickAddOpen(false);
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
       <div className="relative w-full max-w-xl max-h-[92vh] flex flex-col bg-[#1B211E] border border-[#384A41] rounded-3xl shadow-2xl overflow-hidden light:bg-white light:border-[#E5E3DA] animate-scale-up">
@@ -452,6 +522,7 @@ export const UniversalQuickAddModal: React.FC = () => {
           {[
             { id: 'task', label: 'Task', icon: '⚡' },
             { id: 'timeblock', label: 'Time Block', icon: '⏱️' },
+            { id: 'system', label: 'Life System', icon: '⚙️' },
             { id: 'goal', label: 'Goal', icon: '🎯' },
             { id: 'habit', label: 'Habit Anchor', icon: '🌱' },
             { id: 'skill', label: 'Skill', icon: '🧠' },
@@ -460,12 +531,13 @@ export const UniversalQuickAddModal: React.FC = () => {
           ].map(tab => (
             <button
               key={tab.id}
+              type="button"
               onClick={() => {
                 soundManager.playChime('click');
                 setActiveTab(tab.id as any);
                 setValidationError(null);
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all ${
+              className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all ${
                 activeTab === tab.id
                   ? 'bg-[#3D7D62] text-white shadow-xs'
                   : 'bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F7F6F2] light:text-[#5C655E]'
@@ -1445,6 +1517,157 @@ export const UniversalQuickAddModal: React.FC = () => {
                 className="w-full py-3 rounded-2xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg active:scale-98 transition-all mt-2"
               >
                 <span>💎 Capture Learned Insight (+15 XP)</span>
+              </button>
+            </form>
+          )}
+
+          {/* TAB 8: LIFE SYSTEM FORM */}
+          {activeTab === 'system' && (
+            <form onSubmit={handleSystemSubmit} className="flex flex-col gap-4">
+              <CustomIconField
+                value={systemIcon}
+                defaultIcon="⚙️"
+                label="System Icon"
+                onChange={setSystemIcon}
+              />
+
+              <div>
+                <label
+                  htmlFor="quickadd-system-name"
+                  className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5"
+                >
+                  System Name *
+                </label>
+                <input
+                  id="quickadd-system-name"
+                  type="text"
+                  value={systemName}
+                  onChange={e => setSystemName(e.target.value)}
+                  placeholder="e.g. Evening Reading & Calm"
+                  className="w-full p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-sm text-[#F4F7F4] focus:outline-hidden focus:border-[#E5A93C] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  autoFocus
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="quickadd-system-purpose"
+                  className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5"
+                >
+                  Purpose / Why It Matters
+                </label>
+                <input
+                  id="quickadd-system-purpose"
+                  type="text"
+                  value={systemPurpose}
+                  onChange={e => setSystemPurpose(e.target.value)}
+                  placeholder="e.g. Wind down mentally without screens"
+                  className="w-full p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-hidden focus:border-[#E5A93C] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="quickadd-system-trigger"
+                  className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1"
+                >
+                  Anchor Cue / Trigger
+                </label>
+                <p className="text-[11px] text-[#859A90] mb-1.5">
+                  After [existing cue], I will do [action] in [place/context].
+                </p>
+                <input
+                  id="quickadd-system-trigger"
+                  type="text"
+                  value={systemTrigger}
+                  onChange={e => setSystemTrigger(e.target.value)}
+                  placeholder="e.g. After making herbal tea, I will sit in the reading chair"
+                  className="w-full p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-hidden focus:border-[#E5A93C] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="quickadd-system-min"
+                    className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5"
+                  >
+                    Minimum Action (Hard Days) *
+                  </label>
+                  <input
+                    id="quickadd-system-min"
+                    type="text"
+                    value={systemMinTitle}
+                    onChange={e => setSystemMinTitle(e.target.value)}
+                    placeholder="e.g. Read 1 paragraph"
+                    className="w-full p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-hidden focus:border-[#E5A93C] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="quickadd-system-std"
+                    className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5"
+                  >
+                    Standard Action *
+                  </label>
+                  <input
+                    id="quickadd-system-std"
+                    type="text"
+                    value={systemStdTitle}
+                    onChange={e => setSystemStdTitle(e.target.value)}
+                    placeholder="e.g. Read 10 pages"
+                    className="w-full p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-hidden focus:border-[#E5A93C] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="quickadd-system-recovery"
+                  className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5"
+                >
+                  Recovery Plan (If Cue Missed)
+                </label>
+                <input
+                  id="quickadd-system-recovery"
+                  type="text"
+                  value={systemRecovery}
+                  onChange={e => setSystemRecovery(e.target.value)}
+                  placeholder="e.g. Keep a pocket note and read 1 line before sleep"
+                  className="w-full p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-hidden focus:border-[#E5A93C] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="quickadd-system-practice"
+                  className="text-xs font-bold text-[#859A90] uppercase tracking-wider block mb-1.5"
+                >
+                  Link Existing Practice (Optional)
+                </label>
+                <select
+                  id="quickadd-system-practice"
+                  value={systemPracticeId}
+                  onChange={e => setSystemPracticeId(e.target.value)}
+                  className="w-full py-2.5 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                >
+                  <option value="">No linked practice yet</option>
+                  {(state.nodes || [])
+                    .filter(n => n.p !== '0' && !n.isArchived)
+                    .map(node => (
+                      <option key={node.id} value={node.id}>
+                        {node.e} {node.n}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full min-h-[44px] py-3 rounded-2xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg active:scale-98 transition-all mt-2"
+              >
+                <span>⚙️ Create Life System (+30 XP)</span>
               </button>
             </form>
           )}

@@ -49,6 +49,9 @@ export interface NodeItem {
   whyLearn?: string; // "Why I Want to Learn This"
   lifeBenefits?: string; // "Key Life Benefits & Core Value"
   linkedTimeBlockId?: string; // Habit Stacking Anchor to time block
+  collapsed?: boolean;
+  linkedEntityId?: string;
+  linkedEntityType?: 'system' | 'practice' | 'recall' | 'goal';
 }
 
 export interface EventRecord {
@@ -620,6 +623,28 @@ export interface AppState {
   futureHorizonPlans?: FutureHorizonPlan[];
   // === LIFE SYSTEMS EXTENSION ===
   systems?: LifeSystem[];
+  // === BETA REDESIGN EXTENSIONS ===
+  recallAttempts?: RecallAttempt[];
+}
+
+export type FeynmanReviewChoice = 'soon' | 'tomorrow' | 'few_days' | 'next_week' | 'later';
+
+export interface RecallAttempt {
+  id: string;
+  topicId: string;
+  promptType: string;
+  promptText?: string;
+  answer?: string;
+  modality?: 'text' | 'voice' | 'drawing';
+  confidence?: 1 | 2 | 3 | 4 | 5;
+  difficulty?: 'easy' | 'okay' | 'hard';
+  feedbackViewed?: boolean;
+  feedbackSummary?: string;
+  missingPieceNote?: string;
+  nextReviewChoice?: FeynmanReviewChoice;
+  nextReviewAt?: string;
+  frictionNote?: string;
+  createdAt: string;
 }
 
 
@@ -952,6 +977,14 @@ export interface TimeBlockTask {
   checkInCompletedAt?: string;
   tags?: string[];                  // Category tags / idea labels
   color?: string;                   // Custom block color
+  // Beta Redesign optional backward-compatible fields (read-only links never alter reminders)
+  kind?: 'task' | 'practice' | 'routine' | 'break' | 'buffer' | 'review';
+  status?: 'planned' | 'inProgress' | 'done' | 'moved' | 'skipped' | 'paused';
+  energy?: 'low' | 'medium' | 'high';
+  linkedReminderId?: string;
+  linkedSystemId?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface UnplannedTimeLog {

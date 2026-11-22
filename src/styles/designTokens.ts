@@ -132,7 +132,7 @@ export const DENSITY_SETTINGS: Record<LayoutDensity, {
     name: 'Compact High-Density',
     cardPadding: 'p-3',
     itemSpacing: 'gap-2',
-    minTouchSize: 'min-h-[40px] min-w-[40px]'
+    minTouchSize: 'min-h-[44px] min-w-[44px]'
   }
 };
 

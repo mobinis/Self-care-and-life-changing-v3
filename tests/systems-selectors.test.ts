@@ -14,10 +14,18 @@ import {
   getEventValueForPractice,
   isActionCompleted,
   computeActiveDaysThisWeek,
+  getWeekMondayForDate,
+  computeWeeklySystemsOverview,
+  selectActionForCondition,
+  formatPauseReasonLabel,
+  selectTodaysSystemWithPausedFallback,
+  resolveLinkedEntitiesSummary,
+  getWeeklySystemReflectionQuestions,
 } from '../src/utils/systemSelectors';
 
 function makeTestSystem(overrides: Partial<LifeSystem> = {}): LifeSystem {
   return {
+    ...overrides,
     id: overrides.id || 'sys_test_1',
     name: overrides.name || 'Daily Movement System',
     icon: overrides.icon || '🏃',
@@ -178,7 +186,7 @@ describe('Life Systems Pure Selectors (Phase 2)', () => {
     const state = SeedData.createInitialState();
     state.nodes = []; // No nodes
 
-    const summary = computeSystemStatusSummary(system, state, today);
+    const summary = computeSystemStatusSummary(system, state, today, { currentTime: '09:00' });
     assert.ok(Array.isArray(summary.missingPracticeIds));
     assert.ok(summary.missingPracticeIds.includes('non_existent_id_999'));
     assert.ok(summary.missingPracticeIds.includes('ghost_practice_404'));
@@ -279,4 +287,196 @@ describe('Life Systems Pure Selectors (Phase 2)', () => {
     assert.ok(!explanation.toLowerCase().includes('fail'));
     assert.ok(!explanation.toLowerCase().includes('broken'));
   });
+
+  it('getWeekMondayForDate computes Monday accurately for requested local dates including Sundays', () => {
+    // 2026-11-22 is Sunday -> Monday is 2026-11-16
+    assert.equal(getWeekMondayForDate('2026-11-22'), '2026-11-16');
+    // 2026-11-16 is Monday -> Monday is 2026-11-16
+    assert.equal(getWeekMondayForDate('2026-11-16'), '2026-11-16');
+    // 2026-11-19 is Thursday -> Monday is 2026-11-16
+    assert.equal(getWeekMondayForDate('2026-11-19'), '2026-11-16');
+  });
+
+  it('computeWeeklySystemsOverview summarizes active systems, momentum, and adjustments', () => {
+    const sys1 = makeTestSystem({ id: 'sys_1', name: 'Movement', practiceIds: ['p_move'] });
+    const sys2 = makeTestSystem({ id: 'sys_2', name: 'Reading', practiceIds: ['p_read'] });
+    const sysPaused = makeTestSystem({ id: 'sys_3', name: 'PausedSys', status: 'paused' });
+
+    const state = SeedData.createInitialState();
+    const monday = getWeekMondayForDate(today);
+    state.ev = [
+      { t: Date.now(), d: monday, n: 'p_move', c: 1, x: 15 },
+      { t: Date.now(), d: DateUtils.addDays(monday, 1), n: 'p_move', c: 1, x: 15 },
+    ];
+    state.frictionLogs = [
+      { id: 'fl_1', taskId: 'sys_2', reason: 'forgot', timestamp: Date.now() },
+      { id: 'fl_2', taskId: 'sys_2', reason: 'forgot', timestamp: Date.now() },
+      { id: 'fl_3', taskId: 'sys_2', reason: 'forgot', timestamp: Date.now() },
+    ];
+
+    const overview = computeWeeklySystemsOverview([sys1, sys2, sysPaused], state, today);
+    assert.equal(overview.totalActiveSystems, 2);
+    assert.equal(overview.pausedSystemsCount, 1);
+    assert.equal(overview.systemsWithMomentumThisWeek, 1);
+    assert.equal(overview.averageActiveDaysThisWeek, 1);
+    assert.equal(overview.systemsNeedingAdjustment.length, 1);
+    assert.equal(overview.systemsNeedingAdjustment[0].system.id, 'sys_2');
+    assert.equal(overview.systemsNeedingAdjustment[0].suggestedAdjustment, 'change_trigger');
+  });
+
+  it('selectActionForCondition returns tailored non-shaming guidance across all 8 real-life modes', () => {
+    const richSystem = makeTestSystem({
+      lowEnergyPlan: '2-min floor stretch',
+      badMoodPlan: 'Step outside for 60s',
+      timePressurePlan: '30-sec desk mobility',
+      travelFallback: 'Hotel doorway stretch',
+      interruptionPlan: 'Resume gently after lunch',
+      emergencyPlan: 'Pause system until emergency settles',
+      illnessOrPainPause: 'Pause completely and prioritize rest',
+    });
+
+    const normal = selectActionForCondition(richSystem, 'normal');
+    assert.equal(normal.recommendPause, false);
+    assert.equal(normal.title, richSystem.minimum.title);
+
+    const lowEnergy = selectActionForCondition(richSystem, 'low_energy');
+    assert.equal(lowEnergy.title, '2-min floor stretch');
+    assert.equal(lowEnergy.recommendPause, false);
+
+    const badMood = selectActionForCondition(richSystem, 'bad_mood');
+    assert.equal(badMood.title, 'Step outside for 60s');
+    assert.equal(badMood.recommendPause, false);
+
+    const timePressure = selectActionForCondition(richSystem, 'time_pressure');
+    assert.equal(timePressure.title, '30-sec desk mobility');
+    assert.equal(timePressure.recommendPause, false);
+
+    const travel = selectActionForCondition(richSystem, 'travel');
+    assert.equal(travel.title, 'Hotel doorway stretch');
+    assert.equal(travel.recommendPause, false);
+
+    const interruption = selectActionForCondition(richSystem, 'interruption');
+    assert.equal(interruption.title, 'Resume gently after lunch');
+    assert.equal(interruption.recommendPause, false);
+
+    const emergency = selectActionForCondition(richSystem, 'emergency');
+    assert.equal(emergency.recommendPause, true);
+    assert.equal(emergency.suggestedPauseReason, 'emergency');
+    assert.equal(emergency.title, 'Pause system until emergency settles');
+
+    const illness = selectActionForCondition(richSystem, 'illness');
+    assert.equal(illness.recommendPause, true);
+    assert.equal(illness.suggestedPauseReason, 'illness');
+    assert.equal(illness.title, 'Pause completely and prioritize rest');
+  });
+
+  it('formatPauseReasonLabel and selectTodaysSystemWithPausedFallback preserve compassionate pause visibility', () => {
+    assert.equal(formatPauseReasonLabel('illness'), 'Paused · Illness / Pain');
+    assert.equal(formatPauseReasonLabel('emergency'), 'Paused · Emergency');
+    assert.equal(formatPauseReasonLabel('travel'), 'Paused · Travel');
+    assert.equal(formatPauseReasonLabel('rest'), 'Paused · Rest');
+    assert.equal(formatPauseReasonLabel(undefined), 'Paused');
+
+    const pausedSystem = makeTestSystem({
+      id: 'sys_paused_ill',
+      status: 'paused',
+      pausedReason: 'illness',
+      isVisibleToday: true,
+    });
+    const state = SeedData.createInitialState();
+    const summaries = computeAllSystemSummaries([pausedSystem], state, today);
+
+    assert.equal(summaries.get('sys_paused_ill')?.status, 'paused');
+    assert.equal(summaries.get('sys_paused_ill')?.pausedReason, 'illness');
+    assert.equal(selectTodaysSystem([pausedSystem], summaries, today), null);
+
+    const pickedWithFallback = selectTodaysSystemWithPausedFallback([pausedSystem], summaries, today);
+    assert.equal(pickedWithFallback?.id, 'sys_paused_ill');
+  });
+
+  it('resolveLinkedEntitiesSummary resolves goals, targets, routines, reminders, and time blocks read-only and tracks missing IDs', () => {
+    const state = SeedData.createInitialState();
+    const snapshotBefore = JSON.stringify({ rm: state.rm, ev: state.ev, routines: state.routines });
+
+    state.connectedGoals = [
+      {
+        id: 'goal_strength',
+        title: 'Build sustainable morning energy',
+        description: '',
+        domainId: 'fitness_movement',
+        pillar: 'body',
+        priority: 'high',
+        status: 'active',
+        progressPercent: 20,
+        targetDate: null,
+        milestones: [],
+        linkedHabitIds: [],
+        linkedTaskIds: [],
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      },
+    ];
+    state.measurableTargets = [
+      {
+        id: 'target_pages',
+        title: 'Pages Read Weekly',
+        currentValue: 20,
+        targetValue: 70,
+        unit: 'pages',
+        deadline: '2026-12-31',
+      },
+    ];
+    state.connectedTimeBlocks = [
+      {
+        id: 'block_morning',
+        title: 'Morning Walk Window',
+        date: today,
+        startTime: '07:30',
+        endTime: '07:50',
+        durationMinutes: 20,
+        category: 'health-fitness',
+        priority: 'high',
+        designation: 'essential',
+        linkedEntityType: 'standalone',
+        linkedEntityId: null,
+        completed: false,
+        tags: [],
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      },
+    ];
+
+    const linkedSys = makeTestSystem({
+      linkedGoalIds: ['goal_strength', 'missing_goal'],
+      linkedTargetIds: ['target_pages'],
+      linkedRoutineIds: ['routine_morning'],
+      linkedReminderIds: ['r_daily_learn', 'missing_rem'],
+      linkedTimeBlockIds: ['block_morning'],
+    });
+
+    const resolved = resolveLinkedEntitiesSummary(linkedSys, state);
+    assert.equal(resolved.goals.length, 1);
+    assert.equal(resolved.goals[0].title, 'Build sustainable morning energy');
+    assert.equal(resolved.targets.length, 1);
+    assert.equal(resolved.targets[0].unit, 'pages');
+    assert.equal(resolved.routines.length, 1);
+    assert.equal(resolved.routines[0].id, 'routine_morning');
+    assert.equal(resolved.reminders.length, 1);
+    assert.equal(resolved.reminders[0].id, 'r_daily_learn');
+    assert.equal(resolved.reminders[0].source, 'alert');
+    assert.equal(resolved.timeBlocks.length, 1);
+    assert.equal(resolved.timeBlocks[0].timeLabel, '07:30');
+    assert.deepEqual(resolved.missingIds, ['missing_goal', 'missing_rem']);
+
+    // Assert pure read-only behavior (zero mutation to alerts, events, routines)
+    assert.equal(JSON.stringify({ rm: state.rm, ev: state.ev, routines: state.routines }), snapshotBefore);
+  });
+
+  it('getWeeklySystemReflectionQuestions returns the 7 structured reflection prompts', () => {
+    const questions = getWeeklySystemReflectionQuestions();
+    assert.equal(questions.length, 7);
+    assert.ok(questions.some(q => q.toLowerCase().includes('minimum')));
+    assert.ok(questions.some(q => q.toLowerCase().includes('enough')));
+  });
 });
+

@@ -1,0 +1,7 @@
+# BloomQuest Beta Redesign — Progress Tracker
+
+- [x] **Phase 0: Audit & Baseline** — Inspected repo, saved protected alarm/native SHA-256 checksums, captured baseline screenshots, verified 239/239 existing tests, created `BETA_AUDIT.md`, `BETA_DECISIONS.md`, `BETA_PROGRESS.md`.
+- [ ] **Phase 1: Relief** — Pure view models (`betaViewModels.ts`), backward-compatible types/normalization, 44px+ layout system & responsive container, Agenda-first Time Blocking + missed-plan drawer + delete-undo, Mind Map Outline-first + undo/redo/reorder/search/subtree warning, Layered Today Command Center (Layers 1/2/3 & 8 explicit states, zero fake sample cards).
+- [ ] **Phase 2: Feynman Recall Loop** — Pure 18-mode `feynmanEngine.ts`, confidence vs correctness separation, honest reference/reflection feedback, 5 adjustable spaced review choices, `FeynmanGuidedLoop.tsx`, `recordRecallAttempt` in `AppContext`, Today Layer 2 due recall entry.
+- [ ] **Phase 3: Visual Depth** — Refined secondary Day Timeline & Google Calendar grid mobile/keyboard usability + `VirtualizedOrbitalCanvas` render-loop fix + Map view Fit-to-view / Center selection / keyboard pan & zoom.
+- [ ] **Phase 4: Hardening & Verification** — Comprehensive unit tests (`tests/beta-redesign.test.ts`), full Playwright verification (Desktop 1440, Tablet 768, Phone 390 & 320, Light & Dark modes, all core workflows), protected alarm file checksum diff, session handoff report, final `npm test` + `compile_applet` + `lint_applet`.

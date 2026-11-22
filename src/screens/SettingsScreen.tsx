@@ -740,6 +740,20 @@ export const SettingsScreen: React.FC = () => {
               <span className="font-mono font-bold text-[var(--accent-sage)]">100% On-Device</span>
             </div>
           </div>
+
+          <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-3 flex-wrap">
+            <span className="text-xs text-[var(--text-secondary)]">
+              Want to study the Life Systems method offline in isolation?
+            </span>
+            <a
+              href="/life-systems-guide.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] border border-[var(--accent-sage)]/30 text-xs font-bold hover:opacity-90 transition-all"
+            >
+              <span>📘 Open Life Systems Guide</span>
+            </a>
+          </div>
         </div>
       )}
 

@@ -41,6 +41,7 @@ import {
 import { NodeItem, LearnItem } from '../types';
 import { PillarBalanceRadarChart } from '../components/analytics/PillarBalanceRadarChart';
 import { soundManager } from '../utils/soundHaptics';
+import { DateUtils } from '../utils/dateUtils';
 
 export type GrowthCategory =
   | 'systems'
@@ -137,7 +138,7 @@ export const GrowthScreen: React.FC = () => {
   const rootPillars = state.nodes.filter(n => n.p === '0');
 
   const isCheckedToday = (id: string) => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = DateUtils.todayStr();
     return state.ev.some(e => e.n === id && e.d === today);
   };
 

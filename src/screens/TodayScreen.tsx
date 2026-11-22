@@ -41,6 +41,7 @@ import { getDueLearnedItems, getMasteryMetadata } from '../utils/spacedRepetitio
 import { FutureHorizonPlanningModal } from '../components/planning/FutureHorizonPlanningModal';
 import { EntityIcon } from '../components/common/EntityIcon';
 import { parseLocalDateTime, formatOffsetLabel } from '../utils/horizonPlanningEngine';
+import { TodaysSystemCard } from '../components/systems/TodaysSystemCard';
 
 
 export const TodayScreen: React.FC = () => {
@@ -451,6 +452,22 @@ export const TodayScreen: React.FC = () => {
           </button>
         </div>
       </section>
+
+      {/* 1.5 Today's Priority Life System (Playbook Phase 5) */}
+      <TodaysSystemCard
+        onOpenSystemsTab={() => {
+          soundManager.playChime('click');
+          setActiveTab('growth');
+        }}
+        onLogFriction={(systemId, systemName) => {
+          soundManager.playChime('click');
+          setFrictionTarget({
+            taskId: systemId,
+            taskTitle: systemName,
+          });
+          setIsFrictionModalOpen(true);
+        }}
+      />
 
       {/* 2. Quick Access: 5 Concise Action Buttons (Visual Reference Pattern A & B) */}
       <nav aria-label="Quick action shortcuts" className="flex flex-col gap-1.5 px-1">

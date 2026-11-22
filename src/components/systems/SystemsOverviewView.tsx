@@ -4,12 +4,14 @@ import type { LifeSystem, SystemLevel } from '../../types/systems';
 import {
   computeAllSystemSummaries,
   getEffectivePracticeForAction,
+  getEventValueForPractice,
+  resolveLinkedEntitiesSummary,
 } from '../../utils/systemSelectors';
 import { DateUtils } from '../../utils/dateUtils';
 import { SystemCard } from './SystemCard';
 import { SystemComposerModal } from './SystemComposerModal';
 import { SystemDetailModal } from './SystemDetailModal';
-import { Plus, SlidersHorizontal, Sparkles, AlertCircle, CheckCircle2, Shield } from 'lucide-react';
+import { Plus, Sparkles, BookOpen } from 'lucide-react';
 
 export const SystemsOverviewView: React.FC = () => {
   const {
@@ -26,14 +28,69 @@ export const SystemsOverviewView: React.FC = () => {
   } = useApp();
 
   const [activeFilter, setActiveFilter] = useState<'all' | 'active' | 'attention' | 'paused' | 'archived'>('active');
-  const [selectedSystem, setSelectedSystem] = useState<LifeSystem | null>(null);
+  const [selectedSystemId, setSelectedSystemId] = useState<string | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [isComposerOpen, setIsComposerOpen] = useState(false);
   const [editingSystem, setEditingSystem] = useState<LifeSystem | null>(null);
 
   const today = DateUtils.todayStr();
 
-  // Compute status summaries for all systems
+  const selectedSystem = useMemo(() => {
+    if (!selectedSystemId) return null;
+    return systems.find(s => s.id === selectedSystemId) || null;
+  }, [systems, selectedSystemId]);
+
+  const selectedLinkedEntities = useMemo(() => {
+    if (!selectedSystem) return null;
+    return resolveLinkedEntitiesSummary(selectedSystem, state);
+  }, [selectedSystem, state]);
+
+  const entityOptions = useMemo(() => {
+    const goals = [
+      ...(state.connectedGoals || []).map(g => ({ id: g.id, title: g.title })),
+      ...(state.roadmapGoals || []).map(g => ({ id: g.id, title: g.title })),
+    ];
+    const targets = (state.measurableTargets || []).map(t => ({
+      id: t.id,
+      title: `${t.title}${t.unit ? ` (${t.unit})` : ''}`,
+    }));
+    const routines = (state.routines || []).map(r => ({
+      id: r.id,
+      name: `${r.name}${r.targetTime ? ` · ${r.targetTime}` : ''}`,
+    }));
+    const reminders = [
+      ...(state.rm || []).map(a => ({
+        id: a.id,
+        title: a.n,
+        timeLabel: a.tm || (a.times?.[0] ?? ''),
+      })),
+      ...(state.advancedReminders || []).map(r => {
+        const d = new Date(r.scheduledTime);
+        return {
+          id: r.id,
+          title: r.title,
+          timeLabel: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+        };
+      }),
+      ...(state.multiDayAlarms || []).map(m => ({
+        id: m.id,
+        title: m.label,
+        timeLabel: m.times?.[0] || '',
+      })),
+    ];
+    const timeBlocks = [
+      ...(state.timeBlocks || []).map(tb => ({
+        id: tb.id,
+        title: `${tb.title}${tb.scheduledTime ? ` (${tb.scheduledTime})` : ''}`,
+      })),
+      ...(state.connectedTimeBlocks || []).map(cb => ({
+        id: cb.id,
+        title: `${cb.title}${cb.startTime ? ` (${cb.startTime})` : ''}`,
+      })),
+    ];
+    return { goals, targets, routines, reminders, timeBlocks };
+  }, [state]);
+
   const summaries = useMemo(() => {
     return computeAllSystemSummaries(systems, state, today, {
       isLowEnergy: state.lowEnergyMode,
@@ -41,7 +98,6 @@ export const SystemsOverviewView: React.FC = () => {
     });
   }, [systems, state, today]);
 
-  // Filter systems
   const filteredSystems = useMemo(() => {
     return systems.filter(sys => {
       if (activeFilter === 'all') return sys.status !== 'archived';
@@ -61,7 +117,6 @@ export const SystemsOverviewView: React.FC = () => {
     });
   }, [systems, activeFilter, summaries]);
 
-  // Overall statistics
   const stats = useMemo(() => {
     const activeSystems = systems.filter(s => s.status === 'active');
     const completedToday = activeSystems.filter(s => {
@@ -84,7 +139,6 @@ export const SystemsOverviewView: React.FC = () => {
     };
   }, [systems, summaries]);
 
-  // Action execution (Direct invariant through state.ev via toggleHabit / incrementCountHabit)
   const handleDoAction = (system: LifeSystem, level: SystemLevel) => {
     const effectivePractice = getEffectivePracticeForAction(system, level, state.nodes);
     if (effectivePractice) {
@@ -100,20 +154,30 @@ export const SystemsOverviewView: React.FC = () => {
   };
 
   const handleTogglePractice = (practiceId: string) => {
-    toggleHabit(practiceId);
+    const practice = (state.nodes || []).find(n => n.id === practiceId);
+    if (practice && practice.k === 'count') {
+      incrementCountHabit(practiceId, 1);
+    } else {
+      toggleHabit(practiceId);
+    }
   };
 
   const isPracticeChecked = (practiceId: string) => {
     return (state.ev || []).some(e => e.n === practiceId && e.d === today && (e.c === undefined || e.c > 0));
   };
 
+  const getPracticeCount = (practiceId: string) => {
+    return getEventValueForPractice(state.ev || [], practiceId, today);
+  };
+
   const handleOpenDetail = (system: LifeSystem) => {
-    setSelectedSystem(system);
+    setSelectedSystemId(system.id);
     setIsDetailOpen(true);
   };
 
   const handleOpenEdit = (system: LifeSystem) => {
     setEditingSystem(system);
+    setIsDetailOpen(false);
     setIsComposerOpen(true);
   };
 
@@ -132,59 +196,71 @@ export const SystemsOverviewView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5 pb-12">
-      {/* Top Banner / Philosophy Callout */}
-      <div className="relative overflow-hidden rounded-3xl border border-emerald-900/40 bg-gradient-to-br from-[#182319] to-[#121613] p-5 shadow-lg">
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-1.5">
+    <div className="space-y-4 pb-8">
+      {/* Top Banner */}
+      <div className="glass-card relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5 shadow-[var(--shadow-card)]">
+        <div className="flex items-start justify-between gap-4 flex-wrap sm:flex-nowrap">
+          <div className="space-y-1.5 min-w-0">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400">
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--accent-sage-light)] text-[var(--accent-sage)]">
                 <Sparkles className="h-3.5 w-3.5" />
               </span>
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                Life Systems Philosophy
+              <span className="text-xs font-black uppercase tracking-wider text-[var(--accent-sage)]">
+                Life Systems
               </span>
             </div>
-            <h2 className="text-lg font-bold text-stone-100">
-              Repeatable methods beat sheer willpower.
+            <h2 className="text-base sm:text-lg font-black text-[var(--text-primary)]">
+              Repeatable methods that keep momentum alive
             </h2>
-            <p className="text-xs text-stone-300/90 leading-relaxed max-w-xl">
-              Goals are optional destinations. Systems are the repeatable daily actions that make momentum inevitable. When energy is low, do the minimum to keep the chain alive without guilt.
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed max-w-xl">
+              Goals are optional destinations. Systems organize your practices into clear minimum, standard, and recovery steps so progress continues on low-energy days.
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleOpenCreate}
-            className="min-h-[44px] shrink-0 flex items-center gap-2 rounded-2xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-emerald-950/40 transition-all active:scale-[0.98]"
-            aria-label="Create new life system"
-          >
-            <Plus className="h-4 w-4" />
-            <span>New System</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <a
+              href="/life-systems-guide.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card-warm)] hover:border-[var(--accent-sage)] px-3.5 py-2.5 text-xs font-bold text-[var(--text-primary)] transition-colors"
+            >
+              <BookOpen className="h-4 w-4 text-[var(--accent-sage)]" />
+              <span>Learn Systems Guide</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={handleOpenCreate}
+              className="min-h-[44px] shrink-0 flex items-center gap-2 rounded-2xl bg-[var(--accent-sage)] hover:opacity-95 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-all active:scale-[0.98]"
+              aria-label="Create new life system"
+            >
+              <Plus className="h-4 w-4" />
+              <span>New System</span>
+            </button>
+          </div>
         </div>
 
         {/* Quick Stats Grid */}
-        <div className="mt-4 grid grid-cols-3 gap-2.5 pt-3 border-t border-emerald-950/60 text-xs">
-          <div className="rounded-2xl bg-stone-900/60 p-2.5 border border-stone-800/80">
-            <span className="text-[10px] text-stone-400 font-medium">Active Systems</span>
-            <p className="text-base font-bold text-stone-100 mt-0.5">{stats.totalActive}</p>
+        <div className="mt-4 grid grid-cols-3 gap-2.5 pt-3 border-t border-[var(--border-subtle)] text-xs">
+          <div className="rounded-2xl bg-[var(--surface-card-warm)] p-2.5 border border-[var(--border-subtle)]">
+            <span className="text-[10px] text-[var(--text-muted)] font-bold">Active Systems</span>
+            <p className="text-base font-black text-[var(--text-primary)] mt-0.5">{stats.totalActive}</p>
           </div>
-          <div className="rounded-2xl bg-stone-900/60 p-2.5 border border-stone-800/80">
-            <span className="text-[10px] text-emerald-400 font-medium">Active Today</span>
-            <p className="text-base font-bold text-emerald-300 mt-0.5">
+          <div className="rounded-2xl bg-[var(--surface-card-warm)] p-2.5 border border-[var(--border-subtle)]">
+            <span className="text-[10px] text-[var(--accent-sage)] font-bold">Kept Alive Today</span>
+            <p className="text-base font-black text-[var(--accent-sage)] mt-0.5">
               {stats.completedTodayCount} / {stats.totalActive}
             </p>
           </div>
-          <div className="rounded-2xl bg-stone-900/60 p-2.5 border border-stone-800/80">
-            <span className="text-[10px] text-amber-400 font-medium">Friction Attention</span>
-            <p className="text-base font-bold text-amber-300 mt-0.5">{stats.attentionCount}</p>
+          <div className="rounded-2xl bg-[var(--surface-card-warm)] p-2.5 border border-[var(--border-subtle)]">
+            <span className="text-[10px] text-[var(--accent-amber)] font-bold">Needs Attention</span>
+            <p className="text-base font-black text-[var(--accent-amber)] mt-0.5">{stats.attentionCount}</p>
           </div>
         </div>
       </div>
 
-      {/* Filter Tabs & Controls */}
-      <div className="flex items-center justify-between gap-2 overflow-x-auto pb-1">
+      {/* Filter Tabs */}
+      <div className="flex items-center justify-between gap-2 overflow-x-auto pb-1 scrollbar-none">
         <div className="flex items-center gap-1.5">
           {(
             [
@@ -199,10 +275,10 @@ export const SystemsOverviewView: React.FC = () => {
               key={f.key}
               type="button"
               onClick={() => setActiveFilter(f.key)}
-              className={`min-h-[36px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all ${
+              className={`min-h-[44px] rounded-xl px-3.5 py-1.5 text-xs font-bold shrink-0 transition-all ${
                 activeFilter === f.key
-                  ? 'bg-emerald-600 text-white shadow-md'
-                  : 'bg-stone-900/80 border border-stone-800/90 text-stone-400 hover:text-stone-200'
+                  ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                  : 'bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {f.label}
@@ -240,28 +316,27 @@ export const SystemsOverviewView: React.FC = () => {
           })}
         </div>
       ) : (
-        /* Empty State */
-        <div className="rounded-3xl border border-dashed border-stone-800 bg-[#161a17]/50 p-8 text-center space-y-3">
-          <div className="flex h-14 w-14 mx-auto items-center justify-center rounded-2xl bg-stone-800/80 text-2xl text-stone-400">
+        <div className="rounded-3xl border border-dashed border-[var(--border-subtle)] bg-[var(--surface-card)] p-8 text-center space-y-3">
+          <div className="flex h-14 w-14 mx-auto items-center justify-center rounded-2xl bg-[var(--surface-card-warm)] text-2xl border border-[var(--border-subtle)]">
             ⚙️
           </div>
           <div>
-            <h3 className="text-base font-bold text-stone-200">
+            <h3 className="text-base font-black text-[var(--text-primary)]">
               {activeFilter === 'active'
                 ? 'No active life systems yet'
-                : `No systems match the "${activeFilter}" filter`}
+                : `No systems in "${activeFilter}"`}
             </h3>
-            <p className="text-xs text-stone-400 mt-1 max-w-sm mx-auto">
-              Create a life system with a 2-minute minimum action to make progress effortless on both high and low-energy days.
+            <p className="text-xs text-[var(--text-muted)] mt-1 max-w-sm mx-auto">
+              Create a life system with a small minimum action to keep daily habits resilient when energy is low.
             </p>
           </div>
           <button
             type="button"
             onClick={handleOpenCreate}
-            className="min-h-[44px] inline-flex items-center gap-2 rounded-2xl bg-emerald-600 hover:bg-emerald-500 px-5 py-2.5 text-xs font-bold text-white shadow-md transition-all active:scale-[0.98]"
+            className="min-h-[44px] inline-flex items-center gap-2 rounded-2xl bg-[var(--accent-sage)] hover:opacity-95 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition-all active:scale-[0.98]"
           >
             <Plus className="h-4 w-4" />
-            <span>Create First Life System</span>
+            <span>Create Life System</span>
           </button>
         </div>
       )}
@@ -271,14 +346,16 @@ export const SystemsOverviewView: React.FC = () => {
         isOpen={isDetailOpen}
         onClose={() => {
           setIsDetailOpen(false);
-          setSelectedSystem(null);
+          setSelectedSystemId(null);
         }}
         system={selectedSystem}
         summary={selectedSystem ? summaries.get(selectedSystem.id) : undefined}
         nodes={state.nodes}
         frictionLogs={state.frictionLogs}
+        linkedEntities={selectedLinkedEntities}
         onTogglePractice={handleTogglePractice}
         isPracticeChecked={isPracticeChecked}
+        getPracticeCount={getPracticeCount}
         onDoAction={handleDoAction}
         onEdit={handleOpenEdit}
         onPause={pauseLifeSystem}
@@ -297,6 +374,11 @@ export const SystemsOverviewView: React.FC = () => {
         onSave={handleSaveSystem}
         initialSystem={editingSystem}
         nodes={state.nodes}
+        goals={entityOptions.goals}
+        targets={entityOptions.targets}
+        routines={entityOptions.routines}
+        reminders={entityOptions.reminders}
+        timeBlocks={entityOptions.timeBlocks}
       />
     </div>
   );

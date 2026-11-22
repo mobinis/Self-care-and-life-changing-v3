@@ -9,6 +9,7 @@ import { MultiDayAlarmManager } from '../components/reminders/MultiDayAlarmManag
 import { DataSafeguardsHub } from '../components/settings/DataSafeguardsHub';
 import { ThemePersonalizationManager } from '../components/settings/ThemePersonalizationManager';
 import { soundManager } from '../utils/soundHaptics';
+import { WeeklySystemReviewCard } from '../components/systems/WeeklySystemReviewCard';
 
 export const StatsScreen: React.FC = () => {
   const { state } = useApp();
@@ -112,14 +113,24 @@ export const StatsScreen: React.FC = () => {
         </button>
       </div>
 
-      {/* 0. Pillar Balance Radar Chart View */}
-      {statsSubTab === 'radar' && <PillarBalanceRadarChart />}
+      {/* 0. Pillar Balance Radar Chart View + Weekly Systems Summary */}
+      {statsSubTab === 'radar' && (
+        <div className="flex flex-col gap-4">
+          <PillarBalanceRadarChart />
+          <WeeklySystemReviewCard />
+        </div>
+      )}
 
       {/* 1. Multi-Heatmap Matrix View */}
       {statsSubTab === 'matrix' && <MultiHeatMapMatrix />}
 
       {/* 2. Visual Analytics View */}
-      {statsSubTab === 'analytics' && <VisualAnalyticsView />}
+      {statsSubTab === 'analytics' && (
+        <div className="flex flex-col gap-4">
+          <VisualAnalyticsView />
+          <WeeklySystemReviewCard />
+        </div>
+      )}
 
       {/* 3. Multi-Day Alarms View */}
       {statsSubTab === 'alarms' && <MultiDayAlarmManager />}

@@ -737,6 +737,11 @@ class StoragePersistenceService {
       state.systems = state.systems.map(normalizeLifeSystem);
     }
 
+    // Beta Redesign: Feynman Recall attempts array normalization
+    if (!state.recallAttempts || !Array.isArray(state.recallAttempts)) {
+      state.recallAttempts = [];
+    }
+
     return state;
   }
 }

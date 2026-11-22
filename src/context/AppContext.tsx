@@ -56,7 +56,8 @@ import {
   LearnedItem,
   FutureHorizonPlan,
   LifeSystem,
-  normalizeLifeSystem
+  normalizeLifeSystem,
+  RecallAttempt
 } from '../types';
 
 import { SeedData } from '../data/seedData';
@@ -180,7 +181,7 @@ interface AppContextType {
   systems: LifeSystem[];
   addLifeSystem: (input: Omit<LifeSystem, 'id' | 'createdAt' | 'updatedAt'>) => LifeSystem;
   updateLifeSystem: (id: string, updates: Partial<LifeSystem>) => void;
-  pauseLifeSystem: (id: string) => void;
+  pauseLifeSystem: (id: string, reason?: LifeSystem['pausedReason'], note?: string) => void;
   resumeLifeSystem: (id: string) => void;
   archiveLifeSystem: (id: string) => void;
   deleteLifeSystem: (id: string) => void;
@@ -195,6 +196,7 @@ interface AppContextType {
   updateLearnedItem: (id: string, updates: Partial<LearnedItem>) => void;
   deleteLearnedItem: (id: string) => void;
   reviewLearnedItem: (id: string, grade: number) => void;
+  recordRecallAttempt: (attempt: Omit<RecallAttempt, 'id' | 'createdAt'> & { sourceType?: 'learnStack' | 'learnedItems'; intervalDays?: number }) => RecallAttempt;
   triggerAlarmPreview: (title?: string) => void;
   updateTimeBlocks: (tasks: TimeBlockTask[]) => void;
   dispatch: (action: any) => void;
@@ -366,10 +368,10 @@ interface AppContextType {
   setIsExportModalOpen: (open: boolean) => void;
   isQuickAddOpen: boolean;
   setIsQuickAddOpen: (open: boolean) => void;
-  quickAddInitialTab: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder' | 'wisdom';
+  quickAddInitialTab: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder' | 'wisdom' | 'system';
   quickAddPrefill: { date?: string; startTime?: string; duration?: number; title?: string };
   openQuickAdd: (
-    tab?: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder' | 'wisdom',
+    tab?: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder' | 'wisdom' | 'system',
     prefill?: { date?: string; startTime?: string; duration?: number; title?: string }
   ) => void;
   showToast: (msg: string) => void;
@@ -448,11 +450,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [isCopilotOpen, setIsCopilotOpen] = useState<boolean>(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState<boolean>(false);
-  const [quickAddInitialTab, setQuickAddInitialTab] = useState<'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder' | 'wisdom'>('task');
+  const [quickAddInitialTab, setQuickAddInitialTab] = useState<'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder' | 'wisdom' | 'system'>('task');
   const [quickAddPrefill, setQuickAddPrefill] = useState<{ date?: string; startTime?: string; duration?: number; title?: string }>({});
 
   const openQuickAdd = (
-    tab: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder' | 'wisdom' = 'task',
+    tab: 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'reminder' | 'wisdom' | 'system' = 'task',
     prefill: { date?: string; startTime?: string; duration?: number; title?: string } = {}
   ) => {
     setQuickAddInitialTab(tab);
@@ -1958,13 +1960,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }));
   }, []);
 
-  const pauseLifeSystem = useCallback((id: string) => {
-    updateLifeSystem(id, { status: 'paused' });
+  const pauseLifeSystem = useCallback((id: string, reason?: LifeSystem['pausedReason'], note?: string) => {
+    updateLifeSystem(id, {
+      status: 'paused',
+      pausedReason: reason,
+      pausedNote: note?.trim() ? note.trim() : undefined,
+    });
     soundManager.playChime('click');
   }, [updateLifeSystem]);
 
   const resumeLifeSystem = useCallback((id: string) => {
-    updateLifeSystem(id, { status: 'active' });
+    updateLifeSystem(id, {
+      status: 'active',
+      pausedReason: undefined,
+      pausedNote: undefined,
+    });
     soundManager.playChime('click');
   }, [updateLifeSystem]);
 
@@ -2053,6 +2063,66 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     awardCoins(2);
     showToast('🧠 Active recall recorded (+15 XP, +2 🪙)');
   }, [awardXp, awardCoins, showToast]);
+
+  const recordRecallAttempt = useCallback((
+    input: Omit<RecallAttempt, 'id' | 'createdAt'> & { sourceType?: 'learnStack' | 'learnedItems'; intervalDays?: number }
+  ): RecallAttempt => {
+    const today = DateUtils.todayStr();
+    const attempt: RecallAttempt = {
+      id: `recall_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      topicId: input.topicId,
+      promptType: input.promptType,
+      promptText: input.promptText,
+      answer: input.answer,
+      modality: input.modality || 'text',
+      confidence: input.confidence,
+      difficulty: input.difficulty,
+      feedbackViewed: input.feedbackViewed ?? true,
+      feedbackSummary: input.feedbackSummary,
+      missingPieceNote: input.missingPieceNote,
+      nextReviewChoice: input.nextReviewChoice,
+      nextReviewAt: input.nextReviewAt,
+      frictionNote: input.frictionNote,
+      createdAt: new Date().toISOString(),
+    };
+
+    setState(prev => {
+      const nextAttempts = [attempt, ...(prev.recallAttempts || [])].slice(0, 500);
+      const nextLearnStack = (prev.learnStack || []).map(item => {
+        if (item.id !== input.topicId) return item;
+        return {
+          ...item,
+          userExplanation: input.answer?.trim() ? input.answer : item.userExplanation,
+          teachBackCount: (item.teachBackCount || 0) + 1,
+          lastTeachBackDate: today,
+          nextReviewDue: input.nextReviewAt || item.nextReviewDue,
+        };
+      });
+      const nextLearnedItems = (prev.learnedItems || []).map(item => {
+        if (item.id !== input.topicId) return item;
+        return {
+          ...item,
+          nextReviewDate: input.nextReviewAt || item.nextReviewDate,
+          intervalDays: input.intervalDays ?? item.intervalDays,
+          reviewCount: (item.reviewCount ?? item.repetitions ?? 0) + 1,
+          lastReviewedAt: Date.now(),
+          lastReviewedDate: today,
+          updatedAt: Date.now(),
+        };
+      });
+      return {
+        ...prev,
+        recallAttempts: nextAttempts,
+        learnStack: nextLearnStack,
+        learnedItems: nextLearnedItems,
+      };
+    });
+
+    soundManager.playChime('success');
+    awardXp(15, 'Feynman recall session recorded');
+    showToast(`Recall saved${input.nextReviewAt ? ` · Next review ${input.nextReviewAt}` : ''}`);
+    return attempt;
+  }, [awardXp, showToast]);
 
   const triggerAlarmPreview = useCallback((title?: string) => {
     const mockAlarm: AdvancedReminder = {
@@ -5139,6 +5209,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         addVideoResource,
         deleteVideoResource,
         toggleVideoFavorite,
+        reviewLearnedItem,
+        recordRecallAttempt,
         logVideoStudySession,
         createBackupSnapshot,
         restoreBackupSnapshot,

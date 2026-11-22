@@ -1,42 +1,78 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import type { LifeSystem, SystemLevel } from '../../types/systems';
+import type { SystemConditionMode, SystemLevel } from '../../types/systems';
 import {
   computeAllSystemSummaries,
-  selectTodaysSystem,
+  selectTodaysSystemWithPausedFallback,
   getEffectivePracticeForAction,
+  selectActionForCondition,
+  formatPauseReasonLabel,
+  resolveLinkedEntitiesSummary,
 } from '../../utils/systemSelectors';
 import { DateUtils } from '../../utils/dateUtils';
-import { Sparkles, ArrowRight, RotateCcw, CheckCircle2, ChevronRight, Clock, Plus } from 'lucide-react';
+import {
+  Sparkles,
+  ArrowRight,
+  RotateCcw,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  AlertCircle,
+  PauseCircle,
+  Play,
+  Bell,
+} from 'lucide-react';
+import { EntityIcon } from '../common/EntityIcon';
 
 interface TodaysSystemCardProps {
   onOpenSystemsTab?: () => void;
+  onLogFriction?: (systemId: string, systemName: string) => void;
 }
 
-export const TodaysSystemCard: React.FC<TodaysSystemCardProps> = ({ onOpenSystemsTab }) => {
+const CONDITION_OPTIONS: Array<{ id: SystemConditionMode; label: string }> = [
+  { id: 'normal', label: 'Normal' },
+  { id: 'low_energy', label: 'Low energy' },
+  { id: 'bad_mood', label: 'Bad mood' },
+  { id: 'time_pressure', label: 'Short on time' },
+  { id: 'travel', label: 'Travel' },
+  { id: 'interruption', label: 'Interrupted' },
+  { id: 'illness', label: 'Illness / Pause' },
+];
+
+export const TodaysSystemCard: React.FC<TodaysSystemCardProps> = ({
+  onOpenSystemsTab,
+  onLogFriction,
+}) => {
   const {
     state,
     systems,
     toggleHabit,
     incrementCountHabit,
+    pauseLifeSystem,
+    resumeLifeSystem,
     setActiveTab,
     mvdModeEnabled,
+    showToast,
   } = useApp();
 
+  const [condition, setCondition] = useState<SystemConditionMode>('normal');
   const today = DateUtils.todayStr();
 
-  // Compute summaries
   const summaries = useMemo(() => {
     return computeAllSystemSummaries(systems, state, today, {
-      isLowEnergy: state.lowEnergyMode,
+      isLowEnergy: state.lowEnergyMode || condition === 'low_energy',
       isMvd: mvdModeEnabled,
     });
-  }, [systems, state, today, mvdModeEnabled]);
+  }, [systems, state, today, mvdModeEnabled, condition]);
 
-  // Deterministically select the single top priority system for today
   const todaysSystem = useMemo(() => {
-    return selectTodaysSystem(systems, summaries, today);
+    return selectTodaysSystemWithPausedFallback(systems, summaries, today);
   }, [systems, summaries, today]);
+
+  const linkedEntities = useMemo(() => {
+    if (!todaysSystem) return null;
+    return resolveLinkedEntitiesSummary(todaysSystem, state);
+  }, [todaysSystem, state]);
 
   if (!todaysSystem) {
     return null;
@@ -54,112 +90,149 @@ export const TodaysSystemCard: React.FC<TodaysSystemCardProps> = ({ onOpenSystem
     missingPracticeIds: [],
   };
 
+  const pausedLabel = formatPauseReasonLabel(todaysSystem.pausedReason);
+
   const statusConfig = {
     not_started: {
       label: 'Not started',
-      badgeColor: 'bg-stone-500/10 text-stone-400 border-stone-500/20',
+      badgeColor: 'bg-[var(--surface-card)] text-[var(--text-muted)] border-[var(--border-subtle)]',
       actionLabel: 'Do minimum',
       actionLevel: 'minimum' as SystemLevel,
       actionIcon: Sparkles,
-      buttonStyle: 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-950/40',
+      buttonStyle: 'bg-[var(--accent-sage)] hover:opacity-95 text-white shadow-sm',
     },
     minimum_kept_alive: {
       label: 'Minimum kept alive',
-      badgeColor: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+      badgeColor: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
       actionLabel: 'Do standard',
       actionLevel: 'standard' as SystemLevel,
       actionIcon: ArrowRight,
-      buttonStyle: 'bg-emerald-700 hover:bg-emerald-600 text-white shadow-emerald-950/40',
+      buttonStyle: 'bg-[var(--accent-sage)] hover:opacity-95 text-white shadow-sm',
     },
     standard_completed: {
       label: 'Standard complete',
-      badgeColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
-      actionLabel: todaysSystem.stretch ? 'Do stretch' : 'Completed',
+      badgeColor: 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/35',
+      actionLabel: todaysSystem.stretch ? 'Choose stretch' : 'Completed',
       actionLevel: (todaysSystem.stretch ? 'stretch' : 'standard') as SystemLevel,
       actionIcon: CheckCircle2,
       buttonStyle: todaysSystem.stretch
-        ? 'bg-amber-600 hover:bg-amber-500 text-white shadow-amber-950/40'
-        : 'bg-stone-800 text-stone-300 cursor-default',
+        ? 'bg-[var(--accent-amber)] hover:opacity-95 text-white shadow-sm'
+        : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-subtle)]',
     },
     stretch_available: {
-      label: 'Standard complete (Stretch ready)',
-      badgeColor: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-      actionLabel: 'Do stretch',
+      label: 'Standard complete · Stretch ready',
+      badgeColor: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+      actionLabel: 'Choose stretch',
       actionLevel: 'stretch' as SystemLevel,
       actionIcon: Sparkles,
-      buttonStyle: 'bg-amber-600 hover:bg-amber-500 text-white shadow-amber-950/40',
+      buttonStyle: 'bg-[var(--accent-amber)] hover:opacity-95 text-white shadow-sm',
     },
     recovery_available: {
-      label: 'Recovery option available',
-      badgeColor: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
-      actionLabel: 'Do recovery',
+      label: 'Recovery available',
+      badgeColor: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30',
+      actionLabel: 'Recover',
       actionLevel: 'minimum' as SystemLevel,
       actionIcon: RotateCcw,
-      buttonStyle: 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-indigo-950/40',
+      buttonStyle: 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm',
     },
     needs_adjustment: {
       label: 'Needs adjustment',
-      badgeColor: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+      badgeColor: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
       actionLabel: 'Do minimum',
       actionLevel: 'minimum' as SystemLevel,
-      actionIcon: Sparkles,
-      buttonStyle: 'bg-amber-700 hover:bg-amber-600 text-white shadow-amber-950/40',
+      actionIcon: AlertCircle,
+      buttonStyle: 'bg-[var(--accent-amber)] hover:opacity-95 text-white shadow-sm',
     },
     paused: {
-      label: 'Paused',
-      badgeColor: 'bg-stone-600/10 text-stone-400 border-stone-600/20',
+      label: pausedLabel,
+      badgeColor: 'bg-[var(--surface-card)] text-[var(--text-muted)] border-[var(--border-subtle)]',
       actionLabel: 'Resume',
       actionLevel: 'minimum' as SystemLevel,
-      actionIcon: ArrowRight,
-      buttonStyle: 'bg-stone-800 text-stone-300',
+      actionIcon: PauseCircle,
+      buttonStyle: 'bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-subtle)]',
     },
   }[summary.status] || {
     label: 'Not started',
-    badgeColor: 'bg-stone-500/10 text-stone-400 border-stone-500/20',
+    badgeColor: 'bg-[var(--surface-card)] text-[var(--text-muted)] border-[var(--border-subtle)]',
     actionLabel: 'Do minimum',
     actionLevel: 'minimum' as SystemLevel,
     actionIcon: Sparkles,
-    buttonStyle: 'bg-emerald-600 hover:bg-emerald-500 text-white',
+    buttonStyle: 'bg-[var(--accent-sage)] text-white',
   };
 
   const ActionIcon = statusConfig.actionIcon;
+  const conditionPlan = selectActionForCondition(todaysSystem, condition);
+  const activeLevel =
+    condition !== 'normal' && summary.status !== 'paused'
+      ? conditionPlan.level
+      : statusConfig.actionLevel;
 
-  // Determine current action title & description
+  const effectivePractice = getEffectivePracticeForAction(
+    todaysSystem,
+    activeLevel,
+    state.nodes
+  );
+  const canExecute = !!effectivePractice;
+
   let currentActionTitle = todaysSystem.minimum.title;
   let currentActionDesc = todaysSystem.minimum.description;
+  let boxHeading = 'Smallest Useful Action';
 
-  if (summary.status === 'recovery_available' && todaysSystem.recoveryAction) {
+  if (summary.status === 'paused') {
+    boxHeading = pausedLabel;
+    currentActionTitle =
+      todaysSystem.pausedReason === 'illness'
+        ? todaysSystem.illnessOrPainPause || 'Paused for illness or pain care — rest first.'
+        : todaysSystem.pausedReason === 'emergency'
+        ? todaysSystem.emergencyPlan || 'Paused for urgent priority — resume when ready.'
+        : todaysSystem.pausedNote || 'System paused without guilt or lost history.';
+    currentActionDesc = 'Tap Resume whenever capacity returns.';
+  } else if (condition !== 'normal') {
+    boxHeading = conditionPlan.label;
+    currentActionTitle = conditionPlan.title;
+    currentActionDesc = conditionPlan.guidance;
+  } else if (summary.status === 'recovery_available' && todaysSystem.recoveryAction) {
+    boxHeading = 'Recovery Option';
     currentActionTitle = todaysSystem.recoveryAction;
-    currentActionDesc = 'Low-friction recovery to protect daily consistency.';
+    currentActionDesc = 'Low-friction recovery to keep daily momentum alive.';
   } else if (summary.status === 'minimum_kept_alive') {
+    boxHeading = 'Next: Standard Version';
     currentActionTitle = todaysSystem.standard.title;
     currentActionDesc = todaysSystem.standard.description;
-  } else if (summary.status === 'standard_completed' && todaysSystem.stretch) {
+  } else if (summary.status === 'stretch_available' && todaysSystem.stretch) {
+    boxHeading = 'Optional: Stretch Action';
     currentActionTitle = todaysSystem.stretch.title;
     currentActionDesc = todaysSystem.stretch.description;
+  } else if (summary.status === 'standard_completed') {
+    boxHeading = 'Completed Today';
+    currentActionTitle = todaysSystem.stretch ? todaysSystem.stretch.title : todaysSystem.standard.title;
+    currentActionDesc = 'Completed for today — rhythm kept alive.';
   }
 
-  // Handle action tap (Canonical completion invariant: writes directly to state.ev via toggleHabit)
   const handleAction = () => {
-    const effectivePractice = getEffectivePracticeForAction(
-      todaysSystem,
-      statusConfig.actionLevel,
-      state.nodes
-    );
-    if (effectivePractice) {
-      if (effectivePractice.k === 'count') {
-        const action =
-          statusConfig.actionLevel === 'minimum'
-            ? todaysSystem.minimum
-            : statusConfig.actionLevel === 'stretch'
-            ? todaysSystem.stretch
-            : todaysSystem.standard;
-        const target = action?.targetValue && action.targetValue > 0 ? action.targetValue : 1;
-        incrementCountHabit(effectivePractice.id, target);
-      } else {
-        toggleHabit(effectivePractice.id);
-      }
+    if (!effectivePractice) return;
+    if (effectivePractice.k === 'count') {
+      const action =
+        activeLevel === 'minimum'
+          ? todaysSystem.minimum
+          : activeLevel === 'stretch'
+          ? todaysSystem.stretch
+          : todaysSystem.standard;
+      const target = action?.targetValue && action.targetValue > 0 ? action.targetValue : 1;
+      incrementCountHabit(effectivePractice.id, target);
+    } else {
+      toggleHabit(effectivePractice.id);
     }
+  };
+
+  const handlePauseWithReason = (reason: 'illness' | 'emergency') => {
+    pauseLifeSystem(todaysSystem.id, reason);
+    setCondition('normal');
+    showToast(
+      reason === 'illness'
+        ? `Rest first — "${todaysSystem.name}" paused for illness/pain care.`
+        : `"${todaysSystem.name}" paused for emergency priority.`
+    );
   };
 
   const goToSystems = () => {
@@ -171,118 +244,221 @@ export const TodaysSystemCard: React.FC<TodaysSystemCardProps> = ({ onOpenSystem
   };
 
   const isLowEnergyActive = state.lowEnergyMode || mvdModeEnabled;
+  const firstReminderRef = linkedEntities?.reminders[0] || null;
 
   return (
     <section
       aria-label="Today's priority life system"
-      className="glass-card relative overflow-hidden rounded-[1.75rem] border border-emerald-900/40 bg-gradient-to-br from-[#172219]/90 via-[#131b14]/90 to-[var(--surface-card)] p-4 sm:p-5 shadow-[var(--shadow-card)]"
+      className="glass-card relative overflow-hidden rounded-[1.75rem] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5 shadow-[var(--shadow-card)]"
     >
-      {/* Background Soft Glow */}
-      <div className="absolute top-0 right-0 w-36 h-36 rounded-full bg-emerald-500/10 pointer-events-none blur-2xl" />
-
       {/* Header Row */}
-      <div className="relative z-10 flex items-start justify-between gap-3 mb-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-stone-900/90 text-2xl border border-stone-700/60 shadow-inner">
-            {todaysSystem.icon || '⚙️'}
+      <div className="flex items-start justify-between gap-3 mb-3">
+        <div className="flex items-start gap-3 min-w-0 flex-1">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--surface-card-warm)] overflow-hidden border border-[var(--border-subtle)] shadow-xs">
+            <EntityIcon
+              icon={todaysSystem.icon}
+              fallback="⚙️"
+              alt={todaysSystem.name}
+              sizeClass="w-11 h-11 rounded-2xl object-cover"
+              textClass="text-2xl leading-none"
+            />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-                Today's Life System
+              <span className="text-[11px] font-black uppercase tracking-wider text-[var(--accent-sage)]">
+                Today's System
               </span>
               {todaysSystem.priority === 'essential' && (
-                <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-300 border border-rose-500/20">
+                <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-600 dark:text-rose-300 border border-rose-500/25">
                   Essential
                 </span>
               )}
               {isLowEnergyActive && (
-                <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300 border border-amber-500/20">
+                <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300 border border-amber-500/25">
                   Minimum focus
                 </span>
               )}
             </div>
-            <h3 className="text-base sm:text-lg font-bold text-stone-100 truncate mt-0.5">
+            <h3 className="text-base font-black text-[var(--text-primary)] leading-snug break-words mt-0.5">
               {todaysSystem.name}
             </h3>
           </div>
         </div>
 
-        {/* View All Systems Link */}
         <button
           type="button"
           onClick={goToSystems}
-          className="shrink-0 flex items-center gap-0.5 text-xs font-semibold text-emerald-400 hover:text-emerald-300 pt-1"
-          aria-label="View all systems"
+          className="min-h-[44px] shrink-0 flex items-center gap-0.5 text-xs font-bold text-[var(--accent-sage)] hover:underline px-1"
+          aria-label="All Systems"
         >
           <span>All Systems</span>
           <ChevronRight className="h-3.5 w-3.5" />
         </button>
       </div>
 
+      {/* Real-Life Condition Switcher (active systems only) */}
+      {summary.status !== 'paused' && (
+        <div className="mb-3">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
+            Condition check
+          </div>
+          <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Condition check">
+            {CONDITION_OPTIONS.map(opt => {
+              const selected = condition === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setCondition(opt.id)}
+                  className={`min-h-[44px] rounded-xl px-2.5 py-1.5 text-[11px] font-bold border transition-all ${
+                    selected
+                      ? 'bg-[var(--accent-sage)] border-[var(--accent-sage)] text-white shadow-xs'
+                      : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Action Box */}
-      <div className="relative z-10 rounded-2xl border border-stone-800/90 bg-[#0e130f]/90 p-3.5">
-        <div className="flex items-center justify-between text-xs font-medium text-stone-400 mb-1">
-          <span className="flex items-center gap-1.5 text-emerald-400 font-semibold text-[11px]">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            {summary.status === 'recovery_available'
-              ? 'Recovery Option'
-              : summary.status === 'minimum_kept_alive'
-              ? 'Next Step: Standard Version'
-              : summary.status === 'stretch_available'
-              ? 'Optional: Stretch Action'
-              : 'Smallest Useful Action'}
+      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card-warm)] p-3.5">
+        <div className="flex items-center justify-between gap-2 text-xs font-medium text-[var(--text-muted)] mb-1 flex-wrap">
+          <span className="flex items-center gap-1.5 text-[var(--accent-sage)] font-bold text-[11px]">
+            <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent-sage)]" />
+            {boxHeading}
           </span>
-          <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusConfig.badgeColor}`}>
+          <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusConfig.badgeColor}`}>
             {statusConfig.label}
           </span>
         </div>
 
-        <p className="text-sm font-semibold text-stone-100">
+        <p className="text-sm font-bold text-[var(--text-primary)]">
           {currentActionTitle}
         </p>
         {currentActionDesc && (
-          <p className="mt-0.5 text-xs text-stone-400 line-clamp-1">
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)] line-clamp-2">
             {currentActionDesc}
           </p>
         )}
 
-        {todaysSystem.trigger && (
-          <div className="mt-2.5 flex items-center gap-1.5 text-[11px] text-stone-400 bg-stone-900/80 rounded-xl px-2.5 py-1 border border-stone-800/60">
-            <Clock className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-            <span className="text-stone-500">Anchor:</span>
-            <span className="text-stone-300 truncate">{todaysSystem.trigger}</span>
+        <div className="mt-2.5 flex flex-col gap-1.5">
+          {todaysSystem.trigger && (
+            <div className="flex items-start gap-1.5 text-[11px] text-[var(--text-secondary)] bg-[var(--surface-card)] rounded-xl px-2.5 py-1.5 border border-[var(--border-subtle)]">
+              <Clock className="h-3.5 w-3.5 text-[var(--accent-sage)] shrink-0 mt-0.5" />
+              <span className="text-[var(--text-muted)] shrink-0">Anchor:</span>
+              <span className="break-words font-medium">{todaysSystem.trigger}</span>
+            </div>
+          )}
+
+          {firstReminderRef && (
+            <div
+              title="Read-only reference — managed in Reminders"
+              className="flex items-start gap-1.5 text-[11px] text-[var(--text-secondary)] bg-[var(--surface-card)] rounded-xl px-2.5 py-1.5 border border-[var(--border-subtle)]"
+            >
+              <Bell className="h-3.5 w-3.5 text-[var(--accent-amber)] shrink-0 mt-0.5" />
+              <span className="text-[var(--text-muted)] shrink-0">Reference:</span>
+              <span className="break-words font-medium">
+                {firstReminderRef.title}{firstReminderRef.timeLabel ? ` (${firstReminderRef.timeLabel})` : ''}
+              </span>
+              {linkedEntities && linkedEntities.reminders.length > 1 && (
+                <span className="text-[10px] text-[var(--text-muted)] shrink-0">
+                  +{linkedEntities.reminders.length - 1}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Compassionate Pause Options on Illness / Emergency condition */}
+        {summary.status !== 'paused' && (condition === 'illness' || condition === 'emergency') && (
+          <div className="mt-3 pt-3 border-t border-[var(--border-subtle)] flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => handlePauseWithReason('illness')}
+              className="min-h-[44px] flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] hover:border-[var(--accent-sage)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] transition-colors"
+            >
+              Pause · Illness/Pain
+            </button>
+            <button
+              type="button"
+              onClick={() => handlePauseWithReason('emergency')}
+              className="min-h-[44px] flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] hover:border-[var(--accent-amber)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] transition-colors"
+            >
+              Pause · Emergency
+            </button>
           </div>
         )}
       </div>
 
-      {/* Action Footer: Primary Do Button + Weekly Consistency */}
-      <div className="relative z-10 mt-3.5 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs text-stone-400 px-1">
-          <span className="font-bold text-emerald-400">{summary.activeDaysThisWeek}/7</span>
+      {/* Action Footer */}
+      <div className="mt-3.5 flex items-center justify-between gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] px-1">
+          <span className="font-bold text-[var(--accent-sage)]">{summary.activeDaysThisWeek}/7</span>
           <span>active this week</span>
         </div>
 
-        {summary.status !== 'standard_completed' && summary.status !== 'paused' ? (
-          <button
-            type="button"
-            onClick={handleAction}
-            className={`min-h-[44px] flex items-center justify-center gap-2 rounded-2xl px-5 py-2.5 text-xs font-bold transition-all active:scale-[0.98] ${statusConfig.buttonStyle}`}
-            aria-label={`${statusConfig.actionLabel} for ${todaysSystem.name}`}
-          >
-            <ActionIcon className="h-4 w-4 shrink-0" />
-            <span>{statusConfig.actionLabel}</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={goToSystems}
-            className="min-h-[44px] flex items-center justify-center gap-2 rounded-2xl bg-stone-800 hover:bg-stone-700 px-4 py-2.5 text-xs font-bold text-stone-200 transition-all active:scale-[0.98]"
-          >
-            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-            <span>Completed Today</span>
-          </button>
-        )}
+        <div className="flex items-center gap-2 flex-wrap">
+          {onLogFriction && summary.status !== 'standard_completed' && summary.status !== 'paused' && (
+            <button
+              type="button"
+              onClick={() => onLogFriction(todaysSystem.id, todaysSystem.name)}
+              className="min-h-[44px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card-warm)] hover:border-[var(--accent-amber)] px-3 py-2 text-xs font-bold text-[var(--text-secondary)] transition-colors"
+              aria-label={`Review friction for ${todaysSystem.name}`}
+            >
+              Review friction
+            </button>
+          )}
+
+          {summary.status === 'paused' ? (
+            <button
+              type="button"
+              onClick={() => {
+                resumeLifeSystem(todaysSystem.id);
+                showToast(`Resumed "${todaysSystem.name}".`);
+              }}
+              className="min-h-[44px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent-sage)] hover:opacity-95 px-4 py-2.5 text-xs font-bold text-white transition-all active:scale-[0.98]"
+              aria-label={`Resume ${todaysSystem.name}`}
+            >
+              <Play className="h-4 w-4 shrink-0" />
+              <span>Resume</span>
+            </button>
+          ) : summary.status !== 'standard_completed' ? (
+            <button
+              type="button"
+              disabled={!canExecute}
+              onClick={handleAction}
+              className={`min-h-[44px] flex items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed ${statusConfig.buttonStyle}`}
+              aria-label={
+                canExecute
+                  ? `${condition !== 'normal' ? 'Do minimum' : statusConfig.actionLabel} for ${todaysSystem.name}`
+                  : `Link a practice for ${todaysSystem.name}`
+              }
+            >
+              <ActionIcon className="h-4 w-4 shrink-0" />
+              <span>
+                {!canExecute
+                  ? 'Link a practice'
+                  : condition !== 'normal'
+                  ? 'Do minimum'
+                  : statusConfig.actionLabel}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={goToSystems}
+              className="min-h-[44px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] px-4 py-2.5 text-xs font-bold text-[var(--text-primary)] transition-all active:scale-[0.98]"
+            >
+              <CheckCircle2 className="h-4 w-4 text-[var(--accent-sage)]" />
+              <span>Completed Today</span>
+            </button>
+          )}
+        </div>
       </div>
     </section>
   );
