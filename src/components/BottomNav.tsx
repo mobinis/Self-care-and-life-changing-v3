@@ -65,10 +65,12 @@ export const BottomNav: React.FC = () => {
           </button>
         </div>
 
-        {/* Destination 3: Growth Lab & Future Roadmaps */}
+
+
+        {/* Destination 3: Life Systems & Growth Hub */}
         <button
           onClick={() => handleTabClick('growth')}
-          aria-label="Growth Lab and Life Roadmaps"
+          aria-label="Life Systems and Growth Hub"
           className={`flex flex-col items-center justify-center gap-1 min-w-[54px] min-h-[48px] py-1 px-2 rounded-2xl transition-all active:scale-95 ${
             isGrowthActive
               ? 'text-[var(--accent-amber)] font-black'
@@ -78,7 +80,7 @@ export const BottomNav: React.FC = () => {
           <div className={`p-1 rounded-xl transition-all ${isGrowthActive ? 'text-[var(--accent-amber)] scale-110' : ''}`}>
             <Sprout className="w-5 h-5 stroke-[2.2]" />
           </div>
-          <span className="text-[10px] tracking-tight">Growth</span>
+          <span className="text-[10px] tracking-tight">Systems</span>
         </button>
 
         {/* Destination 4: Insights & Personal Analytics */}

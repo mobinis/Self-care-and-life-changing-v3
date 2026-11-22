@@ -1,4 +1,5 @@
 export * from './relationships';
+export * from './systems';
 import type {
   TransformationDomain,
   ConnectedGoal,
@@ -8,6 +9,7 @@ import type {
   ProgressEventRecord,
   TaskPillar,
 } from './relationships';
+import type { LifeSystem } from './systems';
 
 export interface RememorizeConfig {
   enabled: boolean;
@@ -616,6 +618,8 @@ export interface AppState {
   learnedItems?: LearnedItem[];
   // === SCHEMA v24 EXTENSIONS (FUTURE HORIZON PLANNING & TRIPS) ===
   futureHorizonPlans?: FutureHorizonPlan[];
+  // === LIFE SYSTEMS EXTENSION ===
+  systems?: LifeSystem[];
 }
 
 

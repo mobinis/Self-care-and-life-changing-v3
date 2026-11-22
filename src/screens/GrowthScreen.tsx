@@ -15,6 +15,7 @@ import { TransformationStudioView } from '../components/transformation/Transform
 import { ExplorationHubView } from '../components/exploration/ExplorationHubView';
 import { LongTermCompoundingGoalsView } from '../components/goals/LongTermCompoundingGoalsView';
 import { ThingsILearnedView } from '../components/knowledge/ThingsILearnedView';
+import { SystemsOverviewView } from '../components/systems/SystemsOverviewView';
 import {
   Sparkles,
   GitBranch,
@@ -42,6 +43,7 @@ import { PillarBalanceRadarChart } from '../components/analytics/PillarBalanceRa
 import { soundManager } from '../utils/soundHaptics';
 
 export type GrowthCategory =
+  | 'systems'
   | 'domains'
   | 'things_learned'
   | 'roadmap'
@@ -61,6 +63,7 @@ interface GrowthCategoryItem {
 }
 
 const GROWTH_CATEGORIES: GrowthCategoryItem[] = [
+  { id: 'systems', name: 'Systems', icon: '⚙️' },
   { id: 'domains', name: 'Domains', icon: '🌐' },
   { id: 'things_learned', name: 'Things I Learned', icon: '💎' },
   { id: 'roadmap', name: 'Roadmap', icon: '🧭' },
@@ -77,19 +80,22 @@ const GROWTH_CATEGORIES: GrowthCategoryItem[] = [
 export const GrowthScreen: React.FC = () => {
   const { state, level, activeTab, addSkillNode, deleteSkillNode, toggleHabit, awardXp, showToast } = useApp();
 
-  // All 11 Categories Accessible Directly at Once (§4 Spec)
+  // Systems first, all 11 Specialized Hubs Preserved (§4 Spec)
   const [selectedCategory, setSelectedCategory] = useState<GrowthCategory>(() => {
+    if ((activeTab as string) === 'systems') return 'systems';
     if ((activeTab as string) === 'things_learned') return 'things_learned';
     if ((activeTab as string) === 'roadmap') return 'roadmap';
     if (activeTab === 'studio') return 'studio';
     if (activeTab === 'body' || activeTab === 'workout') return 'body';
     if (activeTab === 'learn') return 'recall';
     if (activeTab === 'books' || activeTab === 'videos') return 'library';
-    return 'domains';
+    return 'systems';
   });
 
   useEffect(() => {
-    if ((activeTab as string) === 'things_learned') {
+    if ((activeTab as string) === 'systems') {
+      setSelectedCategory('systems');
+    } else if ((activeTab as string) === 'things_learned') {
       setSelectedCategory('things_learned');
     } else if ((activeTab as string) === 'roadmap') {
       setSelectedCategory('roadmap');
@@ -101,8 +107,10 @@ export const GrowthScreen: React.FC = () => {
       setSelectedCategory('recall');
     } else if (activeTab === 'books' || activeTab === 'videos') {
       setSelectedCategory('library');
-    } else if (activeTab === 'skills' || activeTab === 'growth') {
+    } else if (activeTab === 'skills') {
       setSelectedCategory('domains');
+    } else if (activeTab === 'growth') {
+      setSelectedCategory('systems');
     }
   }, [activeTab]);
 
@@ -158,10 +166,10 @@ export const GrowthScreen: React.FC = () => {
         <div className="flex items-center justify-between pb-2 mb-2 px-1 border-b border-[var(--border-subtle)]">
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-black uppercase tracking-wider text-[var(--text-muted)]">
-              Growth Lab Hubs
+              Life Systems & Growth Hubs
             </span>
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--surface-card-warm)] text-[var(--text-muted)] font-mono">
-              10 Hubs Available
+              12 Hubs Available
             </span>
           </div>
           <span className="text-[10px] text-[var(--text-muted)] font-medium hidden sm:inline">
@@ -195,7 +203,10 @@ export const GrowthScreen: React.FC = () => {
         </div>
       </div>
 
-      {/* 2. TAB 1: DOMAINS & LIFE EQUILIBRIUM (Screen #4 in Reference) */}
+      {/* 2. TAB: LIFE SYSTEMS (Playbook Phase 4) */}
+      {selectedCategory === 'systems' && <SystemsOverviewView />}
+
+      {/* 3. TAB 1: DOMAINS & LIFE EQUILIBRIUM (Screen #4 in Reference) */}
       {selectedCategory === 'domains' && (
         <div className="flex flex-col gap-4">
           {/* Overall Growth Score Card matching Screen #4 */}

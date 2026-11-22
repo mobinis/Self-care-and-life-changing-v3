@@ -29,7 +29,8 @@ import {
   ImpactDeedRecord,
   RelationshipContact,
   AdaptiveReminderSettings,
-  LearnedItem
+  LearnedItem,
+  LifeSystem
 } from '../types';
 import { DateUtils } from '../utils/dateUtils';
 import { DEFAULT_ADAPTIVE_REMINDER_SETTINGS } from '../utils/adaptiveReminderEngine';
@@ -785,8 +786,116 @@ export const SeedData = {
         title: '90-Day Mindful Health & Consistency Sprint'
       },
       // Schema v23 Things I Learned Knowledge Archive
-      learnedItems: SeedData.getInitialLearnedItems()
+      learnedItems: SeedData.getInitialLearnedItems(),
+      // Life Systems (Playbook Section 19)
+      systems: SeedData.getInitialLifeSystems()
     };
+  },
+
+  getInitialLifeSystems(): LifeSystem[] {
+    const now = Date.now();
+    return [
+      {
+        id: 'sys_seed_movement',
+        name: 'Daily Movement & Vitality',
+        icon: '🏃',
+        purpose: 'Build a healthier, resilient, and energized body through consistent daily motion.',
+        whyItMatters: 'Physical vitality directly fuels mental clarity and emotional stamina.',
+        domainId: 'domain_health_vitality',
+        pillarId: 'body',
+        practiceIds: ['m1'],
+        linkedGoalIds: [],
+        linkedTargetIds: [],
+        linkedRoutineIds: [],
+        linkedReminderIds: [],
+        linkedTimeBlockIds: [],
+        minimum: {
+          level: 'minimum',
+          title: '2 minutes of gentle mobility',
+          description: 'A few dynamic stretches or shoulder rolls before morning routine.',
+          kind: 'check',
+          linkedPracticeIds: ['m1'],
+        },
+        standard: {
+          level: 'standard',
+          title: '15-minute focused movement',
+          description: 'Brisk walk, bodyweight circuit, or yoga flow.',
+          kind: 'check',
+          linkedPracticeIds: ['m1'],
+        },
+        stretch: {
+          level: 'stretch',
+          title: '30-minute workout or outdoor run',
+          description: 'Sustained aerobic conditioning or resistance training.',
+          kind: 'check',
+          linkedPracticeIds: ['m1', 'm2'],
+        },
+        trigger: 'Right after morning tea or coffee',
+        preferredTime: 'morning',
+        activeWeekdays: [0, 1, 2, 3, 4, 5, 6],
+        recoveryAction: 'Do 10 deep belly breaths and 1-minute ankle & neck mobility before bed.',
+        recoveryWindowMinutes: 15,
+        reviewCadence: 'weekly',
+        priority: 'essential',
+        status: 'active',
+        isVisibleToday: true,
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: 'sys_seed_learning',
+        name: 'Daily Deep Reading & Reflection',
+        icon: '📖',
+        purpose: 'Cultivate compounding knowledge and focus in an age of fragmented attention.',
+        whyItMatters: 'Continuous reading broadens perspective and sharpens strategic decision-making.',
+        domainId: 'domain_deep_learning',
+        pillarId: 'learn',
+        practiceIds: ['l2'],
+        linkedGoalIds: [],
+        linkedTargetIds: [],
+        linkedRoutineIds: [],
+        linkedReminderIds: [],
+        linkedTimeBlockIds: [],
+        minimum: {
+          level: 'minimum',
+          title: 'Read 2 pages of a non-fiction book',
+          description: 'Just two pages to keep the thread alive without friction.',
+          kind: 'count',
+          targetValue: 2,
+          unit: 'pages',
+          linkedPracticeIds: ['l2'],
+        },
+        standard: {
+          level: 'standard',
+          title: 'Read 10 pages and highlight one insight',
+          description: 'Dedicated quiet reading session.',
+          kind: 'count',
+          targetValue: 10,
+          unit: 'pages',
+          linkedPracticeIds: ['l2'],
+        },
+        stretch: {
+          level: 'stretch',
+          title: 'Read 25 pages and write a teach-back summary',
+          description: 'Deep immersion and synthesizing concepts.',
+          kind: 'count',
+          targetValue: 25,
+          unit: 'pages',
+          linkedPracticeIds: ['l2'],
+        },
+        trigger: 'After dinner or before evening wind-down',
+        preferredTime: 'evening',
+        activeWeekdays: [0, 1, 2, 3, 4, 5, 6],
+        recoveryAction: 'Skim a single book summary or review a past highlight for 60 seconds.',
+        recoveryWindowMinutes: 10,
+        reviewCadence: 'weekly',
+        priority: 'high',
+        status: 'active',
+        isVisibleToday: true,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ];
   },
 
   getInitialLearnedItems(): LearnedItem[] {

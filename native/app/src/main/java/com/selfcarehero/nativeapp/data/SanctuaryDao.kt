@@ -229,4 +229,35 @@ interface SanctuaryDao {
         if (journalEntries.isNotEmpty()) insertJournalEntries(journalEntries)
         if (frictionLogs.isNotEmpty()) insertFrictionLogs(frictionLogs)
     }
+
+    // === Alarm Instances (Step 2.2 Persisted State Machine) ===
+    @Query("SELECT * FROM alarm_instances ORDER BY triggerTimeMs ASC")
+    fun observeAlarmInstances(): Flow<List<AlarmInstanceEntity>>
+
+    @Query("SELECT * FROM alarm_instances ORDER BY triggerTimeMs ASC")
+    suspend fun getAllAlarmInstancesSync(): List<AlarmInstanceEntity>
+
+    @Query("SELECT * FROM alarm_instances WHERE instanceKey = :instanceKey LIMIT 1")
+    suspend fun getAlarmInstanceByKeySync(instanceKey: String): AlarmInstanceEntity?
+
+    @Query("SELECT * FROM alarm_instances WHERE sourceId = :sourceId ORDER BY updatedAtMs DESC")
+    suspend fun getAlarmInstancesBySourceIdSync(sourceId: String): List<AlarmInstanceEntity>
+
+    @Query("SELECT * FROM alarm_instances WHERE state = 'RINGING'")
+    suspend fun getRingingInstancesSync(): List<AlarmInstanceEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAlarmInstance(item: AlarmInstanceEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAlarmInstances(items: List<AlarmInstanceEntity>)
+
+    @Query("DELETE FROM alarm_instances WHERE state = 'SCHEDULED' AND instanceKey NOT IN (:activeKeys)")
+    suspend fun deleteStaleScheduledInstances(activeKeys: List<String>)
+
+    @Query("DELETE FROM alarm_instances WHERE state = 'SCHEDULED'")
+    suspend fun clearAllScheduledInstances()
+
+    @Query("DELETE FROM alarm_instances WHERE instanceKey = :instanceKey")
+    suspend fun deleteAlarmInstanceByKey(instanceKey: String)
 }

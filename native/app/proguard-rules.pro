@@ -27,6 +27,7 @@
 -keep public class com.selfcarehero.nativeapp.alarms.AlarmRingingService { *; }
 -keep public class com.selfcarehero.nativeapp.alarms.AlarmReceiver { *; }
 -keep public class com.selfcarehero.nativeapp.alarms.BootReceiver { *; }
+-keep public class com.selfcarehero.nativeapp.alarms.AlarmWatchdogWorker { *; }
 -keep public class com.selfcarehero.nativeapp.widget.SelfCareHeroWidgetProvider { *; }
 
 # Keep DataStore protobuf/preferences helpers

@@ -54,7 +54,9 @@ import {
   FrictionLogEntry,
   TimeBlockTask,
   LearnedItem,
-  FutureHorizonPlan
+  FutureHorizonPlan,
+  LifeSystem,
+  normalizeLifeSystem
 } from '../types';
 
 import { SeedData } from '../data/seedData';
@@ -175,6 +177,13 @@ interface AppContextType {
   mvdEssentialTaskIds: string[];
   setMvdEssentialTaskIds: (ids: string[]) => void;
   frictionLogs: FrictionLogEntry[];
+  systems: LifeSystem[];
+  addLifeSystem: (input: Omit<LifeSystem, 'id' | 'createdAt' | 'updatedAt'>) => LifeSystem;
+  updateLifeSystem: (id: string, updates: Partial<LifeSystem>) => void;
+  pauseLifeSystem: (id: string) => void;
+  resumeLifeSystem: (id: string) => void;
+  archiveLifeSystem: (id: string) => void;
+  deleteLifeSystem: (id: string) => void;
   learnedItems: LearnedItem[];
   futureHorizonPlans: FutureHorizonPlan[];
   addFutureHorizonPlan: (plan: FutureHorizonPlan) => void;
@@ -1921,6 +1930,53 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
               )
             }
       )
+    }));
+    soundManager.playChime('click');
+  }, []);
+
+  // Life Systems Operations (Playbook Section 21)
+  const systems = useMemo(() => (state.systems || []).map(normalizeLifeSystem), [state.systems]);
+
+  const addLifeSystem = useCallback((input: Omit<LifeSystem, 'id' | 'createdAt' | 'updatedAt'>) => {
+    const now = Date.now();
+    const created = normalizeLifeSystem({ ...input, id: `sys_${now}_${Math.random().toString(36).slice(2, 7)}`, createdAt: now, updatedAt: now });
+    setState(prev => ({ ...prev, systems: [...(prev.systems || []), created] }));
+    awardXp(30, `Life system created: ${created.name}`);
+    awardCoins(3);
+    soundManager.playChime('success');
+    return created;
+  }, [awardXp, awardCoins]);
+
+  const updateLifeSystem = useCallback((id: string, updates: Partial<LifeSystem>) => {
+    setState(prev => ({
+      ...prev,
+      systems: (prev.systems || []).map(system =>
+        system.id === id
+          ? normalizeLifeSystem({ ...system, ...updates, id, updatedAt: Date.now() })
+          : system
+      ),
+    }));
+  }, []);
+
+  const pauseLifeSystem = useCallback((id: string) => {
+    updateLifeSystem(id, { status: 'paused' });
+    soundManager.playChime('click');
+  }, [updateLifeSystem]);
+
+  const resumeLifeSystem = useCallback((id: string) => {
+    updateLifeSystem(id, { status: 'active' });
+    soundManager.playChime('click');
+  }, [updateLifeSystem]);
+
+  const archiveLifeSystem = useCallback((id: string) => {
+    updateLifeSystem(id, { status: 'archived', isVisibleToday: false });
+    soundManager.playChime('click');
+  }, [updateLifeSystem]);
+
+  const deleteLifeSystem = useCallback((id: string) => {
+    setState(prev => ({
+      ...prev,
+      systems: (prev.systems || []).filter(s => s.id !== id),
     }));
     soundManager.playChime('click');
   }, []);
@@ -5051,6 +5107,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         mvdEssentialTaskIds,
         setMvdEssentialTaskIds,
         frictionLogs,
+        systems,
+        addLifeSystem,
+        updateLifeSystem,
+        pauseLifeSystem,
+        resumeLifeSystem,
+        archiveLifeSystem,
+        deleteLifeSystem,
         futureHorizonPlans,
         addFutureHorizonPlan,
         updateFutureHorizonPlan,

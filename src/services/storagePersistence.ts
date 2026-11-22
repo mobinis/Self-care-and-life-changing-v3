@@ -1,6 +1,6 @@
 import { openDB, IDBPDatabase } from 'idb';
 import { Preferences } from '@capacitor/preferences';
-import { AppState } from '../types';
+import { AppState, normalizeLifeSystem } from '../types';
 import { SeedData } from '../data/seedData';
 import { AppVariantId } from '../config';
 import {
@@ -729,6 +729,13 @@ class StoragePersistenceService {
     this.migrateToV21(state);
     this.migrateToV22(state);
     this.migrateToV23(state);
+
+    // Life Systems extension normalization
+    if (!state.systems || !Array.isArray(state.systems)) {
+      state.systems = [];
+    } else {
+      state.systems = state.systems.map(normalizeLifeSystem);
+    }
 
     return state;
   }
