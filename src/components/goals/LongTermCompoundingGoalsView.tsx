@@ -184,18 +184,18 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
   const goalMilestones = milestones.filter(m => m.goalId === selectedGoal?.id);
 
   return (
-    <div className="flex flex-col gap-6 text-white">
+    <div className="flex flex-col gap-6 text-[var(--text)]">
       {/* Header Banner */}
-      <div className="p-5 rounded-3xl bg-[#171D15] border border-[#2B3827] shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="p-5 rounded-3xl bg-[var(--surface-raised)] border border-[var(--line)] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-[#E5A93C]/20 text-[#E5A93C] border border-[#E5A93C]/40 flex items-center justify-center text-2xl shadow-md">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--surface-sunken)] text-[var(--accent)] border border-[var(--line)] flex items-center justify-center text-2xl shadow-xs">
             📈
           </div>
           <div>
-            <h2 className="text-lg font-black text-[#F4F7F2] tracking-tight">
+            <h2 className="text-lg font-black text-[var(--text)] tracking-tight">
               Long-Term Compounding & Goal Architecture
             </h2>
-            <p className="text-xs text-[#859A90] mt-0.5">
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
               Deconstruct multi-year lifetime aspirations through 6 resolution levels with compounding progress curves.
             </p>
           </div>
@@ -204,11 +204,11 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
         {/* Goal Selector Dropdown */}
         {goals.length > 0 && (
           <div className="flex items-center gap-2">
-            <span className="text-xs text-[#859A90] font-bold">Goal:</span>
+            <span className="text-xs text-[var(--text-muted)] font-bold">Goal:</span>
             <select
               value={selectedGoal?.id || ''}
               onChange={e => setSelectedGoalId(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-[#1C2419] border border-[#2B3827] text-xs font-bold text-[#F4F7F2] focus:outline-none focus:border-[#87A96B]"
+              className="min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-bold text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
             >
               {goals.map(g => (
                 <option key={g.id} value={g.id}>
@@ -221,16 +221,16 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
       </div>
 
       {/* Navigation Sub-Tabs */}
-      <div className="flex items-center gap-2 p-1 rounded-2xl bg-[#1C2419] border border-[#2B3827] w-fit">
+      <div className="flex items-center gap-2 p-1 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] w-fit">
         <button
           onClick={() => {
             soundManager.playChime('click');
             setActiveTab('compounding');
           }}
-          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+          className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
             activeTab === 'compounding'
-              ? 'bg-[#87A96B] text-[#141A13]'
-              : 'text-[#859A90] hover:text-[#F4F7F2]'
+              ? 'bg-[var(--accent)] text-[var(--text-inverse)] shadow-xs'
+              : 'text-[var(--text-muted)] hover:text-[var(--text)]'
           }`}
         >
           <TrendingUp className="w-3.5 h-3.5" />
@@ -242,10 +242,10 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
             soundManager.playChime('click');
             setActiveTab('hierarchy');
           }}
-          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+          className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
             activeTab === 'hierarchy'
-              ? 'bg-[#87A96B] text-[#141A13]'
-              : 'text-[#859A90] hover:text-[#F4F7F2]'
+              ? 'bg-[var(--accent)] text-[var(--text-inverse)] shadow-xs'
+              : 'text-[var(--text-muted)] hover:text-[var(--text)]'
           }`}
         >
           <Layers className="w-3.5 h-3.5" />
@@ -258,16 +258,16 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
         <div className="flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-black text-[#F4F7F2]">
+              <h3 className="text-sm font-black text-[var(--text)]">
                 Cumulative Compounding Engine
               </h3>
-              <p className="text-xs text-[#859A90]">
+              <p className="text-xs text-[var(--text-muted)]">
                 Track lifetime compounding hours, financial volume, reps, or distance towards: {selectedGoal?.title}
               </p>
             </div>
             <button
               onClick={() => setIsNewMetricOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-[#252D22] text-[#87A96B] border border-[#87A96B]/50 hover:bg-[#87A96B] hover:text-[#141A13] text-xs font-bold flex items-center gap-1 transition-all"
+              className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Metric</span>
@@ -276,15 +276,15 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {goalMetrics.length === 0 ? (
-              <div className="col-span-full p-8 rounded-3xl bg-[#171D15] border border-[#2B3827] text-center flex flex-col items-center gap-2">
+              <div className="col-span-full p-8 rounded-3xl bg-[var(--surface-raised)] border border-[var(--line)] text-center flex flex-col items-center gap-2">
                 <span className="text-3xl">📊</span>
-                <p className="text-xs font-bold text-[#F4F7F2]">No compounding metrics defined for this goal yet</p>
-                <p className="text-[11px] text-[#859A90]">
+                <p className="text-xs font-bold text-[var(--text)]">No compounding metrics defined for this goal yet</p>
+                <p className="text-[11px] text-[var(--text-muted)]">
                   Set a quantifiable target like 10,000 hours of coding, $50,000 savings, or 5,000 pushups.
                 </p>
                 <button
                   onClick={() => setIsNewMetricOpen(true)}
-                  className="mt-2 px-3.5 py-1.5 rounded-xl bg-[#87A96B] text-[#141A13] text-xs font-bold"
+                  className="mt-2 min-h-[44px] px-4 py-1.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-xs font-bold shadow-xs"
                 >
                   Create Metric
                 </button>
@@ -298,45 +298,45 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
                 return (
                   <div
                     key={metric.id}
-                    className="p-5 rounded-3xl bg-[#171D15] border border-[#2B3827] shadow-lg flex flex-col justify-between gap-4"
+                    className="p-5 rounded-3xl bg-[var(--surface-raised)] border border-[var(--line)] shadow-xs flex flex-col justify-between gap-4"
                   >
                     <div>
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-black uppercase text-[#87A96B] tracking-wider">
+                        <span className="text-xs font-black uppercase text-[var(--accent)] tracking-wider">
                           Cumulative {metric.unit.toUpperCase()}
                         </span>
-                        <span className="text-sm font-mono font-black text-[#E5A93C]">
+                        <span className="text-sm font-mono tabular-nums font-black text-[var(--warn)]">
                           {pct}%
                         </span>
                       </div>
 
                       <div className="flex items-baseline gap-2 mt-2">
-                        <span className="text-2xl font-mono font-black text-[#F4F7F2]">
+                        <span className="text-2xl font-mono tabular-nums font-black text-[var(--text)]">
                           {metric.currentValue.toLocaleString()}
                         </span>
-                        <span className="text-xs font-mono text-[#859A90]">
+                        <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
                           / {metric.targetValue.toLocaleString()} {metric.unit}
                         </span>
                       </div>
 
-                      {/* Progress Track */}
-                      <div className="w-full h-3 rounded-full bg-[#1C2419] border border-[#2B3827] overflow-hidden mt-3 p-0.5">
+                      {/* Progress Track (flat surface, zero gradient) */}
+                      <div className="w-full h-3 rounded-full bg-[var(--surface-sunken)] border border-[var(--line)] overflow-hidden mt-3 p-0.5">
                         <div
-                          className="h-full rounded-full bg-linear-to-r from-[#87A96B] to-[#E5A93C] transition-all duration-500"
+                          className="h-full rounded-full bg-[var(--accent)] transition-all duration-500"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
 
                       {/* Baseline vs Target */}
-                      <div className="flex items-center justify-between text-[10px] text-[#859A90] font-mono mt-1">
+                      <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)] font-mono tabular-nums mt-1">
                         <span>Baseline: {metric.baselineValue}</span>
                         <span>Target: {metric.targetValue}</span>
                       </div>
                     </div>
 
                     {/* Action Bar */}
-                    <div className="pt-3 border-t border-[#2B3827] flex items-center justify-between">
-                      <span className="text-[10px] text-[#859A90]">
+                    <div className="pt-3 border-t border-[var(--line)] flex items-center justify-between">
+                      <span className="text-[10px] text-[var(--text-muted)] font-mono tabular-nums">
                         {(metric.cumulativeHistory || []).length} progress logs recorded
                       </span>
 
@@ -345,7 +345,7 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
                           setActiveMetricForLog(metric);
                           setIsLogMetricOpen(true);
                         }}
-                        className="px-3 py-1.5 rounded-xl bg-[#87A96B] text-[#141A13] hover:bg-[#97B97B] font-bold text-xs flex items-center gap-1 active:scale-95 transition-all"
+                        className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs flex items-center gap-1 active:scale-95 transition-all shadow-xs"
                       >
                         <Plus className="w-3.5 h-3.5 stroke-[3]" />
                         <span>Log Progress</span>
@@ -364,16 +364,16 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
         <div className="flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-black text-[#F4F7F2]">
+              <h3 className="text-sm font-black text-[var(--text)]">
                 6-Level Goal Deconstruction Pipeline
               </h3>
-              <p className="text-xs text-[#859A90]">
+              <p className="text-xs text-[var(--text-muted)]">
                 Lifetime Goal ➔ Milestone ➔ Phase ➔ Month ➔ Week ➔ Executable Daily Task
               </p>
             </div>
             <button
               onClick={() => setIsNewMilestoneOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-[#252D22] text-[#87A96B] border border-[#87A96B]/50 hover:bg-[#87A96B] hover:text-[#141A13] text-xs font-bold flex items-center gap-1 transition-all"
+              className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-xs font-bold flex items-center gap-1 shadow-xs transition-all"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Milestone</span>
@@ -382,10 +382,10 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
 
           <div className="flex flex-col gap-2">
             {goalMilestones.length === 0 ? (
-              <div className="p-8 rounded-3xl bg-[#171D15] border border-[#2B3827] text-center flex flex-col items-center gap-2">
+              <div className="p-8 rounded-3xl bg-[var(--surface-raised)] border border-[var(--line)] text-center flex flex-col items-center gap-2">
                 <span className="text-3xl">🎯</span>
-                <p className="text-xs font-bold text-[#F4F7F2]">No milestones decomposed yet</p>
-                <p className="text-[11px] text-[#859A90]">
+                <p className="text-xs font-bold text-[var(--text)]">No milestones decomposed yet</p>
+                <p className="text-[11px] text-[var(--text-muted)]">
                   Break this goal into quarterly phases and actionable weekly milestones.
                 </p>
               </div>
@@ -393,29 +393,30 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
               goalMilestones.map((milestone, idx) => (
                 <div
                   key={milestone.id}
-                  className="p-3.5 rounded-2xl bg-[#171D15] border border-[#2B3827] flex items-center justify-between gap-3 hover:border-[#87A96B]/40 transition-all"
+                  className="p-3.5 rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] flex items-center justify-between gap-3 hover:border-[var(--accent)] transition-all"
                 >
                   <div className="flex items-center gap-3">
                     <button
                       onClick={() => toggleMilestone(milestone.id)}
-                      className="text-lg hover:scale-110 transition-transform"
+                      aria-label={milestone.completed ? `Unmark ${milestone.title}` : `Complete ${milestone.title}`}
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center text-lg hover:scale-105 transition-transform"
                     >
                       {milestone.completed ? (
-                        <CheckCircle2 className="w-5 h-5 text-[#87A96B]" />
+                        <CheckCircle2 className="w-5 h-5 text-[var(--accent)]" />
                       ) : (
-                        <Circle className="w-5 h-5 text-[#859A90]" />
+                        <Circle className="w-5 h-5 text-[var(--text-muted)]" />
                       )}
                     </button>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-[#252D22] text-[#87A96B]">
+                        <span className="text-[10px] font-mono tabular-nums font-bold px-1.5 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--accent)] border border-[var(--line)]">
                           Level {idx + 1}
                         </span>
-                        <h4 className={`text-xs font-bold ${milestone.completed ? 'line-through text-[#859A90]' : 'text-[#F4F7F2]'}`}>
+                        <h4 className={`text-xs font-bold ${milestone.completed ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text)]'}`}>
                           {milestone.title}
                         </h4>
                       </div>
-                      <span className="text-[10px] font-mono text-[#859A90]">
+                      <span className="text-[10px] font-mono tabular-nums text-[var(--text-muted)]">
                         Target Date: {milestone.targetDate}
                       </span>
                     </div>
@@ -423,7 +424,7 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
 
                   <button
                     onClick={() => handleGenerateTaskFromMilestone(milestone)}
-                    className="px-2.5 py-1 rounded-xl bg-[#252D22] text-[#87A96B] border border-[#33402E] hover:border-[#87A96B] text-[11px] font-bold flex items-center gap-1 active:scale-95 transition-all"
+                    className="min-h-[44px] px-3 py-1 rounded-xl bg-[var(--surface-sunken)] text-[var(--text)] border border-[var(--line)] hover:border-[var(--accent)] text-[11px] font-bold flex items-center gap-1 active:scale-95 transition-all"
                     title="Generate actionable task on today's agenda"
                   >
                     <span>Schedule Task</span>
@@ -438,20 +439,20 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
 
       {/* Log Progress Modal */}
       {isLogMetricOpen && activeMetricForLog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-sm rounded-3xl bg-[#141A13] border border-[#2B3827] shadow-2xl p-5 flex flex-col gap-4 text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 animate-fade-in">
+          <div className="w-full max-w-sm rounded-3xl bg-[var(--surface-raised)] border border-[var(--line)] shadow-2xl p-5 flex flex-col gap-4 text-[var(--text)]">
             <div>
-              <h3 className="text-sm font-black text-[#F4F7F2]">
+              <h3 className="text-sm font-black text-[var(--text)]">
                 Log Compounding Progress
               </h3>
-              <p className="text-xs text-[#859A90]">
+              <p className="text-xs text-[var(--text-muted)]">
                 Accumulate delta towards target in {activeMetricForLog.unit}
               </p>
             </div>
 
             <form onSubmit={handleLogProgress} className="flex flex-col gap-3 text-xs">
               <div>
-                <label className="block text-[11px] font-bold text-[#859A90] mb-1">
+                <label className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
                   Delta Added (+ {activeMetricForLog.unit})
                 </label>
                 <input
@@ -461,12 +462,12 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
                   placeholder="e.g. 5"
                   value={deltaInput}
                   onChange={e => setDeltaInput(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-[#1C2419] border border-[#2B3827] text-white text-base font-mono font-bold focus:outline-none focus:border-[#87A96B]"
+                  className="w-full min-h-[44px] px-3 py-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] text-base font-mono tabular-nums font-bold focus:outline-none focus:border-[var(--accent)]"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-[#859A90] mb-1">
+                <label className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
                   Session Notes (Optional)
                 </label>
                 <input
@@ -474,23 +475,23 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
                   placeholder="What was completed in this increment?"
                   value={logNotes}
                   onChange={e => setLogNotes(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#1C2419] border border-[#2B3827] text-white focus:outline-none focus:border-[#87A96B]"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#2B3827]">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--line)]">
                 <button
                   type="button"
                   onClick={() => setIsLogMetricOpen(false)}
-                  className="px-3 py-1.5 rounded-xl bg-[#252D22] text-[#859A90]"
+                  className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-xl bg-[#87A96B] text-[#141A13] font-bold hover:bg-[#97B97B]"
+                  className="min-h-[44px] px-4 py-1.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs shadow-xs"
                 >
-                  Confirm Log (+XP)
+                  Confirm Log
                 </button>
               </div>
             </form>
@@ -500,62 +501,62 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
 
       {/* New Compounding Metric Modal */}
       {isNewMetricOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-sm rounded-3xl bg-[#141A13] border border-[#2B3827] shadow-2xl p-5 flex flex-col gap-4 text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 animate-fade-in">
+          <div className="w-full max-w-sm rounded-3xl bg-[var(--surface-raised)] border border-[var(--line)] shadow-2xl p-5 flex flex-col gap-4 text-[var(--text)]">
             <div>
-              <h3 className="text-sm font-black text-[#F4F7F2]">
+              <h3 className="text-sm font-black text-[var(--text)]">
                 New Compounding Metric
               </h3>
-              <p className="text-xs text-[#859A90]">
+              <p className="text-xs text-[var(--text-muted)]">
                 Measurable unit of accumulation for this goal
               </p>
             </div>
 
             <form onSubmit={handleAddMetric} className="flex flex-col gap-3 text-xs">
               <div>
-                <label className="block text-[11px] font-bold text-[#859A90] mb-1">Unit of Measurement</label>
+                <label className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">Unit of Measurement</label>
                 <input
                   type="text"
                   required
                   placeholder="hours, pages, usd, km, reps"
                   value={newMetricUnit}
                   onChange={e => setNewMetricUnit(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#1C2419] border border-[#2B3827] text-white focus:outline-none focus:border-[#87A96B]"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-[#859A90] mb-1">Baseline Value</label>
+                  <label className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">Baseline Value</label>
                   <input
                     type="number"
                     value={newMetricBaseline}
                     onChange={e => setNewMetricBaseline(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-[#1C2419] border border-[#2B3827] text-white focus:outline-none focus:border-[#87A96B]"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] font-mono tabular-nums focus:outline-none focus:border-[var(--accent)]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#859A90] mb-1">Target Value</label>
+                  <label className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">Target Value</label>
                   <input
                     type="number"
                     value={newMetricTarget}
                     onChange={e => setNewMetricTarget(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-[#1C2419] border border-[#2B3827] text-white focus:outline-none focus:border-[#87A96B]"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] font-mono tabular-nums focus:outline-none focus:border-[var(--accent)]"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#2B3827]">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--line)]">
                 <button
                   type="button"
                   onClick={() => setIsNewMetricOpen(false)}
-                  className="px-3 py-1.5 rounded-xl bg-[#252D22] text-[#859A90]"
+                  className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-xl bg-[#87A96B] text-[#141A13] font-bold hover:bg-[#97B97B]"
+                  className="min-h-[44px] px-4 py-1.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs shadow-xs"
                 >
                   Create Metric
                 </button>
@@ -567,51 +568,51 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
 
       {/* New Milestone Modal */}
       {isNewMilestoneOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-sm rounded-3xl bg-[#141A13] border border-[#2B3827] shadow-2xl p-5 flex flex-col gap-4 text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 animate-fade-in">
+          <div className="w-full max-w-sm rounded-3xl bg-[var(--surface-raised)] border border-[var(--line)] shadow-2xl p-5 flex flex-col gap-4 text-[var(--text)]">
             <div>
-              <h3 className="text-sm font-black text-[#F4F7F2]">
+              <h3 className="text-sm font-black text-[var(--text)]">
                 Add Hierarchical Milestone
               </h3>
-              <p className="text-xs text-[#859A90]">
+              <p className="text-xs text-[var(--text-muted)]">
                 Decompose target into next sequential stepping stone
               </p>
             </div>
 
             <form onSubmit={handleAddMilestone} className="flex flex-col gap-3 text-xs">
               <div>
-                <label className="block text-[11px] font-bold text-[#859A90] mb-1">Milestone Title</label>
+                <label className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">Milestone Title</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Complete Phase 1 Foundations"
                   value={newMilestoneTitle}
                   onChange={e => setNewMilestoneTitle(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#1C2419] border border-[#2B3827] text-white focus:outline-none focus:border-[#87A96B]"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-[#859A90] mb-1">Target Date</label>
+                <label className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">Target Date</label>
                 <input
                   type="date"
                   value={newMilestoneDate}
                   onChange={e => setNewMilestoneDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#1C2419] border border-[#2B3827] text-white focus:outline-none focus:border-[#87A96B]"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] font-mono tabular-nums focus:outline-none focus:border-[var(--accent)]"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#2B3827]">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--line)]">
                 <button
                   type="button"
                   onClick={() => setIsNewMilestoneOpen(false)}
-                  className="px-3 py-1.5 rounded-xl bg-[#252D22] text-[#859A90]"
+                  className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-xl bg-[#87A96B] text-[#141A13] font-bold hover:bg-[#97B97B]"
+                  className="min-h-[44px] px-4 py-1.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs shadow-xs"
                 >
                   Add Milestone
                 </button>

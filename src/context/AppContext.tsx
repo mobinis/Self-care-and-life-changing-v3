@@ -87,6 +87,8 @@ import {
   setActiveVariantId
 } from '../config';
 import { storagePersistence } from '../services/storagePersistence';
+import { normalizeStylePresetId, normalizeThemePersonalization } from '../styles/designTokens';
+import { CanonicalStylePresetId } from '../types';
 import { SM2Algorithm } from '../utils/sm2Algorithm';
 import { syncWorkoutToTimeline, loadTimeBlockingState, parseTimeMinutes } from '../utils/timeBlockingEngine';
 import { getReliableDate, getReliableTodayStr, getReliableCurrentMinutes } from '../utils/networkTime';
@@ -519,7 +521,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }));
 
       setTimeout(() => {
-        showToast('🛡️ Automated daily safety backup created');
+        showToast('Automated daily safety backup created');
       }, 1500);
     }
   }, []);
@@ -535,10 +537,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return APP_VARIANTS[currentVariant] || APP_VARIANTS.core;
   }, [currentVariant]);
 
-  // Sync HTML theme class, style presets, and CSS variables (Per Spec Priority 3)
+  // Sync HTML theme class, style presets, and Ink & Ember CSS variables
   useEffect(() => {
-    // 1. Dark vs Light Mode
-    if (state.isDarkMode) {
+    const isDark = state.isDarkMode;
+    const themeValue = isDark ? 'dark' : 'light';
+
+    // 1. Dark vs Light Mode (classes + canonical data-theme attribute)
+    document.documentElement.dataset.theme = themeValue;
+    document.body.dataset.theme = themeValue;
+    if (isDark) {
       document.body.classList.remove('light');
       document.body.classList.add('dark');
       document.documentElement.classList.remove('light');
@@ -550,315 +557,234 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       document.documentElement.classList.add('light');
     }
 
-    // 2. Active Style Preset and Layout Density
+    // 2. Normalized Style Preset, Layout Density, and Phone/Wide Layout Mode
     const personalization = state.themePersonalization;
-    const presetId: InterfaceStylePreset = personalization?.preset || personalization?.activePreset || 'modern_glass';
+    const presetId: CanonicalStylePresetId = normalizeStylePresetId(
+      personalization?.preset || personalization?.activePreset
+    );
     const densityId: LayoutDensity = personalization?.density || personalization?.layoutDensity || 'comfortable';
+    const layoutMode = personalization?.desktopLayoutMode === 'wide' ? 'wide' : 'phone';
 
     document.body.dataset.preset = presetId;
     document.body.dataset.density = densityId;
+    document.body.dataset.layoutMode = layoutMode;
 
     const root = document.documentElement;
     const body = document.body;
-    const isDark = state.isDarkMode;
 
-    const PRESET_VARS: Record<InterfaceStylePreset, {
+    const PRESET_VARS: Record<CanonicalStylePresetId, {
       dark: Record<string, string>;
       light: Record<string, string>;
     }> = {
-      modern_glass: {
+      ink_ember_default: {
         dark: {
-          '--bg-canvas': '#121513',
-          '--bg-canvas-subtle': '#181E19',
-          '--surface-card': '#1B221C',
-          '--surface-card-warm': '#222B23',
-          '--surface-card-sunlit': '#263127',
-          '--surface-elevated': '#242F25',
-          '--surface-glass': 'rgba(27, 34, 28, 0.88)',
-          '--surface-glass-border': 'rgba(54, 69, 55, 0.6)',
-          '--border-subtle': '#283329',
-          '--border-default': '#364537',
-          '--border-active': '#87A96B',
-          '--accent-primary': '#87A96B',
-          '--accent-sage': '#87A96B',
-          '--accent-sage-light': '#232C25',
-          '--accent-amber': '#E5A93C',
-          '--accent-amber-light': '#332515',
-          '--text-primary': '#F4F7F2',
-          '--text-secondary': '#B2C2B5',
-          '--text-muted': '#7B8F7F',
-          '--color-surface-card': '#1B221C',
-          '--color-surface-dark': '#121513',
-          '--color-surface-border': '#283329',
-          '--color-text-main': '#F4F7F2',
-          '--color-text-muted': '#7B8F7F',
-          '--color-sage-primary': '#87A96B'
+          '--bg': '#0C0C0C',
+          '--surface': '#161616',
+          '--surface-raised': '#1F1F1F',
+          '--surface-sunken': '#111111',
+          '--line': '#262626',
+          '--line-strong': '#363530',
+          '--outline': '#6E6C66',
+          '--text': '#F1F0EC',
+          '--text-2': '#9A9893',
+          '--text-3': '#6E6C66',
+          '--primary': '#F1F0EC',
+          '--on-primary': '#111111',
+          '--ember': '#FF7A45',
+          '--ember-text': '#FF9468',
+          '--ember-soft': '#2A1912',
+          '--bg-canvas': '#0C0C0C',
+          '--surface-card': '#161616',
+          '--surface-card-warm': '#111111',
+          '--surface-elevated': '#1F1F1F',
+          '--border-subtle': '#262626',
+          '--border-default': '#363530',
+          '--border-active': '#363530',
+          '--text-primary': '#F1F0EC',
+          '--text-secondary': '#9A9893',
+          '--text-muted': '#9A9893',
+          '--accent-primary': '#F1F0EC',
+          '--accent-sage': '#B33F1C',
+          '--accent-sage-light': '#111111',
+          '--accent-amber': '#FF9468',
+          '--accent-amber-light': '#2A1912'
         },
         light: {
-          '--bg-canvas': '#FAF6EF',
-          '--bg-canvas-subtle': '#F4EFE6',
+          '--bg': '#F6F5F2',
+          '--surface': '#FFFFFF',
+          '--surface-raised': '#FFFFFF',
+          '--surface-sunken': '#EFEDE8',
+          '--line': '#E2E0DA',
+          '--line-strong': '#C9C6BE',
+          '--outline': '#8A8882',
+          '--text': '#111111',
+          '--text-2': '#605E59',
+          '--text-3': '#8A8882',
+          '--primary': '#151515',
+          '--on-primary': '#FFFFFF',
+          '--ember': '#E4572E',
+          '--ember-text': '#B33F1C',
+          '--ember-soft': '#FBE9E3',
+          '--bg-canvas': '#F6F5F2',
           '--surface-card': '#FFFFFF',
-          '--surface-card-warm': '#FFFDF9',
-          '--surface-card-sunlit': '#FFF8EE',
+          '--surface-card-warm': '#EFEDE8',
           '--surface-elevated': '#FFFFFF',
-          '--surface-glass': 'rgba(255, 253, 249, 0.88)',
-          '--surface-glass-border': 'rgba(223, 216, 200, 0.7)',
-          '--border-subtle': '#EBE4D5',
-          '--border-default': '#DFD8C8',
-          '--border-active': '#4A6B53',
-          '--accent-primary': '#4A6B53',
-          '--accent-sage': '#4A6B53',
-          '--accent-sage-light': '#EBF3ED',
-          '--accent-amber': '#D9822B',
-          '--accent-amber-light': '#FDF3E7',
-          '--text-primary': '#1C241D',
-          '--text-secondary': '#4D5C50',
-          '--text-muted': '#77887A',
-          '--color-surface-card': '#FFFFFF',
-          '--color-surface-dark': '#FAF6EF',
-          '--color-surface-border': '#EBE4D5',
-          '--color-text-main': '#1C241D',
-          '--color-text-muted': '#77887A',
-          '--color-sage-primary': '#4A6B53'
+          '--border-subtle': '#E2E0DA',
+          '--border-default': '#C9C6BE',
+          '--border-active': '#151515',
+          '--text-primary': '#111111',
+          '--text-secondary': '#605E59',
+          '--text-muted': '#605E59',
+          '--accent-primary': '#151515',
+          '--accent-sage': '#151515',
+          '--accent-sage-light': '#EFEDE8',
+          '--accent-amber': '#B33F1C',
+          '--accent-amber-light': '#FBE9E3'
         }
       },
-      clean_minimal: {
+      editorial_paper: {
         dark: {
-          '--bg-canvas': '#0B0F0C',
-          '--bg-canvas-subtle': '#111712',
-          '--surface-card': '#141A15',
-          '--surface-card-warm': '#1A221B',
-          '--surface-card-sunlit': '#1E281F',
-          '--surface-elevated': '#1F2921',
-          '--surface-glass': 'rgba(20, 26, 21, 0.95)',
-          '--surface-glass-border': 'rgba(45, 56, 42, 0.8)',
-          '--border-subtle': '#1F2920',
-          '--border-default': '#2C3A2E',
-          '--border-active': '#A3C287',
-          '--accent-primary': '#A3C287',
-          '--accent-sage': '#A3C287',
-          '--accent-sage-light': '#1C2619',
-          '--accent-amber': '#F59E0B',
-          '--accent-amber-light': '#2E200B',
-          '--text-primary': '#FFFFFF',
-          '--text-secondary': '#CBD6C7',
-          '--text-muted': '#80917B',
-          '--color-surface-card': '#141A15',
-          '--color-surface-dark': '#0B0F0C',
-          '--color-surface-border': '#1F2920',
-          '--color-text-main': '#FFFFFF',
-          '--color-text-muted': '#80917B',
-          '--color-sage-primary': '#A3C287'
+          '--bg': '#0E0E0D',
+          '--surface': '#171715',
+          '--surface-raised': '#21201E',
+          '--surface-sunken': '#121210',
+          '--line': '#292825',
+          '--line-strong': '#3B3A35',
+          '--outline': '#706E68',
+          '--text': '#F2F1ED',
+          '--text-2': '#9E9B95',
+          '--text-3': '#706E68',
+          '--primary': '#F2F1ED',
+          '--on-primary': '#111111',
+          '--ember': '#FF7A45',
+          '--ember-text': '#FF9468',
+          '--ember-soft': '#291913',
+          '--bg-canvas': '#0E0E0D',
+          '--surface-card': '#171715',
+          '--surface-card-warm': '#121210',
+          '--surface-elevated': '#21201E',
+          '--border-subtle': '#292825',
+          '--border-default': '#3B3A35',
+          '--border-active': '#3B3A35',
+          '--text-primary': '#F2F1ED',
+          '--text-secondary': '#9E9B95',
+          '--text-muted': '#9E9B95',
+          '--accent-primary': '#F2F1ED',
+          '--accent-sage': '#B33F1C',
+          '--accent-sage-light': '#121210',
+          '--accent-amber': '#FF9468',
+          '--accent-amber-light': '#291913'
         },
         light: {
-          '--bg-canvas': '#F6FAF5',
-          '--bg-canvas-subtle': '#ECF2EB',
+          '--bg': '#F9F8F5',
+          '--surface': '#FFFFFF',
+          '--surface-raised': '#FFFFFF',
+          '--surface-sunken': '#F1EFE9',
+          '--line': '#E6E3DC',
+          '--line-strong': '#CEC9BF',
+          '--outline': '#8E8B84',
+          '--text': '#141413',
+          '--text-2': '#5E5C57',
+          '--text-3': '#8E8B84',
+          '--primary': '#151515',
+          '--on-primary': '#FFFFFF',
+          '--ember': '#E4572E',
+          '--ember-text': '#B33F1C',
+          '--ember-soft': '#FBE9E3',
+          '--bg-canvas': '#F9F8F5',
           '--surface-card': '#FFFFFF',
-          '--surface-card-warm': '#F8FBF7',
-          '--surface-card-sunlit': '#F2F8F1',
+          '--surface-card-warm': '#F1EFE9',
           '--surface-elevated': '#FFFFFF',
-          '--surface-glass': 'rgba(255, 255, 255, 0.95)',
-          '--surface-glass-border': 'rgba(200, 215, 198, 0.8)',
-          '--border-subtle': '#DFE8DC',
-          '--border-default': '#CAD8C7',
-          '--border-active': '#2E694D',
-          '--accent-primary': '#2E694D',
-          '--accent-sage': '#2E694D',
-          '--accent-sage-light': '#E4EFE8',
-          '--accent-amber': '#C87217',
-          '--accent-amber-light': '#FDF1E2',
-          '--text-primary': '#0D140F',
-          '--text-secondary': '#364639',
-          '--text-muted': '#6B7E6F',
-          '--color-surface-card': '#FFFFFF',
-          '--color-surface-dark': '#F6FAF5',
-          '--color-surface-border': '#DFE8DC',
-          '--color-text-main': '#0D140F',
-          '--color-text-muted': '#6B7E6F',
-          '--color-sage-primary': '#2E694D'
+          '--border-subtle': '#E6E3DC',
+          '--border-default': '#CEC9BF',
+          '--border-active': '#151515',
+          '--text-primary': '#141413',
+          '--text-secondary': '#5E5C57',
+          '--text-muted': '#5E5C57',
+          '--accent-primary': '#151515',
+          '--accent-sage': '#151515',
+          '--accent-sage-light': '#F1EFE9',
+          '--accent-amber': '#B33F1C',
+          '--accent-amber-light': '#FBE9E3'
         }
       },
-      material_sanctuary: {
+      compact_grid: {
         dark: {
-          '--bg-canvas': '#171E14',
-          '--bg-canvas-subtle': '#1F271B',
-          '--surface-card': '#222B1E',
-          '--surface-card-warm': '#2A3626',
-          '--surface-card-sunlit': '#303E2C',
-          '--surface-elevated': '#2E3A2A',
-          '--surface-glass': 'rgba(34, 43, 30, 0.90)',
-          '--surface-glass-border': 'rgba(64, 80, 58, 0.7)',
-          '--border-subtle': '#33412D',
-          '--border-default': '#43543B',
-          '--border-active': '#95B878',
-          '--accent-primary': '#95B878',
-          '--accent-sage': '#95B878',
-          '--accent-sage-light': '#24301D',
-          '--accent-amber': '#E5A93C',
-          '--accent-amber-light': '#332515',
-          '--text-primary': '#F5F8F2',
-          '--text-secondary': '#C4D1BF',
-          '--text-muted': '#889B83',
-          '--color-surface-card': '#222B1E',
-          '--color-surface-dark': '#171E14',
-          '--color-surface-border': '#33412D',
-          '--color-text-main': '#F5F8F2',
-          '--color-text-muted': '#889B83',
-          '--color-sage-primary': '#95B878'
+          '--bg': '#0A0A0A',
+          '--surface': '#151515',
+          '--surface-raised': '#1E1E1E',
+          '--surface-sunken': '#101010',
+          '--line': '#2C2C2A',
+          '--line-strong': '#3D3C38',
+          '--outline': '#73716B',
+          '--text': '#F1F0EC',
+          '--text-2': '#9A9893',
+          '--text-3': '#6E6C66',
+          '--primary': '#F1F0EC',
+          '--on-primary': '#111111',
+          '--ember': '#FF7A45',
+          '--ember-text': '#FF9468',
+          '--ember-soft': '#2A1912',
+          '--bg-canvas': '#0A0A0A',
+          '--surface-card': '#151515',
+          '--surface-card-warm': '#101010',
+          '--surface-elevated': '#1E1E1E',
+          '--border-subtle': '#2C2C2A',
+          '--border-default': '#3D3C38',
+          '--border-active': '#3D3C38',
+          '--text-primary': '#F1F0EC',
+          '--text-secondary': '#9A9893',
+          '--text-muted': '#9A9893',
+          '--accent-primary': '#F1F0EC',
+          '--accent-sage': '#B33F1C',
+          '--accent-sage-light': '#101010',
+          '--accent-amber': '#FF9468',
+          '--accent-amber-light': '#2A1912'
         },
         light: {
-          '--bg-canvas': '#F3ECE0',
-          '--bg-canvas-subtle': '#EBE2D4',
-          '--surface-card': '#FFFDF7',
-          '--surface-card-warm': '#F7EFE4',
-          '--surface-card-sunlit': '#F2E8DC',
-          '--surface-elevated': '#FFFFFF',
-          '--surface-glass': 'rgba(255, 253, 247, 0.90)',
-          '--surface-glass-border': 'rgba(215, 200, 180, 0.7)',
-          '--border-subtle': '#DFD4C3',
-          '--border-default': '#CEBFAB',
-          '--border-active': '#507548',
-          '--accent-primary': '#507548',
-          '--accent-sage': '#507548',
-          '--accent-sage-light': '#E9F1E6',
-          '--accent-amber': '#D48624',
-          '--accent-amber-light': '#FAF0E2',
-          '--text-primary': '#1D241B',
-          '--text-secondary': '#4C594A',
-          '--text-muted': '#778675',
-          '--color-surface-card': '#FFFDF7',
-          '--color-surface-dark': '#F3ECE0',
-          '--color-surface-border': '#DFD4C3',
-          '--color-text-main': '#1D241B',
-          '--color-text-muted': '#778675',
-          '--color-sage-primary': '#507548'
-        }
-      },
-      deep_editorial: {
-        dark: {
-          '--bg-canvas': '#181512',
-          '--bg-canvas-subtle': '#201C18',
-          '--surface-card': '#25211D',
-          '--surface-card-warm': '#2F2A24',
-          '--surface-card-sunlit': '#36302A',
-          '--surface-elevated': '#332D27',
-          '--surface-glass': 'rgba(37, 33, 29, 0.92)',
-          '--surface-glass-border': 'rgba(74, 66, 56, 0.7)',
-          '--border-subtle': '#3B342B',
-          '--border-default': '#4E4438',
-          '--border-active': '#D4A373',
-          '--accent-primary': '#D4A373',
-          '--accent-sage': '#D4A373',
-          '--accent-sage-light': '#30261D',
-          '--accent-amber': '#E89D42',
-          '--accent-amber-light': '#362413',
-          '--text-primary': '#F7F3EB',
-          '--text-secondary': '#CEC3B4',
-          '--text-muted': '#938676',
-          '--color-surface-card': '#25211D',
-          '--color-surface-dark': '#181512',
-          '--color-surface-border': '#3B342B',
-          '--color-text-main': '#F7F3EB',
-          '--color-text-muted': '#938676',
-          '--color-sage-primary': '#D4A373'
-        },
-        light: {
-          '--bg-canvas': '#FAF5EE',
-          '--bg-canvas-subtle': '#F2ECE2',
-          '--surface-card': '#FFFDF9',
-          '--surface-card-warm': '#F7F1E7',
-          '--surface-card-sunlit': '#F2EADB',
-          '--surface-elevated': '#FFFFFF',
-          '--surface-glass': 'rgba(255, 253, 249, 0.92)',
-          '--surface-glass-border': 'rgba(224, 212, 196, 0.8)',
-          '--border-subtle': '#E5D9C8',
-          '--border-default': '#D4C4AF',
-          '--border-active': '#9B612C',
-          '--accent-primary': '#9B612C',
-          '--accent-sage': '#9B612C',
-          '--accent-sage-light': '#FAEDE0',
-          '--accent-amber': '#C2731F',
-          '--accent-amber-light': '#FDF3E5',
-          '--text-primary': '#221C16',
-          '--text-secondary': '#544637',
-          '--text-muted': '#806F5D',
-          '--color-surface-card': '#FFFDF9',
-          '--color-surface-dark': '#FAF5EE',
-          '--color-surface-border': '#E5D9C8',
-          '--color-text-main': '#221C16',
-          '--color-text-muted': '#806F5D',
-          '--color-sage-primary': '#9B612C'
-        }
-      },
-      compact_productivity: {
-        dark: {
-          '--bg-canvas': '#111713',
-          '--bg-canvas-subtle': '#171E19',
-          '--surface-card': '#1B231D',
-          '--surface-card-warm': '#222C24',
-          '--surface-card-sunlit': '#27332A',
-          '--surface-elevated': '#253028',
-          '--surface-glass': 'rgba(27, 35, 29, 0.92)',
-          '--surface-glass-border': 'rgba(52, 68, 56, 0.7)',
-          '--border-subtle': '#28362B',
-          '--border-default': '#384B3C',
-          '--border-active': '#7AA35E',
-          '--accent-primary': '#7AA35E',
-          '--accent-sage': '#7AA35E',
-          '--accent-sage-light': '#212D1F',
-          '--accent-amber': '#E09832',
-          '--accent-amber-light': '#302210',
-          '--text-primary': '#F2F7F0',
-          '--text-secondary': '#B8C7B4',
-          '--text-muted': '#7D8E79',
-          '--color-surface-card': '#1B231D',
-          '--color-surface-dark': '#111713',
-          '--color-surface-border': '#28362B',
-          '--color-text-main': '#F2F7F0',
-          '--color-text-muted': '#7D8E79',
-          '--color-sage-primary': '#7AA35E'
-        },
-        light: {
-          '--bg-canvas': '#F1F6F0',
-          '--bg-canvas-subtle': '#E6EDE5',
+          '--bg': '#F3F2EE',
+          '--surface': '#FFFFFF',
+          '--surface-raised': '#FFFFFF',
+          '--surface-sunken': '#EAE8E2',
+          '--line': '#D8D6CF',
+          '--line-strong': '#BEBBB2',
+          '--outline': '#85837C',
+          '--text': '#111111',
+          '--text-2': '#5C5A55',
+          '--text-3': '#85837C',
+          '--primary': '#151515',
+          '--on-primary': '#FFFFFF',
+          '--ember': '#E4572E',
+          '--ember-text': '#B33F1C',
+          '--ember-soft': '#FBE9E3',
+          '--bg-canvas': '#F3F2EE',
           '--surface-card': '#FFFFFF',
-          '--surface-card-warm': '#F6FAF5',
-          '--surface-card-sunlit': '#EEF5ED',
+          '--surface-card-warm': '#EAE8E2',
           '--surface-elevated': '#FFFFFF',
-          '--surface-glass': 'rgba(255, 255, 255, 0.92)',
-          '--surface-glass-border': 'rgba(205, 218, 203, 0.8)',
-          '--border-subtle': '#DCE6DA',
-          '--border-default': '#C6D4C3',
-          '--border-active': '#34633E',
-          '--accent-primary': '#34633E',
-          '--accent-sage': '#34633E',
-          '--accent-sage-light': '#E5EFE4',
-          '--accent-amber': '#C9771B',
-          '--accent-amber-light': '#FDF2E2',
-          '--text-primary': '#131C15',
-          '--text-secondary': '#3D4F40',
-          '--text-muted': '#6B7E6F',
-          '--color-surface-card': '#FFFFFF',
-          '--color-surface-dark': '#F1F6F0',
-          '--color-surface-border': '#DCE6DA',
-          '--color-text-main': '#131C15',
-          '--color-text-muted': '#6B7E6F',
-          '--color-sage-primary': '#34633E'
+          '--border-subtle': '#D8D6CF',
+          '--border-default': '#BEBBB2',
+          '--border-active': '#151515',
+          '--text-primary': '#111111',
+          '--text-secondary': '#5C5A55',
+          '--text-muted': '#5C5A55',
+          '--accent-primary': '#151515',
+          '--accent-sage': '#151515',
+          '--accent-sage-light': '#EAE8E2',
+          '--accent-amber': '#B33F1C',
+          '--accent-amber-light': '#FBE9E3'
         }
       }
     };
 
-    const currentMap = PRESET_VARS[presetId]?.[isDark ? 'dark' : 'light'] || PRESET_VARS.modern_glass[isDark ? 'dark' : 'light'];
+    const currentMap = PRESET_VARS[presetId][isDark ? 'dark' : 'light'];
     Object.entries(currentMap).forEach(([prop, val]) => {
       root.style.setProperty(prop, val);
       body.style.setProperty(prop, val);
     });
 
     if (personalization?.customAccentColor) {
-      root.style.setProperty('--accent-primary', personalization.customAccentColor);
-      root.style.setProperty('--accent-sage', personalization.customAccentColor);
-      body.style.setProperty('--accent-primary', personalization.customAccentColor);
-      body.style.setProperty('--accent-sage', personalization.customAccentColor);
+      root.style.setProperty('--ember', personalization.customAccentColor);
+      body.style.setProperty('--ember', personalization.customAccentColor);
     }
   }, [state.isDarkMode, state.themePersonalization]);
 
@@ -912,7 +838,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       } catch {
         // ignore
       }
-      showToast(`🎉 Level Up! You reached Level ${nextLevel}: ${rankTitles[Math.min(nextLevel - 1, rankTitles.length - 1)]}!`);
+      showToast(`Level ${nextLevel} reached: ${rankTitles[Math.min(nextLevel - 1, rankTitles.length - 1)]}`);
     } else {
       soundManager.playChime('success');
       if (reason) showToast(`+${amount} XP: ${reason}`);
@@ -946,7 +872,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const deductCoins = (amount: number): boolean => {
     if (state.coins < amount) {
-      showToast('⚠️ Not enough Carrot-Coins!');
+      showToast('Not enough coins available');
       return false;
     }
     setState(prev => ({
@@ -982,12 +908,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       // Check habit stack link
       const stack = state.habitStacks.find(s => s.triggerHabitId === habitId);
       if (stack) {
-        showToast(`⚡ Habit Stack: ${stack.promptMessage} (+${stack.momentumBonusXp} XP available)`);
+        showToast(`Habit stack: ${stack.promptMessage} (+${stack.momentumBonusXp} XP available)`);
       } else {
         const targetNode = state.nodes.find(n => n.id === habitId);
         if (targetNode?.ifThenAnchor) {
           awardXp(15, 'Anchor momentum bonus');
-          showToast(`⚓ Anchor Momentum: "${targetNode.ifThenAnchor}" secured! (+15 Bonus XP)`);
+          showToast(`Anchor completed: "${targetNode.ifThenAnchor}" (+15 Bonus XP)`);
         }
       }
 
@@ -1085,7 +1011,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             best: Math.max(nextStreak.cur + 1, nextStreak.best),
             lastCompletedDate: today
           };
-          showToast(`🛡️ Daily Three All Secured! Streak: ${nextStreak.cur} Days! (+30 XP Bonus)`);
+          showToast(`Daily priorities completed (${nextStreak.cur} day rhythm, +30 XP)`);
         }
 
         return {
@@ -1237,7 +1163,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       ...prev,
       antiGoals: prev.antiGoals.map(ag => ag.id === id ? { ...ag, slipsCountToday: ag.slipsCountToday + 1, cleanStreakDays: 0 } : ag)
     }));
-    showToast('🌱 Slip acknowledged with compassion. Reset and anchor the next positive move.');
+    showToast('Slip logged cleanly. Choose the next small step when ready.');
   };
 
   const advanceAntiGoalStreak = (id: string) => {
@@ -1308,7 +1234,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const lockNow = () => {
     if (state.pinLockEnabled) {
       setIsUnlocked(false);
-      showToast('🔒 Locked');
+      showToast('Locked');
     }
   };
 
@@ -1321,7 +1247,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       lowEnergyMode: next,
       mvdModeEnabled: next
     }));
-    showToast(next ? '🌿 Minimum Viable Day (Low-Energy) Mode: Focus on vital essentials' : '☀️ Standard Mode: Full view restored');
+    showToast(next ? 'Minimum Viable Day active: showing essential items only' : 'Standard view restored');
   }, [showToast]);
 
   const toggleMvdMode = toggleLowEnergy;
@@ -1512,7 +1438,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
     awardXp(20, 'Masterclass study session complete');
     awardCoins(2);
-    showToast(`Masterclass logged: +20 XP, +2 🪙`);
+    showToast('Masterclass logged (+20 XP, +2 coins)');
     soundManager.playChime('levelUp');
   };
 
@@ -1531,7 +1457,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       ...prev,
       snapshots: [snap, ...prev.snapshots].slice(0, 10)
     }));
-    showToast(`Snapshot '${label}' created successfully`);
+    showToast(`Snapshot '${label}' created`);
   };
 
   const restoreBackupSnapshot = (snapshotId: string): boolean => {
@@ -1543,7 +1469,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       showToast(`Restored snapshot: ${snap.label}`);
       return true;
     } catch {
-      showToast('⚠️ Failed to restore snapshot');
+      showToast('Failed to restore snapshot');
       return false;
     }
   };
@@ -1559,11 +1485,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       if (candidate && Array.isArray(candidate.nodes)) {
         storagePersistence.ensureCompleteSchema(candidate);
         setState(candidate);
-        showToast('State successfully imported!');
+        showToast('Backup state imported');
         return true;
       }
     } catch {
-      showToast('⚠️ Invalid JSON backup format');
+      showToast('Invalid JSON backup format');
     }
     return false;
   };
@@ -1602,7 +1528,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
 
     soundManager.playChime('levelUp');
-    showToast(`✨ ${isMonthly ? 'Monthly' : 'Weekly'} review saved! (+${xpBonus} XP, +${coinBonus} 🪙)`);
+    showToast(`${isMonthly ? 'Monthly' : 'Weekly'} review saved (+${xpBonus} XP, +${coinBonus} coins)`);
     return newReview;
   };
 
@@ -1623,7 +1549,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       storagePersistence.saveToLayer2(currentVariant, newState)
     ]);
     soundManager.playChime('success');
-    showToast('System state successfully restored and verified!');
+    showToast('State restored and verified');
   };
 
   const factoryResetData = async (): Promise<void> => {
@@ -1650,7 +1576,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       storagePersistence.saveToLayer2(currentVariant, fresh)
     ]);
     soundManager.playChime('click');
-    showToast('Factory reset complete. Initial sanctuary re-seeded.');
+    showToast('Factory reset complete. Default starter state loaded.');
   };
 
   const addSkillNode = (nodeData: Omit<NodeItem, 'id'>) => {
@@ -1717,7 +1643,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     awardXp(25, 'New Pillar Created');
     awardCoins(2);
     soundManager.playChime('levelUp');
-    showToast(`🏛️ Created Pillar '${newPillar.n}' (+25 XP, +2 🪙)`);
+    showToast(`Created pillar '${newPillar.n}' (+25 XP, +2 coins)`);
   };
 
   const updatePillar = (id: string, updates: Partial<NodeItem>) => {
@@ -4071,29 +3997,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return block;
   }, [state.connectedDomains, showToast]);
 
-  // Next-Phase: Theme Personalization & Interface Styles (Per Spec Priority 3)
+  // Next-Phase: Theme Personalization & Interface Styles (Normalized to 3 Ink & Ember Presets)
   const updateThemePersonalization = useCallback((updates: Partial<ThemePersonalizationSettings>) => {
     setState(prev => {
-      const current = prev.themePersonalization || {
-        preset: 'modern_glass',
-        activePreset: 'modern_glass',
-        density: 'comfortable',
-        layoutDensity: 'comfortable',
-        customAccentColor: null,
-        soundTunePreference: 'calm_bell',
-        enableHaptics: true,
-        enablePersistentAlarmOverlay: true,
-        screenOverrides: {}
-      };
-      const finalPreset = updates.preset || updates.activePreset || current.preset || current.activePreset || 'modern_glass';
-      const finalDensity = updates.density || updates.layoutDensity || current.density || current.layoutDensity || 'comfortable';
-      const updated: ThemePersonalizationSettings = {
+      const current = normalizeThemePersonalization(prev.themePersonalization);
+      const nextRaw: ThemePersonalizationSettings = {
         ...current,
         ...updates,
-        preset: finalPreset,
-        activePreset: finalPreset,
-        density: finalDensity,
-        layoutDensity: finalDensity,
         screenOverrides: {
           ...current.screenOverrides,
           ...(updates.screenOverrides || {})
@@ -4101,7 +4011,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       };
       return {
         ...prev,
-        themePersonalization: updated
+        themePersonalization: normalizeThemePersonalization(nextRaw)
       };
     });
     soundManager.playChime('click');
@@ -4110,15 +4020,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const setScreenLayoutOverride = useCallback((screenId: string, stylePreset: InterfaceStylePreset, density?: LayoutDensity) => {
     setState(prev => {
-      const current = prev.themePersonalization || {
-        preset: 'modern_glass',
-        density: 'comfortable',
-        customAccentColor: null,
-        soundTunePreference: 'calm_bell',
-        enableHaptics: true,
-        enablePersistentAlarmOverlay: true,
-        screenOverrides: {}
-      };
+      const current = normalizeThemePersonalization(prev.themePersonalization);
+      const canonicalPreset = normalizeStylePresetId(stylePreset);
       return {
         ...prev,
         themePersonalization: {
@@ -4126,7 +4029,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           screenOverrides: {
             ...current.screenOverrides,
             [screenId]: {
-              preset: stylePreset,
+              preset: canonicalPreset,
               density: density || current.density
             }
           }

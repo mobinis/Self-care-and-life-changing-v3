@@ -4,30 +4,26 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>BloomQuest</title>
-    <meta name="description" content="Offline mindful companion for habit mastery, deep focus, skill progression, and personal growth." />
-    
-    <!-- Google Fonts: Plus Jakarta Sans (non-blocking for offline WebView) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    
+    <meta name="description" content="Offline behavioral companion for repeatable life systems, time blocking, active recall, and daily reflection." />
+
     <!-- PWA & Mobile Web Capabilities -->
-    <meta name="theme-color" content="#FF7A30" />
+    <meta name="theme-color" content="#F6F5F2" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0C0C0C" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="BloomQuest" />
-    
+
     <!-- Icons -->
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    
+
     <!-- OpenGraph -->
     <meta property="og:title" content="BloomQuest" />
-    <meta property="og:description" content="Offline mindful companion for habit mastery, deep focus, skill progression, and personal growth." />
+    <meta property="og:description" content="Offline behavioral companion for repeatable life systems, time blocking, active recall, and daily reflection." />
     <meta property="og:type" content="website" />
   </head>
-  <body class="font-['Plus_Jakarta_Sans',sans-serif] antialiased selection:bg-[#FF7A30] selection:text-white">
+  <body class="antialiased selection:bg-[#151515] selection:text-white dark:selection:bg-[#F1F0EC] dark:selection:text-[#111111]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

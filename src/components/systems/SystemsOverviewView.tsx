@@ -198,21 +198,21 @@ export const SystemsOverviewView: React.FC = () => {
   return (
     <div className="space-y-4 pb-8">
       {/* Top Banner */}
-      <div className="glass-card relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5 shadow-[var(--shadow-card)]">
+      <div className="glass-card relative overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5">
         <div className="flex items-start justify-between gap-4 flex-wrap sm:flex-nowrap">
           <div className="space-y-1.5 min-w-0">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--accent-sage-light)] text-[var(--accent-sage)]">
-                <Sparkles className="h-3.5 w-3.5" />
+              <span className="flex h-6 w-6 items-center justify-center rounded-[8px] bg-[var(--surface-sunken)] text-[var(--ember-text)] border border-[var(--line)]">
+                <Sparkles className="h-3.5 w-3.5 stroke-[1.75]" />
               </span>
-              <span className="text-xs font-black uppercase tracking-wider text-[var(--accent-sage)]">
+              <span className="text-xs font-medium uppercase tracking-wider text-[var(--ember-text)]">
                 Life Systems
               </span>
             </div>
-            <h2 className="text-base sm:text-lg font-black text-[var(--text-primary)]">
+            <h2 className="text-base sm:text-lg font-medium text-[var(--text)]">
               Repeatable methods that keep momentum alive
             </h2>
-            <p className="text-xs text-[var(--text-secondary)] leading-relaxed max-w-xl">
+            <p className="text-xs text-[var(--text-2)] leading-relaxed max-w-xl">
               Goals are optional destinations. Systems organize your practices into clear minimum, standard, and recovery steps so progress continues on low-energy days.
             </p>
           </div>
@@ -222,46 +222,46 @@ export const SystemsOverviewView: React.FC = () => {
               href="/life-systems-guide.html"
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card-warm)] hover:border-[var(--accent-sage)] px-3.5 py-2.5 text-xs font-bold text-[var(--text-primary)] transition-colors"
+              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--line)] bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] px-3.5 py-2.5 text-xs font-medium text-[var(--text)] transition-colors"
             >
-              <BookOpen className="h-4 w-4 text-[var(--accent-sage)]" />
+              <BookOpen className="h-4 w-4 text-[var(--text-2)] stroke-[1.75]" />
               <span>Learn Systems Guide</span>
             </a>
 
             <button
               type="button"
               onClick={handleOpenCreate}
-              className="min-h-[44px] shrink-0 flex items-center gap-2 rounded-2xl bg-[var(--accent-sage)] hover:opacity-95 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-all active:scale-[0.98]"
+              className="min-h-[44px] shrink-0 flex items-center gap-2 rounded-[10px] bg-[var(--primary)] hover:opacity-90 px-4 py-2.5 text-xs font-medium text-[var(--on-primary)] transition-colors"
               aria-label="Create new life system"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4 stroke-[1.75]" />
               <span>New System</span>
             </button>
           </div>
         </div>
 
         {/* Quick Stats Grid */}
-        <div className="mt-4 grid grid-cols-3 gap-2.5 pt-3 border-t border-[var(--border-subtle)] text-xs">
-          <div className="rounded-2xl bg-[var(--surface-card-warm)] p-2.5 border border-[var(--border-subtle)]">
-            <span className="text-[10px] text-[var(--text-muted)] font-bold">Active Systems</span>
-            <p className="text-base font-black text-[var(--text-primary)] mt-0.5">{stats.totalActive}</p>
+        <div className="mt-4 grid grid-cols-3 gap-2.5 pt-3 border-t border-[var(--line)] text-xs">
+          <div className="rounded-[10px] bg-[var(--surface-sunken)] p-2.5 border border-[var(--line)]">
+            <span className="text-[10px] text-[var(--text-2)] font-medium">Active Systems</span>
+            <p className="text-base font-medium text-[var(--text)] tabular-nums mt-0.5">{stats.totalActive}</p>
           </div>
-          <div className="rounded-2xl bg-[var(--surface-card-warm)] p-2.5 border border-[var(--border-subtle)]">
-            <span className="text-[10px] text-[var(--accent-sage)] font-bold">Kept Alive Today</span>
-            <p className="text-base font-black text-[var(--accent-sage)] mt-0.5">
+          <div className="rounded-[10px] bg-[var(--surface-sunken)] p-2.5 border border-[var(--line)]">
+            <span className="text-[10px] text-[var(--ok)] font-medium">Kept Alive Today</span>
+            <p className="text-base font-medium text-[var(--ok)] tabular-nums mt-0.5">
               {stats.completedTodayCount} / {stats.totalActive}
             </p>
           </div>
-          <div className="rounded-2xl bg-[var(--surface-card-warm)] p-2.5 border border-[var(--border-subtle)]">
-            <span className="text-[10px] text-[var(--accent-amber)] font-bold">Needs Attention</span>
-            <p className="text-base font-black text-[var(--accent-amber)] mt-0.5">{stats.attentionCount}</p>
+          <div className="rounded-[10px] bg-[var(--surface-sunken)] p-2.5 border border-[var(--line)]">
+            <span className="text-[10px] text-[var(--warn)] font-medium">Needs Attention</span>
+            <p className="text-base font-medium text-[var(--warn)] tabular-nums mt-0.5">{stats.attentionCount}</p>
           </div>
         </div>
       </div>
 
       {/* Filter Tabs */}
       <div className="flex items-center justify-between gap-2 overflow-x-auto pb-1 scrollbar-none">
-        <div className="flex items-center gap-1.5">
+        <div className="inline-flex items-center gap-1 p-1 rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)]">
           {(
             [
               { key: 'active', label: 'Active' },
@@ -275,10 +275,10 @@ export const SystemsOverviewView: React.FC = () => {
               key={f.key}
               type="button"
               onClick={() => setActiveFilter(f.key)}
-              className={`min-h-[44px] rounded-xl px-3.5 py-1.5 text-xs font-bold shrink-0 transition-all ${
+              className={`min-h-[44px] rounded-[8px] px-3.5 py-1.5 text-xs font-medium shrink-0 transition-colors ${
                 activeFilter === f.key
-                  ? 'bg-[var(--accent-sage)] text-white shadow-xs'
-                  : 'bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                  : 'text-[var(--text-2)] hover:text-[var(--text)]'
               }`}
             >
               {f.label}
@@ -316,26 +316,26 @@ export const SystemsOverviewView: React.FC = () => {
           })}
         </div>
       ) : (
-        <div className="rounded-3xl border border-dashed border-[var(--border-subtle)] bg-[var(--surface-card)] p-8 text-center space-y-3">
-          <div className="flex h-14 w-14 mx-auto items-center justify-center rounded-2xl bg-[var(--surface-card-warm)] text-2xl border border-[var(--border-subtle)]">
-            ⚙️
+        <div className="rounded-xl border border-dashed border-[var(--line-strong)] bg-[var(--surface)] p-8 text-center space-y-3">
+          <div className="flex h-12 w-12 mx-auto items-center justify-center rounded-[10px] bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)]">
+            <Sparkles className="h-5 w-5 stroke-[1.75]" />
           </div>
           <div>
-            <h3 className="text-base font-black text-[var(--text-primary)]">
+            <h3 className="text-base font-medium text-[var(--text)]">
               {activeFilter === 'active'
                 ? 'No active life systems yet'
                 : `No systems in "${activeFilter}"`}
             </h3>
-            <p className="text-xs text-[var(--text-muted)] mt-1 max-w-sm mx-auto">
+            <p className="text-xs text-[var(--text-2)] mt-1 max-w-sm mx-auto">
               Create a life system with a small minimum action to keep daily habits resilient when energy is low.
             </p>
           </div>
           <button
             type="button"
             onClick={handleOpenCreate}
-            className="min-h-[44px] inline-flex items-center gap-2 rounded-2xl bg-[var(--accent-sage)] hover:opacity-95 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition-all active:scale-[0.98]"
+            className="min-h-[44px] inline-flex items-center gap-2 rounded-[10px] bg-[var(--primary)] hover:opacity-90 px-5 py-2.5 text-xs font-medium text-[var(--on-primary)] transition-colors"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 stroke-[1.75]" />
             <span>Create Life System</span>
           </button>
         </div>

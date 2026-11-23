@@ -14,6 +14,7 @@ import {
   collectReferencedMediaAssets,
   restoreBundledMediaAssets,
 } from '../utils/backupMediaPortability';
+import { normalizeThemePersonalization } from '../styles/designTokens';
 
 export const STORAGE_VERSION = 23;
 
@@ -532,14 +533,9 @@ class StoragePersistenceService {
 
       // 5. Theme Personalization & Interface Style Settings
       if (!state.themePersonalization) {
-        state.themePersonalization = {
-          activePreset: 'modern_glass',
-          layoutDensity: 'comfortable',
-          accentColor: '#87A96B',
-          borderRadiusFactor: 1.0,
-          reducedMotion: false,
-          screenOverrides: {}
-        };
+        state.themePersonalization = normalizeThemePersonalization(undefined);
+      } else {
+        state.themePersonalization = normalizeThemePersonalization(state.themePersonalization);
       }
 
       // 6. Workout Preparation & Interval Timer Config
@@ -792,6 +788,9 @@ class StoragePersistenceService {
     if (!state.recallAttempts || !Array.isArray(state.recallAttempts)) {
       state.recallAttempts = [];
     }
+
+    // Ink & Ember preset normalization (preserves user settings & migrates legacy preset IDs idempotently)
+    state.themePersonalization = normalizeThemePersonalization(state.themePersonalization);
 
     return state;
   }

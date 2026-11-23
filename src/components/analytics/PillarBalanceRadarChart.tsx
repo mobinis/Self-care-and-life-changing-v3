@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Compass, Sparkles, TrendingUp, AlertTriangle } from 'lucide-react';
+import { Compass, AlertTriangle, BookOpen, Wrench, Dumbbell, Brain } from 'lucide-react';
 
 export const PillarBalanceRadarChart: React.FC = () => {
   const { state } = useApp();
@@ -59,29 +59,29 @@ export const PillarBalanceRadarChart: React.FC = () => {
   const lowestPillar = useMemo(() => {
     const list = [
       { name: 'Learn', score: pillarScores.learn, tip: 'Schedule a 20-minute Feynman active recall or reading session.' },
-      { name: 'Build', score: pillarScores.build, tip: 'Block out an uninterrupted 45-minute Deep Work architecture sprint.' },
-      { name: 'Body', score: pillarScores.body, tip: 'Log today’s Push/Pull calisthenics routine to stimulate muscle strain.' },
-      { name: 'Mind', score: pillarScores.mind, tip: 'Complete evening Franklin virtue review and somatic breathing.' }
+      { name: 'Build', score: pillarScores.build, tip: 'Block out an uninterrupted 45-minute Deep Work sprint.' },
+      { name: 'Body', score: pillarScores.body, tip: 'Log today’s Push/Pull calisthenics routine to stimulate strength adaptation.' },
+      { name: 'Mind', score: pillarScores.mind, tip: 'Complete evening Franklin virtue review and paced breathing.' }
     ];
     return list.sort((a, b) => a.score - b.score)[0];
   }, [pillarScores]);
 
   return (
-    <div className="p-4 sm:p-5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col gap-4">
+    <div className="p-4 sm:p-5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-4">
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
+      <div className="flex items-center justify-between pb-3 border-b border-[var(--line)]">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-10 h-10 rounded-2xl bg-[var(--accent-amber-light)] text-[var(--accent-amber)] flex items-center justify-center font-bold text-lg border border-[var(--accent-amber)]/25 shadow-xs shrink-0">
-            🕸️
+          <div className="w-10 h-10 rounded-lg bg-[var(--ember-soft)] text-[var(--ember-text)] flex items-center justify-center border border-[var(--ember)]/25 shrink-0">
+            <Compass className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-sm font-black text-[var(--text-primary)] flex items-center gap-2 flex-wrap">
+            <h3 className="text-sm font-semibold text-[var(--text)] flex items-center gap-2 flex-wrap">
               <span>Pillar Balance Radar</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-sage-light)] text-[var(--accent-sage)] font-bold border border-[var(--accent-sage)]/30 uppercase tracking-wider whitespace-nowrap">
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--surface-sunken)] text-[var(--text-2)] font-semibold border border-[var(--line)] uppercase tracking-wider whitespace-nowrap">
                 Spider Graph
               </span>
             </h3>
-            <p className="text-[11px] text-[var(--text-muted)]">
+            <p className="text-[11px] text-[var(--text-2)]">
               Live 4-pillar energy distribution across Learn, Build, Body, and Mind
             </p>
           </div>
@@ -89,91 +89,92 @@ export const PillarBalanceRadarChart: React.FC = () => {
       </div>
 
       {/* Spider / Radar SVG Canvas */}
-      <div className="flex flex-col sm:flex-row items-center justify-around gap-4 p-3 sm:p-4 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)]">
+      <div className="flex flex-col sm:flex-row items-center justify-around gap-4 p-3 sm:p-4 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)]">
         <div className="relative w-full max-w-[300px] aspect-[320/250] flex items-center justify-center">
-          <svg viewBox="0 0 320 250" className="w-full h-full select-none drop-shadow-xs">
+          <svg viewBox="0 0 320 250" className="w-full h-full select-none">
             {/* Concentric Guideline Polygons (100%, 75%, 50%, 25%) */}
-            <polygon points={`${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`} fill="none" stroke="currentColor" strokeWidth="1.2" className="text-[var(--border-subtle)]" />
-            <polygon points={`${cx},${cy - r * 0.75} ${cx + r * 0.75},${cy} ${cx},${cy + r * 0.75} ${cx - r * 0.75},${cy}`} fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="2,2" className="text-[var(--border-subtle)]" />
-            <polygon points={`${cx},${cy - r * 0.5} ${cx + r * 0.5},${cy} ${cx},${cy + r * 0.5} ${cx - r * 0.5},${cy}`} fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="2,2" className="text-[var(--border-subtle)]" />
-            <polygon points={`${cx},${cy - r * 0.25} ${cx + r * 0.25},${cy} ${cx},${cy + r * 0.25} ${cx - r * 0.25},${cy}`} fill="none" stroke="currentColor" strokeWidth="0.8" className="text-[var(--border-subtle)]" />
+            <polygon points={`${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`} fill="none" stroke="var(--line-strong)" strokeWidth="1.2" />
+            <polygon points={`${cx},${cy - r * 0.75} ${cx + r * 0.75},${cy} ${cx},${cy + r * 0.75} ${cx - r * 0.75},${cy}`} fill="none" stroke="var(--line)" strokeWidth="1" strokeDasharray="2,2" />
+            <polygon points={`${cx},${cy - r * 0.5} ${cx + r * 0.5},${cy} ${cx},${cy + r * 0.5} ${cx - r * 0.5},${cy}`} fill="none" stroke="var(--line)" strokeWidth="1" strokeDasharray="2,2" />
+            <polygon points={`${cx},${cy - r * 0.25} ${cx + r * 0.25},${cy} ${cx},${cy + r * 0.25} ${cx - r * 0.25},${cy}`} fill="none" stroke="var(--line)" strokeWidth="0.8" />
 
             {/* Crosshair Axes */}
-            <line x1={cx} y1={cy - r - 8} x2={cx} y2={cy + r + 8} stroke="currentColor" strokeWidth="1.2" strokeDasharray="3,3" className="text-[var(--border-subtle)]" />
-            <line x1={cx - r - 8} y1={cy} x2={cx + r + 8} y2={cy} stroke="currentColor" strokeWidth="1.2" strokeDasharray="3,3" className="text-[var(--border-subtle)]" />
+            <line x1={cx} y1={cy - r - 8} x2={cx} y2={cy + r + 8} stroke="var(--line)" strokeWidth="1.2" strokeDasharray="3,3" />
+            <line x1={cx - r - 8} y1={cy} x2={cx + r + 8} y2={cy} stroke="var(--line)" strokeWidth="1.2" strokeDasharray="3,3" />
 
             {/* Current Balance Shape */}
             <polygon
               points={polygonPoints}
-              fill="var(--accent-sage-light)"
-              stroke="var(--accent-sage)"
+              fill="var(--ember-soft)"
+              fillOpacity="0.65"
+              stroke="var(--ember)"
               strokeWidth="2.5"
-              className="transition-all duration-500 ease-out opacity-85"
+              className="transition-all duration-500 ease-out"
             />
 
             {/* Vertex Nodes */}
-            <circle cx={pLearn.x} cy={pLearn.y} r="5" fill="#3B82F6" stroke="#FFFFFF" strokeWidth="1.5" />
-            <circle cx={pBuild.x} cy={pBuild.y} r="5" fill="#E5A93C" stroke="#FFFFFF" strokeWidth="1.5" />
-            <circle cx={pBody.x} cy={pBody.y} r="5" fill="#06B6D4" stroke="#FFFFFF" strokeWidth="1.5" />
-            <circle cx={pMind.x} cy={pMind.y} r="5" fill="#8B5CF6" stroke="#FFFFFF" strokeWidth="1.5" />
+            <circle cx={pLearn.x} cy={pLearn.y} r="5" fill="var(--cat-learn)" stroke="var(--surface)" strokeWidth="1.5" />
+            <circle cx={pBuild.x} cy={pBuild.y} r="5" fill="var(--cat-work)" stroke="var(--surface)" strokeWidth="1.5" />
+            <circle cx={pBody.x} cy={pBody.y} r="5" fill="var(--cat-body)" stroke="var(--surface)" strokeWidth="1.5" />
+            <circle cx={pMind.x} cy={pMind.y} r="5" fill="var(--cat-mind)" stroke="var(--surface)" strokeWidth="1.5" />
 
             {/* Axis Category Labels placed clearly outside outer diamond */}
-            <text x={cx} y="24" textAnchor="middle" fontSize="10.5" fontWeight="800" fill="var(--text-primary)">
-              🧠 LEARN ({pillarScores.learn}%)
+            <text x={cx} y="24" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="var(--text)">
+              LEARN ({pillarScores.learn}%)
             </text>
-            <text x={cx + r + 14} y={cy + 4} textAnchor="start" fontSize="10.5" fontWeight="800" fill="var(--text-primary)">
-              🛠️ BUILD ({pillarScores.build}%)
+            <text x={cx + r + 14} y={cy + 4} textAnchor="start" fontSize="10.5" fontWeight="700" fill="var(--text)">
+              BUILD ({pillarScores.build}%)
             </text>
-            <text x={cx} y="232" textAnchor="middle" fontSize="10.5" fontWeight="800" fill="var(--text-primary)">
-              💪 BODY ({pillarScores.body}%)
+            <text x={cx} y="232" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="var(--text)">
+              BODY ({pillarScores.body}%)
             </text>
-            <text x={cx - r - 14} y={cy + 4} textAnchor="end" fontSize="10.5" fontWeight="800" fill="var(--text-primary)">
-              🧘 MIND ({pillarScores.mind}%)
+            <text x={cx - r - 14} y={cy + 4} textAnchor="end" fontSize="10.5" fontWeight="700" fill="var(--text)">
+              MIND ({pillarScores.mind}%)
             </text>
           </svg>
         </div>
 
         {/* Breakdown Metric Chips */}
         <div className="flex flex-col gap-2 w-full sm:w-48">
-          <div className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-2xs">
-            <span className="text-xs font-bold text-[#3B82F6] flex items-center gap-1.5">
-              <span>🧠</span> Learn
+          <div className="flex items-center justify-between p-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)]">
+            <span className="text-xs font-semibold text-[var(--cat-learn)] flex items-center gap-1.5">
+              <BookOpen className="w-3.5 h-3.5" /> Learn
             </span>
-            <span className="text-xs font-black font-mono text-[var(--text-primary)]">{pillarScores.learn}%</span>
+            <span className="text-xs font-bold font-mono tabular-nums text-[var(--text)]">{pillarScores.learn}%</span>
           </div>
 
-          <div className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-2xs">
-            <span className="text-xs font-bold text-[var(--accent-amber)] flex items-center gap-1.5">
-              <span>🛠️</span> Build
+          <div className="flex items-center justify-between p-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)]">
+            <span className="text-xs font-semibold text-[var(--cat-work)] flex items-center gap-1.5">
+              <Wrench className="w-3.5 h-3.5" /> Build
             </span>
-            <span className="text-xs font-black font-mono text-[var(--text-primary)]">{pillarScores.build}%</span>
+            <span className="text-xs font-bold font-mono tabular-nums text-[var(--text)]">{pillarScores.build}%</span>
           </div>
 
-          <div className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-2xs">
-            <span className="text-xs font-bold text-[#06B6D4] flex items-center gap-1.5">
-              <span>💪</span> Body
+          <div className="flex items-center justify-between p-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)]">
+            <span className="text-xs font-semibold text-[var(--cat-body)] flex items-center gap-1.5">
+              <Dumbbell className="w-3.5 h-3.5" /> Body
             </span>
-            <span className="text-xs font-black font-mono text-[var(--text-primary)]">{pillarScores.body}%</span>
+            <span className="text-xs font-bold font-mono tabular-nums text-[var(--text)]">{pillarScores.body}%</span>
           </div>
 
-          <div className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-2xs">
-            <span className="text-xs font-bold text-[#8B5CF6] flex items-center gap-1.5">
-              <span>🧘</span> Mind
+          <div className="flex items-center justify-between p-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)]">
+            <span className="text-xs font-semibold text-[var(--cat-mind)] flex items-center gap-1.5">
+              <Brain className="w-3.5 h-3.5" /> Mind
             </span>
-            <span className="text-xs font-black font-mono text-[var(--text-primary)]">{pillarScores.mind}%</span>
+            <span className="text-xs font-bold font-mono tabular-nums text-[var(--text)]">{pillarScores.mind}%</span>
           </div>
         </div>
       </div>
 
       {/* Blind Spot Recommendation Card */}
-      <div className="p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--accent-amber)]/30 flex items-start gap-2.5 shadow-2xs">
-        <AlertTriangle className="w-4 h-4 text-[var(--accent-amber)] flex-shrink-0 mt-0.5" />
+      <div className="p-3.5 rounded-xl bg-[var(--ember-soft)] border border-[var(--ember)]/30 flex items-start gap-2.5">
+        <AlertTriangle className="w-4 h-4 text-[var(--ember-text)] flex-shrink-0 mt-0.5" />
         <div>
-          <div className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1">
+          <div className="text-xs font-semibold text-[var(--text)] flex items-center gap-1 flex-wrap">
             <span>Identified Blind Spot:</span>
-            <span className="text-[var(--accent-amber)] font-black">{lowestPillar.name} Pillar</span>
+            <span className="text-[var(--ember-text)] font-bold">{lowestPillar.name} Pillar</span>
           </div>
-          <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+          <p className="text-[11px] text-[var(--text-2)] mt-0.5">
             {lowestPillar.tip}
           </p>
         </div>
@@ -182,3 +183,4 @@ export const PillarBalanceRadarChart: React.FC = () => {
   );
 };
 export default PillarBalanceRadarChart;
+

@@ -47,24 +47,24 @@ const FullAppPinLock: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] flex flex-col items-center justify-center p-6 text-center transition-colors">
-      <div className="w-16 h-16 rounded-3xl bg-[var(--surface-card)] border border-[var(--accent-sage)] text-[var(--accent-sage)] flex items-center justify-center text-3xl shadow-xl mb-4">
-        <Lock className="w-8 h-8" />
+    <div className="min-h-screen bg-[var(--bg)] flex flex-col items-center justify-center p-6 text-center transition-colors">
+      <div className="w-14 h-14 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--text)] flex items-center justify-center mb-4">
+        <Lock className="w-6 h-6 stroke-[1.75]" />
       </div>
-      <h2 className="text-xl font-black text-[var(--text-primary)]">BloomQuest</h2>
-      <p className="text-xs text-[var(--text-muted)] mt-1 mb-6">Enter your 4-digit PIN to access your sanctuary</p>
+      <h2 className="text-xl font-medium text-[var(--text)]">BloomQuest</h2>
+      <p className="text-xs text-[var(--text-2)] mt-1 mb-6">Enter your 4-digit PIN to continue</p>
 
       {/* 4 dots */}
       <div className={`flex gap-4 mb-8 ${pinError ? 'animate-shake' : ''}`}>
         {[0, 1, 2, 3].map(idx => (
           <div
             key={idx}
-            className={`w-4 h-4 rounded-full border-2 transition-all ${
+            className={`w-3.5 h-3.5 rounded-full border transition-colors ${
               pinInput.length > idx
                 ? pinError
-                  ? 'bg-[#B91C1C] border-[#B91C1C]'
-                  : 'bg-[var(--accent-sage)] border-[var(--accent-sage)] scale-110 shadow-sm'
-                : 'bg-transparent border-[var(--border-subtle)]'
+                  ? 'bg-[var(--danger)] border-[var(--danger)]'
+                  : 'bg-[var(--primary)] border-[var(--primary)]'
+                : 'bg-transparent border-[var(--line-strong)]'
             }`}
           />
         ))}
@@ -75,22 +75,25 @@ const FullAppPinLock: React.FC = () => {
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(d => (
           <button
             key={d}
+            type="button"
             onClick={() => handleDigit(d)}
-            className="h-14 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-lg font-bold text-[var(--text-primary)] hover:border-[var(--accent-sage)] active:scale-95 transition-all shadow-xs"
+            className="h-14 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-lg font-medium tabular-nums text-[var(--text)] hover:border-[var(--line-strong)] transition-colors"
           >
             {d}
           </button>
         ))}
         <div />
         <button
+          type="button"
           onClick={() => handleDigit('0')}
-          className="h-14 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-lg font-bold text-[var(--text-primary)] hover:border-[var(--accent-sage)] active:scale-95 transition-all shadow-xs"
+          className="h-14 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-lg font-medium tabular-nums text-[var(--text)] hover:border-[var(--line-strong)] transition-colors"
         >
           0
         </button>
         <button
+          type="button"
           onClick={() => setPinInput(prev => prev.slice(0, -1))}
-          className="h-14 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-muted)] active:scale-95 transition-all shadow-xs"
+          className="h-14 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] transition-colors"
         >
           DEL
         </button>
@@ -217,13 +220,22 @@ const AppContent: React.FC = () => {
     return <FullAppPinLock />;
   }
 
+  const desktopLayoutMode = state.themePersonalization?.desktopLayoutMode === 'wide' ? 'wide' : 'phone';
+
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] pb-24 transition-colors">
-      <div className="max-w-5xl mx-auto px-3 py-3 sm:px-5 sm:py-4 lg:px-6 flex flex-col gap-4">
+    <div
+      data-layout-mode={desktopLayoutMode}
+      className="min-h-screen bg-[var(--bg)] text-[var(--text)] pb-24 transition-colors"
+    >
+      <div
+        className={`${
+          desktopLayoutMode === 'wide' ? 'max-w-6xl lg:px-8' : 'max-w-2xl'
+        } mx-auto px-3 py-3 sm:px-5 sm:py-4 flex flex-col gap-4`}
+      >
         {/* Header Bar */}
         <HeaderBar />
 
-        {/* Active Screen (5-Destination Modern Glass Architecture) */}
+        {/* Active Screen */}
         <main>
           {activeTab === 'today' && <TodayScreen />}
           {activeTab === 'timeblocking' && <TimeBlockingView />}
@@ -241,7 +253,7 @@ const AppContent: React.FC = () => {
       {toastMessage && (
         <div
           role="status"
-          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-24px)] px-4 py-2.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--accent-sage)] text-xs font-bold text-[var(--text-primary)] shadow-2xl flex items-center gap-2 animate-fade-in"
+          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-24px)] px-4 py-2.5 rounded-xl bg-[var(--surface-raised)] border border-[var(--line-strong)] text-xs font-medium text-[var(--text)] flex items-center gap-2 animate-fade-in"
         >
           <span className="truncate">{toastMessage}</span>
         </div>

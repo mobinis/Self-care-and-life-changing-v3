@@ -8,11 +8,12 @@ import {
   X,
   ListTodo,
   FileText,
-  Sparkles,
-  AlertCircle,
-  Plus,
+  AlertTriangle,
   Trash2,
-  Clock
+  Clock,
+  Award,
+  Zap,
+  Compass
 } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 import {
@@ -190,10 +191,10 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
 
     if (outcome === 'completed') {
       soundManager.playChime('levelUp');
-      showToast(`🎯 Focus Sprint Complete! (+${rewards.xp} XP, +${rewards.coins} 🪙)`);
+      showToast(`Focus sprint complete (+${rewards.xp} XP, +${rewards.coins} coins)`);
     } else if (outcome === 'partly_done') {
       soundManager.playChime('success');
-      showToast(`⏱️ Focus session logged (+${rewards.xp} XP)!`);
+      showToast(`Focus session logged (+${rewards.xp} XP)`);
     } else {
       soundManager.playChime('click');
       showToast('Focus session stopped.');
@@ -206,18 +207,25 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
     onClose();
   };
 
+  const renderPresetIcon = (preset: FocusSessionPreset) => {
+    if (preset === 'pomodoro') return <Clock className="w-3.5 h-3.5" />;
+    if (preset === 'deep_sprint') return <Zap className="w-3.5 h-3.5" />;
+    return <Compass className="w-3.5 h-3.5" />;
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-      <div className="relative w-full max-w-lg rounded-3xl bg-[#1B211E] border border-[#384A41] text-[#F4F7F4] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/55">
+      <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-xl bg-[var(--surface)] border border-[var(--line-strong)] text-[var(--text)] overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
+        <div className="flex items-center justify-between p-4 border-b border-[var(--line)]">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#E5A93C] animate-pulse" />
-            <h3 className="text-xs font-black uppercase tracking-wider text-[#F4F7F4] light:text-[#1C221E]">
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--ember)]" />
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text)]">
               Active Focus Sprint
             </h3>
           </div>
           <button
+            type="button"
             onClick={() => {
               if (session.status === 'running') {
                 setShowEndDialog(true);
@@ -225,7 +233,8 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
                 onClose();
               }
             }}
-            className="w-8 h-8 rounded-full bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] flex items-center justify-center light:bg-[#F7F6F2]"
+            aria-label="Close focus session"
+            className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -235,7 +244,7 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
         <div className="p-5 flex-1 overflow-y-auto flex flex-col items-center gap-5">
           {/* Title & Presets */}
           <div className="text-center w-full">
-            <h2 className="text-lg font-black text-[#F4F7F4] light:text-[#1C221E] break-words px-4 leading-snug">
+            <h2 className="text-lg font-semibold text-[var(--text)] break-words px-4 leading-snug">
               {session.title}
             </h2>
             <div className="flex items-center justify-center gap-1.5 mt-2 flex-wrap">
@@ -245,15 +254,16 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
                 return (
                   <button
                     key={p}
+                    type="button"
                     disabled={session.status === 'running'}
                     onClick={() => handleApplyPreset(p)}
-                    className={`px-3 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1 ${
+                    className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 tabular-nums ${
                       isSelected
-                        ? 'bg-[#3D7D62] text-white shadow-xs'
-                        : 'bg-[#242D29] text-[#859A90] hover:text-white border border-[#384A41] light:bg-[#F7F6F2]'
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                        : 'bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)] border border-[var(--line)]'
                     } ${session.status === 'running' ? 'opacity-50 cursor-not-allowed' : ''}`}
                   >
-                    <span>{cfg.icon}</span>
+                    {renderPresetIcon(p)}
                     <span>{cfg.label} ({cfg.minutes}m)</span>
                   </button>
                 );
@@ -270,9 +280,8 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
                 cy="50"
                 r="45"
                 fill="transparent"
-                stroke="currentColor"
+                stroke="var(--surface-sunken)"
                 strokeWidth="5"
-                className="text-[#242D29] light:text-[#E5E3DA]"
               />
               {/* Progress Ring */}
               <circle
@@ -280,40 +289,42 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
                 cy="50"
                 r="45"
                 fill="transparent"
-                stroke="currentColor"
+                stroke="var(--ember)"
                 strokeWidth="5"
                 strokeDasharray="283"
                 strokeDashoffset={strokeDashoffset}
                 strokeLinecap="round"
-                className="text-[#3D7D62] transition-all duration-500"
+                className="transition-all duration-500"
               />
             </svg>
 
             {/* Inner Timer Text */}
             <div className="absolute flex flex-col items-center justify-center">
-              <span className="text-4xl font-black font-mono tracking-tight text-[#F4F7F4] light:text-[#1C221E]">
+              <span className="text-4xl font-bold font-mono tabular-nums tracking-tight text-[var(--text)]">
                 {formatTimeRemaining(session.remainingSeconds)}
               </span>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#859A90] mt-1">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-2)] mt-1">
                 {session.status === 'running' ? 'Focus Mode' : session.status === 'paused' ? 'Paused' : 'Ready'}
               </span>
             </div>
           </div>
 
           {/* Action Control Buttons */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap justify-center">
             {session.status !== 'running' ? (
               <button
+                type="button"
                 onClick={handleStart}
-                className="px-6 py-2.5 rounded-2xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white font-black text-sm flex items-center gap-2 shadow-lg active:scale-95 transition-all"
+                className="min-h-[44px] px-6 py-2.5 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] hover:opacity-90 font-semibold text-sm flex items-center gap-2 transition-opacity"
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span>{session.status === 'paused' ? 'Resume' : 'Start Focus'}</span>
               </button>
             ) : (
               <button
+                type="button"
                 onClick={handlePause}
-                className="px-6 py-2.5 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-black text-sm flex items-center gap-2 shadow-lg active:scale-95 transition-all"
+                className="min-h-[44px] px-6 py-2.5 rounded-lg bg-[var(--ember)] text-white hover:opacity-90 font-semibold text-sm flex items-center gap-2 transition-opacity"
               >
                 <Pause className="w-4 h-4 fill-current" />
                 <span>Pause</span>
@@ -321,16 +332,19 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
             )}
 
             <button
+              type="button"
               onClick={handleReset}
-              className="p-2.5 rounded-2xl bg-[#242D29] hover:bg-[#384A41] border border-[#384A41] text-[#859A90] hover:text-white transition-all light:bg-[#F7F6F2]"
+              aria-label="Reset Timer"
+              className="min-w-[44px] min-h-[44px] p-2.5 rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center transition-colors"
               title="Reset Timer"
             >
               <RotateCcw className="w-4 h-4" />
             </button>
 
             <button
+              type="button"
               onClick={() => setShowEndDialog(true)}
-              className="px-4 py-2.5 rounded-2xl bg-[#2E2308] border border-[#E5A93C] text-[#E5A93C] hover:bg-[#E5A93C] hover:text-[#121413] text-xs font-bold transition-all"
+              className="min-h-[44px] px-4 py-2.5 rounded-lg bg-[var(--ember-soft)] border border-[var(--ember)]/40 text-[var(--ember-text)] hover:opacity-90 text-xs font-semibold transition-opacity"
             >
               Finish Session
             </button>
@@ -338,13 +352,14 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
 
           {/* Tabs: Checklist vs Notes */}
           <div className="w-full mt-2">
-            <div className="flex items-center gap-2 border-b border-[#384A41]/60 pb-2 mb-3 light:border-[#E5E3DA]">
+            <div className="flex items-center gap-3 border-b border-[var(--line)] pb-1 mb-3">
               <button
+                type="button"
                 onClick={() => setActiveTab('checklist')}
-                className={`text-xs font-bold flex items-center gap-1.5 pb-1 transition-all ${
+                className={`min-h-[44px] px-2 text-xs font-semibold flex items-center gap-1.5 border-b-2 transition-colors tabular-nums ${
                   activeTab === 'checklist'
-                    ? 'text-[#3D7D62] border-b-2 border-[#3D7D62]'
-                    : 'text-[#859A90] hover:text-white'
+                    ? 'text-[var(--ember-text)] border-[var(--ember)]'
+                    : 'text-[var(--text-2)] border-transparent hover:text-[var(--text)]'
                 }`}
               >
                 <ListTodo className="w-3.5 h-3.5" />
@@ -352,11 +367,12 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
               </button>
 
               <button
+                type="button"
                 onClick={() => setActiveTab('notes')}
-                className={`text-xs font-bold flex items-center gap-1.5 pb-1 transition-all ${
+                className={`min-h-[44px] px-2 text-xs font-semibold flex items-center gap-1.5 border-b-2 transition-colors ${
                   activeTab === 'notes'
-                    ? 'text-[#3D7D62] border-b-2 border-[#3D7D62]'
-                    : 'text-[#859A90] hover:text-white'
+                    ? 'text-[var(--ember-text)] border-[var(--ember)]'
+                    : 'text-[var(--text-2)] border-transparent hover:text-[var(--text)]'
                 }`}
               >
                 <FileText className="w-3.5 h-3.5" />
@@ -373,45 +389,48 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
                     value={newChecklistText}
                     onChange={e => setNewChecklistText(e.target.value)}
                     placeholder="Add mini-step during sprint..."
-                    className="flex-1 py-1.5 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90] focus:border-[#3D7D62] outline-none light:bg-[#F7F6F2] light:text-[#1C221E]"
+                    className="flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder-[var(--text-2)] focus:border-[var(--ember)] outline-none"
                   />
                   <button
                     type="submit"
-                    className="px-3 py-1.5 rounded-xl bg-[#3D7D62] text-white text-xs font-bold hover:bg-[#2D6A4F] transition-all"
+                    className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 transition-opacity"
                   >
                     Add
                   </button>
                 </form>
 
-                <div className="flex flex-col gap-1.5 max-h-40 overflow-y-auto pr-1">
+                <div className="flex flex-col gap-1.5 max-h-44 overflow-y-auto pr-1">
                   {session.checklist.map(item => (
                     <div
                       key={item.id}
-                      className="flex items-center justify-between p-2 rounded-xl bg-[#242D29]/60 border border-[#384A41]/60 light:bg-[#F7F6F2]"
+                      className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)]"
                     >
                       <button
+                        type="button"
                         onClick={() => handleToggleChecklist(item.id)}
-                        className="flex items-center gap-2 text-xs text-left min-w-0 flex-1"
+                        className="min-h-[44px] flex items-center gap-2.5 text-xs text-left min-w-0 flex-1"
                       >
                         <div
-                          className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 ${
+                          className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 ${
                             item.completed
-                              ? 'bg-[#3D7D62] border-[#3D7D62] text-white'
-                              : 'border-[#384A41] bg-[#1B211E]'
+                              ? 'bg-[var(--ok)] border-[var(--ok)] text-white'
+                              : 'border-[var(--line-strong)] bg-[var(--surface)]'
                           }`}
                         >
-                          {item.completed && <CheckCircle2 className="w-3 h-3" />}
+                          {item.completed && <CheckCircle2 className="w-3.5 h-3.5" />}
                         </div>
-                        <span className={`break-words leading-tight flex-1 ${item.completed ? 'line-through text-[#859A90]' : 'text-[#F4F7F4] light:text-[#1C221E]'}`}>
+                        <span className={`break-words leading-tight flex-1 ${item.completed ? 'line-through text-[var(--text-2)]' : 'text-[var(--text)]'}`}>
                           {item.text}
                         </span>
                       </button>
 
                       <button
+                        type="button"
                         onClick={() => handleDeleteChecklistItem(item.id)}
-                        className="text-[#859A90] hover:text-red-400 p-1"
+                        aria-label={`Remove step ${item.text}`}
+                        className="min-w-[44px] min-h-[44px] text-[var(--text-2)] hover:text-[var(--danger)] flex items-center justify-center"
                       >
-                        <Trash2 className="w-3 h-3" />
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   ))}
@@ -424,9 +443,9 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
               <textarea
                 value={session.notes}
                 onChange={e => setSession(prev => ({ ...prev, notes: e.target.value }))}
-                placeholder="Capture quick realizations, distractions to review later, or flow insights..."
+                placeholder="Capture realizations, distractions to review later, or notes..."
                 rows={4}
-                className="w-full p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90] focus:border-[#3D7D62] outline-none resize-none light:bg-[#F7F6F2] light:text-[#1C221E]"
+                className="w-full p-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder-[var(--text-2)] focus:border-[var(--ember)] outline-none resize-none"
               />
             )}
           </div>
@@ -434,59 +453,66 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
 
         {/* End Session Outcome Dialog Modal */}
         {showEndDialog && (
-          <div className="absolute inset-0 z-20 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 animate-scale-up">
-            <div className="w-full max-w-sm rounded-3xl bg-[#1B211E] border border-[#384A41] p-5 text-center flex flex-col gap-3.5 shadow-2xl light:bg-white light:border-[#E5E3DA]">
-              <div className="w-12 h-12 rounded-2xl bg-[#3D7D62]/20 text-[#3D7D62] mx-auto flex items-center justify-center text-2xl">
-                🏆
+          <div className="absolute inset-0 z-20 bg-black/60 flex items-center justify-center p-4">
+            <div className="w-full max-w-sm rounded-xl bg-[var(--surface)] border border-[var(--line-strong)] p-5 text-center flex flex-col gap-3.5">
+              <div className="w-12 h-12 rounded-xl bg-[var(--ember-soft)] text-[var(--ember-text)] mx-auto flex items-center justify-center">
+                <Award className="w-6 h-6" />
               </div>
-              <h3 className="text-sm font-black text-[#F4F7F4] light:text-[#1C221E]">
+              <h3 className="text-sm font-semibold text-[var(--text)]">
                 Record Focus Session Outcome
               </h3>
-              <p className="text-xs text-[#859A90]">
+              <p className="text-xs text-[var(--text-2)]">
                 {elapsedSeconds >= totalSeconds * 0.9
-                  ? 'Fantastic work! You completed your full planned focus window.'
+                  ? 'You completed your full planned focus window.'
                   : 'How did this focus session go?'}
               </p>
 
               <div className="grid grid-cols-1 gap-2 pt-1">
                 <button
+                  type="button"
                   onClick={() => handleFinishOutcome('completed')}
-                  className="py-2.5 px-3 rounded-2xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white font-bold text-xs flex items-center justify-between shadow-md"
+                  className="min-h-[44px] py-2.5 px-3.5 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] hover:opacity-90 font-semibold text-xs flex items-center justify-between"
                 >
                   <div className="flex items-center gap-2">
-                    <span>✨</span>
+                    <CheckCircle2 className="w-4 h-4" />
                     <span>Fully Completed</span>
                   </div>
-                  <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-mono">
+                  <span className="text-[10px] bg-white/15 px-2 py-0.5 rounded-full font-mono tabular-nums">
                     +{calculateFocusRewards(session.targetMinutes, 'completed').xp} XP
                   </span>
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleFinishOutcome('partly_done')}
-                  className="py-2.5 px-3 rounded-2xl bg-[#242D29] hover:bg-[#384A41] border border-[#384A41] text-[#F4F7F4] font-bold text-xs flex items-center justify-between light:bg-[#F7F6F2] light:text-[#1C221E]"
+                  className="min-h-[44px] py-2.5 px-3.5 rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-[var(--text)] font-semibold text-xs flex items-center justify-between"
                 >
                   <div className="flex items-center gap-2">
-                    <span>⏱️</span>
+                    <Clock className="w-4 h-4 text-[var(--ok)]" />
                     <span>Partially Done (Solid Effort)</span>
                   </div>
-                  <span className="text-[10px] bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full font-mono">
+                  <span className="text-[10px] bg-[var(--surface)] text-[var(--ok)] border border-[var(--ok)]/30 px-2 py-0.5 rounded-full font-mono tabular-nums">
                     +{calculateFocusRewards(session.targetMinutes, 'partly_done').xp} XP
                   </span>
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleFinishOutcome('interrupted')}
-                  className="py-2 px-3 rounded-2xl bg-[#1B211E] hover:bg-[#242D29] text-[#859A90] font-bold text-xs flex items-center justify-between border border-[#384A41]/60"
+                  className="min-h-[44px] py-2 px-3.5 rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-sunken)] text-[var(--text-2)] font-semibold text-xs flex items-center justify-between border border-[var(--line)]"
                 >
-                  <span>⚠️ Interrupted / Discontinued</span>
-                  <span className="text-[10px] text-[#859A90] font-mono">+5 XP</span>
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-[var(--warn)]" />
+                    <span>Interrupted / Discontinued</span>
+                  </div>
+                  <span className="text-[10px] text-[var(--text-2)] font-mono tabular-nums">+5 XP</span>
                 </button>
               </div>
 
               <button
+                type="button"
                 onClick={() => setShowEndDialog(false)}
-                className="text-xs text-[#859A90] hover:text-white pt-1"
+                className="min-h-[44px] text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)] pt-1"
               >
                 Back to Session
               </button>

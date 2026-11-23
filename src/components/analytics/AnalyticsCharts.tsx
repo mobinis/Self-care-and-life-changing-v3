@@ -63,7 +63,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
   let accumulatedPercent = 0;
 
   return (
-    <div className="flex flex-col sm:flex-row items-center gap-6 p-4 rounded-3xl bg-[#1B211E]/90 border border-[#384A41]/80 shadow-md light:bg-white light:border-[#E5E3DA]">
+    <div className="flex flex-col sm:flex-row items-center gap-6 p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
       {/* SVG Canvas */}
       <div className="relative w-[220px] h-[220px] shrink-0 flex items-center justify-center">
         <svg
@@ -76,9 +76,8 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
             cy={center}
             r={radius}
             fill="transparent"
-            stroke="#242D29"
+            stroke="var(--surface-sunken)"
             strokeWidth={strokeWidth}
-            className="light:stroke-[#F0EFEA]"
           />
 
           {/* Slices */}
@@ -100,7 +99,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
                 strokeWidth={isSelected ? strokeWidth + 4 : strokeWidth}
                 strokeDasharray={strokeDasharray}
                 strokeDashoffset={strokeDashoffset}
-                className="transition-all duration-300 cursor-pointer hover:opacity-90"
+                className="transition-all duration-200 cursor-pointer hover:opacity-90"
                 onClick={() => {
                   soundManager.playChime('click');
                   setActiveSliceIndex(index);
@@ -115,23 +114,23 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none p-4">
           {activeSlice ? (
             <>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#859A90] light:text-[#5C655E] truncate max-w-[110px]">
+              <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--text-2)] truncate max-w-[110px]">
                 {activeSlice.label}
               </span>
-              <span className="text-xl font-black font-mono text-[#F4F7F4] light:text-[#1C221E] my-0.5">
+              <span className="text-xl font-medium text-[var(--text)] tabular-nums my-0.5">
                 {activeSlice.percentage}%
               </span>
-              <span className="text-[10px] font-mono text-[#34D399] font-bold">
+              <span className="text-[11px] font-medium text-[var(--ember)] tabular-nums">
                 {Math.floor(activeSlice.minutes / 60)}h {activeSlice.minutes % 60}m
               </span>
             </>
           ) : (
             <>
-              <span className="text-[10px] font-bold uppercase text-[#859A90]">Total Focus</span>
-              <span className="text-xl font-black font-mono text-[#F4F7F4] light:text-[#1C221E]">
+              <span className="text-[10px] font-medium uppercase text-[var(--text-2)]">Total Focus</span>
+              <span className="text-xl font-medium text-[var(--text)] tabular-nums">
                 {totalHours}h
               </span>
-              <span className="text-[10px] text-[#859A90]">Logged</span>
+              <span className="text-[10px] text-[var(--text-2)]">Logged</span>
             </>
           )}
         </div>
@@ -139,9 +138,9 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
 
       {/* Legend & Details Column */}
       <div className="flex-1 w-full space-y-2">
-        <div className="flex items-center justify-between pb-1 border-b border-[#384A41]/40">
-          <span className="text-xs font-bold text-[#859A90] uppercase tracking-wider">Category Allocation</span>
-          <span className="text-xs font-mono font-bold text-[#E5A93C]">{totalHours}h total</span>
+        <div className="flex items-center justify-between pb-1.5 border-b border-[var(--line)]">
+          <span className="text-xs font-medium text-[var(--text-2)] uppercase tracking-wider">Category Allocation</span>
+          <span className="text-xs font-medium text-[var(--ember)] tabular-nums">{totalHours}h total</span>
         </div>
 
         <div className="grid grid-cols-1 gap-1.5 max-h-[160px] overflow-y-auto scrollbar-none pr-1">
@@ -153,10 +152,10 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
                 soundManager.playChime('click');
                 setActiveSliceIndex(idx);
               }}
-              className={`flex items-center justify-between p-2 rounded-xl border text-left transition-all ${
+              className={`flex items-center justify-between p-2 min-h-[44px] rounded-lg border text-left transition-colors ${
                 activeSliceIndex === idx
-                  ? 'bg-[#242D29] border-[#3D7D62] shadow-xs light:bg-[#EFECE6]'
-                  : 'bg-[#18201C]/60 border-transparent hover:border-[#384A41]/40'
+                  ? 'bg-[var(--surface-raised)] border-[var(--line-strong)]'
+                  : 'bg-[var(--surface-sunken)] border-[var(--line)] hover:border-[var(--line-strong)]'
               }`}
             >
               <div className="flex items-center gap-2 min-w-0">
@@ -164,15 +163,15 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
                   className="w-2.5 h-2.5 rounded-full shrink-0"
                   style={{ backgroundColor: s.color }}
                 />
-                <span className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] truncate">
+                <span className="text-xs font-medium text-[var(--text)] truncate">
                   {s.label}
                 </span>
               </div>
-              <div className="flex items-center gap-2.5 shrink-0 font-mono text-xs">
-                <span className="text-[#859A90]">
+              <div className="flex items-center gap-2.5 shrink-0 text-xs tabular-nums">
+                <span className="text-[var(--text-2)]">
                   {Math.floor(s.minutes / 60)}h {s.minutes % 60}m
                 </span>
-                <span className="font-bold text-[#F4F7F4] light:text-[#1C221E] w-8 text-right">
+                <span className="font-medium text-[var(--text)] w-8 text-right">
                   {s.percentage}%
                 </span>
               </div>
@@ -206,26 +205,26 @@ export const PlannedVsActualBarChart: React.FC<PlannedVsActualBarChartProps> = (
   const chartHeight = 140;
 
   return (
-    <div className="p-4 rounded-3xl bg-[#1B211E]/90 border border-[#384A41]/80 shadow-md space-y-3 light:bg-white light:border-[#E5E3DA]">
+    <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] space-y-3">
       {/* Header with KPI and Legend */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#384A41]/40">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[var(--line)]">
         <div>
-          <h4 className="text-xs font-black uppercase tracking-wider text-[#F4F7F4] light:text-[#1C221E]">
+          <h4 className="text-xs font-medium uppercase tracking-wider text-[var(--text)]">
             Planned vs. Actual Focus Time
           </h4>
-          <p className="text-[11px] text-[#859A90]">
-            Execution adherence: <strong className="text-[#34D399] font-mono">{analysis.completionRatePercent}%</strong> across period
+          <p className="text-[11px] text-[var(--text-2)]">
+            Execution adherence: <strong className="text-[var(--ember)] tabular-nums">{analysis.completionRatePercent}%</strong> across period
           </p>
         </div>
 
-        <div className="flex items-center gap-4 text-xs font-mono">
+        <div className="flex items-center gap-4 text-xs tabular-nums">
           <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#384A41] light:bg-[#D4D2C9]" />
-            <span className="text-[#859A90]">Planned</span>
+            <span className="w-2.5 h-2.5 rounded-xs bg-[var(--surface-sunken)] border border-[var(--line)]" />
+            <span className="text-[var(--text-2)]">Planned</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#10B981]" />
-            <span className="text-[#34D399] font-bold">Actual Completed</span>
+            <span className="w-2.5 h-2.5 rounded-xs bg-[var(--primary)]" />
+            <span className="text-[var(--text)] font-medium">Actual Completed</span>
           </div>
         </div>
       </div>
@@ -239,8 +238,9 @@ export const PlannedVsActualBarChart: React.FC<PlannedVsActualBarChartProps> = (
             const isSelected = selectedPoint?.date === point.date;
 
             return (
-              <div
+              <button
                 key={point.date}
+                type="button"
                 className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group cursor-pointer"
                 onClick={() => {
                   soundManager.playChime('click');
@@ -251,32 +251,32 @@ export const PlannedVsActualBarChart: React.FC<PlannedVsActualBarChartProps> = (
                 <div className="w-full flex items-end justify-center gap-1 h-[140px] relative">
                   {/* Planned Bar */}
                   <div
-                    className={`w-2.5 sm:w-3.5 rounded-t-md transition-all duration-300 ${
+                    className={`w-2.5 sm:w-3.5 rounded-t-xs transition-colors duration-200 ${
                       isSelected
-                        ? 'bg-[#4B6357] light:bg-[#B8B5AA]'
-                        : 'bg-[#2A3730] group-hover:bg-[#3D5046] light:bg-[#E5E3DA]'
+                        ? 'bg-[var(--line-strong)]'
+                        : 'bg-[var(--surface-sunken)] border-t border-x border-[var(--line)]'
                     }`}
                     style={{ height: `${Math.max(4, plannedHeight)}px` }}
                   />
 
                   {/* Actual Bar */}
                   <div
-                    className={`w-2.5 sm:w-3.5 rounded-t-md transition-all duration-300 ${
+                    className={`w-2.5 sm:w-3.5 rounded-t-xs transition-colors duration-200 ${
                       isSelected
-                        ? 'bg-[#34D399] shadow-sm'
-                        : 'bg-[#10B981] group-hover:bg-[#34D399]'
+                        ? 'bg-[var(--ember)]'
+                        : 'bg-[var(--primary)]'
                     }`}
                     style={{ height: `${Math.max(4, actualHeight)}px` }}
                   />
                 </div>
 
                 {/* Day Label */}
-                <span className={`text-[10px] font-mono tracking-tighter truncate max-w-[42px] transition-colors ${
-                  isSelected ? 'text-[#34D399] font-bold' : 'text-[#859A90]'
+                <span className={`text-[10px] tabular-nums tracking-tighter truncate max-w-[42px] transition-colors ${
+                  isSelected ? 'text-[var(--ember)] font-medium' : 'text-[var(--text-2)]'
                 }`}>
                   {point.dayLabel}
                 </span>
-              </div>
+              </button>
             );
           })}
         </div>
@@ -284,15 +284,15 @@ export const PlannedVsActualBarChart: React.FC<PlannedVsActualBarChartProps> = (
 
       {/* Interactive Tooltip Card */}
       {selectedPoint && (
-        <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#3D7D62]/60 flex items-center justify-between text-xs animate-fade-in light:bg-[#F4F7F2] light:border-[#C5DDCF]">
+        <div className="p-3 rounded-lg bg-[var(--surface-raised)] border border-[var(--line)] flex items-center justify-between text-xs">
           <div className="flex items-center gap-2">
-            <Calendar className="w-3.5 h-3.5 text-[#34D399]" />
-            <span className="font-bold text-[#F4F7F4] light:text-[#1C221E]">{selectedPoint.dayLabel} ({selectedPoint.date})</span>
+            <Calendar className="w-3.5 h-3.5 text-[var(--ember)]" />
+            <span className="font-medium text-[var(--text)]">{selectedPoint.dayLabel} ({selectedPoint.date})</span>
           </div>
-          <div className="flex items-center gap-3 font-mono text-[11px]">
-            <span className="text-[#859A90]">Planned: {selectedPoint.plannedMinutes}m</span>
-            <span className="text-[#34D399] font-bold">Actual: {selectedPoint.actualMinutes}m</span>
-            <span className="py-0.5 px-1.5 rounded-md bg-[#10B981]/20 text-[#10B981] font-bold">
+          <div className="flex items-center gap-3 text-[11px] tabular-nums">
+            <span className="text-[var(--text-2)]">Planned: {selectedPoint.plannedMinutes}m</span>
+            <span className="text-[var(--text)] font-medium">Actual: {selectedPoint.actualMinutes}m</span>
+            <span className="py-0.5 px-2 rounded-md bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--ember)] font-medium">
               {selectedPoint.efficiencyRatio}%
             </span>
           </div>
@@ -335,68 +335,63 @@ export const HabitMoodTrendChart: React.FC<HabitMoodTrendChartProps> = ({
   // Polyline points string
   const habitPointsStr = habitCoords.map(c => `${c.x},${c.y}`).join(' ');
 
-  // Gradient area path string
-  const areaPathStr = `M ${habitCoords[0].x},${height - paddingY} ` +
-    habitCoords.map(c => `L ${c.x},${c.y}`).join(' ') +
-    ` L ${habitCoords[habitCoords.length - 1].x},${height - paddingY} Z`;
-
   return (
-    <div className="p-4 rounded-3xl bg-[#1B211E]/90 border border-[#384A41]/80 shadow-md space-y-3 light:bg-white light:border-[#E5E3DA]">
-      <div className="flex items-center justify-between pb-2 border-b border-[#384A41]/40">
+    <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] space-y-3">
+      <div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
         <div>
-          <h4 className="text-xs font-black uppercase tracking-wider text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
-            <TrendingUp className="w-3.5 h-3.5 text-[#34D399]" />
+          <h4 className="text-xs font-medium uppercase tracking-wider text-[var(--text)] flex items-center gap-1.5">
+            <TrendingUp className="w-3.5 h-3.5 text-[var(--ember)]" />
             <span>Habit Consistency & Mood Correlation</span>
           </h4>
-          <p className="text-[11px] text-[#859A90]">
+          <p className="text-[11px] text-[var(--text-2)]">
             Daily habit check-ins charted alongside evening reflection state
           </p>
         </div>
 
-        <div className="flex items-center gap-3 text-xs font-mono">
-          <span className="flex items-center gap-1.5 text-[#34D399]">
-            <span className="w-2.5 h-0.5 bg-[#34D399]" /> Habits
+        <div className="flex items-center gap-3 text-xs tabular-nums">
+          <span className="flex items-center gap-1.5 text-[var(--text)]">
+            <span className="w-2.5 h-0.5 bg-[var(--primary)]" /> Habits
           </span>
-          <span className="flex items-center gap-1.5 text-[#E5A93C]">
-            <span className="w-2 h-2 rounded-full bg-[#E5A93C]" /> Mood Rating
+          <span className="flex items-center gap-1.5 text-[var(--ember)]">
+            <span className="w-2 h-2 rounded-full bg-[var(--ember)]" /> Mood Rating
           </span>
         </div>
       </div>
 
-      {/* SVG Line & Area Canvas */}
+      {/* SVG Line Canvas */}
       <div className="relative w-full overflow-hidden">
         <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-[120px] overflow-visible">
-          <defs>
-            <linearGradient id="habitAreaGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#10B981" stopOpacity="0.3" />
-              <stop offset="100%" stopColor="#10B981" stopOpacity="0.0" />
-            </linearGradient>
-          </defs>
-
-          {/* Area Fill */}
-          <path d={areaPathStr} fill="url(#habitAreaGradient)" />
+          {/* Subtle baseline */}
+          <line
+            x1={paddingX}
+            y1={height - paddingY}
+            x2={width - paddingX}
+            y2={height - paddingY}
+            stroke="var(--line)"
+            strokeWidth="1"
+          />
 
           {/* Habit Trend Line */}
           <polyline
             fill="none"
-            stroke="#10B981"
-            strokeWidth="2.5"
+            stroke="var(--primary)"
+            strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
             points={habitPointsStr}
           />
 
           {/* Points & Interactive Nodes */}
-          {habitCoords.map((c, i) => (
+          {habitCoords.map((c) => (
             <g key={c.point.date}>
               <circle
                 cx={c.x}
                 cy={c.y}
                 r="3.5"
-                fill="#1B211E"
-                stroke="#34D399"
+                fill="var(--surface)"
+                stroke="var(--primary)"
                 strokeWidth="2"
-                className="cursor-pointer hover:scale-150 transition-transform"
+                className="cursor-pointer hover:scale-125 transition-transform"
                 onClick={() => {
                   soundManager.playChime('click');
                   setActivePoint(c.point);
@@ -409,8 +404,8 @@ export const HabitMoodTrendChart: React.FC<HabitMoodTrendChartProps> = ({
                   cx={c.x}
                   cy={height - paddingY - (c.point.moodRating / 4) * (height - paddingY * 2)}
                   r="3"
-                  fill="#E5A93C"
-                  stroke="#121614"
+                  fill="var(--ember)"
+                  stroke="var(--surface)"
                   strokeWidth="1"
                 />
               )}
@@ -419,7 +414,7 @@ export const HabitMoodTrendChart: React.FC<HabitMoodTrendChartProps> = ({
         </svg>
 
         {/* Date Footnotes */}
-        <div className="flex justify-between text-[9px] font-mono text-[#859A90] px-3 mt-1">
+        <div className="flex justify-between text-[9px] tabular-nums text-[var(--text-2)] px-3 mt-1">
           <span>{points[0]?.dayLabel}</span>
           <span>{points[Math.floor(points.length / 2)]?.dayLabel}</span>
           <span>{points[points.length - 1]?.dayLabel}</span>
@@ -428,15 +423,15 @@ export const HabitMoodTrendChart: React.FC<HabitMoodTrendChartProps> = ({
 
       {/* Selected Day Point Inspector */}
       {activePoint && (
-        <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#3D7D62]/60 flex items-center justify-between text-xs animate-fade-in light:bg-[#F4F7F2]">
+        <div className="p-3 rounded-lg bg-[var(--surface-raised)] border border-[var(--line)] flex items-center justify-between text-xs">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-[#F4F7F4] light:text-[#1C221E]">{activePoint.dayLabel} ({activePoint.date})</span>
+            <span className="font-medium text-[var(--text)]">{activePoint.dayLabel} ({activePoint.date})</span>
           </div>
-          <div className="flex items-center gap-3 font-mono text-[11px]">
-            <span className="text-[#34D399] font-bold">✨ {activePoint.habitsCompleted} Habits</span>
-            <span className="text-[#E5A93C]">
+          <div className="flex items-center gap-3 text-[11px] tabular-nums">
+            <span className="text-[var(--text)] font-medium">{activePoint.habitsCompleted} Habits</span>
+            <span className="text-[var(--ember)]">
               {activePoint.moodRating !== null
-                ? `Mood: ${activePoint.moodRating}/4 ${['😢', '😔', '😐', '🙂', '😄'][activePoint.moodRating] || ''}`
+                ? `Mood: ${activePoint.moodRating}/4`
                 : 'No reflection'}
             </span>
           </div>
@@ -460,26 +455,27 @@ export const EnergyDistributionBar: React.FC<EnergyDistributionBarProps> = ({
   const [selectedTier, setSelectedTier] = useState<EnergyAllocationBreakdown | null>(null);
 
   return (
-    <div className="p-4 rounded-3xl bg-[#1B211E]/90 border border-[#384A41]/80 shadow-md space-y-3 light:bg-white light:border-[#E5E3DA]">
+    <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <h4 className="text-xs font-black uppercase tracking-wider text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
-            <Zap className="w-3.5 h-3.5 text-[#E5A93C]" />
+          <h4 className="text-xs font-medium uppercase tracking-wider text-[var(--text)] flex items-center gap-1.5">
+            <Zap className="w-3.5 h-3.5 text-[var(--ember)]" />
             <span>Energy & Cognitive Capacity Allocation</span>
           </h4>
-          <p className="text-[11px] text-[#859A90]">
+          <p className="text-[11px] text-[var(--text-2)]">
             Proportion of workload across peak flow, steady pace, and recovery
           </p>
         </div>
       </div>
 
       {/* Segmented Capacity Bar */}
-      <div className="w-full h-3.5 rounded-xl bg-[#242D29] overflow-hidden flex p-0.5 gap-0.5 light:bg-[#EFECE6]">
+      <div className="w-full h-3.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] overflow-hidden flex p-0.5 gap-0.5">
         {breakdown.map(tier => {
           if (tier.percentage === 0) return null;
           return (
-            <div
+            <button
               key={tier.tier}
+              type="button"
               onClick={() => {
                 soundManager.playChime('click');
                 setSelectedTier(selectedTier?.tier === tier.tier ? null : tier);
@@ -488,7 +484,7 @@ export const EnergyDistributionBar: React.FC<EnergyDistributionBarProps> = ({
                 width: `${tier.percentage}%`,
                 backgroundColor: tier.color
               }}
-              className="h-full rounded-md cursor-pointer hover:opacity-90 transition-all"
+              className="h-full rounded-xs cursor-pointer hover:opacity-90 transition-opacity"
               title={`${tier.label}: ${tier.percentage}%`}
             />
           );
@@ -505,10 +501,10 @@ export const EnergyDistributionBar: React.FC<EnergyDistributionBarProps> = ({
               soundManager.playChime('click');
               setSelectedTier(selectedTier?.tier === tier.tier ? null : tier);
             }}
-            className={`p-2 rounded-2xl border text-left transition-all ${
+            className={`p-2 min-h-[44px] rounded-lg border text-left transition-colors ${
               selectedTier?.tier === tier.tier
-                ? 'bg-[#242D29] border-[#3D7D62] light:bg-[#EFECE6]'
-                : 'bg-[#18201C]/60 border-[#384A41]/30 hover:border-[#384A41]'
+                ? 'bg-[var(--surface-raised)] border-[var(--line-strong)]'
+                : 'bg-[var(--surface-sunken)] border-[var(--line)] hover:border-[var(--line-strong)]'
             }`}
           >
             <div className="flex items-center gap-1.5">
@@ -516,15 +512,15 @@ export const EnergyDistributionBar: React.FC<EnergyDistributionBarProps> = ({
                 className="w-2 h-2 rounded-full shrink-0"
                 style={{ backgroundColor: tier.color }}
               />
-              <span className="text-[10px] font-bold text-[#859A90] truncate">
+              <span className="text-[10px] font-medium text-[var(--text-2)] truncate">
                 {tier.label.split('/')[0]}
               </span>
             </div>
             <div className="flex items-baseline justify-between mt-1">
-              <span className="text-sm font-black font-mono text-[#F4F7F4] light:text-[#1C221E]">
+              <span className="text-sm font-medium text-[var(--text)] tabular-nums">
                 {tier.percentage}%
               </span>
-              <span className="text-[10px] font-mono text-[#859A90]">
+              <span className="text-[10px] text-[var(--text-2)] tabular-nums">
                 {Math.floor(tier.totalMinutes / 60)}h
               </span>
             </div>
@@ -588,18 +584,18 @@ export const Comparative7d30dGrid: React.FC<Comparative7d30dGridProps> = ({
   ];
 
   return (
-    <div className="p-4 rounded-3xl bg-[#1B211E]/95 border border-[#384A41] shadow-lg space-y-4 light:bg-white light:border-[#E5E3DA]">
-      <div className="flex items-center justify-between pb-2 border-b border-[#384A41]/40">
+    <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] space-y-4">
+      <div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
         <div>
-          <h4 className="text-xs font-black uppercase tracking-wider text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
-            <BarChart2 className="w-3.5 h-3.5 text-[#06B6D4]" />
+          <h4 className="text-xs font-medium uppercase tracking-wider text-[var(--text)] flex items-center gap-1.5">
+            <BarChart2 className="w-3.5 h-3.5 text-[var(--ember)]" />
             <span>High-Density 7-Day vs. 30-Day Comparative Cockpit</span>
           </h4>
-          <p className="text-[11px] text-[#859A90]">
+          <p className="text-[11px] text-[var(--text-2)]">
             Normalized 7-day velocity versus 30-day baseline average
           </p>
         </div>
-        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#06B6D4]/10 text-[#06B6D4] font-bold border border-[#06B6D4]/20">
+        <span className="text-[10px] tabular-nums px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--text)] font-medium border border-[var(--line)]">
           Normalized Velocity
         </span>
       </div>
@@ -611,45 +607,45 @@ export const Comparative7d30dGrid: React.FC<Comparative7d30dGridProps> = ({
           return (
             <div
               key={m.title}
-              className="p-3 rounded-2xl bg-[#18201C] border border-[#384A41]/60 flex flex-col justify-between gap-2.5 light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+              className="p-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col justify-between gap-2.5"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#859A90] light:text-[#5C655E]">
+                <span className="text-xs font-medium text-[var(--text-2)]">
                   {m.title}
                 </span>
                 <span
-                  className={`flex items-center gap-0.5 text-[11px] font-mono font-bold px-1.5 py-0.2 rounded-md ${
+                  className={`flex items-center gap-0.5 text-[11px] font-medium tabular-nums px-1.5 py-0.5 rounded-md border ${
                     isUp
-                      ? 'bg-[#10B981]/20 text-[#34D399]'
-                      : 'bg-[#EF4444]/20 text-[#F87171]'
+                      ? 'border-[var(--line)] text-[var(--text)]'
+                      : 'border-[var(--line)] text-[var(--text-2)]'
                   }`}
                 >
-                  {isUp ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
+                  {isUp ? <ArrowUpRight className="w-3 h-3 text-[var(--ember)]" /> : <ArrowDownRight className="w-3 h-3 text-[var(--text-2)]" />}
                   {isUp ? `+${m.delta}%` : `${m.delta}%`}
                 </span>
               </div>
 
               {/* Comparative Values */}
-              <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#384A41]/30">
+              <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[var(--line)]">
                 <div>
-                  <div className="text-[10px] uppercase text-[#859A90] font-mono">Past 7 Days</div>
-                  <div className="text-base font-black font-mono text-[#F4F7F4] light:text-[#1C221E]">
-                    {m.value7d} <span className="text-[10px] text-[#859A90] font-normal">{m.unit}</span>
+                  <div className="text-[10px] uppercase text-[var(--text-2)]">Past 7 Days</div>
+                  <div className="text-base font-medium text-[var(--text)] tabular-nums">
+                    {m.value7d} <span className="text-[10px] text-[var(--text-2)] font-normal">{m.unit}</span>
                   </div>
                 </div>
 
                 <div>
-                  <div className="text-[10px] uppercase text-[#859A90] font-mono">30D Wk Avg</div>
-                  <div className="text-base font-black font-mono text-[#859A90] light:text-[#5C655E]">
-                    {m.normalized30d} <span className="text-[10px] text-[#859A90] font-normal">{m.unit}</span>
+                  <div className="text-[10px] uppercase text-[var(--text-2)]">30D Wk Avg</div>
+                  <div className="text-base font-medium text-[var(--text-2)] tabular-nums">
+                    {m.normalized30d} <span className="text-[10px] text-[var(--text-2)] font-normal">{m.unit}</span>
                   </div>
                 </div>
               </div>
 
               {/* Comparative Mini Progress Ratio Bar */}
-              <div className="w-full h-1.5 rounded-full bg-[#242D29] overflow-hidden flex light:bg-[#E5E3DA]">
+              <div className="w-full h-1.5 rounded-full bg-[var(--surface)] overflow-hidden flex border border-[var(--line)]">
                 <div
-                  className="h-full bg-[#10B981] transition-all"
+                  className="h-full bg-[var(--primary)] transition-all duration-300"
                   style={{
                     width: `${Math.min(100, (Number(m.value7d) / (Number(m.normalized30d) || 1)) * 50)}%`
                   }}
@@ -673,7 +669,6 @@ interface RadialGaugeProps {
   subtitle: string;
   icon: React.ReactNode;
   strokeColor: string;
-  badgeLabel?: string;
 }
 
 export const RadialProgressGauge: React.FC<RadialGaugeProps> = ({
@@ -684,13 +679,13 @@ export const RadialProgressGauge: React.FC<RadialGaugeProps> = ({
   strokeColor
 }) => {
   const radius = 38;
-  const strokeWidth = 8;
+  const strokeWidth = 6;
   const circumference = 2 * Math.PI * radius;
   const clampedValue = Math.max(0, Math.min(100, Math.round(value)));
   const strokeDashoffset = circumference - (clampedValue / 100) * circumference;
 
   return (
-    <div className="flex flex-col items-center p-3.5 rounded-2xl bg-[#18201C] border border-[#384A41]/60 light:bg-[#FAF9F5] light:border-[#E5E3DA] transition-all hover:border-[#34D399]/40">
+    <div className="flex flex-col items-center p-3.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] transition-colors hover:border-[var(--line-strong)]">
       <div className="relative w-24 h-24 flex items-center justify-center">
         <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90 transform">
           {/* Track */}
@@ -699,9 +694,8 @@ export const RadialProgressGauge: React.FC<RadialGaugeProps> = ({
             cy="50"
             r={radius}
             fill="transparent"
-            stroke="#242D29"
+            stroke="var(--surface)"
             strokeWidth={strokeWidth}
-            className="light:stroke-[#E2DFD2]"
           />
           {/* Progress */}
           <circle
@@ -714,26 +708,26 @@ export const RadialProgressGauge: React.FC<RadialGaugeProps> = ({
             strokeDasharray={circumference}
             strokeDashoffset={strokeDashoffset}
             strokeLinecap="round"
-            className="transition-all duration-700 ease-out"
+            className="transition-all duration-500 ease-out"
           />
         </svg>
 
         {/* Center Text */}
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-          <div className="text-lg font-black font-mono text-[#F4F7F4] light:text-[#1C221E] tabular-nums">
+          <div className="text-base font-medium text-[var(--text)] tabular-nums">
             {clampedValue}%
           </div>
-          <div className="text-[10px] text-[#859A90] light:text-[#5C655E] flex items-center">
+          <div className="text-[10px] text-[var(--text-2)] flex items-center">
             {icon}
           </div>
         </div>
       </div>
 
       <div className="mt-2 text-center w-full">
-        <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] truncate">
+        <div className="text-xs font-medium text-[var(--text)] truncate">
           {title}
         </div>
-        <div className="text-[10px] text-[#859A90] light:text-[#5C655E] font-mono truncate mt-0.5">
+        <div className="text-[10px] text-[var(--text-2)] tabular-nums truncate mt-0.5">
           {subtitle}
         </div>
       </div>
@@ -748,29 +742,29 @@ export const RadialGaugeCluster: React.FC<{ metrics: RadialGaugeMetrics }> = ({ 
         value={metrics.focusGoalPercent}
         title="Focus Target"
         subtitle={`${metrics.averageDailyFocusMinutes}m / 120m daily`}
-        icon={<Clock className="w-2.5 h-2.5" />}
-        strokeColor="#10B981"
+        icon={<Clock className="w-3 h-3 text-[var(--ember)]" />}
+        strokeColor="var(--ember)"
       />
       <RadialProgressGauge
         value={metrics.habitConsistencyPercent}
         title="Habit Cadence"
         subtitle={`${metrics.totalActiveDays} active days`}
-        icon={<CheckCircle2 className="w-2.5 h-2.5" />}
-        strokeColor="#06B6D4"
+        icon={<CheckCircle2 className="w-3 h-3 text-[var(--cat-body)]" />}
+        strokeColor="var(--cat-body)"
       />
       <RadialProgressGauge
         value={metrics.deepWorkPercent}
         title="Deep Work"
         subtitle="Uninterrupted focus"
-        icon={<Zap className="w-2.5 h-2.5" />}
-        strokeColor="#8B5CF6"
+        icon={<Zap className="w-3 h-3 text-[var(--cat-work)]" />}
+        strokeColor="var(--cat-work)"
       />
       <RadialProgressGauge
         value={metrics.energyBalancePercent}
         title="Vitality Balance"
         subtitle="Sustainable pacing"
-        icon={<Activity className="w-2.5 h-2.5" />}
-        strokeColor="#F59E0B"
+        icon={<Activity className="w-3 h-3 text-[var(--cat-mind)]" />}
+        strokeColor="var(--cat-mind)"
       />
     </div>
   );
@@ -805,19 +799,19 @@ export const PillarRadarOverlay: React.FC<{ radarData: MultiAxisRadarData }> = (
   const activeDim = selectedAxis !== null ? radarData.dimensions[selectedAxis] : null;
 
   return (
-    <div className="p-4 rounded-3xl bg-[#1B211E]/90 border border-[#384A41]/80 shadow-md light:bg-white light:border-[#E5E3DA]">
+    <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <Compass className="w-4 h-4 text-[#34D399]" />
-          <h3 className="text-sm font-bold text-[#F4F7F4] light:text-[#1C221E]">
+          <Compass className="w-4 h-4 text-[var(--ember)]" />
+          <h3 className="text-sm font-medium text-[var(--text)]">
             Five-Pillar Equilibrium Radar
           </h3>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-mono text-[#859A90] light:text-[#5C655E] hidden sm:inline">
-            Dominant: <span className="text-[#34D399] font-bold">{radarData.dominantAxis}</span>
+          <span className="text-[11px] text-[var(--text-2)] hidden sm:inline">
+            Dominant: <span className="text-[var(--text)] font-medium">{radarData.dominantAxis}</span>
           </span>
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#10B981]/15 text-[#34D399] font-bold border border-[#10B981]/30 tabular-nums">
+          <span className="text-[10px] tabular-nums px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--ember)] font-medium border border-[var(--line)]">
             {radarData.overallSymmetryScore}% Symmetry
           </span>
         </div>
@@ -827,13 +821,6 @@ export const PillarRadarOverlay: React.FC<{ radarData: MultiAxisRadarData }> = (
         {/* Radar SVG */}
         <div className="relative w-[260px] h-[260px] shrink-0 flex items-center justify-center">
           <svg viewBox="0 0 260 260" className="w-full h-full">
-            <defs>
-              <linearGradient id="radarFillGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#10B981" stopOpacity="0.45" />
-                <stop offset="100%" stopColor="#06B6D4" stopOpacity="0.2" />
-              </linearGradient>
-            </defs>
-
             {/* Concentric grid webs */}
             {levels.map((level, lvlIdx) => {
               const gridPts = radarData.dimensions.map((_, i) => {
@@ -845,10 +832,9 @@ export const PillarRadarOverlay: React.FC<{ radarData: MultiAxisRadarData }> = (
                   key={lvlIdx}
                   points={gridPts}
                   fill="transparent"
-                  stroke="#384A41"
+                  stroke="var(--line)"
                   strokeWidth="1"
                   strokeDasharray={lvlIdx < 3 ? '3,3' : undefined}
-                  className="light:stroke-[#DDD9CE]"
                 />
               );
             })}
@@ -863,9 +849,8 @@ export const PillarRadarOverlay: React.FC<{ radarData: MultiAxisRadarData }> = (
                   y1={cy}
                   x2={x}
                   y2={y}
-                  stroke="#384A41"
+                  stroke="var(--line)"
                   strokeWidth="1"
-                  className="light:stroke-[#DDD9CE]"
                 />
               );
             })}
@@ -873,10 +858,9 @@ export const PillarRadarOverlay: React.FC<{ radarData: MultiAxisRadarData }> = (
             {/* Filled data polygon */}
             <polygon
               points={points}
-              fill="url(#radarFillGrad)"
-              stroke="#34D399"
-              strokeWidth="2.5"
-              className="drop-shadow-[0_0_8px_rgba(52,211,153,0.3)]"
+              fill="var(--surface-sunken)"
+              stroke="var(--primary)"
+              strokeWidth="2"
             />
 
             {/* Node Points & Tap Targets */}
@@ -888,23 +872,12 @@ export const PillarRadarOverlay: React.FC<{ radarData: MultiAxisRadarData }> = (
                   <circle
                     cx={x}
                     cy={y}
-                    r={isSelected ? 6 : 4}
-                    fill={dim.color || '#34D399'}
-                    stroke="#18201C"
-                    strokeWidth="2"
+                    r={isSelected ? 5 : 3.5}
+                    fill={isSelected ? 'var(--ember)' : 'var(--primary)'}
+                    stroke="var(--surface)"
+                    strokeWidth="1.5"
                     className="transition-all"
                   />
-                  {isSelected && (
-                    <circle
-                      cx={x}
-                      cy={y}
-                      r="9"
-                      fill="transparent"
-                      stroke={dim.color || '#34D399'}
-                      strokeWidth="1.5"
-                      strokeDasharray="2,2"
-                    />
-                  )}
                 </g>
               );
             })}
@@ -925,11 +898,11 @@ export const PillarRadarOverlay: React.FC<{ radarData: MultiAxisRadarData }> = (
                   textAnchor="middle"
                   dominantBaseline="central"
                   onClick={() => setSelectedAxis(isSelected ? null : i)}
-                  className={`text-[10px] font-bold cursor-pointer transition-colors ${
-                    isSelected ? 'fill-[#34D399]' : 'fill-[#859A90] light:fill-[#5C655E]'
+                  className={`text-[10px] font-medium cursor-pointer transition-colors ${
+                    isSelected ? 'fill-[var(--ember)]' : 'fill-[var(--text-2)]'
                   }`}
                 >
-                  {dim.icon} {dim.label}
+                  {dim.label}
                 </text>
               );
             })}
@@ -938,28 +911,29 @@ export const PillarRadarOverlay: React.FC<{ radarData: MultiAxisRadarData }> = (
 
         {/* Dimension Breakdown Details */}
         <div className="flex-1 w-full space-y-2">
-          <div className="text-[11px] uppercase tracking-wider text-[#859A90] light:text-[#5C655E] font-mono">
+          <div className="text-[11px] uppercase tracking-wider text-[var(--text-2)]">
             Pillar Equilibrium Spectrum
           </div>
           <div className="space-y-1.5">
             {radarData.dimensions.map((dim, i) => {
               const isSelected = selectedAxis === i;
               return (
-                <div
+                <button
                   key={dim.key}
+                  type="button"
                   onClick={() => setSelectedAxis(isSelected ? null : i)}
-                  className={`p-2 rounded-xl transition-all cursor-pointer flex items-center justify-between border ${
+                  className={`w-full p-2 min-h-[44px] rounded-lg transition-colors cursor-pointer flex items-center justify-between border ${
                     isSelected
-                      ? 'bg-[#10B981]/15 border-[#34D399]/50'
-                      : 'bg-[#18201C] border-[#384A41]/40 hover:border-[#384A41]/80 light:bg-[#FAF9F5] light:border-[#E5E3DA]'
+                      ? 'bg-[var(--surface-raised)] border-[var(--line-strong)]'
+                      : 'bg-[var(--surface-sunken)] border-[var(--line)] hover:border-[var(--line-strong)]'
                   }`}
                 >
                   <div className="flex items-center gap-2">
-                    <span className="text-base">{dim.icon}</span>
-                    <div>
-                      <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: dim.color || 'var(--primary)' }} />
+                    <div className="text-left">
+                      <div className="text-xs font-medium text-[var(--text)] flex items-center gap-1.5">
                         {dim.label}
-                        <span className="text-[10px] text-[#859A90] font-normal font-mono">
+                        <span className="text-[10px] text-[var(--text-2)] font-normal">
                           · {dim.details}
                         </span>
                       </div>
@@ -967,25 +941,25 @@ export const PillarRadarOverlay: React.FC<{ radarData: MultiAxisRadarData }> = (
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <div className="w-16 h-1.5 rounded-full bg-[#242D29] overflow-hidden light:bg-[#E5E3DA]">
+                    <div className="w-16 h-1.5 rounded-full bg-[var(--surface)] border border-[var(--line)] overflow-hidden">
                       <div
                         className="h-full rounded-full transition-all"
-                        style={{ width: `${dim.score}%`, backgroundColor: dim.color || '#34D399' }}
+                        style={{ width: `${dim.score}%`, backgroundColor: dim.color || 'var(--primary)' }}
                       />
                     </div>
-                    <span className="text-xs font-mono font-bold text-[#F4F7F4] light:text-[#1C221E] tabular-nums w-8 text-right">
+                    <span className="text-xs font-medium text-[var(--text)] tabular-nums w-8 text-right">
                       {dim.score}
                     </span>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
 
           {activeDim && (
-            <div className="p-2.5 rounded-xl bg-[#10B981]/10 border border-[#10B981]/30 text-xs text-[#34D399] flex items-center justify-between mt-2">
-              <span className="font-bold">{activeDim.icon} {activeDim.label}:</span>
-              <span className="text-[#F4F7F4] light:text-[#1C221E] font-mono">{activeDim.details} ({activeDim.score}/100)</span>
+            <div className="p-2.5 rounded-lg bg-[var(--surface-raised)] border border-[var(--line)] text-xs text-[var(--text)] flex items-center justify-between mt-2">
+              <span className="font-medium text-[var(--ember)]">{activeDim.label}:</span>
+              <span className="text-[var(--text-2)] tabular-nums">{activeDim.details} ({activeDim.score}/100)</span>
             </div>
           )}
         </div>
@@ -1008,18 +982,18 @@ export const MultivariateCorrelationsCard: React.FC<{ correlations: Multivariate
   }
 
   return (
-    <div className="p-4 rounded-3xl bg-[#1B211E]/90 border border-[#384A41]/80 shadow-md light:bg-white light:border-[#E5E3DA]">
+    <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
       <div
         className="flex items-center justify-between cursor-pointer select-none"
         onClick={() => setIsCollapsed(!isCollapsed)}
       >
         <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-[#F59E0B]" />
+          <Sparkles className="w-4 h-4 text-[var(--ember)]" />
           <div>
-            <h3 className="text-sm font-bold text-[#F4F7F4] light:text-[#1C221E]">
+            <h3 className="text-sm font-medium text-[var(--text)]">
               Multivariate Behavioral Drivers
             </h3>
-            <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+            <p className="text-[11px] text-[var(--text-2)]">
               Correlations between sleep curfews, habits, focus, and evening mood
             </p>
           </div>
@@ -1027,7 +1001,7 @@ export const MultivariateCorrelationsCard: React.FC<{ correlations: Multivariate
 
         <button
           type="button"
-          className="p-1 rounded-lg text-[#859A90] hover:text-[#F4F7F4] transition-colors"
+          className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--text-2)] hover:text-[var(--text)] transition-colors"
           aria-label={isCollapsed ? 'Expand correlations' : 'Collapse correlations'}
         >
           {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
@@ -1041,30 +1015,22 @@ export const MultivariateCorrelationsCard: React.FC<{ correlations: Multivariate
             return (
               <div
                 key={item.key}
-                className="p-3 rounded-2xl bg-[#18201C] border border-[#384A41]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 light:bg-[#FAF9F5] light:border-[#E5E3DA]"
+                className="p-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
               >
                 <div className="flex items-start gap-2.5">
-                  <span className="text-xl p-1.5 rounded-xl bg-[#242D29] shrink-0 light:bg-[#EAE7DD]">
+                  <span className="w-8 h-8 rounded-lg bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center shrink-0 text-sm">
                     {item.factorIcon}
                   </span>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                      <span className="text-xs font-medium text-[var(--text)]">
                         {item.factorName}
                       </span>
-                      <span
-                        className={`text-[9px] font-mono uppercase px-1.5 py-0.2 rounded font-semibold ${
-                          item.confidence === 'high'
-                            ? 'bg-[#10B981]/20 text-[#34D399]'
-                            : item.confidence === 'moderate'
-                            ? 'bg-[#06B6D4]/20 text-[#06B6D4]'
-                            : 'bg-[#F59E0B]/20 text-[#FBBF24]'
-                        }`}
-                      >
+                      <span className="text-[10px] uppercase px-1.5 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--line)] text-[var(--text-2)]">
                         {item.confidence} confidence
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#859A90] light:text-[#5C655E] mt-0.5">
+                    <p className="text-[11px] text-[var(--text-2)] mt-0.5">
                       {item.insightProse}
                     </p>
                   </div>
@@ -1073,16 +1039,16 @@ export const MultivariateCorrelationsCard: React.FC<{ correlations: Multivariate
                 <div className="flex items-center gap-3 self-end sm:self-center shrink-0">
                   <div className="text-right">
                     <span
-                      className={`inline-flex items-center gap-0.5 text-xs font-mono font-bold px-2 py-0.5 rounded-lg ${
+                      className={`inline-flex items-center gap-0.5 text-xs font-medium tabular-nums px-2 py-0.5 rounded-md border ${
                         isPositive
-                          ? 'bg-[#10B981]/20 text-[#34D399]'
-                          : 'bg-[#EF4444]/20 text-[#F87171]'
+                          ? 'border-[var(--line)] text-[var(--text)]'
+                          : 'border-[var(--line)] text-[var(--text-2)]'
                       }`}
                     >
-                      {isPositive ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
+                      {isPositive ? <ArrowUpRight className="w-3 h-3 text-[var(--ember)]" /> : <ArrowDownRight className="w-3 h-3 text-[var(--text-2)]" />}
                       {isPositive ? `+${item.deltaPercent}%` : `${item.deltaPercent}%`}
                     </span>
-                    <div className="text-[9px] font-mono text-[#859A90] light:text-[#5C655E] mt-0.5">
+                    <div className="text-[9px] tabular-nums text-[var(--text-2)] mt-0.5">
                       {item.sampleDays} days logged
                     </div>
                   </div>

@@ -289,14 +289,14 @@ export interface ComparativeAnalyticsSummary {
 }
 
 const CATEGORY_META: Record<string, { label: string; color: string }> = {
-  'deep-work': { label: 'Deep Work', color: '#3B82F6' },
-  'learning': { label: 'Learning & Wisdom', color: '#8B5CF6' },
-  'fitness': { label: 'Movement & Body', color: '#10B981' },
-  'mindfulness': { label: 'Mind & Somatics', color: '#06B6D4' },
-  'recovery': { label: 'Rest & Care', color: '#F59E0B' },
-  'admin': { label: 'Admin & Operations', color: '#64748B' },
-  'personal': { label: 'Personal Growth', color: '#EC4899' },
-  'spiritual': { label: 'Faith & Soul', color: '#6366F1' }
+  'deep-work': { label: 'Deep Work', color: 'var(--cat-work)' },
+  'learning': { label: 'Learning & Wisdom', color: 'var(--cat-learn)' },
+  'fitness': { label: 'Movement & Body', color: 'var(--cat-body)' },
+  'mindfulness': { label: 'Mind & Somatics', color: 'var(--cat-mind)' },
+  'recovery': { label: 'Rest & Care', color: 'var(--cat-rest)' },
+  'admin': { label: 'Admin & Operations', color: 'var(--text-2)' },
+  'personal': { label: 'Personal Growth', color: 'var(--cat-people)' },
+  'spiritual': { label: 'Faith & Soul', color: 'var(--ember)' }
 };
 
 /**
@@ -384,7 +384,7 @@ export function computeCategoryAllocation(
   const slices: CategoryAllocationSlice[] = Object.entries(categoryMap).map(([catKey, data]) => {
     const meta = CATEGORY_META[catKey] || {
       label: catKey.charAt(0).toUpperCase() + catKey.slice(1).replace('-', ' '),
-      color: '#A855F7'
+      color: 'var(--cat-learn)'
     };
     const percentage = totalMinutes > 0 ? Math.round((data.minutes / totalMinutes) * 100) : 0;
     return {
@@ -447,10 +447,10 @@ export function computeEnergyAllocation(
   });
 
   const tiers: Array<{ tier: 'high' | 'medium' | 'low' | 'recovery'; label: string; color: string }> = [
-    { tier: 'high', label: 'High Focus / Peak Flow', color: '#EF4444' },
-    { tier: 'medium', label: 'Moderate Output', color: '#F59E0B' },
-    { tier: 'low', label: 'Low Energy / Light Tasks', color: '#10B981' },
-    { tier: 'recovery', label: 'Restorative / Recovery', color: '#06B6D4' }
+    { tier: 'high', label: 'High Focus / Peak Flow', color: 'var(--danger)' },
+    { tier: 'medium', label: 'Moderate Output', color: 'var(--warn)' },
+    { tier: 'low', label: 'Low Energy / Light Tasks', color: 'var(--ok)' },
+    { tier: 'recovery', label: 'Restorative / Recovery', color: 'var(--cat-mind)' }
   ];
 
   return tiers.map(t => {
@@ -891,11 +891,11 @@ export function computeMultiAxisPillarRadar(
   const careScore = Math.min(100, Math.max(15, Math.round(careRaw * (30 / days))));
 
   const dimensions: MultiAxisRadarDimension[] = [
-    { key: 'learn', label: 'Learn & Wisdom', score: learnScore, color: '#3B82F6', icon: '🧠', details: `${learnEvents} items studied` },
-    { key: 'build', label: 'Build & Deep Flow', score: buildScore, color: '#E5A93C', icon: '⚡', details: `${completedTasks} tasks shipped` },
-    { key: 'body', label: 'Body & Vitality', score: bodyScore, color: '#3D7D62', icon: '💪', details: `${workoutSessions} workouts completed` },
-    { key: 'mind', label: 'Mind & Defusion', score: mindScore, color: '#8B5CF6', icon: '🌊', details: `${urgesSurfed} urges surfed` },
-    { key: 'care', label: 'Care & Virtues', score: careScore, color: '#14B8A6', icon: '🤝', details: `${deeds + goodDeeds} deeds logged` }
+    { key: 'learn', label: 'Learn & Wisdom', score: learnScore, color: 'var(--cat-learn)', icon: 'learn', details: `${learnEvents} items studied` },
+    { key: 'build', label: 'Build & Deep Flow', score: buildScore, color: 'var(--cat-work)', icon: 'build', details: `${completedTasks} tasks shipped` },
+    { key: 'body', label: 'Body & Vitality', score: bodyScore, color: 'var(--cat-body)', icon: 'body', details: `${workoutSessions} workouts completed` },
+    { key: 'mind', label: 'Mind & Defusion', score: mindScore, color: 'var(--cat-mind)', icon: 'mind', details: `${urgesSurfed} urges surfed` },
+    { key: 'care', label: 'Care & Virtues', score: careScore, color: 'var(--cat-people)', icon: 'care', details: `${deeds + goodDeeds} deeds logged` }
   ];
 
   // Find dominant

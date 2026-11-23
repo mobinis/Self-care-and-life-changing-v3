@@ -407,16 +407,16 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
   return (
     <div
       ref={containerRef}
-      className="relative w-full rounded-3xl bg-[#0D110F] border border-[#2B3530] overflow-hidden select-none touch-none shadow-sm flex items-center justify-center"
+      className="relative w-full rounded-3xl bg-[var(--surface-sunken)] border border-[var(--line)] overflow-hidden select-none touch-none shadow-sm flex items-center justify-center"
       style={{ height: isFullscreen ? 'calc(100vh - 120px)' : 'clamp(380px, 52vh, 520px)' }}
     >
       {/* 60 FPS Virtualized Status Overlay */}
-      <div className="absolute top-4 left-4 z-10 flex flex-col gap-1 pointer-events-none bg-[#121614]/85 backdrop-blur-md p-2.5 rounded-2xl border border-[#384A41]/60 text-[10px] text-[#859A90] font-mono shadow-sm">
-        <div className="flex items-center gap-1.5 font-bold text-emerald-400">
-          <span className="w-2 h-2 rounded-full bg-emerald-400" />
+      <div className="absolute top-4 left-4 z-10 flex flex-col gap-1 pointer-events-none bg-[var(--surface-raised)] p-2.5 rounded-2xl border border-[var(--line)] text-[10px] text-[var(--text-muted)] font-mono tabular-nums shadow-sm">
+        <div className="flex items-center gap-1.5 font-bold text-[var(--accent)]">
+          <span className="w-2 h-2 rounded-full bg-[var(--accent)]" />
           <span>Visual Map ({nodes.length} nodes)</span>
         </div>
-        <div className="flex items-center gap-2 text-[9px] text-[#F4F7F4]/80">
+        <div className="flex items-center gap-2 text-[9px] text-[var(--text-dim)]">
           <span>Visible: <span ref={renderedCountRef}>0</span> / {nodes.length}</span>
         </div>
       </div>

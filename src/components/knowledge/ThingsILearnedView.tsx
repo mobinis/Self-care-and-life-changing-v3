@@ -43,6 +43,7 @@ export const ThingsILearnedView: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
   const [itemToEdit, setItemToEdit] = useState<LearnedItem | null>(null);
+  const [confirmDeleteItemId, setConfirmDeleteItemId] = useState<string | null>(null);
 
   // Deck review states
   const [deckIndex, setDeckIndex] = useState<number>(0);
@@ -201,12 +202,13 @@ export const ThingsILearnedView: React.FC = () => {
                 Capture lessons from books, coding, workouts, or daily reflections to start practicing spaced repetition.
               </p>
               <button
+                type="button"
                 onClick={() => {
                   soundManager.playChime('click');
                   setItemToEdit(null);
                   setIsEditModalOpen(true);
                 }}
-                className="mt-2 py-2 px-4 rounded-xl bg-[var(--accent-sage)] text-white text-xs font-black shadow-xs"
+                className="mt-2 min-h-[44px] py-2.5 px-4 rounded-xl bg-[var(--accent-sage)] text-white text-xs font-black shadow-xs"
               >
                 Capture First Insight
               </button>
@@ -304,8 +306,9 @@ export const ThingsILearnedView: React.FC = () => {
                   </div>
                   <div className="grid grid-cols-4 gap-2">
                     <button
+                      type="button"
                       onClick={() => handleGradeRecall(1)}
-                      className="py-2.5 px-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30 text-xs font-bold flex flex-col items-center gap-0.5 active:scale-95 transition-all"
+                      className="min-h-[44px] py-2.5 px-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30 text-xs font-bold flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-all"
                     >
                       <span className="text-sm">❌</span>
                       <span>Forgot</span>
@@ -313,8 +316,9 @@ export const ThingsILearnedView: React.FC = () => {
                     </button>
 
                     <button
+                      type="button"
                       onClick={() => handleGradeRecall(3)}
-                      className="py-2.5 px-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-xs font-bold flex flex-col items-center gap-0.5 active:scale-95 transition-all"
+                      className="min-h-[44px] py-2.5 px-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-xs font-bold flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-all"
                     >
                       <span className="text-sm">⚡</span>
                       <span>Hard</span>
@@ -322,8 +326,9 @@ export const ThingsILearnedView: React.FC = () => {
                     </button>
 
                     <button
+                      type="button"
                       onClick={() => handleGradeRecall(4)}
-                      className="py-2.5 px-2 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/30 text-xs font-bold flex flex-col items-center gap-0.5 active:scale-95 transition-all"
+                      className="min-h-[44px] py-2.5 px-2 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/30 text-xs font-bold flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-all"
                     >
                       <span className="text-sm">👍</span>
                       <span>Good</span>
@@ -331,8 +336,9 @@ export const ThingsILearnedView: React.FC = () => {
                     </button>
 
                     <button
+                      type="button"
                       onClick={() => handleGradeRecall(5)}
-                      className="py-2.5 px-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-xs font-bold flex flex-col items-center gap-0.5 active:scale-95 transition-all"
+                      className="min-h-[44px] py-2.5 px-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-xs font-bold flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-all"
                     >
                       <span className="text-sm">💎</span>
                       <span>Perfect</span>
@@ -367,11 +373,12 @@ export const ThingsILearnedView: React.FC = () => {
               {pillars.map(p => (
                 <button
                   key={p.id}
+                  type="button"
                   onClick={() => {
                     soundManager.playChime('click');
                     setSelectedPillar(p.id);
                   }}
-                  className={`py-1.5 px-3 rounded-xl text-xs font-bold shrink-0 transition-all flex items-center gap-1.5 ${
+                  className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold shrink-0 transition-all flex items-center gap-1.5 ${
                     selectedPillar === p.id
                       ? 'bg-[var(--accent-sage)] text-white shadow-xs'
                       : 'bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -437,17 +444,41 @@ export const ThingsILearnedView: React.FC = () => {
                         >
                           <Edit2 className="w-4 h-4" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            soundManager.playChime('click');
-                            deleteLearnedItem(item.id);
-                          }}
-                          aria-label={`Delete ${item.title}`}
-                          className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-muted)] hover:text-rose-500 hover:bg-[var(--surface-card-warm)] flex items-center justify-center"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {confirmDeleteItemId === item.id ? (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                soundManager.playChime('click');
+                                deleteLearnedItem(item.id);
+                                setConfirmDeleteItemId(null);
+                              }}
+                              aria-label={`Confirm delete ${item.title}`}
+                              className="min-h-[44px] px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center"
+                            >
+                              Confirm delete
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteItemId(null)}
+                              className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-primary)] flex items-center justify-center"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundManager.playChime('click');
+                              setConfirmDeleteItemId(item.id);
+                            }}
+                            aria-label={`Delete ${item.title}`}
+                            className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-muted)] hover:text-rose-500 hover:bg-[var(--surface-card-warm)] flex items-center justify-center"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     </div>
 

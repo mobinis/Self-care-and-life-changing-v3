@@ -748,9 +748,12 @@ export const SeedData = {
         }
       ],
       themePersonalization: {
-        activePreset: 'modern_glass',
+        activePreset: 'ink_ember_default',
+        preset: 'ink_ember_default',
         layoutDensity: 'comfortable',
-        accentColor: '#87A96B',
+        density: 'comfortable',
+        desktopLayoutMode: 'phone',
+        accentColor: '#E4572E',
         borderRadiusFactor: 1.0,
         reducedMotion: false,
         screenOverrides: {}

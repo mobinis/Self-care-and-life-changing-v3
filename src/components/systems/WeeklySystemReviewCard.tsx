@@ -104,19 +104,19 @@ export const WeeklySystemReviewCard: React.FC<WeeklySystemReviewCardProps> = ({
   return (
     <section
       aria-label="Weekly life systems review"
-      className="glass-card rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5 shadow-[var(--shadow-card)] space-y-4"
+      className="glass-card rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 space-y-4"
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)]">
-            <Sparkles className="h-4 w-4" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[var(--surface-sunken)] text-[var(--ember-text)] border border-[var(--line)]">
+            <Sparkles className="h-4 w-4 stroke-[1.75]" />
           </div>
           <div>
-            <h3 className="text-sm font-black text-[var(--text-primary)]">
+            <h3 className="text-sm font-medium text-[var(--text)]">
               Weekly Life Systems Review
             </h3>
-            <p className="text-[11px] text-[var(--text-muted)]">
+            <p className="text-[11px] text-[var(--text-2)]">
               Repeatable consistency & gentle adjustments based on friction
             </p>
           </div>
@@ -125,30 +125,30 @@ export const WeeklySystemReviewCard: React.FC<WeeklySystemReviewCardProps> = ({
         <button
           type="button"
           onClick={() => (onOpenSystemsTab ? onOpenSystemsTab() : setActiveTab('growth'))}
-          className="min-h-[44px] flex items-center gap-1 text-xs font-bold text-[var(--accent-sage)] hover:underline px-1"
+          className="min-h-[44px] flex items-center gap-1 text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] hover:underline px-2 rounded-[10px]"
         >
           <span>Manage Systems</span>
-          <ArrowRight className="h-3.5 w-3.5" />
+          <ArrowRight className="h-3.5 w-3.5 stroke-[1.75]" />
         </button>
       </div>
 
       {/* Compact Stats Summary */}
       <div className="grid grid-cols-3 gap-2.5 text-xs">
-        <div className="rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] p-2.5">
-          <span className="text-[10px] font-bold text-[var(--text-muted)] block">Active Systems</span>
-          <span className="text-base font-black text-[var(--text-primary)]">
+        <div className="rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] p-2.5">
+          <span className="text-[10px] font-medium text-[var(--text-2)] block">Active Systems</span>
+          <span className="text-base font-medium text-[var(--text)] tabular-nums">
             {overview.totalActiveSystems}
           </span>
         </div>
-        <div className="rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] p-2.5">
-          <span className="text-[10px] font-bold text-[var(--accent-sage)] block">Avg Active Days</span>
-          <span className="text-base font-black text-[var(--accent-sage)]">
+        <div className="rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] p-2.5">
+          <span className="text-[10px] font-medium text-[var(--ok)] block">Avg Active Days</span>
+          <span className="text-base font-medium text-[var(--ok)] tabular-nums">
             {overview.averageActiveDaysThisWeek} / 7
           </span>
         </div>
-        <div className="rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] p-2.5">
-          <span className="text-[10px] font-bold text-[var(--accent-amber)] block">Needs Adjust</span>
-          <span className="text-base font-black text-[var(--accent-amber)]">
+        <div className="rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] p-2.5">
+          <span className="text-[10px] font-medium text-[var(--warn)] block">Needs Adjust</span>
+          <span className="text-base font-medium text-[var(--warn)] tabular-nums">
             {overview.systemsNeedingAdjustment.length}
           </span>
         </div>
@@ -157,43 +157,42 @@ export const WeeklySystemReviewCard: React.FC<WeeklySystemReviewCardProps> = ({
       {/* Systems Needing Adjustment (Friction -> Forward Adaptation) */}
       {overview.systemsNeedingAdjustment.length > 0 && (
         <div className="space-y-2">
-          <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-300 px-0.5">
-            <AlertCircle className="h-3.5 w-3.5" />
+          <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-[var(--warn)] px-0.5">
+            <AlertCircle className="h-3.5 w-3.5 stroke-[1.75]" />
             <span>Suggested Adjustments</span>
           </div>
           {overview.systemsNeedingAdjustment.map(item => (
             <div
               key={item.system.id}
-              className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              className="rounded-[10px] border border-[var(--warn)]/35 bg-[var(--surface-sunken)] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg overflow-hidden">
+                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] overflow-hidden border border-[var(--line)] bg-[var(--surface)]">
                     <EntityIcon
                       icon={item.system.icon}
-                      fallback="⚙️"
                       alt={item.system.name}
-                      sizeClass="w-6 h-6 rounded-lg object-cover"
+                      sizeClass="w-6 h-6 rounded-[8px] object-cover"
                       textClass="text-base leading-none"
                     />
                   </div>
-                  <span className="text-xs font-black text-[var(--text-primary)]">
+                  <span className="text-xs font-medium text-[var(--text)]">
                     {item.system.name}
                   </span>
-                  <span className="rounded-md bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                  <span className="rounded-[8px] bg-[var(--surface)] border border-[var(--warn)]/30 px-1.5 py-0.5 text-[10px] font-medium text-[var(--warn)] tabular-nums">
                     {item.summary.frictionCount} friction events
                   </span>
                 </div>
-                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                <p className="text-xs text-[var(--text-2)] leading-relaxed">
                   {item.adjustmentNote}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => handleOpenEdit(item.system)}
-                className="min-h-[44px] shrink-0 flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-amber)] hover:opacity-95 px-3.5 py-2 text-xs font-bold text-white transition-all active:scale-[0.98]"
+                className="min-h-[44px] shrink-0 flex items-center justify-center gap-1.5 rounded-[10px] bg-[var(--primary)] hover:opacity-90 px-3.5 py-2 text-xs font-medium text-[var(--on-primary)] transition-colors"
               >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <SlidersHorizontal className="h-3.5 w-3.5 stroke-[1.75]" />
                 <span>Edit system</span>
               </button>
             </div>
@@ -204,46 +203,45 @@ export const WeeklySystemReviewCard: React.FC<WeeklySystemReviewCardProps> = ({
       {/* Active Systems Weekly Rhythm List */}
       {overview.items.length > 0 && (
         <div className="space-y-2">
-          <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[var(--text-muted)] px-0.5">
-            <Calendar className="h-3.5 w-3.5 text-[var(--accent-sage)]" />
+          <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)] px-0.5">
+            <Calendar className="h-3.5 w-3.5 text-[var(--text-2)] stroke-[1.75]" />
             <span>This Week by System</span>
           </div>
           <div className="space-y-1.5">
             {overview.items.map(item => (
               <div
                 key={item.system.id}
-                className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card-warm)] px-3.5 py-2.5"
+                className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--line)] bg-[var(--surface-sunken)] px-3.5 py-2.5"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg overflow-hidden">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] overflow-hidden border border-[var(--line)] bg-[var(--surface)]">
                     <EntityIcon
                       icon={item.system.icon}
-                      fallback="⚙️"
                       alt={item.system.name}
-                      sizeClass="w-7 h-7 rounded-lg object-cover"
+                      sizeClass="w-7 h-7 rounded-[8px] object-cover"
                       textClass="text-lg leading-none"
                     />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[var(--text-primary)] truncate">
+                    <p className="text-xs font-medium text-[var(--text)] truncate">
                       {item.system.name}
                     </p>
-                    <p className="text-[10px] text-[var(--text-muted)] truncate">
+                    <p className="text-[10px] text-[var(--text-2)] truncate">
                       Minimum: {item.system.minimum.title}
                     </p>
                     {item.system.weeklyReviewPrompt && (
-                      <p className="text-[10px] text-[var(--accent-sage)] truncate mt-0.5">
+                      <p className="text-[10px] text-[var(--ember-text)] truncate mt-0.5">
                         Focus prompt: {item.system.weeklyReviewPrompt}
                       </p>
                     )}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-xs font-bold text-[var(--accent-sage)]">
+                  <span className="text-xs font-medium text-[var(--text)] tabular-nums">
                     {item.summary.activeDaysThisWeek}/7 days
                   </span>
                   {item.summary.status === 'standard_completed' || item.summary.status === 'minimum_kept_alive' ? (
-                    <CheckCircle2 className="h-4 w-4 text-[var(--accent-sage)]" />
+                    <CheckCircle2 className="h-4 w-4 text-[var(--ok)] stroke-[1.75]" />
                   ) : null}
                 </div>
               </div>
@@ -258,19 +256,19 @@ export const WeeklySystemReviewCard: React.FC<WeeklySystemReviewCardProps> = ({
           type="button"
           aria-expanded={showReflectionQuestions}
           onClick={() => setShowReflectionQuestions(prev => !prev)}
-          className="min-h-[44px] w-full flex items-center justify-between rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] px-3.5 py-2 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+          className="min-h-[44px] w-full flex items-center justify-between rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] px-3.5 py-2 text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] transition-colors"
         >
           <span className="flex items-center gap-2">
-            <MessageSquare className="h-3.5 w-3.5 text-[var(--accent-sage)]" />
-            <span>Weekly Reflection Questions ({reflectionQuestions.length} prompts)</span>
+            <MessageSquare className="h-3.5 w-3.5 text-[var(--text-2)] stroke-[1.75]" />
+            <span className="tabular-nums">Weekly Reflection Questions ({reflectionQuestions.length} prompts)</span>
           </span>
-          {showReflectionQuestions ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          {showReflectionQuestions ? <ChevronUp className="h-4 w-4 stroke-[1.75]" /> : <ChevronDown className="h-4 w-4 stroke-[1.75]" />}
         </button>
 
         {showReflectionQuestions && (
-          <ol className="mt-2.5 space-y-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card-warm)] p-3.5 list-decimal list-inside">
+          <ol className="mt-2.5 space-y-2 rounded-[10px] border border-[var(--line)] bg-[var(--surface-sunken)] p-3.5 list-decimal list-inside">
             {reflectionQuestions.map((question, idx) => (
-              <li key={idx} className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              <li key={idx} className="text-xs text-[var(--text-2)] leading-relaxed">
                 {question}
               </li>
             ))}

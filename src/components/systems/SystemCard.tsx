@@ -3,7 +3,7 @@ import type { LifeSystem, SystemLevel } from '../../types/systems';
 import type { SystemStatusSummary } from '../../utils/systemSelectors';
 import { getEffectivePracticeForAction, formatPauseReasonLabel } from '../../utils/systemSelectors';
 import type { NodeItem } from '../../types';
-import { Sparkles, ArrowRight, RotateCcw, AlertCircle, PauseCircle, CheckCircle2 } from 'lucide-react';
+import { Sparkles, ArrowRight, RotateCcw, AlertCircle, PauseCircle, CheckCircle2, Bell, Clock } from 'lucide-react';
 import { EntityIcon } from '../common/EntityIcon';
 
 interface SystemCardProps {
@@ -29,69 +29,69 @@ export const SystemCard: React.FC<SystemCardProps> = ({
   const statusConfig = {
     not_started: {
       label: 'Not started',
-      color: 'bg-[var(--surface-card-warm)] text-[var(--text-muted)] border-[var(--border-subtle)]',
+      color: 'bg-[var(--surface-sunken)] text-[var(--text-2)] border-[var(--line)]',
       actionLabel: 'Do minimum',
       actionLevel: 'minimum' as SystemLevel,
       actionIcon: Sparkles,
-      buttonStyle: 'bg-[var(--accent-sage)] hover:opacity-95 text-white shadow-sm',
+      buttonStyle: 'bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)]',
     },
     minimum_kept_alive: {
       label: 'Minimum kept alive',
-      color: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+      color: 'bg-[var(--surface-sunken)] text-[var(--ok)] border-[var(--line-strong)]',
       actionLabel: 'Do standard',
       actionLevel: 'standard' as SystemLevel,
       actionIcon: ArrowRight,
-      buttonStyle: 'bg-[var(--accent-sage)] hover:opacity-95 text-white shadow-sm',
+      buttonStyle: 'bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)]',
     },
     standard_completed: {
       label: 'Standard complete',
-      color: 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/35',
+      color: 'bg-[var(--surface-sunken)] text-[var(--ok)] border-[var(--line-strong)]',
       actionLabel: system.stretch ? 'Do stretch' : 'Completed',
       actionLevel: (system.stretch ? 'stretch' : 'standard') as SystemLevel,
       actionIcon: CheckCircle2,
       buttonStyle: system.stretch
-        ? 'bg-[var(--accent-amber)] hover:opacity-95 text-white shadow-sm'
-        : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] border border-[var(--border-subtle)] cursor-default',
+        ? 'bg-[var(--ember)] hover:opacity-90 text-white'
+        : 'bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)] cursor-default',
     },
     stretch_available: {
       label: 'Standard complete · Stretch ready',
-      color: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+      color: 'bg-[var(--ember-soft)] text-[var(--ember-text)] border-[var(--ember)]/30',
       actionLabel: 'Do stretch',
       actionLevel: 'stretch' as SystemLevel,
       actionIcon: Sparkles,
-      buttonStyle: 'bg-[var(--accent-amber)] hover:opacity-95 text-white shadow-sm',
+      buttonStyle: 'bg-[var(--ember)] hover:opacity-90 text-white',
     },
     recovery_available: {
       label: 'Recovery available',
-      color: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30',
-      actionLabel: 'Do recovery',
+      color: 'bg-[var(--ember-soft)] text-[var(--ember-text)] border-[var(--ember)]/30',
+      actionLabel: 'Recover',
       actionLevel: 'minimum' as SystemLevel,
       actionIcon: RotateCcw,
-      buttonStyle: 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm',
+      buttonStyle: 'bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)]',
     },
     needs_adjustment: {
       label: 'Needs adjustment',
-      color: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+      color: 'bg-[var(--surface-sunken)] text-[var(--warn)] border-[var(--warn)]/35',
       actionLabel: 'Do minimum',
       actionLevel: 'minimum' as SystemLevel,
       actionIcon: AlertCircle,
-      buttonStyle: 'bg-[var(--accent-amber)] hover:opacity-95 text-white shadow-sm',
+      buttonStyle: 'bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)]',
     },
     paused: {
       label: pausedLabel,
-      color: 'bg-[var(--surface-card-warm)] text-[var(--text-muted)] border-[var(--border-subtle)]',
+      color: 'bg-[var(--surface-sunken)] text-[var(--text-2)] border-[var(--line)]',
       actionLabel: pausedLabel,
       actionLevel: 'minimum' as SystemLevel,
       actionIcon: PauseCircle,
-      buttonStyle: 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)]',
+      buttonStyle: 'bg-[var(--surface-sunken)] text-[var(--text-2)]',
     },
   }[summary.status] || {
     label: 'Not started',
-    color: 'bg-[var(--surface-card-warm)] text-[var(--text-muted)] border-[var(--border-subtle)]',
+    color: 'bg-[var(--surface-sunken)] text-[var(--text-2)] border-[var(--line)]',
     actionLabel: 'Do minimum',
     actionLevel: 'minimum' as SystemLevel,
     actionIcon: Sparkles,
-    buttonStyle: 'bg-[var(--accent-sage)] text-white',
+    buttonStyle: 'bg-[var(--primary)] text-[var(--on-primary)]',
   };
 
   const ActionIcon = statusConfig.actionIcon;
@@ -123,32 +123,33 @@ export const SystemCard: React.FC<SystemCardProps> = ({
 
   return (
     <article
-      className="glass-card group relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5 shadow-[var(--shadow-card)] transition-all duration-200 hover:border-[var(--accent-sage)]/40"
+      className="glass-card group relative overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 transition-colors hover:border-[var(--line-strong)]"
       aria-label={`Life system: ${system.name}`}
     >
       {/* Top Meta & Status Row */}
       <div className="flex items-center justify-between gap-2 flex-wrap mb-2.5">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[10px] font-black uppercase tracking-wider text-[var(--accent-sage)]">
+          <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--text-2)]">
             Life System
           </span>
           {system.priority === 'essential' && (
-            <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-600 dark:text-rose-300 border border-rose-500/25">
-              Essential
+            <span className="rounded-[8px] bg-[var(--surface-sunken)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-2)] border border-[var(--line)]">
+              Priority
             </span>
           )}
           {reminderCount > 0 && (
             <span
               title="Read-only reminder reference (managed in Reminders)"
-              className="rounded-full bg-[var(--surface-card-warm)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-muted)] border border-[var(--border-subtle)]"
+              className="inline-flex items-center gap-1 rounded-[8px] bg-[var(--surface-sunken)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-2)] border border-[var(--line)]"
             >
-              🔔 Reminder ref
+              <Bell className="w-3 h-3 text-[var(--ember-text)] stroke-[1.75]" />
+              <span>Reminder ref</span>
             </span>
           )}
         </div>
 
         <span
-          className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusConfig.color}`}
+          className={`shrink-0 rounded-[8px] border px-2.5 py-0.5 text-[11px] font-medium ${statusConfig.color}`}
         >
           {statusConfig.label}
         </span>
@@ -156,21 +157,20 @@ export const SystemCard: React.FC<SystemCardProps> = ({
 
       {/* System Identity Header */}
       <div className="flex items-start gap-3 min-w-0">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--surface-card-warm)] overflow-hidden border border-[var(--border-subtle)] shadow-xs">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-[var(--surface-sunken)] overflow-hidden border border-[var(--line)]">
           <EntityIcon
             icon={system.icon}
-            fallback="⚙️"
             alt={system.name}
-            sizeClass="w-11 h-11 rounded-2xl object-cover"
+            sizeClass="w-11 h-11 rounded-[10px] object-cover"
             textClass="text-2xl leading-none"
           />
         </div>
         <div className="min-w-0 flex-1">
-          <h3 className="text-base font-black text-[var(--text-primary)] leading-snug break-words">
+          <h3 className="text-base font-medium text-[var(--text)] leading-snug break-words">
             {system.name}
           </h3>
           {system.purpose && (
-            <p className="mt-1 text-xs text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
+            <p className="mt-1 text-xs text-[var(--text-2)] line-clamp-2 leading-relaxed">
               {system.purpose}
             </p>
           )}
@@ -178,10 +178,10 @@ export const SystemCard: React.FC<SystemCardProps> = ({
       </div>
 
       {/* Current Smallest Action Card */}
-      <div className="mt-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card-warm)] p-3.5">
-        <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] font-semibold">
-          <span className="flex items-center gap-1.5 text-[var(--accent-sage)]">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent-sage)]" />
+      <div className="mt-3.5 rounded-[10px] border border-[var(--line)] bg-[var(--surface-sunken)] p-3.5">
+        <div className="flex items-center justify-between text-[11px] text-[var(--text-2)] font-medium">
+          <span className="flex items-center gap-1.5 text-[var(--ember-text)]">
+            <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--ember)]" />
             {summary.status === 'paused'
               ? pausedLabel
               : summary.status === 'recovery_available'
@@ -195,44 +195,45 @@ export const SystemCard: React.FC<SystemCardProps> = ({
               : 'Smallest Useful Action'}
           </span>
           {system.preferredTime && system.preferredTime !== 'anytime' && (
-            <span className="capitalize text-[10px]">
-              ⏰ {system.preferredTime}
+            <span className="capitalize text-[10px] inline-flex items-center gap-1 text-[var(--text-2)]">
+              <Clock className="w-3 h-3 stroke-[1.75]" />
+              <span>{system.preferredTime}</span>
             </span>
           )}
         </div>
 
-        <p className="mt-1 text-sm font-bold text-[var(--text-primary)]">
+        <p className="mt-1 text-sm font-medium text-[var(--text)]">
           {currentActionText}
         </p>
         {currentActionSubtext && (
-          <p className="mt-0.5 text-xs text-[var(--text-secondary)] line-clamp-1">
+          <p className="mt-0.5 text-xs text-[var(--text-2)] line-clamp-1">
             {currentActionSubtext}
           </p>
         )}
 
         {system.trigger && (
-          <div className="mt-2 flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] bg-[var(--surface-card)] rounded-xl px-2.5 py-1 border border-[var(--border-subtle)]">
-            <span className="text-[var(--text-muted)] shrink-0">Anchor:</span>
-            <span className="line-clamp-1 font-medium">{system.trigger}</span>
+          <div className="mt-2 flex items-center gap-1.5 text-[11px] text-[var(--text-2)] bg-[var(--surface)] rounded-[8px] px-2.5 py-1 border border-[var(--line)]">
+            <span className="text-[var(--text-2)] shrink-0">Anchor:</span>
+            <span className="line-clamp-1 font-medium text-[var(--text)]">{system.trigger}</span>
           </div>
         )}
       </div>
 
       {/* Weekly Rhythm & Friction Stats */}
-      <div className="mt-3 flex items-center justify-between gap-2 text-xs text-[var(--text-muted)] px-0.5 flex-wrap">
+      <div className="mt-3 flex items-center justify-between gap-2 text-xs text-[var(--text-2)] px-0.5 flex-wrap">
         <div className="flex items-center gap-2.5 flex-wrap">
-          <span className="text-[11px]">
-            <span className="text-[var(--accent-sage)] font-bold">{summary.activeDaysThisWeek}/7</span> active days this week
+          <span className="text-[11px] tabular-nums">
+            <span className="text-[var(--text)] font-medium">{summary.activeDaysThisWeek}/7</span> active days this week
           </span>
           {summary.frictionCount > 0 && (
-            <span className="rounded-lg bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300 border border-amber-500/25">
+            <span className="rounded-[8px] bg-[var(--surface-sunken)] px-2 py-0.5 text-[10px] font-medium text-[var(--warn)] border border-[var(--warn)]/30 tabular-nums">
               {summary.frictionCount} friction logged
             </span>
           )}
         </div>
 
         {(!canExecuteAction || summary.missingPracticeIds.length > 0) && (
-          <span className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
+          <span className="text-[10px] text-[var(--warn)] font-medium">
             {!canExecuteAction ? 'Link a practice to log completion' : 'Practice missing'}
           </span>
         )}
@@ -246,23 +247,23 @@ export const SystemCard: React.FC<SystemCardProps> = ({
             disabled={!canExecuteAction}
             onClick={() => canExecuteAction && onDoAction(system, statusConfig.actionLevel)}
             title={!canExecuteAction ? 'Link an existing practice in system details to log completion' : undefined}
-            className={`min-h-[44px] flex-1 flex items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed ${statusConfig.buttonStyle}`}
+            className={`min-h-[44px] flex-1 flex items-center justify-center gap-2 rounded-[10px] px-4 py-2.5 text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${statusConfig.buttonStyle}`}
             aria-label={
               canExecuteAction
                 ? `${statusConfig.actionLabel} for ${system.name}`
                 : `Link a practice for ${system.name}`
             }
           >
-            <ActionIcon className="h-4 w-4 shrink-0" />
+            <ActionIcon className="h-4 w-4 shrink-0 stroke-[1.75]" />
             <span>{canExecuteAction ? statusConfig.actionLabel : 'Link a practice'}</span>
           </button>
         ) : (
           <button
             type="button"
             onClick={() => onOpen(system)}
-            className="min-h-[44px] flex-1 flex items-center justify-center gap-2 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] px-4 py-2.5 text-xs font-bold text-[var(--text-primary)] transition-all active:scale-[0.98]"
+            className="min-h-[44px] flex-1 flex items-center justify-center gap-2 rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] px-4 py-2.5 text-xs font-medium text-[var(--text)] transition-colors"
           >
-            <CheckCircle2 className="h-4 w-4 text-[var(--accent-sage)]" />
+            <CheckCircle2 className="h-4 w-4 text-[var(--ok)] stroke-[1.75]" />
             <span>{summary.status === 'paused' ? `${pausedLabel} · Open` : 'Completed · View'}</span>
           </button>
         )}
@@ -270,7 +271,7 @@ export const SystemCard: React.FC<SystemCardProps> = ({
         <button
           type="button"
           onClick={() => onOpen(system)}
-          className="min-h-[44px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card-warm)] hover:border-[var(--accent-sage)] px-4 py-2.5 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all active:scale-[0.98]"
+          className="min-h-[44px] rounded-[10px] border border-[var(--line)] bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] px-4 py-2.5 text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] transition-colors"
           aria-label={`Open ${system.name}`}
         >
           Open
@@ -279,3 +280,4 @@ export const SystemCard: React.FC<SystemCardProps> = ({
     </article>
   );
 };
+

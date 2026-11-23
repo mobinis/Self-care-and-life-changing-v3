@@ -10,15 +10,15 @@ import {
 export const TIMEBLOCKING_STORAGE_KEY = 'sch_timeblocking_v1';
 
 export const DEFAULT_CATEGORY_REGISTRY: CategoryTag[] = [
-  { id: 'deep-work', name: 'Deep Work / Goals', colorClass: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20', icon: '🟢' },
-  { id: 'admin', name: 'Admin / Chores', colorClass: 'bg-slate-500/10 text-slate-400 border-slate-500/20', icon: '🔵' },
-  { id: 'recovery', name: 'Active Recovery / Rest', colorClass: 'bg-purple-500/10 text-purple-400 border-purple-500/20', icon: '🟣' },
-  { id: 'personal', name: 'Personal / Routine', colorClass: 'bg-amber-500/10 text-amber-400 border-amber-500/20', icon: '🟡' },
-  { id: 'urgent', name: 'Urgent / High Priority', colorClass: 'bg-rose-500/10 text-rose-400 border-rose-500/20', icon: '🔴' },
-  { id: 'creative', name: 'Creative / Passion', colorClass: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20', icon: '🎨' },
-  { id: 'fitness', name: 'Health & Fitness', colorClass: 'bg-teal-500/10 text-teal-400 border-teal-500/20', icon: '🏃' },
-  { id: 'social', name: 'Social & Family', colorClass: 'bg-pink-500/10 text-pink-400 border-pink-500/20', icon: '👥' },
-  { id: 'buffer', name: 'Buffer / Transition', colorClass: 'bg-sky-500/10 text-sky-400 border-sky-500/20', icon: '🛡️' }
+  { id: 'deep-work', name: 'Deep Work / Goals', colorClass: 'bg-[var(--surface-sunken)] text-[var(--cat-work)] border-[var(--line)]', icon: '•' },
+  { id: 'admin', name: 'Admin / Chores', colorClass: 'bg-[var(--surface-sunken)] text-[var(--text-2)] border-[var(--line)]', icon: '•' },
+  { id: 'recovery', name: 'Active Recovery / Rest', colorClass: 'bg-[var(--surface-sunken)] text-[var(--cat-rest)] border-[var(--line)]', icon: '•' },
+  { id: 'personal', name: 'Personal / Routine', colorClass: 'bg-[var(--surface-sunken)] text-[var(--ember-text)] border-[var(--line)]', icon: '•' },
+  { id: 'urgent', name: 'Urgent / High Priority', colorClass: 'bg-[var(--ember-soft)] text-[var(--danger)] border-[var(--danger)]/30', icon: '•' },
+  { id: 'creative', name: 'Creative / Passion', colorClass: 'bg-[var(--surface-sunken)] text-[var(--cat-learn)] border-[var(--line)]', icon: '•' },
+  { id: 'fitness', name: 'Health & Fitness', colorClass: 'bg-[var(--surface-sunken)] text-[var(--cat-body)] border-[var(--line)]', icon: '•' },
+  { id: 'social', name: 'Social & Family', colorClass: 'bg-[var(--surface-sunken)] text-[var(--cat-people)] border-[var(--line)]', icon: '•' },
+  { id: 'buffer', name: 'Buffer / Transition', colorClass: 'bg-[var(--surface-sunken)] text-[var(--cat-mind)] border-[var(--line)]', icon: '•' }
 ];
 
 export const TIMELINE_HOURLY_SLOTS = [
@@ -991,9 +991,9 @@ export function addCustomCategory(
   const newCat: CategoryTag = {
     id: catId,
     name: category.name.trim() || 'Custom Category',
-    icon: category.icon || '🏷️',
-    colorClass: category.colorClass || 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-    hexColor: category.hexColor || '#F59E0B',
+    icon: category.icon || '•',
+    colorClass: category.colorClass || 'bg-[var(--surface-sunken)] text-[var(--ember-text)] border-[var(--line)]',
+    hexColor: category.hexColor || 'var(--ember)',
     isCustom: true,
     isArchived: false
   };

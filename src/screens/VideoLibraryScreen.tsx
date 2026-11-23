@@ -12,17 +12,19 @@ import {
   ExternalLink,
   Clock,
   Sparkles,
-  Tag,
   BookOpen,
   CheckCircle,
   Timer,
   Pause,
-  RotateCcw
+  RotateCcw,
+  Mic,
+  Calendar
 } from 'lucide-react';
 import { VideoResourceItem } from '../types';
 import { soundManager } from '../utils/soundHaptics';
 import { AddMasterclassModal } from '../components/video/AddMasterclassModal';
 import { createSchedulePrefillFromVideo } from '../utils/recordInterconnectionHelpers';
+import { EntityIcon } from '../components/common/EntityIcon';
 
 export const VideoLibraryScreen: React.FC = () => {
   const {
@@ -48,15 +50,15 @@ export const VideoLibraryScreen: React.FC = () => {
   const [isTimerRunning, setIsTimerRunning] = useState(false);
 
   useEffect(() => {
-    let interval: any = null;
+    let interval: ReturnType<typeof setInterval> | null = null;
     if (isTimerRunning) {
       interval = setInterval(() => {
         setTimerSeconds(s => s + 1);
       }, 1000);
-    } else {
-      clearInterval(interval);
     }
-    return () => clearInterval(interval);
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [isTimerRunning]);
 
   const formatTimer = (totalSec: number) => {
@@ -87,7 +89,7 @@ export const VideoLibraryScreen: React.FC = () => {
   const handleSaveVideoNote = () => {
     if (!activeVideo) return;
     saveVideoNote(activeVideo.id, videoNote);
-    showToast('Video notes saved!');
+    showToast('Video notes saved.');
     soundManager.playChime('click');
   };
 
@@ -159,26 +161,27 @@ export const VideoLibraryScreen: React.FC = () => {
   return (
     <div className="flex flex-col gap-4">
       {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-sm light:bg-white light:border-[#E5E3DA]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
         <div>
-          <h2 className="text-lg font-black text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-2">
-            <span>🎥</span>
+          <h2 className="text-lg font-semibold text-[var(--text)] flex items-center gap-2 flex-wrap tracking-tight">
+            <Video className="w-5 h-5 stroke-[1.75] text-[var(--ember-text)]" />
             <span>Masterclasses & Video Guides</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-[#242D29] text-[#E5A93C] border border-[#384A41] font-bold light:bg-[#EFECE6] light:border-[#E5E3DA]">
+            <span className="text-xs px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--ember-text)] border border-[var(--line)] font-medium tabular-nums">
               {state.videoResources.length} lectures
             </span>
           </h2>
-          <p className="text-xs text-[#859A90] light:text-[#5C655E] mt-0.5">
-            Curated talks & masterclasses on high-stakes communication, active listening, polyvagal theory & nervous system regulation
+          <p className="text-xs text-[var(--text-2)] mt-1 leading-relaxed">
+            Curated talks on communication, active listening, polyvagal regulation, and steady focus
           </p>
         </div>
 
         {/* Action Button: Add from Link */}
         <button
+          type="button"
           onClick={() => setIsAddModalOpen(true)}
-          className="self-start sm:self-auto px-4 py-2.5 rounded-2xl bg-[#E5A93C] text-[#121413] hover:bg-[#D4982B] text-xs font-black flex items-center gap-1.5 shadow-md active:scale-95 transition-all whitespace-nowrap"
+          className="min-h-[44px] self-start sm:self-auto px-4 py-2.5 rounded-lg bg-[var(--ember)] text-white hover:opacity-90 text-xs font-semibold flex items-center gap-1.5 transition-opacity whitespace-nowrap"
         >
-          <Plus className="w-4 h-4 stroke-[2.5]" />
+          <Plus className="w-4 h-4 stroke-[2]" />
           <span>Add Masterclass from Link</span>
         </button>
       </div>
@@ -186,20 +189,22 @@ export const VideoLibraryScreen: React.FC = () => {
       {/* Filter and Search Shelf */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
         <div className="relative flex-1">
-          <Search className="w-3.5 h-3.5 text-[#859A90] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 stroke-[1.75] text-[var(--text-2)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
-            placeholder="Search by topic, speaker (Huberman, Voss...), or #tag..."
+            placeholder="Search by topic, speaker, or tag..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-none focus:border-[#3D7D62] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+            className="w-full min-h-[44px] pl-9 pr-11 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] placeholder:text-[var(--text-2)] focus:outline-none focus:border-[var(--primary)]"
           />
           {searchQuery && (
             <button
+              type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-[#859A90] hover:text-[#F4F7F4]"
+              aria-label="Clear search"
+              className="min-w-[44px] min-h-[44px] absolute right-0 top-1/2 -translate-y-1/2 flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text)]"
             >
-              ×
+              <X className="w-4 h-4 stroke-[1.75]" />
             </button>
           )}
         </div>
@@ -207,34 +212,37 @@ export const VideoLibraryScreen: React.FC = () => {
         {/* Filter Pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
           <button
+            type="button"
             onClick={() => setSelectedCategoryFilter('all')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+            className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap border ${
               selectedCategoryFilter === 'all'
-                ? 'bg-[#3D7D62] text-white'
-                : 'bg-[#1B211E] text-[#859A90] border border-[#384A41] hover:border-[#859A90] light:bg-white light:border-[#E5E3DA]'
+                ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)] font-semibold'
+                : 'bg-[var(--surface)] text-[var(--text-2)] border-[var(--line)] hover:border-[var(--line-strong)] hover:text-[var(--text)]'
             }`}
           >
             All
           </button>
           <button
+            type="button"
             onClick={() => setSelectedCategoryFilter('favorites')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1 ${
+            className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap flex items-center gap-1.5 border ${
               selectedCategoryFilter === 'favorites'
-                ? 'bg-[#E5A93C] text-[#121413]'
-                : 'bg-[#1B211E] text-[#859A90] border border-[#384A41] hover:border-[#859A90] light:bg-white light:border-[#E5E3DA]'
+                ? 'bg-[var(--ember)] border-[var(--ember)] text-white font-semibold'
+                : 'bg-[var(--surface)] text-[var(--text-2)] border-[var(--line)] hover:border-[var(--line-strong)] hover:text-[var(--text)]'
             }`}
           >
-            <Star className="w-3 h-3 fill-current" />
+            <Star className={`w-3.5 h-3.5 stroke-[1.75] ${selectedCategoryFilter === 'favorites' ? 'fill-current' : ''}`} />
             <span>Starred</span>
           </button>
           {categories.slice(0, 4).map(cat => (
             <button
+              type="button"
               key={cat}
               onClick={() => setSelectedCategoryFilter(cat)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+              className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap border ${
                 selectedCategoryFilter === cat
-                  ? 'bg-[#3D7D62] text-white'
-                  : 'bg-[#1B211E] text-[#859A90] border border-[#384A41] hover:border-[#859A90] light:bg-white light:border-[#E5E3DA]'
+                  ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)] font-semibold'
+                  : 'bg-[var(--surface)] text-[var(--text-2)] border-[var(--line)] hover:border-[var(--line-strong)] hover:text-[var(--text)]'
               }`}
             >
               {cat}
@@ -242,11 +250,12 @@ export const VideoLibraryScreen: React.FC = () => {
           ))}
           {state.videoResources.some(v => v.isCustom) && (
             <button
+              type="button"
               onClick={() => setSelectedCategoryFilter('custom')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+              className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap border ${
                 selectedCategoryFilter === 'custom'
-                  ? 'bg-[#3D7D62] text-white'
-                  : 'bg-[#1B211E] text-[#859A90] border border-[#384A41] hover:border-[#859A90] light:bg-white light:border-[#E5E3DA]'
+                  ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)] font-semibold'
+                  : 'bg-[var(--surface)] text-[var(--text-2)] border-[var(--line)] hover:border-[var(--line-strong)] hover:text-[var(--text)]'
               }`}
             >
               My Added
@@ -257,25 +266,26 @@ export const VideoLibraryScreen: React.FC = () => {
 
       {/* Videos List */}
       {filteredVideos.length === 0 ? (
-        <div className="p-8 rounded-3xl bg-[#1B211E] border border-[#384A41] text-center flex flex-col items-center gap-3 light:bg-white light:border-[#E5E3DA]">
-          <div className="w-12 h-12 rounded-2xl bg-[#242D29] border border-[#384A41] flex items-center justify-center text-2xl text-[#859A90]">
-            🎥
+        <div className="p-8 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-center flex flex-col items-center gap-3">
+          <div className="w-12 h-12 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-[var(--text-2)]">
+            <Video className="w-5 h-5 stroke-[1.75]" />
           </div>
           <div>
-            <h4 className="text-sm font-bold text-[#F4F7F4] light:text-[#1C221E]">
+            <h4 className="text-sm font-semibold text-[var(--text)]">
               No Masterclasses Found
             </h4>
-            <p className="text-xs text-[#859A90] mt-1 max-w-sm">
+            <p className="text-xs text-[var(--text-2)] mt-1 max-w-sm">
               {searchQuery
                 ? `No videos match "${searchQuery}". Try a different keyword or reset filters.`
-                : 'Your study sanctuary has no videos in this category yet. Click below to add one from a YouTube or video link!'}
+                : 'No videos in this category yet. Add one from a video link below.'}
             </p>
           </div>
           <button
+            type="button"
             onClick={() => setIsAddModalOpen(true)}
-            className="px-4 py-2 rounded-xl bg-[#2D6A4F] text-white text-xs font-bold hover:bg-[#22533E] flex items-center gap-1.5 shadow-sm"
+            className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 flex items-center gap-1.5"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5 stroke-[1.75]" />
             <span>Add Masterclass from Link</span>
           </button>
         </div>
@@ -288,43 +298,53 @@ export const VideoLibraryScreen: React.FC = () => {
             return (
               <div
                 key={vid.id}
-                className="group p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-md hover:border-[#3D7D62] transition-all flex flex-col justify-between gap-3 light:bg-white light:border-[#E5E3DA]"
+                className="group p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--line-strong)] transition-colors flex flex-col justify-between gap-3"
               >
                 <div className="flex flex-col gap-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-start gap-3 min-w-0">
-                      <div className="w-12 h-12 rounded-2xl bg-[#242D29] border border-[#384A41] flex items-center justify-center text-2xl shadow-sm shrink-0 light:bg-[#EFECE6] light:border-[#E5E3DA]">
-                        {vid.thumbnailEmoji || '🎥'}
+                      <div className="w-12 h-12 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center shrink-0">
+                        {vid.thumbnailEmoji && vid.thumbnailEmoji !== '🎥' ? (
+                          <EntityIcon
+                            icon={vid.thumbnailEmoji}
+                            alt={vid.title}
+                            className="w-8 h-8 rounded-md object-cover"
+                            emojiClassName="text-2xl leading-none"
+                          />
+                        ) : (
+                          <Video className="w-5 h-5 stroke-[1.75] text-[var(--text-2)]" />
+                        )}
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#242D29] text-[#E5A93C] border border-[#384A41] light:bg-[#EFECE6] light:border-[#E5E3DA]">
+                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--ember-text)] border border-[var(--line)]">
                             {vid.category}
                           </span>
                           {isYt && (
-                            <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-red-950/60 text-red-300 border border-red-800/40">
+                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--danger)] border border-[var(--line)]">
                               YouTube
                             </span>
                           )}
                           {isVimeo && (
-                            <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-sky-950/60 text-sky-300 border border-sky-800/40">
+                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)]">
                               Vimeo
                             </span>
                           )}
                           {vid.isCustom && (
-                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#3D7D62]/20 text-[#68D391] border border-[#3D7D62]/40">
+                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--ok)] border border-[var(--line)]">
                               Custom
                             </span>
                           )}
                         </div>
 
-                        <h3 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] mt-1 group-hover:text-[#E5A93C] transition-colors line-clamp-1">
+                        <h3 className="text-sm font-semibold text-[var(--text)] mt-1 group-hover:text-[var(--ember-text)] transition-colors line-clamp-1">
                           {vid.title}
                         </h3>
 
                         {vid.instructor && (
-                          <p className="text-[11px] font-medium text-[#859A90] light:text-[#5C655E]">
-                            🎙️ {vid.instructor}
+                          <p className="text-[11px] font-medium text-[var(--text-2)] flex items-center gap-1 mt-0.5">
+                            <Mic className="w-3 h-3 stroke-[1.75]" />
+                            <span className="truncate">{vid.instructor}</span>
                           </p>
                         )}
                       </div>
@@ -333,15 +353,17 @@ export const VideoLibraryScreen: React.FC = () => {
                     {/* Star & Delete Actions */}
                     <div className="flex items-center gap-1 shrink-0">
                       <button
+                        type="button"
                         onClick={() => toggleVideoFavorite(vid.id)}
-                        className={`p-1.5 rounded-lg transition-colors ${
+                        className={`min-w-[44px] min-h-[44px] rounded-lg flex items-center justify-center transition-colors ${
                           vid.isFavorite
-                            ? 'text-[#E5A93C]'
-                            : 'text-[#859A90] hover:text-[#E5A93C]'
+                            ? 'text-[var(--ember-text)]'
+                            : 'text-[var(--text-2)] hover:text-[var(--ember-text)]'
                         }`}
+                        aria-label={vid.isFavorite ? 'Remove favorite' : 'Favorite video'}
                         title="Toggle Favorite"
                       >
-                        <Star className={`w-4 h-4 ${vid.isFavorite ? 'fill-current' : ''}`} />
+                        <Star className={`w-4 h-4 stroke-[1.75] ${vid.isFavorite ? 'fill-current' : ''}`} />
                       </button>
                       {vid.isCustom && (
                         confirmDeleteVideoId === vid.id ? (
@@ -349,7 +371,7 @@ export const VideoLibraryScreen: React.FC = () => {
                             <button
                               type="button"
                               onClick={e => handleDeleteVideo(vid, e)}
-                              className="px-2 py-0.5 rounded-lg bg-red-500/20 border border-red-500/40 text-[10px] font-bold text-red-400 hover:bg-red-500/30"
+                              className="min-h-[44px] px-2.5 py-1 rounded-lg bg-[var(--surface-sunken)] border border-[var(--danger)] text-xs font-semibold text-[var(--danger)] hover:opacity-90"
                             >
                               Remove
                             </button>
@@ -359,7 +381,7 @@ export const VideoLibraryScreen: React.FC = () => {
                                 e.stopPropagation();
                                 setConfirmDeleteVideoId(null);
                               }}
-                              className="px-1.5 py-0.5 rounded-lg text-[10px] text-[#859A90] hover:text-[#F4F7F4]"
+                              className="min-h-[44px] px-2 py-1 rounded-lg text-xs text-[var(--text-2)] hover:text-[var(--text)]"
                             >
                               Cancel
                             </button>
@@ -368,41 +390,44 @@ export const VideoLibraryScreen: React.FC = () => {
                           <button
                             type="button"
                             onClick={e => handleDeleteVideo(vid, e)}
-                            className="p-1.5 rounded-lg text-[#859A90] hover:text-red-400 transition-colors"
+                            aria-label="Remove masterclass"
+                            className="min-w-[44px] min-h-[44px] rounded-lg text-[var(--text-2)] hover:text-[var(--danger)] flex items-center justify-center transition-colors"
                             title="Remove Masterclass"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4 stroke-[1.75]" />
                           </button>
                         )
                       )}
                     </div>
                   </div>
 
-                  <p className="text-[11px] text-[#859A90] light:text-[#5C655E] line-clamp-2 leading-relaxed">
+                  <p className="text-xs text-[var(--text-2)] line-clamp-2 leading-relaxed">
                     {vid.description}
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between pt-2.5 border-t border-[#384A41]/50 mt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[var(--line)] mt-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[11px] font-semibold text-[#859A90] flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-[#E5A93C]" />
+                    <span className="text-[11px] font-medium tabular-nums text-[var(--text-2)] flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ember-text)]" />
                       <span>{vid.durationLabel}</span>
                     </span>
                     {vid.playCount ? (
-                      <span className="text-[10px] text-[#859A90]">
+                      <span className="text-[11px] tabular-nums text-[var(--text-2)]">
                         • {vid.playCount} studied
                       </span>
                     ) : null}
                     {vid.linkedDomainId && (
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#10B981]/20 border border-[#10B981]/40 text-[#10B981] font-bold">
-                        🌟 {(state.connectedDomains || []).find(d => d.id === vid.linkedDomainId)?.name || 'Transformation'}
+                      <span className="text-[11px] px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--ok)] font-medium inline-flex items-center gap-1">
+                        <Sparkles className="w-3 h-3 stroke-[1.75]" />
+                        <span>{(state.connectedDomains || []).find(d => d.id === vid.linkedDomainId)?.name || 'Domain'}</span>
                       </span>
                     )}
                   </div>
 
                   <div className="flex items-center gap-1.5">
                     <button
+                      type="button"
                       onClick={() => {
                         soundManager.playChime('click');
                         const prefill = createSchedulePrefillFromVideo(vid);
@@ -413,18 +438,19 @@ export const VideoLibraryScreen: React.FC = () => {
                           startTime: prefill.startTime
                         });
                       }}
-                      className="px-2.5 py-1.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[#E5A93C] hover:text-[#F4F7F4] text-xs font-bold transition-all flex items-center gap-1 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                      className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--ember-text)] hover:border-[var(--line-strong)] text-xs font-medium transition-colors flex items-center gap-1.5"
                       title="Schedule Masterclass Block"
                     >
-                      <span>📅</span>
+                      <Calendar className="w-3.5 h-3.5 stroke-[1.75]" />
                       <span>Schedule</span>
                     </button>
 
                     <button
+                      type="button"
                       onClick={() => handleOpenVideo(vid)}
-                      className="px-3 py-1.5 rounded-xl bg-[#2D6A4F] text-white text-xs font-bold hover:bg-[#22533E] flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
+                      className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 flex items-center gap-1.5 transition-opacity"
                     >
-                      <Play className="w-3.5 h-3.5 fill-current" />
+                      <Play className="w-3.5 h-3.5 fill-current stroke-[1.75]" />
                       <span>Watch & Study</span>
                     </button>
                   </div>
@@ -437,47 +463,59 @@ export const VideoLibraryScreen: React.FC = () => {
 
       {/* Enhanced Video Player Modal with Study Timer & Notes */}
       {activeVideo && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-          <div className="w-full max-w-2xl rounded-3xl bg-[#1B211E] border border-[#384A41] p-4 sm:p-5 shadow-2xl flex flex-col gap-4 my-auto light:bg-white light:border-[#E5E3DA] animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+          <div className="w-full max-w-2xl rounded-xl bg-[var(--surface)] border border-[var(--line)] p-4 sm:p-5 flex flex-col gap-4 my-auto">
             {/* Modal Header */}
-            <div className="flex items-center justify-between pb-2 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
+            <div className="flex items-center justify-between pb-2.5 border-b border-[var(--line)] gap-2">
               <div className="min-w-0 pr-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-lg">{activeVideo.thumbnailEmoji || '🎥'}</span>
-                  <h3 className="text-sm font-black text-[#F4F7F4] truncate light:text-[#1C221E]">
+                  {activeVideo.thumbnailEmoji && activeVideo.thumbnailEmoji !== '🎥' ? (
+                    <EntityIcon
+                      icon={activeVideo.thumbnailEmoji}
+                      alt={activeVideo.title}
+                      className="w-6 h-6 rounded-md object-cover shrink-0"
+                      emojiClassName="text-lg leading-none"
+                    />
+                  ) : (
+                    <Video className="w-4 h-4 stroke-[1.75] text-[var(--ember-text)] shrink-0" />
+                  )}
+                  <h3 className="text-sm font-semibold text-[var(--text)] truncate">
                     {activeVideo.title}
                   </h3>
                 </div>
-                <p className="text-[11px] text-[#859A90] mt-0.5">
+                <p className="text-[11px] text-[var(--text-2)] mt-0.5 tabular-nums">
                   {activeVideo.instructor ? `${activeVideo.instructor} • ` : ''}
                   {activeVideo.category} • {activeVideo.durationLabel}
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <a
                   href={activeVideo.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="p-1.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#E5A93C] light:bg-[#EFECE6] light:border-[#E5E3DA]"
+                  className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--ember-text)] flex items-center justify-center"
                   title="Open in new window"
+                  aria-label="Open video in new window"
                 >
-                  <ExternalLink className="w-4 h-4" />
+                  <ExternalLink className="w-4 h-4 stroke-[1.75]" />
                 </a>
                 <button
+                  type="button"
                   onClick={handleCloseVideo}
-                  className="p-1.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#EFECE6] light:border-[#E5E3DA]"
+                  aria-label="Close video player"
+                  className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4 stroke-[1.75]" />
                 </button>
               </div>
             </div>
 
-            {/* Transformation Domain Linker */}
-            <div className="flex items-center justify-between p-2 rounded-xl bg-[#242D29]/60 border border-[#384A41]/60 text-xs light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-              <span className="text-[11px] font-bold text-[#859A90] light:text-[#5C655E] flex items-center gap-1">
-                <span>🌟</span>
-                <span>Transformation Domain:</span>
+            {/* Domain Linker */}
+            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs">
+              <span className="text-[11px] font-medium text-[var(--text-2)] flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ok)]" />
+                <span>Linked Domain:</span>
               </span>
               <select
                 value={activeVideo.linkedDomainId || ''}
@@ -487,19 +525,19 @@ export const VideoLibraryScreen: React.FC = () => {
                   setActiveVideo(prev => prev ? { ...prev, linkedDomainId: newDomId } : null);
                   showToast(newDomId ? 'Linked masterclass to domain' : 'Unlinked masterclass');
                 }}
-                className="py-1 px-2.5 rounded-lg bg-[#1B211E] border border-[#384A41] text-xs font-bold text-[#F4F7F4] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E] outline-hidden focus:border-[#3D7D62]"
+                className="min-h-[44px] py-1.5 px-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text)] outline-none focus:border-[var(--primary)]"
               >
                 <option value="">None (General Library)</option>
                 {(state.connectedDomains || []).map(dom => (
                   <option key={dom.id} value={dom.id}>
-                    {dom.icon} {dom.name}
+                    {dom.name}
                   </option>
                 ))}
               </select>
             </div>
 
             {/* Video Canvas / Responsive Embed */}
-            <div className="w-full aspect-video rounded-2xl overflow-hidden bg-black border border-[#384A41] shadow-inner flex items-center justify-center relative">
+            <div className="w-full aspect-video rounded-lg overflow-hidden bg-black border border-[var(--line)] flex items-center justify-center relative">
               {(() => {
                 const embed = getEmbedUrl(activeVideo);
                 const isIframe = embed.includes('youtube') || embed.includes('vimeo');
@@ -529,20 +567,20 @@ export const VideoLibraryScreen: React.FC = () => {
                 } else {
                   return (
                     <div className="flex flex-col items-center justify-center p-6 text-center gap-3">
-                      <div className="w-12 h-12 rounded-2xl bg-[#1B211E] border border-[#384A41] flex items-center justify-center text-2xl text-[#E5A93C]">
-                        🎥
+                      <div className="w-12 h-12 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center text-[var(--ember-text)]">
+                        <Video className="w-5 h-5 stroke-[1.75]" />
                       </div>
-                      <p className="text-xs text-[#F4F7F4]">
-                        External masterclass lecture from <strong>{activeVideo.platform || 'web'}</strong>
+                      <p className="text-xs text-white">
+                        External lecture from <strong>{activeVideo.platform || 'web'}</strong>
                       </p>
                       <a
                         href={activeVideo.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="px-4 py-2 rounded-xl bg-[#2D6A4F] text-white text-xs font-bold hover:bg-[#22533E] flex items-center gap-1.5 shadow-md"
+                        className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 flex items-center gap-1.5"
                       >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>Open Masterclass in New Tab</span>
+                        <ExternalLink className="w-3.5 h-3.5 stroke-[1.75]" />
+                        <span>Open Lecture in New Tab</span>
                       </a>
                     </div>
                   );
@@ -551,19 +589,20 @@ export const VideoLibraryScreen: React.FC = () => {
             </div>
 
             {/* Active Study Session Bar (Timer & Timestamp helper) */}
-            <div className="flex items-center justify-between p-2.5 rounded-2xl bg-[#121413] border border-[#384A41] light:bg-[#FAF9F5] light:border-[#E5E3DA]">
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#242D29] border border-[#384A41] text-[#E5A93C] font-mono text-xs font-bold light:bg-[#EFECE6] light:border-[#E5E3DA]">
-                  <Timer className="w-3.5 h-3.5" />
+            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)]">
+              <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[var(--ember-text)] font-mono tabular-nums text-xs font-semibold">
+                  <Timer className="w-3.5 h-3.5 stroke-[1.75]" />
                   <span>{formatTimer(timerSeconds)}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsTimerRunning(!isTimerRunning)}
-                  className="p-1 rounded-lg text-[#859A90] hover:text-[#F4F7F4]"
+                  aria-label={isTimerRunning ? 'Pause timer' : 'Resume timer'}
+                  className="min-w-[44px] min-h-[44px] rounded-lg text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center"
                   title={isTimerRunning ? 'Pause timer' : 'Resume timer'}
                 >
-                  {isTimerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                  {isTimerRunning ? <Pause className="w-4 h-4 stroke-[1.75]" /> : <Play className="w-4 h-4 stroke-[1.75]" />}
                 </button>
                 <button
                   type="button"
@@ -571,55 +610,59 @@ export const VideoLibraryScreen: React.FC = () => {
                     setIsTimerRunning(false);
                     setTimerSeconds(0);
                   }}
-                  className="p-1 rounded-lg text-[#859A90] hover:text-[#F4F7F4]"
+                  aria-label="Reset timer"
+                  className="min-w-[44px] min-h-[44px] rounded-lg text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center"
                   title="Reset timer"
                 >
-                  <RotateCcw className="w-3 h-3" />
+                  <RotateCcw className="w-4 h-4 stroke-[1.75]" />
                 </button>
               </div>
 
               <button
                 type="button"
                 onClick={handleInsertTimestamp}
-                className="px-2.5 py-1 rounded-xl bg-[#242D29] border border-[#384A41] text-[11px] font-bold text-[#E5A93C] hover:border-[#E5A93C] flex items-center gap-1 light:bg-[#EFECE6] light:border-[#E5E3DA]"
+                className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--ember-text)] hover:border-[var(--line-strong)] flex items-center gap-1.5"
               >
-                <span>⏱️ Insert Timestamp</span>
+                <Clock className="w-3.5 h-3.5 stroke-[1.75]" />
+                <span>Insert Timestamp</span>
               </button>
             </div>
 
             {/* Notes Section */}
             <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-[#E5A93C] flex items-center gap-1.5">
-                  <BookOpen className="w-3.5 h-3.5" />
-                  <span>Your Lecture Notes & Action Anchors:</span>
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-[var(--ember-text)] flex items-center gap-1.5">
+                  <BookOpen className="w-3.5 h-3.5 stroke-[1.75]" />
+                  <span>Lecture Notes & Action Anchors</span>
                 </label>
-                <span className="text-[10px] text-[#859A90]">
-                  Auto-saved with timestamp bookmarks
+                <span className="text-[11px] text-[var(--text-2)]">
+                  Saved with timestamp bookmarks
                 </span>
               </div>
               <textarea
                 rows={3}
                 value={videoNote}
                 onChange={e => setVideoNote(e.target.value)}
-                placeholder="Take notes while watching (e.g. key insights, quotes, or practical exercises)..."
-                className="w-full p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-none focus:border-[#3D7D62] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E] font-sans"
+                placeholder="Take notes while watching (key insights, quotes, or practical exercises)..."
+                className="w-full p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"
               />
-              <div className="flex justify-between items-center pt-1">
+              <div className="flex flex-wrap justify-between items-center gap-2 pt-1">
                 <button
+                  type="button"
                   onClick={handleSaveVideoNote}
-                  className="py-1.5 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-[#F4F7F4] text-xs font-bold flex items-center gap-1.5 hover:border-[#3D7D62] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  className="min-h-[44px] py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] text-xs font-medium flex items-center gap-1.5 hover:border-[var(--line-strong)]"
                 >
-                  <Save className="w-3.5 h-3.5 text-[#859A90]" />
+                  <Save className="w-3.5 h-3.5 stroke-[1.75] text-[var(--text-2)]" />
                   <span>Save Notes Only</span>
                 </button>
 
                 <button
+                  type="button"
                   onClick={handleCompleteSession}
-                  className="py-2 px-4 rounded-xl bg-[#2D6A4F] text-white text-xs font-bold flex items-center gap-1.5 hover:bg-[#22533E] shadow-md active:scale-95 transition-all"
+                  className="min-h-[44px] py-2 px-4 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold flex items-center gap-1.5 hover:opacity-90 transition-opacity"
                 >
-                  <CheckCircle className="w-4 h-4 text-[#E5A93C]" />
-                  <span>Complete & Log Study (+20 XP, +2 🪙)</span>
+                  <CheckCircle className="w-4 h-4 stroke-[1.75]" />
+                  <span>Complete & Log Study (+20 XP, +2 coins)</span>
                 </button>
               </div>
             </div>

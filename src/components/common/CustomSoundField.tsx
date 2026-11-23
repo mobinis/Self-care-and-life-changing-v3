@@ -82,7 +82,7 @@ export const CustomSoundField: React.FC<CustomSoundFieldProps> = ({
     }
     setAssetChecked(false);
     getMediaAsset(customAudioUrl)
-      .then((asset) => {
+      .then(asset => {
         if (!active) return;
         setResolvedAsset(asset);
         setAssetChecked(true);
@@ -185,25 +185,26 @@ export const CustomSoundField: React.FC<CustomSoundFieldProps> = ({
   };
 
   const hasCustomSound = Boolean(customAudioUrl);
-  const isNonDefault = hasCustomSound || (Boolean(soundPreset) && soundPreset !== defaultPreset && soundPreset !== 'default');
+  const isNonDefault =
+    hasCustomSound || (Boolean(soundPreset) && soundPreset !== defaultPreset && soundPreset !== 'default');
   const activePreviewId =
     soundState.kind === 'custom_ready' && soundState.effectiveCustomUri
       ? soundState.effectiveCustomUri
       : soundState.effectivePreset;
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] p-3">
-      {/* Compact Summary Row */}
-      <div className="flex items-center justify-between gap-2 flex-wrap">
+    <div className="flex flex-col gap-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] p-3">
+      {/* Compact Summary Row with 1-tap Upload & Play/Stop Preview */}
+      <div className="flex items-center justify-between gap-2.5 flex-wrap">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0">
-            <Music className="w-4 h-4 text-[var(--accent-amber)]" />
+          <div className="w-10 h-10 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center shrink-0">
+            <Music className="w-4 h-4 stroke-[1.75] text-[var(--text-2)]" />
           </div>
           <div className="min-w-0">
-            <div className="text-xs font-bold text-[var(--text-primary)] truncate">{label}</div>
+            <div className="text-xs font-medium text-[var(--text)] truncate">{label}</div>
             <div
               className={`text-[11px] truncate ${
-                soundState.kind === 'missing_fallback' ? 'text-amber-500 font-semibold' : 'text-[var(--text-muted)]'
+                soundState.kind === 'missing_fallback' ? 'text-[var(--warn)] font-medium' : 'text-[var(--text-2)]'
               }`}
             >
               {soundState.label}
@@ -214,12 +215,22 @@ export const CustomSoundField: React.FC<CustomSoundFieldProps> = ({
         <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
           <button
             type="button"
+            disabled={isSaving}
+            onClick={() => audioInputRef.current?.click()}
+            className="min-h-[44px] px-3 py-2 rounded-[10px] bg-[var(--primary)] text-[var(--on-primary)] text-xs font-medium hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--ember)] flex items-center gap-1.5 transition-opacity disabled:opacity-50"
+          >
+            <Upload className="w-3.5 h-3.5 stroke-[1.75]" />
+            <span>{isSaving ? 'Checking...' : 'Upload audio'}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => handlePreview(activePreviewId)}
             aria-label={isPlayingPreview ? 'Stop sound preview' : 'Preview selected sound'}
-            className="min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-amber)] focus-visible:outline-2 focus-visible:outline-[var(--accent-sage)] flex items-center gap-1.5 active:scale-95 transition-all"
+            className="min-h-[44px] px-3 py-2 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text)] hover:border-[var(--line-strong)] focus-visible:outline-2 focus-visible:outline-[var(--ember)] flex items-center gap-1.5 transition-colors"
           >
-            {isPlayingPreview ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            <span>{isPlayingPreview ? 'Stop' : 'Preview'}</span>
+            {isPlayingPreview ? <Pause className="w-3.5 h-3.5 stroke-[1.75]" /> : <Play className="w-3.5 h-3.5 stroke-[1.75]" />}
+            <span>{isPlayingPreview ? 'Stop' : 'Play'}</span>
           </button>
 
           {isNonDefault && (
@@ -231,9 +242,9 @@ export const CustomSoundField: React.FC<CustomSoundFieldProps> = ({
                 onChange({ soundPreset: defaultPreset, customAudioUrl: undefined });
               }}
               aria-label="Reset alarm sound to default"
-              className="min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-sage)] flex items-center gap-1.5 active:scale-95 transition-all"
+              className="min-h-[44px] px-3 py-2 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] hover:border-[var(--line-strong)] focus-visible:outline-2 focus-visible:outline-[var(--ember)] flex items-center gap-1.5 transition-colors"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3.5 h-3.5 stroke-[1.75]" />
               <span>Reset</span>
             </button>
           )}
@@ -241,21 +252,30 @@ export const CustomSoundField: React.FC<CustomSoundFieldProps> = ({
           {collapsible && (
             <button
               type="button"
-              onClick={() => setIsExpanded((prev) => !prev)}
+              onClick={() => setIsExpanded(prev => !prev)}
               aria-expanded={isExpanded}
-              className="min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent-amber)] focus-visible:outline-2 focus-visible:outline-[var(--accent-sage)] flex items-center gap-1.5 active:scale-95 transition-all"
+              className="min-h-[44px] px-3 py-2 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text)] hover:border-[var(--line-strong)] focus-visible:outline-2 focus-visible:outline-[var(--ember)] flex items-center gap-1.5 transition-colors"
             >
-              <span>{isExpanded ? 'Hide' : 'Change'}</span>
-              {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              <span>{isExpanded ? 'Hide tones' : 'Select sound'}</span>
+              {isExpanded ? <ChevronUp className="w-3.5 h-3.5 stroke-[1.75]" /> : <ChevronDown className="w-3.5 h-3.5 stroke-[1.75]" />}
             </button>
           )}
         </div>
       </div>
 
+      <input
+        ref={audioInputRef}
+        type="file"
+        aria-label="Choose custom alarm audio file"
+        accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.webm"
+        className="hidden"
+        onChange={handleAudioUpload}
+      />
+
       {/* Inline Missing Fallback Warning */}
       {soundState.fallbackWarning && (
-        <div className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-300 text-xs flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
+        <div className="px-3 py-2 rounded-[10px] bg-[var(--surface)] border border-[var(--warn)] text-[var(--warn)] text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 stroke-[1.75] shrink-0" />
           <span>{soundState.fallbackWarning}</span>
         </div>
       )}
@@ -264,86 +284,66 @@ export const CustomSoundField: React.FC<CustomSoundFieldProps> = ({
       {uploadError && (
         <div
           role="alert"
-          className="px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-xs font-semibold flex items-center gap-2"
+          className="px-3 py-2 rounded-[10px] bg-[var(--surface)] border border-[var(--danger)] text-[var(--danger)] text-xs font-medium flex items-center gap-2"
         >
-          <AlertCircle className="w-4 h-4 shrink-0" />
+          <AlertCircle className="w-4 h-4 stroke-[1.75] shrink-0" />
           <span>{uploadError}</span>
         </div>
       )}
 
-      {/* Expanded Sound Selector */}
+      {/* Built-in Tones & Custom Sound Management */}
       {isExpanded && (
-        <div className="flex flex-col gap-2 pt-2 border-t border-[var(--border-subtle)]">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <button
-              type="button"
-              disabled={isSaving}
-              onClick={() => audioInputRef.current?.click()}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/40 text-xs font-bold text-[var(--accent-amber)] focus-visible:outline-2 focus-visible:outline-[var(--accent-sage)] flex items-center gap-1.5 active:scale-95 transition-all disabled:opacity-50"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>{isSaving ? 'Checking audio...' : 'Choose audio file'}</span>
-            </button>
-            <input
-              ref={audioInputRef}
-              type="file"
-              aria-label="Choose custom alarm audio file"
-              accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.webm"
-              className="hidden"
-              onChange={handleAudioUpload}
-            />
-
-            {hasCustomSound && (
-              <button
-                type="button"
-                onClick={() => {
-                  stopPreview();
-                  setUploadError(null);
-                  onChange({ soundPreset: soundState.effectivePreset || defaultPreset, customAudioUrl: undefined });
-                }}
-                className="min-h-[44px] px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs font-semibold text-rose-500 hover:bg-rose-500/20 focus-visible:outline-2 focus-visible:outline-rose-500 flex items-center gap-1.5 active:scale-95 transition-all"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Remove custom sound</span>
-              </button>
-            )}
-          </div>
-
+        <div className="flex flex-col gap-2 pt-2.5 border-t border-[var(--line)]">
           {/* Active Uploaded Sound Row */}
           {hasCustomSound && (
-            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--accent-sage-light)] border border-[var(--accent-sage)]">
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-[10px] bg-[var(--ember-soft)] border border-[var(--ember)]">
               <div className="flex items-center gap-2 min-w-0">
-                <Check className="w-4 h-4 text-[var(--accent-sage)] shrink-0" />
-                <span className="text-xs font-bold text-[var(--text-primary)] truncate">
+                <Check className="w-4 h-4 stroke-[2] text-[var(--ember-text)] shrink-0" />
+                <span className="text-xs font-medium text-[var(--text)] truncate">
                   {soundState.kind === 'missing_fallback'
                     ? 'Missing custom audio (fallback active)'
                     : soundState.label}
                 </span>
               </div>
-              {soundState.effectiveCustomUri && (
+              <div className="flex items-center gap-1.5 shrink-0">
+                {soundState.effectiveCustomUri && (
+                  <button
+                    type="button"
+                    onClick={() => handlePreview(soundState.effectiveCustomUri!)}
+                    aria-label={
+                      isPlayingPreview && previewTarget === soundState.effectiveCustomUri
+                        ? 'Stop custom audio preview'
+                        : 'Play custom audio preview'
+                    }
+                    className="min-h-[44px] min-w-[44px] px-3 rounded-[10px] bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center shrink-0 transition-opacity hover:opacity-90"
+                  >
+                    {isPlayingPreview && previewTarget === soundState.effectiveCustomUri ? (
+                      <Pause className="w-4 h-4 stroke-[1.75]" />
+                    ) : (
+                      <Play className="w-4 h-4 stroke-[1.75]" />
+                    )}
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => handlePreview(soundState.effectiveCustomUri!)}
-                  aria-label={
-                    isPlayingPreview && previewTarget === soundState.effectiveCustomUri
-                      ? 'Stop custom audio preview'
-                      : 'Play custom audio preview'
-                  }
-                  className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[var(--accent-sage)] text-white flex items-center justify-center shrink-0 active:scale-95 transition-all"
+                  onClick={() => {
+                    stopPreview();
+                    setUploadError(null);
+                    onChange({ soundPreset: soundState.effectivePreset || defaultPreset, customAudioUrl: undefined });
+                  }}
+                  aria-label="Remove custom sound"
+                  className="min-h-[44px] px-3 py-2 rounded-[10px] bg-[var(--surface)] border border-[var(--danger)] text-xs font-medium text-[var(--danger)] flex items-center gap-1.5 transition-colors"
                 >
-                  {isPlayingPreview && previewTarget === soundState.effectiveCustomUri ? (
-                    <Pause className="w-4 h-4" />
-                  ) : (
-                    <Play className="w-4 h-4" />
-                  )}
+                  <Trash2 className="w-3.5 h-3.5 stroke-[1.75]" />
+                  <span>Remove custom sound</span>
                 </button>
-              )}
+              </div>
             </div>
           )}
 
           {/* Built-in Presets (Semantic Button Rows >= 44px) */}
           <div className="flex flex-col gap-1.5 max-h-56 overflow-y-auto p-0.5">
-            {SOUND_PRESET_CATALOG.map((preset) => {
+            {SOUND_PRESET_CATALOG.map(preset => {
               const isSelected = !hasCustomSound && (soundPreset || defaultPreset) === preset.id;
               const isPreviewingThis = isPlayingPreview && previewTarget === preset.id;
               return (
@@ -359,33 +359,37 @@ export const CustomSoundField: React.FC<CustomSoundFieldProps> = ({
                         fileName: preset.name
                       });
                     }}
-                    className={`flex-1 min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold border text-left flex items-center justify-between gap-2 transition-all focus-visible:outline-2 focus-visible:outline-[var(--accent-sage)] ${
+                    className={`flex-1 min-h-[44px] px-3 py-2 rounded-[10px] text-xs font-medium border text-left flex items-center justify-between gap-2 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ember)] ${
                       isSelected
-                        ? 'bg-amber-500/15 border-[var(--accent-amber)] text-[var(--text-primary)]'
-                        : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                        ? 'bg-[var(--ember-soft)] border-[var(--ember)] text-[var(--text)]'
+                        : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] hover:border-[var(--line-strong)]'
                     }`}
                   >
                     <span className="truncate">
                       {preset.id === defaultPreset ? `${preset.name} (Default)` : preset.name}
                     </span>
-                    {isSelected && <Check className="w-4 h-4 text-[var(--accent-amber)] shrink-0" />}
+                    {isSelected && <Check className="w-4 h-4 stroke-[2] text-[var(--ember-text)] shrink-0" />}
                   </button>
 
                   <button
                     type="button"
                     aria-label={isPreviewingThis ? `Stop ${preset.name}` : `Preview ${preset.name}`}
                     onClick={() => handlePreview(preset.id)}
-                    className="min-h-[44px] min-w-[44px] rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-amber)] focus-visible:outline-2 focus-visible:outline-[var(--accent-sage)] flex items-center justify-center shrink-0 active:scale-95 transition-all"
+                    className="min-h-[44px] min-w-[44px] rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-[var(--text)] hover:border-[var(--line-strong)] focus-visible:outline-2 focus-visible:outline-[var(--ember)] flex items-center justify-center shrink-0 transition-colors"
                   >
-                    {isPreviewingThis ? <Pause className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                    {isPreviewingThis ? (
+                      <Pause className="w-4 h-4 stroke-[1.75]" />
+                    ) : (
+                      <Volume2 className="w-4 h-4 stroke-[1.75]" />
+                    )}
                   </button>
                 </div>
               );
             })}
           </div>
 
-          <p className="text-[11px] text-[var(--text-muted)]">
-            Supports MP3, WAV, OGG, M4A, AAC, FLAC, or WebM up to 5 MB (max 3 min).
+          <p className="text-[11px] text-[var(--text-2)]">
+            Audio: MP3, WAV, OGG, M4A, AAC, FLAC, or WebM up to 5 MB (max 3 min).
           </p>
         </div>
       )}

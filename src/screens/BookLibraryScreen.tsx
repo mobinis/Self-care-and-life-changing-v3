@@ -1,18 +1,18 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { BookOpen, Check, ExternalLink, Bookmark, ChevronDown, ChevronRight, Save, Plus, Clock, Star } from 'lucide-react';
+import { BookOpen, Check, Save, Plus, Clock, Calendar, Target, Sparkles, X } from 'lucide-react';
 import { BookResourceItem } from '../types';
 import { soundManager } from '../utils/soundHaptics';
 import { ReadingSessionModal } from '../components/reading/ReadingSessionModal';
 import { CustomBookModal } from '../components/reading/CustomBookModal';
 import { createSchedulePrefillFromBook } from '../utils/recordInterconnectionHelpers';
+import { EntityIcon } from '../components/common/EntityIcon';
 
 export const BookLibraryScreen: React.FC = () => {
   const {
     state,
     updateBookChapter,
     saveBookNote,
-    updateBookReadingStatus,
     updateBookResource,
     showToast,
     openQuickAdd
@@ -42,7 +42,7 @@ export const BookLibraryScreen: React.FC = () => {
   const handleSaveNote = () => {
     if (!selectedBook) return;
     saveBookNote(selectedBook.id, userNote);
-    showToast('Book notes saved successfully!');
+    showToast('Book notes saved.');
     soundManager.playChime('click');
   };
 
@@ -51,30 +51,33 @@ export const BookLibraryScreen: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 px-1">
         <div>
-          <h2 className="text-xl font-black text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-2">
-            <span>📚</span> Books & Field Guides
+          <h2 className="text-xl font-semibold text-[var(--text)] flex items-center gap-2 tracking-tight">
+            <BookOpen className="w-5 h-5 stroke-[1.75] text-[var(--ember-text)]" />
+            <span>Books & Field Guides</span>
           </h2>
-          <p className="text-xs text-[#859A90] light:text-[#5C655E]">
-            High-EQ interpersonal mastery, healthy boundaries & nonviolent communication
+          <p className="text-xs text-[var(--text-2)] mt-0.5">
+            Interpersonal clarity, healthy boundaries, and structured reading notes
           </p>
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               setIsCustomBookOpen(true);
             }}
-            className="py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#859A90] hover:text-[#F4F7F4] flex items-center gap-1.5 transition-all light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+            className="min-h-[44px] py-2 px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] hover:border-[var(--line-strong)] flex items-center gap-1.5 transition-colors"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5 stroke-[1.75]" />
             <span>Add Book</span>
           </button>
           <button
+            type="button"
             onClick={() => handleStartSession()}
-            className="flex-1 sm:flex-initial py-2 px-3.5 rounded-xl bg-[#3D7D62] text-white text-xs font-black hover:bg-[#2D6A4F] flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95"
+            className="min-h-[44px] flex-1 sm:flex-initial py-2 px-3.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 flex items-center justify-center gap-1.5 transition-opacity"
           >
-            <Clock className="w-3.5 h-3.5" />
+            <Clock className="w-3.5 h-3.5 stroke-[1.75]" />
             <span>Log Reading</span>
           </button>
         </div>
@@ -92,49 +95,61 @@ export const BookLibraryScreen: React.FC = () => {
           return (
             <div
               key={book.id}
-              className="p-4 rounded-2xl bg-[#1B211E] border border-[#384A41] shadow-md flex flex-col gap-3 light:bg-white light:border-[#E5E3DA]"
+              className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-3"
             >
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <div className="flex items-start gap-3 min-w-0">
-                  <div className="w-12 h-14 rounded-xl bg-[#242D29] border border-[#384A41] flex items-center justify-center text-3xl shadow-sm shrink-0 light:bg-[#EFECE6] light:border-[#E5E3DA]">
-                    {book.coverEmoji}
+                  <div className="w-12 h-14 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center shrink-0">
+                    {book.coverEmoji ? (
+                      <EntityIcon
+                        icon={book.coverEmoji}
+                        alt={book.title}
+                        className="w-8 h-8 rounded-md object-cover"
+                        emojiClassName="text-2xl leading-none"
+                      />
+                    ) : (
+                      <BookOpen className="w-5 h-5 stroke-[1.75] text-[var(--text-2)]" />
+                    )}
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-extrabold text-[#F4F7F4] light:text-[#1C221E] truncate">
+                      <h3 className="text-sm font-semibold text-[var(--text)] truncate">
                         {book.title}
                       </h3>
                       {book.status === 'completed' && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#3D7D62]/30 text-[#68D391] border border-[#3D7D62]/40 font-bold">
+                        <span className="text-[11px] px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--ok)] border border-[var(--line)] font-medium">
                           Completed
                         </span>
                       )}
                       {book.linkedDomainId && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#10B981]/20 border border-[#10B981]/40 text-[#10B981] font-bold">
-                          🌟 {(state.connectedDomains || []).find(d => d.id === book.linkedDomainId)?.name || 'Transformation'}
+                        <span className="text-[11px] px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] font-medium inline-flex items-center gap-1">
+                          <Sparkles className="w-3 h-3 stroke-[1.75] text-[var(--ok)]" />
+                          <span>{(state.connectedDomains || []).find(d => d.id === book.linkedDomainId)?.name || 'Domain'}</span>
                         </span>
                       )}
                     </div>
-                    <p className="text-xs font-semibold text-[#859A90] light:text-[#5C655E] mt-0.5">
-                      {book.author} • <span className="text-[#E5A93C]">{book.category}</span>
+                    <p className="text-xs font-medium text-[var(--text-2)] mt-0.5">
+                      {book.author} • <span className="text-[var(--ember-text)]">{book.category}</span>
                     </p>
-                    <p className="text-xs text-[#B2C4BC] light:text-[#353E38] mt-1 line-clamp-2">
+                    <p className="text-xs text-[var(--text-2)] mt-1 line-clamp-2 leading-relaxed">
                       {book.description}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex flex-col items-end gap-1.5 shrink-0">
+                <div className="flex flex-wrap sm:flex-col items-center sm:items-end gap-1.5 shrink-0">
                   <button
+                    type="button"
                     onClick={() => handleStartSession(book)}
-                    className="px-3 py-1.5 rounded-xl bg-[#3D7D62] text-white text-xs font-bold hover:bg-[#2D6A4F] transition-colors whitespace-nowrap shadow-sm flex items-center gap-1 active:scale-95"
+                    className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 transition-opacity whitespace-nowrap flex items-center gap-1.5"
                   >
-                    <Clock className="w-3 h-3" />
+                    <Clock className="w-3.5 h-3.5 stroke-[1.75]" />
                     <span>Log Read</span>
                   </button>
 
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     <button
+                      type="button"
                       onClick={() => {
                         soundManager.playChime('click');
                         const prefill = createSchedulePrefillFromBook(book);
@@ -145,16 +160,17 @@ export const BookLibraryScreen: React.FC = () => {
                           startTime: prefill.startTime
                         });
                       }}
-                      className="px-2 py-1 rounded-xl bg-[#242D29] border border-[#384A41] text-[#E5A93C] hover:text-[#F4F7F4] text-xs font-bold transition-colors whitespace-nowrap flex items-center gap-1 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                      className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--ember-text)] hover:border-[var(--line-strong)] text-xs font-medium transition-colors whitespace-nowrap flex items-center gap-1.5"
                       title="Schedule Reading Block"
                     >
-                      <span>📅</span>
+                      <Calendar className="w-3.5 h-3.5 stroke-[1.75]" />
                       <span>Schedule</span>
                     </button>
 
                     <button
+                      type="button"
                       onClick={() => handleOpenBook(book)}
-                      className="px-2.5 py-1 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] text-xs font-bold transition-colors whitespace-nowrap light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                      className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] hover:border-[var(--line-strong)] text-xs font-medium transition-colors whitespace-nowrap"
                     >
                       Study
                     </button>
@@ -163,14 +179,14 @@ export const BookLibraryScreen: React.FC = () => {
               </div>
 
               {/* Progress Bar & Pages Info */}
-              <div className="flex items-center gap-3 pt-1 border-t border-[#384A41]/40 light:border-[#E5E3DA]">
-                <div className="flex-1 h-2 rounded-full bg-[#121413] light:bg-[#D5D2C9] overflow-hidden">
+              <div className="flex items-center gap-3 pt-2 border-t border-[var(--line)]">
+                <div className="flex-1 h-2 rounded-full bg-[var(--surface-sunken)] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#3D7D62] to-[#E5A93C] transition-all duration-300"
+                    className="h-full rounded-full bg-[var(--ember)] transition-all duration-300"
                     style={{ width: `${progressPercent}%` }}
                   />
                 </div>
-                <div className="text-[11px] font-bold text-[#E5A93C] light:text-[#D97706] whitespace-nowrap">
+                <div className="text-[11px] font-medium tabular-nums text-[var(--ember-text)] whitespace-nowrap">
                   {book.pagesRead || 0} / {book.totalPages || 0} pp ({progressPercent}%)
                 </div>
               </div>
@@ -181,43 +197,57 @@ export const BookLibraryScreen: React.FC = () => {
 
       {/* Book Study Modal */}
       {selectedBook && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-xl max-h-[88vh] rounded-2xl bg-[#1B211E] border border-[#384A41] p-6 shadow-2xl flex flex-col gap-4 overflow-hidden light:bg-white light:border-[#E5E3DA]">
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="w-full max-w-xl max-h-[88vh] rounded-xl bg-[var(--surface)] border border-[var(--line)] p-5 flex flex-col gap-4 overflow-hidden">
             {/* Modal Header */}
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className="text-3xl">{selectedBook.coverEmoji}</span>
-                <div>
-                  <h3 className="text-base font-extrabold text-[#F4F7F4] light:text-[#1C221E]">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center shrink-0">
+                  {selectedBook.coverEmoji ? (
+                    <EntityIcon
+                      icon={selectedBook.coverEmoji}
+                      alt={selectedBook.title}
+                      className="w-7 h-7 rounded-md object-cover"
+                      emojiClassName="text-2xl leading-none"
+                    />
+                  ) : (
+                    <BookOpen className="w-5 h-5 stroke-[1.75] text-[var(--text-2)]" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base font-semibold text-[var(--text)] truncate">
                     {selectedBook.title}
                   </h3>
-                  <p className="text-xs text-[#859A90] light:text-[#5C655E]">
+                  <p className="text-xs text-[var(--text-2)] tabular-nums">
                     {selectedBook.author} • {selectedBook.category} • {selectedBook.pagesRead || 0}/{selectedBook.totalPages} pp
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
+                  type="button"
                   onClick={() => handleStartSession(selectedBook)}
-                  className="py-1.5 px-3 rounded-xl bg-[#3D7D62] text-white text-xs font-bold hover:bg-[#2D6A4F] flex items-center gap-1 shadow-sm"
+                  className="min-h-[44px] py-2 px-3 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 flex items-center gap-1.5"
                 >
-                  <Clock className="w-3 h-3" />
+                  <Clock className="w-3.5 h-3.5 stroke-[1.75]" />
                   <span>Log Reading</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => setSelectedBook(null)}
-                  className="p-1.5 rounded-lg text-[#859A90] hover:text-white"
+                  aria-label="Close book study modal"
+                  className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center"
                 >
-                  ✕
+                  <X className="w-4 h-4 stroke-[1.75]" />
                 </button>
               </div>
             </div>
 
-            {/* Transformation Domain Linker */}
-            <div className="flex items-center justify-between p-2 rounded-xl bg-[#242D29]/60 border border-[#384A41]/60 text-xs light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-              <span className="text-[11px] font-bold text-[#859A90] light:text-[#5C655E] flex items-center gap-1">
-                <span>🌟</span>
-                <span>Transformation Domain:</span>
+            {/* Domain Linker */}
+            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs">
+              <span className="text-[11px] font-medium text-[var(--text-2)] flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ok)]" />
+                <span>Linked Domain:</span>
               </span>
               <select
                 value={selectedBook.linkedDomainId || ''}
@@ -227,45 +257,48 @@ export const BookLibraryScreen: React.FC = () => {
                   setSelectedBook(prev => prev ? { ...prev, linkedDomainId: newDomId } : null);
                   showToast(newDomId ? 'Linked book to domain' : 'Unlinked book');
                 }}
-                className="py-1 px-2.5 rounded-lg bg-[#1B211E] border border-[#384A41] text-xs font-bold text-[#F4F7F4] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E] outline-hidden focus:border-[#3D7D62]"
+                className="min-h-[44px] py-1.5 px-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text)] outline-none focus:border-[var(--primary)]"
               >
                 <option value="">None (General Library)</option>
                 {(state.connectedDomains || []).map(dom => (
                   <option key={dom.id} value={dom.id}>
-                    {dom.icon} {dom.name}
+                    {dom.name}
                   </option>
                 ))}
               </select>
             </div>
 
             {/* Sub-tabs */}
-            <div className="grid grid-cols-3 gap-2 p-1 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-bold light:bg-[#EFECE6] light:border-[#E5E3DA]">
+            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium">
               <button
+                type="button"
                 onClick={() => setActiveTab('chapters')}
-                className={`py-2 rounded-lg transition-colors ${
+                className={`min-h-[44px] py-2 px-2 rounded-md transition-colors tabular-nums ${
                   activeTab === 'chapters'
-                    ? 'bg-[#2D6A4F] text-white shadow-sm'
-                    : 'text-[#859A90] hover:text-[#F4F7F4]'
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
+                    : 'text-[var(--text-2)] hover:text-[var(--text)]'
                 }`}
               >
                 Chapters ({selectedBook.chapters.filter(c => c.read).length}/{selectedBook.chapters.length})
               </button>
               <button
+                type="button"
                 onClick={() => setActiveTab('guide')}
-                className={`py-2 rounded-lg transition-colors ${
+                className={`min-h-[44px] py-2 px-2 rounded-md transition-colors ${
                   activeTab === 'guide'
-                    ? 'bg-[#2D6A4F] text-white shadow-sm'
-                    : 'text-[#859A90] hover:text-[#F4F7F4]'
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
+                    : 'text-[var(--text-2)] hover:text-[var(--text)]'
                 }`}
               >
                 Field Guide
               </button>
               <button
+                type="button"
                 onClick={() => setActiveTab('notes')}
-                className={`py-2 rounded-lg transition-colors ${
+                className={`min-h-[44px] py-2 px-2 rounded-md transition-colors ${
                   activeTab === 'notes'
-                    ? 'bg-[#2D6A4F] text-white shadow-sm'
-                    : 'text-[#859A90] hover:text-[#F4F7F4]'
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
+                    : 'text-[var(--text-2)] hover:text-[var(--text)]'
                 }`}
               >
                 Personal Notes
@@ -279,36 +312,41 @@ export const BookLibraryScreen: React.FC = () => {
                   {selectedBook.chapters.map(chapter => (
                     <div
                       key={chapter.id}
-                      className={`p-3.5 rounded-xl border flex flex-col gap-2 transition-all ${
+                      className={`p-3.5 rounded-lg border flex flex-col gap-2 transition-colors ${
                         chapter.read
-                          ? 'bg-[#2A5643]/20 border-[#3D7D62]'
-                          : 'bg-[#242D29] border-[#384A41] light:bg-[#EFECE6] light:border-[#E5E3DA]'
+                          ? 'bg-[var(--surface-raised)] border-[var(--ok)]'
+                          : 'bg-[var(--surface-sunken)] border-[var(--line)]'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <h4 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                          <h4 className="text-xs font-semibold text-[var(--text)]">
                             {chapter.title}
                           </h4>
-                          <p className="text-[11px] text-[#B2C4BC] light:text-[#353E38] mt-1">
+                          <p className="text-[11px] text-[var(--text-2)] mt-1 leading-relaxed">
                             {chapter.summary}
                           </p>
                         </div>
                         <button
+                          type="button"
                           onClick={() => updateBookChapter(selectedBook.id, chapter.id, !chapter.read)}
-                          className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors ${
+                          aria-label={chapter.read ? `Mark ${chapter.title} unread` : `Mark ${chapter.title} read`}
+                          className={`min-w-[44px] min-h-[44px] rounded-lg border flex items-center justify-center transition-colors shrink-0 ${
                             chapter.read
-                              ? 'bg-[#2D6A4F] border-[#2D6A4F] text-white'
-                              : 'bg-[#121413] border-[#384A41] text-[#859A90]'
+                              ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
+                              : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)] hover:border-[var(--line-strong)]'
                           }`}
                         >
-                          {chapter.read && <Check className="w-4 h-4 stroke-[3]" />}
+                          {chapter.read && <Check className="w-4 h-4 stroke-[2.25]" />}
                         </button>
                       </div>
 
                       {chapter.practicalExercise && (
-                        <div className="p-2 rounded-lg bg-[#121413]/50 text-[10px] text-[#E5A93C] light:bg-white/80 light:text-[#D97706]">
-                          🎯 <strong>Practical Exercise</strong>: {chapter.practicalExercise}
+                        <div className="p-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[11px] text-[var(--ember-text)] flex items-start gap-2">
+                          <Target className="w-3.5 h-3.5 stroke-[1.75] shrink-0 mt-0.5" />
+                          <span>
+                            <strong className="font-semibold">Practical Exercise:</strong> {chapter.practicalExercise}
+                          </span>
                         </div>
                       )}
                     </div>
@@ -317,7 +355,7 @@ export const BookLibraryScreen: React.FC = () => {
               )}
 
               {activeTab === 'guide' && (
-                <div className="p-4 rounded-xl bg-[#242D29] border border-[#384A41] text-xs leading-relaxed whitespace-pre-line text-[#F4F7F4] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]">
+                <div className="p-4 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs leading-relaxed whitespace-pre-line text-[var(--text)]">
                   {selectedBook.fullGuideContent}
                 </div>
               )}
@@ -329,13 +367,14 @@ export const BookLibraryScreen: React.FC = () => {
                     value={userNote}
                     onChange={e => setUserNote(e.target.value)}
                     placeholder="Record key reflections, verbatim quotes, or practical action commitments from this book..."
-                    className="w-full p-3.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-none focus:border-[#3D7D62] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
+                    className="w-full p-3.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"
                   />
                   <button
+                    type="button"
                     onClick={handleSaveNote}
-                    className="py-2.5 px-4 rounded-xl bg-[#2D6A4F] text-white text-xs font-bold self-end flex items-center gap-1.5 hover:bg-[#22533E] shadow-sm"
+                    className="min-h-[44px] py-2.5 px-4 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold self-end flex items-center gap-1.5 hover:opacity-90"
                   >
-                    <Save className="w-3.5 h-3.5" />
+                    <Save className="w-3.5 h-3.5 stroke-[1.75]" />
                     <span>Save Book Notes</span>
                   </button>
                 </div>
@@ -343,8 +382,9 @@ export const BookLibraryScreen: React.FC = () => {
             </div>
 
             <button
+              type="button"
               onClick={() => setSelectedBook(null)}
-              className="w-full py-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#859A90] hover:text-[#F4F7F4] light:bg-[#EFECE6] light:border-[#E5E3DA]"
+              className="w-full min-h-[44px] py-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)]"
             >
               Close
             </button>

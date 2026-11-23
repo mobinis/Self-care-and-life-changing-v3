@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { TimeBlockTask, CategoryTag } from '../../types';
 import { parseTimeMinutes, calculateEndTime } from '../../utils/timeBlockingEngine';
 import { getReliableCurrentMinutes, isNetworkTimeActive } from '../../utils/networkTime';
-import { Bell, Flame, CheckCircle2, Play, AlertTriangle } from 'lucide-react';
+import { Bell, CheckCircle2, Play, AlertTriangle, Calendar, Globe, Smartphone, Pin } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 
 interface Props {
@@ -152,8 +152,8 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
         const defaultTag: CategoryTag = {
           id: b.task.category,
           name: b.task.category,
-          colorClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
-          icon: '📌'
+          colorClass: 'bg-[var(--surface-sunken)] text-[var(--text)] border-[var(--line)]',
+          icon: ''
         };
         const tag = categoryMap.get(b.task.category) || defaultTag;
 
@@ -203,16 +203,16 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
   };
 
   return (
-    <div className="flex flex-col gap-2 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-3 sm:p-4 shadow-sm">
+    <div className="flex flex-col gap-2 rounded-xl bg-[var(--surface)] border border-[var(--line)] p-3 sm:p-4">
       {/* Visualizer Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--line)]">
         <div className="flex items-center gap-2">
-          <span className="text-sm">📅</span>
+          <Calendar className="w-4 h-4 text-[var(--ember-text)] shrink-0" />
           <div>
-            <h3 className="text-xs font-black uppercase tracking-wider text-[var(--text-primary)]">
-              Google-Style 24h Time Grid
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text)]">
+              24h Time Grid
             </h3>
-            <p className="text-[11px] text-[var(--text-muted)]">
+            <p className="text-[11px] text-[var(--text-2)] tabular-nums">
               {layoutBlocks.length} scheduled blocks • Tap empty space to quick-add
             </p>
           </div>
@@ -230,21 +230,21 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
               const m = roundedM % 60;
               onQuickCreateAtTime(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
             }}
-            className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[var(--surface-card-warm)] hover:border-[var(--accent-amber)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-bold flex items-center gap-1 transition-all"
+            className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-[var(--text)] text-xs font-semibold flex items-center gap-1 transition-colors"
           >
             <span>+ Add block</span>
           </button>
 
           {/* Network Clock Status Badge */}
           <span
-            className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border ${
+            className={`text-[10px] font-mono tabular-nums font-semibold px-2 py-1 rounded-full flex items-center gap-1 border ${
               isNetSynced
-                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
-                : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20'
+                ? 'bg-[var(--surface-sunken)] text-[var(--ok)] border-[var(--ok)]/30'
+                : 'bg-[var(--ember-soft)] text-[var(--ember-text)] border-[var(--ember)]/30'
             }`}
             title={isNetSynced ? 'Clock synchronized with network time' : 'Operating on device clock fallback'}
           >
-            <span>{isNetSynced ? '🌐' : '📱'}</span>
+            {isNetSynced ? <Globe className="w-3 h-3" /> : <Smartphone className="w-3 h-3" />}
             <span>{isNetSynced ? 'Network Synced' : 'Device Time'}</span>
           </span>
 
@@ -253,7 +253,7 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
             <button
               type="button"
               onClick={onTestAlarm}
-              className="min-h-[44px] px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center gap-1 transition-all active:scale-95"
+              className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--danger)] border border-[var(--danger)]/40 text-[var(--danger)] text-xs font-semibold flex items-center gap-1 transition-colors"
               title="Test loud intrusive alarm & takeover modal"
             >
               <AlertTriangle className="w-3.5 h-3.5" />
@@ -264,14 +264,14 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
       </div>
 
       {/* The Continuous Time Grid Viewport */}
-      <div className="relative overflow-x-hidden overflow-y-auto max-h-[640px] rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] scrollbar-thin">
+      <div className="relative overflow-x-hidden overflow-y-auto max-h-[640px] rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] scrollbar-thin">
         <div
           onClick={handleGridClick}
           className="relative flex cursor-pointer select-none"
           style={{ height: `${gridHeight}px` }}
         >
           {/* 1. Left Time Gutter */}
-          <div className="w-14 sm:w-16 shrink-0 border-r border-[var(--border-subtle)] bg-[var(--surface-card)]/60 text-right pr-2 select-none">
+          <div className="w-14 sm:w-16 shrink-0 border-r border-[var(--line)] bg-[var(--surface)] text-right pr-2 select-none">
             {hours.map(hour => {
               const label =
                 hour === 0
@@ -285,7 +285,7 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
               return (
                 <div
                   key={hour}
-                  className="relative text-[10px] sm:text-[11px] font-mono font-bold text-[var(--text-muted)] flex items-start justify-end pt-1"
+                  className="relative text-[10px] sm:text-[11px] font-mono tabular-nums font-semibold text-[var(--text-2)] flex items-start justify-end pt-1"
                   style={{ height: `${pixelsPerHour}px` }}
                 >
                   <span>{label}</span>
@@ -295,12 +295,12 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
           </div>
 
           {/* 2. Main Schedule Grid Canvas */}
-          <div className="relative flex-1 bg-[var(--surface-card-warm)]">
+          <div className="relative flex-1 bg-[var(--surface-sunken)]">
             {/* Horizontal Hour Dividing Lines */}
             {hours.map(hour => (
               <div
                 key={hour}
-                className="absolute left-0 right-0 border-b border-[var(--border-subtle)]/70 pointer-events-none"
+                className="absolute left-0 right-0 border-b border-[var(--line)] pointer-events-none"
                 style={{
                   top: `${(hour - startHour) * pixelsPerHour}px`,
                   height: `${pixelsPerHour}px`
@@ -308,21 +308,21 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
               >
                 {/* Half-hour subtle dashed guideline */}
                 <div
-                  className="absolute left-0 right-0 border-b border-dashed border-[var(--border-subtle)]/35 pointer-events-none"
+                  className="absolute left-0 right-0 border-b border-dashed border-[var(--line)]/50 pointer-events-none"
                   style={{ top: `${pixelsPerHour / 2}px` }}
                 />
               </div>
             ))}
 
-            {/* Red / Amber Live Current Time Indicator */}
+            {/* Ember Live Current Time Indicator */}
             {currentTimeTop !== null && (
               <div
                 className="absolute left-0 right-0 z-20 pointer-events-none flex items-center"
                 style={{ top: `${currentTimeTop}px` }}
               >
-                <div className="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-md -ml-1.5" />
-                <div className="flex-1 h-0.5 bg-rose-500 shadow-xs" />
-                <span className="text-[9px] font-mono font-black text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/80 px-1.5 py-0.5 rounded-full border border-rose-300 dark:border-rose-800 ml-1 mr-2 shadow-xs">
+                <div className="w-2.5 h-2.5 rounded-full bg-[var(--ember)] -ml-1.5" />
+                <div className="flex-1 h-0.5 bg-[var(--ember)]" />
+                <span className="text-[9px] font-mono tabular-nums font-bold text-[var(--ember-text)] bg-[var(--ember-soft)] px-1.5 py-0.5 rounded-full border border-[var(--ember)]/40 ml-1 mr-2">
                   NOW
                 </span>
               </div>
@@ -338,12 +338,12 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
               return (
                 <div
                   key={task.id}
-                  className={`time-block-item absolute rounded-xl p-2 flex flex-col justify-between border shadow-xs transition-all group overflow-hidden ${
+                  className={`time-block-item absolute rounded-lg p-2 flex flex-col justify-between border transition-colors group overflow-hidden ${
                     isCompleted
-                      ? 'bg-emerald-500/10 border-emerald-500/30 opacity-75'
+                      ? 'bg-[var(--surface-sunken)] border-[var(--ok)]/40 opacity-75'
                       : isHardAlarm
-                      ? 'bg-amber-500/10 border-amber-500/40 hover:border-amber-500'
-                      : 'bg-[var(--surface-card)] border-[var(--border-subtle)] hover:border-[var(--accent-sage)]'
+                      ? 'bg-[var(--ember-soft)] border-[var(--ember)]/50 hover:border-[var(--ember)]'
+                      : 'bg-[var(--surface)] border-[var(--line)] hover:border-[var(--line-strong)]'
                   }`}
                   style={{
                     top: `${top}px`,
@@ -356,9 +356,9 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
                 >
                   {/* Category Color Strip on Left */}
                   <div
-                    className="absolute left-0 top-0 bottom-0 w-1 rounded-l-xl"
+                    className="absolute left-0 top-0 bottom-0 w-1 rounded-l-lg"
                     style={{
-                      backgroundColor: isHardAlarm ? '#E5A93C' : isCompleted ? '#3D7D62' : '#4A6B53'
+                      backgroundColor: isHardAlarm ? 'var(--ember)' : isCompleted ? 'var(--ok)' : 'var(--primary)'
                     }}
                   />
 
@@ -374,8 +374,8 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
                       aria-label={`Open block ${task.title} at ${task.scheduledTime}`}
                       className="flex items-center gap-1 min-w-0 flex-1 text-left focus:outline-none focus:underline"
                     >
-                      <span className="text-xs shrink-0">{tag.icon || '📌'}</span>
-                      <span className="text-[11px] font-black leading-tight truncate text-[var(--text-primary)]">
+                      <Pin className="w-3 h-3 text-[var(--text-2)] shrink-0" />
+                      <span className="text-[11px] font-semibold leading-tight truncate text-[var(--text)]">
                         {task.title}
                       </span>
                     </button>
@@ -384,7 +384,7 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
                       {/* Hard Alarm Indicator */}
                       {isHardAlarm && (
                         <span
-                          className="p-0.5 rounded bg-amber-500/20 text-amber-600 dark:text-amber-400 text-[10px]"
+                          className="p-0.5 rounded bg-[var(--ember-soft)] text-[var(--ember-text)] text-[10px]"
                           title="Loud Intrusive Alarm Active"
                         >
                           <Bell className="w-3 h-3 stroke-[2.5]" />
@@ -393,7 +393,7 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
 
                       {/* Completion or Check-in Badge */}
                       {isCompleted ? (
-                        <span className="p-0.5 rounded bg-emerald-500/20 text-emerald-600 dark:text-emerald-400">
+                        <span className="p-0.5 rounded bg-[var(--surface-sunken)] text-[var(--ok)]">
                           <CheckCircle2 className="w-3 h-3" />
                         </span>
                       ) : isPendingCheckIn ? (
@@ -404,7 +404,7 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
                             if (onCheckIn) onCheckIn(task);
                             else onSelectTask(task);
                           }}
-                          className="px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-600 dark:text-orange-400 text-[9px] font-black uppercase hover:bg-orange-500/30"
+                          className="px-1.5 py-0.5 rounded bg-[var(--ember-soft)] text-[var(--ember-text)] border border-[var(--ember)]/30 text-[9px] font-semibold uppercase"
                         >
                           Log
                         </button>
@@ -414,19 +414,20 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
 
                   {/* Bottom Bar: Exact Timestamp & Quick Focus Launcher */}
                   {height >= 40 && (
-                    <div className="flex items-center justify-between text-[10px] font-mono text-[var(--text-muted)] pl-1.5 pt-0.5">
-                      <span className="font-bold">
+                    <div className="flex items-center justify-between text-[10px] font-mono tabular-nums text-[var(--text-2)] pl-1.5 pt-0.5">
+                      <span className="font-semibold">
                         {task.scheduledTime} – {task.plannedEndTime || calculateEndTime(task.scheduledTime, task.estimatedDurationMinutes || 30)} ({task.actualDurationMinutes || task.estimatedDurationMinutes || 30}m)
                       </span>
 
                       {!isCompleted && onOpenFocusSession && (
                         <button
+                          type="button"
                           onClick={e => {
                             e.stopPropagation();
                             soundManager.playChime('click');
                             onOpenFocusSession(task);
                           }}
-                          className="px-1.5 py-0.5 rounded-lg bg-[var(--accent-amber)] text-white hover:opacity-90 flex items-center gap-0.5 text-[9px] font-sans font-bold shadow-2xs"
+                          className="px-1.5 py-0.5 rounded bg-[var(--primary)] text-[var(--on-primary)] hover:opacity-90 flex items-center gap-0.5 text-[9px] font-sans font-semibold"
                           title="Start Focus Session"
                         >
                           <Play className="w-2.5 h-2.5 fill-current" />

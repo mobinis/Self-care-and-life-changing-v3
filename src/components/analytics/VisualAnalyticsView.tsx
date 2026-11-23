@@ -30,7 +30,8 @@ import {
   Copy,
   Target,
   BarChart2,
-  LayoutGrid
+  LayoutGrid,
+  Activity
 } from 'lucide-react';
 import { DateUtils } from '../../utils/dateUtils';
 import { soundManager } from '../../utils/soundHaptics';
@@ -376,10 +377,10 @@ export const VisualAnalyticsView: React.FC = () => {
 
     // 4 Axes: Top (Mind), Right (Body), Bottom (Craft), Left (Soul)
     const axes = [
-      { name: 'Mind', angle: -Math.PI / 2, val: pillarScores.scores.mind, color: '#38BDF8', emoji: '🧠' },
-      { name: 'Body', angle: 0, val: pillarScores.scores.body, color: '#3D7D62', emoji: '💪' },
-      { name: 'Craft', angle: Math.PI / 2, val: pillarScores.scores.craft, color: '#E5A93C', emoji: '🎯' },
-      { name: 'Soul', angle: Math.PI, val: pillarScores.scores.soul, color: '#EC4899', emoji: '🤍' }
+      { name: 'Mind', angle: -Math.PI / 2, val: pillarScores.scores.mind, color: 'var(--cat-mind)', emoji: '🧠' },
+      { name: 'Body', angle: 0, val: pillarScores.scores.body, color: 'var(--cat-body)', emoji: '💪' },
+      { name: 'Craft', angle: Math.PI / 2, val: pillarScores.scores.craft, color: 'var(--ember)', emoji: '🎯' },
+      { name: 'Soul', angle: Math.PI, val: pillarScores.scores.soul, color: 'var(--cat-people)', emoji: '🤍' }
     ];
 
     const points = axes.map(a => {
@@ -445,18 +446,18 @@ export const VisualAnalyticsView: React.FC = () => {
   return (
     <div className="flex flex-col gap-5">
       {/* 1. Header & Timeframe Selector Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-sm light:bg-white light:border-[#E5E3DA]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xl">📈</span>
-            <h2 className="text-base font-black tracking-tight text-[#F4F7F4] light:text-[#1C221E]">
+            <BarChart3 className="w-5 h-5 text-[var(--ember)]" />
+            <h2 className="text-base font-medium tracking-tight text-[var(--text)]">
               Visual Analytics & Equilibrium
             </h2>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#3D7D62]/20 text-[#68D391] border border-[#3D7D62]/40">
+            <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)]">
               My Progress
             </span>
           </div>
-          <p className="text-[11px] text-[#859A90] mt-0.5 light:text-[#5C655E]">
+          <p className="text-[11px] text-[var(--text-2)] mt-0.5">
             Empirical habit correlations, 4-pillar polar balance & milestone trajectories
           </p>
         </div>
@@ -467,14 +468,15 @@ export const VisualAnalyticsView: React.FC = () => {
             return (
               <button
                 key={t}
+                type="button"
                 onClick={() => {
                   soundManager.playChime('click');
                   setTimeframe(t);
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all ${
+                className={`px-3 py-1.5 min-h-[44px] rounded-lg text-xs tabular-nums font-medium transition-colors ${
                   isSelected
-                    ? 'bg-[#3D7D62] text-white shadow-xs'
-                    : 'bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] hover:bg-[#384A41] light:bg-[#F7F6F2] light:text-[#5C655E]'
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                    : 'bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)] border border-[var(--line)]'
                 }`}
               >
                 {t.toUpperCase()}
@@ -483,9 +485,11 @@ export const VisualAnalyticsView: React.FC = () => {
           })}
 
           <button
+            type="button"
             onClick={handleCopySummary}
-            className="p-2 rounded-xl bg-[#242D29] hover:bg-[#384A41] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] transition-all light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#5C655E]"
+            className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] transition-colors"
             title="Copy Progress Report"
+            aria-label="Copy progress summary"
           >
             <Share2 className="w-4 h-4" />
           </button>
@@ -494,66 +498,66 @@ export const VisualAnalyticsView: React.FC = () => {
 
       {/* 2. Top Aggregate Metric Tiles */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] flex flex-col justify-between shadow-xs light:bg-white light:border-[#E5E3DA]">
-          <div className="flex items-center justify-between text-[#859A90] light:text-[#5C655E]">
-            <span className="text-[10px] font-bold uppercase tracking-wider">Active Focus</span>
-            <Clock className="w-3.5 h-3.5 text-[#3D7D62]" />
+        <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[var(--text-2)]">
+            <span className="text-[10px] font-medium uppercase tracking-wider">Active Focus</span>
+            <Clock className="w-3.5 h-3.5 text-[var(--ember)]" />
           </div>
           <div className="mt-1.5 flex items-baseline gap-1">
-            <span className="text-2xl font-black font-mono tabular-nums text-[#F4F7F4] light:text-[#1C221E]">
+            <span className="text-2xl font-medium tabular-nums text-[var(--text)]">
               {totalActiveMinutes}
             </span>
-            <span className="text-xs text-[#859A90]">mins</span>
+            <span className="text-xs text-[var(--text-2)]">mins</span>
           </div>
-          <span className="text-[10px] text-[#68D391] font-semibold mt-0.5">
+          <span className="text-[10px] text-[var(--text-2)] mt-0.5">
             across workouts & reading
           </span>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] flex flex-col justify-between shadow-xs light:bg-white light:border-[#E5E3DA]">
-          <div className="flex items-center justify-between text-[#859A90] light:text-[#5C655E]">
-            <span className="text-[10px] font-bold uppercase tracking-wider">Pillar Harmony</span>
-            <Compass className="w-3.5 h-3.5 text-[#38BDF8]" />
+        <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[var(--text-2)]">
+            <span className="text-[10px] font-medium uppercase tracking-wider">Pillar Harmony</span>
+            <Compass className="w-3.5 h-3.5 text-[var(--primary)]" />
           </div>
           <div className="mt-1.5 flex items-baseline gap-1">
-            <span className="text-2xl font-black font-mono tabular-nums text-[#38BDF8]">
+            <span className="text-2xl font-medium tabular-nums text-[var(--text)]">
               {pillarScores.equilibriumIndex}%
             </span>
-            <span className="text-xs text-[#859A90]">balance</span>
+            <span className="text-xs text-[var(--text-2)]">balance</span>
           </div>
-          <span className="text-[10px] text-[#859A90] capitalize">
+          <span className="text-[10px] text-[var(--text-2)] capitalize">
             {pillarScores.dominant} dominant
           </span>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] flex flex-col justify-between shadow-xs light:bg-white light:border-[#E5E3DA]">
-          <div className="flex items-center justify-between text-[#859A90] light:text-[#5C655E]">
-            <span className="text-[10px] font-bold uppercase tracking-wider">Total Output</span>
-            <Award className="w-3.5 h-3.5 text-[#E5A93C]" />
+        <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[var(--text-2)]">
+            <span className="text-[10px] font-medium uppercase tracking-wider">Total Output</span>
+            <Award className="w-3.5 h-3.5 text-[var(--ember)]" />
           </div>
           <div className="mt-1.5 flex items-baseline gap-1">
-            <span className="text-2xl font-black font-mono tabular-nums text-[#E5A93C]">
+            <span className="text-2xl font-medium tabular-nums text-[var(--text)]">
               {filteredActivities.length}
             </span>
-            <span className="text-xs text-[#859A90]">records</span>
+            <span className="text-xs text-[var(--text-2)]">records</span>
           </div>
-          <span className="text-[10px] text-[#859A90]">
+          <span className="text-[10px] text-[var(--text-2)]">
             {totalWorkoutsCount} lift • {totalPagesRead} pgs • {totalDeedsCount} deeds
           </span>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] flex flex-col justify-between shadow-xs light:bg-white light:border-[#E5E3DA]">
-          <div className="flex items-center justify-between text-[#859A90] light:text-[#5C655E]">
-            <span className="text-[10px] font-bold uppercase tracking-wider">Target Pace</span>
-            <Target className="w-3.5 h-3.5 text-[#EC4899]" />
+        <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[var(--text-2)]">
+            <span className="text-[10px] font-medium uppercase tracking-wider">Target Pace</span>
+            <Target className="w-3.5 h-3.5 text-[var(--primary)]" />
           </div>
           <div className="mt-1.5 flex items-baseline gap-1">
-            <span className="text-2xl font-black font-mono tabular-nums text-[#68D391]">
+            <span className="text-2xl font-medium tabular-nums text-[var(--text)]">
               {targetProjections.filter(t => t.isOnTrack && t.target.status === 'active').length}
             </span>
-            <span className="text-xs text-[#859A90]">/ {targetProjections.filter(t => t.target.status === 'active').length} on pace</span>
+            <span className="text-xs text-[var(--text-2)]">/ {targetProjections.filter(t => t.target.status === 'active').length} on pace</span>
           </div>
-          <span className="text-[10px] text-[#68D391] font-semibold mt-0.5">
+          <span className="text-[10px] text-[var(--text-2)] mt-0.5">
             steady forward velocity
           </span>
         </div>
@@ -562,53 +566,57 @@ export const VisualAnalyticsView: React.FC = () => {
       {/* 2.5 Advanced Analytical SVG Charts Suite with Dual Presentation Mode */}
       <div className="flex flex-col gap-4">
         {/* View Switcher Header Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-xs light:bg-white light:border-[#E5E3DA]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#3D7D62]/20 border border-[#3D7D62]/40 flex items-center justify-center text-base">
-              📊
+            <div className="w-8 h-8 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center">
+              <BarChart2 className="w-4 h-4 text-[var(--text)]" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-xs font-black uppercase tracking-wider text-[#F4F7F4] light:text-[#1C221E]">
+                <h3 className="text-xs font-medium uppercase tracking-wider text-[var(--text)]">
                   Analytical Visualization Suite
                 </h3>
-                <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-[#10B981]/20 text-[#34D399] font-bold border border-[#10B981]/30">
+                <span className="text-[9px] tabular-nums px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--text-2)] font-medium border border-[var(--line)]">
                   Pure SVG Engine
                 </span>
               </div>
-              <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+              <p className="text-[11px] text-[var(--text-2)]">
                 Dual-mode execution adherence, category time allocation & normalized velocity
               </p>
             </div>
           </div>
 
           {/* Interactive Dual Style Switcher */}
-          <div className="flex items-center p-1 rounded-2xl bg-[#121614] border border-[#2D3B34] light:bg-[#F2F0E8] light:border-[#DCD9CE]">
+          <div className="flex items-center p-1 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)]">
             <button
+              type="button"
               onClick={() => {
                 soundManager.playChime('click');
                 setChartPresentation('minimalist');
               }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-md text-xs font-medium transition-colors ${
                 chartPresentation === 'minimalist'
-                  ? 'bg-[#3D7D62] text-white shadow-xs'
-                  : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                  : 'text-[var(--text-2)] hover:text-[var(--text)]'
               }`}
             >
-              <span>💎 Minimalist Cards</span>
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span>Minimalist Cards</span>
             </button>
             <button
+              type="button"
               onClick={() => {
                 soundManager.playChime('click');
                 setChartPresentation('density');
               }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-md text-xs font-medium transition-colors ${
                 chartPresentation === 'density'
-                  ? 'bg-[#3D7D62] text-white shadow-xs'
-                  : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                  : 'text-[var(--text-2)] hover:text-[var(--text)]'
               }`}
             >
-              <span>📊 High-Density 7D/30D</span>
+              <BarChart3 className="w-3.5 h-3.5" />
+              <span>High-Density 7D/30D</span>
             </button>
           </div>
         </div>
@@ -661,16 +669,16 @@ export const VisualAnalyticsView: React.FC = () => {
       </div>
 
       {/* 3. Cross-Domain Activity Heatmap Grid */}
-      <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-xs flex flex-col gap-3.5 light:bg-white light:border-[#E5E3DA]">
+      <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div>
             <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-[#3D7D62]" />
-              <h3 className="text-sm font-extrabold text-[#F4F7F4] light:text-[#1C221E]">
+              <Calendar className="w-4 h-4 text-[var(--ember)]" />
+              <h3 className="text-sm font-medium text-[var(--text)]">
                 14-Week Unified Contribution Heatmap
               </h3>
             </div>
-            <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+            <p className="text-[11px] text-[var(--text-2)]">
               Rolling 98-day cross-domain activity density. Click any square to view day logs.
             </p>
           </div>
@@ -679,27 +687,28 @@ export const VisualAnalyticsView: React.FC = () => {
           <div className="flex items-center gap-1 overflow-x-auto pb-1 scrollbar-none">
             {[
               { id: 'all', label: 'All' },
-              { id: 'workout', label: 'Workouts', icon: '💪' },
-              { id: 'reading', label: 'Reading', icon: '📖' },
-              { id: 'digital', label: 'Digital', icon: '📱' },
-              { id: 'impact', label: 'Impact', icon: '🤍' },
-              { id: 'habit', label: 'Habits', icon: '🌱' }
+              { id: 'workout', label: 'Workouts', icon: <Dumbbell className="w-3 h-3" /> },
+              { id: 'reading', label: 'Reading', icon: <BookOpen className="w-3 h-3" /> },
+              { id: 'digital', label: 'Digital', icon: <Smartphone className="w-3 h-3" /> },
+              { id: 'impact', label: 'Impact', icon: <Heart className="w-3 h-3" /> },
+              { id: 'habit', label: 'Habits', icon: <CheckCircle2 className="w-3 h-3" /> }
             ].map(d => {
               const isSelected = heatmapDomain === d.id;
               return (
                 <button
                   key={d.id}
+                  type="button"
                   onClick={() => {
                     soundManager.playChime('click');
                     setHeatmapDomain(d.id as HeatmapDomain);
                   }}
-                  className={`px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0 transition-all ${
+                  className={`px-2.5 py-1 min-h-[44px] rounded-lg text-[11px] font-medium shrink-0 flex items-center gap-1.5 transition-colors ${
                     isSelected
-                      ? 'bg-[#3D7D62] text-white shadow-xs'
-                      : 'bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F7F6F2] light:text-[#5C655E]'
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                      : 'bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)] border border-[var(--line)]'
                   }`}
                 >
-                  {d.icon && <span className="mr-1">{d.icon}</span>}
+                  {d.icon}
                   <span>{d.label}</span>
                 </button>
               );
@@ -712,14 +721,14 @@ export const VisualAnalyticsView: React.FC = () => {
           <div className="inline-block min-w-full">
             <div className="flex items-start gap-1.5">
               {/* Day Labels */}
-              <div className="flex flex-col gap-1 text-[9px] font-mono text-[#859A90] pr-1 pt-0.5 select-none light:text-[#8E9791]">
-                <span className="h-3 leading-3">M</span>
-                <span className="h-3 leading-3 opacity-0">T</span>
-                <span className="h-3 leading-3">W</span>
-                <span className="h-3 leading-3 opacity-0">T</span>
-                <span className="h-3 leading-3">F</span>
-                <span className="h-3 leading-3 opacity-0">S</span>
-                <span className="h-3 leading-3">S</span>
+              <div className="flex flex-col gap-1 text-[9px] tabular-nums text-[var(--text-2)] pr-1 pt-0.5 select-none">
+                <span className="h-3.5 leading-3.5">M</span>
+                <span className="h-3.5 leading-3.5 opacity-0">T</span>
+                <span className="h-3.5 leading-3.5">W</span>
+                <span className="h-3.5 leading-3.5 opacity-0">T</span>
+                <span className="h-3.5 leading-3.5">F</span>
+                <span className="h-3.5 leading-3.5 opacity-0">S</span>
+                <span className="h-3.5 leading-3.5">S</span>
               </div>
 
               {/* 14 Weeks Columns */}
@@ -728,23 +737,29 @@ export const VisualAnalyticsView: React.FC = () => {
                   const isSelected = selectedHeatmapDate === d.date;
                   const isToday = d.date === today;
 
-                  let bgClass = 'bg-[#242D29] light:bg-[#EAE8E1]';
-                  if (d.intensity === 1) bgClass = 'bg-[#3D7D62]/40 border-[#3D7D62]/50 text-white';
-                  else if (d.intensity === 2) bgClass = 'bg-[#3D7D62]/70 border-[#3D7D62]/80 text-white';
-                  else if (d.intensity === 3) bgClass = 'bg-[#3D7D62] border-[#68D391]/60 text-white';
-                  else if (d.intensity === 4) bgClass = 'bg-[#68D391] border-white text-[#121413] shadow-xs';
+                  const heatStyles: Record<number, string> = {
+                    0: 'bg-[var(--heat-0)] border-[var(--line)]',
+                    1: 'bg-[var(--heat-1)] text-white border-transparent',
+                    2: 'bg-[var(--heat-2)] text-white border-transparent',
+                    3: 'bg-[var(--heat-3)] text-white border-transparent',
+                    4: 'bg-[var(--heat-4)] text-[var(--on-primary)] border-transparent',
+                  };
+
+                  const bgClass = heatStyles[d.intensity] || heatStyles[0];
 
                   return (
                     <button
                       key={d.date}
+                      type="button"
                       onClick={() => {
                         soundManager.playChime('click');
                         setSelectedHeatmapDate(isSelected ? null : d.date);
                       }}
-                      className={`w-3.5 h-3.5 rounded-[3px] border border-transparent transition-all hover:scale-125 hover:z-10 relative ${bgClass} ${
-                        isSelected ? 'ring-2 ring-white scale-110 z-10' : ''
-                      } ${isToday ? 'border-dashed border-[#E5A93C]' : ''}`}
+                      className={`w-3.5 h-3.5 rounded-xs border transition-transform hover:scale-125 hover:z-10 relative ${bgClass} ${
+                        isSelected ? 'ring-2 ring-[var(--primary)] scale-110 z-10' : ''
+                      } ${isToday ? 'border-dashed border-[var(--ember)]' : ''}`}
                       title={`${d.date}: ${d.count} activities`}
+                      aria-label={`${d.date}: ${d.count} activities`}
                     />
                   );
                 })}
@@ -752,15 +767,15 @@ export const VisualAnalyticsView: React.FC = () => {
             </div>
 
             {/* Legend */}
-            <div className="flex items-center justify-between text-[10px] text-[#859A90] mt-2 pt-2 border-t border-[#384A41]/40 light:border-[#E5E3DA] light:text-[#5C655E]">
+            <div className="flex items-center justify-between text-[10px] text-[var(--text-2)] mt-2 pt-2 border-t border-[var(--line)]">
               <span>98 Days Rolling History</span>
               <div className="flex items-center gap-1.5">
                 <span>Less</span>
-                <div className="w-2.5 h-2.5 rounded-[2px] bg-[#242D29] light:bg-[#EAE8E1]" />
-                <div className="w-2.5 h-2.5 rounded-[2px] bg-[#3D7D62]/40" />
-                <div className="w-2.5 h-2.5 rounded-[2px] bg-[#3D7D62]/70" />
-                <div className="w-2.5 h-2.5 rounded-[2px] bg-[#3D7D62]" />
-                <div className="w-2.5 h-2.5 rounded-[2px] bg-[#68D391]" />
+                <div className="w-2.5 h-2.5 rounded-xs bg-[var(--heat-0)] border border-[var(--line)]" />
+                <div className="w-2.5 h-2.5 rounded-xs bg-[var(--heat-1)]" />
+                <div className="w-2.5 h-2.5 rounded-xs bg-[var(--heat-2)]" />
+                <div className="w-2.5 h-2.5 rounded-xs bg-[var(--heat-3)]" />
+                <div className="w-2.5 h-2.5 rounded-xs bg-[var(--heat-4)]" />
                 <span>More</span>
               </div>
             </div>
@@ -769,54 +784,56 @@ export const VisualAnalyticsView: React.FC = () => {
 
         {/* Selected Date Detail Drawer */}
         {activeDateInfo && (
-          <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] flex flex-col gap-2 animate-fadeIn light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+          <div className="p-3.5 rounded-lg bg-[var(--surface-raised)] border border-[var(--line)] flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">
-                  📅 {DateUtils.getDayLabel(activeDateInfo.date)} ({activeDateInfo.date})
+                <span className="text-xs font-medium text-[var(--text)]">
+                  {DateUtils.getDayLabel(activeDateInfo.date)} ({activeDateInfo.date})
                 </span>
                 {activeDateInfo.date === today && (
-                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-[#E5A93C]/20 text-[#E5A93C]">
+                  <span className="text-[9px] font-medium px-1.5 py-0.5 rounded-md bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--ember)]">
                     Today
                   </span>
                 )}
               </div>
               <button
+                type="button"
                 onClick={() => setSelectedHeatmapDate(null)}
-                className="text-[10px] font-bold text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]"
+                className="text-[10px] font-medium text-[var(--text-2)] hover:text-[var(--text)] min-h-[44px] min-w-[44px] flex items-center justify-center"
+                aria-label="Close date details"
               >
                 Close ✕
               </button>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
-              <div className="p-2 rounded-xl bg-[#1B211E] border border-[#384A41]/50 light:bg-white light:border-[#E5E3DA]">
-                <span className="text-[10px] text-[#859A90] block">💪 Workouts</span>
-                <span className="font-bold text-[#F4F7F4] light:text-[#1C221E]">
+              <div className="p-2 rounded-lg bg-[var(--surface)] border border-[var(--line)]">
+                <span className="text-[10px] text-[var(--text-2)] block">Workouts</span>
+                <span className="font-medium text-[var(--text)] tabular-nums">
                   {activeDateInfo.details.workouts > 0 ? `${activeDateInfo.details.workouts} session(s)` : 'Rest'}
                 </span>
               </div>
-              <div className="p-2 rounded-xl bg-[#1B211E] border border-[#384A41]/50 light:bg-white light:border-[#E5E3DA]">
-                <span className="text-[10px] text-[#859A90] block">📖 Reading</span>
-                <span className="font-bold text-[#F4F7F4] light:text-[#1C221E]">
+              <div className="p-2 rounded-lg bg-[var(--surface)] border border-[var(--line)]">
+                <span className="text-[10px] text-[var(--text-2)] block">Reading</span>
+                <span className="font-medium text-[var(--text)] tabular-nums">
                   {activeDateInfo.details.readingPages > 0 ? `${activeDateInfo.details.readingPages} pages` : '—'}
                 </span>
               </div>
-              <div className="p-2 rounded-xl bg-[#1B211E] border border-[#384A41]/50 light:bg-white light:border-[#E5E3DA]">
-                <span className="text-[10px] text-[#859A90] block">📱 Screen Time</span>
-                <span className="font-bold text-[#F4F7F4] light:text-[#1C221E]">
+              <div className="p-2 rounded-lg bg-[var(--surface)] border border-[var(--line)]">
+                <span className="text-[10px] text-[var(--text-2)] block">Screen Time</span>
+                <span className="font-medium text-[var(--text)] tabular-nums">
                   {activeDateInfo.details.digitalMins > 0 ? `${activeDateInfo.details.digitalMins} mins` : '—'}
                 </span>
               </div>
-              <div className="p-2 rounded-xl bg-[#1B211E] border border-[#384A41]/50 light:bg-white light:border-[#E5E3DA]">
-                <span className="text-[10px] text-[#859A90] block">🤍 Impact</span>
-                <span className="font-bold text-[#F4F7F4] light:text-[#1C221E]">
+              <div className="p-2 rounded-lg bg-[var(--surface)] border border-[var(--line)]">
+                <span className="text-[10px] text-[var(--text-2)] block">Impact</span>
+                <span className="font-medium text-[var(--text)] tabular-nums">
                   {activeDateInfo.details.impactDeeds > 0 ? `${activeDateInfo.details.impactDeeds} deed(s)` : '—'}
                 </span>
               </div>
-              <div className="p-2 rounded-xl bg-[#1B211E] border border-[#384A41]/50 light:bg-white light:border-[#E5E3DA]">
-                <span className="text-[10px] text-[#859A90] block">😊 Daily Mood</span>
-                <span className="font-bold text-[#F4F7F4] light:text-[#1C221E]">
+              <div className="p-2 rounded-lg bg-[var(--surface)] border border-[var(--line)]">
+                <span className="text-[10px] text-[var(--text-2)] block">Daily Mood</span>
+                <span className="font-medium text-[var(--text)] tabular-nums">
                   {activeDateInfo.details.mood ? `${activeDateInfo.details.mood}/5` : 'Not logged'}
                 </span>
               </div>
@@ -828,20 +845,20 @@ export const VisualAnalyticsView: React.FC = () => {
       {/* 4. 4-Pillar Life Balance Radar & Equilibrium Section */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Radar Chart Visual */}
-        <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-xs flex flex-col justify-between light:bg-white light:border-[#E5E3DA]">
+        <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Compass className="w-4 h-4 text-[#38BDF8]" />
-                <h3 className="text-sm font-extrabold text-[#F4F7F4] light:text-[#1C221E]">
+                <Compass className="w-4 h-4 text-[var(--ember)]" />
+                <h3 className="text-sm font-medium text-[var(--text)]">
                   4-Pillar Life Equilibrium Radar
                 </h3>
               </div>
-              <span className="text-xs font-bold text-[#68D391]">
+              <span className="text-xs font-medium text-[var(--ember)] tabular-nums">
                 {pillarScores.equilibriumIndex}% Balanced
               </span>
             </div>
-            <p className="text-[11px] text-[#859A90] mt-0.5 light:text-[#5C655E]">
+            <p className="text-[11px] text-[var(--text-2)] mt-0.5">
               Harmonic distribution across Mind, Body, Craft, and Soul pillars
             </p>
           </div>
@@ -860,10 +877,9 @@ export const VisualAnalyticsView: React.FC = () => {
                   cy={radarSvgData.cy}
                   r={radarSvgData.r * level}
                   fill="none"
-                  stroke="#384A41"
+                  stroke="var(--line)"
                   strokeDasharray={level === 0.75 ? "3 3" : undefined}
-                  strokeWidth={level === 0.75 ? "1.5" : "1"}
-                  className="opacity-50 light:stroke-[#D3CEBE]"
+                  strokeWidth="1"
                 />
               ))}
 
@@ -878,9 +894,8 @@ export const VisualAnalyticsView: React.FC = () => {
                     y1={radarSvgData.cy}
                     x2={x2}
                     y2={y2}
-                    stroke="#384A41"
+                    stroke="var(--line)"
                     strokeWidth="1"
-                    className="opacity-60 light:stroke-[#D3CEBE]"
                   />
                 );
               })}
@@ -892,21 +907,19 @@ export const VisualAnalyticsView: React.FC = () => {
                   return `${(radarSvgData.cx + dist * Math.cos(a.angle)).toFixed(1)},${(radarSvgData.cy + dist * Math.sin(a.angle)).toFixed(1)}`;
                 }).join(' ')}
                 fill="none"
-                stroke="#E5A93C"
+                stroke="var(--line-strong)"
                 strokeWidth="1"
                 strokeDasharray="4 4"
-                className="opacity-40"
               />
 
               {/* User Dynamic Polygon */}
               <polygon
                 points={radarSvgData.polygonPointsStr}
-                fill="#3D7D62"
-                fillOpacity="0.4"
-                stroke="#68D391"
-                strokeWidth="2.5"
+                fill="var(--surface-sunken)"
+                stroke="var(--primary)"
+                strokeWidth="2"
                 strokeLinejoin="round"
-                className="transition-all duration-500"
+                className="transition-all duration-300"
               />
 
               {/* Data Point Markers */}
@@ -916,37 +929,37 @@ export const VisualAnalyticsView: React.FC = () => {
                     cx={pt.x}
                     cy={pt.y}
                     r="4"
-                    fill={pt.color}
-                    stroke="#121413"
-                    strokeWidth="2"
-                    className="transition-all duration-500"
+                    fill="var(--ember)"
+                    stroke="var(--surface)"
+                    strokeWidth="1.5"
+                    className="transition-all duration-300"
                   />
                 </g>
               ))}
 
               {/* Labels */}
-              <text x={radarSvgData.cx} y={22} textAnchor="middle" className="text-[10px] font-black fill-[#38BDF8]">
-                🧠 Mind ({pillarScores.scores.mind}%)
+              <text x={radarSvgData.cx} y={22} textAnchor="middle" className="text-[10px] font-medium fill-[var(--text)]">
+                Mind ({pillarScores.scores.mind}%)
               </text>
-              <text x={245} y={radarSvgData.cy + 4} textAnchor="start" className="text-[10px] font-black fill-[#3D7D62]">
-                💪 Body ({pillarScores.scores.body}%)
+              <text x={245} y={radarSvgData.cy + 4} textAnchor="start" className="text-[10px] font-medium fill-[var(--text)]">
+                Body ({pillarScores.scores.body}%)
               </text>
-              <text x={radarSvgData.cx} y={250} textAnchor="middle" className="text-[10px] font-black fill-[#E5A93C]">
-                🎯 Craft ({pillarScores.scores.craft}%)
+              <text x={radarSvgData.cx} y={250} textAnchor="middle" className="text-[10px] font-medium fill-[var(--text)]">
+                Craft ({pillarScores.scores.craft}%)
               </text>
-              <text x={15} y={radarSvgData.cy + 4} textAnchor="end" className="text-[10px] font-black fill-[#EC4899]">
-                🤍 Soul ({pillarScores.scores.soul}%)
+              <text x={15} y={radarSvgData.cy + 4} textAnchor="end" className="text-[10px] font-medium fill-[var(--text)]">
+                Soul ({pillarScores.scores.soul}%)
               </text>
             </svg>
           </div>
 
-          <div className="flex items-center justify-between text-[11px] p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41]/50 text-[#859A90] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#5C655E]">
+          <div className="flex items-center justify-between text-[11px] p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)]">
             <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#68D391]" />
+              <span className="w-2 h-2 rounded-full bg-[var(--primary)]" />
               Current Shape
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-2 h-0.5 border-t border-dashed border-[#E5A93C]" />
+              <span className="w-2 h-0.5 border-t border-dashed border-[var(--line-strong)]" />
               70% Optimal Benchmark
             </span>
           </div>
@@ -954,193 +967,196 @@ export const VisualAnalyticsView: React.FC = () => {
 
         {/* 4 Pillars Breakdown Cards */}
         <div className="flex flex-col gap-2.5">
-          <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] flex items-center justify-between light:bg-white light:border-[#E5E3DA]">
+          <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-[#38BDF8]/15 border border-[#38BDF8]/30 flex items-center justify-center text-lg">
-                🧠
+              <div className="w-9 h-9 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center">
+                <BookOpen className="w-4 h-4 text-[var(--cat-mind)]" />
               </div>
               <div>
-                <span className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">
+                <span className="text-xs font-medium text-[var(--text)]">
                   Mind & Knowledge
                 </span>
-                <p className="text-[10px] text-[#859A90] light:text-[#5C655E]">
+                <p className="text-[10px] text-[var(--text-2)]">
                   {totalPagesRead} pages read • {filteredReading.length} reading sessions
                 </p>
               </div>
             </div>
             <div className="text-right">
-              <span className="text-sm font-black text-[#38BDF8]">
+              <span className="text-sm font-medium text-[var(--text)] tabular-nums">
                 {pillarScores.scores.mind}%
               </span>
-              <span className="block text-[9px] text-[#859A90]">Score</span>
+              <span className="block text-[9px] text-[var(--text-2)]">Score</span>
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] flex items-center justify-between light:bg-white light:border-[#E5E3DA]">
+          <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-[#3D7D62]/15 border border-[#3D7D62]/30 flex items-center justify-center text-lg">
-                💪
+              <div className="w-9 h-9 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center">
+                <Dumbbell className="w-4 h-4 text-[var(--cat-body)]" />
               </div>
               <div>
-                <span className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">
+                <span className="text-xs font-medium text-[var(--text)]">
                   Body & Somatics
                 </span>
-                <p className="text-[10px] text-[#859A90] light:text-[#5C655E]">
+                <p className="text-[10px] text-[var(--text-2)]">
                   {totalWorkoutsCount} workouts • {filteredWorkouts.reduce((a, b) => a + b.durationMinutes, 0)} mins moving
                 </p>
               </div>
             </div>
             <div className="text-right">
-              <span className="text-sm font-black text-[#68D391]">
+              <span className="text-sm font-medium text-[var(--text)] tabular-nums">
                 {pillarScores.scores.body}%
               </span>
-              <span className="block text-[9px] text-[#859A90]">Score</span>
+              <span className="block text-[9px] text-[var(--text-2)]">Score</span>
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] flex items-center justify-between light:bg-white light:border-[#E5E3DA]">
+          <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-[#E5A93C]/15 border border-[#E5A93C]/30 flex items-center justify-center text-lg">
-                🎯
+              <div className="w-9 h-9 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center">
+                <Zap className="w-4 h-4 text-[var(--cat-work)]" />
               </div>
               <div>
-                <span className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">
+                <span className="text-xs font-medium text-[var(--text)]">
                   Craft & Focus
                 </span>
-                <p className="text-[10px] text-[#859A90] light:text-[#5C655E]">
+                <p className="text-[10px] text-[var(--text-2)]">
                   {targetProjections.filter(t => t.target.status === 'active').length} active targets • {filteredActivities.length} logs
                 </p>
               </div>
             </div>
             <div className="text-right">
-              <span className="text-sm font-black text-[#E5A93C]">
+              <span className="text-sm font-medium text-[var(--text)] tabular-nums">
                 {pillarScores.scores.craft}%
               </span>
-              <span className="block text-[9px] text-[#859A90]">Score</span>
+              <span className="block text-[9px] text-[var(--text-2)]">Score</span>
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] flex items-center justify-between light:bg-white light:border-[#E5E3DA]">
+          <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-[#EC4899]/15 border border-[#EC4899]/30 flex items-center justify-center text-lg">
-                🤍
+              <div className="w-9 h-9 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center">
+                <Heart className="w-4 h-4 text-[var(--cat-people)]" />
               </div>
               <div>
-                <span className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">
+                <span className="text-xs font-medium text-[var(--text)]">
                   Soul & Connection
                 </span>
-                <p className="text-[10px] text-[#859A90] light:text-[#5C655E]">
+                <p className="text-[10px] text-[var(--text-2)]">
                   {totalDeedsCount} kindness deeds • {state.relationshipContacts?.length || 0} loved ones
                 </p>
               </div>
             </div>
             <div className="text-right">
-              <span className="text-sm font-black text-[#EC4899]">
+              <span className="text-sm font-medium text-[var(--text)] tabular-nums">
                 {pillarScores.scores.soul}%
               </span>
-              <span className="block text-[9px] text-[#859A90]">Score</span>
+              <span className="block text-[9px] text-[var(--text-2)]">Score</span>
             </div>
           </div>
         </div>
       </div>
 
       {/* 5. Empirical Behavioral Correlations */}
-      <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-xs flex flex-col gap-3 light:bg-white light:border-[#E5E3DA]">
+      <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#E5A93C]" />
-            <h3 className="text-sm font-extrabold text-[#F4F7F4] light:text-[#1C221E]">
+            <Sparkles className="w-4 h-4 text-[var(--ember)]" />
+            <h3 className="text-sm font-medium text-[var(--text)]">
               Cross-Domain Behavioral Correlations
             </h3>
           </div>
-          <span className="text-[10px] font-bold text-[#859A90] light:text-[#5C655E]">
+          <span className="text-[10px] font-medium text-[var(--text-2)]">
             Empirical Math
           </span>
         </div>
-        <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+        <p className="text-[11px] text-[var(--text-2)]">
           How your physical training, screen discipline, and kindness causally influence your daily mental valence.
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
           {/* 1. Workout vs Mood */}
-          <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] flex flex-col justify-between light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+          <div className="p-3.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-extrabold text-[#F4F7F4] light:text-[#1C221E]">
-                  🏋️ Physical vs. Mood
+                <span className="text-[11px] font-medium text-[var(--text)] flex items-center gap-1.5">
+                  <Dumbbell className="w-3.5 h-3.5 text-[var(--cat-body)]" />
+                  <span>Physical vs. Mood</span>
                 </span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#68D391]/20 text-[#68D391]">
+                <span className="text-[10px] tabular-nums font-medium px-1.5 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--line)] text-[var(--text)]">
                   +{correlations.workout.deltaPercent}% Valence
                 </span>
               </div>
-              <p className="text-[11px] text-[#859A90] mt-1.5 light:text-[#5C655E]">
-                On workout days, your average mood is <strong className="text-[#68D391]">{correlations.workout.workoutAvg} / 5</strong> compared to <strong className="text-[#859A90]">{correlations.workout.restAvg} / 5</strong> on rest days.
+              <p className="text-[11px] text-[var(--text-2)] mt-1.5">
+                On workout days, your average mood is <strong className="text-[var(--text)] font-medium tabular-nums">{correlations.workout.workoutAvg} / 5</strong> compared to <strong className="text-[var(--text-2)] tabular-nums">{correlations.workout.restAvg} / 5</strong> on rest days.
               </p>
             </div>
-            <div className="mt-3 pt-2 border-t border-[#384A41]/40 flex items-center justify-between text-[10px] text-[#859A90] light:border-[#E5E3DA]">
+            <div className="mt-3 pt-2 border-t border-[var(--line)] flex items-center justify-between text-[10px] text-[var(--text-2)]">
               <span>Somatic uplift</span>
-              <span className="text-[#68D391] font-bold">Strong Positive</span>
+              <span className="text-[var(--text)] font-medium">Strong Positive</span>
             </div>
           </div>
 
           {/* 2. Low Screen vs Calm */}
-          <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] flex flex-col justify-between light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+          <div className="p-3.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-extrabold text-[#F4F7F4] light:text-[#1C221E]">
-                  📵 Digital Restraint
+                <span className="text-[11px] font-medium text-[var(--text)] flex items-center gap-1.5">
+                  <Smartphone className="w-3.5 h-3.5 text-[var(--cat-work)]" />
+                  <span>Digital Restraint</span>
                 </span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#38BDF8]/20 text-[#38BDF8]">
+                <span className="text-[10px] tabular-nums font-medium px-1.5 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--line)] text-[var(--text)]">
                   +{correlations.screen.deltaPercent}% Calm
                 </span>
               </div>
-              <p className="text-[11px] text-[#859A90] mt-1.5 light:text-[#5C655E]">
-                Low screen-time days (&lt;45m) average <strong className="text-[#38BDF8]">{correlations.screen.lowScreenAvg} / 5</strong> mood vs <strong className="text-[#859A90]">{correlations.screen.highScreenAvg} / 5</strong> during doom-scrolling.
+              <p className="text-[11px] text-[var(--text-2)] mt-1.5">
+                Low screen-time days (&lt;45m) average <strong className="text-[var(--text)] font-medium tabular-nums">{correlations.screen.lowScreenAvg} / 5</strong> mood vs <strong className="text-[var(--text-2)] tabular-nums">{correlations.screen.highScreenAvg} / 5</strong> during doom-scrolling.
               </p>
             </div>
-            <div className="mt-3 pt-2 border-t border-[#384A41]/40 flex items-center justify-between text-[10px] text-[#859A90] light:border-[#E5E3DA]">
+            <div className="mt-3 pt-2 border-t border-[var(--line)] flex items-center justify-between text-[10px] text-[var(--text-2)]">
               <span>Dopamine regulation</span>
-              <span className="text-[#38BDF8] font-bold">Protective</span>
+              <span className="text-[var(--text)] font-medium">Protective</span>
             </div>
           </div>
 
           {/* 3. Kindness vs Fulfillment */}
-          <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] flex flex-col justify-between light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+          <div className="p-3.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-extrabold text-[#F4F7F4] light:text-[#1C221E]">
-                  🤍 Kindness & Deeds
+                <span className="text-[11px] font-medium text-[var(--text)] flex items-center gap-1.5">
+                  <Heart className="w-3.5 h-3.5 text-[var(--cat-people)]" />
+                  <span>Kindness & Deeds</span>
                 </span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#EC4899]/20 text-[#EC4899]">
+                <span className="text-[10px] tabular-nums font-medium px-1.5 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--line)] text-[var(--text)]">
                   +{correlations.deed.deltaPercent}% Fulfillment
                 </span>
               </div>
-              <p className="text-[11px] text-[#859A90] mt-1.5 light:text-[#5C655E]">
-                Logging at least 1 altruistic deed elevates evening emotional satisfaction by <strong className="text-[#EC4899]">+{correlations.deed.delta} pts</strong>.
+              <p className="text-[11px] text-[var(--text-2)] mt-1.5">
+                Logging at least 1 altruistic deed elevates evening emotional satisfaction by <strong className="text-[var(--text)] font-medium tabular-nums">+{correlations.deed.delta} pts</strong>.
               </p>
             </div>
-            <div className="mt-3 pt-2 border-t border-[#384A41]/40 flex items-center justify-between text-[10px] text-[#859A90] light:border-[#E5E3DA]">
+            <div className="mt-3 pt-2 border-t border-[var(--line)] flex items-center justify-between text-[10px] text-[var(--text-2)]">
               <span>Prosocial bond</span>
-              <span className="text-[#EC4899] font-bold">Synergistic</span>
+              <span className="text-[var(--text)] font-medium">Synergistic</span>
             </div>
           </div>
         </div>
       </div>
 
       {/* 6. Measurable Target Velocities & Projections */}
-      <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-xs flex flex-col gap-3.5 light:bg-white light:border-[#E5E3DA]">
+      <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-3.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-[#68D391]" />
-            <h3 className="text-sm font-extrabold text-[#F4F7F4] light:text-[#1C221E]">
+            <TrendingUp className="w-4 h-4 text-[var(--ember)]" />
+            <h3 className="text-sm font-medium text-[var(--text)]">
               Target Velocity & Completion Projections
             </h3>
           </div>
-          <span className="text-[10px] font-bold text-[#859A90] light:text-[#5C655E]">
+          <span className="text-[10px] font-medium text-[var(--text-2)]">
             Dynamic Forecast
           </span>
         </div>
-        <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+        <p className="text-[11px] text-[var(--text-2)]">
           Projected completion dates calculated from real daily log velocities over the last 30 days.
         </p>
 
@@ -1150,26 +1166,26 @@ export const VisualAnalyticsView: React.FC = () => {
             return (
               <div
                 key={target.id}
-                className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] flex flex-col gap-2.5 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                className="p-3.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-2.5"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="text-lg">{target.icon}</span>
                     <div>
-                      <h4 className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">
+                      <h4 className="text-xs font-medium text-[var(--text)]">
                         {target.title}
                       </h4>
-                      <span className="text-[10px] text-[#859A90] light:text-[#5C655E]">
+                      <span className="text-[10px] text-[var(--text-2)] tabular-nums">
                         {target.currentProgress ?? 0} / {target.targetValue} {target.unit} ({percent}%)
                       </span>
                     </div>
                   </div>
 
                   <span
-                    className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
+                    className={`text-[9px] font-medium tabular-nums px-2 py-0.5 rounded-md border ${
                       isOnTrack
-                        ? 'bg-[#3D7D62]/20 text-[#68D391] border border-[#3D7D62]/40'
-                        : 'bg-[#E5A93C]/20 text-[#E5A93C] border border-[#E5A93C]/40'
+                        ? 'bg-[var(--surface)] border-[var(--line)] text-[var(--text)]'
+                        : 'bg-[var(--surface)] border-[var(--line)] text-[var(--ember)]'
                     }`}
                   >
                     {isOnTrack ? 'On Track' : 'Needs Focus'}
@@ -1177,30 +1193,30 @@ export const VisualAnalyticsView: React.FC = () => {
                 </div>
 
                 {/* Progress Bar */}
-                <div className="w-full bg-[#1B211E] rounded-full h-2 overflow-hidden light:bg-[#E5E3DA]">
+                <div className="w-full bg-[var(--surface)] rounded-full h-1.5 overflow-hidden border border-[var(--line)]">
                   <div
-                    className="bg-[#3D7D62] h-full rounded-full transition-all duration-500"
+                    className="bg-[var(--primary)] h-full rounded-full transition-all duration-300"
                     style={{ width: `${percent}%` }}
                   />
                 </div>
 
                 {/* Velocity and Projections Metrics */}
-                <div className="grid grid-cols-3 gap-2 pt-1 border-t border-[#384A41]/40 text-center text-[10px] light:border-[#E5E3DA]">
+                <div className="grid grid-cols-3 gap-2 pt-1 border-t border-[var(--line)] text-center text-[10px]">
                   <div>
-                    <span className="text-[#859A90] block">Daily Velocity</span>
-                    <span className="font-bold font-mono text-[#F4F7F4] light:text-[#1C221E]">
+                    <span className="text-[var(--text-2)] block">Daily Velocity</span>
+                    <span className="font-medium tabular-nums text-[var(--text)]">
                       +{dailyVelocity.toFixed(1)} {target.unit}/d
                     </span>
                   </div>
                   <div>
-                    <span className="text-[#859A90] block">Remaining</span>
-                    <span className="font-bold font-mono text-[#E5A93C]">
+                    <span className="text-[var(--text-2)] block">Remaining</span>
+                    <span className="font-medium tabular-nums text-[var(--ember)]">
                       {remaining} {target.unit}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[#859A90] block">Forecast Date</span>
-                    <span className="font-bold text-[#68D391]">
+                    <span className="text-[var(--text-2)] block">Forecast Date</span>
+                    <span className="font-medium text-[var(--text)]">
                       {projectedDateStr}
                     </span>
                   </div>
@@ -1211,36 +1227,36 @@ export const VisualAnalyticsView: React.FC = () => {
         </div>
       </div>
 
-      {/* 7. Cumulative Compounding Curves & Horizons (Task AA) */}
+      {/* 7. Cumulative Compounding Curves & Horizons */}
       {(() => {
         const compoundingMetrics = state.compoundingMetrics || [];
         const connectedGoals = state.connectedGoals || [];
 
         return (
-          <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-xs flex flex-col gap-3.5 light:bg-white light:border-[#E5E3DA]">
+          <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-3.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#E5A93C]" />
-                <h3 className="text-sm font-extrabold text-[#F4F7F4] light:text-[#1C221E]">
+                <Sparkles className="w-4 h-4 text-[var(--ember)]" />
+                <h3 className="text-sm font-medium text-[var(--text)]">
                   Cumulative Compounding Curves & Horizons
                 </h3>
               </div>
-              <span className="text-[10px] font-bold text-[#859A90] light:text-[#5C655E]">
+              <span className="text-[10px] tabular-nums font-medium text-[var(--text-2)]">
                 {compoundingMetrics.length} Metrics Monitored
               </span>
             </div>
-            <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+            <p className="text-[11px] text-[var(--text-2)]">
               Long-term compounding tracks logarithmic and cumulative growth curves over multi-year horizons rather than single-day sprints.
             </p>
 
             {compoundingMetrics.length === 0 ? (
-              <div className="p-4 rounded-2xl bg-[#242D29] border border-dashed border-[#384A41] text-center light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-                <span className="text-2xl mb-1 block">🌱</span>
-                <p className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
+              <div className="p-4 rounded-lg bg-[var(--surface-sunken)] border border-dashed border-[var(--line)] text-center">
+                <span className="text-xl mb-1 block text-[var(--text-2)]">🌱</span>
+                <p className="text-xs font-medium text-[var(--text)]">
                   No Compounding Horizon Metrics Active Yet
                 </p>
-                <p className="text-[11px] text-[#859A90] mt-1 light:text-[#5C655E]">
-                  Define compounding metrics (e.g. Net Worth, Calisthenics Volume, Coding Repositories, Pages Read) under the Growth &gt; Compounding Goals Hub.
+                <p className="text-[11px] text-[var(--text-2)] mt-1">
+                  Define compounding metrics under the Growth &gt; Compounding Goals Hub.
                 </p>
               </div>
             ) : (
@@ -1256,133 +1272,133 @@ export const VisualAnalyticsView: React.FC = () => {
                   return (
                     <div
                       key={metric.id}
-                      className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] flex flex-col gap-2.5 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                      className="p-3.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-2.5"
                     >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h4 className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">
-                        {linkedGoal?.title || 'Compounding Metric'}
-                      </h4>
-                      <span className="text-[10px] text-[#859A90] light:text-[#5C655E]">
-                        Baseline: {metric.baselineValue} {metric.unit} • Current: {metric.currentValue} {metric.unit}
-                      </span>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h4 className="text-xs font-medium text-[var(--text)]">
+                            {linkedGoal?.title || 'Compounding Metric'}
+                          </h4>
+                          <span className="text-[10px] text-[var(--text-2)] tabular-nums">
+                            Baseline: {metric.baselineValue} {metric.unit} • Current: {metric.currentValue} {metric.unit}
+                          </span>
+                        </div>
+                        <span className="text-xs font-medium text-[var(--ember)] tabular-nums">
+                          {progressPct}%
+                        </span>
+                      </div>
+
+                      {/* Progress Bar */}
+                      <div className="w-full bg-[var(--surface)] rounded-full h-1.5 overflow-hidden border border-[var(--line)]">
+                        <div
+                          className="bg-[var(--primary)] h-full rounded-full transition-all duration-300"
+                          style={{ width: `${progressPct}%` }}
+                        />
+                      </div>
+
+                      {/* Target & History Summary */}
+                      <div className="grid grid-cols-3 gap-2 pt-1 border-t border-[var(--line)] text-center text-[10px]">
+                        <div>
+                          <span className="text-[var(--text-2)] block">Target Goal</span>
+                          <span className="font-medium text-[var(--text)] tabular-nums">
+                            {metric.targetValue} {metric.unit}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[var(--text-2)] block">Gain So Far</span>
+                          <span className="font-medium text-[var(--ember)] tabular-nums">
+                            +{achievedDelta > 0 ? achievedDelta : 0} {metric.unit}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[var(--text-2)] block">Logged Points</span>
+                          <span className="font-medium text-[var(--text)] tabular-nums">
+                            {metric.cumulativeHistory?.length || 0} checks
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                    <span className="text-xs font-mono font-black text-[#68D391]">
-                      {progressPct}%
-                    </span>
-                  </div>
-
-                  {/* Progress Bar */}
-                  <div className="w-full bg-[#1B211E] rounded-full h-2 overflow-hidden light:bg-[#E5E3DA]">
-                    <div
-                      className="bg-linear-to-r from-[#3D7D62] to-[#68D391] h-full rounded-full transition-all duration-500"
-                      style={{ width: `${progressPct}%` }}
-                    />
-                  </div>
-
-                  {/* Target & History Summary */}
-                  <div className="grid grid-cols-3 gap-2 pt-1 border-t border-[#384A41]/40 text-center text-[10px] light:border-[#E5E3DA]">
-                    <div>
-                      <span className="text-[#859A90] block">Target Goal</span>
-                      <span className="font-bold font-mono text-[#E5A93C]">
-                        {metric.targetValue} {metric.unit}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[#859A90] block">Gain So Far</span>
-                      <span className="font-bold font-mono text-[#68D391]">
-                        +{achievedDelta > 0 ? achievedDelta : 0} {metric.unit}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[#859A90] block">Logged Points</span>
-                      <span className="font-bold text-[#F4F7F4] light:text-[#1C221E]">
-                        {metric.cumulativeHistory?.length || 0} checks
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    );
-  })()}
-
-  {/* 9. Friction Pattern Analysis & Resistance Calibration */}
-  {(() => {
-    const frictionStats = analyzeFrictionPatterns(state.frictionLogs || []);
-    return (
-      <div className="glass-card p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-xs flex flex-col gap-3.5 light:bg-white light:border-[#E5E3DA]">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-2">
-            <span className="text-base">🌊</span>
-            <h3 className="text-sm font-extrabold text-[#F4F7F4] light:text-[#1C221E]">
-              Friction Pattern Analysis (Alarms & Tasks)
-            </h3>
-          </div>
-          <span className="text-[10px] font-mono font-bold text-[#E5A93C]">
-            {frictionStats.totalLogs} logged {frictionStats.totalLogs === 1 ? 'event' : 'events'}
-          </span>
-        </div>
-
-        <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
-          {frictionStats.recommendation}
-        </p>
-
-        {frictionStats.totalLogs === 0 ? (
-          <div className="p-3.5 rounded-2xl bg-[#242D29] border border-dashed border-[#384A41] text-center text-xs text-[#859A90] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#5C655E]">
-            No alarm snoozes or task friction logged yet. Patterns appear automatically after snoozing or logging resistance.
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-                <div className="text-[10px] text-[#859A90] light:text-[#5C655E]">Top Blocker</div>
-                <div className="text-xs font-black text-[#E5A93C] truncate mt-0.5">
-                  {frictionStats.topReason ? `${frictionStats.topReason.emoji} ${frictionStats.topReason.label}` : '—'}
-                </div>
+                  );
+                })}
               </div>
-              <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-                <div className="text-[10px] text-[#859A90] light:text-[#5C655E]">Snooze / Miss</div>
-                <div className="text-xs font-mono font-black text-[#F4F7F4] light:text-[#1C221E] mt-0.5">
-                  {frictionStats.snoozeCount} / {frictionStats.missCount}
-                </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* 9. Friction Pattern Analysis & Resistance Calibration */}
+      {(() => {
+        const frictionStats = analyzeFrictionPatterns(state.frictionLogs || []);
+        return (
+          <div className="glass-card p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-3.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <Activity className="w-4 h-4 text-[var(--ember)]" />
+                <h3 className="text-sm font-medium text-[var(--text)]">
+                  Friction Pattern Analysis (Alarms & Tasks)
+                </h3>
               </div>
-              <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-                <div className="text-[10px] text-[#859A90] light:text-[#5C655E]">Peak Window</div>
-                <div className="text-xs font-bold text-[#68D391] truncate mt-0.5">
-                  {frictionStats.peakWindowLabel}
-                </div>
-              </div>
+              <span className="text-[10px] tabular-nums font-medium px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--ember)]">
+                {frictionStats.totalLogs} logged {frictionStats.totalLogs === 1 ? 'event' : 'events'}
+              </span>
             </div>
 
-            <div className="flex flex-col gap-2">
-              {frictionStats.breakdown.slice(0, 5).map(item => (
-                <div key={item.reason} className="flex flex-col gap-1">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-bold text-[#F4F7F4] light:text-[#1C221E]">
-                      {item.emoji} {item.label}
-                    </span>
-                    <span className="font-mono text-[#859A90] light:text-[#5C655E]">
-                      {item.count} ({item.percentage}%)
-                    </span>
+            <p className="text-[11px] text-[var(--text-2)]">
+              {frictionStats.recommendation}
+            </p>
+
+            {frictionStats.totalLogs === 0 ? (
+              <div className="p-3.5 rounded-lg bg-[var(--surface-sunken)] border border-dashed border-[var(--line)] text-center text-xs text-[var(--text-2)]">
+                No alarm snoozes or task friction logged yet. Patterns appear automatically after snoozing or logging resistance.
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)]">
+                    <div className="text-[10px] text-[var(--text-2)]">Top Blocker</div>
+                    <div className="text-xs font-medium text-[var(--text)] truncate mt-0.5">
+                      {frictionStats.topReason ? `${frictionStats.topReason.emoji} ${frictionStats.topReason.label}` : '—'}
+                    </div>
                   </div>
-                  <div className="w-full h-1.5 rounded-full bg-[#242D29] light:bg-[#E5E3DA] overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-linear-to-r from-[#E5A93C] to-[#68D391] transition-all duration-300"
-                      style={{ width: `${item.percentage}%` }}
-                    />
+                  <div className="p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)]">
+                    <div className="text-[10px] text-[var(--text-2)]">Snooze / Miss</div>
+                    <div className="text-xs tabular-nums font-medium text-[var(--text)] mt-0.5">
+                      {frictionStats.snoozeCount} / {frictionStats.missCount}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)]">
+                    <div className="text-[10px] text-[var(--text-2)]">Peak Window</div>
+                    <div className="text-xs font-medium text-[var(--ember)] truncate mt-0.5">
+                      {frictionStats.peakWindowLabel}
+                    </div>
                   </div>
                 </div>
-              ))}
-            </div>
+
+                <div className="flex flex-col gap-2">
+                  {frictionStats.breakdown.slice(0, 5).map(item => (
+                    <div key={item.reason} className="flex flex-col gap-1">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-medium text-[var(--text)]">
+                          {item.emoji} {item.label}
+                        </span>
+                        <span className="tabular-nums text-[var(--text-2)]">
+                          {item.count} ({item.percentage}%)
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-[var(--surface-sunken)] border border-[var(--line)] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[var(--ember)] transition-all duration-300"
+                          style={{ width: `${item.percentage}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
-        )}
-      </div>
-    );
-  })()}
-</div>
+        );
+      })()}
+    </div>
   );
 };

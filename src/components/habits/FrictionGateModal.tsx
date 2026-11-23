@@ -56,33 +56,34 @@ export const FrictionGateModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-xs animate-fade-in">
-      <div className="w-full max-w-md rounded-3xl bg-[#1B211E] border-2 border-[#E5A93C] p-5 shadow-2xl flex flex-col gap-4 light:bg-white light:border-[#E5A93C] animate-scale-up">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 animate-fade-in">
+      <div className="w-full max-w-md rounded-3xl bg-[var(--surface-raised)] border border-[var(--warn)] p-5 shadow-2xl flex flex-col gap-4 text-[var(--text)] animate-scale-up">
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
+        <div className="flex items-center justify-between pb-3 border-b border-[var(--line)]">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-[#E5A93C]/20 text-[#E5A93C] flex items-center justify-center text-xl shrink-0 animate-pulse">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--surface-sunken)] text-[var(--warn)] border border-[var(--line)] flex items-center justify-center text-xl shrink-0">
               🛑
             </div>
             <div>
-              <h3 className="text-sm font-black text-[#F4F7F4] light:text-[#1C221E] uppercase tracking-wider">
+              <h3 className="text-sm font-black text-[var(--text)] uppercase tracking-wider">
                 Friction Gate Active
               </h3>
-              <p className="text-[11px] text-amber-300/90 font-medium">
+              <p className="text-[11px] text-[var(--warn)] font-medium">
                 Mandatory 30-Second Autopilot Interrupter
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] flex items-center justify-center"
+            aria-label="Close friction gate"
+            className="min-h-[44px] min-w-[44px] rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-muted)] hover:text-[var(--text)] flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* 30-Second Pause Dial */}
-        <div className="flex flex-col items-center justify-center p-4 rounded-2xl bg-[#141816] border border-[#2B3530]">
+        <div className="flex flex-col items-center justify-center p-4 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)]">
           <div className="relative w-24 h-24 flex items-center justify-center">
             {/* Circular progress bar */}
             <svg className="w-full h-full -rotate-90">
@@ -90,7 +91,7 @@ export const FrictionGateModal: React.FC<{
                 cx="48"
                 cy="48"
                 r="40"
-                className="stroke-[#2B3530]"
+                stroke="var(--line)"
                 strokeWidth="6"
                 fill="none"
               />
@@ -98,7 +99,8 @@ export const FrictionGateModal: React.FC<{
                 cx="48"
                 cy="48"
                 r="40"
-                className="stroke-[#E5A93C] transition-all duration-1000"
+                stroke="var(--warn)"
+                className="transition-all duration-1000"
                 strokeWidth="6"
                 strokeDasharray={251.2}
                 strokeDashoffset={251.2 * (secondsLeft / 30)}
@@ -107,18 +109,18 @@ export const FrictionGateModal: React.FC<{
               />
             </svg>
             <div className="absolute flex flex-col items-center">
-              <span className="text-2xl font-black font-mono text-[#F4F7F4] light:text-[#1C221E]">
+              <span className="text-2xl font-black font-mono tabular-nums text-[var(--text)]">
                 {secondsLeft}s
               </span>
-              <span className="text-[9px] font-bold text-[#859A90] uppercase">Pause</span>
+              <span className="text-[9px] font-bold text-[var(--text-muted)] uppercase">Pause</span>
             </div>
           </div>
 
           <div className="text-center mt-2">
-            <span className="text-xs font-bold text-slate-300">
-              Target Cue: <span className="text-rose-400 font-black">{habitName}</span>
+            <span className="text-xs font-bold text-[var(--text-muted)]">
+              Target Cue: <span className="text-[var(--danger)] font-black">{habitName}</span>
             </span>
-            <p className="text-[11px] text-[#859A90] mt-0.5 max-w-xs">
+            <p className="text-[11px] text-[var(--text-muted)] mt-0.5 max-w-xs">
               Take 3 slow breaths before reacting. The dopamine spike decays after 30–60 seconds.
             </p>
           </div>
@@ -126,7 +128,7 @@ export const FrictionGateModal: React.FC<{
 
         {/* Reflection & Replacement Choice */}
         <div className="space-y-2">
-          <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider block">
+          <label className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider block">
             Select Immediate Positive Replacement:
           </label>
           <div className="space-y-1.5">
@@ -135,10 +137,10 @@ export const FrictionGateModal: React.FC<{
                 key={idx}
                 type="button"
                 onClick={() => setSelectedAlternative(alt)}
-                className={`w-full p-2.5 rounded-xl border text-left text-xs font-medium transition-all ${
+                className={`w-full min-h-[44px] p-2.5 px-3 rounded-xl border text-left text-xs font-medium transition-all ${
                   selectedAlternative === alt
-                    ? 'bg-[#3D7D62]/20 border-[#3D7D62] text-[#34D399]'
-                    : 'bg-[#242D29] border-[#384A41] text-[#859A90]'
+                    ? 'bg-[var(--accent)] text-[var(--text-inverse)] border-[var(--accent)] shadow-xs'
+                    : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 {alt}
@@ -148,17 +150,17 @@ export const FrictionGateModal: React.FC<{
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#384A41]/60">
+        <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--line)]">
           {secondsLeft === 0 ? (
             <button
               onClick={handleOvercome}
-              className="w-full py-3 px-4 rounded-2xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-black shadow-lg transition-all flex items-center justify-center gap-2"
+              className="w-full min-h-[44px] py-3 px-4 rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-xs font-black shadow-xs transition-all flex items-center justify-center gap-2"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>I Overcame the Impulse! (+30 XP)</span>
             </button>
           ) : (
-            <div className="w-full text-center py-2 text-xs font-bold text-[#E5A93C] animate-pulse">
+            <div className="w-full text-center py-2 text-xs font-bold font-mono tabular-nums text-[var(--warn)]">
               ⏳ Pause for {secondsLeft}s to break automatic reflex...
             </div>
           )}

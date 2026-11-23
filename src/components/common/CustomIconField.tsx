@@ -62,7 +62,7 @@ export const CustomIconField: React.FC<CustomIconFieldProps> = ({
     }
     setAssetChecked(false);
     getMediaAsset(currentValue)
-      .then((asset) => {
+      .then(asset => {
         if (!active) return;
         setResolvedAsset(asset);
         setAssetChecked(true);
@@ -110,27 +110,27 @@ export const CustomIconField: React.FC<CustomIconFieldProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] p-3">
-      {/* Compact Summary Row */}
-      <div className="flex items-center justify-between gap-2 flex-wrap">
+    <div className="flex flex-col gap-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] p-3">
+      {/* Compact Summary Row with 1-tap Upload */}
+      <div className="flex items-center justify-between gap-2.5 flex-wrap">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-11 h-11 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] flex items-center justify-center overflow-hidden shrink-0">
+          <div className="w-11 h-11 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center overflow-hidden shrink-0">
             <EntityIcon
               icon={currentValue}
               fallback={defaultIcon}
               alt={label}
-              sizeClass="w-11 h-11 rounded-xl object-cover"
+              sizeClass="w-11 h-11 rounded-[10px] object-cover"
               textClass="text-2xl leading-none"
             />
           </div>
           <div className="min-w-0">
-            <div className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-              <ImageIcon className="w-3.5 h-3.5 text-[var(--accent-sage)] shrink-0" />
+            <div className="text-xs font-medium text-[var(--text)] flex items-center gap-1.5">
+              <ImageIcon className="w-3.5 h-3.5 stroke-[1.75] text-[var(--text-2)] shrink-0" />
               <span className="truncate">{label}</span>
             </div>
             <div
               className={`text-[11px] truncate ${
-                iconStatus.kind === 'missing_fallback' ? 'text-amber-500 font-semibold' : 'text-[var(--text-muted)]'
+                iconStatus.kind === 'missing_fallback' ? 'text-[var(--warn)] font-medium' : 'text-[var(--text-2)]'
               }`}
             >
               {iconStatus.kind === 'missing_fallback'
@@ -140,7 +140,17 @@ export const CustomIconField: React.FC<CustomIconFieldProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={() => fileInputRef.current?.click()}
+            className="min-h-[44px] px-3 py-2 rounded-[10px] bg-[var(--primary)] text-[var(--on-primary)] text-xs font-medium hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--ember)] flex items-center gap-1.5 transition-opacity disabled:opacity-50"
+          >
+            <Upload className="w-3.5 h-3.5 stroke-[1.75]" />
+            <span>{isSaving ? 'Checking...' : 'Upload image'}</span>
+          </button>
+
           {isCustomized && (
             <button
               type="button"
@@ -148,10 +158,10 @@ export const CustomIconField: React.FC<CustomIconFieldProps> = ({
                 setUploadError(null);
                 onChange(defaultIcon);
               }}
-              aria-label={`Reset ${label.toLowerCase()} to default`}
-              className="min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-sage)] flex items-center gap-1.5 active:scale-95 transition-all"
+              aria-label={`Remove custom ${label.toLowerCase()}`}
+              className="min-h-[44px] px-3 py-2 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] hover:border-[var(--line-strong)] focus-visible:outline-2 focus-visible:outline-[var(--ember)] flex items-center gap-1.5 transition-colors"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3.5 h-3.5 stroke-[1.75]" />
               <span>Reset</span>
             </button>
           )}
@@ -159,21 +169,30 @@ export const CustomIconField: React.FC<CustomIconFieldProps> = ({
           {collapsible && (
             <button
               type="button"
-              onClick={() => setIsExpanded((prev) => !prev)}
+              onClick={() => setIsExpanded(prev => !prev)}
               aria-expanded={isExpanded}
-              className="min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent-sage)] focus-visible:outline-2 focus-visible:outline-[var(--accent-sage)] flex items-center gap-1.5 active:scale-95 transition-all"
+              className="min-h-[44px] px-3 py-2 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text)] hover:border-[var(--line-strong)] focus-visible:outline-2 focus-visible:outline-[var(--ember)] flex items-center gap-1.5 transition-colors"
             >
-              <span>{isExpanded ? 'Hide' : 'Choose icon'}</span>
-              {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              <span>{isExpanded ? 'Hide emojis' : 'Pick emoji'}</span>
+              {isExpanded ? <ChevronUp className="w-3.5 h-3.5 stroke-[1.75]" /> : <ChevronDown className="w-3.5 h-3.5 stroke-[1.75]" />}
             </button>
           )}
         </div>
       </div>
 
+      <input
+        ref={fileInputRef}
+        type="file"
+        aria-label="Choose custom icon image file"
+        accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/*"
+        className="hidden"
+        onChange={handleUpload}
+      />
+
       {/* Inline Fallback Warning */}
       {iconStatus.fallbackWarning && (
-        <div className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-300 text-xs flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
+        <div className="px-3 py-2 rounded-[10px] bg-[var(--surface)] border border-[var(--warn)] text-[var(--warn)] text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 stroke-[1.75] shrink-0" />
           <span>{iconStatus.fallbackWarning}</span>
         </div>
       )}
@@ -182,49 +201,32 @@ export const CustomIconField: React.FC<CustomIconFieldProps> = ({
       {uploadError && (
         <div
           role="alert"
-          className="px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-xs font-semibold flex items-center gap-2"
+          className="px-3 py-2 rounded-[10px] bg-[var(--surface)] border border-[var(--danger)] text-[var(--danger)] text-xs font-medium flex items-center gap-2"
         >
-          <AlertCircle className="w-4 h-4 shrink-0" />
+          <AlertCircle className="w-4 h-4 stroke-[1.75] shrink-0" />
           <span>{uploadError}</span>
         </div>
       )}
 
-      {/* Expanded Picker */}
+      {/* Optional Emoji Preset Drawer */}
       {isExpanded && (
-        <div className="flex flex-col gap-2.5 pt-2 border-t border-[var(--border-subtle)]">
+        <div className="flex flex-col gap-2.5 pt-2.5 border-t border-[var(--line)]">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <button
-              type="button"
-              disabled={isSaving}
-              onClick={() => fileInputRef.current?.click()}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--accent-sage-light)] border border-[var(--accent-sage)]/40 text-xs font-bold text-[var(--accent-sage)] focus-visible:outline-2 focus-visible:outline-[var(--accent-sage)] flex items-center gap-1.5 active:scale-95 transition-all disabled:opacity-50"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>{isSaving ? 'Checking image...' : 'Choose image file'}</span>
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              aria-label="Choose custom icon image file"
-              accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/*"
-              className="hidden"
-              onChange={handleUpload}
-            />
-
+            <span className="text-[11px] font-medium text-[var(--text-2)]">Preset emoji icons</span>
             <button
               type="button"
               onClick={() => {
                 setUploadError(null);
                 onChange(defaultIcon);
               }}
-              className="min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-sage)] active:scale-95 transition-all"
+              className="min-h-[44px] px-3 py-2 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] focus-visible:outline-2 focus-visible:outline-[var(--ember)] transition-colors"
             >
-              Use default icon ({defaultIcon})
+              Use default icon
             </button>
           </div>
 
-          <div className="grid grid-cols-5 sm:grid-cols-6 gap-1.5 max-h-44 overflow-y-auto p-1">
-            {presets.map((emoji) => {
+          <div className="grid grid-cols-5 sm:grid-cols-6 gap-1.5 max-h-44 overflow-y-auto p-0.5">
+            {presets.map(emoji => {
               const selected = currentValue === emoji;
               return (
                 <button
@@ -236,10 +238,10 @@ export const CustomIconField: React.FC<CustomIconFieldProps> = ({
                     setUploadError(null);
                     onChange(emoji);
                   }}
-                  className={`min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-lg transition-all focus-visible:outline-2 focus-visible:outline-[var(--accent-sage)] ${
+                  className={`min-h-[44px] min-w-[44px] rounded-[10px] flex items-center justify-center text-lg transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ember)] ${
                     selected
-                      ? 'bg-[var(--accent-sage-light)] border-2 border-[var(--accent-sage)]'
-                      : 'bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)]/50'
+                      ? 'bg-[var(--ember-soft)] border border-[var(--ember)]'
+                      : 'bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--line-strong)]'
                   }`}
                 >
                   {emoji}
@@ -247,8 +249,8 @@ export const CustomIconField: React.FC<CustomIconFieldProps> = ({
               );
             })}
           </div>
-          <p className="text-[11px] text-[var(--text-muted)]">
-            Supports PNG, JPG, WebP, GIF, or SVG up to 4 MB.
+          <p className="text-[11px] text-[var(--text-2)]">
+            Images: PNG, JPG, WebP, GIF, or SVG up to 4 MB.
           </p>
         </div>
       )}

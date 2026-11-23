@@ -92,17 +92,17 @@ export const PillarEditorModal: React.FC<PillarEditorModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fade-in">
-      <div className="w-full max-w-md rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-2xl p-5 flex flex-col gap-4 text-[#F4F7F4] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E] max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 animate-fade-in">
+      <div className="w-full max-w-md rounded-3xl bg-[var(--surface-raised)] border border-[var(--line)] shadow-2xl p-5 flex flex-col gap-4 text-[var(--text)] max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
+        <div className="flex items-center justify-between pb-3 border-b border-[var(--line)]">
           <div className="flex items-center gap-2">
             <EntityIcon icon={emoji} sizeClass="w-8 h-8" textClass="text-2xl" />
             <div>
-              <h2 className="text-base font-black tracking-tight">
+              <h2 className="text-base font-black tracking-tight text-[var(--text)]">
                 {pillarToEdit ? 'Edit Life Pillar' : 'Create Custom Pillar'}
               </h2>
-              <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+              <p className="text-[11px] text-[var(--text-muted)]">
                 {pillarToEdit ? 'Update pillar attributes & colors' : 'Establish a new top-level domain for your skills'}
               </p>
             </div>
@@ -114,7 +114,7 @@ export const PillarEditorModal: React.FC<PillarEditorModalProps> = ({
               onClose();
             }}
             aria-label="Close pillar editor"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 rounded-xl bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F7F6F2] light:text-[#5C655E]"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-muted)] hover:text-[var(--text)]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -122,12 +122,12 @@ export const PillarEditorModal: React.FC<PillarEditorModalProps> = ({
 
         {/* Delete Confirmation Step */}
         {isConfirmDeleteOpen ? (
-          <div className="p-4 rounded-2xl bg-[#2E1814] border border-[#B91C1C]/50 flex flex-col gap-3">
-            <div className="flex items-center gap-2 text-[#EA867A]">
+          <div className="p-4 rounded-2xl bg-[var(--danger)]/10 border border-[var(--danger)]/30 flex flex-col gap-3">
+            <div className="flex items-center gap-2 text-[var(--danger)]">
               <AlertTriangle className="w-5 h-5 shrink-0" />
               <span className="text-xs font-bold">Remove Pillar '{pillarToEdit?.n}'?</span>
             </div>
-            <p className="text-[11px] text-[#F4F7F4]/90 light:text-[#1C221E]">
+            <p className="text-[11px] text-[var(--text)]">
               {childSkillsCount > 0 ? (
                 <>
                   This pillar contains <strong>{childSkillsCount} active skills</strong>. Per your settings, all child skills and progress logs will be <strong>safely moved to the Unassigned Archive</strong>. No user data will be lost.
@@ -140,14 +140,14 @@ export const PillarEditorModal: React.FC<PillarEditorModalProps> = ({
               <button
                 type="button"
                 onClick={() => setIsConfirmDeleteOpen(false)}
-                className="px-3 py-1.5 rounded-xl bg-[#242D29] text-xs font-bold text-[#859A90] hover:text-[#F4F7F4]"
+                className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)]"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleDelete}
-                className="px-3.5 py-1.5 rounded-xl bg-[#B91C1C] text-white text-xs font-bold hover:bg-[#991B1B] transition-all flex items-center gap-1.5"
+                className="min-h-[44px] px-4 py-1.5 rounded-xl bg-[var(--danger)] text-white text-xs font-bold hover:opacity-90 transition-all flex items-center gap-1.5"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Confirm Removal</span>
@@ -158,8 +158,8 @@ export const PillarEditorModal: React.FC<PillarEditorModalProps> = ({
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             {/* Pillar Name */}
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-[#859A90] light:text-[#5C655E]">
-                Pillar Name <span className="text-[#E5A93C]">*</span>
+              <label className="text-xs font-bold text-[var(--text-muted)]">
+                Pillar Name <span className="text-[var(--warn)]">*</span>
               </label>
               <input
                 type="text"
@@ -167,13 +167,13 @@ export const PillarEditorModal: React.FC<PillarEditorModalProps> = ({
                 value={name}
                 onChange={e => setName(e.target.value)}
                 placeholder="e.g. Creative Arts, Career, Finance..."
-                className="w-full px-3.5 py-2.5 rounded-2xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#F4F7F4] focus:outline-hidden focus:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-bold text-[var(--text)] focus:outline-hidden focus:border-[var(--accent)]"
               />
             </div>
 
             {/* Icon / Custom Logo Selector */}
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-[#859A90] light:text-[#5C655E]">
+              <label className="text-xs font-bold text-[var(--text-muted)]">
                 Custom Logo / Icon
               </label>
               <CustomMediaPicker
@@ -190,10 +190,10 @@ export const PillarEditorModal: React.FC<PillarEditorModalProps> = ({
 
             {/* Accent Color Swatches */}
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-[#859A90] light:text-[#5C655E]">
+              <label className="text-xs font-bold text-[var(--text-muted)]">
                 Accent Color
               </label>
-              <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 p-2 rounded-2xl bg-[#242D29] border border-[#384A41]/60 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+              <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 p-2 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)]">
                 {PRESET_COLORS.map(c => (
                   <button
                     key={c.hex}
@@ -205,8 +205,8 @@ export const PillarEditorModal: React.FC<PillarEditorModalProps> = ({
                     aria-label={`Select accent color ${c.name}`}
                     aria-pressed={color === c.hex}
                     title={c.name}
-                    className={`min-h-[36px] h-8 rounded-xl flex items-center justify-center transition-all ${
-                      color === c.hex ? 'ring-2 ring-white scale-105' : 'hover:scale-95'
+                    className={`min-h-[44px] min-w-[36px] rounded-xl flex items-center justify-center transition-all ${
+                      color === c.hex ? 'ring-2 ring-[var(--text)] scale-105' : 'hover:scale-95'
                     }`}
                     style={{ backgroundColor: c.hex }}
                   >
@@ -218,25 +218,25 @@ export const PillarEditorModal: React.FC<PillarEditorModalProps> = ({
 
             {/* Description / Mission Note */}
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-[#859A90] light:text-[#5C655E]">
-                Description / Core Intent <span className="text-[10px] text-[#859A90]">(Optional)</span>
+              <label className="text-xs font-bold text-[var(--text-muted)]">
+                Description / Core Intent <span className="text-[10px] text-[var(--text-dim)]">(Optional)</span>
               </label>
               <textarea
                 value={description}
                 onChange={e => setDescription(e.target.value)}
                 rows={2}
                 placeholder="What does mastery in this life domain mean to you?"
-                className="w-full px-3.5 py-2.5 rounded-2xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-hidden focus:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E] resize-none"
+                className="w-full px-3.5 py-2.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-hidden focus:border-[var(--accent)] resize-none"
               />
             </div>
 
             {/* Actions */}
-            <div className="flex items-center justify-between pt-2 border-t border-[#384A41]/60 light:border-[#E5E3DA]">
+            <div className="flex items-center justify-between pt-2 border-t border-[var(--line)]">
               {pillarToEdit ? (
                 <button
                   type="button"
                   onClick={() => setIsConfirmDeleteOpen(true)}
-                  className="px-3 py-2 rounded-xl text-xs font-bold text-[#EA867A] hover:bg-[#B91C1C]/20 transition-all flex items-center gap-1.5"
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-[var(--danger)] hover:bg-[var(--danger)]/10 transition-all flex items-center gap-1.5"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Delete Pillar</span>
@@ -249,13 +249,13 @@ export const PillarEditorModal: React.FC<PillarEditorModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 rounded-xl bg-[#242D29] text-xs font-bold text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F7F6F2] light:text-[#5C655E]"
+                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-xs font-bold text-white shadow-sm transition-all flex items-center gap-1.5"
+                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-xs font-bold text-[var(--text-inverse)] shadow-xs transition-all flex items-center gap-1.5"
                 >
                   <Check className="w-3.5 h-3.5" />
                   <span>{pillarToEdit ? 'Save Changes' : 'Create Pillar'}</span>

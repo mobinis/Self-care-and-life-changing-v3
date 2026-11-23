@@ -141,17 +141,17 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fade-in">
-      <div className="w-full max-w-md rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-2xl p-5 flex flex-col gap-4 text-[#F4F7F4] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E] max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 animate-fade-in">
+      <div className="w-full max-w-md rounded-3xl bg-[var(--surface-raised)] border border-[var(--line)] shadow-2xl p-5 flex flex-col gap-4 text-[var(--text)] max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
+        <div className="flex items-center justify-between pb-3 border-b border-[var(--line)]">
           <div className="flex items-center gap-2">
             <EntityIcon icon={emoji} sizeClass="w-8 h-8" textClass="text-2xl" />
             <div>
-              <h2 className="text-base font-black tracking-tight">
+              <h2 className="text-base font-black tracking-tight text-[var(--text)]">
                 {skillToEdit ? 'Edit Skill / Habit' : 'Add Skill or Habit'}
               </h2>
-              <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+              <p className="text-[11px] text-[var(--text-muted)]">
                 {skillToEdit ? 'Adjust details, parents, or targets' : 'Create a root skill or nested technique'}
               </p>
             </div>
@@ -163,7 +163,7 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
               onClose();
             }}
             aria-label="Close skill editor"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 rounded-xl bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F7F6F2] light:text-[#5C655E]"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-muted)] hover:text-[var(--text)]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -172,8 +172,8 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {/* Skill Name */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-[#859A90] light:text-[#5C655E]">
-              Skill Name <span className="text-[#E5A93C]">*</span>
+            <label className="text-xs font-bold text-[var(--text-muted)]">
+              Skill Name <span className="text-[var(--warn)]">*</span>
             </label>
             <input
               type="text"
@@ -181,19 +181,19 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
               value={name}
               onChange={e => setName(e.target.value)}
               placeholder="e.g. Daily Meditation, Deep Reading, Pushups..."
-              className="w-full px-3.5 py-2.5 rounded-2xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#F4F7F4] focus:outline-hidden focus:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-bold text-[var(--text)] focus:outline-hidden focus:border-[var(--accent)]"
             />
           </div>
 
           {/* Parent Pillar or Parent Skill Selection */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-[#859A90] light:text-[#5C655E]">
+            <label className="text-xs font-bold text-[var(--text-muted)]">
               Parent Domain / Skill
             </label>
             <select
               value={parentId}
               onChange={e => setParentId(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-2xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#F4F7F4] focus:outline-hidden focus:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-bold text-[var(--text)] focus:outline-hidden focus:border-[var(--accent)]"
             >
               <optgroup label="🏛️ Life Pillars (Root Level)">
                 {rootPillars.map(pillar => (
@@ -216,7 +216,7 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
 
           {/* Icon / Custom Logo Picker */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-[#859A90] light:text-[#5C655E]">
+            <label className="text-xs font-bold text-[var(--text-muted)]">
               Custom Logo / Icon
             </label>
             <CustomMediaPicker
@@ -234,13 +234,13 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
           {/* Nature & Importance (2 Columns) */}
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-[#859A90] light:text-[#5C655E]">
+              <label className="text-xs font-bold text-[var(--text-muted)]">
                 Item Nature
               </label>
               <select
                 value={nature}
                 onChange={e => setNature(e.target.value as any)}
-                className="w-full px-3 py-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#F4F7F4] focus:outline-hidden focus:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-bold text-[var(--text)] focus:outline-hidden focus:border-[var(--accent)]"
               >
                 <option value="skill">Skill</option>
                 <option value="technique">Technique</option>
@@ -251,13 +251,13 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-[#859A90] light:text-[#5C655E]">
+              <label className="text-xs font-bold text-[var(--text-muted)]">
                 Importance
               </label>
               <select
                 value={importance}
                 onChange={e => setImportance(e.target.value as any)}
-                className="w-full px-3 py-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#F4F7F4] focus:outline-hidden focus:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-bold text-[var(--text)] focus:outline-hidden focus:border-[var(--accent)]"
               >
                 <option value="critical">Critical (⭐)</option>
                 <option value="high">High</option>
@@ -270,13 +270,13 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
           {/* Tracking Mode: Check vs Count */}
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-[#859A90] light:text-[#5C655E]">
+              <label className="text-xs font-bold text-[var(--text-muted)]">
                 Tracking Mode
               </label>
               <select
                 value={kind}
                 onChange={e => setKind(e.target.value as any)}
-                className="w-full px-3 py-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#F4F7F4] focus:outline-hidden focus:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-bold text-[var(--text)] focus:outline-hidden focus:border-[var(--accent)]"
               >
                 <option value="check">Checkmark (1 tap)</option>
                 <option value="count">Count Stepper (+/-)</option>
@@ -286,13 +286,13 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-[#859A90] light:text-[#5C655E]">
+              <label className="text-xs font-bold text-[var(--text-muted)]">
                 Routine Window
               </label>
               <select
                 value={routineTime}
                 onChange={e => setRoutineTime(e.target.value as any)}
-                className="w-full px-3 py-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#F4F7F4] focus:outline-hidden focus:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-bold text-[var(--text)] focus:outline-hidden focus:border-[var(--accent)]"
               >
                 <option value="morning">🌅 Morning</option>
                 <option value="afternoon">☀️ Afternoon</option>
@@ -303,39 +303,39 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
           </div>
 
           {kind === 'count' && (
-            <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-[#242D29]/70 border border-[#384A41]/60 light:bg-[#F7F6F2]">
+            <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)]">
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-[#859A90]">Daily Target Count</label>
+                <label className="text-[11px] font-bold text-[var(--text-muted)]">Daily Target Count</label>
                 <input
                   type="number"
                   min={1}
                   max={999}
                   value={goal}
                   onChange={e => setGoal(Math.max(1, parseInt(e.target.value) || 1))}
-                  className="w-full px-3 py-1.5 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs font-bold text-[#F4F7F4] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                  className="w-full min-h-[44px] px-3 py-1.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-bold text-[var(--text)] font-mono tabular-nums"
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-bold text-[#859A90]">Unit Label</label>
+                <label className="text-[11px] font-bold text-[var(--text-muted)]">Unit Label</label>
                 <input
                   type="text"
                   value={unit}
                   onChange={e => setUnit(e.target.value)}
                   placeholder="e.g. glasses, reps, pages"
-                  className="w-full px-3 py-1.5 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                  className="w-full min-h-[44px] px-3 py-1.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)]"
                 />
               </div>
             </div>
           )}
 
           {/* Habit Stacking Anchor Trigger (If-Then Trigger) */}
-          <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] flex flex-col gap-2.5 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+          <div className="p-3.5 rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] flex flex-col gap-2.5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
-                <Anchor className="w-3.5 h-3.5 text-[#E5A93C]" />
+              <label className="text-xs font-bold text-[var(--text)] flex items-center gap-1.5">
+                <Anchor className="w-3.5 h-3.5 text-[var(--warn)]" />
                 <span>Habit Stacking Anchor Trigger</span>
               </label>
-              <span className="text-[10px] text-[#E5A93C] font-bold">"After [X], I will [Y]"</span>
+              <span className="text-[10px] text-[var(--warn)] font-bold">"After [X], I will [Y]"</span>
             </div>
 
             {/* Quick Preset Chips */}
@@ -351,10 +351,10 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
                   key={preset.label}
                   type="button"
                   onClick={() => setAnchor(preset.text)}
-                  className={`text-[10px] font-bold px-2 py-1 rounded-lg border transition-all ${
+                  className={`text-[10px] font-bold px-2 py-1.5 rounded-lg border transition-all ${
                     anchor === preset.text
-                      ? 'bg-[#E5A93C] text-[#121413] border-[#E5A93C]'
-                      : 'bg-[#1B211E] text-[#859A90] border-[#384A41] hover:text-[#F4F7F4] light:bg-white light:border-[#E5E3DA]'
+                      ? 'bg-[var(--accent)] text-[var(--text-inverse)] border-[var(--accent)]'
+                      : 'bg-[var(--surface-sunken)] text-[var(--text-muted)] border-[var(--line)] hover:text-[var(--text)]'
                   }`}
                 >
                   {preset.label}
@@ -368,18 +368,18 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
               value={anchor}
               onChange={e => setAnchor(e.target.value)}
               placeholder="e.g. Right after pouring morning tea..."
-              className="w-full px-3 py-2 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-hidden focus:border-[#3D7D62] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-hidden focus:border-[var(--accent)]"
             />
           </div>
 
           {/* Skill Mastery Level Slider (0 to 10) */}
-          <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41] flex flex-col gap-2 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+          <div className="p-3.5 rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
-                <Star className="w-3.5 h-3.5 text-[#E5A93C]" />
+              <label className="text-xs font-bold text-[var(--text)] flex items-center gap-1.5">
+                <Star className="w-3.5 h-3.5 text-[var(--warn)]" />
                 <span>Skill Mastery Level ({masteryLevel}/10)</span>
               </label>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#1B211E] text-[#34D399] border border-[#384A41] light:bg-white">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--accent)] border border-[var(--line)] font-mono tabular-nums">
                 {masteryLevel <= 2 && '🌱 Novice'}
                 {masteryLevel >= 3 && masteryLevel <= 5 && '🌿 Practitioner'}
                 {masteryLevel >= 6 && masteryLevel <= 8 && '⚡ Advanced'}
@@ -393,9 +393,9 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
               step={1}
               value={masteryLevel}
               onChange={e => setMasteryLevel(parseInt(e.target.value) || 0)}
-              className="w-full h-2 rounded-lg bg-[#1B211E] accent-[#3D7D62] cursor-pointer"
+              className="w-full h-2 rounded-lg bg-[var(--surface-sunken)] accent-[var(--accent)] cursor-pointer"
             />
-            <div className="flex justify-between text-[9px] text-[#859A90] font-mono px-0.5">
+            <div className="flex justify-between text-[9px] text-[var(--text-muted)] font-mono tabular-nums px-0.5">
               <span>0 (Beginner)</span>
               <span>5 (Consistent)</span>
               <span>10 (Mastered)</span>
@@ -405,7 +405,7 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
           {/* Motivation & Core Value (Why Learn & Life Benefits) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-[#859A90] light:text-[#5C655E]">
+              <label className="text-xs font-bold text-[var(--text-muted)]">
                 Why I Want to Learn This
               </label>
               <textarea
@@ -413,12 +413,12 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
                 onChange={e => setWhyLearn(e.target.value)}
                 rows={2}
                 placeholder="Core motivation and deep driving reason..."
-                className="w-full px-3 py-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-hidden focus:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E] resize-none"
+                className="w-full px-3 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-hidden focus:border-[var(--accent)] resize-none"
               />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-[#859A90] light:text-[#5C655E]">
+              <label className="text-xs font-bold text-[var(--text-muted)]">
                 Key Life Benefits & Core Value
               </label>
               <textarea
@@ -426,32 +426,32 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
                 onChange={e => setLifeBenefits(e.target.value)}
                 rows={2}
                 placeholder="Real-world advantages, clarity, energy..."
-                className="w-full px-3 py-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-hidden focus:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E] resize-none"
+                className="w-full px-3 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-hidden focus:border-[var(--accent)] resize-none"
               />
             </div>
           </div>
 
           {/* Notes */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-[#859A90] light:text-[#5C655E]">
-              Personal Notes & Form Cues <span className="text-[10px] text-[#859A90]">(Optional)</span>
+            <label className="text-xs font-bold text-[var(--text-muted)]">
+              Personal Notes & Form Cues <span className="text-[10px] text-[var(--text-dim)]">(Optional)</span>
             </label>
             <textarea
               value={note}
               onChange={e => setNote(e.target.value)}
               rows={2}
               placeholder="Key cues, instructions, or reflections..."
-              className="w-full px-3.5 py-2 rounded-2xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-hidden focus:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E] resize-none"
+              className="w-full px-3.5 py-2 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-hidden focus:border-[var(--accent)] resize-none"
             />
           </div>
 
           {/* Action buttons */}
-          <div className="flex items-center justify-between pt-2 border-t border-[#384A41]/60 light:border-[#E5E3DA]">
+          <div className="flex items-center justify-between pt-2 border-t border-[var(--line)]">
             {skillToEdit ? (
               <button
                 type="button"
                 onClick={handleDelete}
-                className="px-3 py-2 rounded-xl text-xs font-bold text-[#EA867A] hover:bg-[#B91C1C]/20 transition-all flex items-center gap-1.5"
+                className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-[var(--danger)] hover:bg-[var(--danger)]/10 transition-all flex items-center gap-1.5"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Delete</span>
@@ -464,13 +464,13 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl bg-[#242D29] text-xs font-bold text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F7F6F2] light:text-[#5C655E]"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-xs font-bold text-white shadow-sm transition-all flex items-center gap-1.5"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-xs font-bold text-[var(--text-inverse)] shadow-xs transition-all flex items-center gap-1.5"
               >
                 <Check className="w-3.5 h-3.5" />
                 <span>{skillToEdit ? 'Update Skill' : 'Create Skill'}</span>

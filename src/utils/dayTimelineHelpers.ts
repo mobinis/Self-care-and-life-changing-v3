@@ -145,9 +145,9 @@ export function getEnergyBadge(tags: string[] = [], category: string = ''): Ener
       level: 'high',
       label: 'High Energy',
       icon: '⚡',
-      colorClass: 'text-[#E5A93C]',
-      bgClass: 'bg-[#2E2308]/60',
-      borderClass: 'border-[#E5A93C]/40'
+      colorClass: 'text-[var(--ember-text)]',
+      bgClass: 'bg-[var(--ember-soft)]',
+      borderClass: 'border-[var(--ember)]/30'
     };
   }
 
@@ -156,9 +156,9 @@ export function getEnergyBadge(tags: string[] = [], category: string = ''): Ener
       level: 'recovery',
       label: 'Recovery',
       icon: '🌿',
-      colorClass: 'text-[#2DD4BF]',
-      bgClass: 'bg-teal-950/40',
-      borderClass: 'border-teal-500/30'
+      colorClass: 'text-[var(--ok)]',
+      bgClass: 'bg-[var(--surface-sunken)]',
+      borderClass: 'border-[var(--ok)]/30'
     };
   }
 
@@ -167,9 +167,9 @@ export function getEnergyBadge(tags: string[] = [], category: string = ''): Ener
       level: 'low',
       label: 'Low Energy',
       icon: '☕',
-      colorClass: 'text-[#38BDF8]',
-      bgClass: 'bg-sky-950/40',
-      borderClass: 'border-sky-500/30'
+      colorClass: 'text-[var(--cat-mind)]',
+      bgClass: 'bg-[var(--surface-sunken)]',
+      borderClass: 'border-[var(--cat-mind)]/30'
     };
   }
 
@@ -177,8 +177,8 @@ export function getEnergyBadge(tags: string[] = [], category: string = ''): Ener
     level: 'medium',
     label: 'Moderate Energy',
     icon: '🎯',
-    colorClass: 'text-[#34D399]',
-    bgClass: 'bg-[#242D29]',
-    borderClass: 'border-[#3D7D62]/40'
+    colorClass: 'text-[var(--cat-body)]',
+    bgClass: 'bg-[var(--surface-sunken)]',
+    borderClass: 'border-[var(--cat-body)]/30'
   };
 }

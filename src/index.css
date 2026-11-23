@@ -1,84 +1,180 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
-@custom-variant light (&:where(.light, .light *));
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+@custom-variant light (&:where(.light, .light *, [data-theme="light"], [data-theme="light"] *));
 
-:root {
-  /* Warm Sunlit Botanical Palette - Primary Light Experience */
-  --bg-canvas: #FAF6EF;
-  --bg-canvas-subtle: #F4EFE6;
-  --surface-card: #FFFFFF;
-  --surface-card-warm: #FFFDF9;
-  --surface-card-sunlit: #FFF8EE;
-  --surface-elevated: #FFFFFF;
-  --surface-glass: rgba(255, 253, 249, 0.88);
-  --surface-glass-border: rgba(223, 216, 200, 0.7);
-  --border-subtle: #EBE4D5;
-  --border-default: #DFD8C8;
-  --border-active: #4A6B53;
-  --text-primary: #1C241D;
-  --text-secondary: #4D5C50;
-  --text-muted: #77887A;
-  --accent-primary: #4A6B53;
-  --accent-sage: #4A6B53;
-  --accent-sage-light: #EBF3ED;
-  --accent-amber: #D9822B;
-  --accent-amber-light: #FDF3E7;
-  --accent-coral: #C85A3B;
-  --accent-blue: #366687;
-  --accent-purple: #6B4E71;
-  --shadow-sm: 0 1px 3px rgba(45, 35, 20, 0.05), 0 1px 2px rgba(45, 35, 20, 0.03);
-  --shadow-card: 0 4px 16px -2px rgba(50, 40, 20, 0.06), 0 2px 6px -1px rgba(50, 40, 20, 0.04);
-  --shadow-elevated: 0 12px 32px -4px rgba(40, 30, 15, 0.10), 0 4px 12px -2px rgba(40, 30, 15, 0.06);
-
-  /* Legacy Compatibility Variables */
-  --color-sage-primary: #4A6B53;
-  --color-sage-light: #FAF6EF;
-  --color-sage-dark: #36503E;
-  --color-surface-dark: #FAF6EF;
-  --color-surface-card: #FFFFFF;
-  --color-surface-border: #EBE4D5;
-  --color-text-main: #1C241D;
-  --color-text-muted: #77887A;
+@theme {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-outline: var(--outline);
+  --color-text: var(--text);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-ember: var(--ember);
+  --color-ember-text: var(--ember-text);
+  --color-ember-soft: var(--ember-soft);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
 }
 
-body.dark {
-  /* Warm Roasted Espresso & Golden Sage - Coordinated Dark Alternative */
-  --bg-canvas: #161412;
-  --bg-canvas-subtle: #1E1A17;
-  --surface-card: #231F1C;
-  --surface-card-warm: #2A241F;
-  --surface-card-sunlit: #2D2318;
-  --surface-elevated: #2E2823;
-  --surface-glass: rgba(35, 31, 28, 0.88);
-  --surface-glass-border: rgba(68, 59, 51, 0.6);
-  --border-subtle: #362F28;
-  --border-default: #443B33;
-  --border-active: #6B8E73;
-  --text-primary: #F6F2EC;
-  --text-secondary: #C4BCB3;
-  --text-muted: #8E847A;
-  --accent-primary: #6B8E73;
-  --accent-sage: #6B8E73;
-  --accent-sage-light: #232C25;
-  --accent-amber: #E5A93C;
-  --accent-amber-light: #332515;
-  --accent-coral: #D97254;
-  --accent-blue: #5C8FA8;
-  --accent-purple: #9B7BA3;
-  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.25);
-  --shadow-card: 0 6px 20px -2px rgba(0, 0, 0, 0.40);
-  --shadow-elevated: 0 16px 40px -4px rgba(0, 0, 0, 0.60);
+:root {
+  /* Ink & Ember — Primary Light Paper & Ink */
+  --bg: #F6F5F2;
+  --surface: #FFFFFF;
+  --surface-raised: #FFFFFF;
+  --surface-sunken: #EFEDE8;
+  --line: #E2E0DA;
+  --line-strong: #C9C6BE;
+  --outline: #8A8882;
+  --text: #111111;
+  --text-2: #605E59;
+  --text-3: #8A8882;
+  --primary: #151515;
+  --on-primary: #FFFFFF;
+  --ember: #E4572E;
+  --ember-text: #B33F1C;
+  --ember-soft: #FBE9E3;
 
-  /* Legacy Compatibility Variables in Dark Mode */
-  --color-sage-primary: #6B8E73;
-  --color-sage-light: #161412;
-  --color-sage-dark: #4A6B53;
-  --color-surface-dark: #161412;
-  --color-surface-card: #231F1C;
-  --color-surface-border: #362F28;
-  --color-text-main: #F6F2EC;
-  --color-text-muted: #8E847A;
+  /* Status Tokens */
+  --ok: #2F7A4D;
+  --warn: #B56E18;
+  --danger: #B83232;
+
+  /* Muted Category Tokens */
+  --cat-body: #3D7A5A;
+  --cat-mind: #4E6E8E;
+  --cat-work: #B86A36;
+  --cat-learn: #6E5A8A;
+  --cat-rest: #7B7870;
+  --cat-people: #A65252;
+
+  /* 5-Step Ember Heatmap Ramp */
+  --heat-0: #EFEDE8;
+  --heat-1: #F7D2C6;
+  --heat-2: #F0A48C;
+  --heat-3: #EA7955;
+  --heat-4: #E4572E;
+
+  /* Backward-Compatible Token Aliases (Light) */
+  --bg-canvas: var(--bg);
+  --bg-canvas-subtle: var(--surface-sunken);
+  --surface-card: var(--surface);
+  --surface-card-warm: var(--surface-sunken);
+  --surface-card-sunlit: var(--ember-soft);
+  --surface-elevated: var(--surface-raised);
+  --surface-glass: var(--surface);
+  --surface-glass-border: var(--line);
+  --border-subtle: var(--line);
+  --border-default: var(--line-strong);
+  --border-active: var(--primary);
+  --text-primary: var(--text);
+  --text-secondary: var(--text-2);
+  --text-muted: var(--text-2);
+  --accent-primary: var(--primary);
+  --accent-sage: var(--primary);
+  --accent-sage-light: var(--surface-sunken);
+  --accent-amber: var(--ember-text);
+  --accent-amber-light: var(--ember-soft);
+  --accent-coral: var(--danger);
+  --accent-blue: var(--cat-mind);
+  --accent-purple: var(--cat-learn);
+  --shadow-sm: none;
+  --shadow-card: none;
+  --shadow-elevated: none;
+
+  /* Legacy Root Compat */
+  --color-sage-primary: var(--primary);
+  --color-sage-light: var(--bg);
+  --color-sage-dark: var(--primary);
+  --color-surface-dark: var(--bg);
+  --color-surface-card: var(--surface);
+  --color-surface-border: var(--line);
+  --color-text-main: var(--text);
+  --color-text-muted: var(--text-2);
+}
+
+:root[data-theme="dark"],
+body.dark {
+  /* Ink & Ember — True Dark Charcoal & Ink */
+  --bg: #0C0C0C;
+  --surface: #161616;
+  --surface-raised: #1F1F1F;
+  --surface-sunken: #111111;
+  --line: #262626;
+  --line-strong: #363530;
+  --outline: #6E6C66;
+  --text: #F1F0EC;
+  --text-2: #9A9893;
+  --text-3: #6E6C66;
+  --primary: #F1F0EC;
+  --on-primary: #111111;
+  --ember: #FF7A45;
+  --ember-text: #FF9468;
+  --ember-soft: #2A1912;
+
+  /* Status Tokens (Dark) */
+  --ok: #58B87D;
+  --warn: #E5A93C;
+  --danger: #E66767;
+
+  /* Muted Category Tokens (Dark) */
+  --cat-body: #5DA67F;
+  --cat-mind: #7499BD;
+  --cat-work: #DF8F57;
+  --cat-learn: #9780B8;
+  --cat-rest: #A29F96;
+  --cat-people: #CF7474;
+
+  /* 5-Step Ember Heatmap Ramp (Dark) */
+  --heat-0: #1A1A1A;
+  --heat-1: #442318;
+  --heat-2: #7A3923;
+  --heat-3: #BA5330;
+  --heat-4: #FF7A45;
+
+  /* Backward-Compatible Token Aliases (Dark) */
+  --bg-canvas: var(--bg);
+  --bg-canvas-subtle: var(--surface-sunken);
+  --surface-card: var(--surface);
+  --surface-card-warm: var(--surface-sunken);
+  --surface-card-sunlit: var(--ember-soft);
+  --surface-elevated: var(--surface-raised);
+  --surface-glass: var(--surface-raised);
+  --surface-glass-border: var(--line);
+  --border-subtle: var(--line);
+  --border-default: var(--line-strong);
+  --border-active: var(--line-strong);
+  --text-primary: var(--text);
+  --text-secondary: var(--text-2);
+  --text-muted: var(--text-2);
+  --accent-primary: var(--primary);
+  /* Transitional contrast-safe dark surface fill for white-text legacy buttons until Chunk 2-4 screen sweeps */
+  --accent-sage: #B33F1C;
+  --accent-sage-light: var(--surface-sunken);
+  --accent-amber: var(--ember-text);
+  --accent-amber-light: var(--ember-soft);
+  --accent-coral: var(--danger);
+  --accent-blue: var(--cat-mind);
+  --accent-purple: var(--cat-learn);
+  --shadow-sm: none;
+  --shadow-card: none;
+  --shadow-elevated: none;
+
+  --color-sage-primary: var(--ember);
+  --color-sage-light: var(--bg);
+  --color-sage-dark: var(--ember-soft);
+  --color-surface-dark: var(--bg);
+  --color-surface-card: var(--surface);
+  --color-surface-border: var(--line);
+  --color-text-main: var(--text);
+  --color-text-muted: var(--text-2);
 }
 
 @layer base {
@@ -91,12 +187,13 @@ body.dark {
   }
 
   body {
-    background-color: var(--bg-canvas);
-    color: var(--text-primary);
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-weight: 400;
     -webkit-font-smoothing: antialiased;
     overscroll-behavior-y: contain;
-    transition: background-color 0.2s ease, color 0.2s ease;
+    transition: background-color 0.15s ease, color 0.15s ease;
   }
 }
 
@@ -104,33 +201,28 @@ body.dark {
   padding-bottom: max(env(safe-area-inset-bottom, 0px), 4px);
 }
 
-/* Glass OS Utility Classes */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Flat Ink & Ember Surface Helpers (Zero blur, zero colored shadow, zero hover bounce) */
 .glass-panel {
-  background-color: var(--surface-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--surface-glass-border);
+  background-color: var(--surface-raised);
+  border: 1px solid var(--line);
 }
 
 .glass-card {
-  background-color: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: 1.25rem;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease;
-  will-change: transform;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  box-shadow: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .glass-card:hover {
-    border-color: var(--border-active);
-    transform: translateY(-2px) scale(1.012);
-    box-shadow: 0 16px 32px -4px rgba(0, 0, 0, 0.20), 0 8px 16px -4px rgba(0, 0, 0, 0.15);
+    border-color: var(--line-strong);
   }
-}
-
-.glass-card:active {
-  transform: scale(0.99);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -149,8 +241,7 @@ body[data-reduced-motion="true"] .glass-card:active {
   transform: none !important;
 }
 
-
-/* Layout Density Rules (Priority 3: Visible Layout Scaling) */
+/* Layout Density Rules (4/8/12/16/24/32 Rhythm) */
 body[data-density="compact"] {
   font-size: 0.9375rem;
 }
@@ -160,7 +251,7 @@ body[data-density="compact"] .p-4 {
 }
 
 body[data-density="compact"] .gap-4 {
-  gap: 0.625rem !important;
+  gap: 0.5rem !important;
 }
 
 body[data-density="compact"] .gap-3 {
@@ -177,7 +268,7 @@ body[data-density="spacious"] {
 }
 
 body[data-density="spacious"] .p-4 {
-  padding: 1.35rem !important;
+  padding: 1.5rem !important;
 }
 
 body[data-density="spacious"] .gap-4 {
@@ -185,73 +276,64 @@ body[data-density="spacious"] .gap-4 {
 }
 
 body[data-density="spacious"] .gap-3 {
-  gap: 0.95rem !important;
+  gap: 1rem !important;
 }
 
-/* Style Preset Aesthetics (Priority 3: Visibly Changes Whole App) */
-body[data-preset="clean_minimal"] .glass-card,
-body[data-preset="clean_minimal"] .rounded-3xl {
-  border-radius: 0.75rem !important;
+/* 3 Ink & Ember Style Presets */
+body[data-preset="ink_ember_default"] .glass-card,
+body[data-preset="ink_ember_default"] .rounded-3xl {
+  border-radius: 0.75rem;
+  box-shadow: none;
+}
+
+body[data-preset="editorial_paper"] .glass-card,
+body[data-preset="editorial_paper"] .rounded-3xl {
+  border-radius: 0.75rem;
+  box-shadow: none;
+}
+
+body[data-preset="compact_grid"] .glass-card,
+body[data-preset="compact_grid"] .rounded-3xl {
+  border-radius: 0.625rem !important;
   box-shadow: none !important;
 }
 
-body[data-preset="material_sanctuary"] .glass-card,
-body[data-preset="material_sanctuary"] .rounded-3xl {
-  border-radius: 1.5rem !important;
-  box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.22) !important;
-}
-
-body[data-preset="deep_editorial"] {
-  font-family: Georgia, Cambria, "Times New Roman", Times, serif;
-}
-
-body[data-preset="deep_editorial"] .glass-card,
-body[data-preset="deep_editorial"] .rounded-3xl {
-  border-radius: 1rem !important;
-  box-shadow: 0 6px 18px -2px rgba(0, 0, 0, 0.2) !important;
-}
-
-body[data-preset="compact_productivity"] .glass-card,
-body[data-preset="compact_productivity"] .rounded-3xl {
-  border-radius: 0.625rem !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12) !important;
-}
-
-/* Sage Brand Accent Utilities */
+/* Semantic Legacy Class Aliases */
 .bg-sage-primary {
-  background-color: #87A96B;
+  background-color: var(--primary);
+  color: var(--on-primary);
 }
 
 .text-sage-primary {
-  color: #87A96B;
+  color: var(--text);
 }
 
 .border-sage-primary {
-  border-color: #87A96B;
+  border-color: var(--line-strong);
 }
 
 .bg-sage-dark {
-  background-color: #4A6B35;
+  background-color: var(--surface-sunken);
 }
 
 .text-sage-dark {
-  color: #4A6B35;
+  color: var(--text-2);
 }
 
 .border-sage-dark {
-  border-color: #4A6B35;
+  border-color: var(--line);
 }
 
 .bg-surface-dark {
-  background-color: var(--bg-canvas);
+  background-color: var(--bg);
 }
 
 .bg-surface-card {
-  background-color: var(--surface-card);
+  background-color: var(--surface);
 }
 
 .border-surface-border {
-  border-color: var(--border-subtle);
+  border-color: var(--line);
 }
 
 @keyframes shake {
@@ -264,7 +346,7 @@ body[data-preset="compact_productivity"] .rounded-3xl {
   animation: shake 0.4s ease-in-out;
 }
 
-/* Custom Scrollbar */
+/* Subtle Ink Scrollbar */
 ::-webkit-scrollbar {
   width: 4px;
   height: 4px;
@@ -275,6 +357,6 @@ body[data-preset="compact_productivity"] .rounded-3xl {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #33402E;
+  background: var(--line-strong);
   border-radius: 9999px;
 }

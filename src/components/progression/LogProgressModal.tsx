@@ -119,24 +119,25 @@ export const LogProgressModal: React.FC<LogProgressModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/75 backdrop-blur-xs overflow-y-auto">
-      <div className="relative w-full max-w-lg my-6 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-2xl p-5 text-[#F4F7F4] flex flex-col gap-4 max-h-[90vh] overflow-y-auto light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/70 overflow-y-auto">
+      <div className="relative w-full max-w-lg my-6 rounded-3xl bg-[var(--surface-raised)] border border-[var(--line)] shadow-2xl p-5 text-[var(--text)] flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#384A41]/60 pb-3 light:border-[#E5E3DA]">
+        <div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
           <div className="flex items-center gap-2.5">
             <span className="text-2xl">{currentTarget?.icon || '⏱️'}</span>
             <div>
-              <h3 className="text-base font-black tracking-tight">
+              <h3 className="text-base font-black tracking-tight text-[var(--text)]">
                 Log Activity & Progress
               </h3>
-              <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+              <p className="text-[11px] text-[var(--text-muted)]">
                 Add to your Unified Daily Activity Log and compound XP
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#242D29] text-[#859A90] light:hover:bg-[#F2F1EC]"
+            aria-label="Close log progress modal"
+            className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-muted)] hover:text-[var(--text)]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -144,13 +145,13 @@ export const LogProgressModal: React.FC<LogProgressModalProps> = ({
 
         {/* Target Selector */}
         <div className="flex flex-col gap-1">
-          <label className="text-[10px] font-bold uppercase tracking-wider text-[#859A90] light:text-[#5C655E]">
+          <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
             Progression Target
           </label>
           <select
             value={selectedTargetId}
             onChange={e => handleTargetChange(e.target.value)}
-            className="w-full h-9 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-semibold focus:border-[#3D7D62] focus:outline-hidden light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+            className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text)] focus:border-[var(--accent)] focus:outline-hidden"
           >
             <option value="">Standalone / No linked target</option>
             {activeTargets.map(t => (
@@ -163,7 +164,7 @@ export const LogProgressModal: React.FC<LogProgressModalProps> = ({
 
         {/* Session Title */}
         <div className="flex flex-col gap-1">
-          <label className="text-[10px] font-bold uppercase tracking-wider text-[#859A90] light:text-[#5C655E]">
+          <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
             Session Title
           </label>
           <input
@@ -171,18 +172,18 @@ export const LogProgressModal: React.FC<LogProgressModalProps> = ({
             value={title}
             onChange={e => setTitle(e.target.value)}
             placeholder="e.g. Afternoon push-up set, Chapter 3 deep read..."
-            className="w-full h-9 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-medium focus:border-[#3D7D62] focus:outline-hidden light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+            className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] focus:border-[var(--accent)] focus:outline-hidden"
           />
         </div>
 
         {/* Value Delta & Quick Buttons */}
-        <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41]/60 flex flex-col gap-2.5 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+        <div className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold">
+            <span className="text-[11px] font-bold text-[var(--text)]">
               Progress Amount ({currentUnit})
             </span>
             {currentTarget?.isReductionTarget && (
-              <span className="text-[10px] font-bold text-[#EC4899]">
+              <span className="text-[10px] font-bold text-[var(--danger)]">
                 Ceiling: {currentTarget.targetValue} {currentTarget.unit}
               </span>
             )}
@@ -194,21 +195,21 @@ export const LogProgressModal: React.FC<LogProgressModalProps> = ({
               step="any"
               value={valueDelta}
               onChange={e => setValueDelta(e.target.value)}
-              className="flex-1 h-10 px-3 rounded-xl bg-[#1B211E] border border-[#384A41] font-mono tabular-nums text-base font-black text-center focus:border-[#3D7D62] focus:outline-hidden light:bg-white light:border-[#E5E3DA]"
+              className="flex-1 min-h-[44px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] font-mono tabular-nums text-base font-black text-center text-[var(--text)] focus:border-[var(--accent)] focus:outline-hidden"
             />
-            <span className="text-xs font-bold text-[#859A90] min-w-10">
+            <span className="text-xs font-bold text-[var(--text-muted)] min-w-10">
               {currentUnit}
             </span>
           </div>
 
           {/* Quick Increment Row */}
-          <div className="flex items-center gap-1.5 justify-center pt-1">
+          <div className="flex items-center gap-1.5 justify-center pt-1 flex-wrap">
             {[1, 5, 10, 15, 25].map(amt => (
               <button
                 key={amt}
                 type="button"
                 onClick={() => handleQuickAdd(amt)}
-                className="px-2.5 py-1 rounded-lg bg-[#1B211E] hover:bg-[#384A41] border border-[#384A41]/60 text-[11px] font-bold font-mono transition-all light:bg-white light:border-[#E5E3DA]"
+                className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-bold font-mono tabular-nums text-[var(--text)] transition-all"
               >
                 +{amt}
               </button>
@@ -219,7 +220,7 @@ export const LogProgressModal: React.FC<LogProgressModalProps> = ({
         {/* Duration & Planned/Spontaneous Toggle */}
         <div className="grid grid-cols-2 gap-2.5 text-xs">
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-[#859A90] light:text-[#5C655E]">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
               Duration (Minutes)
             </label>
             <div className="relative flex items-center">
@@ -228,22 +229,22 @@ export const LogProgressModal: React.FC<LogProgressModalProps> = ({
                 value={durationMinutes}
                 onChange={e => setDurationMinutes(e.target.value)}
                 placeholder="15"
-                className="w-full h-9 px-3 rounded-xl bg-[#242D29] border border-[#384A41] font-mono tabular-nums text-xs light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] font-mono tabular-nums text-xs text-[var(--text)]"
               />
-              <span className="absolute right-3 text-[10px] text-[#859A90]">min</span>
+              <span className="absolute right-3 text-[10px] text-[var(--text-muted)]">min</span>
             </div>
           </div>
 
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-[#859A90] light:text-[#5C655E]">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
               Session Type
             </label>
-            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-[#242D29] border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)]">
               <button
                 type="button"
                 onClick={() => setIsPlanned(true)}
-                className={`py-1.5 rounded-lg text-[10px] font-bold transition-all ${
-                  isPlanned ? 'bg-[#3D7D62] text-white' : 'text-[#859A90]'
+                className={`min-h-[40px] py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  isPlanned ? 'bg-[var(--accent)] text-[var(--text-inverse)] shadow-xs' : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 Planned
@@ -251,8 +252,8 @@ export const LogProgressModal: React.FC<LogProgressModalProps> = ({
               <button
                 type="button"
                 onClick={() => setIsPlanned(false)}
-                className={`py-1.5 rounded-lg text-[10px] font-bold transition-all ${
-                  !isPlanned ? 'bg-[#3D7D62] text-white' : 'text-[#859A90]'
+                className={`min-h-[40px] py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  !isPlanned ? 'bg-[var(--accent)] text-[var(--text-inverse)] shadow-xs' : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 Spontaneous
@@ -263,7 +264,7 @@ export const LogProgressModal: React.FC<LogProgressModalProps> = ({
 
         {/* Tags Selection */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-[10px] font-bold uppercase tracking-wider text-[#859A90] light:text-[#5C655E]">
+          <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
             Session Tags
           </label>
           <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
@@ -274,10 +275,10 @@ export const LogProgressModal: React.FC<LogProgressModalProps> = ({
                   key={tag.id}
                   type="button"
                   onClick={() => handleToggleTag(tag.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border flex items-center gap-1 transition-all ${
+                  className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium border flex items-center gap-1 transition-all ${
                     isSelected
                       ? 'border-transparent text-white font-bold'
-                      : 'border-[#384A41]/50 bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#5C655E]'
+                      : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                   style={isSelected ? { backgroundColor: tag.color } : {}}
                 >
@@ -291,13 +292,13 @@ export const LogProgressModal: React.FC<LogProgressModalProps> = ({
         {/* Notes with Timestamp Button */}
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-[#859A90] light:text-[#5C655E]">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
               Session Reflection & Notes
             </label>
             <button
               type="button"
               onClick={handleInsertTimestamp}
-              className="text-[10px] text-[#3D7D62] hover:underline font-bold flex items-center gap-1"
+              className="text-[11px] text-[var(--accent)] hover:underline font-bold flex items-center gap-1 min-h-[36px]"
             >
               <Clock className="w-3 h-3" />
               <span>+ Insert Stamp</span>
@@ -308,29 +309,29 @@ export const LogProgressModal: React.FC<LogProgressModalProps> = ({
             value={notes}
             onChange={e => setNotes(e.target.value)}
             placeholder="Form feedback, obstacles encountered, energetic feeling..."
-            className="w-full p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-mono focus:border-[#3D7D62] focus:outline-hidden resize-none light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+            className="w-full p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder-[var(--text-dim)] focus:border-[var(--accent)] focus:outline-hidden resize-none"
           />
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between pt-2 border-t border-[#384A41]/60 light:border-[#E5E3DA]">
-          <div className="flex items-center gap-1.5 text-xs text-[#859A90] light:text-[#5C655E]">
-            <Zap className="w-3.5 h-3.5 text-[#E5A93C]" />
-            <span>Awards ~{Math.min(50, Math.max(10, Math.round((parseInt(durationMinutes, 10) || 15) * 0.5)))} XP</span>
+        <div className="flex items-center justify-between pt-2 border-t border-[var(--line)]">
+          <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+            <Zap className="w-3.5 h-3.5 text-[var(--warn)]" />
+            <span className="font-mono tabular-nums">Awards ~{Math.min(50, Math.max(10, Math.round((parseInt(durationMinutes, 10) || 15) * 0.5)))} XP</span>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-2 rounded-xl text-xs font-bold text-[#859A90] hover:text-[#F4F7F4] hover:bg-[#242D29] transition-all light:hover:bg-[#F2F1EC]"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)] bg-[var(--surface-sunken)] border border-[var(--line)] transition-all"
             >
               Cancel
             </button>
             <button
-              type="button"
+              type="submit"
               onClick={handleSave}
-              className="px-4 py-2.5 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-black shadow-md shadow-[#3D7D62]/20 transition-all active:scale-95 flex items-center gap-1.5"
+              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-xs font-black shadow-xs transition-all active:scale-95 flex items-center gap-1.5"
             >
               <Check className="w-4 h-4" />
               <span>Log Activity Record</span>

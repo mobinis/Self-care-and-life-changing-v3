@@ -150,16 +150,16 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
   return (
     <div className="flex flex-col gap-4">
       {/* Overview Header Controls */}
-      <div className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-xs flex flex-col gap-3.5 light:bg-white light:border-[#E5E3DA]">
+      <div className="p-4 rounded-3xl bg-[var(--surface-raised)] border border-[var(--line)] shadow-xs flex flex-col gap-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xl">🌐</span>
-              <h2 className="text-base font-black text-[#F4F7F4] light:text-[#1C221E] tracking-tight">
+              <h2 className="text-base font-black text-[var(--text)] tracking-tight">
                 All Pillars Overview
               </h2>
             </div>
-            <p className="text-[11px] text-[#859A90] light:text-[#5C655E] mt-0.5">
+            <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
               Comprehensive live breakdown across all {rootPillars.length} life domains
             </p>
           </div>
@@ -171,7 +171,7 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
                 soundManager.playChime('click');
                 onOpenCreatePillar();
               }}
-              className="h-10 px-3.5 rounded-xl bg-[#E5A93C] hover:bg-[#D4982B] active:scale-95 text-xs font-bold text-[#121413] shadow-sm transition-all flex items-center gap-1.5"
+              className="min-h-[44px] px-3.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] active:scale-95 text-xs font-bold text-[var(--text-inverse)] shadow-xs transition-all flex items-center gap-1.5"
             >
               <Plus className="w-4 h-4" />
               <span>+ New Pillar</span>
@@ -180,20 +180,20 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
         </div>
 
         {/* Search Bar & View Density Controls */}
-        <div className="flex flex-col sm:flex-row items-center gap-2 pt-1 border-t border-[#384A41]/60 light:border-[#E5E3DA]">
+        <div className="flex flex-col sm:flex-row items-center gap-2 pt-1 border-t border-[var(--line)]">
           <div className="relative flex-1 w-full">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#859A90]" />
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
             <input
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search skills, anchors or domains across all pillars..."
-              className="w-full pl-9 pr-8 py-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90] focus:outline-hidden focus:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="w-full min-h-[44px] pl-9 pr-8 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder-[var(--text-dim)] focus:outline-hidden focus:border-[var(--accent)]"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#859A90] hover:text-[#F4F7F4]"
+                className="min-h-[44px] min-w-[44px] absolute right-0 top-1/2 -translate-y-1/2 flex items-center justify-center text-xs text-[var(--text-muted)] hover:text-[var(--text)]"
               >
                 ✕
               </button>
@@ -204,14 +204,14 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
             {/* Expand / Collapse All */}
             <button
               onClick={() => toggleAllPillars(true)}
-              className="py-1.5 px-2.5 rounded-xl bg-[#242D29] text-[11px] font-bold text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F7F6F2] light:text-[#5C655E]"
+              className="min-h-[44px] py-1.5 px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[11px] font-bold text-[var(--text-muted)] hover:text-[var(--text)]"
               title="Expand All Pillars"
             >
               Expand All
             </button>
             <button
               onClick={() => toggleAllPillars(false)}
-              className="py-1.5 px-2.5 rounded-xl bg-[#242D29] text-[11px] font-bold text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F7F6F2] light:text-[#5C655E]"
+              className="min-h-[44px] py-1.5 px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[11px] font-bold text-[var(--text-muted)] hover:text-[var(--text)]"
               title="Collapse All Pillars"
             >
               Collapse
@@ -223,7 +223,7 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
                 soundManager.playChime('click');
                 setIsCompact(!isCompact);
               }}
-              className="py-1.5 px-2.5 rounded-xl bg-[#242D29] text-[11px] font-bold text-[#859A90] hover:text-[#F4F7F4] flex items-center gap-1 light:bg-[#F7F6F2] light:text-[#5C655E]"
+              className="min-h-[44px] py-1.5 px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[11px] font-bold text-[var(--text-muted)] hover:text-[var(--text)] flex items-center gap-1"
               title={isCompact ? 'Switch to Detailed View' : 'Switch to Compact View'}
             >
               {isCompact ? <Maximize2 className="w-3.5 h-3.5" /> : <Minimize2 className="w-3.5 h-3.5" />}
@@ -249,10 +249,10 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
           return (
             <div
               key={pillar.id}
-              className={`glass-card rounded-3xl bg-[#1B211E] border transition-all light:bg-white shadow-xs ${
+              className={`rounded-3xl bg-[var(--surface-raised)] border transition-all shadow-xs ${
                 pillar.isCustom
-                  ? 'border-[#384A41] hover:border-[#3D7D62]'
-                  : 'border-[#384A41] light:border-[#E5E3DA]'
+                  ? 'border-[var(--line-strong)] hover:border-[var(--accent)]'
+                  : 'border-[var(--line)]'
               }`}
             >
               {/* Pillar Header Card */}
@@ -270,29 +270,29 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
 
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <h3 className="text-sm font-black text-[#F4F7F4] light:text-[#1C221E] truncate">
+                      <h3 className="text-sm font-black text-[var(--text)] truncate">
                         {pillar.n}
                       </h3>
                       {pillar.isCustom && (
-                        <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-[#242D29] text-[#E5A93C] font-bold light:bg-[#FEF3C7]">
+                        <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--warn)] font-bold border border-[var(--line)]">
                           Custom
                         </span>
                       )}
                       {pillar.id === 'unassigned' && (
-                        <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-[#242D29] text-[#859A90] font-bold light:bg-[#F7F6F2]">
+                        <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--text-muted)] font-bold border border-[var(--line)]">
                           Retained Archive
                         </span>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2 text-[11px] text-[#859A90] light:text-[#5C655E] mt-0.5">
-                      <span>{rootSkills.length} root skills</span>
+                    <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)] mt-0.5">
+                      <span className="font-mono tabular-nums">{rootSkills.length} root skills</span>
                       <span>·</span>
-                      <span>{totalItemsCount} total items</span>
+                      <span className="font-mono tabular-nums">{totalItemsCount} total items</span>
                       {allPillarNodes.length > 0 && (
                         <>
                           <span>·</span>
-                          <span className="font-mono text-[#3D7D62] font-bold">
+                          <span className="font-mono tabular-nums text-[var(--accent)] font-bold">
                             {completionPct}% today
                           </span>
                         </>
@@ -309,10 +309,10 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
                       soundManager.playChime('click');
                       onOpenAddRootSkill(pillar.id);
                     }}
-                    className="h-8 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] hover:border-[#3D7D62] text-xs font-bold text-[#F4F7F4] flex items-center gap-1 light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E] transition-all"
+                    className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--accent)] text-xs font-bold text-[var(--text)] flex items-center gap-1.5 transition-all"
                     title={`Add Root Skill under ${pillar.n}`}
                   >
-                    <Plus className="w-3.5 h-3.5 text-[#3D7D62]" />
+                    <Plus className="w-3.5 h-3.5 text-[var(--accent)]" />
                     <span className="hidden sm:inline">+ Root Skill</span>
                   </button>
 
@@ -322,16 +322,16 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
                       soundManager.playChime('click');
                       onOpenEditPillar(pillar);
                     }}
-                    className="p-1.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#5C655E] transition-all"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-muted)] hover:text-[var(--text)] transition-all"
                     title="Edit Pillar Settings"
                   >
-                    <Edit2 className="w-3.5 h-3.5" />
+                    <Edit2 className="w-4 h-4" />
                   </button>
 
                   {/* Expand Chevron */}
                   <button
                     onClick={() => togglePillarExpand(pillar.id)}
-                    className="p-1.5 rounded-xl bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F7F6F2] light:text-[#5C655E]"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-muted)] hover:text-[var(--text)]"
                   >
                     {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                   </button>
@@ -340,25 +340,25 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
 
               {/* Collapsible Content */}
               {isExpanded && (
-                <div className="p-3.5 pt-0 border-t border-[#384A41]/40 flex flex-col gap-2 light:border-[#E5E3DA]">
+                <div className="p-3.5 pt-0 border-t border-[var(--line)] flex flex-col gap-2">
                   {pillar.description && (
-                    <p className="text-[11px] text-[#859A90] light:text-[#5C655E] italic py-1">
+                    <p className="text-[11px] text-[var(--text-muted)] italic py-1">
                       "{pillar.description}"
                     </p>
                   )}
 
                   {rootSkills.length === 0 ? (
-                    <div className="p-6 rounded-2xl bg-[#242D29]/50 border border-dashed border-[#384A41] flex flex-col items-center justify-center text-center gap-2 light:bg-[#F7F6F2]/50">
+                    <div className="p-6 rounded-2xl bg-[var(--surface-sunken)] border border-dashed border-[var(--line)] flex flex-col items-center justify-center text-center gap-2">
                       <span className="text-2xl">🌱</span>
-                      <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                      <div className="text-xs font-bold text-[var(--text)]">
                         No skills in this pillar yet
                       </div>
-                      <p className="text-[11px] text-[#859A90] max-w-xs">
+                      <p className="text-[11px] text-[var(--text-muted)] max-w-xs">
                         Create root skills or link existing habits to cultivate mastery in {pillar.n}.
                       </p>
                       <button
                         onClick={() => onOpenAddRootSkill(pillar.id)}
-                        className="mt-1 h-8 px-3.5 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-xs font-bold text-white shadow-xs flex items-center gap-1.5 transition-all"
+                        className="mt-1 min-h-[44px] px-3.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-xs font-bold text-[var(--text-inverse)] shadow-xs flex items-center gap-1.5 transition-all"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Add First Root Skill</span>
@@ -377,8 +377,8 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
                             key={skill.id}
                             className={`rounded-2xl border transition-all ${
                               checked
-                                ? 'bg-[#242D29]/40 border-[#3D7D62]/40 light:bg-[#E8F3ED]/30'
-                                : 'bg-[#242D29] border-[#384A41]/70 hover:border-[#3D7D62]/50 light:bg-[#F7F6F2] light:border-[#E5E3DA]'
+                                ? 'bg-[var(--accent-muted)] border-[var(--accent)]'
+                                : 'bg-[var(--surface-sunken)] border-[var(--line)] hover:border-[var(--line-strong)]'
                             } ${isCompact ? 'p-2' : 'p-3'}`}
                           >
                             {/* Skill Main Row */}
@@ -390,24 +390,24 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
 
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center gap-1.5 flex-wrap">
-                                    <span className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] truncate">
+                                    <span className="text-xs font-bold text-[var(--text)] truncate">
                                       {skill.n}
                                     </span>
-                                    <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-[#1B211E] text-[#859A90] uppercase font-bold light:bg-white">
+                                    <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-[var(--surface)] text-[var(--text-muted)] uppercase font-bold border border-[var(--line)]">
                                       {skill.nature}
                                     </span>
                                     {skill.importance === 'critical' && (
-                                      <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-[#2E2308] text-[#E5A93C] font-bold">
+                                      <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-[var(--warn)]/15 text-[var(--warn)] font-bold border border-[var(--warn)]/30">
                                         ⭐ Critical
                                       </span>
                                     )}
                                   </div>
 
                                   {!isCompact && (
-                                    <div className="flex items-center gap-2 mt-1 text-[10px] text-[#859A90] light:text-[#5C655E]">
+                                    <div className="flex items-center gap-2 mt-1 text-[10px] text-[var(--text-muted)]">
                                       {skill.ifThenAnchor && (
                                         <span className="flex items-center gap-1 truncate max-w-[180px]">
-                                          <Anchor className="w-3 h-3 text-[#E5A93C] shrink-0" />
+                                          <Anchor className="w-3 h-3 text-[var(--warn)] shrink-0" />
                                           {skill.ifThenAnchor}
                                         </span>
                                       )}
@@ -417,7 +417,7 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
                                         </span>
                                       )}
                                       {subSkills.length > 0 && (
-                                        <span className="font-mono">
+                                        <span className="font-mono tabular-nums">
                                           ({subSkills.length} sub-items)
                                         </span>
                                       )}
@@ -429,19 +429,21 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
                               {/* Interactive check / count / action controls */}
                               <div className="flex items-center gap-1.5 shrink-0">
                                 {skill.k === 'count' ? (
-                                  <div className="flex items-center gap-1 bg-[#1B211E] border border-[#384A41] rounded-xl px-2 py-1 light:bg-white light:border-[#E5E3DA]">
+                                  <div className="flex items-center gap-1 bg-[var(--surface)] border border-[var(--line)] rounded-xl px-2 py-1 min-h-[44px]">
                                     <button
                                       onClick={() => incrementCountHabit(skill.id, -1)}
-                                      className="text-xs font-bold text-[#859A90] hover:text-white px-1"
+                                      aria-label={`Decrement ${skill.n}`}
+                                      className="min-h-[40px] min-w-[32px] flex items-center justify-center text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)]"
                                     >
                                       -
                                     </button>
-                                    <span className="text-xs font-mono font-bold text-[#F4F7F4] light:text-[#1C221E] min-w-[20px] text-center">
+                                    <span className="text-xs font-mono tabular-nums font-bold text-[var(--text)] min-w-[20px] text-center">
                                       {count}
                                     </span>
                                     <button
                                       onClick={() => incrementCountHabit(skill.id, 1)}
-                                      className="text-xs font-bold text-[#3D7D62] hover:text-[#43765E] px-1"
+                                      aria-label={`Increment ${skill.n}`}
+                                      className="min-h-[40px] min-w-[32px] flex items-center justify-center text-xs font-bold text-[var(--accent)] hover:text-[var(--accent-hover)]"
                                     >
                                       +
                                     </button>
@@ -449,32 +451,35 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
                                 ) : (
                                   <button
                                     onClick={() => toggleHabit(skill.id)}
-                                    className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all ${
+                                    aria-label={checked ? `Unmark ${skill.n}` : `Complete ${skill.n}`}
+                                    className={`min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center transition-all ${
                                       checked
-                                        ? 'bg-[#3D7D62] text-white shadow-xs'
-                                        : 'bg-[#1B211E] border border-[#384A41] text-[#859A90] hover:border-[#3D7D62] light:bg-white light:border-[#E5E3DA]'
+                                        ? 'bg-[var(--accent)] text-[var(--text-inverse)] shadow-xs'
+                                        : 'bg-[var(--surface)] border border-[var(--line)] text-[var(--text-muted)] hover:border-[var(--accent)]'
                                     }`}
                                   >
-                                    <Check className="w-4 h-4" />
+                                    <Check className="w-4 h-4 stroke-[3]" />
                                   </button>
                                 )}
 
                                 {/* Edit Skill */}
                                 <button
                                   onClick={() => onOpenEditSkill(skill)}
-                                  className="p-1.5 rounded-xl bg-[#1B211E] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] light:bg-white light:border-[#E5E3DA]"
+                                  className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--text-muted)] hover:text-[var(--text)]"
                                   title="Edit Skill"
+                                  aria-label={`Edit ${skill.n}`}
                                 >
-                                  <MoreVertical className="w-3.5 h-3.5" />
+                                  <MoreVertical className="w-4 h-4" />
                                 </button>
 
                                 {/* Expand Nested Sub-Skills */}
                                 {subSkills.length > 0 && (
                                   <button
                                     onClick={() => toggleSkillExpand(skill.id)}
-                                    className="p-1.5 rounded-xl bg-[#1B211E] text-[#859A90] hover:text-[#F4F7F4] light:bg-white"
+                                    className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                                    aria-label={isSkillExpanded ? `Collapse sub-skills of ${skill.n}` : `Expand sub-skills of ${skill.n}`}
                                   >
-                                    {isSkillExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                                    {isSkillExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                                   </button>
                                 )}
                               </div>
@@ -482,23 +487,23 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
 
                             {/* Nested Sub-Skills Tree (Indented Branch) */}
                             {isSkillExpanded && subSkills.length > 0 && (
-                              <div className="mt-2.5 pt-2 border-t border-[#384A41]/40 flex flex-col gap-1.5 pl-4 border-l-2 border-[#384A41]/60 ml-2">
+                              <div className="mt-2.5 pt-2 border-t border-[var(--line)] flex flex-col gap-1.5 pl-4 border-l-2 border-[var(--line-strong)] ml-2">
                                 {subSkills.map(child => {
                                   const childChecked = isCheckedToday(child.id);
                                   return (
                                     <div
                                       key={child.id}
-                                      className="flex items-center justify-between p-1.5 px-2.5 rounded-xl bg-[#1B211E] border border-[#384A41]/60 text-xs light:bg-white light:border-[#E5E3DA]"
+                                      className="flex items-center justify-between p-2 px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs"
                                     >
                                       <div className="flex items-center gap-2 min-w-0">
                                         <span className="text-sm shrink-0 flex items-center gap-1">
                                           <span>↳</span>
                                           <EntityIcon icon={child.e} sizeClass="w-4 h-4" textClass="text-sm" />
                                         </span>
-                                        <span className="font-bold text-[#F4F7F4] light:text-[#1C221E] truncate">
+                                        <span className="font-bold text-[var(--text)] truncate">
                                           {child.n}
                                         </span>
-                                        <span className="text-[8px] px-1 py-0.2 rounded-md bg-[#242D29] text-[#859A90] uppercase font-bold">
+                                        <span className="text-[8px] px-1 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--text-muted)] uppercase font-bold border border-[var(--line)]">
                                           {child.nature}
                                         </span>
                                       </div>
@@ -506,19 +511,21 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
                                       <div className="flex items-center gap-1.5">
                                         <button
                                           onClick={() => toggleHabit(child.id)}
-                                          className={`w-6 h-6 rounded-lg flex items-center justify-center transition-all ${
+                                          aria-label={childChecked ? `Unmark ${child.n}` : `Complete ${child.n}`}
+                                          className={`min-h-[44px] min-w-[44px] rounded-lg flex items-center justify-center transition-all ${
                                             childChecked
-                                              ? 'bg-[#3D7D62] text-white'
-                                              : 'bg-[#242D29] text-[#859A90] hover:border-[#3D7D62]'
+                                              ? 'bg-[var(--accent)] text-[var(--text-inverse)]'
+                                              : 'bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-muted)] hover:border-[var(--accent)]'
                                           }`}
                                         >
-                                          <Check className="w-3 h-3" />
+                                          <Check className="w-3.5 h-3.5 stroke-[3]" />
                                         </button>
                                         <button
                                           onClick={() => onOpenEditSkill(child)}
-                                          className="p-1 rounded-lg text-[#859A90] hover:text-white"
+                                          aria-label={`Edit ${child.n}`}
+                                          className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)]"
                                         >
-                                          <Edit2 className="w-3 h-3" />
+                                          <Edit2 className="w-3.5 h-3.5" />
                                         </button>
                                       </div>
                                     </div>

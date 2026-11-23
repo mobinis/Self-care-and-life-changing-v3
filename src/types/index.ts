@@ -750,7 +750,14 @@ export interface ExplorationItem {
   updatedAt: number;
 }
 
-export type InterfaceStylePreset = 'modern_glass' | 'clean_minimal' | 'material_sanctuary' | 'deep_editorial' | 'compact_productivity';
+export type CanonicalStylePresetId = 'ink_ember_default' | 'editorial_paper' | 'compact_grid';
+export type LegacyInterfaceStylePreset =
+  | 'modern_glass'
+  | 'clean_minimal'
+  | 'material_sanctuary'
+  | 'deep_editorial'
+  | 'compact_productivity';
+export type InterfaceStylePreset = CanonicalStylePresetId | LegacyInterfaceStylePreset;
 export type LayoutDensity = 'spacious' | 'comfortable' | 'compact';
 
 export interface ThemePersonalizationSettings {
@@ -758,6 +765,7 @@ export interface ThemePersonalizationSettings {
   preset?: InterfaceStylePreset;
   layoutDensity?: LayoutDensity;
   density?: LayoutDensity;
+  desktopLayoutMode?: 'phone' | 'wide';
   accentColor?: string;
   customAccentColor?: string | null;
   borderRadiusFactor?: number;

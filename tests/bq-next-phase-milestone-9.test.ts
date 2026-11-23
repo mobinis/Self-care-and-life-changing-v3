@@ -30,11 +30,12 @@ describe('Milestone 9: Task A — Shared Data Architecture & Schema v21+ Migrati
     assert.ok(pct.researchQuestions.length >= 2);
     assert.ok(pct.subtasks.length >= 2);
 
-    // 3. Theme Personalization Settings
+    // 3. Theme Personalization Settings (Consolidated to 3 Ink & Ember Presets)
     assert.ok(state.themePersonalization, 'themePersonalization exists');
-    assert.equal(state.themePersonalization.activePreset, 'modern_glass');
+    assert.equal(state.themePersonalization.activePreset, 'ink_ember_default');
     assert.equal(state.themePersonalization.layoutDensity, 'comfortable');
-    assert.equal(state.themePersonalization.accentColor, '#87A96B');
+    assert.equal(state.themePersonalization.accentColor, '#E4572E');
+    assert.equal(state.themePersonalization.desktopLayoutMode, 'phone');
 
     // 4. Workout Preparation Timer Config
     assert.ok(state.workoutTimerConfig, 'workoutTimerConfig exists');
@@ -99,22 +100,21 @@ describe('Milestone 9: Task A — Shared Data Architecture & Schema v21+ Migrati
   });
 });
 
-describe('Milestone 9: Task X, Y, Z & B — Design Tokens, Style Presets & Universal Tags', () => {
-  it('STYLE_PRESETS provides all 5 distinct visual styles', async () => {
+describe('Milestone 9: Task X, Y, Z & B — Ink & Ember Design Tokens, Style Presets & Universal Tags', () => {
+  it('STYLE_PRESETS provides all 3 consolidated Light+Dark Ink & Ember visual styles', async () => {
     const { STYLE_PRESETS, DENSITY_SETTINGS } = await import('../src/styles/designTokens');
 
-    assert.ok(STYLE_PRESETS.modern_glass, 'modern_glass preset exists');
-    assert.ok(STYLE_PRESETS.clean_minimal, 'clean_minimal preset exists');
-    assert.ok(STYLE_PRESETS.material_sanctuary, 'material_sanctuary preset exists');
-    assert.ok(STYLE_PRESETS.deep_editorial, 'deep_editorial preset exists');
-    assert.ok(STYLE_PRESETS.compact_productivity, 'compact_productivity preset exists');
+    assert.equal(Object.keys(STYLE_PRESETS).length, 3);
+    assert.ok(STYLE_PRESETS.ink_ember_default, 'ink_ember_default preset exists');
+    assert.ok(STYLE_PRESETS.editorial_paper, 'editorial_paper preset exists');
+    assert.ok(STYLE_PRESETS.compact_grid, 'compact_grid preset exists');
 
     assert.ok(DENSITY_SETTINGS.spacious, 'spacious density exists');
     assert.ok(DENSITY_SETTINGS.comfortable, 'comfortable density exists');
     assert.ok(DENSITY_SETTINGS.compact, 'compact density exists');
   });
 
-  it('resolveScreenStyle applies global settings or specific screen overrides correctly', async () => {
+  it('resolveScreenStyle applies global settings, screen overrides, and migrates legacy preset IDs', async () => {
     const { resolveScreenStyle } = await import('../src/styles/designTokens');
 
     const settings = {
@@ -132,14 +132,14 @@ describe('Milestone 9: Task X, Y, Z & B — Design Tokens, Style Presets & Unive
       }
     };
 
-    // Default screen inherits global preset
+    // Legacy 'modern_glass' migrates seamlessly to 'ink_ember_default'
     const todayResolved = resolveScreenStyle('today', settings);
-    assert.equal(todayResolved.preset.id, 'modern_glass');
+    assert.equal(todayResolved.preset.id, 'ink_ember_default');
     assert.equal(todayResolved.density.id, 'comfortable');
 
-    // Workout screen gets overridden preset
+    // Legacy 'compact_productivity' override migrates seamlessly to 'compact_grid'
     const workoutResolved = resolveScreenStyle('workout', settings);
-    assert.equal(workoutResolved.preset.id, 'compact_productivity');
+    assert.equal(workoutResolved.preset.id, 'compact_grid');
     assert.equal(workoutResolved.density.id, 'compact');
   });
 

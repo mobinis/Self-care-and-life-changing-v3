@@ -34,10 +34,10 @@ export const CustomMediaPicker: React.FC<CustomMediaPickerProps> = ({
         <CustomIconField
           value={currentIconUrl}
           defaultIcon={defaultIcon}
-          label="Custom Icon / Logo"
+          label="Custom Icon"
           collapsible={true}
           defaultExpanded={defaultExpanded}
-          onChange={(nextIcon) => {
+          onChange={nextIcon => {
             if (onSelectIcon) onSelectIcon(nextIcon);
           }}
         />
@@ -48,7 +48,7 @@ export const CustomMediaPicker: React.FC<CustomMediaPickerProps> = ({
           soundPreset={audioIsCustomRef ? defaultSoundPreset : currentAudioUrl || defaultSoundPreset}
           customAudioUrl={audioIsCustomRef ? currentAudioUrl : undefined}
           defaultPreset={defaultSoundPreset}
-          label="Alarm Sound / Tone"
+          label="Alarm Sound"
           collapsible={true}
           defaultExpanded={defaultExpanded}
           onChange={({ soundPreset, customAudioUrl, fileName }) => {

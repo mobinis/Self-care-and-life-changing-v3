@@ -14,17 +14,13 @@ import {
   Pause,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
   Calendar,
-  Layers,
   X,
   Edit3,
   Trash2,
   ArrowRight,
   Coffee,
-  CheckCircle2,
-  HelpCircle,
-  CornerDownRight
+  Bell
 } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 import { DateUtils } from '../../utils/dateUtils';
@@ -387,32 +383,32 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
   }, [selectedDate]);
 
   return (
-    <div className="flex flex-col gap-4 w-full max-w-3xl mx-auto pb-12 animate-fade-in">
+    <div className="flex flex-col gap-4 w-full max-w-3xl mx-auto pb-12">
       {/* 1. Header Bar: Date Navigation & Quick Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
         {/* Date Selector */}
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={handlePrevDay}
             aria-label="Previous day"
-            className="w-11 h-11 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-amber)] flex items-center justify-center transition-all active:scale-95"
+            className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] hover:border-[var(--line-strong)] flex items-center justify-center transition-colors"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
 
           <div className="flex flex-col px-1">
             <div className="flex items-center gap-2">
-              <span className="text-base sm:text-lg font-black text-[var(--text-primary)] tracking-tight">
+              <span className="text-base sm:text-lg font-semibold text-[var(--text)] tracking-tight">
                 {dateHeading}
               </span>
               {isToday && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[var(--accent-amber)]/15 text-[var(--accent-amber)] border border-[var(--accent-amber)]/30">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-[var(--ember-soft)] text-[var(--ember-text)] border border-[var(--ember)]/30">
                   Today
                 </span>
               )}
             </div>
-            <div className="text-xs text-[var(--text-muted)] flex items-center gap-2 font-medium">
+            <div className="text-xs text-[var(--text-2)] flex items-center gap-2 font-medium tabular-nums">
               <span>{agendaVm.completedCount} of {agendaVm.totalCount} completed</span>
               <span>•</span>
               <span>{agendaVm.plannedMinutes} min planned</span>
@@ -423,7 +419,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
             type="button"
             onClick={handleNextDay}
             aria-label="Next day"
-            className="w-11 h-11 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-amber)] flex items-center justify-center transition-all active:scale-95"
+            className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] hover:border-[var(--line-strong)] flex items-center justify-center transition-colors"
           >
             <ChevronRight className="w-5 h-5" />
           </button>
@@ -432,7 +428,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
             <button
               type="button"
               onClick={handleGoToday}
-              className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-all ml-1"
+              className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)] transition-colors ml-1"
             >
               Today
             </button>
@@ -445,10 +441,10 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
             <button
               type="button"
               onClick={onOpenTimelineView}
-              className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center gap-1.5 active:scale-95 transition-all"
+              className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)] flex items-center gap-1.5 transition-colors"
               title="Open visual 24h timeline grid"
             >
-              <Calendar className="w-4 h-4 text-[var(--accent-amber)]" />
+              <Calendar className="w-4 h-4 text-[var(--ember-text)]" />
               <span>Timeline view</span>
             </button>
           )}
@@ -460,9 +456,9 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
               openCreateModal();
             }}
             aria-label="Add time block"
-            className="min-h-[44px] px-4 py-2 rounded-2xl bg-[var(--accent-amber)] hover:bg-[var(--accent-amber-hover)] text-white text-xs font-black flex items-center gap-1.5 shadow-md shadow-amber-500/20 active:scale-95 transition-all"
+            className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] hover:opacity-90 text-xs font-semibold flex items-center gap-1.5 transition-opacity"
           >
-            <Plus className="w-4 h-4 stroke-[3]" />
+            <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>Add Block</span>
           </button>
         </div>
@@ -484,18 +480,18 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
             }}
             aria-pressed={day.isSelected}
             aria-label={`${day.dateStr}${day.isToday ? ' (Today)' : ''}`}
-            className={`min-h-[48px] py-1.5 rounded-2xl border flex flex-col items-center justify-center gap-0.5 transition-all active:scale-95 ${
+            className={`min-h-[48px] py-1.5 rounded-lg border flex flex-col items-center justify-center gap-0.5 transition-colors ${
               day.isSelected
-                ? 'bg-[var(--accent-amber)] border-[var(--accent-amber)] text-white shadow-xs'
+                ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
                 : day.isToday
-                ? 'bg-[var(--accent-amber-light)] border-[var(--accent-amber)]/40 text-[var(--accent-amber)]'
-                : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                ? 'bg-[var(--ember-soft)] border-[var(--ember)]/40 text-[var(--ember-text)]'
+                : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
             }`}
           >
-            <span className="text-[10px] font-bold uppercase opacity-80 leading-none">
+            <span className="text-[10px] font-semibold uppercase opacity-80 leading-none">
               {day.weekdayShort}
             </span>
-            <span className="text-xs font-black tabular-nums leading-none mt-0.5">
+            <span className="text-xs font-bold tabular-nums leading-none mt-0.5">
               {day.dayNum}
             </span>
           </button>
@@ -506,16 +502,16 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
       {lastDeletedBlock && (
         <div
           role="status"
-          className="px-4 py-2.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--accent-amber)]/50 flex items-center justify-between gap-2 animate-fade-in"
+          className="px-4 py-2.5 rounded-xl bg-[var(--surface)] border border-[var(--ember)]/50 flex items-center justify-between gap-2"
         >
-          <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
+          <span className="text-xs font-semibold text-[var(--text)] truncate">
             Removed "{lastDeletedBlock.title}"
           </span>
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={handleUndoDelete}
-              className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[var(--accent-amber)] text-white text-xs font-black flex items-center gap-1 active:scale-95"
+              className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold flex items-center gap-1"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Undo</span>
@@ -524,7 +520,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
               type="button"
               onClick={() => setLastDeletedBlock(null)}
               aria-label="Dismiss undo notice"
-              className="min-w-[44px] min-h-[44px] rounded-xl bg-[var(--surface-card-warm)] text-[var(--text-muted)] flex items-center justify-center"
+              className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] text-[var(--text-2)] flex items-center justify-center"
             >
               <X className="w-4 h-4" />
             </button>
@@ -535,46 +531,47 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
       {/* 2. HERO CARD: Current or Next Actionable Block */}
       {agendaVm.currentOrNext && (
         <div
-          className={`p-4 sm:p-5 rounded-3xl border transition-all ${
+          className={`p-4 sm:p-5 rounded-xl border transition-colors ${
             agendaVm.currentOrNext.isCurrent
-              ? 'bg-gradient-to-br from-amber-500/15 to-emerald-500/10 border-[var(--accent-amber)]/60 shadow-md ring-1 ring-[var(--accent-amber)]/30'
-              : 'bg-[var(--surface-card)] border-[var(--border-subtle)] shadow-xs'
+              ? 'bg-[var(--ember-soft)] border-[var(--ember)]/50'
+              : 'bg-[var(--surface)] border-[var(--line)]'
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
             <span
-              className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 ${
+              className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider flex items-center gap-1.5 ${
                 agendaVm.currentOrNext.isCurrent
-                  ? 'bg-[var(--accent-amber)] text-white'
-                  : 'bg-[var(--surface-card-warm)] text-[var(--text-muted)] border border-[var(--border-subtle)]'
+                  ? 'bg-[var(--ember)] text-white'
+                  : 'bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)]'
               }`}
             >
               <Clock className="w-3 h-3" />
               <span>{agendaVm.currentOrNext.isCurrent ? 'Happening Now' : 'Up Next'}</span>
             </span>
 
-            <span className="text-xs font-mono font-bold text-[var(--accent-amber)]">
+            <span className="text-xs font-mono tabular-nums font-semibold text-[var(--ember-text)]">
               {agendaVm.currentOrNext.block.scheduledTime} – {agendaVm.currentOrNext.block.plannedEndTime || calculateEndTime(agendaVm.currentOrNext.block.scheduledTime || '09:00', agendaVm.currentOrNext.durationMinutes)}
-              <span className="text-[var(--text-muted)] ml-1 font-sans">({agendaVm.currentOrNext.durationMinutes} min)</span>
+              <span className="text-[var(--text-2)] ml-1 font-sans">({agendaVm.currentOrNext.durationMinutes} min)</span>
             </span>
           </div>
 
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <h3 className="text-base sm:text-lg font-black text-[var(--text-primary)] tracking-tight leading-snug">
+              <h3 className="text-base sm:text-lg font-semibold text-[var(--text)] tracking-tight leading-snug">
                 {agendaVm.currentOrNext.block.title}
               </h3>
 
               {/* Linked Label (System / Practice / Reminder) */}
-              <div className="flex items-center gap-2 mt-1 flex-wrap text-xs text-[var(--text-muted)]">
+              <div className="flex items-center gap-2 mt-1 flex-wrap text-xs text-[var(--text-2)]">
                 {agendaVm.currentOrNext.linkedLabel && (
-                  <span className="px-2 py-0.5 rounded-md bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--text-secondary)]">
+                  <span className="px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] border border-[var(--line)] text-[11px] font-semibold text-[var(--text)]">
                     {agendaVm.currentOrNext.linkedLabel}
                   </span>
                 )}
                 {agendaVm.currentOrNext.linkedReminderLabel && (
-                  <span className="px-2 py-0.5 rounded-md bg-rose-500/10 border border-rose-500/30 text-[11px] font-semibold text-rose-500 dark:text-rose-400">
-                    🔔 {agendaVm.currentOrNext.linkedReminderLabel}
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] border border-[var(--danger)]/30 text-[11px] font-semibold text-[var(--danger)]">
+                    <Bell className="w-3 h-3" />
+                    <span>{agendaVm.currentOrNext.linkedReminderLabel}</span>
                   </span>
                 )}
                 {agendaVm.currentOrNext.block.category && (
@@ -590,7 +587,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                   type="button"
                   onClick={() => handleToggleComplete(agendaVm.currentOrNext!.block)}
                   aria-label={`Mark "${agendaVm.currentOrNext.block.title}" done`}
-                  className="w-11 h-11 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] text-[var(--text-muted)] hover:text-[var(--accent-sage)] flex items-center justify-center active:scale-95 transition-all"
+                  className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--ok)] text-[var(--text-2)] hover:text-[var(--ok)] flex items-center justify-center transition-colors"
                   title="Mark done"
                 >
                   <Check className="w-5 h-5 stroke-[2.5]" />
@@ -606,10 +603,10 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                     handleStartOrContinue(agendaVm.currentOrNext!.block);
                   }
                 }}
-                className={`min-h-[44px] px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-md active:scale-95 transition-all ${
+                className={`min-h-[44px] px-4 py-2.5 rounded-lg font-semibold text-xs uppercase tracking-wider flex items-center gap-1.5 transition-opacity hover:opacity-90 ${
                   agendaVm.currentOrNext.isCurrent
-                    ? 'bg-[var(--accent-amber)] hover:bg-[var(--accent-amber-hover)] text-white shadow-amber-500/30'
-                    : 'bg-[var(--accent-sage)] hover:bg-[var(--accent-sage)]/90 text-white shadow-emerald-500/20'
+                    ? 'bg-[var(--ember)] text-white'
+                    : 'bg-[var(--primary)] text-[var(--on-primary)]'
                 }`}
               >
                 {agendaVm.currentOrNext.isCurrent ? <Play className="w-4 h-4 fill-current" /> : <ArrowRight className="w-4 h-4 stroke-[2.5]" />}
@@ -630,15 +627,15 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
 
       {/* 3. LATE / MISSED BLOCK DECISION NOTICE (Compassionate & Non-Cascading) */}
       {agendaVm.lateBlocks.length > 0 && (
-        <div className="p-4 rounded-3xl bg-amber-500/10 border border-amber-500/30 flex flex-col gap-3">
+        <div className="p-4 rounded-xl bg-[var(--ember-soft)] border border-[var(--warn)]/40 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
-              <span className="text-xs font-black uppercase tracking-wider text-amber-600 dark:text-amber-300">
+              <AlertTriangle className="w-4 h-4 text-[var(--warn)] shrink-0" />
+              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--warn)] tabular-nums">
                 Recovery option available ({agendaVm.lateBlocks.length} block{agendaVm.lateBlocks.length > 1 ? 's' : ''})
               </span>
             </div>
-            <span className="text-[11px] text-[var(--text-muted)]">
+            <span className="text-[11px] text-[var(--text-2)]">
               No pressure — adjust calmly without cascading your schedule
             </span>
           </div>
@@ -649,14 +646,14 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
               return (
                 <div
                   key={lateItem.block.id}
-                  className="p-3 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] flex flex-col gap-2"
+                  className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-2"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <span className="text-xs font-bold text-[var(--text-primary)] block truncate">
+                      <span className="text-xs font-semibold text-[var(--text)] block truncate">
                         {lateItem.block.title}
                       </span>
-                      <span className="text-[11px] text-[var(--text-muted)] font-mono">
+                      <span className="text-[11px] text-[var(--text-2)] font-mono tabular-nums">
                         Scheduled {lateItem.block.scheduledTime} ({lateItem.durationMinutes}m)
                       </span>
                     </div>
@@ -664,7 +661,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                     <button
                       type="button"
                       onClick={() => setActiveDecisionBlockId(isOpen ? null : lateItem.block.id)}
-                      className="min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition-all shrink-0"
+                      className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text)] hover:border-[var(--line-strong)] transition-colors shrink-0"
                     >
                       {isOpen ? 'Close' : 'Choose option'}
                     </button>
@@ -672,49 +669,49 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
 
                   {/* Decision Surface */}
                   {isOpen && (
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 pt-2 border-t border-[var(--border-subtle)]">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 pt-2 border-t border-[var(--line)]">
                       <button
                         type="button"
                         onClick={() => handleMissedDecision(lateItem.block.id, 'later')}
-                        className="min-h-[44px] p-2 rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[11px] font-bold text-[var(--text-primary)] flex flex-col items-center justify-center text-center transition-all"
+                        className="min-h-[44px] p-2 rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-[11px] font-semibold text-[var(--text)] flex flex-col items-center justify-center text-center transition-colors"
                       >
-                        <Clock className="w-3.5 h-3.5 text-amber-500 mb-0.5" />
+                        <Clock className="w-3.5 h-3.5 text-[var(--warn)] mb-0.5" />
                         <span>Later today</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => handleMissedDecision(lateItem.block.id, 'tomorrow')}
-                        className="min-h-[44px] p-2 rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[11px] font-bold text-[var(--text-primary)] flex flex-col items-center justify-center text-center transition-all"
+                        className="min-h-[44px] p-2 rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-[11px] font-semibold text-[var(--text)] flex flex-col items-center justify-center text-center transition-colors"
                       >
-                        <Calendar className="w-3.5 h-3.5 text-blue-500 mb-0.5" />
+                        <Calendar className="w-3.5 h-3.5 text-[var(--cat-mind)] mb-0.5" />
                         <span>Tomorrow</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => handleMissedDecision(lateItem.block.id, 'recover')}
-                        className="min-h-[44px] p-2 rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[11px] font-bold text-[var(--text-primary)] flex flex-col items-center justify-center text-center transition-all"
+                        className="min-h-[44px] p-2 rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-[11px] font-semibold text-[var(--text)] flex flex-col items-center justify-center text-center transition-colors"
                       >
-                        <RotateCcw className="w-3.5 h-3.5 text-emerald-500 mb-0.5" />
+                        <RotateCcw className="w-3.5 h-3.5 text-[var(--ok)] mb-0.5" />
                         <span>15m Recovery</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => handleMissedDecision(lateItem.block.id, 'skip')}
-                        className="min-h-[44px] p-2 rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[11px] font-bold text-[var(--text-muted)] flex flex-col items-center justify-center text-center transition-all"
+                        className="min-h-[44px] p-2 rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-[11px] font-semibold text-[var(--text-2)] flex flex-col items-center justify-center text-center transition-colors"
                       >
-                        <X className="w-3.5 h-3.5 text-zinc-400 mb-0.5" />
+                        <X className="w-3.5 h-3.5 text-[var(--text-2)] mb-0.5" />
                         <span>Skip block</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => handleMissedDecision(lateItem.block.id, 'pause')}
-                        className="min-h-[44px] p-2 rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[11px] font-bold text-rose-500 dark:text-rose-400 flex flex-col items-center justify-center text-center transition-all"
+                        className="min-h-[44px] p-2 rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-[11px] font-semibold text-[var(--danger)] flex flex-col items-center justify-center text-center transition-colors"
                       >
-                        <Pause className="w-3.5 h-3.5 text-rose-500 mb-0.5" />
+                        <Pause className="w-3.5 h-3.5 text-[var(--danger)] mb-0.5" />
                         <span>Pause/Rest</span>
                       </button>
                     </div>
@@ -726,7 +723,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
               <button
                 type="button"
                 onClick={() => setShowAllLateBlocks(prev => !prev)}
-                className="min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-card)] border border-amber-500/30 text-xs font-bold text-amber-600 dark:text-amber-300 self-start"
+                className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--warn)]/40 text-xs font-semibold text-[var(--warn)] self-start"
               >
                 {showAllLateBlocks
                   ? 'Show fewer recovery blocks'
@@ -740,31 +737,31 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
       {/* 4. CHRONOLOGICAL TODAY AGENDA LIST WITH OPEN BUFFERS */}
       <div className="flex flex-col gap-2.5">
         <div className="flex items-center justify-between px-2">
-          <span className="text-xs font-black uppercase tracking-wider text-[var(--text-muted)]">
+          <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-2)]">
             Chronological Agenda
           </span>
-          <span className="text-[11px] text-[var(--text-muted)]">
+          <span className="text-[11px] text-[var(--text-2)] tabular-nums">
             {agendaVm.items.length} block{agendaVm.items.length === 1 ? '' : 's'} scheduled
           </span>
         </div>
 
         {agendaVm.items.length === 0 ? (
-          <div className="p-8 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-center flex flex-col items-center justify-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-[var(--surface-card-warm)] flex items-center justify-center text-xl text-[var(--accent-amber)]">
-              ⏱️
+          <div className="p-8 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-center flex flex-col items-center justify-center gap-3">
+            <div className="w-12 h-12 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-[var(--ember-text)]">
+              <Clock className="w-6 h-6" />
             </div>
             <div>
-              <h4 className="text-sm font-black text-[var(--text-primary)]">No blocks scheduled for {dateHeading}</h4>
-              <p className="text-xs text-[var(--text-muted)] max-w-sm mt-0.5">
+              <h4 className="text-sm font-semibold text-[var(--text)]">No blocks scheduled for {dateHeading}</h4>
+              <p className="text-xs text-[var(--text-2)] max-w-sm mt-0.5">
                 Add 1 or 2 high-priority blocks to build momentum without overfilling your day.
               </p>
             </div>
             <button
               type="button"
               onClick={() => openCreateModal()}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--accent-amber)] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition-all mt-1"
+              className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold flex items-center gap-1.5 mt-1"
             >
-              <Plus className="w-4 h-4 stroke-[3]" />
+              <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Add first block</span>
             </button>
           </div>
@@ -785,10 +782,10 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                 <React.Fragment key={item.block.id}>
                   {/* Open Buffer Slot (Free / Breathing Space) */}
                   {hasBufferBefore && (
-                    <div className="flex items-center justify-between px-3 py-2 rounded-2xl bg-[var(--surface-card-warm)]/60 border border-dashed border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
+                    <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--surface-sunken)] border border-dashed border-[var(--line)] text-[11px] text-[var(--text-2)]">
                       <div className="flex items-center gap-2 min-w-0">
-                        <Coffee className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <span className="font-medium truncate">
+                        <Coffee className="w-3.5 h-3.5 text-[var(--ok)] shrink-0" />
+                        <span className="font-medium truncate tabular-nums">
                           {bufferMinutes} min open buffer ({prevItem.block.plannedEndTime || '–'} – {item.block.scheduledTime})
                         </span>
                       </div>
@@ -798,7 +795,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                           soundManager.playChime('click');
                           openCreateModal(prevItem.block.plannedEndTime || '12:00', Math.min(25, bufferMinutes));
                         }}
-                        className="min-h-[44px] px-2 text-xs font-bold text-[var(--accent-amber)] hover:underline flex items-center gap-0.5 shrink-0"
+                        className="min-h-[44px] px-2 text-xs font-semibold text-[var(--ember-text)] hover:underline flex items-center gap-0.5 shrink-0"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Add in buffer</span>
@@ -808,14 +805,14 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
 
                   {/* Block Row */}
                   <div
-                    className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+                    className={`p-3.5 rounded-xl border transition-colors flex items-center justify-between gap-3 ${
                       isDone
-                        ? 'bg-[var(--surface-card-warm)]/40 border-[var(--border-subtle)] opacity-75'
+                        ? 'bg-[var(--surface-sunken)] border-[var(--line)] opacity-75'
                         : isInProgress
-                        ? 'bg-[var(--surface-card)] border-[var(--accent-amber)] shadow-xs ring-1 ring-[var(--accent-amber)]/20'
+                        ? 'bg-[var(--surface)] border-[var(--ember)]'
                         : isPaused
-                        ? 'bg-rose-500/5 border-rose-500/30'
-                        : 'bg-[var(--surface-card)] border-[var(--border-subtle)] hover:border-[var(--accent-amber)]/40'
+                        ? 'bg-[var(--surface-sunken)] border-[var(--danger)]/40'
+                        : 'bg-[var(--surface)] border-[var(--line)] hover:border-[var(--line-strong)]'
                     }`}
                   >
                     {/* Time Badge + Checkbox + Title */}
@@ -825,10 +822,10 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                         type="button"
                         onClick={() => handleToggleComplete(item.block)}
                         aria-label={`Toggle completion for ${item.block.title}`}
-                        className={`min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 transition-all active:scale-90 ${
+                        className={`min-w-[44px] min-h-[44px] w-11 h-11 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
                           isDone
-                            ? 'bg-[var(--accent-sage)] border-[var(--accent-sage)] text-white'
-                            : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-transparent hover:border-[var(--accent-sage)]'
+                            ? 'bg-[var(--ok)] border-[var(--ok)] text-white'
+                            : 'bg-[var(--surface-sunken)] border-[var(--line)] text-transparent hover:border-[var(--ok)]'
                         }`}
                       >
                         <Check className="w-4 h-4 stroke-[3]" />
@@ -837,16 +834,16 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span
-                            className={`text-xs font-mono font-bold shrink-0 ${
-                              isDone ? 'text-[var(--text-muted)]' : 'text-[var(--accent-amber)]'
+                            className={`text-xs font-mono tabular-nums font-bold shrink-0 ${
+                              isDone ? 'text-[var(--text-2)]' : 'text-[var(--ember-text)]'
                             }`}
                           >
                             {item.block.scheduledTime}
                           </span>
 
                           <span
-                            className={`text-xs font-bold truncate leading-tight ${
-                              isDone ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
+                            className={`text-xs font-semibold truncate leading-tight ${
+                              isDone ? 'line-through text-[var(--text-2)]' : 'text-[var(--text)]'
                             }`}
                           >
                             {item.block.title}
@@ -854,29 +851,29 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
 
                           {/* Status Badge */}
                           {isInProgress && (
-                            <span className="px-1.5 py-0.2 rounded text-[9px] font-black uppercase bg-[var(--accent-amber)] text-white">
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase bg-[var(--ember)] text-white">
                               Active
                             </span>
                           )}
                           {isPaused && (
-                            <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-500/20 text-rose-500">
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[var(--surface-sunken)] text-[var(--danger)] border border-[var(--danger)]/30">
                               Paused
                             </span>
                           )}
                           {isSkipped && (
-                            <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-zinc-500/20 text-zinc-400">
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)]">
                               Skipped
                             </span>
                           )}
                         </div>
 
                         {/* Metadata row: Duration + Linked entities */}
-                        <div className="flex items-center gap-2 mt-0.5 text-[10px] text-[var(--text-muted)] flex-wrap">
+                        <div className="flex items-center gap-2 mt-0.5 text-[10px] text-[var(--text-2)] flex-wrap tabular-nums">
                           <span>{item.durationMinutes} min</span>
                           {item.linkedLabel && (
                             <>
                               <span>•</span>
-                              <span className="text-[var(--text-secondary)] font-medium truncate max-w-[150px]">
+                              <span className="text-[var(--text)] font-medium truncate max-w-[150px]">
                                 {item.linkedLabel}
                               </span>
                             </>
@@ -884,7 +881,9 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                           {item.linkedReminderLabel && (
                             <>
                               <span>•</span>
-                              <span className="text-rose-500 font-medium">🔔 Alert</span>
+                              <span className="text-[var(--danger)] font-medium inline-flex items-center gap-0.5">
+                                <Bell className="w-2.5 h-2.5" /> Alert
+                              </span>
                             </>
                           )}
                         </div>
@@ -898,7 +897,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                           type="button"
                           onClick={() => handleStartOrContinue(item.block)}
                           aria-label={`Start focus for ${item.block.title}`}
-                          className="min-h-[44px] min-w-[44px] rounded-xl text-[var(--text-muted)] hover:text-[var(--accent-amber)] flex items-center justify-center transition-all"
+                          className="min-h-[44px] min-w-[44px] rounded-lg text-[var(--text-2)] hover:text-[var(--ember-text)] flex items-center justify-center transition-colors"
                           title="Start focus"
                         >
                           <Play className="w-4 h-4" />
@@ -909,7 +908,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                         type="button"
                         onClick={() => openEditModal(item.block)}
                         aria-label={`Edit block ${item.block.title}`}
-                        className="min-h-[44px] min-w-[44px] rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center transition-all"
+                        className="min-h-[44px] min-w-[44px] rounded-lg text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center transition-colors"
                         title="Edit block"
                       >
                         <Edit3 className="w-4 h-4" />
@@ -919,7 +918,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                         type="button"
                         onClick={() => handleDeleteBlock(item.block.id)}
                         aria-label={`Delete block ${item.block.title}`}
-                        className="min-h-[44px] min-w-[44px] rounded-xl text-[var(--text-muted)] hover:text-rose-500 flex items-center justify-center transition-all"
+                        className="min-h-[44px] min-w-[44px] rounded-lg text-[var(--text-2)] hover:text-[var(--danger)] flex items-center justify-center transition-colors"
                         title="Delete block"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -935,17 +934,19 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
 
       {/* 5. ADD / EDIT BLOCK MODAL (Bottom sheet on phones, centered dialog on desktop) */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-xs animate-fade-in">
-          <div className="relative w-full max-w-md bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl flex flex-col gap-4 max-h-[90vh] overflow-y-auto animate-scale-up">
-            <div className="w-10 h-1 bg-[var(--border-subtle)] rounded-full mx-auto sm:hidden shrink-0" />
-            <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/55">
+          <div className="relative w-full max-w-md bg-[var(--surface)] border border-[var(--line-strong)] rounded-t-2xl sm:rounded-xl p-5 flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
+            <div className="w-10 h-1 bg-[var(--line-strong)] rounded-full mx-auto sm:hidden shrink-0" />
+            <div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
               <div className="flex items-center gap-2">
-                <span className="text-lg">⏱️</span>
+                <div className="w-8 h-8 rounded-lg bg-[var(--ember-soft)] text-[var(--ember-text)] flex items-center justify-center">
+                  <Clock className="w-4 h-4" />
+                </div>
                 <div>
-                  <h3 className="text-sm font-black text-[var(--text-primary)]">
+                  <h3 className="text-sm font-semibold text-[var(--text)]">
                     {editingBlock ? 'Edit Time Block' : 'Schedule Time Block'}
                   </h3>
-                  <p className="text-[11px] text-[var(--text-muted)]">Set title, start time &amp; duration</p>
+                  <p className="text-[11px] text-[var(--text-2)]">Set title, start time &amp; duration</p>
                 </div>
               </div>
               <button
@@ -955,7 +956,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                   setIsAddModalOpen(false);
                 }}
                 aria-label="Close dialog"
-                className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text)]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -964,7 +965,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
             <form onSubmit={handleCreateOrSaveBlock} className="flex flex-col gap-3.5">
               {/* Field 1: Title */}
               <div>
-                <label className="text-xs font-bold text-[var(--text-secondary)] block mb-1">
+                <label className="text-xs font-semibold text-[var(--text-2)] block mb-1">
                   Block Title *
                 </label>
                 <input
@@ -974,29 +975,29 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                   value={newTitle}
                   onChange={e => setNewTitle(e.target.value)}
                   placeholder="e.g. Deep work on core feature, Read chapter 4"
-                  className="w-full min-h-[44px] px-3 py-2.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-sm sm:text-xs text-[var(--text-primary)] focus:outline-hidden focus:border-[var(--accent-amber)]"
+                  className="w-full min-h-[44px] px-3 py-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-sm sm:text-xs text-[var(--text)] focus:outline-hidden focus:border-[var(--ember)]"
                 />
               </div>
 
               {/* Field 2: Start Time */}
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-xs font-bold text-[var(--text-secondary)] block mb-1">
+                  <label className="text-xs font-semibold text-[var(--text-2)] block mb-1">
                     Start Time
                   </label>
                   <input
                     type="time"
                     value={newStartTime}
                     onChange={e => setNewStartTime(e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-sm sm:text-xs text-[var(--text-primary)] font-mono"
+                    className="w-full min-h-[44px] px-3 py-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-sm sm:text-xs text-[var(--text)] font-mono tabular-nums"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-[var(--text-secondary)] block mb-1">
+                  <label className="text-xs font-semibold text-[var(--text-2)] block mb-1">
                     Calculated End
                   </label>
-                  <div className="min-h-[44px] flex items-center px-3 py-2.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-muted)]">
+                  <div className="min-h-[44px] flex items-center px-3 py-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-mono tabular-nums text-[var(--text-2)]">
                     {calculateEndTime(newStartTime, newDuration)}
                   </div>
                 </div>
@@ -1004,7 +1005,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
 
               {/* Field 3: Duration Presets */}
               <div>
-                <label className="text-xs font-bold text-[var(--text-secondary)] block mb-1.5">
+                <label className="text-xs font-semibold text-[var(--text-2)] block mb-1.5">
                   Duration (Minutes)
                 </label>
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
@@ -1016,10 +1017,10 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                         setNewDuration(mins);
                         setIsCustomDuration(false);
                       }}
-                      className={`min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-bold font-mono transition-all flex items-center justify-center ${
+                      className={`min-h-[44px] px-2 py-1.5 rounded-lg text-xs font-semibold font-mono tabular-nums transition-colors flex items-center justify-center ${
                         newDuration === mins && !isCustomDuration
-                          ? 'bg-[var(--accent-amber)] text-white shadow-xs'
-                          : 'bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                          ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                          : 'bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
                       }`}
                     >
                       {mins}m
@@ -1028,10 +1029,10 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsCustomDuration(true)}
-                    className={`min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center ${
+                    className={`min-h-[44px] px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center ${
                       isCustomDuration
-                        ? 'bg-[var(--accent-amber)] text-white shadow-xs'
-                        : 'bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                        : 'bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)]'
                     }`}
                   >
                     Custom
@@ -1046,7 +1047,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                     step="5"
                     value={newDuration}
                     onChange={e => setNewDuration(parseInt(e.target.value) || 25)}
-                    className="w-full min-h-[44px] mt-2 px-3 py-2 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] font-mono"
+                    className="w-full min-h-[44px] mt-2 px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] font-mono tabular-nums"
                     placeholder="Duration in minutes"
                   />
                 )}
@@ -1057,15 +1058,15 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAdvancedFields(prev => !prev)}
-                  className="min-h-[44px] text-xs text-[var(--accent-amber)] hover:underline font-bold flex items-center gap-1"
+                  className="min-h-[44px] text-xs text-[var(--ember-text)] hover:underline font-semibold flex items-center gap-1"
                 >
                   <span>{showAdvancedFields ? 'Hide extra fields' : '+ Link system, cue, energy & notes'}</span>
                 </button>
 
                 {showAdvancedFields && (
-                  <div className="flex flex-col gap-3 mt-1 p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)]">
+                  <div className="flex flex-col gap-3 mt-1 p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)]">
                     <div>
-                      <label className="text-[11px] font-bold text-[var(--text-muted)] block mb-1">
+                      <label className="text-[11px] font-semibold text-[var(--text-2)] block mb-1">
                         Energy Level
                       </label>
                       <div className="grid grid-cols-3 gap-1.5">
@@ -1074,10 +1075,10 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                             key={lvl}
                             type="button"
                             onClick={() => setNewEnergy(lvl)}
-                            className={`min-h-[44px] py-2 rounded-xl text-xs font-bold capitalize transition-all ${
+                            className={`min-h-[44px] py-2 rounded-lg text-xs font-semibold capitalize transition-colors ${
                               newEnergy === lvl
-                                ? 'bg-[var(--accent-amber)] text-white'
-                                : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-subtle)]'
+                                ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                                : 'bg-[var(--surface)] text-[var(--text-2)] border border-[var(--line)]'
                             }`}
                           >
                             {lvl}
@@ -1090,7 +1091,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                       <div>
                         <label
                           htmlFor="tb-link-system"
-                          className="text-[11px] font-bold text-[var(--text-muted)] block mb-1"
+                          className="text-[11px] font-semibold text-[var(--text-2)] block mb-1"
                         >
                           Link Life System (optional)
                         </label>
@@ -1098,7 +1099,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                           id="tb-link-system"
                           value={newLinkedSystemId}
                           onChange={e => setNewLinkedSystemId(e.target.value)}
-                          className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)]"
+                          className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)]"
                         >
                           <option value="">None</option>
                           {activeSystems.map(sys => (
@@ -1114,7 +1115,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                       <div>
                         <label
                           htmlFor="tb-link-practice"
-                          className="text-[11px] font-bold text-[var(--text-muted)] block mb-1"
+                          className="text-[11px] font-semibold text-[var(--text-2)] block mb-1"
                         >
                           Link Practice (optional)
                         </label>
@@ -1122,7 +1123,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                           id="tb-link-practice"
                           value={newLinkedEntityId}
                           onChange={e => setNewLinkedEntityId(e.target.value)}
-                          className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)]"
+                          className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)]"
                         >
                           <option value="">None</option>
                           {practiceOptions.map(node => (
@@ -1138,7 +1139,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                       <div>
                         <label
                           htmlFor="tb-link-reminder"
-                          className="text-[11px] font-bold text-[var(--text-muted)] block mb-1"
+                          className="text-[11px] font-semibold text-[var(--text-2)] block mb-1"
                         >
                           Reference Existing Cue (read-only)
                         </label>
@@ -1146,7 +1147,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                           id="tb-link-reminder"
                           value={newLinkedReminderId}
                           onChange={e => setNewLinkedReminderId(e.target.value)}
-                          className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)]"
+                          className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)]"
                         >
                           <option value="">None</option>
                           {readOnlyReminderOptions.map(rem => (
@@ -1159,7 +1160,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                     )}
 
                     <div>
-                      <label className="text-[11px] font-bold text-[var(--text-muted)] block mb-1">
+                      <label className="text-[11px] font-semibold text-[var(--text-2)] block mb-1">
                         Notes / Context
                       </label>
                       <input
@@ -1167,7 +1168,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                         value={newNotes}
                         onChange={e => setNewNotes(e.target.value)}
                         placeholder="Context or prep needed"
-                        className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)]"
+                        className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)]"
                       />
                     </div>
                   </div>
@@ -1175,20 +1176,20 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
               </div>
 
               {/* Form Actions */}
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--line)]">
                 <button
                   type="button"
                   onClick={() => {
                     setEditingBlock(null);
                     setIsAddModalOpen(false);
                   }}
-                  className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  className="min-h-[44px] px-4 py-2 rounded-lg text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[44px] px-5 py-2 rounded-xl bg-[var(--accent-amber)] hover:bg-[var(--accent-amber-hover)] text-white text-xs font-black shadow-md active:scale-95 transition-all"
+                  className="min-h-[44px] px-5 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] hover:opacity-90 text-xs font-semibold transition-opacity"
                 >
                   {editingBlock ? 'Update Block' : 'Save Block'}
                 </button>

@@ -98,31 +98,31 @@ export const VirtueLedgerCard: React.FC = () => {
   const markedCount = Object.values(currentRecord.virtues).filter(Boolean).length;
 
   return (
-    <div className="flex flex-col gap-4 p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-lg light:bg-white light:border-[#E5E3DA]">
+    <div className="flex flex-col gap-4 p-4 rounded-3xl bg-[var(--surface-raised)] border border-[var(--line)] shadow-xs">
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
+      <div className="flex items-center justify-between pb-3 border-b border-[var(--line)]">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-[#E5A93C]/20 text-[#E5A93C] flex items-center justify-center font-bold text-lg">
+          <div className="w-9 h-9 rounded-xl bg-[var(--surface-sunken)] text-[var(--accent)] border border-[var(--line)] flex items-center justify-center font-bold text-lg">
             ⚖️
           </div>
           <div>
-            <h3 className="text-sm font-black text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-2">
+            <h3 className="text-sm font-black text-[var(--text)] flex items-center gap-2">
               <span>Franklin Virtue & Character Ledger</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#242D29] text-[#859A90] font-bold border border-[#384A41]/40">
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--surface-sunken)] text-[var(--text-muted)] font-bold border border-[var(--line)]">
                 13 Virtues
               </span>
             </h3>
-            <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+            <p className="text-[11px] text-[var(--text-muted)]">
               Daily moral self-examination system devised by Benjamin Franklin
             </p>
           </div>
         </div>
 
         <div className="text-right">
-          <span className="text-xs font-mono font-bold text-[#E5A93C]">
+          <span className="text-xs font-mono tabular-nums font-bold text-[var(--accent)]">
             {markedCount} / 13
           </span>
-          <div className="text-[10px] text-[#859A90]">upheld today</div>
+          <div className="text-[10px] text-[var(--text-muted)]">upheld today</div>
         </div>
       </div>
 
@@ -133,18 +133,26 @@ export const VirtueLedgerCard: React.FC = () => {
           return (
             <div
               key={v.key}
+              role="button"
+              tabIndex={0}
+              onKeyDown={e => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  toggleVirtue(v.key);
+                }
+              }}
               onClick={() => toggleVirtue(v.key)}
-              className={`p-2.5 rounded-2xl border cursor-pointer transition-all flex items-start gap-2.5 ${
+              className={`p-2.5 rounded-2xl border cursor-pointer transition-all flex items-start gap-2.5 min-h-[44px] ${
                 isUpheld
-                  ? 'bg-[#242D29] border-[#3D7D62] text-[#F4F7F4] shadow-xs light:bg-[#E8F3ED] light:border-[#2D6A4F] light:text-[#1C221E]'
-                  : 'bg-[#141816] border-[#2D3833] text-[#859A90] hover:border-[#384A41] light:bg-[#FAFAF8] light:border-[#E5E3DA]'
+                  ? 'bg-[var(--accent-muted)] border-[var(--accent)] text-[var(--text)] shadow-xs'
+                  : 'bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-muted)] hover:border-[var(--line-strong)]'
               }`}
             >
               <div
                 className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border transition-all ${
                   isUpheld
-                    ? 'bg-[#3D7D62] border-[#3D7D62] text-white shadow-xs'
-                    : 'bg-[#1B211E] border-[#384A41] text-transparent'
+                    ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--text-inverse)] shadow-xs'
+                    : 'bg-[var(--surface)] border border-[var(--line)] text-transparent'
                 }`}
               >
                 <Check className="w-4 h-4 stroke-[3]" />
@@ -153,11 +161,11 @@ export const VirtueLedgerCard: React.FC = () => {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
                   <span className="text-sm">{v.icon}</span>
-                  <span className={`text-xs font-bold ${isUpheld ? 'text-[#F4F7F4] light:text-[#1C221E]' : 'text-slate-300'}`}>
+                  <span className={`text-xs font-bold ${isUpheld ? 'text-[var(--text)]' : 'text-[var(--text)]'}`}>
                     {v.name}
                   </span>
                 </div>
-                <p className="text-[10px] text-[#859A90] mt-0.5 line-clamp-2 italic leading-tight">
+                <p className="text-[10px] text-[var(--text-muted)] mt-0.5 line-clamp-2 italic leading-tight">
                   {v.motto}
                 </p>
               </div>
@@ -167,13 +175,13 @@ export const VirtueLedgerCard: React.FC = () => {
       </div>
 
       {/* Evening Reflection Prompt */}
-      <form onSubmit={handleSaveReflection} className="p-3 rounded-2xl bg-[#141816] border border-[#2D3833] flex flex-col gap-2 mt-1">
+      <form onSubmit={handleSaveReflection} className="p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-2 mt-1">
         <div className="flex items-center justify-between">
-          <label className="text-[11px] font-bold text-[#E5A93C] uppercase tracking-wider flex items-center gap-1.5">
+          <label className="text-[11px] font-bold text-[var(--warn)] uppercase tracking-wider flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Evening Self-Examination Prompt</span>
           </label>
-          <span className="text-[10px] text-[#859A90]">"What good have I done today?"</span>
+          <span className="text-[10px] text-[var(--text-muted)]">"What good have I done today?"</span>
         </div>
 
         <textarea
@@ -181,17 +189,17 @@ export const VirtueLedgerCard: React.FC = () => {
           onChange={e => setEveningText(e.target.value)}
           rows={3}
           placeholder="Where did I uphold my principles? Where did I falter or experience friction? What will I adjust tomorrow?"
-          className="w-full p-2.5 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90]/60 outline-hidden focus:border-[#3D7D62] focus:ring-1 focus:ring-[#3D7D62]/40 resize-none leading-relaxed light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+          className="w-full p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] placeholder-[var(--text-dim)] outline-hidden focus:border-[var(--accent)] resize-none leading-relaxed"
         />
 
         <div className="flex justify-end">
           <button
             type="submit"
             disabled={!eveningText.trim()}
-            className="py-1.5 px-4 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-bold disabled:opacity-40 transition-all flex items-center gap-1.5"
+            className="min-h-[44px] py-1.5 px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-xs font-bold disabled:opacity-40 transition-all flex items-center gap-1.5 shadow-xs"
           >
             <Send className="w-3.5 h-3.5" />
-            <span>Save Examination (+15 XP)</span>
+            <span>Save Examination</span>
           </button>
         </div>
       </form>
