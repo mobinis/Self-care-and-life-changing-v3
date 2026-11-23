@@ -36,6 +36,7 @@ interface VirtualizedOrbitalCanvasProps {
   onSelectNode: (node: FlatMindMapNode) => void;
   onOpenMetadata: (nodeItem: NodeItem) => void;
   isFullscreen?: boolean;
+  reducedMotion?: boolean;
 }
 
 export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> = ({
@@ -48,7 +49,8 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
   selectedNodeId,
   onSelectNode,
   onOpenMetadata,
-  isFullscreen = false
+  isFullscreen = false,
+  reducedMotion = false
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -404,23 +406,23 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
     <div
       ref={containerRef}
       className="relative w-full rounded-3xl bg-[#0D110F] border border-[#2B3530] overflow-hidden select-none touch-none shadow-sm flex items-center justify-center"
-      style={{ height: isFullscreen ? 'calc(100vh - 120px)' : '650px' }}
+      style={{ height: isFullscreen ? 'calc(100vh - 120px)' : 'clamp(380px, 52vh, 520px)' }}
     >
       {/* 60 FPS Virtualized Telemetry Badge */}
       <div className="absolute top-4 left-4 z-10 flex flex-col gap-1 pointer-events-none bg-[#121614]/85 backdrop-blur-md p-2.5 rounded-2xl border border-[#384A41]/60 text-[10px] text-[#859A90] font-mono shadow-sm">
         <div className="flex items-center gap-1.5 font-bold text-emerald-400">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span>⚡ Virtual Canvas (60 FPS)</span>
+          <span className={`w-2 h-2 rounded-full bg-emerald-400 ${reducedMotion ? '' : 'animate-pulse motion-reduce:animate-none'}`} />
+          <span>Visual Map ({nodes.length} nodes)</span>
         </div>
         <div className="flex items-center gap-2 text-[9px] text-[#F4F7F4]/80">
-          <span>Culled: {nodes.length - renderedCount}</span>
-          <span>•</span>
-          <span>Visible: {renderedCount} / {nodes.length} Nodes</span>
+          <span>Visible: {renderedCount} / {nodes.length}</span>
         </div>
       </div>
 
       <canvas
         ref={canvasRef}
+        data-testid="mindmap-canvas"
+        aria-label="Interactive Mind Map Canvas"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}

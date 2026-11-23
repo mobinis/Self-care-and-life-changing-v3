@@ -1,5 +1,6 @@
-import type { FeynmanReviewChoice } from '../types';
+import type { AppState, FeynmanReviewChoice, RecallAttempt } from '../types';
 import { DateUtils } from './dateUtils';
+import { isLearnedItemDue } from './spacedRepetitionEngine';
 
 export type FeynmanPromptModeId =
   | 'definition'
@@ -292,4 +293,125 @@ export function computeSimpleNextReviewDate(
     intervalDays: opt.intervalDays,
     nextReviewDate: DateUtils.addDays(fromDateStr, opt.intervalDays),
   };
+}
+
+export interface FeynmanDeckTopic {
+  id: string;
+  title: string;
+  source: 'learnedItems' | 'learnStack' | 'custom';
+  category: string;
+  emoji: string;
+  referenceAnswer: string | null;
+  practicalNote?: string;
+  customPrompt?: string;
+  existingExplanation?: string | null;
+  nextReviewDate: string | null;
+  isDue: boolean;
+  attemptCount: number;
+  lastAttemptAt?: string;
+}
+
+/**
+ * Pure deterministic builder uniting canonical learnedItems and learnStack into a single Feynman recall deck.
+ * Due items appear first; never mutates AppState or touches reminders/alarms.
+ */
+export function buildFeynmanTopicDeck(
+  state: Pick<AppState, 'learnedItems' | 'learnStack' | 'recallAttempts'>,
+  localDateStr: string = DateUtils.todayStr()
+): FeynmanDeckTopic[] {
+  const attempts = state.recallAttempts || [];
+  const attemptMeta = new Map<string, { count: number; lastAt?: string }>();
+
+  for (const att of attempts) {
+    const prev = attemptMeta.get(att.topicId);
+    if (!prev) {
+      attemptMeta.set(att.topicId, { count: 1, lastAt: att.createdAt });
+    } else {
+      prev.count += 1;
+      if (att.createdAt > (prev.lastAt || '')) {
+        prev.lastAt = att.createdAt;
+      }
+    }
+  }
+
+  const topics: FeynmanDeckTopic[] = [];
+
+  for (const item of state.learnedItems || []) {
+    const meta = attemptMeta.get(item.id);
+    const reference = (item.recallAnswer || item.keyTakeaway || item.takeaway || '').trim();
+    topics.push({
+      id: item.id,
+      title: item.title,
+      source: 'learnedItems',
+      category: item.domain || item.category || item.pillarId || 'Wisdom',
+      emoji: item.emoji || '💎',
+      referenceAnswer: reference.length > 0 ? reference : null,
+      practicalNote: item.sourceTitle ? `Source: ${item.sourceTitle}` : undefined,
+      customPrompt: item.recallPrompt?.trim() || undefined,
+      existingExplanation: null,
+      nextReviewDate: item.nextReviewDate || null,
+      isDue: isLearnedItemDue(item, localDateStr),
+      attemptCount: meta?.count || 0,
+      lastAttemptAt: meta?.lastAt,
+    });
+  }
+
+  for (const item of state.learnStack || []) {
+    const meta = attemptMeta.get(item.id);
+    const reference = (item.summary || '').trim();
+    const isDue = !item.nextReviewDue || item.nextReviewDue <= localDateStr;
+    topics.push({
+      id: item.id,
+      title: item.title,
+      source: 'learnStack',
+      category: item.category || 'concept',
+      emoji: '🧠',
+      referenceAnswer: reference.length > 0 ? reference : null,
+      practicalNote: item.whyNote?.trim() || undefined,
+      customPrompt: undefined,
+      existingExplanation: item.userExplanation || item.teachBackNote || null,
+      nextReviewDate: item.nextReviewDue || null,
+      isDue,
+      attemptCount: meta?.count || 0,
+      lastAttemptAt: meta?.lastAt,
+    });
+  }
+
+  return topics.sort((a, b) => {
+    if (a.isDue !== b.isDue) return a.isDue ? -1 : 1;
+    if (a.attemptCount === 0 && b.attemptCount > 0) return -1;
+    if (b.attemptCount === 0 && a.attemptCount > 0) return 1;
+    return 0;
+  });
+}
+
+export function buildCustomFeynmanTopic(
+  title: string,
+  referenceAnswer?: string,
+  id?: string
+): FeynmanDeckTopic {
+  const cleanTitle = title.trim() || 'Untitled topic';
+  const cleanRef = (referenceAnswer || '').trim();
+  const slug = cleanTitle.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 24) || 'topic';
+  return {
+    id: id || `custom_${slug}_${Date.now()}`,
+    title: cleanTitle,
+    source: 'custom',
+    category: 'quick_topic',
+    emoji: '📝',
+    referenceAnswer: cleanRef.length > 0 ? cleanRef : null,
+    nextReviewDate: null,
+    isDue: true,
+    attemptCount: 0,
+  };
+}
+
+export function selectRecentRecallAttempts(
+  attempts: RecallAttempt[] | undefined,
+  limit: number = 5
+): RecallAttempt[] {
+  if (!attempts || attempts.length === 0) return [];
+  return [...attempts]
+    .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+    .slice(0, limit);
 }

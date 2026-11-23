@@ -1,0 +1,43 @@
+name: Web Quality & Alarm Lock CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "native/**"
+      - "docs/**"
+  pull_request:
+    paths-ignore:
+      - "native/**"
+      - "docs/**"
+
+jobs:
+  verify-web:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify Protected Alarm & Native Checksums
+        run: npm run verify:alarm-lock
+
+      - name: Run Unit & Invariant Tests
+        run: npm test
+
+      - name: TypeScript Typecheck
+        run: npm run lint
+
+      - name: Production Vite Build
+        run: npm run build

@@ -96,6 +96,7 @@ import { FocusSessionModal } from './FocusSessionModal';
 import { type FocusSessionOutcome } from '../../utils/focusSessionEngine';
 import { GoogleCalendarTimeGrid } from './GoogleCalendarTimeGrid';
 import { getReliableCurrentMinutes } from '../../utils/networkTime';
+import { BetaTimeBlockAgenda } from './BetaTimeBlockAgenda';
 
 type MainViewTab = 'hourly' | 'calendar' | 'heatmap' | 'categories';
 type CalendarSubView = 'day' | '3day' | 'week' | 'month' | 'schedule';
@@ -117,7 +118,7 @@ export const TimeBlockingView: React.FC = () => {
   const [state, setState] = useState<TimeBlockingState>(() => loadTimeBlockingState(appState));
   const [selectedDate, setSelectedDate] = useState<string>(getTodayStr());
   const [activeTab, setActiveTab] = useState<MainViewTab>('hourly');
-  const [daySubView, setDaySubView] = useState<'grid' | 'phone-stream' | 'phone-stack' | 'cards'>('grid');
+  const [daySubView, setDaySubView] = useState<'agenda' | 'grid' | 'phone-stream' | 'phone-stack' | 'cards'>('agenda');
   const [calendarSubView, setCalendarSubView] = useState<CalendarSubView>('week');
   const [isTaskDrawerOpen, setIsTaskDrawerOpen] = useState<boolean>(true);
   const [isScheduleSettingsOpen, setIsScheduleSettingsOpen] = useState<boolean>(false);
@@ -1234,18 +1235,34 @@ export const TimeBlockingView: React.FC = () => {
   return (
     <div className="flex flex-col gap-4 w-full">
       {/* 1. View Controls & Date Stepper */}
-      <div className="p-3.5 sm:p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col gap-3">
-        {/* Tier 1: Main View Tabs & Primary Action CTAs */}
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
-          {/* Segmented View Switcher: Day Grid | Phone Stream | Phone Stack | Cards | Week | Heatmap */}
-          <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1 bg-[var(--surface-card-warm)] p-1 rounded-2xl border border-[var(--border-subtle)] max-w-full">
+      <div className="p-2.5 sm:p-3.5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col gap-2.5">
+        {/* Tier 1: Single-Row Scrollable View Switcher + Compact Sync */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+          {/* Segmented View Switcher: Horizontal swipe strip on phone, wrapped bar on larger screens */}
+          <div className="flex items-center gap-1 overflow-x-auto sm:flex-wrap scrollbar-none bg-[var(--surface-card-warm)] p-1 rounded-2xl border border-[var(--border-subtle)] max-w-full">
+            <button
+              onClick={() => {
+                soundManager.playChime('click');
+                setActiveTab('hourly');
+                setDaySubView('agenda');
+              }}
+              className={`px-3 py-2 min-h-[44px] rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 ${
+                activeTab === 'hourly' && daySubView === 'agenda'
+                  ? 'bg-[var(--accent-amber)] text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <span>📋</span>
+              <span>Agenda</span>
+            </button>
+
             <button
               onClick={() => {
                 soundManager.playChime('click');
                 setActiveTab('hourly');
                 setDaySubView('grid');
               }}
-              className={`px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center justify-center gap-1.5 ${
+              className={`px-3 py-2 min-h-[44px] rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 ${
                 activeTab === 'hourly' && daySubView === 'grid'
                   ? 'bg-[var(--accent-amber)] text-white shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1261,7 +1278,7 @@ export const TimeBlockingView: React.FC = () => {
                 setActiveTab('hourly');
                 setDaySubView('phone-stream');
               }}
-              className={`px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center justify-center gap-1.5 ${
+              className={`px-3 py-2 min-h-[44px] rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 ${
                 activeTab === 'hourly' && daySubView === 'phone-stream'
                   ? 'bg-[var(--accent-amber)] text-white shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1277,7 +1294,7 @@ export const TimeBlockingView: React.FC = () => {
                 setActiveTab('hourly');
                 setDaySubView('phone-stack');
               }}
-              className={`px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center justify-center gap-1.5 ${
+              className={`px-3 py-2 min-h-[44px] rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 ${
                 activeTab === 'hourly' && daySubView === 'phone-stack'
                   ? 'bg-[var(--accent-amber)] text-white shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1293,7 +1310,7 @@ export const TimeBlockingView: React.FC = () => {
                 setActiveTab('hourly');
                 setDaySubView('cards');
               }}
-              className={`px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center justify-center gap-1.5 ${
+              className={`px-3 py-2 min-h-[44px] rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 ${
                 activeTab === 'hourly' && daySubView === 'cards'
                   ? 'bg-[var(--accent-amber)] text-white shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1309,7 +1326,7 @@ export const TimeBlockingView: React.FC = () => {
                 setActiveTab('calendar');
                 setCalendarSubView('week');
               }}
-              className={`px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center justify-center gap-1.5 ${
+              className={`px-3 py-2 min-h-[44px] rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 ${
                 activeTab === 'calendar' && calendarSubView === 'week'
                   ? 'bg-[var(--accent-amber)] text-white shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1324,7 +1341,7 @@ export const TimeBlockingView: React.FC = () => {
                 soundManager.playChime('click');
                 setActiveTab('heatmap');
               }}
-              className={`px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center justify-center gap-1.5 ${
+              className={`px-3 py-2 min-h-[44px] rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 ${
                 activeTab === 'heatmap'
                   ? 'bg-[var(--accent-amber)] text-white shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1335,9 +1352,8 @@ export const TimeBlockingView: React.FC = () => {
             </button>
           </div>
 
-          {/* Action CTAs: Sync with System Toggle & Add Block */}
-          <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
-            {/* Sync with System Toggle */}
+          {/* Action CTAs: Compact Sync Toggle & Add Block */}
+          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -1350,39 +1366,42 @@ export const TimeBlockingView: React.FC = () => {
                   showToast('Timeline live clock sync paused');
                 }
               }}
-              className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all border shadow-xs ${
+              className={`px-3 py-2 min-h-[44px] rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all border shadow-xs whitespace-nowrap ${
                 isSyncWithSystem
                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
                   : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
               title="Force timeline refresh & sort strictly chronologically based on live system clock"
             >
-              <span className={`w-2 h-2 rounded-full ${isSyncWithSystem ? 'bg-emerald-500 animate-pulse' : 'bg-gray-400'}`} />
+              <span className={`w-2 h-2 rounded-full ${isSyncWithSystem ? 'bg-emerald-500' : 'bg-gray-400'}`} />
               <span>Sync {isSyncWithSystem ? `(${systemClockTimeStr})` : 'Off'}</span>
             </button>
 
-            <button
-              onClick={() => {
-                soundManager.playChime('click');
-                const nowMins = getReliableCurrentMinutes();
-                const startH = Math.floor(nowMins / 60);
-                const startM = Math.floor((nowMins % 60) / 5) * 5;
-                const timeStr = `${String(startH).padStart(2, '0')}:${String(startM).padStart(2, '0')}`;
-                setNewTaskSlot(timeStr);
-                setNewTaskEndTime(calculateEndTime(timeStr, newTaskDuration));
-                setNewTaskDate(selectedDate);
-                setIsNewTaskModalOpen(true);
-              }}
-              className="px-3.5 py-1.5 min-h-[36px] rounded-xl bg-[var(--accent-amber)] hover:opacity-95 text-xs font-black text-white flex items-center gap-1.5 shadow-xs active:scale-95 transition-all"
-            >
-              <Plus className="w-4 h-4 stroke-[3]" />
-              <span>+ Add Block</span>
-            </button>
+            {!(activeTab === 'hourly' && daySubView === 'agenda') && (
+              <button
+                onClick={() => {
+                  soundManager.playChime('click');
+                  const nowMins = getReliableCurrentMinutes();
+                  const startH = Math.floor(nowMins / 60);
+                  const startM = Math.floor((nowMins % 60) / 5) * 5;
+                  const timeStr = `${String(startH).padStart(2, '0')}:${String(startM).padStart(2, '0')}`;
+                  setNewTaskSlot(timeStr);
+                  setNewTaskEndTime(calculateEndTime(timeStr, newTaskDuration));
+                  setNewTaskDate(selectedDate);
+                  setIsNewTaskModalOpen(true);
+                }}
+                className="px-3.5 py-2 min-h-[44px] rounded-xl bg-[var(--accent-amber)] hover:opacity-95 text-xs font-black text-white flex items-center gap-1.5 shadow-xs active:scale-95 transition-all whitespace-nowrap"
+              >
+                <Plus className="w-4 h-4 stroke-[3]" />
+                <span>+ Add Block</span>
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Tier 2: Date Stepper, Category Filter & Secondary Tools (Flexbox with Consistent Spacing) */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[var(--border-subtle)]">
+        {/* Tier 2: Date Stepper, Category Filter & Secondary Tools (shown for timeline/grid/week views; Agenda has its own clean header) */}
+        {!(activeTab === 'hourly' && daySubView === 'agenda') && (
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[var(--border-subtle)]">
           {/* Date Stepper Controls */}
           <div className="flex items-center gap-1.5 bg-[var(--surface-card-warm)] p-1 rounded-2xl border border-[var(--border-subtle)] shrink-0">
             <button
@@ -1511,6 +1530,7 @@ export const TimeBlockingView: React.FC = () => {
             </button>
           </div>
         </div>
+        )}
 
         {/* Ideas & Notes Ingestion Drawer (Pulling from Video Notes, Journal, Books, Roadmap) */}
         {isIdeasDrawerOpen && (
@@ -1733,7 +1753,8 @@ export const TimeBlockingView: React.FC = () => {
           </div>
         )}
 
-        {/* 2. Unified Planned vs Actual Summary Strip with Unplanned Logging (Per Spec Priority 1) */}
+        {/* 2. Unified Planned vs Actual Summary Strip with Unplanned Logging (shown for non-agenda timeline views) */}
+        {!(activeTab === 'hourly' && daySubView === 'agenda') && (
         <div className="p-3 sm:p-3.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
           {/* Left: Planned vs Actual Metric Lockup */}
           <div className="flex items-center gap-3">
@@ -1784,6 +1805,7 @@ export const TimeBlockingView: React.FC = () => {
             </button>
           </div>
         </div>
+        )}
 
         {/* 3. Mandatory Pending Check-Ins Banner (Per Spec Priority 1: Accountability Queue) */}
         {pendingCheckInTasks.length > 0 && (
@@ -1815,6 +1837,22 @@ export const TimeBlockingView: React.FC = () => {
       </div>
 
       {/* 2. TAB 1: GOOGLE CALENDAR TIMEBLOCKING GRID OR HOURLY CARDS OR PHONE VIEWS */}
+      {activeTab === 'hourly' && daySubView === 'agenda' && (
+        <BetaTimeBlockAgenda
+          selectedDate={selectedDate}
+          onDateChange={setSelectedDate}
+          tasks={state.tasks}
+          categories={state.categories}
+          onUpdateTasks={(updatedTasks: TimeBlockTask[]) => {
+            setState(prev => ({
+              ...prev,
+              tasks: updatedTasks
+            }));
+          }}
+          onOpenFocusSession={handleStartFocus}
+        />
+      )}
+
       {activeTab === 'hourly' && daySubView === 'grid' && (
         <GoogleCalendarTimeGrid
           tasks={sortTimeBlockTasksChronologically(state.tasks)}

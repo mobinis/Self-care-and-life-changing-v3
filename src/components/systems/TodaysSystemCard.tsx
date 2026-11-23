@@ -299,10 +299,14 @@ export const TodaysSystemCard: React.FC<TodaysSystemCardProps> = ({
       {/* Real-Life Condition Switcher (active systems only) */}
       {summary.status !== 'paused' && (
         <div className="mb-3">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
+          <div className="text-[11px] font-bold text-[var(--text-muted)] mb-1.5">
             Condition check
           </div>
-          <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Condition check">
+          <div
+            className="flex sm:flex-wrap items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none"
+            role="group"
+            aria-label="Condition check"
+          >
             {CONDITION_OPTIONS.map(opt => {
               const selected = condition === opt.id;
               return (
@@ -311,7 +315,7 @@ export const TodaysSystemCard: React.FC<TodaysSystemCardProps> = ({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => setCondition(opt.id)}
-                  className={`min-h-[44px] rounded-xl px-2.5 py-1.5 text-[11px] font-bold border transition-all ${
+                  className={`min-h-[44px] rounded-xl px-3 py-1.5 text-xs font-bold border transition-all whitespace-nowrap shrink-0 ${
                     selected
                       ? 'bg-[var(--accent-sage)] border-[var(--accent-sage)] text-white shadow-xs'
                       : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

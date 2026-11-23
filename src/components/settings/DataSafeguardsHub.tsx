@@ -28,12 +28,14 @@ import { useApp } from '../../context/AppContext';
 import { BackupSnapshot } from '../../types';
 import {
   createExportPayload,
+  createExportPayloadWithMedia,
   validateBackupPayload,
   verifyOfflineAndPrivacySafeguards,
   generateHumanReadableBackupSummary,
   getAppStateInventory,
   ValidationResult
 } from '../../utils/backupRestore';
+import { restoreBundledMediaAssets } from '../../utils/backupMediaPortability';
 import { hashPin } from '../../utils/pinSecurity';
 import { soundManager } from '../../utils/soundHaptics';
 import {
@@ -279,10 +281,10 @@ export const DataSafeguardsHub: React.FC = () => {
   const inventory = useMemo(() => getAppStateInventory(state), [state]);
   const auditReport = useMemo(() => verifyOfflineAndPrivacySafeguards(state), [state]);
 
-  // Handle Download JSON Backup
-  const handleDownloadBackup = () => {
+  // Handle Download JSON Backup (bundles referenced media:// assets)
+  const handleDownloadBackup = async () => {
     soundManager.playChime('click');
-    const payload = createExportPayload(state, currentVariant);
+    const payload = await createExportPayloadWithMedia(state, currentVariant);
     const jsonStr = JSON.stringify(payload, null, 2);
     const blob = new Blob([jsonStr], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -298,9 +300,9 @@ export const DataSafeguardsHub: React.FC = () => {
   };
 
   // Handle Copy JSON Backup
-  const handleCopyBackup = () => {
+  const handleCopyBackup = async () => {
     soundManager.playChime('click');
-    const payload = createExportPayload(state, currentVariant);
+    const payload = await createExportPayloadWithMedia(state, currentVariant);
     const jsonStr = JSON.stringify(payload, null, 2);
     navigator.clipboard.writeText(jsonStr);
     showToast('📋 JSON backup copied to clipboard!');
@@ -387,7 +389,12 @@ export const DataSafeguardsHub: React.FC = () => {
     setIsRestoring(true);
     try {
       createBackupSnapshot(`Auto-checkpoint before restore (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`);
-      await restoreFromValidatedState(validationResult.parsedState);
+      let targetState = validationResult.parsedState;
+      if (validationResult.mediaAssets) {
+        const restoredMedia = await restoreBundledMediaAssets(targetState, validationResult.mediaAssets);
+        targetState = restoredMedia.state;
+      }
+      await restoreFromValidatedState(targetState);
       setValidationResult(null);
       setRestoreConfirmInput('');
       setPastedJson('');

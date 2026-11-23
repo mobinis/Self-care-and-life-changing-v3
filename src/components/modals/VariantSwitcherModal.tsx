@@ -25,10 +25,10 @@ export const VariantSwitcherModal: React.FC<VariantSwitcherModalProps> = ({ isOp
     onClose();
   };
 
-  const handleExportBackup = () => {
+  const handleExportBackup = async () => {
     try {
       setIsExporting(true);
-      const json = storagePersistence.exportBackup(currentVariant, state);
+      const json = await storagePersistence.exportBackupWithMedia(currentVariant, state);
       const blob = new Blob([json], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -36,7 +36,7 @@ export const VariantSwitcherModal: React.FC<VariantSwitcherModalProps> = ({ isOp
       a.download = `selfcare-hero-${currentVariant}-backup-${new Date().toISOString().split('T')[0]}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Hardware backup snapshot exported!');
+      showToast('Hardware backup snapshot exported (with custom media)!');
     } catch (err) {
       showToast('Export failed: ' + String(err));
     } finally {

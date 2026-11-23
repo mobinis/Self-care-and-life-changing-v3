@@ -1,5 +1,7 @@
 import { AppState } from '../types';
 import { STORAGE_VERSION } from '../services/storagePersistence';
+import type { StoredMediaAsset } from '../services/mediaStore';
+import { collectReferencedMediaAssets } from './backupMediaPortability';
 
 export interface ExportInventorySummary {
   tasksCount: number;
@@ -27,6 +29,7 @@ export interface ExportPayload {
   checksum: string;
   inventory: ExportInventorySummary;
   state: AppState;
+  mediaAssets?: Record<string, StoredMediaAsset>;
 }
 
 export interface ValidationResult {
@@ -34,6 +37,8 @@ export interface ValidationResult {
   error?: string;
   payload?: ExportPayload;
   parsedState?: AppState;
+  mediaAssets?: Record<string, StoredMediaAsset>;
+  mediaAssetsCount?: number;
   inventoryDiff?: {
     [key: string]: { current: number; incoming: number; label: string };
   };
@@ -126,6 +131,25 @@ export function createExportPayload(state: AppState, variantId: string): ExportP
 }
 
 /**
+ * Async variant of createExportPayload that also bundles referenced `media://` icons/sounds
+ * into top-level `mediaAssets` without bloating AppState or Layer 2 storage.
+ */
+export async function createExportPayloadWithMedia(
+  state: AppState,
+  variantId: string
+): Promise<ExportPayload> {
+  const base = createExportPayload(state, variantId);
+  const mediaAssets = await collectReferencedMediaAssets(state);
+  if (Object.keys(mediaAssets).length === 0) {
+    return base;
+  }
+  return {
+    ...base,
+    mediaAssets,
+  };
+}
+
+/**
  * Validates any incoming JSON string, handling both wrapped ExportPayload and raw AppState
  */
 export function validateBackupPayload(rawJson: string, currentState?: AppState): ValidationResult {
@@ -167,6 +191,25 @@ export function validateBackupPayload(rawJson: string, currentState?: AppState):
     return { valid: false, error: 'Schema corruption: nodes must be an array.' };
   }
 
+  // Verify content checksum when wrapped ExportPayload provides one
+  if (wrappedPayload && typeof wrappedPayload.checksum === 'string' && wrappedPayload.checksum.startsWith('chk_')) {
+    const recomputed = computeDeterministicChecksum(JSON.stringify(candidateState));
+    if (recomputed !== wrappedPayload.checksum) {
+      return {
+        valid: false,
+        error: 'Backup integrity checksum mismatch: file may be corrupted or modified.'
+      };
+    }
+  }
+
+  const mediaAssets =
+    wrappedPayload?.mediaAssets && typeof wrappedPayload.mediaAssets === 'object'
+      ? wrappedPayload.mediaAssets
+      : parsed.mediaAssets && typeof parsed.mediaAssets === 'object'
+      ? (parsed.mediaAssets as Record<string, StoredMediaAsset>)
+      : undefined;
+  const mediaAssetsCount = mediaAssets ? Object.keys(mediaAssets).length : 0;
+
   const incomingInventory = getAppStateInventory(candidateState);
 
   // If current state provided, compute comparison diff
@@ -190,6 +233,8 @@ export function validateBackupPayload(rawJson: string, currentState?: AppState):
     valid: true,
     payload: wrappedPayload || undefined,
     parsedState: candidateState,
+    mediaAssets,
+    mediaAssetsCount,
     inventoryDiff
   };
 }

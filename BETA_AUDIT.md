@@ -1,15 +1,14 @@
 # BloomQuest Beta Redesign — Pre-Edit Audit (Phase 0)
 
 Date: 2026-11-22
-Status: Beta Direction Selected (Phase 0 Complete -> Ready for Phase 1)
+Status: Phases 1-4 + Phone-First & Enforcement Pass Verified
 
 ## 1. Repository & Branch State
 - Workspace root: `/app/applet` (no `.git` directory present in container: `NO_GIT`; synced through AI Studio GitHub integration `mobinis/Self-care-and-life-changing-v3`).
-- Baseline checks verified prior to Beta edits:
-  - `npm test`: **239/239 passing** across 32 suites (`0 failed`).
-  - `npx tsc --noEmit`: passing.
-  - `npm run build`: passing.
-  - Playwright baseline screenshots captured at `.playwright-cli/beta-p0-desktop.png` (1440x900) and `.playwright-cli/beta-p0-mobile320.png` (320x568).
+- Baseline & Enforcement checks verified:
+  - Phase 0 baseline: `npm test`: **239/239 passing** across 32 suites (`0 failed`).
+  - Phase 1–4 + Phone Enforcement: protected alarm lock enforced by `npm run verify:alarm-lock` (`scripts/verify-alarm-lock.mjs`) & `.github/workflows/web.yml`; full suite runs `beta-feynman-recall.test.ts`, `beta-phase3-4.test.ts`, and `beta-redesign-enforcement.test.ts`.
+  - `npx tsc --noEmit` & `npm run build`: verified cleanly.
 
 ## 2. Exact Files Found per Feature
 - **Time Blocking**:

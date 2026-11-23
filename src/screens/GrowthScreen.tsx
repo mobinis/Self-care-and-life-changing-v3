@@ -84,6 +84,7 @@ export const GrowthScreen: React.FC = () => {
   // Systems first, all 11 Specialized Hubs Preserved (§4 Spec)
   const [selectedCategory, setSelectedCategory] = useState<GrowthCategory>(() => {
     if ((activeTab as string) === 'systems') return 'systems';
+    if ((activeTab as string) === 'mindmap') return 'mindmap';
     if ((activeTab as string) === 'things_learned') return 'things_learned';
     if ((activeTab as string) === 'roadmap') return 'roadmap';
     if (activeTab === 'studio') return 'studio';
@@ -96,6 +97,8 @@ export const GrowthScreen: React.FC = () => {
   useEffect(() => {
     if ((activeTab as string) === 'systems') {
       setSelectedCategory('systems');
+    } else if ((activeTab as string) === 'mindmap') {
+      setSelectedCategory('mindmap');
     } else if ((activeTab as string) === 'things_learned') {
       setSelectedCategory('things_learned');
     } else if ((activeTab as string) === 'roadmap') {
@@ -162,46 +165,66 @@ export const GrowthScreen: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      {/* 1. Growth Hub At-a-Glance Category Grid (§4: All Categories Visible at Once) */}
-      <div className="glass-card p-2.5 sm:p-3 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)]">
-        <div className="flex items-center justify-between pb-2 mb-2 px-1 border-b border-[var(--border-subtle)]">
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-black uppercase tracking-wider text-[var(--text-muted)]">
-              Life Systems & Growth Hubs
-            </span>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--surface-card-warm)] text-[var(--text-muted)] font-mono">
-              12 Hubs Available
-            </span>
+      {/* 1. Primary Systems Hero Banner & Advanced Tools Toggle */}
+      <div className="glass-card p-3 sm:p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] border border-[var(--accent-sage)]/30 flex items-center justify-center text-xl font-bold">
+              ⚙️
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-black text-[var(--text-primary)]">
+                Life Systems Command
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                Repeatable methods, minimum-viable daily actions, and calm momentum.
+              </p>
+            </div>
           </div>
-          <span className="text-[10px] text-[var(--text-muted)] font-medium hidden sm:inline">
-            Direct 1-tap navigation • Zero nested discovery
-          </span>
+
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playChime('click');
+              setSelectedCategory(selectedCategory === 'systems' ? 'domains' : 'systems');
+            }}
+            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5 transition-all"
+          >
+            <span>{selectedCategory === 'systems' ? 'Explore Specialist Hubs (11)' : 'Back to Systems'}</span>
+          </button>
         </div>
 
-        {/* Responsive 10-Item Wrapped Grid: 2 cols on narrow mobile, 5 cols on desktop */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-          {GROWTH_CATEGORIES.map(cat => {
-            const isSelected = selectedCategory === cat.id;
-            return (
-              <button
-                key={cat.id}
-                onClick={() => {
-                  soundManager.playChime('click');
-                  setSelectedCategory(cat.id);
-                }}
-                className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all min-h-[38px] ${
-                  isSelected
-                    ? 'bg-[var(--accent-sage)] text-white shadow-xs'
-                    : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-sage)]/40 border border-[var(--border-subtle)]'
-                }`}
-                aria-pressed={isSelected}
-              >
-                <span className="text-base shrink-0">{cat.icon}</span>
-                <span className="truncate text-[11px] font-bold">{cat.name}</span>
-              </button>
-            );
-          })}
-        </div>
+        {/* Secondary Hub Selector when exploring specialist tools */}
+        {selectedCategory !== 'systems' && (
+          <div className="pt-2 border-t border-[var(--border-subtle)] animate-fade-in">
+            <div className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider mb-2 px-0.5">
+              Specialist Hubs & Analytics
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-1.5">
+              {GROWTH_CATEGORIES.filter(c => c.id !== 'systems').map(cat => {
+                const isSelected = selectedCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    onClick={() => {
+                      soundManager.playChime('click');
+                      setSelectedCategory(cat.id);
+                    }}
+                    className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all min-h-[44px] ${
+                      isSelected
+                        ? 'bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white shadow-xs'
+                        : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-sage)]/40 border border-[var(--border-subtle)]'
+                    }`}
+                    aria-pressed={isSelected}
+                  >
+                    <span className="text-base shrink-0">{cat.icon}</span>
+                    <span className="truncate text-[11px] font-bold">{cat.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 2. TAB: LIFE SYSTEMS (Playbook Phase 4) */}

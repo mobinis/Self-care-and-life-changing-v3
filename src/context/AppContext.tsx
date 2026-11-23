@@ -107,8 +107,9 @@ import {
   formatOffsetLabel,
   parseLocalDateTime
 } from '../utils/horizonPlanningEngine';
+import { deleteNodeSubtree } from '../utils/betaViewModels';
 
-export type NavigationTab = 'today' | 'timeblocking' | 'body' | 'workout' | 'growth' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio' | 'settings' | 'things_learned';
+export type NavigationTab = 'today' | 'timeblocking' | 'body' | 'workout' | 'growth' | 'systems' | 'mindmap' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio' | 'settings' | 'things_learned';
 
 interface AppContextType {
   state: AppState;
@@ -1665,11 +1666,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const deleteSkillNode = (id: string) => {
-    setState(prev => ({
-      ...prev,
-      nodes: prev.nodes.filter(n => n.id !== id && n.p !== id),
-      lowEnergyEssentialIds: prev.lowEnergyEssentialIds.filter(x => x !== id)
-    }));
+    setState(prev => {
+      const { nextNodes, deletedIds } = deleteNodeSubtree(prev.nodes, id);
+      const deletedSet = new Set(deletedIds);
+      return {
+        ...prev,
+        nodes: nextNodes,
+        lowEnergyEssentialIds: prev.lowEnergyEssentialIds.filter(x => !deletedSet.has(x))
+      };
+    });
     showToast('Habit removed');
   };
 
@@ -5209,7 +5214,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         addVideoResource,
         deleteVideoResource,
         toggleVideoFavorite,
-        reviewLearnedItem,
         recordRecallAttempt,
         logVideoStudySession,
         createBackupSnapshot,

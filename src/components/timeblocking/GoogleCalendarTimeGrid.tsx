@@ -218,7 +218,23 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Keyboard-accessible quick add button alongside canvas tap */}
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playChime('click');
+              const nowM = Math.max(startHour * 60, Math.min(endHour * 60, isToday ? currentMinutes : startHour * 60));
+              const roundedM = Math.floor(nowM / 15) * 15;
+              const h = Math.floor(roundedM / 60) % 24;
+              const m = roundedM % 60;
+              onQuickCreateAtTime(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+            }}
+            className="min-h-[36px] px-2.5 py-1 rounded-xl bg-[var(--surface-card-warm)] hover:border-[var(--accent-amber)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-bold flex items-center gap-1 transition-all"
+          >
+            <span>+ Add block</span>
+          </button>
+
           {/* Network Clock Status Badge */}
           <span
             className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border ${
@@ -235,8 +251,9 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
           {/* Test Loud Alarm Button */}
           {onTestAlarm && (
             <button
+              type="button"
               onClick={onTestAlarm}
-              className="px-2.5 py-1 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center gap-1 transition-all active:scale-95"
+              className="min-h-[36px] px-2.5 py-1 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center gap-1 transition-all active:scale-95"
               title="Test loud intrusive alarm & takeover modal"
             >
               <AlertTriangle className="w-3.5 h-3.5" />
@@ -303,7 +320,7 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
                 className="absolute left-0 right-0 z-20 pointer-events-none flex items-center"
                 style={{ top: `${currentTimeTop}px` }}
               >
-                <div className="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-md -ml-1.5 animate-pulse" />
+                <div className="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-md -ml-1.5 animate-pulse motion-reduce:animate-none" />
                 <div className="flex-1 h-0.5 bg-rose-500 shadow-xs" />
                 <span className="text-[9px] font-mono font-black text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/80 px-1.5 py-0.5 rounded-full border border-rose-300 dark:border-rose-800 ml-1 mr-2 shadow-xs">
                   NOW
@@ -321,12 +338,7 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
               return (
                 <div
                   key={task.id}
-                  onClick={e => {
-                    e.stopPropagation();
-                    soundManager.playChime('click');
-                    onSelectTask(task);
-                  }}
-                  className={`time-block-item absolute rounded-xl p-2 flex flex-col justify-between border shadow-xs transition-all active:scale-[0.98] group overflow-hidden ${
+                  className={`time-block-item absolute rounded-xl p-2 flex flex-col justify-between border shadow-xs transition-all group overflow-hidden ${
                     isCompleted
                       ? 'bg-emerald-500/10 border-emerald-500/30 opacity-75'
                       : isHardAlarm
@@ -352,12 +364,21 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
 
                   {/* Top Bar of Block */}
                   <div className="flex items-start justify-between gap-1 pl-1.5">
-                    <div className="flex items-center gap-1 min-w-0">
-                      <span className="text-xs">{tag.icon || '📌'}</span>
+                    <button
+                      type="button"
+                      onClick={e => {
+                        e.stopPropagation();
+                        soundManager.playChime('click');
+                        onSelectTask(task);
+                      }}
+                      aria-label={`Open block ${task.title} at ${task.scheduledTime}`}
+                      className="flex items-center gap-1 min-w-0 flex-1 text-left focus:outline-none focus:underline"
+                    >
+                      <span className="text-xs shrink-0">{tag.icon || '📌'}</span>
                       <span className="text-[11px] font-black leading-tight truncate text-[var(--text-primary)]">
                         {task.title}
                       </span>
-                    </div>
+                    </button>
 
                     <div className="flex items-center gap-1 shrink-0">
                       {/* Hard Alarm Indicator */}
@@ -377,6 +398,7 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
                         </span>
                       ) : isPendingCheckIn ? (
                         <button
+                          type="button"
                           onClick={e => {
                             e.stopPropagation();
                             if (onCheckIn) onCheckIn(task);

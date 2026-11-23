@@ -519,6 +519,599 @@ export function reorderSiblingNode(
   );
 }
 
+export function createRootPillarNode(
+  nodes: NodeItem[],
+  input: {
+    id?: string;
+    name: string;
+    emoji?: string;
+    color?: string;
+    description?: string;
+  }
+): { nodes: NodeItem[]; created: NodeItem } {
+  const roots = nodes.filter(n => n.p === '0' && !n.isArchived);
+  const maxOrder = roots.reduce((max, r) => Math.max(max, r.order ?? 0), 0);
+  const trimmedName = input.name.trim() || 'Untitled Pillar';
+  const created: NodeItem = {
+    id: input.id || `pillar_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    p: '0',
+    e: input.emoji?.trim() || '🌿',
+    n: trimmedName,
+    k: 'check',
+    g: 1,
+    nature: 'skill',
+    importance: 'high',
+    color: input.color || '#3D7D62',
+    description: input.description?.trim() || undefined,
+    isCustom: true,
+    isArchived: false,
+    order: maxOrder + 1,
+    masteryLevel: 3,
+  };
+  return {
+    nodes: [...nodes, created],
+    created,
+  };
+}
+
+export function addChildMindMapNode(
+  nodes: NodeItem[],
+  parentId: string,
+  input: {
+    id?: string;
+    name: string;
+    emoji?: string;
+    nature?: NodeItem['nature'];
+    importance?: NodeItem['importance'];
+    note?: string;
+    whyLearn?: string;
+    linkedEntityId?: string;
+    linkedEntityType?: NodeItem['linkedEntityType'];
+  }
+): { nodes: NodeItem[]; created: NodeItem } {
+  const siblings = nodes.filter(n => n.p === parentId && !n.isArchived);
+  const maxOrder = siblings.reduce((max, s) => Math.max(max, s.order ?? 0), 0);
+  const trimmedName = input.name.trim() || 'Untitled Node';
+  const created: NodeItem = {
+    id: input.id || `node_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    p: parentId,
+    e: input.emoji?.trim() || '🌱',
+    n: trimmedName,
+    k: 'check',
+    g: 1,
+    nature: input.nature || 'skill',
+    importance: input.importance || 'medium',
+    routineTime: 'morning',
+    note: input.note?.trim() || undefined,
+    whyLearn: input.whyLearn?.trim() || undefined,
+    linkedEntityId: input.linkedEntityId || undefined,
+    linkedEntityType: input.linkedEntityType || undefined,
+    isCustom: true,
+    isArchived: false,
+    order: maxOrder + 1,
+    masteryLevel: 3,
+  };
+  return {
+    nodes: [...nodes, created],
+    created,
+  };
+}
+
+export function renameMindMapNode(
+  nodes: NodeItem[],
+  nodeId: string,
+  nextName: string
+): NodeItem[] {
+  const trimmed = nextName.trim();
+  if (!trimmed) return nodes;
+  return nodes.map(n => (n.id === nodeId ? { ...n, n: trimmed } : n));
+}
+
+export function updateMindMapNodeFields(
+  nodes: NodeItem[],
+  nodeId: string,
+  patch: Partial<NodeItem>
+): NodeItem[] {
+  return nodes.map(n => (n.id === nodeId ? { ...n, ...patch } : n));
+}
+
+export function deleteNodeSubtree(
+  nodes: NodeItem[],
+  targetId: string
+): { nextNodes: NodeItem[]; deletedIds: string[]; deletedCount: number } {
+  const exists = nodes.some(n => n.id === targetId);
+  if (!exists) {
+    return { nextNodes: nodes, deletedIds: [], deletedCount: 0 };
+  }
+
+  const childrenByParent = new Map<string, string[]>();
+  for (const n of nodes) {
+    const arr = childrenByParent.get(n.p) || [];
+    arr.push(n.id);
+    childrenByParent.set(n.p, arr);
+  }
+
+  const toDelete = new Set<string>();
+  const stack: string[] = [targetId];
+  while (stack.length > 0) {
+    const cur = stack.pop()!;
+    if (toDelete.has(cur)) continue;
+    toDelete.add(cur);
+    const kids = childrenByParent.get(cur);
+    if (kids) {
+      for (const kidId of kids) {
+        if (!toDelete.has(kidId)) stack.push(kidId);
+      }
+    }
+  }
+
+  return {
+    nextNodes: nodes.filter(n => !toDelete.has(n.id)),
+    deletedIds: Array.from(toDelete),
+    deletedCount: toDelete.size,
+  };
+}
+
+export interface ResolvedMindMapEntityLink {
+  found: boolean;
+  type: NonNullable<NodeItem['linkedEntityType']>;
+  typeLabel: string;
+  id: string;
+  title: string;
+  subtitle?: string;
+}
+
+export function resolveMindMapLinkedEntity(
+  node: Pick<NodeItem, 'linkedEntityId' | 'linkedEntityType'>,
+  state: AppState
+): ResolvedMindMapEntityLink | null {
+  if (!node.linkedEntityId || !node.linkedEntityType) return null;
+  const id = node.linkedEntityId;
+
+  switch (node.linkedEntityType) {
+    case 'system': {
+      const sys = (state.systems || []).find(s => s.id === id);
+      return sys
+        ? {
+            found: true,
+            type: 'system',
+            typeLabel: 'Life System',
+            id: sys.id,
+            title: sys.name,
+            subtitle: sys.status === 'paused' ? 'Paused' : sys.minimum?.title,
+          }
+        : {
+            found: false,
+            type: 'system',
+            typeLabel: 'Life System',
+            id,
+            title: 'Linked system missing or removed',
+          };
+    }
+    case 'practice': {
+      const practice = (state.nodes || []).find(n => n.id === id && !n.isArchived);
+      return practice
+        ? {
+            found: true,
+            type: 'practice',
+            typeLabel: 'Practice',
+            id: practice.id,
+            title: practice.n,
+            subtitle: practice.ifThenAnchor || practice.nature,
+          }
+        : {
+            found: false,
+            type: 'practice',
+            typeLabel: 'Practice',
+            id,
+            title: 'Linked practice missing or archived',
+          };
+    }
+    case 'recall': {
+      const learned = (state.learnedItems || []).find(i => i.id === id);
+      if (learned) {
+        return {
+          found: true,
+          type: 'recall',
+          typeLabel: 'Feynman Recall',
+          id: learned.id,
+          title: learned.title,
+          subtitle: learned.nextReviewDate ? `Due ${learned.nextReviewDate}` : 'Saved model',
+        };
+      }
+      const stackItem = (state.learnStack || []).find(i => i.id === id);
+      if (stackItem) {
+        return {
+          found: true,
+          type: 'recall',
+          typeLabel: 'Feynman Recall',
+          id: stackItem.id,
+          title: stackItem.title,
+          subtitle: stackItem.category,
+        };
+      }
+      return {
+        found: false,
+        type: 'recall',
+        typeLabel: 'Feynman Recall',
+        id,
+        title: 'Linked recall topic missing',
+      };
+    }
+    case 'goal': {
+      const connGoal = (state.connectedGoals || []).find(g => g.id === id);
+      if (connGoal) {
+        return {
+          found: true,
+          type: 'goal',
+          typeLabel: 'Goal',
+          id: connGoal.id,
+          title: connGoal.title,
+          subtitle: connGoal.status,
+        };
+      }
+      const roadGoal = (state.roadmapGoals || []).find(g => g.id === id);
+      if (roadGoal) {
+        return {
+          found: true,
+          type: 'goal',
+          typeLabel: 'Goal',
+          id: roadGoal.id,
+          title: roadGoal.title,
+          subtitle: roadGoal.status,
+        };
+      }
+      return {
+        found: false,
+        type: 'goal',
+        typeLabel: 'Goal',
+        id,
+        title: 'Linked goal missing or removed',
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+export interface ComputedLayoutNode {
+  id: string;
+  name: string;
+  emoji: string;
+  type: 'center' | 'pillar' | 'skill';
+  pillarId: string;
+  x: number;
+  y: number;
+  level: number;
+  radius: number;
+  angle: number;
+  color: string;
+  glowColor: string;
+  data?: NodeItem;
+  parentPos?: { x: number; y: number };
+}
+
+export interface ComputedLayoutConnection {
+  id: string;
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+  color: string;
+}
+
+const DEFAULT_PILLAR_COLORS: Record<string, { fill: string; glow: string }> = {
+  learn: { fill: '#3B82F6', glow: 'rgba(59, 130, 246, 0.4)' },
+  build: { fill: '#E5A93C', glow: 'rgba(229, 169, 60, 0.4)' },
+  body: { fill: '#3D7D62', glow: 'rgba(61, 125, 98, 0.4)' },
+  mind: { fill: '#8B5CF6', glow: 'rgba(139, 92, 246, 0.4)' },
+  care: { fill: '#14B8A6', glow: 'rgba(20, 184, 166, 0.4)' },
+  faith: { fill: '#F59E0B', glow: 'rgba(245, 158, 11, 0.4)' },
+};
+
+/**
+ * Pure multi-level auto-layout for Mind Map Canvas & Radial views.
+ * Supports root center, single-pillar focus, or arbitrary branch focus,
+ * and lays out nested children (depth 2+) without sibling collisions.
+ */
+export function computeMindMapLayout(
+  allNodes: NodeItem[],
+  options: {
+    rootPillarId?: string;
+    focusedBranchId?: string | null;
+    searchQuery?: string;
+  } = {}
+): { nodes: ComputedLayoutNode[]; connections: ComputedLayoutConnection[] } {
+  const activeNodes = allNodes.filter(n => !n.isArchived);
+  const byId = new Map<string, NodeItem>(activeNodes.map(n => [n.id, n]));
+  const query = (options.searchQuery || '').trim().toLowerCase();
+  const matchedIds = query ? new Set(findMatchingNodeIds(activeNodes, query)) : null;
+
+  const visibleBranchIds = new Set<string>();
+  if (matchedIds) {
+    for (const id of matchedIds) {
+      visibleBranchIds.add(id);
+      for (const anc of collectAncestorIds(activeNodes, id)) {
+        visibleBranchIds.add(anc);
+      }
+    }
+  }
+
+  const childrenMap = new Map<string, NodeItem[]>();
+  for (const n of activeNodes) {
+    if (matchedIds && !visibleBranchIds.has(n.id) && !matchedIds.has(n.p)) continue;
+    const list = childrenMap.get(n.p) || [];
+    list.push(n);
+    childrenMap.set(n.p, list);
+  }
+  for (const [parentId, list] of childrenMap.entries()) {
+    list.sort((a, b) => {
+      if (parentId === '0') {
+        if (a.id === 'unassigned') return 1;
+        if (b.id === 'unassigned') return -1;
+      }
+      const orderDiff = (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER);
+      return orderDiff !== 0 ? orderDiff : a.n.localeCompare(b.n);
+    });
+  }
+
+  const outNodes: ComputedLayoutNode[] = [];
+  const outConns: ComputedLayoutConnection[] = [];
+
+  const resolveTheme = (node: NodeItem): { fill: string; glow: string } => {
+    const preset = DEFAULT_PILLAR_COLORS[node.id];
+    if (preset) return preset;
+    if (node.color) {
+      return { fill: node.color, glow: 'rgba(61, 125, 98, 0.35)' };
+    }
+    return { fill: '#3D7D62', glow: 'rgba(61, 125, 98, 0.4)' };
+  };
+
+  const placeDescendants = (
+    parentNode: NodeItem,
+    parentX: number,
+    parentY: number,
+    baseAngle: number,
+    sectorSpan: number,
+    pillarId: string,
+    theme: { fill: string; glow: string },
+    depth: number,
+    visited: Set<string>
+  ) => {
+    const kids = (childrenMap.get(parentNode.id) || []).filter(k => !visited.has(k.id));
+    if (kids.length === 0) return;
+
+    const count = kids.length;
+    const effectiveSpan = depth === 1 && sectorSpan >= Math.PI * 1.9
+      ? Math.PI * 2
+      : Math.min(Math.PI * 1.4, Math.max(sectorSpan, count * 0.24));
+
+    const isFullCircle = effectiveSpan >= Math.PI * 1.99;
+    const step = isFullCircle ? effectiveSpan / count : count > 1 ? effectiveSpan / (count - 1) : 0;
+    const startAngle = isFullCircle ? -Math.PI / 2 : baseAngle - effectiveSpan / 2;
+
+    kids.forEach((child, idx) => {
+      visited.add(child.id);
+      const angle = count === 1 && !isFullCircle ? baseAngle : startAngle + idx * step;
+      const mastery = child.masteryLevel ?? 5;
+      const ringGap = depth === 1
+        ? (isFullCircle ? 215 + (idx % 2) * 55 : 135 + (idx % 2) * 48)
+        : 108 + (idx % 2) * 32;
+      const dist = ringGap + (mastery / 10) * 18;
+      const cx = parentX + Math.cos(angle) * dist;
+      const cy = parentY + Math.sin(angle) * dist;
+
+      outNodes.push({
+        id: child.id,
+        name: child.n,
+        emoji: child.e,
+        type: 'skill',
+        pillarId,
+        x: cx,
+        y: cy,
+        level: mastery,
+        radius: Math.max(18, 28 - (depth - 1) * 4),
+        angle,
+        color: theme.fill,
+        glowColor: theme.glow,
+        data: child,
+        parentPos: { x: parentX, y: parentY },
+      });
+
+      outConns.push({
+        id: `conn-${parentNode.id}-${child.id}`,
+        from: { x: parentX, y: parentY },
+        to: { x: cx, y: cy },
+        color: theme.fill,
+      });
+
+      const subSpan = Math.max(0.45, effectiveSpan / Math.max(1, count) * 0.9);
+      placeDescendants(child, cx, cy, angle, subSpan, pillarId, theme, depth + 1, visited);
+    });
+  };
+
+  // Focus branch mode (any non-root OR root node focused directly)
+  const focusedNode = options.focusedBranchId ? byId.get(options.focusedBranchId) : null;
+  if (focusedNode) {
+    const theme = resolveTheme(focusedNode);
+    outNodes.push({
+      id: focusedNode.id,
+      name: focusedNode.n,
+      emoji: focusedNode.e,
+      type: focusedNode.p === '0' ? 'pillar' : 'skill',
+      pillarId: focusedNode.p === '0' ? focusedNode.id : focusedNode.p,
+      x: 0,
+      y: 0,
+      level: focusedNode.p === '0' ? 10 : focusedNode.masteryLevel ?? 5,
+      radius: 42,
+      angle: 0,
+      color: theme.fill,
+      glowColor: theme.glow,
+      data: focusedNode,
+    });
+    placeDescendants(
+      focusedNode,
+      0,
+      0,
+      0,
+      Math.PI * 2,
+      focusedNode.p === '0' ? focusedNode.id : focusedNode.p,
+      theme,
+      1,
+      new Set([focusedNode.id])
+    );
+    return { nodes: outNodes, connections: outConns };
+  }
+
+  const roots = childrenMap.get('0') || [];
+  const focusedPillar =
+    options.rootPillarId && options.rootPillarId !== 'all'
+      ? roots.find(r => r.id === options.rootPillarId)
+      : null;
+
+  if (focusedPillar) {
+    const theme = resolveTheme(focusedPillar);
+    outNodes.push({
+      id: focusedPillar.id,
+      name: focusedPillar.n,
+      emoji: focusedPillar.e,
+      type: 'pillar',
+      pillarId: focusedPillar.id,
+      x: 0,
+      y: 0,
+      level: 10,
+      radius: 44,
+      angle: 0,
+      color: theme.fill,
+      glowColor: theme.glow,
+      data: focusedPillar,
+    });
+    placeDescendants(
+      focusedPillar,
+      0,
+      0,
+      0,
+      Math.PI * 2,
+      focusedPillar.id,
+      theme,
+      1,
+      new Set([focusedPillar.id])
+    );
+    return { nodes: outNodes, connections: outConns };
+  }
+
+  // Combined Solar Overview across all root pillars
+  outNodes.push({
+    id: 'root-center',
+    name: 'Life Map',
+    emoji: '🪷',
+    type: 'center',
+    pillarId: 'center',
+    x: 0,
+    y: 0,
+    level: 10,
+    radius: 40,
+    angle: 0,
+    color: '#4A6B53',
+    glowColor: 'rgba(74, 107, 83, 0.6)',
+  });
+
+  if (roots.length === 0) return { nodes: outNodes, connections: outConns };
+
+  const pillarRadius = 175;
+  const angleStep = (2 * Math.PI) / roots.length;
+  const visited = new Set<string>();
+
+  roots.forEach((pillar, pIdx) => {
+    visited.add(pillar.id);
+    const pAngle = pIdx * angleStep - Math.PI / 2;
+    const px = Math.cos(pAngle) * pillarRadius;
+    const py = Math.sin(pAngle) * pillarRadius;
+    const theme = resolveTheme(pillar);
+
+    outNodes.push({
+      id: pillar.id,
+      name: pillar.n,
+      emoji: pillar.e,
+      type: 'pillar',
+      pillarId: pillar.id,
+      x: px,
+      y: py,
+      level: 5,
+      radius: 30,
+      angle: pAngle,
+      color: theme.fill,
+      glowColor: theme.glow,
+      data: pillar,
+      parentPos: { x: 0, y: 0 },
+    });
+
+    outConns.push({
+      id: `conn-center-${pillar.id}`,
+      from: { x: 0, y: 0 },
+      to: { x: px, y: py },
+      color: theme.fill,
+    });
+
+    const sector = Math.min(Math.PI * 0.42, (Math.PI * 1.7) / Math.max(1, roots.length));
+    placeDescendants(pillar, px, py, pAngle, sector, pillar.id, theme, 1, visited);
+  });
+
+  return { nodes: outNodes, connections: outConns };
+}
+
+export function computeFitToViewTransform(
+  points: Array<{ x: number; y: number; radius?: number }>,
+  viewportWidth: number = 1000,
+  viewportHeight: number = 650,
+  padding: number = 80
+): { zoomLevel: number; panOffset: { x: number; y: number } } {
+  if (points.length === 0) {
+    return { zoomLevel: 1, panOffset: { x: 0, y: 0 } };
+  }
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+
+  for (const pt of points) {
+    const r = pt.radius ?? 28;
+    if (pt.x - r < minX) minX = pt.x - r;
+    if (pt.x + r > maxX) maxX = pt.x + r;
+    if (pt.y - r < minY) minY = pt.y - r;
+    if (pt.y + r > maxY) maxY = pt.y + r;
+  }
+
+  const boxW = Math.max(160, maxX - minX + padding * 2);
+  const boxH = Math.max(160, maxY - minY + padding * 2);
+  const rawZoom = Math.min(viewportWidth / boxW, viewportHeight / boxH);
+  const zoomLevel = Number(Math.max(0.42, Math.min(1.6, rawZoom)).toFixed(2));
+  const centerX = (minX + maxX) / 2;
+  const centerY = (minY + maxY) / 2;
+
+  return {
+    zoomLevel,
+    panOffset: {
+      x: Math.round(-centerX * zoomLevel),
+      y: Math.round(-centerY * zoomLevel),
+    },
+  };
+}
+
+export function computeCenterOnNodeTransform(
+  target: { x: number; y: number },
+  currentZoom: number,
+  minZoom: number = 0.85
+): { zoomLevel: number; panOffset: { x: number; y: number } } {
+  const nextZoom = Number(Math.max(minZoom, Math.min(2.0, currentZoom)).toFixed(2));
+  return {
+    zoomLevel: nextZoom,
+    panOffset: {
+      x: Math.round(-target.x * nextZoom),
+      y: Math.round(-target.y * nextZoom),
+    },
+  };
+}
+
 // =========================================================================
 // PURE 3-LAYER TODAY COMMAND CENTER SELECTOR
 // =========================================================================

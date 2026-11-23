@@ -10,6 +10,10 @@ import {
   connectedTaskToTimeBlockTask,
 } from './relationshipEngine';
 import type { ConnectedTask } from '../types/relationships';
+import {
+  collectReferencedMediaAssets,
+  restoreBundledMediaAssets,
+} from '../utils/backupMediaPortability';
 
 export const STORAGE_VERSION = 23;
 
@@ -233,7 +237,7 @@ class StoragePersistenceService {
   }
 
   /**
-   * Export Full Hardware Snapshot for JSON Backup
+   * Export Full Hardware Snapshot for JSON Backup (synchronous AppState snapshot)
    */
   exportBackup(variantId: AppVariantId, state: AppState): string {
     const backup = {
@@ -242,21 +246,58 @@ class StoragePersistenceService {
       exportedAt: new Date().toISOString(),
       timestamp: Date.now(),
       version: state.v || STORAGE_VERSION,
-      integrityChecksum: this.computeChecksum(state),
+      integrityChecksum: this.computeContentChecksum(state),
       state
     };
     return JSON.stringify(backup, null, 2);
   }
 
   /**
-   * Import Full Hardware Snapshot from JSON
+   * Export Full Hardware Snapshot including referenced `media://` icons & sounds
+   */
+  async exportBackupWithMedia(variantId: AppVariantId, state: AppState): Promise<string> {
+    const mediaAssets = await collectReferencedMediaAssets(state);
+    const hasMedia = Object.keys(mediaAssets).length > 0;
+    const backup = {
+      app: 'SelfCare Hero',
+      variantId,
+      exportedAt: new Date().toISOString(),
+      timestamp: Date.now(),
+      version: state.v || STORAGE_VERSION,
+      integrityChecksum: this.computeContentChecksum(state),
+      state,
+      ...(hasMedia ? { mediaAssets } : {}),
+    };
+    return JSON.stringify(backup, null, 2);
+  }
+
+  /**
+   * Import Full Hardware Snapshot from JSON (with checksum check + media restoration)
    */
   async importBackup(variantId: AppVariantId, jsonStr: string): Promise<AppState> {
     const parsed = JSON.parse(jsonStr);
-    const candidateState: AppState = parsed.state || parsed;
+    let candidateState: AppState = parsed.state || parsed;
 
     if (!candidateState || !candidateState.v) {
       throw new Error('Invalid backup file: Missing valid AppState signature');
+    }
+
+    if (typeof parsed.integrityChecksum === 'string' && parsed.integrityChecksum.trim()) {
+      const contentMatch = parsed.integrityChecksum === this.computeContentChecksum(candidateState);
+      const legacyMatch = parsed.integrityChecksum === this.computeChecksum(candidateState);
+      if (!contentMatch && !legacyMatch) {
+        throw new Error('Backup integrity checksum mismatch: file may be corrupted or modified');
+      }
+    } else if (typeof parsed.checksum === 'string' && parsed.checksum.startsWith('chk_')) {
+      const contentMatch = parsed.checksum === this.computeContentChecksum(candidateState);
+      if (!contentMatch) {
+        throw new Error('Backup integrity checksum mismatch: file may be corrupted or modified');
+      }
+    }
+
+    if (parsed.mediaAssets && typeof parsed.mediaAssets === 'object') {
+      const restoredMedia = await restoreBundledMediaAssets(candidateState, parsed.mediaAssets);
+      candidateState = restoredMedia.state;
     }
 
     this.ensureCompleteSchema(candidateState);
@@ -267,6 +308,16 @@ class StoragePersistenceService {
     ]);
 
     return candidateState;
+  }
+
+  private computeContentChecksum(state: AppState): string {
+    const str = JSON.stringify(state);
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+      hash ^= str.charCodeAt(i);
+      hash += (hash << 1) + (hash << 4) + (hash << 7) + (hash << 8) + (hash << 24);
+    }
+    return 'chk_' + (hash >>> 0).toString(16);
   }
 
   private computeChecksum(state: AppState): string {

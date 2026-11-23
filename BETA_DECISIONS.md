@@ -23,6 +23,16 @@
    - Fix `VirtualizedOrbitalCanvas.tsx` by removing `setRenderedCount` from inside `renderCanvas()`, updating DOM telemetry via ref cleanly without React re-render churn, and adding `Fit to view`, `Center selection`, and keyboard pan/zoom controls in `GlobalMindMapTree.tsx`.
 
 6. **Calm Editorial Layout & Zero-Slop Rules**:
-   - Enforce `>= 44px` minimum touch targets even in `DENSITY_SETTINGS.compact`.
+- Enforce `>= 44px` minimum touch targets even in `DENSITY_SETTINGS.compact`.
    - Expand main container (`max-w-5xl`) for tablet/desktop breathing room while keeping inner reading/editing columns focused (`max-w-3xl` / optional split columns) and ensuring 320px single-column safety with zero horizontal overflow.
    - Remove decorative pulsing status dots (`animate-pulse` / `animate-ping`) and competing duplicate Today hero cards; remove the stray `Test Alarm Pop-Up` button from `ThingsILearnedView.tsx` (alarm tests stay strictly inside Reminders/Settings).
+
+7. **Backup Integrity Verification & Portable `media://` Bundling Without Touching `mediaStore.ts`**:
+   - Keep protected `src/services/mediaStore.ts` byte-for-byte untouched.
+   - Implement `src/utils/backupMediaPortability.ts` to collect referenced `media://` assets during export (`createExportPayloadWithMedia` / `storagePersistence.exportBackupWithMedia`) and restore them back into `BloomQuestMediaDB` (or memory cache + ref remap in headless Node tests) during import.
+   - Upgrade `validateBackupPayload` and `storagePersistence.importBackup` to verify `chk_*` full-state integrity checksums while retaining legacy `computeChecksum` compatibility for older exports.
+
+8. **Automated Alarm Lock Guardrail & Phone-First Ergonomics**:
+   - Enforce all 7 protected alarm/reminder/media SHA-256 checksums via `scripts/verify-alarm-lock.mjs` (`npm run verify:alarm-lock` and `.github/workflows/web.yml`).
+   - Treat phone viewports (`320px` and `390px`) as first-class: bottom-sheet modals (`items-end sm:items-center`), single-row scrollable condition/date strips, collapsible `"More for today"` disclosure in `TodayScreen`, block editing + undo-delete + optional system/practice/read-only cue links in `BetaTimeBlockAgenda`, and `>= 44px` tap targets everywhere.
+

@@ -27,6 +27,7 @@ import { ReviewHistoryList } from '../components/reviews/ReviewHistoryList';
 import { ReviewPeriodType } from '../types';
 import { ThemePersonalizationManager } from '../components/settings/ThemePersonalizationManager';
 import { DataSafeguardsHub } from '../components/settings/DataSafeguardsHub';
+import { WeeklySystemReviewCard } from '../components/systems/WeeklySystemReviewCard';
 
 export const ReflectScreen: React.FC = () => {
   const {
@@ -287,12 +288,15 @@ export const ReflectScreen: React.FC = () => {
 
       {/* 2. SUB-TAB: PERIODIC REVIEWS (WEEKLY / MONTHLY) */}
       {reflectSubTab === 'reviews' && (
-        <ReviewHistoryList
-          onStartReview={(type) => {
-            setReviewWizardType(type);
-            setIsReviewWizardOpen(true);
-          }}
-        />
+        <div className="flex flex-col gap-4">
+          <WeeklySystemReviewCard />
+          <ReviewHistoryList
+            onStartReview={(type) => {
+              setReviewWizardType(type);
+              setIsReviewWizardOpen(true);
+            }}
+          />
+        </div>
       )}
 
       {/* 3. SUB-TAB: FRANKLIN VIRTUES LEDGER */}

@@ -227,7 +227,7 @@ const AppContent: React.FC = () => {
         <main>
           {activeTab === 'today' && <TodayScreen />}
           {activeTab === 'timeblocking' && <TimeBlockingView />}
-          {(activeTab === 'growth' || activeTab === 'body' || activeTab === 'workout' || activeTab === 'skills' || activeTab === 'learn' || activeTab === 'books' || activeTab === 'videos' || activeTab === 'studio' || activeTab === 'things_learned') && (
+          {(activeTab === 'growth' || activeTab === 'systems' || activeTab === 'mindmap' || activeTab === 'body' || activeTab === 'workout' || activeTab === 'skills' || activeTab === 'learn' || activeTab === 'books' || activeTab === 'videos' || activeTab === 'studio' || activeTab === 'things_learned') && (
             <GrowthScreen />
           )}
           {(activeTab === 'reflect' || activeTab === 'journal') && <ReflectScreen />}
@@ -239,9 +239,11 @@ const AppContent: React.FC = () => {
 
       {/* Global Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--accent-sage)] text-xs font-bold text-[var(--text-primary)] shadow-2xl flex items-center gap-2 animate-bounce">
-          <span>⚡</span>
-          <span>{toastMessage}</span>
+        <div
+          role="status"
+          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-24px)] px-4 py-2.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--accent-sage)] text-xs font-bold text-[var(--text-primary)] shadow-2xl flex items-center gap-2 animate-fade-in"
+        >
+          <span className="truncate">{toastMessage}</span>
         </div>
       )}
 

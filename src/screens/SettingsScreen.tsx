@@ -19,7 +19,8 @@ import {
 import { soundManager } from '../utils/soundHaptics';
 import { nativeReminderBridge } from '../services/nativeReminderBridge';
 import { verifyPin, hashPin } from '../utils/pinSecurity';
-import { createExportPayload, validateBackupPayload } from '../utils/backupRestore';
+import { createExportPayloadWithMedia, validateBackupPayload } from '../utils/backupRestore';
+import { restoreBundledMediaAssets } from '../utils/backupMediaPortability';
 import { FrictionReason, FrictionLogEntry } from '../types';
 import { ThemePersonalizationManager } from '../components/settings/ThemePersonalizationManager';
 
@@ -162,23 +163,25 @@ export const SettingsScreen: React.FC = () => {
     setActiveTab('today');
   };
 
-  const handleExportJson = () => {
+  const handleExportJson = async () => {
     soundManager.playChime('click');
-    const payload = createExportPayload(state, (state as any).activeVariantId || 'default');
-    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(payload, null, 2));
+    const payload = await createExportPayloadWithMedia(state, (state as any).activeVariantId || 'default');
+    const jsonStr = JSON.stringify(payload, null, 2);
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
     const downloadAnchor = document.createElement('a');
-    downloadAnchor.setAttribute('href', dataStr);
+    downloadAnchor.setAttribute('href', url);
     downloadAnchor.setAttribute('download', `bloomquest-backup-v${state.v}-${new Date().toISOString().split('T')[0]}.json`);
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
+    URL.revokeObjectURL(url);
     showToast('📥 Backup exported successfully.');
   };
 
-  const handleImportJson = () => {
+  const restoreJsonContent = async (rawContent: string) => {
     try {
-      const parsed = JSON.parse(importJsonText);
-      const validation = validateBackupPayload(parsed);
+      const validation = validateBackupPayload(rawContent);
       if (!validation.valid || !validation.parsedState) {
         showToast(`❌ Invalid backup format: ${validation.error || 'Unknown error'}`);
         return;
@@ -189,9 +192,15 @@ export const SettingsScreen: React.FC = () => {
         window.localStorage.setItem('bloomquest_pre_import_backup', JSON.stringify(state));
       }
 
+      let nextState = validation.parsedState;
+      if (validation.mediaAssets) {
+        const restoredMedia = await restoreBundledMediaAssets(nextState, validation.mediaAssets);
+        nextState = restoredMedia.state;
+      }
+
       dispatch({
         type: 'SYNC_IMPORT_DATA',
-        payload: validation.parsedState
+        payload: nextState
       });
 
       setShowImportModal(false);
@@ -199,8 +208,26 @@ export const SettingsScreen: React.FC = () => {
       soundManager.playChime('success');
       showToast('✅ Sanctuary restored from backup.');
     } catch {
-      showToast('❌ JSON parse error. Please verify the copied file format.');
+      showToast('❌ JSON parse error. Please verify the backup file format.');
     }
+  };
+
+  const handleImportJson = async () => {
+    await restoreJsonContent(importJsonText);
+  };
+
+  const handleImportBackupFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      const content = ev.target?.result;
+      if (typeof content === 'string') {
+        await restoreJsonContent(content);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
   };
 
   // Friction logs analytics
@@ -810,33 +837,44 @@ export const SettingsScreen: React.FC = () => {
         </div>
       )}
 
-      {/* JSON Import Modal */}
+      {/* JSON Import Modal (Bottom sheet on phone) */}
       {showImportModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fade-in">
-          <div className="w-full max-w-md rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-5 space-y-4 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-xs animate-fade-in">
+          <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-5 space-y-4 shadow-2xl max-h-[88vh] overflow-y-auto">
+            <div className="w-10 h-1 bg-[var(--border-subtle)] rounded-full mx-auto sm:hidden" />
             <h3 className="text-base font-black text-[var(--text-primary)]">Restore JSON Backup</h3>
             <p className="text-xs text-[var(--text-muted)]">
-              Paste your exported BloomQuest JSON string below. A pre-restore snapshot will be saved automatically.
+              Choose a saved backup file from your device or paste the JSON text below. A pre-restore snapshot is saved first.
             </p>
+            <label className="min-h-[44px] w-full px-4 py-2.5 rounded-xl bg-[var(--accent-sage-light)] border border-[var(--accent-sage)]/40 text-xs font-bold text-[var(--accent-sage)] flex items-center justify-center gap-2 cursor-pointer">
+              <Upload className="w-4 h-4" />
+              <span>Choose Backup JSON File</span>
+              <input
+                type="file"
+                accept=".json,application/json"
+                onChange={handleImportBackupFile}
+                className="hidden"
+              />
+            </label>
             <textarea
               value={importJsonText}
               onChange={e => setImportJsonText(e.target.value)}
-              rows={6}
-              placeholder="Paste JSON here..."
+              rows={5}
+              placeholder="Or paste exported JSON here..."
               className="w-full p-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-hidden focus:border-[var(--accent-sage)]"
             />
             <div className="flex items-center gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setShowImportModal(false)}
-                className="flex-1 py-2.5 rounded-xl bg-[var(--surface-card-warm)] text-xs font-bold text-[var(--text-muted)]"
+                className="flex-1 min-h-[44px] py-2.5 rounded-xl bg-[var(--surface-card-warm)] text-xs font-bold text-[var(--text-muted)]"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleImportJson}
-                className="flex-1 py-2.5 rounded-xl bg-[var(--accent-sage)] text-white text-xs font-black shadow-xs"
+                className="flex-1 min-h-[44px] py-2.5 rounded-xl bg-[var(--accent-sage)] text-white text-xs font-black shadow-xs"
               >
                 Validate & Restore
               </button>

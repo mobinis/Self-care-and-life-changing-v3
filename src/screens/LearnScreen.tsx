@@ -1,16 +1,21 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Volume2, BookOpen, CheckCircle, RefreshCw, X, Sparkles, Clock, Calendar } from 'lucide-react';
+import { Volume2, BookOpen, Clock, ChevronDown, ChevronUp } from 'lucide-react';
 import { LearnItem } from '../types';
 import { soundManager } from '../utils/soundHaptics';
+import { DateUtils } from '../utils/dateUtils';
 import { createSchedulePrefillFromLearnItem } from '../utils/recordInterconnectionHelpers';
+import { BetaFeynmanLoop } from '../components/recall/BetaFeynmanLoop';
+import type { FeynmanDeckTopic } from '../utils/feynmanEngine';
 
 export const LearnScreen: React.FC = () => {
-  const { state, teachBackLearnItem, openQuickAdd } = useApp();
+  const { state, openQuickAdd } = useApp();
 
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [activeTeachBack, setActiveTeachBack] = useState<LearnItem | null>(null);
-  const [userExplanation, setUserExplanation] = useState<string>('');
+  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
+  const [showLibraryCards, setShowLibraryCards] = useState<boolean>(false);
+  const topLoopRef = useRef<HTMLDivElement | null>(null);
+  const today = DateUtils.todayStr();
 
   const categories = [
     { id: 'all', label: 'All Wisdom' },
@@ -26,7 +31,7 @@ export const LearnScreen: React.FC = () => {
     : state.learnStack.filter(item => item.category === selectedCategory);
 
   const playSpeech = (text: string) => {
-    if ('speechSynthesis' in window) {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.rate = 0.95;
@@ -35,199 +40,171 @@ export const LearnScreen: React.FC = () => {
     }
   };
 
-  const handleOpenTeachBack = (item: LearnItem) => {
-    setActiveTeachBack(item);
-    setUserExplanation(item.userExplanation || item.teachBackNote || '');
+  const handleScheduleLearnItem = (item: LearnItem) => {
+    const prefill = createSchedulePrefillFromLearnItem(item);
+    openQuickAdd('timeblock', {
+      title: prefill.title,
+      duration: prefill.duration,
+      date: prefill.date,
+      startTime: prefill.startTime,
+    });
   };
 
-  const handleSaveMastery = (rating: number) => {
-    if (!activeTeachBack) return;
-    teachBackLearnItem(activeTeachBack.id, userExplanation, rating);
-    setActiveTeachBack(null);
+  const handleScheduleDeckTopic = (topic: FeynmanDeckTopic) => {
+    if (topic.source === 'learnStack') {
+      const hit = state.learnStack.find(i => i.id === topic.id);
+      if (hit) {
+        handleScheduleLearnItem(hit);
+        return;
+      }
+    }
+    openQuickAdd('timeblock', {
+      title: `Recall: ${topic.title}`,
+      duration: 15,
+      date: today,
+      startTime: '18:00',
+    });
+  };
+
+  const handleStartTopicRecall = (item: LearnItem) => {
+    soundManager.playChime('click');
+    setSelectedTopicId(item.id);
+    topLoopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Header */}
-      <div className="flex items-center justify-between px-1">
-        <div>
-          <h2 className="text-xl font-black text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-2">
-            <span>🧠</span> Mental Models & Active Recall
-          </h2>
-          <p className="text-xs text-[#859A90] light:text-[#5C655E]">
-            Feynman technique, cognitive defusion & spaced rememorization
-          </p>
-        </div>
-      </div>
+    <div className="flex flex-col gap-4" ref={topLoopRef}>
+      {/* Primary Guided Feynman Recall Loop */}
+      <BetaFeynmanLoop
+        selectedTopicId={selectedTopicId}
+        onTopicChange={setSelectedTopicId}
+        onScheduleTopic={handleScheduleDeckTopic}
+      />
 
-      {/* Categories Bar */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-        {categories.map(c => (
-          <button
-            key={c.id}
-            onClick={() => setSelectedCategory(c.id)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition-colors ${
-              selectedCategory === c.id
-                ? 'bg-[#2D6A4F] border-[#2D6A4F] text-white'
-                : 'bg-[#1B211E] border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] light:bg-white light:border-[#E5E3DA] light:text-[#5C655E]'
-            }`}
-          >
-            {c.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Wisdom Cards Grid */}
-      <div className="flex flex-col gap-3">
-        {filteredItems.map(item => {
-          const isDue = item.nextReviewDue && item.nextReviewDue <= new Date().toISOString().split('T')[0];
-
-          return (
-            <div
-              key={item.id}
-              className="p-4 rounded-2xl bg-[#1B211E] border border-[#384A41] shadow-md flex flex-col gap-3 light:bg-white light:border-[#E5E3DA]"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-extrabold text-[#F4F7F4] light:text-[#1C221E]">
-                      {item.title}
-                    </h3>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#242D29] text-[#859A90] light:bg-[#EFECE6] light:text-[#5C655E]">
-                      {item.category}
-                    </span>
-                    {isDue && (
-                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#E5A93C] text-[#121413]">
-                        Due for Recall
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-[#B2C4BC] light:text-[#353E38] mt-1.5 leading-relaxed">
-                    {item.summary}
-                  </p>
-                </div>
-
-                <button
-                  onClick={() => playSpeech(`${item.title}. ${item.summary}`)}
-                  className="p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#E5A93C] transition-colors light:bg-[#EFECE6] light:border-[#E5E3DA]"
-                  title="Read Aloud"
-                >
-                  <Volume2 className="w-4 h-4" />
-                </button>
-              </div>
-
-              {item.whyNote && (
-                <div className="p-2.5 rounded-xl bg-[#242D29]/60 border border-[#384A41]/60 text-[11px] text-[#859A90] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#5C655E]">
-                  💡 <strong>Practical Application</strong>: {item.whyNote}
-                </div>
-              )}
-
-              {/* Teach-Back / Recall Section */}
-              <div className="flex items-center justify-between pt-2 border-t border-[#384A41]/50 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] text-[#859A90]">
-                    Mastery: <strong className="text-[#F4F7F4] light:text-[#1C221E]">
-                      {item.masteryRating === 3 ? '🟢 Mastered' : item.masteryRating === 2 ? '🟡 Solid' : item.masteryRating === 1 ? '🔴 Struggled' : 'Unassessed'}
-                    </strong>
-                  </span>
-                  {item.nextReviewDue && (
-                    <span className="text-[10px] text-[#859A90]">
-                      • Due: {item.nextReviewDue}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={() => {
-                      const prefill = createSchedulePrefillFromLearnItem(item);
-                      openQuickAdd('timeblock', {
-                        title: prefill.title,
-                        duration: prefill.duration,
-                        date: prefill.date,
-                        startTime: prefill.startTime
-                      });
-                    }}
-                    className="px-2.5 py-1.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[#E5A93C] hover:text-white text-xs font-bold transition-colors flex items-center gap-1 light:bg-[#EFECE6] light:border-[#E5E3DA]"
-                    title="Schedule Recall Session"
-                  >
-                    <Clock className="w-3.5 h-3.5" />
-                    <span>Schedule</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleOpenTeachBack(item)}
-                    className="px-3 py-1.5 rounded-xl bg-[#2D6A4F] text-white text-xs font-bold hover:bg-[#22533E] transition-colors flex items-center gap-1.5 shadow-sm"
-                  >
-                    <BookOpen className="w-3.5 h-3.5" />
-                    <span>Teach-Back Recall</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Feynman Teach-Back Modal */}
-      {activeTeachBack && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg max-h-[85vh] rounded-2xl bg-[#1B211E] border border-[#384A41] p-6 shadow-2xl flex flex-col gap-4 overflow-hidden light:bg-white light:border-[#E5E3DA]">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-2">
-                  <span>🧠</span> Active Recall: {activeTeachBack.title}
-                </h3>
-                <p className="text-xs text-[#859A90]">
-                  Explain this concept simply in your own words (The Feynman Technique)
-                </p>
-              </div>
-              <button
-                onClick={() => setActiveTeachBack(null)}
-                className="p-1.5 rounded-lg text-[#859A90] hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <label className="text-xs font-bold text-[#E5A93C]">Your Simple ELI10 Explanation & Analogies:</label>
-              <textarea
-                value={userExplanation}
-                onChange={e => setUserExplanation(e.target.value)}
-                placeholder="Explain it as if speaking to a 10-year old. Use analogies ('It's like...') and real-life action anchors ('When X happens, I do Y')..."
-                rows={4}
-                className="w-full p-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-none focus:border-[#3D7D62] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
-              />
-            </div>
-
-            {/* 3-Tier Self-Assessment Rubric */}
-            <div className="flex flex-col gap-2 pt-2 border-t border-[#384A41]/50">
-              <span className="text-[11px] font-bold text-[#859A90]">Rate your active recall mastery:</span>
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  onClick={() => handleSaveMastery(1)}
-                  className="py-2.5 px-2 rounded-xl bg-[#242D29] border border-[#B91C1C] text-[#D95D39] text-xs font-bold hover:bg-[#B91C1C]/20 transition-colors"
-                >
-                  🔴 Struggled (1d)
-                </button>
-                <button
-                  onClick={() => handleSaveMastery(2)}
-                  className="py-2.5 px-2 rounded-xl bg-[#242D29] border border-[#E5A93C] text-[#E5A93C] text-xs font-bold hover:bg-[#E5A93C]/20 transition-colors"
-                >
-                  🟡 Solid (4d)
-                </button>
-                <button
-                  onClick={() => handleSaveMastery(3)}
-                  className="py-2.5 px-2 rounded-xl bg-[#2D6A4F] text-white text-xs font-bold hover:bg-[#22533E] transition-colors"
-                >
-                  🟢 Mastered (14d)
-                </button>
-              </div>
-            </div>
+      {/* Browse & Schedule Mental Model Library */}
+      <div className="rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-4 shadow-[var(--shadow-card)] flex flex-col gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            soundManager.playChime('click');
+            setShowLibraryCards(prev => !prev);
+          }}
+          aria-expanded={showLibraryCards}
+          className="w-full min-h-[44px] flex items-center justify-between gap-2 text-left"
+        >
+          <div>
+            <h3 className="text-sm font-black text-[var(--text-primary)]">
+              Saved Mental Models ({state.learnStack.length})
+            </h3>
+            <p className="text-xs text-[var(--text-muted)]">
+              Browse notes, listen aloud, or launch any topic in the recall loop above
+            </p>
           </div>
-        </div>
-      )}
+          <span className="min-w-[44px] min-h-[44px] rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-secondary)]">
+            {showLibraryCards ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </span>
+        </button>
+
+        {showLibraryCards && (
+          <>
+            {/* Categories Bar */}
+            <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+              {categories.map(c => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setSelectedCategory(c.id)}
+                  className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition-colors ${
+                    selectedCategory === c.id
+                      ? 'bg-[var(--accent-sage)] border-[var(--accent-sage)] text-white'
+                      : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Wisdom Cards */}
+            <div className="flex flex-col gap-3">
+              {filteredItems.map(item => {
+                const isDue = !item.nextReviewDue || item.nextReviewDue <= today;
+
+                return (
+                  <div
+                    key={item.id}
+                    className="p-4 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex flex-col gap-3"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="text-sm font-extrabold text-[var(--text-primary)]">
+                            {item.title}
+                          </h4>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--surface-card)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
+                            {item.category}
+                          </span>
+                          {isDue && (
+                            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/30">
+                              Due for Recall
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-[var(--text-secondary)] mt-1.5 leading-relaxed">
+                          {item.summary}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => playSpeech(`${item.title}. ${item.summary}`)}
+                        aria-label={`Read ${item.title} aloud`}
+                        title="Read Aloud"
+                        className="min-w-[44px] min-h-[44px] p-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-amber)] transition-colors flex items-center justify-center shrink-0"
+                      >
+                        <Volume2 className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {item.whyNote && (
+                      <div className="p-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)]">
+                        <strong>Practical application:</strong> {item.whyNote}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] text-xs">
+                      <div className="text-[11px] text-[var(--text-muted)]">
+                        {item.nextReviewDue ? `Next review: ${item.nextReviewDue}` : 'Not scheduled yet'}
+                        {item.teachBackCount ? ` · ${item.teachBackCount} session${item.teachBackCount > 1 ? 's' : ''}` : ''}
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleScheduleLearnItem(item)}
+                          className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--accent-amber)] text-xs font-bold transition-colors flex items-center gap-1"
+                        >
+                          <Clock className="w-3.5 h-3.5" />
+                          <span>Schedule</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleStartTopicRecall(item)}
+                          className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[var(--accent-sage)] text-white text-xs font-bold hover:opacity-95 transition-colors flex items-center gap-1.5"
+                        >
+                          <BookOpen className="w-3.5 h-3.5" />
+                          <span>Practice Recall</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 };
