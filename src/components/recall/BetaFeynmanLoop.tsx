@@ -84,12 +84,18 @@ export const BetaFeynmanLoop: React.FC<BetaFeynmanLoopProps> = ({
   const [modeId, setModeId] = useState<FeynmanPromptModeId>('explain_simply');
   const [showMoreModes, setShowMoreModes] = useState(false);
   const [loopStep, setLoopStep] = useState<'retrieve' | 'feedback'>('retrieve');
+  const [answerModality, setAnswerModality] = useState<'text' | 'voice'>('text');
+  const [isListening, setIsListening] = useState(false);
   const [draftAnswer, setDraftAnswer] = useState('');
   const [confidence, setConfidence] = useState<1 | 2 | 3 | 4 | 5 | undefined>(3);
   const [missingPieceNote, setMissingPieceNote] = useState('');
   const [difficulty, setDifficulty] = useState<'easy' | 'okay' | 'hard' | undefined>(undefined);
   const [reviewChoice, setReviewChoice] = useState<FeynmanReviewChoice>('few_days');
   const [justSavedLabel, setJustSavedLabel] = useState<string | null>(null);
+
+  const hasSpeechRecognition =
+    typeof window !== 'undefined' &&
+    Boolean((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
 
   const activeTopic: FeynmanDeckTopic | null = useMemo(() => {
     if (customTopic && (selectedTopicId === customTopic.id || internalTopicId === customTopic.id || deck.length === 0)) {
@@ -201,8 +207,10 @@ export const BetaFeynmanLoop: React.FC<BetaFeynmanLoopProps> = ({
       topicId: activeTopic.id,
       promptType: modeId,
       promptText,
-      answer: draftAnswer.trim() || undefined,
-      modality: 'text',
+      answer:
+        draftAnswer.trim() ||
+        (answerModality === 'voice' ? '(Explained aloud)' : undefined),
+      modality: answerModality,
       confidence,
       difficulty,
       feedbackViewed: true,
@@ -561,19 +569,93 @@ export const BetaFeynmanLoop: React.FC<BetaFeynmanLoopProps> = ({
           {/* STEP 1: RETRIEVE + CONFIDENCE BEFORE REVEAL */}
           {loopStep === 'retrieve' && (
             <div className="flex flex-col gap-3.5">
+              {/* Retrieval Input Modality Selector (Text Note vs Spoken Aloud) */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-0.5 gap-1" role="group" aria-label="Answer input mode">
+                  <button
+                    type="button"
+                    aria-pressed={answerModality === 'text'}
+                    onClick={() => {
+                      soundManager.playChime('click');
+                      setAnswerModality('text');
+                    }}
+                    className={`min-h-[44px] px-3 rounded-lg text-xs font-bold transition-all ${
+                      answerModality === 'text'
+                        ? 'bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    Write brief note
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={answerModality === 'voice'}
+                    onClick={() => {
+                      soundManager.playChime('click');
+                      setAnswerModality('voice');
+                    }}
+                    className={`min-h-[44px] px-3 rounded-lg text-xs font-bold transition-all ${
+                      answerModality === 'voice'
+                        ? 'bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    Spoke aloud
+                  </button>
+                </div>
+
+                {answerModality === 'voice' && hasSpeechRecognition && (
+                  <button
+                    type="button"
+                    disabled={isListening}
+                    onClick={() => {
+                      const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+                      if (!SpeechRec) return;
+                      try {
+                        const rec = new SpeechRec();
+                        rec.lang = 'en-US';
+                        rec.interimResults = false;
+                        rec.maxAlternatives = 1;
+                        setIsListening(true);
+                        rec.onresult = (event: any) => {
+                          const transcript = event?.results?.[0]?.[0]?.transcript;
+                          if (transcript) {
+                            setDraftAnswer(prev => (prev ? `${prev.trim()} ${transcript}` : transcript));
+                          }
+                        };
+                        rec.onerror = () => setIsListening(false);
+                        rec.onend = () => setIsListening(false);
+                        rec.start();
+                      } catch {
+                        setIsListening(false);
+                      }
+                    }}
+                    className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--accent-sage)] hover:border-[var(--accent-sage)] disabled:opacity-50"
+                  >
+                    {isListening ? 'Listening...' : 'Dictate note'}
+                  </button>
+                )}
+              </div>
+
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="feynman-short-answer"
                   className="text-xs font-bold text-[var(--text-primary)]"
                 >
-                  Short retrieval draft (~30 seconds, no essay needed)
+                  {answerModality === 'voice'
+                    ? 'Explain aloud for ~30 seconds (optional short summary below)'
+                    : 'Short retrieval draft (~30 seconds, no essay needed)'}
                 </label>
                 <textarea
                   id="feynman-short-answer"
                   value={draftAnswer}
                   onChange={e => setDraftAnswer(e.target.value)}
                   rows={3}
-                  placeholder="Write 1–3 plain sentences from memory before checking the reference..."
+                  placeholder={
+                    answerModality === 'voice'
+                      ? 'Optional: jot any key phrase from what you just explained aloud...'
+                      : 'Write 1–3 plain sentences from memory before checking the reference...'
+                  }
                   className="w-full p-3 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-sage)] resize-y leading-relaxed"
                 />
               </div>

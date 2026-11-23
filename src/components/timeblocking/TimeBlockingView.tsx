@@ -1809,7 +1809,7 @@ export const TimeBlockingView: React.FC = () => {
 
         {/* 3. Mandatory Pending Check-Ins Banner (Per Spec Priority 1: Accountability Queue) */}
         {pendingCheckInTasks.length > 0 && (
-          <div className="p-3.5 rounded-2xl bg-amber-500/10 border-2 border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-pulse-gentle">
+          <div className="p-3.5 rounded-2xl bg-amber-500/10 border-2 border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
               <span className="text-xl shrink-0 mt-0.5">🔔</span>
               <div>
@@ -1945,14 +1945,14 @@ export const TimeBlockingView: React.FC = () => {
                     {/* Live System Clock Now Line before the first upcoming task */}
                     {isToday && isSyncWithSystem && index === 0 && currentMinutes < taskStartMins && (
                       <div className="flex items-center gap-2 px-1 py-1 text-rose-500 font-mono text-[10px] font-bold">
-                        <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+                        <span className="w-2 h-2 rounded-full bg-rose-500" />
                         <span>NOW ({systemClockTimeStr})</span>
                         <div className="flex-1 h-px bg-rose-500/30" />
                       </div>
                     )}
                     {isToday && isSyncWithSystem && index > 0 && currentMinutes >= parseTimeMinutes(timelineTasks[index - 1].plannedEndTime || '00:00') && currentMinutes < taskStartMins && (
                       <div className="flex items-center gap-2 px-1 py-1 text-rose-500 font-mono text-[10px] font-bold">
-                        <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+                        <span className="w-2 h-2 rounded-full bg-rose-500" />
                         <span>NOW ({systemClockTimeStr})</span>
                         <div className="flex-1 h-px bg-rose-500/30" />
                       </div>
@@ -1992,7 +1992,7 @@ export const TimeBlockingView: React.FC = () => {
                                 {duration}m
                               </span>
                               {isCurrentLive && (
-                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500 text-white font-black animate-pulse">
+                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500 text-white font-black">
                                   ACTIVE NOW
                                 </span>
                               )}
@@ -2251,7 +2251,7 @@ export const TimeBlockingView: React.FC = () => {
                           {formatTimeSlotLabel(slot)}
                         </span>
                         {isCurrent && (
-                          <span className="text-[9px] px-2 py-0.5 rounded-md bg-[var(--accent-sage)] text-white font-black uppercase tracking-wider animate-pulse flex items-center gap-1">
+                          <span className="text-[9px] px-2 py-0.5 rounded-md bg-[var(--accent-sage)] text-white font-black uppercase tracking-wider flex items-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-white" />
                             <span>Active Slot</span>
                           </span>
@@ -2481,7 +2481,7 @@ export const TimeBlockingView: React.FC = () => {
                                     </span>
                                   </div>
                                   {isCurrent && (
-                                    <span className="text-[var(--accent-amber)] font-bold animate-pulse flex items-center gap-1">
+                                    <span className="text-[var(--accent-amber)] font-bold flex items-center gap-1">
                                       <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-amber)]" />
                                       <span>{nowMinutesInSlot}m elapsed</span>
                                     </span>
@@ -2500,7 +2500,7 @@ export const TimeBlockingView: React.FC = () => {
                                   {/* Colored block fill */}
                                   <div
                                     className={`h-full rounded-md transition-all duration-300 ${
-                                      task.completed ? 'bg-[var(--accent-sage)]' : 'bg-gradient-to-r from-[var(--accent-amber)] to-[var(--accent-coral)]'
+                                      task.completed ? 'bg-[var(--accent-sage)]' : 'bg-[var(--accent-amber)]'
                                     }`}
                                     style={{
                                       width: `${Math.min(100, Math.max(10, (duration / 60) * 100))}%`
@@ -2510,7 +2510,7 @@ export const TimeBlockingView: React.FC = () => {
                                   {/* Live current minute cursor indicator if this is active slot */}
                                   {isCurrent && (
                                     <div
-                                      className="absolute top-0 bottom-0 w-1.5 bg-[var(--accent-amber)] rounded-full shadow-xs animate-pulse z-10"
+                                      className="absolute top-0 bottom-0 w-1.5 bg-[var(--accent-amber)] rounded-full shadow-xs z-10"
                                       style={{ left: `${Math.min(99, Math.max(1, (nowMinutesInSlot / 60) * 100))}%` }}
                                     />
                                   )}

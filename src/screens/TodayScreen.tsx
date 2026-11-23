@@ -42,6 +42,7 @@ import { EntityIcon } from '../components/common/EntityIcon';
 import { parseLocalDateTime, formatOffsetLabel } from '../utils/horizonPlanningEngine';
 import { TodaysSystemCard } from '../components/systems/TodaysSystemCard';
 import { selectTodayLayers } from '../utils/betaViewModels';
+import type { SystemConditionMode } from '../types/systems';
 
 
 export const TodayScreen: React.FC = () => {
@@ -80,6 +81,7 @@ export const TodayScreen: React.FC = () => {
   const [isFrictionModalOpen, setIsFrictionModalOpen] = useState<boolean>(false);
   const [isHorizonModalOpen, setIsHorizonModalOpen] = useState<boolean>(false);
   const [horizonToEdit, setHorizonToEdit] = useState<FutureHorizonPlan | null>(null);
+  const [systemCondition, setSystemCondition] = useState<SystemConditionMode>('normal');
   const [frictionTarget, setFrictionTarget] = useState<{
     taskId: string;
     taskTitle: string;
@@ -160,8 +162,16 @@ export const TodayScreen: React.FC = () => {
     return getTodayFocusSummary(state, today);
   }, [state, today]);
 
-  // Today's 3-Layer Command Center View Model
-  const todayLayers = useMemo(() => selectTodayLayers(state, today), [state, today]);
+  // Today's 3-Layer Command Center View Model (synchronized with live condition mode)
+  const nowMinutes = useMemo(() => {
+    const d = new Date();
+    return d.getHours() * 60 + d.getMinutes();
+  }, [today, state.ev.length, state.timeBlocks?.length]);
+
+  const todayLayers = useMemo(
+    () => selectTodayLayers(state, today, nowMinutes, systemCondition),
+    [state, today, nowMinutes, systemCondition]
+  );
 
   // Combined Agenda / Timeline Items - Strictly real scheduled blocks (zero fake samples)
   const todayScheduleBlocks = useMemo(() => {
@@ -257,19 +267,20 @@ export const TodayScreen: React.FC = () => {
             </div>
           </div>
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               toggleMvdMode();
             }}
-            className="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-black shrink-0 active:scale-95 transition-all"
+            className="min-h-[44px] px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shrink-0 active:scale-95 transition-all"
           >
             Exit MVD
           </button>
         </div>
       )}
 
-      {/* 1. Daily Greeting Banner */}
-      <section aria-label="Daily greeting" className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#FED7AA]/40 via-[#FFEDD5]/20 to-[var(--surface-card)] dark:from-[#2D2318] dark:via-[#1E1A17] dark:to-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] p-4 sm:p-5 transition-all">
+      {/* 1. Daily Greeting & Real-Life State Context */}
+      <section aria-label="Daily greeting" className="relative overflow-hidden rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] p-4 sm:p-5 transition-all">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 mb-1 flex-wrap">
@@ -279,120 +290,174 @@ export const TodayScreen: React.FC = () => {
               </span>
               <span className="text-[10px] text-[var(--text-muted)]">•</span>
               <span className="text-xs font-semibold text-[var(--text-muted)] truncate">
-                Lv.{level} {rankTitle}
+                {greeting} · Lv.{level} {rankTitle}
               </span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-black text-[var(--text-primary)] tracking-tight leading-tight">
-              {greeting}
+            <h2 className="text-lg sm:text-xl font-black text-[var(--text-primary)] tracking-tight leading-tight">
+              {todayLayers.stateHeadline}
             </h2>
-            <p className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)] mt-0.5 leading-snug">
-              {subGreeting}
+            <p className="text-xs sm:text-sm font-medium text-[var(--text-secondary)] mt-0.5 leading-snug">
+              {todayLayers.stateSubcopy}
             </p>
           </div>
 
           {/* Compact Streak Badge */}
-          <div className="px-2.5 sm:px-3 py-1.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs flex items-center gap-1.5 text-xs font-black text-[var(--accent-amber)] shrink-0">
+          <div className="px-2.5 sm:px-3 py-1.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] shadow-xs flex items-center gap-1.5 text-xs font-black text-[var(--accent-amber)] shrink-0">
             <Flame className="w-4 h-4 fill-[var(--accent-amber)] text-[var(--accent-amber)]" />
-            <span>{state.dailyThreeStreak.cur}d streak</span>
+            <span>{state.dailyThreeStreak.cur}d</span>
           </div>
         </div>
       </section>
 
-      {/* LAYER 1 (HERO): Today's Primary Life System */}
-      <TodaysSystemCard
-        onOpenSystemsTab={() => {
-          soundManager.playChime('click');
-          setActiveTab('systems');
-        }}
-        onLogFriction={(systemId, systemName) => {
-          soundManager.playChime('click');
-          setFrictionTarget({
-            taskId: systemId,
-            taskTitle: systemName,
-          });
-          setIsFrictionModalOpen(true);
-        }}
-      />
+      {/* LAYER 1 (HERO): Today's Primary Life System OR Calm Empty State */}
+      {todayLayers.layer1.system ? (
+        <TodaysSystemCard
+          condition={systemCondition}
+          onConditionChange={setSystemCondition}
+          onOpenSystemsTab={() => {
+            soundManager.playChime('click');
+            setActiveTab('systems');
+          }}
+          onLogFriction={(systemId, systemName) => {
+            soundManager.playChime('click');
+            setFrictionTarget({
+              taskId: systemId,
+              taskTitle: systemName,
+            });
+            setIsFrictionModalOpen(true);
+          }}
+        />
+      ) : (
+        <section
+          aria-label="Set up your first Life System"
+          className="glass-card rounded-[1.75rem] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 shadow-[var(--shadow-card)] flex flex-col gap-3"
+        >
+          <div className="flex items-start gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] border border-[var(--accent-sage)]/30 flex items-center justify-center text-xl shrink-0">
+              ⚙️
+            </div>
+            <div className="min-w-0 flex-1">
+              <span className="text-[11px] font-black uppercase tracking-wider text-[var(--accent-sage)]">
+                Layer 1 · Life Systems
+              </span>
+              <h3 className="text-base font-black text-[var(--text-primary)] mt-0.5">
+                Start with one repeatable Life System
+              </h3>
+              <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
+                Define a smallest useful action for hard days, a standard version, and a gentle recovery path — then link your existing habits or reminders.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playChime('click');
+                setActiveTab('systems');
+              }}
+              className="min-h-[44px] px-4 py-2.5 rounded-2xl bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white text-xs font-black flex items-center gap-2 shadow-xs hover:opacity-95 transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Set up first system</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playChime('click');
+                openQuickAdd('task');
+              }}
+              className="min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition-all"
+            >
+              + Quick Task
+            </button>
+          </div>
+        </section>
+      )}
 
-      {/* 2. Quick Access: 5 Concise Action Buttons (Visual Reference Pattern A & B) */}
+      {/* 2. LAYER 3: Quick Access to Core Workflows */}
       <nav aria-label="Quick action shortcuts" className="flex flex-col gap-1.5 px-1">
         <span className="text-[11px] font-black uppercase tracking-wider text-[var(--text-muted)]">
           Quick Access
         </span>
         <div className="grid grid-cols-5 gap-1.5 sm:gap-2 py-1">
-          {/* Button 1: Tasks */}
+          {/* Button 1: Systems */}
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
-              openQuickAdd('task');
+              setActiveTab('systems');
             }}
-            className="flex flex-col items-center gap-1 group active:scale-95 transition-transform min-w-0"
+            className="min-h-[44px] flex flex-col items-center gap-1 group active:scale-95 transition-transform min-w-0"
           >
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
-              <Check className="w-5 h-5 stroke-[2.8]" />
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
+              <Settings2 className="w-5 h-5 stroke-[2.4]" />
             </div>
             <span className="text-[10px] sm:text-[11px] font-bold text-[var(--text-primary)] text-center leading-tight truncate w-full px-0.5">
-              Tasks
+              Systems
             </span>
           </button>
 
-          {/* Button 2: Time Block (Schedule) */}
+          {/* Button 2: Time Blocking */}
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               setActiveTab('timeblocking');
             }}
-            className="flex flex-col items-center gap-1 group active:scale-95 transition-transform min-w-0"
+            className="min-h-[44px] flex flex-col items-center gap-1 group active:scale-95 transition-transform min-w-0"
           >
             <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800 text-orange-600 dark:text-orange-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
               <Clock className="w-5 h-5 stroke-[2.4]" />
             </div>
             <span className="text-[10px] sm:text-[11px] font-bold text-[var(--text-primary)] text-center leading-tight truncate w-full px-0.5">
-              Schedule
+              Time Block
             </span>
           </button>
 
-          {/* Button 3: Goals */}
+          {/* Button 3: Feynman Recall */}
           <button
-            onClick={() => {
-              soundManager.playChime('click');
-              setActiveTab('growth');
-            }}
-            className="flex flex-col items-center gap-1 group active:scale-95 transition-transform min-w-0"
-          >
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-yellow-50 dark:bg-yellow-950/40 border border-yellow-200 dark:border-yellow-800 text-yellow-600 dark:text-yellow-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
-              <Target className="w-5 h-5 stroke-[2.4]" />
-            </div>
-            <span className="text-[10px] sm:text-[11px] font-bold text-[var(--text-primary)] text-center leading-tight truncate w-full px-0.5">
-              Goals
-            </span>
-          </button>
-
-          {/* Button 4: Learn */}
-          <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               setActiveTab('learn');
             }}
-            className="flex flex-col items-center gap-1 group active:scale-95 transition-transform min-w-0"
+            className="min-h-[44px] flex flex-col items-center gap-1 group active:scale-95 transition-transform min-w-0"
           >
             <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-purple-600 dark:text-purple-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
-              <BookOpen className="w-5 h-5 stroke-[2.4]" />
+              <Brain className="w-5 h-5 stroke-[2.4]" />
             </div>
             <span className="text-[10px] sm:text-[11px] font-bold text-[var(--text-primary)] text-center leading-tight truncate w-full px-0.5">
-              Learn
+              Recall
+            </span>
+          </button>
+
+          {/* Button 4: Mind Map */}
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playChime('click');
+              setActiveTab('mindmap');
+            }}
+            className="min-h-[44px] flex flex-col items-center gap-1 group active:scale-95 transition-transform min-w-0"
+          >
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
+              <Compass className="w-5 h-5 stroke-[2.4]" />
+            </div>
+            <span className="text-[10px] sm:text-[11px] font-bold text-[var(--text-primary)] text-center leading-tight truncate w-full px-0.5">
+              Mind Map
             </span>
           </button>
 
           {/* Button 5: Alerts / Reminders */}
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               setIsReminderModalOpen(true);
             }}
-            className="flex flex-col items-center gap-1 group active:scale-95 transition-transform min-w-0"
+            className="min-h-[44px] flex flex-col items-center gap-1 group active:scale-95 transition-transform min-w-0"
           >
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-sky-600 dark:text-sky-400 flex items-center justify-center shadow-xs group-hover:scale-105 transition-all">
               <Bell className="w-5 h-5 stroke-[2.4]" />
             </div>
             <span className="text-[10px] sm:text-[11px] font-bold text-[var(--text-primary)] text-center leading-tight truncate w-full px-0.5">
@@ -537,12 +602,14 @@ export const TodayScreen: React.FC = () => {
 
         {/* 2C. Next Real Reminder or Alarm Reference (Read-Only) */}
         {todayLayers.layer2.nextReminderRef ? (
-          <div
+          <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               setIsReminderModalOpen(true);
             }}
-            className="p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-amber)] transition-all cursor-pointer flex items-center justify-between gap-3 active:scale-99"
+            aria-label={`Open reminder ${todayLayers.layer2.nextReminderRef.title}`}
+            className="w-full min-h-[44px] text-left p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-amber)] transition-all cursor-pointer flex items-center justify-between gap-3 active:scale-[0.99]"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-[var(--accent-amber)] flex items-center justify-center shrink-0">
@@ -558,14 +625,16 @@ export const TodayScreen: React.FC = () => {
               </div>
             </div>
             <ChevronRight className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
-          </div>
+          </button>
         ) : nextReminder ? (
-          <div
+          <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               setIsReminderModalOpen(true);
             }}
-            className="p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-amber)] transition-all cursor-pointer flex items-center justify-between gap-3 active:scale-99"
+            aria-label={`Open reminder ${nextReminder.title}`}
+            className="w-full min-h-[44px] text-left p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-amber)] transition-all cursor-pointer flex items-center justify-between gap-3 active:scale-[0.99]"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-[var(--accent-amber)] flex items-center justify-center shrink-0">
@@ -581,7 +650,7 @@ export const TodayScreen: React.FC = () => {
               </div>
             </div>
             <ChevronRight className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
-          </div>
+          </button>
         ) : null}
       </section>
 

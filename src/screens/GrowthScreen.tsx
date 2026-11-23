@@ -135,15 +135,18 @@ export const GrowthScreen: React.FC = () => {
   const [childEmoji, setChildEmoji] = useState('🌱');
   const [childNature, setChildNature] = useState<'skill' | 'technique' | 'concept' | 'course' | 'habit'>('technique');
 
-  // Mind map zoom/selection
-  const [selectedPillarId, setSelectedPillarId] = useState<string>('learn');
+  // Contextual Bottom Sheet inline delete confirmation
+  const [confirmDeleteSkillId, setConfirmDeleteSkillId] = useState<string | null>(null);
 
   const rootPillars = state.nodes.filter(n => n.p === '0');
+  const activePractices = state.nodes.filter(n => n.p !== '0' && !n.isArchived);
 
   const isCheckedToday = (id: string) => {
     const today = DateUtils.todayStr();
     return state.ev.some(e => e.n === id && e.d === today);
   };
+  const doneTodayCount = activePractices.filter(n => isCheckedToday(n.id)).length;
+  const activeSystemsCount = (state.systems || []).filter(s => s.status === 'active').length;
 
   const handleAddChildSkill = () => {
     if (!selectedSkillForAction || !childName.trim()) return;
@@ -233,28 +236,23 @@ export const GrowthScreen: React.FC = () => {
       {/* 3. TAB 1: DOMAINS & LIFE EQUILIBRIUM (Screen #4 in Reference) */}
       {selectedCategory === 'domains' && (
         <div className="flex flex-col gap-4">
-          {/* Overall Growth Score Card matching Screen #4 */}
-          <div className="glass-card p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-[var(--surface-card-warm)] via-[var(--surface-card)] to-[var(--surface-card-warm)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {/* Domains & Pillars Live Activity Summary */}
+          <div className="glass-card p-4 sm:p-5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] border border-[var(--accent-sage)]/30 flex items-center justify-center text-xl font-black shrink-0 shadow-xs">
-                78%
+              <div className="min-w-[52px] h-12 px-2 rounded-2xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] border border-[var(--accent-sage)]/30 flex items-center justify-center text-sm font-black shrink-0 shadow-xs font-mono">
+                {doneTodayCount}/{activePractices.length}
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-base font-black text-[var(--text-primary)]">
-                    Overall Growth Equilibrium
-                  </h3>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-sage-light)] text-[var(--accent-sage)] font-bold">
-                    Balanced
-                  </span>
-                </div>
+                <h3 className="text-base font-black text-[var(--text-primary)]">
+                  Domains &amp; Practices Overview
+                </h3>
                 <p className="text-xs text-[var(--text-muted)]">
-                  Balanced momentum across mind, body & craft • Level {level} Sanctuary
+                  {rootPillars.length} pillars · {activeSystemsCount} active system{activeSystemsCount === 1 ? '' : 's'} · {doneTodayCount} completed today
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 self-start sm:self-auto">
+            <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
               <span className="text-xs font-bold text-[var(--accent-amber)] px-3 py-1.5 rounded-xl bg-[var(--accent-amber-light)] border border-[var(--accent-amber)]/25 shadow-2xs">
                 🔥 {state.dailyThreeStreak.cur}d streak
               </span>
@@ -274,16 +272,17 @@ export const GrowthScreen: React.FC = () => {
                 Pillars & Skill Tree Breakdown
               </span>
 
-              <div className="flex items-center gap-2">
-                <div className="flex items-center rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] p-0.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] p-0.5 flex-wrap">
                   <button
+                    type="button"
                     onClick={() => {
                       soundManager.playChime('click');
                       setSkillsViewMode('all');
                     }}
-                    className={`py-1 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+                    className={`min-h-[44px] py-1.5 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
                       skillsViewMode === 'all'
-                        ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                        ? 'bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white shadow-xs'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
@@ -291,13 +290,14 @@ export const GrowthScreen: React.FC = () => {
                     <span>All Pillars</span>
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       soundManager.playChime('click');
                       setSkillsViewMode('outline');
                     }}
-                    className={`py-1 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+                    className={`min-h-[44px] py-1.5 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
                       skillsViewMode === 'outline'
-                        ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                        ? 'bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white shadow-xs'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
@@ -305,13 +305,14 @@ export const GrowthScreen: React.FC = () => {
                     <span>Outline</span>
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       soundManager.playChime('click');
                       setSkillsViewMode('mindmap');
                     }}
-                    className={`py-1 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+                    className={`min-h-[44px] py-1.5 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
                       skillsViewMode === 'mindmap'
-                        ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                        ? 'bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white shadow-xs'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
@@ -322,12 +323,13 @@ export const GrowthScreen: React.FC = () => {
 
                 {/* Quick Pillar Creation Launcher */}
                 <button
+                  type="button"
                   onClick={() => {
                     soundManager.playChime('click');
                     setPillarToEdit(null);
                     setIsPillarModalOpen(true);
                   }}
-                  className="py-1 px-2.5 rounded-xl bg-[var(--accent-amber)] hover:opacity-95 text-xs font-bold text-white shadow-xs flex items-center gap-1 transition-all"
+                  className="min-h-[44px] py-1.5 px-3 rounded-xl bg-[var(--accent-amber)] hover:opacity-95 text-xs font-bold text-white shadow-xs flex items-center gap-1 transition-all"
                   title="Create Custom Pillar"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -444,25 +446,7 @@ export const GrowthScreen: React.FC = () => {
 
             {/* 3. MIND MAP VIEW */}
             {skillsViewMode === 'mindmap' && (
-              <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
-                <div className="flex items-center gap-2 mb-3">
-                  <span className="text-xs font-bold text-[var(--text-muted)]">Select Pillar:</span>
-                  <div className="flex items-center gap-1 flex-wrap">
-                    {rootPillars.map(p => (
-                      <button
-                        key={p.id}
-                        onClick={() => setSelectedPillarId(p.id)}
-                        className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all ${
-                          selectedPillarId === p.id
-                            ? 'bg-[var(--accent-sage)] text-white'
-                            : 'bg-[var(--surface-card-warm)] text-[var(--text-secondary)] border border-[var(--border-subtle)]'
-                        }`}
-                      >
-                        {p.e} {p.n}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+              <div className="p-3 sm:p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
                 <GlobalMindMapTree
                   onOpenAddSkill={(pillarId) => {
                     setDefaultParentForSkill(pillarId);
@@ -547,9 +531,15 @@ export const GrowthScreen: React.FC = () => {
 
       {/* CONTEXTUAL ACTION BOTTOM SHEET FOR SKILLS */}
       {selectedSkillForAction && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs">
-          <div className="absolute inset-0" onClick={() => setSelectedSkillForAction(null)} />
-          <div className="relative z-10 w-full max-w-md rounded-t-3xl bg-[var(--surface-card)] border-t border-[var(--border-subtle)] p-5 shadow-2xl flex flex-col gap-3">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs">
+          <div
+            className="absolute inset-0"
+            onClick={() => {
+              setSelectedSkillForAction(null);
+              setConfirmDeleteSkillId(null);
+            }}
+          />
+          <div className="relative z-10 w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-5 shadow-2xl flex flex-col gap-3">
             <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2">
                 <span className="text-xl">{selectedSkillForAction.e}</span>
@@ -563,8 +553,13 @@ export const GrowthScreen: React.FC = () => {
                 </div>
               </div>
               <button
-                onClick={() => setSelectedSkillForAction(null)}
-                className="w-8 h-8 rounded-full bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center"
+                type="button"
+                aria-label="Close skill actions"
+                onClick={() => {
+                  setSelectedSkillForAction(null);
+                  setConfirmDeleteSkillId(null);
+                }}
+                className="min-w-[44px] min-h-[44px] rounded-full bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -574,72 +569,99 @@ export const GrowthScreen: React.FC = () => {
             <div className="flex flex-col gap-2 mt-1">
               {/* Action 1: Add Child Sub-skill */}
               <button
+                type="button"
                 onClick={() => setIsAddChildOpen(true)}
-                className="flex items-center gap-3 p-3 rounded-2xl bg-[#242D29] border border-[#384A41] hover:border-[#3D7D62] text-left transition-all light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                className="min-h-[44px] flex items-center gap-3 p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] text-left transition-all"
               >
-                <Plus className="w-4 h-4 text-[#3D7D62]" />
+                <Plus className="w-4 h-4 text-[var(--accent-sage)] shrink-0" />
                 <div>
-                  <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">Add Sub-Skill</div>
-                  <div className="text-[10px] text-[#859A90] light:text-[#5C655E]">Nest a new technique or micro-habit underneath</div>
+                  <div className="text-xs font-bold text-[var(--text-primary)]">Add Sub-Skill</div>
+                  <div className="text-[11px] text-[var(--text-muted)]">Nest a new technique or micro-habit underneath</div>
                 </div>
               </button>
 
               {/* Action 2: Check-in / Toggle */}
               <button
+                type="button"
                 onClick={() => {
                   soundManager.playChime('success');
                   toggleHabit(selectedSkillForAction.id);
                   setSelectedSkillForAction(null);
                 }}
-                className="flex items-center gap-3 p-3 rounded-2xl bg-[#242D29] border border-[#384A41] hover:border-[#3D7D62] text-left transition-all light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                className="min-h-[44px] flex items-center gap-3 p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] text-left transition-all"
               >
-                <Check className="w-4 h-4 text-[#E5A93C]" />
+                <Check className="w-4 h-4 text-[var(--accent-amber)] shrink-0" />
                 <div>
-                  <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">Check In Today (+15 XP)</div>
-                  <div className="text-[10px] text-[#859A90] light:text-[#5C655E]">Log habit repetition for today</div>
+                  <div className="text-xs font-bold text-[var(--text-primary)]">Check In Today</div>
+                  <div className="text-[11px] text-[var(--text-muted)]">Log practice repetition for today</div>
                 </div>
               </button>
 
               {/* Action 3: Edit Skill */}
               <button
+                type="button"
                 onClick={() => {
                   setSkillToEdit(selectedSkillForAction);
                   setIsSkillModalOpen(true);
                   setSelectedSkillForAction(null);
                 }}
-                className="flex items-center gap-3 p-3 rounded-2xl bg-[#242D29] border border-[#384A41] hover:border-[#3D7D62] text-left transition-all light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                className="min-h-[44px] flex items-center gap-3 p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] text-left transition-all"
               >
-                <Edit2 className="w-4 h-4 text-[#859A90]" />
+                <Edit2 className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
                 <div>
-                  <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">Edit Skill Details</div>
-                  <div className="text-[10px] text-[#859A90] light:text-[#5C655E]">Rename, change nature, routine window, anchor cue & notes</div>
+                  <div className="text-xs font-bold text-[var(--text-primary)]">Edit Skill Details</div>
+                  <div className="text-[11px] text-[var(--text-muted)]">Rename, change nature, routine window, anchor cue &amp; notes</div>
                 </div>
               </button>
 
-              {/* Action 4: Delete Skill */}
+              {/* Action 4: Delete Skill with Inline Confirmation (No window.confirm) */}
               {selectedSkillForAction.p !== '0' && (
-                <button
-                  onClick={() => {
-                    if (confirm(`Remove skill "${selectedSkillForAction.n}"?`)) {
-                      deleteSkillNode(selectedSkillForAction.id);
-                      setSelectedSkillForAction(null);
-                    }
-                  }}
-                  className="flex items-center gap-3 p-3 rounded-2xl bg-red-950/30 border border-red-800/40 hover:border-red-600 text-left transition-all"
-                >
-                  <Trash2 className="w-4 h-4 text-red-400" />
-                  <div>
-                    <div className="text-xs font-bold text-red-400">Delete Skill</div>
-                    <div className="text-[10px] text-red-300/70">Remove from skill tree</div>
+                confirmDeleteSkillId === selectedSkillForAction.id ? (
+                  <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/35 flex flex-col gap-2">
+                    <div className="text-xs font-bold text-rose-600 dark:text-rose-300">
+                      Remove "{selectedSkillForAction.n}"? Completion history stays intact.
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          deleteSkillNode(selectedSkillForAction.id);
+                          setConfirmDeleteSkillId(null);
+                          setSelectedSkillForAction(null);
+                        }}
+                        className="min-h-[44px] flex-1 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+                      >
+                        Confirm delete
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteSkillId(null)}
+                        className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-primary)]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
                   </div>
-                </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteSkillId(selectedSkillForAction.id)}
+                    className="min-h-[44px] flex items-center gap-3 p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 hover:border-rose-500 text-left transition-all"
+                  >
+                    <Trash2 className="w-4 h-4 text-rose-500 shrink-0" />
+                    <div>
+                      <div className="text-xs font-bold text-rose-600 dark:text-rose-400">Delete Skill</div>
+                      <div className="text-[11px] text-rose-600/80 dark:text-rose-300/80">Remove from skill tree</div>
+                    </div>
+                  </button>
+                )
               )}
             </div>
 
             {/* Nested Add Sub-skill form if open */}
             {isAddChildOpen && (
-              <div className="mt-2 p-3 rounded-2xl bg-[#121413] border border-[#384A41] flex flex-col gap-2 light:bg-[#FAF9F5] light:border-[#E5E3DA]">
-                <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
+              <div className="mt-2 p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex flex-col gap-2">
+                <div className="text-xs font-bold text-[var(--text-primary)]">
                   Add Child to {selectedSkillForAction.n}
                 </div>
                 <div className="flex gap-2">
@@ -647,26 +669,30 @@ export const GrowthScreen: React.FC = () => {
                     type="text"
                     value={childEmoji}
                     onChange={e => setChildEmoji(e.target.value)}
-                    className="w-12 text-center p-2 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs light:bg-white"
+                    aria-label="Sub-skill icon"
+                    className="w-12 min-h-[44px] text-center p-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)]"
                   />
                   <input
                     type="text"
                     value={childName}
                     onChange={e => setChildName(e.target.value)}
                     placeholder="Sub-skill name..."
-                    className="flex-1 p-2 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-none focus:border-[#3D7D62] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                    aria-label="Sub-skill name"
+                    className="flex-1 min-h-[44px] p-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-sage)]"
                   />
                 </div>
                 <div className="flex justify-end gap-2 mt-1">
                   <button
+                    type="button"
                     onClick={() => setIsAddChildOpen(false)}
-                    className="py-1 px-3 rounded-lg text-xs font-bold text-[#859A90]"
+                    className="min-h-[44px] py-1 px-3 rounded-lg text-xs font-bold text-[var(--text-muted)]"
                   >
                     Cancel
                   </button>
                   <button
+                    type="button"
                     onClick={handleAddChildSkill}
-                    className="py-1 px-4 rounded-lg bg-[#3D7D62] text-white text-xs font-bold"
+                    className="min-h-[44px] py-1 px-4 rounded-lg bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white text-xs font-bold"
                   >
                     Save
                   </button>

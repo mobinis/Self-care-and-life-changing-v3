@@ -27,6 +27,8 @@ import { EntityIcon } from '../common/EntityIcon';
 interface TodaysSystemCardProps {
   onOpenSystemsTab?: () => void;
   onLogFriction?: (systemId: string, systemName: string) => void;
+  condition?: SystemConditionMode;
+  onConditionChange?: (condition: SystemConditionMode) => void;
 }
 
 const CONDITION_OPTIONS: Array<{ id: SystemConditionMode; label: string }> = [
@@ -42,6 +44,8 @@ const CONDITION_OPTIONS: Array<{ id: SystemConditionMode; label: string }> = [
 export const TodaysSystemCard: React.FC<TodaysSystemCardProps> = ({
   onOpenSystemsTab,
   onLogFriction,
+  condition: controlledCondition,
+  onConditionChange,
 }) => {
   const {
     state,
@@ -55,7 +59,12 @@ export const TodaysSystemCard: React.FC<TodaysSystemCardProps> = ({
     showToast,
   } = useApp();
 
-  const [condition, setCondition] = useState<SystemConditionMode>('normal');
+  const [internalCondition, setInternalCondition] = useState<SystemConditionMode>('normal');
+  const condition = controlledCondition ?? internalCondition;
+  const setCondition = (next: SystemConditionMode) => {
+    setInternalCondition(next);
+    onConditionChange?.(next);
+  };
   const today = DateUtils.todayStr();
 
   const summaries = useMemo(() => {

@@ -26,7 +26,6 @@ import {
   Zap,
   Filter,
   Flame,
-  Volume2,
   Trash2,
   Edit2
 } from 'lucide-react';
@@ -36,8 +35,7 @@ export const ThingsILearnedView: React.FC = () => {
     learnedItems,
     reviewLearnedItem,
     deleteLearnedItem,
-    triggerAlarmPreview,
-    showToast
+    setActiveTab,
   } = useApp();
 
   const [activeMode, setActiveMode] = useState<'deck' | 'journal'>('deck');
@@ -128,26 +126,27 @@ export const ThingsILearnedView: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <button
+              type="button"
               onClick={() => {
                 soundManager.playChime('click');
-                triggerAlarmPreview('Knowledge Review Pop-Up Alert');
+                setActiveTab('learn');
               }}
-              title="Test Full-Screen Alarm Pop-Up"
-              className="py-2 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5"
+              className="min-h-[44px] py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] hover:border-[var(--accent-sage)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5"
             >
-              <Volume2 className="w-3.5 h-3.5" />
-              <span className="hidden xs:inline">Test Alarm Pop-Up</span>
+              <Brain className="w-4 h-4 text-[var(--accent-sage)]" />
+              <span>Feynman Loop</span>
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 soundManager.playChime('click');
                 setItemToEdit(null);
                 setIsEditModalOpen(true);
               }}
-              className="py-2 px-3.5 rounded-xl bg-[var(--accent-sage)] hover:opacity-90 text-white text-xs font-black shadow-xs transition-all active:scale-95 flex items-center gap-1.5"
+              className="min-h-[44px] py-2 px-3.5 rounded-xl bg-[var(--accent-sage)] dark:bg-[#2D6A4F] hover:opacity-90 text-white text-xs font-black shadow-xs transition-all active:scale-95 flex items-center gap-1.5"
             >
               <Plus className="w-4 h-4" />
               <span>Record Lesson</span>
@@ -158,33 +157,35 @@ export const ThingsILearnedView: React.FC = () => {
         {/* Dual Mode Switcher Tabs */}
         <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)]">
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               setActiveMode('deck');
             }}
-            className={`py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+            className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
               activeMode === 'deck'
                 ? 'bg-[var(--surface-card)] text-[var(--accent-amber)] shadow-xs border border-[var(--border-subtle)]'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <Sparkles className="w-4 h-4" />
-            <span>Active Recall Deck ({dueItems.length} Due)</span>
+            <Sparkles className="w-4 h-4 shrink-0" />
+            <span className="truncate">Active Recall Deck ({dueItems.length} Due)</span>
           </button>
 
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               setActiveMode('journal');
             }}
-            className={`py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+            className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
               activeMode === 'journal'
                 ? 'bg-[var(--surface-card)] text-[var(--accent-sage)] shadow-xs border border-[var(--border-subtle)]'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <BookOpen className="w-4 h-4" />
-            <span>Wisdom Journal ({learnedItems.length})</span>
+            <BookOpen className="w-4 h-4 shrink-0" />
+            <span className="truncate">Wisdom Journal ({learnedItems.length})</span>
           </button>
         </div>
       </section>
@@ -232,15 +233,17 @@ export const ThingsILearnedView: React.FC = () => {
               </div>
 
               {/* The Interactive Flippable Flashcard */}
-              <div
+              <button
+                type="button"
                 onClick={() => {
                   soundManager.playChime('click');
                   setIsCardFlipped(prev => !prev);
                 }}
-                className={`relative min-h-[260px] p-6 rounded-3xl border transition-all cursor-pointer flex flex-col justify-between shadow-[var(--shadow-card)] ${
+                aria-label={isCardFlipped ? 'Flip card back to recall prompt' : 'Flip card to reveal answer'}
+                className={`w-full text-left relative min-h-[260px] p-6 rounded-3xl border transition-all cursor-pointer flex flex-col justify-between shadow-[var(--shadow-card)] ${
                   isCardFlipped
-                    ? 'bg-gradient-to-br from-[var(--surface-card)] to-[var(--accent-sage-light)]/40 border-[var(--accent-sage)]/50'
-                    : 'bg-gradient-to-br from-[var(--surface-card)] to-[var(--accent-amber-light)]/40 border-[var(--border-subtle)] hover:border-[var(--accent-amber)]/50'
+                    ? 'bg-[var(--surface-card)] border-[var(--accent-sage)]'
+                    : 'bg-[var(--surface-card)] border-[var(--border-subtle)] hover:border-[var(--accent-amber)]/60'
                 }`}
               >
                 {/* Top Card Kicker */}
@@ -288,10 +291,10 @@ export const ThingsILearnedView: React.FC = () => {
                 </div>
 
                 {/* Bottom Card Footer */}
-                <div className="text-center text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                <div className="w-full text-center text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider">
                   {isCardFlipped ? 'Tap to flip back' : 'Tap to reveal takeaway & self-score'}
                 </div>
-              </div>
+              </button>
 
               {/* SM-2 Recall Self-Scoring Buttons (Shown when flipped) */}
               {isCardFlipped && (
@@ -423,23 +426,27 @@ export const ThingsILearnedView: React.FC = () => {
                           <Bookmark className="w-3.5 h-3.5 fill-[var(--accent-amber)] text-[var(--accent-amber)]" />
                         )}
                         <button
+                          type="button"
                           onClick={() => {
                             soundManager.playChime('click');
                             setItemToEdit(item);
                             setIsEditModalOpen(true);
                           }}
-                          className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-card-warm)]"
+                          aria-label={`Edit ${item.title}`}
+                          className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-card-warm)] flex items-center justify-center"
                         >
-                          <Edit2 className="w-3.5 h-3.5" />
+                          <Edit2 className="w-4 h-4" />
                         </button>
                         <button
+                          type="button"
                           onClick={() => {
                             soundManager.playChime('click');
                             deleteLearnedItem(item.id);
                           }}
-                          className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-500 hover:bg-[var(--surface-card-warm)]"
+                          aria-label={`Delete ${item.title}`}
+                          className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-muted)] hover:text-rose-500 hover:bg-[var(--surface-card-warm)] flex items-center justify-center"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                     </div>

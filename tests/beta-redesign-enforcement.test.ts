@@ -292,4 +292,51 @@ describe('Track 2 & Track 3: Phone-First UI Invariants, Calm Motion & Agenda Lin
     assert.equal(state.advancedReminders.length, 1);
     assert.equal(state.advancedReminders[0].title, 'Desk Bell');
   });
+
+  it('9. Resolves orphaned dead code, render-loop setState, fake 78% metrics, native confirm(), and stray alarm buttons', () => {
+    // 1. Orphaned duplicate BetaAgendaView.tsx must not exist
+    assert.equal(
+      fs.existsSync(path.join(ROOT, 'src/components/timeblocking/BetaAgendaView.tsx')),
+      false,
+      'Orphaned BetaAgendaView.tsx must remain deleted'
+    );
+
+    // 2. VirtualizedOrbitalCanvas must not call setRenderedCount / useState inside renderCanvas and must not animate-pulse
+    const orbitalSrc = readSrc('src/components/pillars/VirtualizedOrbitalCanvas.tsx');
+    assert.equal(orbitalSrc.includes('setRenderedCount'), false, 'VirtualizedOrbitalCanvas must not call setState in renderCanvas');
+    assert.equal(/animate-pulse|animate-bounce/.test(orbitalSrc), false, 'VirtualizedOrbitalCanvas must avoid animate-pulse');
+
+    // 3. ThingsILearnedView must not render stray Test Alarm Pop-Up button
+    const learnedSrc = readSrc('src/components/knowledge/ThingsILearnedView.tsx');
+    assert.equal(learnedSrc.includes('Test Alarm Pop-Up'), false, 'ThingsILearnedView must not render Test Alarm Pop-Up');
+    assert.equal(learnedSrc.includes('triggerAlarmPreview'), false, 'ThingsILearnedView must not invoke triggerAlarmPreview');
+
+    // 4. GrowthScreen must not contain hardcoded 78% Equilibrium score or native confirm()
+    const growthSrc = readSrc('src/screens/GrowthScreen.tsx');
+    assert.equal(growthSrc.includes('78%'), false, 'GrowthScreen must not hardcode fake 78% score');
+    assert.equal(/\bconfirm\s*\(/.test(growthSrc), false, 'GrowthScreen must not use browser window.confirm()');
+
+    // 5. TimeBlockingView & GoogleCalendarTimeGrid & GlobalMindMapTree must not use animate-ping / animate-pulse
+    for (const file of [
+      'src/components/timeblocking/TimeBlockingView.tsx',
+      'src/components/timeblocking/GoogleCalendarTimeGrid.tsx',
+      'src/components/pillars/GlobalMindMapTree.tsx',
+    ]) {
+      const src = readSrc(file);
+      assert.equal(/animate-pulse|animate-ping|animate-bounce/.test(src), false, `${file} must not use animate-pulse/ping/bounce`);
+    }
+
+    // 6. TodayScreen renders stateHeadline, Empty State Hero when no system exists, and Layer 3 links
+    const todaySrc = readSrc('src/screens/TodayScreen.tsx');
+    assert.ok(todaySrc.includes('todayLayers.stateHeadline'), 'TodayScreen must render todayLayers.stateHeadline');
+    assert.ok(todaySrc.includes('Set up first system'), 'TodayScreen must render Empty State CTA when no system is active');
+    assert.ok(
+      todaySrc.includes("setActiveTab('systems')") &&
+      todaySrc.includes("setActiveTab('timeblocking')") &&
+      todaySrc.includes("setActiveTab('learn')") &&
+      todaySrc.includes("setActiveTab('mindmap')"),
+      'TodayScreen Quick Access must link all 4 Layer 3 destinations (Systems, Time Block, Recall, Mind Map)'
+    );
+  });
 });
+

@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useCallback, useState } from 'react';
+import React, { useRef, useEffect, useCallback } from 'react';
 import { NodeItem } from '../../types';
 
 export interface FlatMindMapNode {
@@ -64,8 +64,8 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
   const connectionsRef = useRef(connections);
   const selectedNodeIdRef = useRef(selectedNodeId);
 
-  // Performance telemetry
-  const [renderedCount, setRenderedCount] = useState(0);
+  // DOM ref for visible count telemetry without triggering React re-renders inside renderCanvas
+  const renderedCountRef = useRef<HTMLSpanElement | null>(null);
 
   // RAF Throttling for 60 FPS mobile drag & pan
   const rafMoveRef = useRef<number | null>(null);
@@ -239,7 +239,9 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
     });
 
     ctx.restore();
-    setRenderedCount(rendered);
+    if (renderedCountRef.current) {
+      renderedCountRef.current.textContent = String(rendered);
+    }
   }, []);
 
   // Sync canvas size to container
@@ -408,14 +410,14 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
       className="relative w-full rounded-3xl bg-[#0D110F] border border-[#2B3530] overflow-hidden select-none touch-none shadow-sm flex items-center justify-center"
       style={{ height: isFullscreen ? 'calc(100vh - 120px)' : 'clamp(380px, 52vh, 520px)' }}
     >
-      {/* 60 FPS Virtualized Telemetry Badge */}
+      {/* 60 FPS Virtualized Status Overlay */}
       <div className="absolute top-4 left-4 z-10 flex flex-col gap-1 pointer-events-none bg-[#121614]/85 backdrop-blur-md p-2.5 rounded-2xl border border-[#384A41]/60 text-[10px] text-[#859A90] font-mono shadow-sm">
         <div className="flex items-center gap-1.5 font-bold text-emerald-400">
-          <span className={`w-2 h-2 rounded-full bg-emerald-400 ${reducedMotion ? '' : 'animate-pulse motion-reduce:animate-none'}`} />
+          <span className="w-2 h-2 rounded-full bg-emerald-400" />
           <span>Visual Map ({nodes.length} nodes)</span>
         </div>
         <div className="flex items-center gap-2 text-[9px] text-[#F4F7F4]/80">
-          <span>Visible: {renderedCount} / {nodes.length}</span>
+          <span>Visible: <span ref={renderedCountRef}>0</span> / {nodes.length}</span>
         </div>
       </div>
 

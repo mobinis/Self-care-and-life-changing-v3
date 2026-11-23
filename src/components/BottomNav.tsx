@@ -13,7 +13,18 @@ export const BottomNav: React.FC = () => {
 
   const isTodayActive = activeTab === 'today';
   const isTimeBlockActive = activeTab === 'timeblocking';
-  const isGrowthActive = activeTab === 'growth' || activeTab === 'body' || activeTab === 'workout' || activeTab === 'skills' || activeTab === 'learn' || activeTab === 'books' || activeTab === 'videos' || activeTab === 'studio';
+  const isGrowthActive =
+    activeTab === 'growth' ||
+    activeTab === 'systems' ||
+    activeTab === 'mindmap' ||
+    activeTab === 'things_learned' ||
+    activeTab === 'body' ||
+    activeTab === 'workout' ||
+    activeTab === 'skills' ||
+    activeTab === 'learn' ||
+    activeTab === 'books' ||
+    activeTab === 'videos' ||
+    activeTab === 'studio';
   const isInsightsActive = activeTab === 'insights' || activeTab === 'stats' || activeTab === 'reflect' || activeTab === 'journal' || activeTab === 'urge';
 
   return (

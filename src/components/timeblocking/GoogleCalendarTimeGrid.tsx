@@ -230,7 +230,7 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
               const m = roundedM % 60;
               onQuickCreateAtTime(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
             }}
-            className="min-h-[36px] px-2.5 py-1 rounded-xl bg-[var(--surface-card-warm)] hover:border-[var(--accent-amber)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-bold flex items-center gap-1 transition-all"
+            className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[var(--surface-card-warm)] hover:border-[var(--accent-amber)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-bold flex items-center gap-1 transition-all"
           >
             <span>+ Add block</span>
           </button>
@@ -253,7 +253,7 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
             <button
               type="button"
               onClick={onTestAlarm}
-              className="min-h-[36px] px-2.5 py-1 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center gap-1 transition-all active:scale-95"
+              className="min-h-[44px] px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center gap-1 transition-all active:scale-95"
               title="Test loud intrusive alarm & takeover modal"
             >
               <AlertTriangle className="w-3.5 h-3.5" />
@@ -320,7 +320,7 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
                 className="absolute left-0 right-0 z-20 pointer-events-none flex items-center"
                 style={{ top: `${currentTimeTop}px` }}
               >
-                <div className="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-md -ml-1.5 animate-pulse motion-reduce:animate-none" />
+                <div className="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-md -ml-1.5" />
                 <div className="flex-1 h-0.5 bg-rose-500 shadow-xs" />
                 <span className="text-[9px] font-mono font-black text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/80 px-1.5 py-0.5 rounded-full border border-rose-300 dark:border-rose-800 ml-1 mr-2 shadow-xs">
                   NOW
