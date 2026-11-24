@@ -200,7 +200,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
     if (onOpenFocusSession) {
       onOpenFocusSession(block);
     } else {
-      showToast(`▶ Started: "${block.title}"`);
+      showToast(`Started: "${block.title}"`);
     }
   };
 

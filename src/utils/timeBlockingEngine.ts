@@ -1,4 +1,4 @@
-import { TimeBlockTask, CategoryTag, DayShutdownReport, TimeBlockingState, AppState } from '../types';
+import { TimeBlockTask, CategoryTag, DayShutdownReport, TimeBlockingState, AppState, TimeBlockingSettings } from '../types';
 export type { CategoryTag };
 import {
   connectedTimeBlockToTimeBlockTask,
@@ -255,7 +255,12 @@ export function syncTimeBlockingFromAppState(appState: AppState): TimeBlockingSt
     }
   }
 
-  let settings: { startHour: number; endHour: number; slotInterval: 30 | 60 } = { startHour: 6, endHour: 23, slotInterval: 60 };
+  let settings: TimeBlockingSettings = {
+    startHour: appState.userSettings?.timeBlockingSettings?.startHour ?? 6,
+    endHour: appState.userSettings?.timeBlockingSettings?.endHour ?? 23,
+    slotInterval: appState.userSettings?.timeBlockingSettings?.slotInterval ?? 60,
+    trackingPreference: appState.userSettings?.timeBlockingSettings?.trackingPreference
+  };
   let autoBufferEnabled = true;
   let checkpointAlertsEnabled = true;
   let shutdownReports: DayShutdownReport[] = [];
@@ -270,7 +275,9 @@ export function syncTimeBlockingFromAppState(appState: AppState): TimeBlockingSt
         parsed.categories.forEach((c: CategoryTag) => catMap.set(c.id, c));
         categories = Array.from(catMap.values());
       }
-      if (parsed.settings) settings = parsed.settings;
+      if (parsed.settings && !appState.userSettings?.timeBlockingSettings) {
+        settings = parsed.settings;
+      }
       if (parsed.autoBufferEnabled !== undefined) autoBufferEnabled = parsed.autoBufferEnabled;
       if (parsed.checkpointAlertsEnabled !== undefined) checkpointAlertsEnabled = parsed.checkpointAlertsEnabled;
       if (Array.isArray(parsed.shutdownReports)) shutdownReports = parsed.shutdownReports;
@@ -301,6 +308,16 @@ export function syncTimeBlockingToAppState(
   const categories = !Array.isArray(input) && Array.isArray(input.categories)
     ? input.categories.filter(c => c.isCustom)
     : currentAppState.customCategories;
+  const incomingSettings = !Array.isArray(input) ? input.settings : undefined;
+  const nextUserSettings = incomingSettings
+    ? {
+        ...currentAppState.userSettings,
+        timeBlockingSettings: {
+          ...currentAppState.userSettings?.timeBlockingSettings,
+          ...incomingSettings
+        }
+      }
+    : currentAppState.userSettings;
 
   const existingBlocksMap = new Map((currentAppState.connectedTimeBlocks || []).map(b => [b.id, b]));
   const existingTasksMap = new Map((currentAppState.connectedTasks || []).map(t => [t.id, t]));
@@ -330,7 +347,8 @@ export function syncTimeBlockingToAppState(
     connectedTasks: updatedTasks,
     unplannedTimeLogs: unplannedLogs,
     timeBlockingDaySessions: daySessions,
-    customCategories: categories
+    customCategories: categories,
+    userSettings: nextUserSettings
   };
 }
 

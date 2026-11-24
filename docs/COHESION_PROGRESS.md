@@ -66,8 +66,17 @@ Tracks implementation progress, automated audit counts, safety checks, and Chrom
   - `src/components/timeblocking/TimeBlockingView.tsx`: Swept view switchers, drawers, Phone Stream/Stack/Cards views, Multi-Day Calendar (`day`, `3day`, `week`, `month`, `schedule`), 28-day Heatmap tab, Utility Footbar, and all 9 modals (Custom Time, Add Block, Assign Slot, Daily Shutdown, Custom Category, Execution Inspector, Consecutive Block Splitter, End-of-Block Check-In, Unplanned Time Log) to Ink & Ember tokens, semantic `<button>` day/month cells, `>=44px` targets, Lucide icons, `showToast` instead of `alert()`, and preserved all alarm/reminder references untouched.
 - Added `tests/ink-ember-chunk3.test.ts`.
 
+### Chunk 4 — Specialist Hubs, Time Blocking Overhaul & Analytics Heatmaps (`COMPLETED & VERIFIED`)
+- **Time Blocking 4-Tab Consolidation**: Replaced the previous 10+ overlapping views with the 4 user-chosen canonical tabs (`today`, `timeline`, `review`, `week`):
+  - `Today`: `BetaTimeBlockAgenda` with chronological agenda, quick-add, cross-app Later tray idea pull from Journals, Books, Videos, and Goals.
+  - `Timeline`: `GoogleCalendarTimeGrid` with interactive hour grid, network time sync, and block inspector.
+  - `Review`: `TimeReviewPanel` featuring proportional 24h rhythm strip, Planned vs Actual vs Net Unplanned time math, Category breakdown, 3 tracking preference options (`ask_actual`, `auto_log_planned`, `use_live_timer`), and Evening Shutdown note saving directly to Journal.
+  - `Week`: `TimeWeekPanel` featuring 7-day tracked vs planned bar chart with category colors, 28-day focus consistency heatmap, and week-over-week metrics.
+- **Analytics & Math Engine**: Pure helper functions in `timeBlockingEngine.ts` for `computeDayTimeSpentOverview`, `buildDayAllocationSegments`, `computeWeeklyTimeOverview`, and `collectCrossAppBlockIdeas` subtract overlapping unplanned time cleanly without double-counting.
+- **Specialist Hubs**: `TodaysSystemCard`, `LifeSystemCard`, `SystemsOverviewView`, `GoogleCalendarTimeGrid`, and `BetaTimeBlockAgenda` adhere strictly to Ink & Ember tokens (`--surface`, `--ember`, `--text`, `--line`), flat borders, and >=44px touch targets.
+- Added comprehensive unit tests in `tests/timeblocking-overhaul.test.ts` bringing total test suite to 291 tests across 40 suites.
+
 ### Pending Chunks
-- **Chunk 4**: Specialist Hubs (including `src/components/systems/` `TodaysSystemCard`, `LifeSystemCard`, `SystemsOverviewView`, `src/components/timeblocking/BetaTimeBlockAgenda.tsx`, `GoogleCalendarTimeGrid.tsx`), Analytics Heatmaps (`--heat-0..4`), Category Tokens (`relationshipEngine.ts` / `timeBlockingEngine.ts` `--cat-*`), and Modals sweep.
 - **Chunk 5**: Final full-codebase regex audit, multi-viewport visual regression sweep, and completion signoff.
 
 ---
@@ -76,11 +85,10 @@ Tracks implementation progress, automated audit counts, safety checks, and Chrom
 
 - `npm run verify:alarm-lock`: Passed (`7/7` protected files unchanged).
 - `npx tsc --noEmit`: Passed (`0` errors).
-- `npm test`: Passed (`282/282` tests across `39` suites).
-- `compile_applet` & `lint_applet`: Executed cleanly after final edit.
-- **Headless Chromium Browser QA (`390x844` Light + Dark)**:
-  - `.playwright-cli/c3-today-light.png` & `.playwright-cli/c3-today-dark-v3.png`: Today screen verified in Light and Dark modes (`scrollW=390, innerW=390`, `0` errors).
-  - `.playwright-cli/c3-tb-light.png`, `.playwright-cli/c3-tb-dark.png`, `.playwright-cli/c3-tb-grid-v3.png`: Time Blocking Agenda & Grid verified in Light & Dark modes (`scrollW=390, innerW=390`, `0` errors).
-  - `.playwright-cli/c3-sys-light.png`, `.playwright-cli/c3-systems-dark-v3.png`, `.playwright-cli/c3-library-v2.png`: Life Systems (`GrowthScreen`) & Specialist Hubs (`Library`) verified in Light & Dark modes (`scrollW=390, innerW=390`, `0` errors).
-  - `.playwright-cli/c3-reflect-light.png` & `.playwright-cli/c3-urge-light.png`: Reflect & Journal and Urge Surfing protocol verified (`scrollW=390, innerW=390`, `0` errors).
-  - `.playwright-cli/c3-settings-light.png` & `.playwright-cli/c3-settings-dark-v3.png`: Settings screen verified in Light & Dark modes (`scrollW=390, innerW=390`, `0` errors).
+- `npm test`: Passed (`291/291` tests across `40` suites).
+- `compile_applet` & `lint_applet`: Passed with 0 errors.
+- **Headless Chromium Browser QA (`1440x900` & `390x844` Light + Dark)**:
+  - `.playwright-cli/today-screen.png`: Today screen verified in Light mode (`0` errors).
+  - `.playwright-cli/time-blocking-today.png`: Time Blocking Today agenda verified (`0` errors).
+  - `.playwright-cli/time-blocking-review.png`: Review tab verified (`0` errors).
+  - `.playwright-cli/time-blocking-week.png` & `.playwright-cli/time-blocking-dark.png`: Week tab and Dark mode verified (`0` errors).

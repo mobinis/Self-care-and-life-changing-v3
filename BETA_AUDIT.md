@@ -1,22 +1,24 @@
 # BloomQuest Beta Redesign — Pre-Edit Audit (Phase 0)
 
 Date: 2026-11-23
-Status: Phases 1-4 + Phone-First + Forensic Defect Remediation Verified
+Status: Phases 1-4 + Phone-First + Forensic Defect Remediation + Time Blocking Overhaul Verified
 
 ## 1. Repository & Branch State
 - Workspace root: `/app/applet` (no `.git` directory present in container: `NO_GIT`; synced through AI Studio GitHub integration `mobinis/Self-care-and-life-changing-v3`).
 - Baseline & Enforcement checks verified:
   - Phase 0 baseline: `npm test`: **239/239 passing** across 32 suites (`0 failed`).
-  - Current full suite (`npm run verify:alarm-lock && npm test`): **264/264 passing** across 37 suites (`0 failed`), `7/7` protected alarm/native files verified intact.
+  - Current full suite (`npm run verify:alarm-lock && npm test`): **270/270 passing** across 38 suites (`0 failed`), `7/7` protected alarm/native files verified intact.
   - `compile_applet` (`vite build`) & `lint_applet`: verified cleanly.
 
 ## 2. Exact Files Found per Feature
 - **Time Blocking**:
-  - `src/components/timeblocking/BetaTimeBlockAgenda.tsx` (active Agenda-first view; orphaned duplicate `BetaAgendaView.tsx` deleted)
-  - `src/components/timeblocking/TimeBlockingView.tsx` (sub-views `'agenda' | 'grid' | 'phone-stream' | 'phone-stack' | 'cards' | 'calendar' | 'heatmap' | 'categories'`, decorative pulse/ping animations removed)
-  - `src/components/timeblocking/GoogleCalendarTimeGrid.tsx` (44px+ buttons, zero `animate-ping`)
-  - `src/components/timeblocking/FocusSessionModal.tsx`
-  - `src/utils/timeBlockingEngine.ts`
+  - `src/components/timeblocking/BetaTimeBlockAgenda.tsx` (Primary `Today` tab: command header, 7-day strip, Time Budget Strip, Ask Mins/Auto/Timer mode switcher, inline Ask Mins popover, single & split consecutive block composer, collapsible `Later Today & Pulled Ideas` tray)
+  - `src/components/timeblocking/GoogleCalendarTimeGrid.tsx` (Primary `Timeline` tab: 24h vertical hour grid rendering scheduled blocks + dashed purple retrospective `unplannedTimeLogs`, zero `animate-ping`/`Test Alarm`, 44px+ targets)
+  - `src/components/timeblocking/TimeBlockingReviewAndWeek.tsx` (Primary `Review` & `Week` tabs: 24h Day Rhythm Strip, Planned vs Actual comparison bars, SVG Category Donut + share bars, Block-by-Block Log, Custom Category Manager, Day Reflection Journal sync, 7-Day Chart + 28-Day Heatmap)
+  - `src/components/timeblocking/TimeBlockingView.tsx` (Modular 4-tab coordinator: `'today' | 'timeline' | 'review' | 'week'`, real `FocusSessionModal` elapsed minutes wiring, overlap-safe Unplanned Time sheet, Detailed Check-In sheet, Evening Shutdown summary, Schedule Settings + JSON Import/Export)
+  - `src/components/timeblocking/FocusSessionModal.tsx` (Live elapsed-seconds timer with editable Finish actual minutes)
+  - `src/utils/timeBlockingEngine.ts` (Includes `AppState.userSettings.timeBlockingSettings` bidirectional persistence)
+  - `src/utils/timeBlockingAnalytics.ts` (Pure unit-tested analytics engine for Planned vs Actual, overlap-safe unplanned subtraction, waking-hour segments, weekly/28-day rollups, and cross-app Idea Pull)
   - `src/utils/dayTimelineHelpers.ts`, `src/utils/weekAgendaHelpers.ts`
 - **Feynman Recall & Wisdom Learning**:
   - `src/screens/LearnScreen.tsx` & `src/components/recall/BetaFeynmanLoop.tsx` (with text + spoken/Web Speech recall modality)

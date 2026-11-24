@@ -338,5 +338,19 @@ describe('Track 2 & Track 3: Phone-First UI Invariants, Calm Motion & Agenda Lin
       'TodayScreen Quick Access must link all 4 Layer 3 destinations (Systems, Time Block, Recall, Mind Map)'
     );
   });
-});
 
+  it('10. Time Blocking overhaul enforces 4-tab clarity, real Focus elapsedMinutes saving, and zero Test Alarm slop', () => {
+    const tbSrc = readSrc('src/components/timeblocking/TimeBlockingView.tsx');
+    const gridSrc = readSrc('src/components/timeblocking/GoogleCalendarTimeGrid.tsx');
+    const focusSrc = readSrc('src/components/timeblocking/FocusSessionModal.tsx');
+
+    for (const tab of ["'today'", "'timeline'", "'review'", "'week'"]) {
+      assert.ok(tbSrc.includes(tab), `TimeBlockingView must expose the ${tab} tab`);
+    }
+    assert.equal(/phone-stream|phone-stack|handleTestAlarm|onTestAlarm/.test(tbSrc), false, 'TimeBlockingView must not contain redundant stream/stack or Test Alarm handlers');
+    assert.equal(/Test Alarm|onTestAlarm/.test(gridSrc), false, 'GoogleCalendarTimeGrid must not contain Test Alarm button');
+    assert.equal(/animate-pulse|animate-bounce/.test(focusSrc), false, 'FocusSessionModal must not contain decorative pulse slop');
+    assert.ok(tbSrc.includes('elapsedMinutes'), 'TimeBlockingView handleFocusComplete must persist actual elapsedMinutes');
+    assert.ok(focusSrc.includes('loggedMinutesInput'), 'FocusSessionModal must expose editable actual elapsed minutes on finish');
+  });
+});

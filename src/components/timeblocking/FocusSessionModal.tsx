@@ -32,7 +32,12 @@ interface FocusSessionModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialTask?: TimeBlockTask | null;
-  onSessionComplete?: (taskId: string, outcome: FocusSessionOutcome, notes: string) => void;
+  onSessionComplete?: (
+    taskId: string,
+    outcome: FocusSessionOutcome,
+    notes: string,
+    elapsedMinutes?: number
+  ) => void;
 }
 
 export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
@@ -58,6 +63,7 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
   const [activeTab, setActiveTab] = useState<'checklist' | 'notes'>('checklist');
   const [newChecklistText, setNewChecklistText] = useState('');
   const [showEndDialog, setShowEndDialog] = useState(false);
+  const [loggedMinutesInput, setLoggedMinutesInput] = useState<number>(25);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Sync when initialTask changes
@@ -72,6 +78,7 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
         })
       );
       setShowEndDialog(false);
+      setLoggedMinutesInput(dur);
     }
   }, [isOpen, initialTask]);
 
@@ -185,23 +192,24 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
   };
 
   const handleFinishOutcome = (outcome: FocusSessionOutcome) => {
-    const rewards = calculateFocusRewards(session.targetMinutes, outcome);
+    const actualMinutes = Math.max(1, loggedMinutesInput || Math.round(elapsedSeconds / 60) || session.targetMinutes);
+    const rewards = calculateFocusRewards(actualMinutes, outcome);
     awardXp(rewards.xp, `Focus Session: ${session.title} (${outcome})`);
     if (rewards.coins > 0) awardCoins(rewards.coins);
 
     if (outcome === 'completed') {
       soundManager.playChime('levelUp');
-      showToast(`Focus sprint complete (+${rewards.xp} XP, +${rewards.coins} coins)`);
+      showToast(`Focus sprint complete: ${actualMinutes}m (+${rewards.xp} XP, +${rewards.coins} coins)`);
     } else if (outcome === 'partly_done') {
       soundManager.playChime('success');
-      showToast(`Focus session logged (+${rewards.xp} XP)`);
+      showToast(`Focus session logged: ${actualMinutes}m (+${rewards.xp} XP)`);
     } else {
       soundManager.playChime('click');
-      showToast('Focus session stopped.');
+      showToast(`Focus session stopped (${actualMinutes}m logged).`);
     }
 
     if (session.linkedBlockId && onSessionComplete) {
-      onSessionComplete(session.linkedBlockId, outcome, session.notes);
+      onSessionComplete(session.linkedBlockId, outcome, session.notes, actualMinutes);
     }
 
     onClose();
@@ -343,7 +351,11 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
 
             <button
               type="button"
-              onClick={() => setShowEndDialog(true)}
+              onClick={() => {
+                const elapsedMins = Math.max(1, Math.round(elapsedSeconds / 60));
+                setLoggedMinutesInput(elapsedSeconds >= 60 ? elapsedMins : session.targetMinutes);
+                setShowEndDialog(true);
+              }}
               className="min-h-[44px] px-4 py-2.5 rounded-lg bg-[var(--ember-soft)] border border-[var(--ember)]/40 text-[var(--ember-text)] hover:opacity-90 text-xs font-semibold transition-opacity"
             >
               Finish Session
@@ -466,6 +478,21 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
                   ? 'You completed your full planned focus window.'
                   : 'How did this focus session go?'}
               </p>
+
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-left">
+                <label htmlFor="focus-logged-minutes" className="text-xs font-medium text-[var(--text-2)]">
+                  Actual minutes spent
+                </label>
+                <input
+                  id="focus-logged-minutes"
+                  type="number"
+                  min={1}
+                  max={480}
+                  value={loggedMinutesInput}
+                  onChange={e => setLoggedMinutesInput(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                  className="w-20 min-h-[44px] px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-mono tabular-nums text-[var(--text)] text-right outline-none focus:border-[var(--ember)]"
+                />
+              </div>
 
               <div className="grid grid-cols-1 gap-2 pt-1">
                 <button

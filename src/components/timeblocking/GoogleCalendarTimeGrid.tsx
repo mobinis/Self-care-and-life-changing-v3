@@ -17,7 +17,6 @@ interface Props {
   onQuickCreateAtTime: (timeStr: string) => void;
   onOpenFocusSession?: (task: TimeBlockTask) => void;
   onCheckIn?: (task: TimeBlockTask) => void;
-  onTestAlarm?: () => void;
 }
 
 interface LayoutBlock {
@@ -42,8 +41,7 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
   onSelectTask,
   onQuickCreateAtTime,
   onOpenFocusSession,
-  onCheckIn,
-  onTestAlarm
+  onCheckIn
 }) => {
   const currentMinutes = isToday ? getReliableCurrentMinutes() : -1;
   const isNetSynced = isNetworkTimeActive();
@@ -247,19 +245,6 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
             {isNetSynced ? <Globe className="w-3 h-3" /> : <Smartphone className="w-3 h-3" />}
             <span>{isNetSynced ? 'Network Synced' : 'Device Time'}</span>
           </span>
-
-          {/* Test Loud Alarm Button */}
-          {onTestAlarm && (
-            <button
-              type="button"
-              onClick={onTestAlarm}
-              className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--danger)] border border-[var(--danger)]/40 text-[var(--danger)] text-xs font-semibold flex items-center gap-1 transition-colors"
-              title="Test loud intrusive alarm & takeover modal"
-            >
-              <AlertTriangle className="w-3.5 h-3.5" />
-              <span>Test Alarm</span>
-            </button>
-          )}
         </div>
       </div>
 

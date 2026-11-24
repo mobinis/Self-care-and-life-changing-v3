@@ -4,8 +4,11 @@
    - Keep `STORAGE_VERSION = 23` intact with sequential migrations (`v20..v23`) untouched and extend `ensureCompleteSchema` deterministically to initialize `state.recallAttempts = state.recallAttempts || []` and tolerate optional Beta fields on `TimeBlockTask` (`energy`, `linkedReminderId`, `linkedSystemId`, `status`) and `NodeItem` (`collapsed`, `linkedEntityId`).
    - Why: Old backups and existing 239 unit tests remain 100% compatible with zero destructive schema rewrites.
 
-2. **Agenda-First Time Blocking Over `state.timeBlocks` + `timeBlockingEngine.ts`**:
-   - Introduce `BetaTimeBlockAgenda` (`src/components/timeblocking/BetaTimeBlockAgenda.tsx`) as the default `daySubView` (`'agenda'`) inside `TimeBlockingView.tsx`, keeping existing `grid` (Timeline), `phone-stream`, `phone-stack`, `cards`, `calendar` (Week), `heatmap`, and `categories` accessible as secondary tabs (orphan duplicate `BetaAgendaView.tsx` deleted cleanly).
+2. **4-Tab Time Blocking Overhaul (`Today`, `Timeline`, `Review`, `Week`) Over `state.timeBlocks` + `timeBlockingEngine.ts`**:
+   - Consolidated 10+ overlapping sub-views (`phone-stream`, `phone-stack`, `cards`, `calendar`, standalone `heatmap`, `categories`, nested calendar modes) into **4 clear tabs**: `Today`, `Timeline`, `Review`, and `Week`.
+   - Three user-selectable completion time-tracking modes (`'ask_minutes' | 'auto_planned' | 'timer'`) persisted inside `AppState.userSettings.timeBlockingSettings` via `syncTimeBlockingFromAppState` / `syncTimeBlockingToAppState` (since `sch_timeblocking_v1` in `localStorage` is cleared after sync).
+   - Fixed live elapsed minute persistence from `FocusSessionModal` (`onSessionComplete` now forwards `(linkedBlockId, outcome, notes, finalMinutes)`), fixed completed-block `actualDurationMinutes` preservation when editing metadata, and restored Split Consecutive Block Builder, Custom Category Manager, Cross-App Idea Pull (`collectCrossAppBlockIdeas`), and overlap-safe Unplanned Time logging (`computeDayTimeSpentOverview`).
+   - Removed the stray `"Test Alarm"` trigger from `TimeBlockingView` & `GoogleCalendarTimeGrid` to strictly enforce the alarm/reminder lock.
    - Non-cascading missed-block handling: Rescheduling a missed block later today or tomorrow updates only that block (`date` / `scheduledTime` / `outcome`), never shifting later blocks or deleting completion history.
 
 3. **Pure View Models (`src/utils/betaViewModels.ts`)**:

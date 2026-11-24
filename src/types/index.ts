@@ -607,6 +607,10 @@ export interface AppState {
   mvdEssentialTaskIds?: string[];
   userSettings?: {
     name?: string;
+    timeBlockingSettings?: TimeBlockingSettings;
+    autoBufferEnabled?: boolean;
+    checkpointAlertsEnabled?: boolean;
+    shutdownReports?: DayShutdownReport[];
     [key: string]: any;
   };
   identityCompass?: {
@@ -1038,10 +1042,13 @@ export interface DayShutdownReport {
   completedAt: string;
 }
 
+export type TimeTrackingPreference = 'timer' | 'ask_minutes' | 'auto_planned';
+
 export interface TimeBlockingSettings {
   startHour: number; // e.g. 6 (6 AM)
   endHour: number;   // e.g. 23 (11 PM)
   slotInterval: 30 | 60; // 30 or 60 minute increments
+  trackingPreference?: TimeTrackingPreference;
 }
 
 export interface TimeBlockingState {

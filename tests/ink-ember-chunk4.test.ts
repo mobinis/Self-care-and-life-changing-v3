@@ -41,7 +41,7 @@ test('Chunk 4 (Batch 4A): Timeblocking components enforce tabular-nums, >=44px t
   assert.ok(agendaSrc.includes('items-end sm:items-center'), 'BetaTimeBlockAgenda modal opens as phone sheet');
 
   assert.ok(gridSrc.includes('tabular-nums'), 'GoogleCalendarTimeGrid must use tabular-nums');
-  assert.ok(gridSrc.includes('onTestAlarm'), 'GoogleCalendarTimeGrid must preserve onTestAlarm callback');
+  assert.equal(/onTestAlarm/.test(gridSrc), false, 'GoogleCalendarTimeGrid must not contain onTestAlarm callback');
   assert.ok(gridSrc.includes('var(--ember)'), 'GoogleCalendarTimeGrid must use --ember for Now indicator');
 
   assert.ok(modalSrc.includes('tabular-nums'), 'FocusSessionModal must use tabular-nums');
