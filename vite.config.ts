@@ -71,6 +71,7 @@ function resolveDeliverable(fileName: string): {
 }
 
 const ALLOWED_DOWNLOAD_FILES = new Set([
+  'BloomQuest-v3.4.0-debug.apk',
   'BloomQuest-latest-debug.apk',
   'SelfCareHero-v3.0.0-rebootfix-b4-tester-debug.apk',
   'BloomQuest-v5.apk',
