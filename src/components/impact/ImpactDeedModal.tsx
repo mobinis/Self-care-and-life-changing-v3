@@ -61,13 +61,23 @@ export const ImpactDeedModal: React.FC<ImpactDeedModalProps> = ({
 
   if (!isOpen) return null;
 
-  const categories: { id: ImpactDeedCategory; label: string; icon: string; desc: string }[] = [
-    { id: 'kindness_other', label: 'Kindness for Others', icon: '🤝', desc: 'Directly supported, cheered, or helped another person' },
-    { id: 'gratitude_expression', label: 'Gratitude Expression', icon: '💌', desc: 'Voiced sincere appreciation or wrote a thank-you note' },
-    { id: 'mentorship_help', label: 'Mentorship & Help', icon: '🧭', desc: 'Guided, taught, or shared knowledge to lift someone up' },
-    { id: 'community_service', label: 'Community & Planet', icon: '🌍', desc: 'Civic contribution, volunteering, or environmental care' },
-    { id: 'kindness_self', label: 'Self-Compassion', icon: '🌱', desc: 'Honored personal boundaries, allowed restorative grace' }
+  const categories: { id: ImpactDeedCategory; label: string; desc: string }[] = [
+    { id: 'kindness_other', label: 'Kindness for Others', desc: 'Directly supported, cheered, or helped another person' },
+    { id: 'gratitude_expression', label: 'Gratitude Expression', desc: 'Voiced sincere appreciation or wrote a thank-you note' },
+    { id: 'mentorship_help', label: 'Mentorship & Help', desc: 'Guided, taught, or shared knowledge to lift someone up' },
+    { id: 'community_service', label: 'Community & Planet', desc: 'Civic contribution, volunteering, or environmental care' },
+    { id: 'kindness_self', label: 'Self-Compassion', desc: 'Honored personal boundaries, allowed restorative grace' }
   ];
+
+  const categoryIcon = (id: ImpactDeedCategory) => {
+    switch (id) {
+      case 'kindness_other': return <Heart className="w-4 h-4 shrink-0 text-[var(--accent)]" />;
+      case 'gratitude_expression': return <Sparkles className="w-4 h-4 shrink-0 text-[var(--ok)]" />;
+      case 'mentorship_help': return <Compass className="w-4 h-4 shrink-0 text-[var(--cat-blue)]" />;
+      case 'community_service': return <Users className="w-4 h-4 shrink-0 text-[var(--cat-green)]" />;
+      case 'kindness_self': return <Smile className="w-4 h-4 shrink-0 text-[var(--cat-purple)]" />;
+    }
+  };
 
   const deedIdeas = [
     'Sent an unexpected warm text of appreciation',
@@ -149,31 +159,32 @@ export const ImpactDeedModal: React.FC<ImpactDeedModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="impact-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[var(--modal-backdrop)] overflow-y-auto"
       onClick={e => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full max-w-lg rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-2xl p-5 sm:p-6 text-[#F4F7F4] flex flex-col gap-4 my-auto light:bg-white light:border-[#E5E3DA] light:text-[#1C221E] transition-all">
+      <div className="relative w-full max-w-lg rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] p-5 sm:p-6 text-[var(--text)] flex flex-col gap-4 my-auto">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#384A41]/60 pb-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-[#E5A93C]/20 border border-[#E5A93C]/40 text-[#E5A93C] flex items-center justify-center text-lg">
-              🌱
+        <div className="flex items-center justify-between border-b border-[var(--line)] pb-3 gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--accent)] flex items-center justify-center shrink-0">
+              <Gift className="w-5 h-5" />
             </div>
-            <div>
-              <h3 id="impact-modal-title" className="text-sm font-black tracking-tight">
+            <div className="min-w-0">
+              <h3 id="impact-modal-title" className="text-sm font-semibold tracking-tight truncate">
                 Record Meaningful Action
               </h3>
-              <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+              <p className="text-[11px] text-[var(--text-muted)]">
                 Deposit an act of kindness, gratitude, or social connection
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="w-8 h-8 rounded-xl flex items-center justify-center text-[#859A90] hover:text-[#F4F7F4] hover:bg-[#242D29] transition-colors light:hover:bg-[#F2F1EC]"
+            className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-sunken)] transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -181,7 +192,7 @@ export const ImpactDeedModal: React.FC<ImpactDeedModalProps> = ({
 
         {/* Action Title */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+          <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
             What did you do? *
           </label>
           <input
@@ -189,18 +200,18 @@ export const ImpactDeedModal: React.FC<ImpactDeedModalProps> = ({
             value={title}
             onChange={e => setTitle(e.target.value)}
             placeholder="e.g. Sent an audio note thanking mentor for advice..."
-            className="w-full h-10 px-3.5 rounded-xl bg-[#121413] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90] focus:border-[#3D7D62] focus:outline-hidden light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+            className="w-full min-h-[44px] px-3.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder-[var(--text-dim)] focus:border-[var(--accent)] focus:outline-none"
           />
 
-          {/* Prompt Ideas Chips */}
+          {/* Prompt Ideas */}
           <div className="flex items-center gap-1.5 overflow-x-auto py-1 scrollbar-none">
-            <span className="text-[10px] text-[#859A90] shrink-0">💡 Ideas:</span>
+            <span className="text-[10px] font-semibold text-[var(--text-muted)] shrink-0">Ideas:</span>
             {deedIdeas.slice(0, 3).map((idea, idx) => (
               <button
                 key={idx}
                 type="button"
                 onClick={() => handleSelectIdea(idea)}
-                className="text-[10px] px-2 py-0.5 rounded-lg bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] border border-[#384A41]/50 shrink-0 light:bg-[#F7F6F2] light:text-[#5C655E]"
+                className="min-h-[44px] text-xs px-3 py-1 rounded-xl bg-[var(--surface-sunken)] text-[var(--text-muted)] hover:text-[var(--text)] border border-[var(--line)] shrink-0"
               >
                 {idea.length > 28 ? idea.slice(0, 28) + '...' : idea}
               </button>
@@ -210,30 +221,31 @@ export const ImpactDeedModal: React.FC<ImpactDeedModalProps> = ({
 
         {/* Category Selection */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+          <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
             Category
           </label>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {categories.map(c => {
               const isSelected = category === c.id;
               return (
                 <button
                   key={c.id}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => {
                     soundManager.playChime('click');
                     setCategory(c.id);
                   }}
-                  className={`p-2 rounded-xl border text-left flex items-start gap-2 transition-all ${
+                  className={`min-h-[44px] p-2.5 rounded-xl border text-left flex items-start gap-2.5 transition-colors ${
                     isSelected
-                      ? 'bg-[#3D7D62]/20 border-[#3D7D62] text-white shadow-xs light:bg-[#3D7D62]/10 light:text-[#1C221E]'
-                      : 'bg-[#121413] border-[#384A41]/60 text-[#859A90] hover:border-[#384A41] light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#5C655E]'
+                      ? 'bg-[var(--surface-sunken)] border-[var(--ok)] text-[var(--text)]'
+                      : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-muted)] hover:border-[var(--line-strong)]'
                   }`}
                 >
-                  <span className="text-base">{c.icon}</span>
-                  <div className="flex flex-col">
-                    <span className="text-xs font-bold leading-tight">{c.label}</span>
-                    <span className="text-[9px] text-[#859A90] line-clamp-1 mt-0.5">{c.desc}</span>
+                  {categoryIcon(c.id)}
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-xs font-semibold leading-tight text-[var(--text)]">{c.label}</span>
+                    <span className="text-[10px] text-[var(--text-muted)] line-clamp-1 mt-0.5">{c.desc}</span>
                   </div>
                 </button>
               );
@@ -244,13 +256,13 @@ export const ImpactDeedModal: React.FC<ImpactDeedModalProps> = ({
         {/* Recipient & Linked Relationship */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+            <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
               Recipient Role
             </label>
             <select
               value={recipientType}
               onChange={e => setRecipientType(e.target.value as any)}
-              className="w-full h-10 px-3 rounded-xl bg-[#121413] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] focus:outline-hidden light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--accent)] focus:outline-none"
             >
               <option value="friend">Friend</option>
               <option value="family">Family Member</option>
@@ -263,7 +275,7 @@ export const ImpactDeedModal: React.FC<ImpactDeedModalProps> = ({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+            <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
               Recipient Name (Optional)
             </label>
             <input
@@ -271,7 +283,7 @@ export const ImpactDeedModal: React.FC<ImpactDeedModalProps> = ({
               value={recipientName}
               onChange={e => setRecipientName(e.target.value)}
               placeholder="e.g. Mom, Alex, Elena..."
-              className="w-full h-10 px-3.5 rounded-xl bg-[#121413] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90] focus:border-[#3D7D62] focus:outline-hidden light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="w-full min-h-[44px] px-3.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder-[var(--text-dim)] focus:border-[var(--accent)] focus:outline-none"
             />
           </div>
         </div>
@@ -279,14 +291,14 @@ export const ImpactDeedModal: React.FC<ImpactDeedModalProps> = ({
         {/* Link to Contact Circle */}
         {state.relationshipContacts.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E] flex items-center justify-between">
+            <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider flex items-center justify-between">
               <span>Link to Relationship Contact</span>
-              <span className="text-[10px] text-[#68D391] normal-case">Resets touchpoint cadence</span>
+              <span className="text-[10px] text-[var(--ok)] normal-case">Resets touchpoint cadence</span>
             </label>
             <select
               value={linkedContactId || ''}
               onChange={e => handleContactSelect(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl bg-[#121413] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] focus:outline-hidden light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--accent)] focus:outline-none"
             >
               <option value="">-- No linked contact --</option>
               {state.relationshipContacts.map(c => (
@@ -300,16 +312,16 @@ export const ImpactDeedModal: React.FC<ImpactDeedModalProps> = ({
 
         {/* Impact Rating */}
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between">
-            <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
               Meaningful Impact Level
             </label>
-            <span className="text-xs font-bold text-[#E5A93C]">
-              {impactRating === 1 && '🌱 Subtle positive gesture'}
-              {impactRating === 2 && '🙂 Warm social cheer'}
-              {impactRating === 3 && '✨ Meaningful support'}
-              {impactRating === 4 && '🌟 High-leverage help'}
-              {impactRating === 5 && '🕊️ Profound / Life-changing'}
+            <span className="text-xs font-semibold text-[var(--accent)]">
+              {impactRating === 1 && 'Subtle positive gesture'}
+              {impactRating === 2 && 'Warm social cheer'}
+              {impactRating === 3 && 'Meaningful support'}
+              {impactRating === 4 && 'High-leverage help'}
+              {impactRating === 5 && 'Profound / Life-changing'}
             </span>
           </div>
 
@@ -318,17 +330,19 @@ export const ImpactDeedModal: React.FC<ImpactDeedModalProps> = ({
               <button
                 key={star}
                 type="button"
+                aria-pressed={star === impactRating}
+                aria-label={`Impact rating ${star}`}
                 onClick={() => {
                   soundManager.playChime('click');
                   setImpactRating(star);
                 }}
-                className={`flex-1 h-10 rounded-xl flex items-center justify-center font-bold text-xs gap-1 border transition-all ${
+                className={`flex-1 min-h-[44px] rounded-xl flex items-center justify-center font-semibold text-xs gap-1 border transition-colors tabular-nums ${
                   star <= impactRating
-                    ? 'bg-[#E5A93C]/20 border-[#E5A93C] text-[#E5A93C] shadow-xs'
-                    : 'bg-[#121413] border-[#384A41]/50 text-[#859A90] hover:border-[#384A41] light:bg-[#FAF9F5] light:border-[#E5E3DA]'
+                    ? 'bg-[var(--accent)]/15 border-[var(--accent)] text-[var(--accent)]'
+                    : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-muted)] hover:border-[var(--line-strong)]'
                 }`}
               >
-                <Star className={`w-3.5 h-3.5 ${star <= impactRating ? 'fill-[#E5A93C]' : ''}`} />
+                <Star className={`w-3.5 h-3.5 ${star <= impactRating ? 'fill-[var(--accent)]' : ''}`} />
                 <span>{star}</span>
               </button>
             ))}
@@ -338,16 +352,16 @@ export const ImpactDeedModal: React.FC<ImpactDeedModalProps> = ({
         {/* Notes with cursor-preserving timestamp button */}
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
-            <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+            <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
               Reflection Notes
             </label>
             <button
               type="button"
               onClick={handleInsertTimestamp}
-              className="text-[10px] px-2 py-0.5 rounded-lg bg-[#242D29] text-[#68D391] hover:bg-[#384A41] font-mono flex items-center gap-1 transition-colors light:bg-[#F2F1EC]"
+              className="min-h-[44px] text-xs px-3 py-1 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--ok)] hover:border-[var(--line-strong)] font-mono flex items-center gap-1.5 transition-colors"
             >
-              <Clock className="w-3 h-3" />
-              <span>+ Insert Stamp ⏱️</span>
+              <Clock className="w-3.5 h-3.5" />
+              <span>+ Insert Stamp</span>
             </button>
           </div>
           <textarea
@@ -356,18 +370,18 @@ export const ImpactDeedModal: React.FC<ImpactDeedModalProps> = ({
             onChange={e => setNotes(e.target.value)}
             rows={3}
             placeholder="How did they react? How did it feel in your body and mind? Takeaways for deeper connection..."
-            className="w-full p-3 rounded-xl bg-[#121413] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90] focus:border-[#3D7D62] focus:outline-hidden light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+            className="w-full p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder-[var(--text-dim)] focus:border-[var(--accent)] focus:outline-none"
           />
         </div>
 
         {/* Reward Preview and Save Button */}
-        <div className="pt-2 border-t border-[#384A41]/60 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="text-xs px-2 py-1 rounded-lg bg-[#3D7D62]/20 text-[#68D391] font-mono font-bold">
+        <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2 tabular-nums">
+            <span className="text-xs px-2.5 py-1 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--ok)] font-mono font-semibold">
               +{calculatedXp} XP
             </span>
-            <span className="text-xs px-2 py-1 rounded-lg bg-[#E5A93C]/20 text-[#E5A93C] font-mono font-bold">
-              +{calculatedCoins} 🪙
+            <span className="text-xs px-2.5 py-1 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--accent)] font-mono font-semibold">
+              +{calculatedCoins} {calculatedCoins === 1 ? 'Coin' : 'Coins'}
             </span>
           </div>
 
@@ -375,14 +389,14 @@ export const ImpactDeedModal: React.FC<ImpactDeedModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]"
+              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)]"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleSave}
-              className="px-5 py-2.5 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-black shadow-md transition-all active:scale-95 flex items-center gap-1.5"
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs font-semibold transition-opacity flex items-center gap-1.5"
             >
               <Send className="w-3.5 h-3.5" />
               <span>Record Action</span>

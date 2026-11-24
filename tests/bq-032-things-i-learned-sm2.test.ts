@@ -152,12 +152,14 @@ describe('BQ-032: Things I Learned & Spaced Repetition Engine (SM-2)', () => {
 
   test('getMasteryMetadata returns color and label for each level', () => {
     const seedling = getMasteryMetadata('seedling');
-    assert.equal(seedling.label, 'Seedling');
-    assert.equal(seedling.icon, '🌱');
+    assert.equal(seedling.label, 'New');
+    assert.equal(seedling.color, 'var(--text-2)');
+    assert.equal(seedling.icon, '');
 
     const mastered = getMasteryMetadata('mastered');
-    assert.equal(mastered.label, 'Mastered');
-    assert.equal(mastered.icon, '💎');
+    assert.equal(mastered.label, 'Durable');
+    assert.equal(mastered.color, 'var(--ok)');
+    assert.equal(mastered.icon, '');
   });
 });
 

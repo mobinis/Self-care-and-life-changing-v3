@@ -127,9 +127,9 @@ test('BQ-020: generateReviewMarkdownExport formats a comprehensive review docume
 
   const md = generateReviewMarkdownExport(sampleReview);
 
-  assert.ok(md.includes('# 🪞 Weekly Reflection & Synthesis'));
+  assert.ok(md.includes('# Weekly Reflection & Synthesis'));
   assert.ok(md.includes('2026-10-29 to 2026-11-04'));
-  assert.ok(md.includes('★★★★★ (5/5)'));
+  assert.ok(md.includes('**Vitality Rating:** 5 / 5'));
   assert.ok(md.includes('Shipped connected time blocking engine'));
   assert.ok(md.includes('#distraction, #poor_sleep'));
   assert.ok(md.includes('Strict 10:30 PM screen curfew'));

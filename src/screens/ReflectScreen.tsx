@@ -79,6 +79,22 @@ export const ReflectScreen: React.FC = () => {
     showToast('Accomplishments inserted into reflection.');
   };
 
+  // ACT Cognitive Defusion Starter (Hayes et al., 2012)
+  const handleInsertActDefusion = () => {
+    soundManager.playChime('click');
+    const snippet = [
+      'Thought Defusion Check:',
+      '• Notice: I notice my mind having the thought that ',
+      '• Fact vs. story: What is directly true right now? ',
+      '• Small step: One values-aligned action I can take today: ',
+    ].join('\n');
+    setEntryText(prev => prev ? `${prev}\n\n${snippet}` : snippet);
+    if (!tagInput.includes('#defusion')) {
+      setTagInput(prev => prev ? `${prev}, #defusion` : '#defusion');
+    }
+    showToast('ACT Thought Defusion prompt inserted.');
+  };
+
   // Secondary Kindness / Self-Compassion section
   const [deedText, setDeedText] = useState<string>('');
   const [deedTarget, setDeedTarget] = useState<'self' | 'others'>('others');
@@ -374,15 +390,30 @@ export const ReflectScreen: React.FC = () => {
                 </span>
                 <span className="text-[11px] text-[var(--text-2)] ml-2">· Local & Private</span>
               </div>
-              <button
-                type="button"
-                onClick={handleInsertAccomplishments}
-                className="min-h-[44px] py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] hover:border-[var(--line-strong)] flex items-center gap-1.5 transition-colors"
-                title="Insert today's completed blocks, practices, and milestones"
-              >
-                <ListChecks className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ember-text)]" />
-                <span>Insert Accomplishments</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleInsertActDefusion}
+                  className={`min-h-[44px] py-2 px-3 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors ${
+                    selectedMood <= 1
+                      ? 'bg-[var(--ember-soft)] border-[var(--ember)]/30 text-[var(--ember-text)]'
+                      : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text)] hover:border-[var(--line-strong)]'
+                  }`}
+                  title="Observe self-critical thoughts using ACT cognitive defusion framing"
+                >
+                  <Brain className="w-3.5 h-3.5 stroke-[1.75]" />
+                  <span>ACT Defusion</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleInsertAccomplishments}
+                  className="min-h-[44px] py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] hover:border-[var(--line-strong)] flex items-center gap-1.5 transition-colors"
+                  title="Insert today's completed blocks, practices, and milestones"
+                >
+                  <ListChecks className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ember-text)]" />
+                  <span>Insert Accomplishments</span>
+                </button>
+              </div>
             </div>
 
             <textarea
@@ -460,9 +491,9 @@ export const ReflectScreen: React.FC = () => {
                 <div className="w-9 h-9 rounded-lg bg-[var(--surface-sunken)] text-[var(--text)] flex items-center justify-center mb-2 border border-[var(--line)]">
                   <Wind className="w-4 h-4 stroke-[1.75]" />
                 </div>
-                <h4 className="text-xs font-semibold text-[var(--text)]">Box Breathing</h4>
+                <h4 className="text-xs font-semibold text-[var(--text)]">Somatic Breath Pacer</h4>
                 <p className="text-[11px] text-[var(--text-2)] mt-0.5">
-                  4-4-4-4 guided breath pacer
+                  Cyclic sighing, resonance &amp; box pacer
                 </p>
               </button>
 

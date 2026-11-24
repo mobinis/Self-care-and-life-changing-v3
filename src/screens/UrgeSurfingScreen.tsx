@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
-import { Play, Pause, RotateCcw, Waves } from 'lucide-react';
+import { Play, Pause, RotateCcw, Waves, Wind } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
+import { BreathPacerModal } from '../components/modals/BreathPacerModal';
 
 export const UrgeSurfingScreen: React.FC = () => {
   const { state, logUrgeWave, showToast } = useApp();
@@ -9,6 +10,7 @@ export const UrgeSurfingScreen: React.FC = () => {
   const [secondsRemaining, setSecondsRemaining] = useState<number>(600); // 10 minutes default
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [ambientSound, setAmbientSound] = useState<boolean>(false);
+  const [isBreathOpen, setIsBreathOpen] = useState<boolean>(false);
 
   // Protocol parameters
   const [preIntensity, setPreIntensity] = useState<number>(7);
@@ -151,20 +153,20 @@ export const UrgeSurfingScreen: React.FC = () => {
           step: 1,
           name: 'Phase 1: Interoception (0:00–2:30)',
           guidance: 'Notice where the urge lives physically (chest, throat, solar plexus, skin heat). Observe without judging.',
-          badgeColor: 'bg-blue-500/15 text-blue-400 border-blue-500/30'
+          badgeColor: 'bg-[var(--surface)] text-[var(--cat-mind)] border-[var(--line)]'
         }
       : elapsedSec < 360
       ? {
           step: 2,
           name: 'Phase 2: Cresting (2:30–6:00)',
           guidance: 'Dopamine and autonomic arousal peak here. Inhale 4s, exhale 4s. The wave naturally breaks and flattens.',
-          badgeColor: 'bg-[var(--ember)]/15 text-[var(--ember-text)] border-[var(--ember)]/30'
+          badgeColor: 'bg-[var(--ember-soft)] text-[var(--ember-text)] border-[var(--ember)]/30'
         }
       : {
           step: 3,
           name: 'Phase 3: Subsidence & Choice (6:00–10:00)',
           guidance: 'Physiological arousal is draining. Reconnect with agency and execute your constructive alternative.',
-          badgeColor: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+          badgeColor: 'bg-[var(--surface)] text-[var(--ok)] border-[var(--line)]'
         };
 
   const handleCompleteWave = (status: 'SURFED' | 'RESISTED') => {
@@ -241,7 +243,7 @@ export const UrgeSurfingScreen: React.FC = () => {
         {/* 3-Phase Biological Wave Guidance */}
         <div className="w-full max-w-sm p-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-1.5 text-center">
           <div className="flex items-center justify-center gap-2">
-            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${currentPhase.badgeColor}`}>
+            <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-lg border ${currentPhase.badgeColor}`}>
               {currentPhase.name}
             </span>
           </div>
@@ -251,11 +253,11 @@ export const UrgeSurfingScreen: React.FC = () => {
         </div>
 
         <p className="text-xs text-[var(--text-2)] text-center max-w-xs font-medium leading-relaxed">
-          Paced Breath: Inhale 4s • Hold 4s • Exhale 4s • Hold 4s
+          Autonomic Reset: Cyclic Sigh (double inhale 2s+1s, long exhale 6s) or Box (4-4-4-4)
         </p>
 
         {/* Timer Action Buttons */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
           <button
             type="button"
             onClick={() => setIsRunning(!isRunning)}
@@ -263,6 +265,17 @@ export const UrgeSurfingScreen: React.FC = () => {
           >
             {isRunning ? <Pause className="w-4 h-4 stroke-[1.75]" /> : <Play className="w-4 h-4 stroke-[1.75]" />}
             <span>{isRunning ? 'Pause Wave' : 'Ride The Wave'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playChime('click');
+              setIsBreathOpen(true);
+            }}
+            className="py-3 px-4 min-h-[48px] rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] text-[var(--text)] font-medium text-xs flex items-center gap-1.5 transition-colors"
+          >
+            <Wind className="w-4 h-4 stroke-[1.75] text-[var(--ok)]" />
+            <span>Cyclic Sigh Pacer</span>
           </button>
           <button
             type="button"
@@ -469,6 +482,14 @@ export const UrgeSurfingScreen: React.FC = () => {
           })
         )}
       </div>
+
+      {isBreathOpen && (
+        <BreathPacerModal
+          isOpen={true}
+          initialTechnique="sigh"
+          onClose={() => setIsBreathOpen(false)}
+        />
+      )}
     </div>
   );
 };

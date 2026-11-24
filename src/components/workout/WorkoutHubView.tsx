@@ -1,10 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   WorkoutRoutineTemplate,
   ExerciseMovementPattern,
-  ExerciseItem,
-  WorkoutSessionRecord
 } from '../../types';
 import {
   Dumbbell,
@@ -12,23 +10,23 @@ import {
   Plus,
   Flame,
   Search,
-  Filter,
-  CheckCircle2,
-  Clock,
   Award,
   Trash2,
   Edit2,
-  ChevronRight,
-  Sparkles,
   Info,
   Calendar,
-  RotateCcw
+  Clock,
+  Target,
+  Activity,
+  CheckCircle2
 } from 'lucide-react';
 import { WorkoutPlayerModal } from './WorkoutPlayerModal';
 import { WorkoutTemplateModal } from './WorkoutTemplateModal';
 import { CustomExerciseModal } from './CustomExerciseModal';
 import { BodyMuscleHeatmap } from './BodyMuscleHeatmap';
+import { EntityIcon } from '../common/EntityIcon';
 import { soundManager } from '../../utils/soundHaptics';
+import { evaluateWeeklyMuscleBalance } from '../../utils/workoutScience';
 
 export interface DayScheduleItem {
   day: string;
@@ -52,12 +50,11 @@ export const WorkoutHubView: React.FC = () => {
 
   const [workoutTab, setWorkoutTab] = useState<'heatmap' | 'scheduler' | 'routines' | 'exercises' | 'history'>('heatmap');
 
-  // Weekly Split Schedule with local persistence
   const [weeklySplit, setWeeklySplit] = useState<DayScheduleItem[]>(() => {
     try {
       const saved = localStorage.getItem('sch_weekly_split_v1');
       if (saved) return JSON.parse(saved);
-    } catch (e) {
+    } catch {
       // fallback
     }
     return DEFAULT_WEEKLY_SPLIT;
@@ -82,30 +79,34 @@ export const WorkoutHubView: React.FC = () => {
     setWeeklySplit(updated);
     try {
       localStorage.setItem('sch_weekly_split_v1', JSON.stringify(updated));
-    } catch (e) {}
+    } catch {
+      // ignore storage failure
+    }
     soundManager.playChime('click');
     showToast(`Updated ${updated[dayIdx].day} to ${updated[dayIdx].label}`);
   };
 
-  // Today's day of week
-  const todayDayIdx = (new Date().getDay() + 6) % 7; // 0 = Mon, 6 = Sun
+  const todayDayIdx = (new Date().getDay() + 6) % 7;
   const todayScheduled = weeklySplit[todayDayIdx] || weeklySplit[0];
 
-  // Modals
   const [selectedTemplateForRun, setSelectedTemplateForRun] = useState<WorkoutRoutineTemplate | null>(null);
   const [isPlayerOpen, setIsPlayerOpen] = useState(false);
 
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<WorkoutRoutineTemplate | null>(null);
-
   const [isCustomExModalOpen, setIsCustomExModalOpen] = useState(false);
 
-  // Exercise Library Filters
   const [selectedPattern, setSelectedPattern] = useState<string>('all');
   const [exerciseSearch, setExerciseSearch] = useState('');
   const [expandedCuesExerciseId, setExpandedCuesExerciseId] = useState<string | null>(null);
+  const [confirmDeleteTemplateId, setConfirmDeleteTemplateId] = useState<string | null>(null);
+  const [confirmDeleteSessionId, setConfirmDeleteSessionId] = useState<string | null>(null);
 
-  // Summary Metrics
+  const weeklyBalance = useMemo(
+    () => evaluateWeeklyMuscleBalance(state.workoutSessions),
+    [state.workoutSessions]
+  );
+
   const totalWorkouts = state.workoutSessions.length;
   const totalVolumeReps = state.workoutSessions.reduce((sum, w) => sum + w.totalVolumeReps, 0);
   const totalMinutes = state.workoutSessions.reduce((sum, w) => sum + w.durationMinutes, 0);
@@ -122,16 +123,15 @@ export const WorkoutHubView: React.FC = () => {
     setIsTemplateModalOpen(true);
   };
 
-  const patternIcons: Record<ExerciseMovementPattern, string> = {
-    push: '💪 Push',
-    pull: '🧗 Pull',
-    legs: '🦵 Legs',
-    core: '🛡️ Core',
-    cardio: '🔥 Cardio',
-    mobility: '🧘 Mobility'
+  const patternLabels: Record<ExerciseMovementPattern, string> = {
+    push: 'Push',
+    pull: 'Pull',
+    legs: 'Legs',
+    core: 'Core',
+    cardio: 'Cardio',
+    mobility: 'Mobility'
   };
 
-  // Filtered exercises
   const filteredExercises = state.exerciseLibrary.filter(ex => {
     if (selectedPattern !== 'all' && ex.pattern !== selectedPattern) return false;
     if (exerciseSearch.trim()) {
@@ -148,216 +148,228 @@ export const WorkoutHubView: React.FC = () => {
   return (
     <div className="flex flex-col gap-4">
       {/* 1. Header Banner & Quick Actions */}
-      <div className="p-4 sm:p-5 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-xs flex flex-col gap-3.5 light:bg-white light:border-[#E5E3DA]">
+      <div className="p-4 sm:p-5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-3.5">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#3D7D62]/20 border border-[#3D7D62]/40 flex items-center justify-center text-xl shrink-0">
-              💪
+            <div className="w-10 h-10 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--ember-text)] flex items-center justify-center shrink-0">
+              <Dumbbell className="w-5 h-5 stroke-[1.75]" />
             </div>
             <div>
-              <h3 className="text-base font-black text-[#F4F7F4] light:text-[#1C221E] tracking-tight">
-                Workout & Physical Training
+              <h3 className="text-base font-semibold text-[var(--text)] tracking-tight">
+                Workout &amp; Physical Training
               </h3>
-              <p className="text-xs text-[#859A90] light:text-[#5C655E]">
-                Calisthenics, multi-set tracker, rest timer & volume analytics
+              <p className="text-xs text-[var(--text-2)]">
+                Calisthenics, multi-set RPE tracker, rest timer &amp; 6-muscle weekly volume
               </p>
             </div>
           </div>
 
-          {/* Quick Buttons */}
           <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap sm:flex-nowrap">
             <button
+              type="button"
               onClick={() => handleStartWorkout()}
-              className="flex-1 sm:flex-none px-4 py-2.5 rounded-2xl bg-[#3D7D62] text-white text-xs font-black shadow-xs hover:bg-[#326750] flex items-center justify-center gap-1.5 transition-all"
+              className="flex-1 sm:flex-none min-h-[44px] px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 flex items-center justify-center gap-1.5 transition-opacity"
             >
-              <Play className="w-3.5 h-3.5 fill-current" />
+              <Play className="w-3.5 h-3.5 stroke-[1.75]" />
               <span>Quick Workout</span>
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 setEditingTemplate(null);
                 setIsTemplateModalOpen(true);
               }}
-              className="px-3 py-2.5 rounded-2xl bg-[#242D29] hover:bg-[#384A41]/40 border border-[#384A41] text-xs font-bold text-[#F4F7F4] flex items-center justify-center gap-1 light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-xs font-medium text-[var(--text)] flex items-center justify-center gap-1"
             >
-              <Plus className="w-3.5 h-3.5 text-[#3D7D62]" />
+              <Plus className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ember-text)]" />
               <span>Routine</span>
             </button>
 
             <button
+              type="button"
               onClick={() => setIsCustomExModalOpen(true)}
-              className="px-3 py-2.5 rounded-2xl bg-[#242D29] hover:bg-[#384A41]/40 border border-[#384A41] text-xs font-bold text-[#F4F7F4] flex items-center justify-center gap-1 light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-xs font-medium text-[var(--text)] flex items-center justify-center gap-1"
             >
-              <Plus className="w-3.5 h-3.5 text-[#3D7D62]" />
+              <Plus className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ember-text)]" />
               <span>Exercise</span>
             </button>
           </div>
         </div>
 
         {/* Today's Target Split Quick Launcher */}
-        <div className="flex items-center justify-between p-3 rounded-2xl bg-[#242D29] border border-[#3D7D62]/40 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+        <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)]">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="text-xl shrink-0">🎯</span>
+            <Target className="w-5 h-5 stroke-[1.75] text-[var(--ember-text)] shrink-0" />
             <div className="min-w-0">
-              <div className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+              <div className="text-[11px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
                 Today's Target ({todayScheduled.day})
               </div>
-              <div className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E] truncate">
+              <div className="text-xs font-semibold text-[var(--text)] truncate">
                 {todayScheduled.label}
               </div>
             </div>
           </div>
           {todayScheduled.pattern !== 'rest' ? (
             <button
+              type="button"
               onClick={() => {
                 const match = state.workoutTemplates.find(t =>
                   t.movementPatterns?.includes(todayScheduled.pattern as ExerciseMovementPattern)
                 );
                 handleStartWorkout(match);
               }}
-              className="py-1.5 px-3 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-xs font-bold text-white shadow-xs flex items-center gap-1.5 shrink-0 transition-all active:scale-95"
+              className="min-h-[44px] py-2 px-3 rounded-xl bg-[var(--primary)] hover:opacity-90 text-xs font-semibold text-[var(--on-primary)] flex items-center gap-1.5 shrink-0 transition-opacity"
             >
-              <Play className="w-3.5 h-3.5 fill-current" />
+              <Play className="w-3.5 h-3.5 stroke-[1.75]" />
               <span>Start Split</span>
             </button>
           ) : (
-            <span className="text-xs font-bold text-[#34D399] px-2.5 py-1 rounded-xl bg-[#34D399]/10 border border-[#34D399]/30">
-              Rest & Recovery 🌿
+            <span className="text-xs font-medium text-[var(--ok)] px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--line)]">
+              Rest &amp; Recovery
             </span>
           )}
         </div>
 
-        {/* 2. Metric Summary Tiles */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-[#384A41]/40 light:border-[#E5E3DA]">
-          <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41]/50 flex flex-col light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-            <span className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+        {/* 2. Metric Summary Tiles + WHO Weekly Strength Status */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[var(--line)]">
+          <div className="p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col">
+            <span className="text-[11px] font-medium text-[var(--text-2)] uppercase tracking-wider">
               Workouts Done
             </span>
             <div className="flex items-baseline gap-1 mt-0.5">
-              <span className="text-xl font-black font-mono tabular-nums text-[#F4F7F4] light:text-[#1C221E]">
+              <span className="text-xl font-semibold font-mono tabular-nums text-[var(--text)]">
                 {totalWorkouts}
               </span>
-              <span className="text-[10px] text-[#859A90]">sessions</span>
+              <span className="text-[11px] text-[var(--text-2)]">sessions</span>
             </div>
           </div>
 
-          <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41]/50 flex flex-col light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-            <span className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+          <div className="p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col">
+            <span className="text-[11px] font-medium text-[var(--text-2)] uppercase tracking-wider">
               Total Reps
             </span>
             <div className="flex items-baseline gap-1 mt-0.5">
-              <span className="text-xl font-black font-mono tabular-nums text-[#68D391]">
+              <span className="text-xl font-semibold font-mono tabular-nums text-[var(--ok)]">
                 {totalVolumeReps}
               </span>
-              <span className="text-[10px] text-[#859A90]">volume</span>
+              <span className="text-[11px] text-[var(--text-2)]">volume</span>
             </div>
           </div>
 
-          <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41]/50 flex flex-col light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-            <span className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
-              Time Under Tension
+          <div className="p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col">
+            <span className="text-[11px] font-medium text-[var(--text-2)] uppercase tracking-wider">
+              Active Time
             </span>
             <div className="flex items-baseline gap-1 mt-0.5">
-              <span className="text-xl font-black font-mono tabular-nums text-[#38BDF8]">
+              <span className="text-xl font-semibold font-mono tabular-nums text-[var(--cat-mind)]">
                 {totalMinutes}
               </span>
-              <span className="text-[10px] text-[#859A90]">mins</span>
+              <span className="text-[11px] text-[var(--text-2)]">mins</span>
             </div>
           </div>
 
-          <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41]/50 flex flex-col light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-            <span className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+          <div className="p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col">
+            <span className="text-[11px] font-medium text-[var(--text-2)] uppercase tracking-wider">
               Personal Records
             </span>
             <div className="flex items-baseline gap-1 mt-0.5">
-              <span className="text-xl font-black font-mono tabular-nums text-[#E5A93C]">
+              <span className="text-xl font-semibold font-mono tabular-nums text-[var(--ember-text)]">
                 {allPersonalBests.length}
               </span>
-              <span className="text-[10px] text-[#859A90]">tracked</span>
+              <span className="text-[11px] text-[var(--text-2)]">tracked</span>
             </div>
           </div>
         </div>
+
+        <div className="flex items-center gap-2 text-xs text-[var(--text-2)] px-1">
+          <CheckCircle2 className={`w-3.5 h-3.5 stroke-[1.75] shrink-0 ${weeklyBalance.meetsWhoStrengthGuideline ? 'text-[var(--ok)]' : 'text-[var(--text-2)]'}`} />
+          <span className="tabular-nums">{weeklyBalance.whoSummary}</span>
+        </div>
       </div>
 
-      {/* 3. Section Navigation (Heatmap vs Split vs Routines vs Exercise Library vs History) */}
-      <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-[#1B211E] border border-[#384A41] overflow-x-auto light:bg-white light:border-[#E5E3DA] scrollbar-none">
+      {/* 3. Section Navigation */}
+      <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] overflow-x-auto scrollbar-none">
         <button
+          type="button"
           onClick={() => {
             soundManager.playChime('click');
             setWorkoutTab('heatmap');
           }}
-          className={`min-h-[44px] py-2.5 px-3.5 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all active:scale-98 ${
+          className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-medium shrink-0 flex items-center justify-center gap-1.5 transition-colors ${
             workoutTab === 'heatmap'
-              ? 'bg-[#3D7D62] text-white shadow-xs'
-              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
+              : 'text-[var(--text-2)] hover:text-[var(--text)]'
           }`}
         >
-          <span>🧬 Muscle Heat Map</span>
+          <Activity className="w-3.5 h-3.5 stroke-[1.75]" />
+          <span>Muscle Map</span>
         </button>
 
         <button
+          type="button"
           onClick={() => {
             soundManager.playChime('click');
             setWorkoutTab('scheduler');
           }}
-          className={`min-h-[44px] py-2.5 px-3.5 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all active:scale-98 ${
+          className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-medium shrink-0 flex items-center justify-center gap-1.5 transition-colors ${
             workoutTab === 'scheduler'
-              ? 'bg-[#3D7D62] text-white shadow-xs'
-              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
+              : 'text-[var(--text-2)] hover:text-[var(--text)]'
           }`}
         >
-          <Calendar className="w-3.5 h-3.5" />
+          <Calendar className="w-3.5 h-3.5 stroke-[1.75]" />
           <span>Weekly Split</span>
         </button>
 
         <button
+          type="button"
           onClick={() => {
             soundManager.playChime('click');
             setWorkoutTab('routines');
           }}
-          className={`min-h-[44px] py-2.5 px-3.5 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all active:scale-98 ${
+          className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-medium shrink-0 flex items-center justify-center gap-1.5 transition-colors ${
             workoutTab === 'routines'
-              ? 'bg-[#3D7D62] text-white shadow-xs'
-              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
+              : 'text-[var(--text-2)] hover:text-[var(--text)]'
           }`}
         >
-          <Dumbbell className="w-3.5 h-3.5" />
-          <span>Routines ({state.workoutTemplates.length})</span>
+          <Dumbbell className="w-3.5 h-3.5 stroke-[1.75]" />
+          <span className="tabular-nums">Routines ({state.workoutTemplates.length})</span>
         </button>
 
         <button
+          type="button"
           onClick={() => {
             soundManager.playChime('click');
             setWorkoutTab('exercises');
           }}
-          className={`min-h-[44px] py-2.5 px-3.5 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all active:scale-98 ${
+          className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-medium shrink-0 flex items-center justify-center gap-1.5 transition-colors ${
             workoutTab === 'exercises'
-              ? 'bg-[#3D7D62] text-white shadow-xs'
-              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
+              : 'text-[var(--text-2)] hover:text-[var(--text)]'
           }`}
         >
-          <Award className="w-3.5 h-3.5" />
-          <span>Exercises ({state.exerciseLibrary.length})</span>
+          <Award className="w-3.5 h-3.5 stroke-[1.75]" />
+          <span className="tabular-nums">Exercises ({state.exerciseLibrary.length})</span>
         </button>
 
         <button
+          type="button"
           onClick={() => {
             soundManager.playChime('click');
             setWorkoutTab('history');
           }}
-          className={`min-h-[44px] py-2.5 px-3.5 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition-all active:scale-98 ${
+          className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-medium shrink-0 flex items-center justify-center gap-1.5 transition-colors ${
             workoutTab === 'history'
-              ? 'bg-[#3D7D62] text-white shadow-xs'
-              : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+              ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
+              : 'text-[var(--text-2)] hover:text-[var(--text)]'
           }`}
         >
-          <Clock className="w-3.5 h-3.5" />
-          <span>History ({state.workoutSessions.length})</span>
+          <Clock className="w-3.5 h-3.5 stroke-[1.75]" />
+          <span className="tabular-nums">History ({state.workoutSessions.length})</span>
         </button>
       </div>
-
-      {/* 4. TAB CONTENT */}
 
       {/* TAB: MUSCLE HEATMAP */}
       {workoutTab === 'heatmap' && (
@@ -371,90 +383,59 @@ export const WorkoutHubView: React.FC = () => {
 
       {/* TAB: WEEKLY SPLIT SCHEDULER */}
       {workoutTab === 'scheduler' && (
-        <div className="flex flex-col gap-3 p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-xs light:bg-white light:border-[#E5E3DA]">
-          <div className="flex items-center justify-between pb-2 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
+        <div className="flex flex-col gap-3 p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+          <div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
             <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-[#3D7D62]" />
-              <h4 className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E] uppercase tracking-wider">
-                Weekly Calisthenics Routine Scheduler
+              <Calendar className="w-4 h-4 stroke-[1.75] text-[var(--ember-text)]" />
+              <h4 className="text-xs font-semibold text-[var(--text)] uppercase tracking-wider">
+                Weekly Calisthenics Split
               </h4>
             </div>
-            <span className="text-[10px] text-[#859A90]">Tap day to reassign focus</span>
-          </div>
-
-          {/* Today's Target Highlight */}
-          <div className="p-3 rounded-2xl bg-[#242D29] border border-[#3D7D62]/40 flex items-center justify-between light:bg-[#F7F6F2]">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-[#3D7D62]/20 text-[#3D7D62] flex items-center justify-center font-bold text-sm">
-                🎯
-              </div>
-              <div>
-                <div className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider">Today ({todayScheduled.day})</div>
-                <div className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">{todayScheduled.label}</div>
-              </div>
-            </div>
-            {todayScheduled.pattern !== 'rest' && (
-              <button
-                onClick={() => {
-                  const matchingTpl = state.workoutTemplates.find(t => t.movementPatterns.includes(todayScheduled.pattern as ExerciseMovementPattern));
-                  handleStartWorkout(matchingTpl);
-                }}
-                className="px-3 py-1.5 rounded-xl bg-[#3D7D62] text-white text-xs font-bold shadow-xs hover:bg-[#326750] flex items-center gap-1.5 transition-all"
-              >
-                <Play className="w-3.5 h-3.5 fill-current" />
-                <span>Start Routine</span>
-              </button>
-            )}
+            <span className="text-[11px] text-[var(--text-2)]">Tap day to reassign focus</span>
           </div>
 
           {/* 7-Day Matrix */}
           <div className="grid grid-cols-1 sm:grid-cols-7 gap-2">
             {weeklySplit.map((dayItem, idx) => {
               const isToday = idx === todayDayIdx;
-              const patternColors: Record<string, string> = {
-                push: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
-                pull: 'text-blue-400 bg-blue-500/10 border-blue-500/20',
-                legs: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
-                core: 'text-purple-400 bg-purple-500/10 border-purple-500/20',
-                rest: 'text-slate-400 bg-slate-500/10 border-slate-500/20'
-              };
               return (
                 <div
                   key={dayItem.day}
-                  className={`p-2.5 rounded-2xl border flex flex-col justify-between transition-all ${
+                  className={`p-2.5 rounded-xl border flex flex-col justify-between gap-2 ${
                     isToday
-                      ? 'bg-[#242D29] border-[#3D7D62] ring-1 ring-[#3D7D62]/50 shadow-md light:bg-[#F7F6F2]'
-                      : 'bg-[#181E1B] border-[#2D3833] light:bg-[#FAFAF8] light:border-[#E5E3DA]'
+                      ? 'bg-[var(--surface-sunken)] border-[var(--ember)]'
+                      : 'bg-[var(--surface-sunken)] border-[var(--line)]'
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className={`text-[11px] font-black uppercase tracking-wider ${isToday ? 'text-[#3D7D62]' : 'text-[#859A90]'}`}>
+                    <span className={`text-[11px] font-semibold uppercase tracking-wider ${isToday ? 'text-[var(--ember-text)]' : 'text-[var(--text-2)]'}`}>
                       {dayItem.short}
                     </span>
                     {isToday && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#3D7D62] animate-ping" />
+                      <span className="w-2 h-2 rounded-full bg-[var(--ember)]" aria-label="Today" />
                     )}
                   </div>
 
-                  <div className="my-2">
-                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border inline-block ${patternColors[dayItem.pattern] || 'text-slate-300'}`}>
-                      {dayItem.pattern.toUpperCase()}
+                  <div>
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] inline-block uppercase">
+                      {dayItem.pattern}
                     </span>
-                    <div className="text-[10px] text-[#F4F7F4] light:text-[#1C221E] font-medium mt-1 truncate">
+                    <div className="text-[11px] text-[var(--text)] font-medium mt-1 truncate">
                       {dayItem.label}
                     </div>
                   </div>
 
                   <select
+                    aria-label={`${dayItem.day} training focus`}
                     value={dayItem.pattern}
                     onChange={(e) => handleUpdateDayPattern(idx, e.target.value as any)}
-                    className="w-full text-[10px] py-1 px-1.5 rounded-lg bg-[#242D29] border border-[#384A41] text-[#859A90] outline-hidden light:bg-white light:border-[#E5E3DA]"
+                    className="w-full min-h-[44px] text-xs py-1 px-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[var(--text)] outline-hidden"
                   >
-                    <option value="push">💪 Push</option>
-                    <option value="pull">🧗 Pull</option>
-                    <option value="legs">🦵 Legs</option>
-                    <option value="core">🛡️ Core</option>
-                    <option value="rest">🧘 Rest</option>
+                    <option value="push">Push</option>
+                    <option value="pull">Pull</option>
+                    <option value="legs">Legs</option>
+                    <option value="core">Core</option>
+                    <option value="rest">Rest</option>
                   </select>
                 </div>
               );
@@ -463,150 +444,164 @@ export const WorkoutHubView: React.FC = () => {
         </div>
       )}
 
-      {/* 4. TAB CONTENT */}
-
-      {/* TAB A: ROUTINES & TEMPLATES */}
+      {/* TAB: ROUTINES & TEMPLATES */}
       {workoutTab === 'routines' && (
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {state.workoutTemplates.map(tpl => {
-              const linkedTarget = state.measurableTargets.find(t => t.id === tpl.linkedTargetId);
-              return (
-                <div
-                  key={tpl.id}
-                  className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62] transition-all flex flex-col justify-between gap-3.5 light:bg-white light:border-[#E5E3DA]"
-                >
-                  <div className="space-y-2">
-                    {/* Header: Icon, Name, Patterns */}
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-3">
-                        <span className="text-3xl">{tpl.icon}</span>
-                        <div>
-                          <h4 className="text-sm font-black text-[#F4F7F4] light:text-[#1C221E]">
-                            {tpl.name}
-                          </h4>
-                          <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-                            <span className="text-[10px] text-[#859A90] font-mono">
-                              ⏱️ {tpl.estimatedMinutes}m
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {state.workoutTemplates.map(tpl => {
+            const linkedTarget = state.measurableTargets.find(t => t.id === tpl.linkedTargetId);
+            return (
+              <div
+                key={tpl.id}
+                className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--line-strong)] transition-colors flex flex-col justify-between gap-3.5"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center shrink-0">
+                        <EntityIcon icon={tpl.icon} sizeClass="w-8 h-8 rounded object-cover" textClass="text-lg" />
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-semibold text-[var(--text)] truncate">
+                          {tpl.name}
+                        </h4>
+                        <div className="flex items-center gap-1.5 flex-wrap mt-0.5 text-[11px] text-[var(--text-2)] tabular-nums">
+                          <span>{tpl.estimatedMinutes}m</span>
+                          <span>·</span>
+                          <span>{tpl.exercises.length} exercises</span>
+                          {linkedTarget && (
+                            <span className="px-1.5 py-0.5 rounded-lg text-[10px] font-medium bg-[var(--surface-sunken)] text-[var(--ok)] border border-[var(--line)]">
+                              Target: {linkedTarget.title}
                             </span>
-                            <span className="text-[#859A90] text-[10px]">•</span>
-                            <span className="text-[10px] text-[#859A90]">
-                              {tpl.exercises.length} exercises
-                            </span>
-                            {linkedTarget && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#3D7D62]/20 text-[#68D391] border border-[#3D7D62]/40">
-                                🎯 {linkedTarget.title}
-                              </span>
-                            )}
-                          </div>
+                          )}
                         </div>
                       </div>
-
-                      {/* Custom indicator or delete */}
-                      {tpl.isCustom && (
-                        <button
-                          onClick={() => deleteWorkoutTemplate(tpl.id)}
-                          className="p-1.5 text-[#859A90] hover:text-[#EF4444]"
-                          title="Delete Custom Routine"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
                     </div>
 
-                    <p className="text-xs text-[#859A90] light:text-[#5C655E] line-clamp-2">
-                      {tpl.description}
-                    </p>
-
-                    {/* Exercise Pills */}
-                    <div className="flex flex-wrap gap-1 pt-1">
-                      {tpl.exercises.map((item, idx) => {
-                        const ex = state.exerciseLibrary.find(e => e.id === item.exerciseId);
-                        return (
-                          <span
-                            key={idx}
-                            className="px-2 py-0.5 rounded-lg text-[10px] bg-[#242D29] text-[#859A90] border border-[#384A41]/40 flex items-center gap-1 light:bg-[#F2F1EC]"
+                    {tpl.isCustom && (
+                      confirmDeleteTemplateId === tpl.id ? (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              deleteWorkoutTemplate(tpl.id);
+                              setConfirmDeleteTemplateId(null);
+                            }}
+                            className="min-h-[44px] px-2.5 rounded-lg bg-[var(--danger)] text-white text-xs font-semibold"
                           >
-                            <span>{ex?.icon || '💪'}</span>
-                            <span>{ex?.name || item.exerciseId}</span>
-                            <span className="text-[#68D391] font-mono font-bold">
-                              {item.sets}x{item.targetReps}
-                            </span>
-                          </span>
-                        );
-                      })}
-                    </div>
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteTemplateId(null)}
+                            className="min-h-[44px] px-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)]"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteTemplateId(tpl.id)}
+                          aria-label={`Delete custom routine ${tpl.name}`}
+                          className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 rounded-lg text-[var(--text-2)] hover:text-[var(--danger)]"
+                        >
+                          <Trash2 className="w-4 h-4 stroke-[1.75]" />
+                        </button>
+                      )
+                    )}
                   </div>
 
-                  {/* Bottom Action: Start Workout */}
-                  <div className="pt-2 border-t border-[#384A41]/40 flex items-center justify-between gap-2">
-                    <button
-                      onClick={() => handleOpenEditTemplate(tpl)}
-                      className="px-3 py-1.5 rounded-xl text-xs font-bold text-[#859A90] hover:text-[#F4F7F4] hover:bg-[#242D29] flex items-center gap-1"
-                    >
-                      <Edit2 className="w-3 h-3" />
-                      <span>Details</span>
-                    </button>
+                  <p className="text-xs text-[var(--text-2)] line-clamp-2">
+                    {tpl.description}
+                  </p>
 
-                    <button
-                      onClick={() => handleStartWorkout(tpl)}
-                      className="px-4 py-2 rounded-xl bg-[#3D7D62] text-white text-xs font-black shadow-xs hover:bg-[#326750] flex items-center gap-1.5"
-                    >
-                      <Play className="w-3 h-3 fill-current" />
-                      <span>Start Workout</span>
-                    </button>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {tpl.exercises.map((item, idx) => {
+                      const ex = state.exerciseLibrary.find(e => e.id === item.exerciseId);
+                      return (
+                        <span
+                          key={idx}
+                          className="px-2 py-1 rounded-lg text-[11px] bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)] flex items-center gap-1.5 tabular-nums"
+                        >
+                          <EntityIcon icon={ex?.icon || 'dumbbell'} sizeClass="w-3.5 h-3.5 rounded object-cover" textClass="text-xs" />
+                          <span>{ex?.name || item.exerciseId}</span>
+                          <span className="text-[var(--ok)] font-mono font-semibold">
+                            {item.sets}×{item.targetReps}
+                          </span>
+                        </span>
+                      );
+                    })}
                   </div>
                 </div>
-              );
-            })}
-          </div>
+
+                <div className="pt-2.5 border-t border-[var(--line)] flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEditTemplate(tpl)}
+                    className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--surface-sunken)] flex items-center gap-1.5"
+                  >
+                    <Edit2 className="w-3.5 h-3.5 stroke-[1.75]" />
+                    <span>Details</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleStartWorkout(tpl)}
+                    className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 flex items-center gap-1.5"
+                  >
+                    <Play className="w-3.5 h-3.5 stroke-[1.75]" />
+                    <span>Start Workout</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
-      {/* TAB B: EXERCISE LIBRARY */}
+      {/* TAB: EXERCISE LIBRARY */}
       {workoutTab === 'exercises' && (
         <div className="space-y-3">
-          {/* Search & Pattern Chips */}
-          <div className="p-3 rounded-2xl bg-[#1B211E] border border-[#384A41] space-y-2.5 light:bg-white light:border-[#E5E3DA]">
-            <div className="flex items-center gap-2">
-              <Search className="w-4 h-4 text-[#859A90]" />
+          <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] space-y-2.5">
+            <div className="flex items-center gap-2 px-2">
+              <Search className="w-4 h-4 stroke-[1.75] text-[var(--text-2)]" />
               <input
                 type="text"
                 placeholder="Search exercise, muscle, or equipment..."
                 value={exerciseSearch}
                 onChange={e => setExerciseSearch(e.target.value)}
-                className="w-full bg-transparent text-xs text-[#F4F7F4] placeholder-[#859A90]/60 outline-hidden light:text-[#1C221E]"
+                className="w-full min-h-[44px] bg-transparent text-xs text-[var(--text)] placeholder-[var(--text-3)] outline-hidden"
               />
             </div>
-            {/* Pattern Filter Chips */}
             <div className="flex gap-1.5 overflow-x-auto pb-0.5">
               <button
+                type="button"
                 onClick={() => setSelectedPattern('all')}
-                className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors shrink-0 ${
                   selectedPattern === 'all'
-                    ? 'bg-[#3D7D62] text-white'
-                    : 'bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F2F1EC]'
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
+                    : 'bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)]'
                 }`}
               >
                 All Patterns ({state.exerciseLibrary.length})
               </button>
-              {(Object.keys(patternIcons) as ExerciseMovementPattern[]).map(p => (
+              {(Object.keys(patternLabels) as ExerciseMovementPattern[]).map(p => (
                 <button
                   key={p}
+                  type="button"
                   onClick={() => setSelectedPattern(p)}
-                  className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                  className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors shrink-0 ${
                     selectedPattern === p
-                      ? 'bg-[#3D7D62] text-white'
-                      : 'bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F2F1EC]'
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
+                      : 'bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)]'
                   }`}
                 >
-                  {patternIcons[p]}
+                  {patternLabels[p]}
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Exercise Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {filteredExercises.map(ex => {
               const hasCues = ex.formCues && ex.formCues.length > 0;
@@ -614,51 +609,52 @@ export const WorkoutHubView: React.FC = () => {
               return (
                 <div
                   key={ex.id}
-                  className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] flex flex-col justify-between gap-2 light:bg-white light:border-[#E5E3DA]"
+                  className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col justify-between gap-2"
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2.5">
-                        <span className="text-2xl">{ex.icon}</span>
+                        <div className="w-9 h-9 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center shrink-0">
+                          <EntityIcon icon={ex.icon} sizeClass="w-7 h-7 rounded object-cover" textClass="text-base" />
+                        </div>
                         <div>
-                          <h4 className="text-xs sm:text-sm font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                          <h4 className="text-xs sm:text-sm font-semibold text-[var(--text)]">
                             {ex.name}
                           </h4>
-                          <div className="text-[10px] text-[#859A90] flex items-center gap-1.5">
-                            <span className="font-semibold text-[#68D391] uppercase">{ex.pattern}</span>
-                            <span>•</span>
+                          <div className="text-[11px] text-[var(--text-2)] flex items-center gap-1.5 flex-wrap">
+                            <span className="font-semibold text-[var(--ok)] uppercase">{ex.pattern}</span>
+                            <span>·</span>
                             <span>{ex.primaryMuscle}</span>
-                            <span>•</span>
+                            <span>·</span>
                             <span>{ex.equipment}</span>
                           </div>
                         </div>
                       </div>
 
-                      {/* Personal Best Badge */}
                       {ex.personalBest?.maxReps ? (
-                        <div className="px-2 py-0.5 rounded-lg bg-[#E5A93C]/15 border border-[#E5A93C]/30 text-[#E5A93C] text-[10px] font-bold flex items-center gap-1">
-                          <Flame className="w-3 h-3" />
+                        <div className="px-2 py-0.5 rounded-lg bg-[var(--ember-soft)] border border-[var(--ember)]/30 text-[var(--ember-text)] text-[11px] font-semibold flex items-center gap-1 tabular-nums">
+                          <Flame className="w-3 h-3 stroke-[1.75]" />
                           <span>PR: {ex.personalBest.maxReps}</span>
                         </div>
                       ) : null}
                     </div>
 
-                    {/* Form Cues collapsible */}
                     {hasCues && (
                       <div className="pt-1">
                         <button
+                          type="button"
                           onClick={() => setExpandedCuesExerciseId(isCuesExpanded ? null : ex.id)}
-                          className="text-[10px] font-bold text-[#3D7D62] hover:text-[#68D391] flex items-center gap-1"
+                          className="min-h-[44px] px-1 text-xs font-medium text-[var(--ember-text)] hover:underline flex items-center gap-1"
                         >
-                          <Info className="w-3 h-3" />
+                          <Info className="w-3.5 h-3.5 stroke-[1.75]" />
                           <span>{isCuesExpanded ? 'Hide Form Tips' : 'View Form Tips'}</span>
                         </button>
                         {isCuesExpanded && (
-                          <div className="mt-1.5 p-2 rounded-xl bg-[#242D29] border border-[#384A41]/40 text-xs text-[#859A90] space-y-1 light:bg-[#F7F6F2]">
+                          <div className="mt-1.5 p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text-2)] space-y-1">
                             {ex.formCues.map((cue, i) => (
-                              <div key={i} className="flex items-start gap-1">
-                                <span className="text-[#3D7D62]">•</span>
-                                <span className="text-[#F4F7F4]/90 light:text-[#2C332E]">{cue}</span>
+                              <div key={i} className="flex items-start gap-1.5">
+                                <span className="text-[var(--ember-text)]">•</span>
+                                <span className="text-[var(--text)]">{cue}</span>
                               </div>
                             ))}
                           </div>
@@ -667,11 +663,8 @@ export const WorkoutHubView: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Defaults */}
-                  <div className="pt-1.5 border-t border-[#384A41]/30 flex items-center justify-between text-[10px] text-[#859A90]">
-                    <span>
-                      Standard: {ex.defaultSets} sets × {ex.defaultReps} reps
-                    </span>
+                  <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between text-[11px] text-[var(--text-2)] tabular-nums">
+                    <span>Standard: {ex.defaultSets} sets × {ex.defaultReps} reps</span>
                     <span>Rest: {ex.defaultRestSeconds}s</span>
                   </div>
                 </div>
@@ -681,21 +674,22 @@ export const WorkoutHubView: React.FC = () => {
         </div>
       )}
 
-      {/* TAB C: WORKOUT HISTORY */}
+      {/* TAB: WORKOUT HISTORY */}
       {workoutTab === 'history' && (
         <div className="space-y-3">
           {state.workoutSessions.length === 0 ? (
-            <div className="p-8 rounded-3xl bg-[#1B211E] border border-[#384A41] text-center flex flex-col items-center gap-2 light:bg-white light:border-[#E5E3DA]">
-              <span className="text-3xl">⏱️</span>
-              <h4 className="text-sm font-bold">No workout history logged yet</h4>
-              <p className="text-xs text-[#859A90] max-w-sm light:text-[#5C655E]">
+            <div className="p-8 rounded-xl bg-[var(--surface)] border border-dashed border-[var(--line)] text-center flex flex-col items-center gap-2">
+              <Clock className="w-7 h-7 stroke-[1.75] text-[var(--text-2)]" />
+              <h4 className="text-sm font-semibold text-[var(--text)]">No workout history logged yet</h4>
+              <p className="text-xs text-[var(--text-2)] max-w-sm">
                 Start a live session from any routine above to track sets, reps, and PRs.
               </p>
               <button
+                type="button"
                 onClick={() => handleStartWorkout()}
-                className="mt-2 px-4 py-2 rounded-xl bg-[#3D7D62] text-white text-xs font-black shadow-sm"
+                className="mt-2 min-h-[44px] px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold"
               >
-                + Launch Workout
+                Launch Workout
               </button>
             </div>
           ) : (
@@ -703,23 +697,25 @@ export const WorkoutHubView: React.FC = () => {
               {state.workoutSessions.map(session => (
                 <div
                   key={session.id}
-                  className="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] flex flex-col gap-2.5 light:bg-white light:border-[#E5E3DA]"
+                  className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-2.5"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5">
-                      <span className="text-2xl">💪</span>
+                      <div className="w-9 h-9 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center shrink-0 text-[var(--ember-text)]">
+                        <Dumbbell className="w-4 h-4 stroke-[1.75]" />
+                      </div>
                       <div>
-                        <h4 className="text-sm font-black text-[#F4F7F4] light:text-[#1C221E]">
+                        <h4 className="text-sm font-semibold text-[var(--text)]">
                           {session.routineName}
                         </h4>
-                        <div className="flex items-center gap-2 text-[10px] text-[#859A90]">
-                          <span>📅 {session.date}</span>
-                          <span>•</span>
-                          <span>⏱️ {session.durationMinutes}m duration</span>
+                        <div className="flex items-center gap-2 text-[11px] text-[var(--text-2)] tabular-nums">
+                          <span>{session.date}</span>
+                          <span>·</span>
+                          <span>{session.durationMinutes}m duration</span>
                           {session.overallRpe && (
                             <>
-                              <span>•</span>
-                              <span className="font-mono text-[#E5A93C] font-bold">
+                              <span>·</span>
+                              <span className="font-mono text-[var(--ember-text)] font-semibold">
                                 RPE {session.overallRpe}
                               </span>
                             </>
@@ -729,59 +725,79 @@ export const WorkoutHubView: React.FC = () => {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-lg text-xs font-mono font-bold bg-[#3D7D62]/20 text-[#68D391] border border-[#3D7D62]/40">
+                      <span className="px-2 py-0.5 rounded-lg text-xs font-mono tabular-nums font-semibold bg-[var(--surface-sunken)] text-[var(--ok)] border border-[var(--line)]">
                         +{session.xpEarned} XP
                       </span>
-                      <button
-                        onClick={() => deleteWorkoutSession(session.id)}
-                        className="p-1.5 text-[#859A90] hover:text-[#EF4444]"
-                        title="Delete Session"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      {confirmDeleteSessionId === session.id ? (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              deleteWorkoutSession(session.id);
+                              setConfirmDeleteSessionId(null);
+                            }}
+                            className="min-h-[44px] px-2.5 rounded-lg bg-[var(--danger)] text-white text-xs font-semibold"
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteSessionId(null)}
+                            className="min-h-[44px] px-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)]"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteSessionId(session.id)}
+                          aria-label={`Delete workout session ${session.routineName}`}
+                          className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 rounded-lg text-[var(--text-2)] hover:text-[var(--danger)]"
+                        >
+                          <Trash2 className="w-4 h-4 stroke-[1.75]" />
+                        </button>
+                      )}
                     </div>
                   </div>
 
-                  {/* Summary volume metrics */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41]/40 text-center light:bg-[#F7F6F2]">
+                  <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-center tabular-nums">
                     <div>
-                      <span className="text-[10px] text-[#859A90] uppercase font-bold">Volume</span>
-                      <div className="text-xs font-black font-mono text-[#F4F7F4] light:text-[#1C221E] mt-0.5">
+                      <span className="text-[10px] text-[var(--text-2)] uppercase font-semibold">Volume</span>
+                      <div className="text-xs font-semibold font-mono text-[var(--text)] mt-0.5">
                         {session.totalVolumeReps} reps
                       </div>
                     </div>
                     <div>
-                      <span className="text-[10px] text-[#859A90] uppercase font-bold">Exercises</span>
-                      <div className="text-xs font-black font-mono text-[#68D391] mt-0.5">
+                      <span className="text-[10px] text-[var(--text-2)] uppercase font-semibold">Exercises</span>
+                      <div className="text-xs font-semibold font-mono text-[var(--ok)] mt-0.5">
                         {session.exercises.length} movements
                       </div>
                     </div>
-                    <div className="col-span-2 sm:col-span-1">
-                      <span className="text-[10px] text-[#859A90] uppercase font-bold">Rewards</span>
-                      <div className="text-xs font-black font-mono text-[#E5A93C] mt-0.5">
-                        +{session.coinsEarned} 🪙
+                    <div>
+                      <span className="text-[10px] text-[var(--text-2)] uppercase font-semibold">Coins</span>
+                      <div className="text-xs font-semibold font-mono text-[var(--ember-text)] mt-0.5">
+                        +{session.coinsEarned}
                       </div>
                     </div>
                   </div>
 
-                  {/* New Personal Bests badge */}
                   {session.newPersonalBests && session.newPersonalBests.length > 0 && (
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {session.newPersonalBests.map((pb, i) => (
                         <span
                           key={i}
-                          className="px-2 py-0.5 rounded-lg bg-[#E5A93C]/20 border border-[#E5A93C]/40 text-[#E5A93C] text-[10px] font-bold flex items-center gap-1"
+                          className="px-2 py-0.5 rounded-lg bg-[var(--ember-soft)] border border-[var(--ember)]/30 text-[var(--ember-text)] text-[11px] font-medium flex items-center gap-1"
                         >
-                          <Flame className="w-3 h-3" />
+                          <Flame className="w-3 h-3 stroke-[1.75]" />
                           <span>{pb}</span>
                         </span>
                       ))}
                     </div>
                   )}
 
-                  {/* Notes */}
                   {session.notes && (
-                    <p className="text-xs text-[#859A90] light:text-[#5C655E] italic">
+                    <p className="text-xs text-[var(--text-2)] italic">
                       "{session.notes}"
                     </p>
                   )}

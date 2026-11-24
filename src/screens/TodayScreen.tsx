@@ -290,7 +290,7 @@ export const TodayScreen: React.FC = () => {
                 <Calendar className="w-3.5 h-3.5 stroke-[1.75]" />
                 <span>{formattedTodayDate}</span>
               </span>
-              <span className="text-[10px] text-[var(--text-2)]">·</span>
+              <span className="hidden sm:inline text-[10px] text-[var(--text-2)]">·</span>
               <span className="text-xs text-[var(--text-2)] truncate">
                 {greeting} · Lv.{level} {rankTitle}
               </span>

@@ -1325,7 +1325,7 @@ export const TimeBlockingView: React.FC = () => {
               <span>Sync {isSyncWithSystem ? `(${systemClockTimeStr})` : 'Off'}</span>
             </button>
 
-            {activeTab !== 'week' && activeTab !== 'review' && (
+            {activeTab === 'timeline' && (
               <button
                 type="button"
                 onClick={() => {
@@ -1348,44 +1348,46 @@ export const TimeBlockingView: React.FC = () => {
           </div>
         </div>
 
-        {/* Tier 2: Date Stepper, Category Filter & Secondary Tools (shown for timeline/grid/week views; Agenda has its own clean header) */}
+        {/* Tier 2: Date Stepper (timeline only — Today agenda owns its own date stepper), Category Filter & Secondary Tools */}
         {activeTab !== 'week' && activeTab !== 'review' && (
           <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-[var(--line)]">
-            {/* Date Stepper Controls */}
-            <div className="flex items-center gap-1 bg-[var(--surface-sunken)] p-1 rounded-lg border border-[var(--line)] shrink-0">
-              <button
-                type="button"
-                onClick={() => handleNavigateDate('prev')}
-                className="min-w-[44px] min-h-[44px] rounded-md hover:bg-[var(--surface)] text-[var(--text-2)] hover:text-[var(--text)] transition-colors flex items-center justify-center"
-                aria-label="Previous day"
-              >
-                <ChevronLeft className="w-4 h-4 stroke-[1.75]" />
-              </button>
-
-              <div className="flex items-center gap-1.5 px-2 text-xs font-mono tabular-nums font-semibold text-[var(--text)]">
-                <CalendarIcon className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ember-text)]" />
-                <span>{isToday ? `Today, ${formattedDateTitle}` : formattedDateTitle}</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => handleNavigateDate('next')}
-                className="min-w-[44px] min-h-[44px] rounded-md hover:bg-[var(--surface)] text-[var(--text-2)] hover:text-[var(--text)] transition-colors flex items-center justify-center"
-                aria-label="Next day"
-              >
-                <ChevronRight className="w-4 h-4 stroke-[1.75]" />
-              </button>
-
-              {!isToday && (
+            {/* Date Stepper Controls (Timeline mode) */}
+            {activeTab === 'timeline' && (
+              <div className="flex items-center gap-1 bg-[var(--surface-sunken)] p-1 rounded-lg border border-[var(--line)] shrink-0">
                 <button
                   type="button"
-                  onClick={handleJumpToday}
-                  className="px-3 min-h-[44px] rounded-md text-xs font-semibold text-[var(--ember-text)] hover:bg-[var(--surface)] transition-colors ml-0.5"
+                  onClick={() => handleNavigateDate('prev')}
+                  className="min-w-[44px] min-h-[44px] rounded-md hover:bg-[var(--surface)] text-[var(--text-2)] hover:text-[var(--text)] transition-colors flex items-center justify-center"
+                  aria-label="Previous day"
                 >
-                  Today
+                  <ChevronLeft className="w-4 h-4 stroke-[1.75]" />
                 </button>
-              )}
-            </div>
+
+                <div className="flex items-center gap-1.5 px-2 text-xs font-mono tabular-nums font-semibold text-[var(--text)]">
+                  <CalendarIcon className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ember-text)]" />
+                  <span>{isToday ? `Today, ${formattedDateTitle}` : formattedDateTitle}</span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleNavigateDate('next')}
+                  className="min-w-[44px] min-h-[44px] rounded-md hover:bg-[var(--surface)] text-[var(--text-2)] hover:text-[var(--text)] transition-colors flex items-center justify-center"
+                  aria-label="Next day"
+                >
+                  <ChevronRight className="w-4 h-4 stroke-[1.75]" />
+                </button>
+
+                {!isToday && (
+                  <button
+                    type="button"
+                    onClick={handleJumpToday}
+                    className="px-3 min-h-[44px] rounded-md text-xs font-semibold text-[var(--ember-text)] hover:bg-[var(--surface)] transition-colors ml-0.5"
+                  >
+                    Today
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Quick Tools & Category Filter Group */}
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -1716,7 +1718,7 @@ export const TimeBlockingView: React.FC = () => {
         )}
 
         {/* 2. Unified Planned vs Actual Summary Strip with Unplanned Logging (shown for non-agenda timeline views) */}
-        {activeTab !== 'week' && activeTab !== 'review' && (
+        {activeTab === 'timeline' && (
         <div className="p-3 sm:p-3.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
           {/* Left: Planned vs Actual Metric Lockup */}
           <div className="flex items-center gap-3">

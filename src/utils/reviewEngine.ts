@@ -1,5 +1,6 @@
 import { AppState, PeriodReviewEntry, ReviewPeriodSummary, ReviewPeriodType } from '../types';
 import { DateUtils } from './dateUtils';
+import { formatLocalDateStr } from './horizonPlanningEngine';
 
 /**
  * Standard curated friction tags for qualitative bottleneck analysis
@@ -140,10 +141,10 @@ export function aggregateReviewPeriodData(
     });
   }
 
-  // 5. Habits Consistency & Streaks
+  // 5. Habits Consistency & Local-Date Active Repetitions
   const habits = (state.nodes || []).filter(n => n.nature === 'habit' || n.p !== '0');
   const habitEvents = (state.ev || []).filter(e => {
-    const d = e.t ? new Date(e.t).toISOString().split('T')[0] : '';
+    const d = e.d || (e.t ? formatLocalDateStr(new Date(e.t)) : '');
     return d >= startDate && d <= endDate;
   });
 
@@ -162,7 +163,7 @@ export function aggregateReviewPeriodData(
   let workoutVolumeKg = 0;
   if (state.workoutSessions && state.workoutSessions.length > 0) {
     const periodWorkouts = state.workoutSessions.filter(w => {
-      const d = w.date || new Date(w.timestamp).toISOString().split('T')[0];
+      const d = w.date || formatLocalDateStr(new Date(w.timestamp));
       return d >= startDate && d <= endDate;
     });
     workoutSessionsCount = periodWorkouts.length;
@@ -185,7 +186,7 @@ export function aggregateReviewPeriodData(
   let readingPagesCount = 0;
   if (state.readingSessions && state.readingSessions.length > 0) {
     state.readingSessions.forEach(rs => {
-      const d = rs.date || new Date(rs.timestamp).toISOString().split('T')[0];
+      const d = rs.date || formatLocalDateStr(new Date(rs.timestamp));
       if (d >= startDate && d <= endDate) {
         const pages = Math.max(0, (rs.endPage || 0) - (rs.startPage || 0));
         readingPagesCount += pages;
@@ -198,7 +199,7 @@ export function aggregateReviewPeriodData(
   let intentionalMinutesTotal = 0;
   if (state.screenTimeSessions && state.screenTimeSessions.length > 0) {
     state.screenTimeSessions.forEach(st => {
-      const d = st.date || new Date(st.timestamp).toISOString().split('T')[0];
+      const d = st.date || formatLocalDateStr(new Date(st.timestamp));
       if (d >= startDate && d <= endDate) {
         const mins = st.durationMinutes || 0;
         screenTimeMinutesTotal += mins;
@@ -254,26 +255,26 @@ export function generateReviewMarkdownExport(review: PeriodReviewEntry): string 
   const pName = review.periodType === 'monthly' ? 'Monthly' : 'Weekly';
   const summary = review.summary;
 
-  let md = `# 🪞 ${pName} Reflection & Synthesis\n`;
+  let md = `# ${pName} Reflection & Synthesis\n`;
   md += `**Date Period:** ${review.weekStartDate} to ${review.weekEndDate}\n`;
   md += `**Completed On:** ${new Date(review.completedAt).toLocaleDateString()} at ${new Date(review.completedAt).toLocaleTimeString()}\n`;
-  md += `**Vitality Rating:** ${'★'.repeat(review.vitalityRating || 4)}${'☆'.repeat(5 - (review.vitalityRating || 4))} (${review.vitalityRating || 4}/5)\n\n`;
+  md += `**Vitality Rating:** ${review.vitalityRating || 4} / 5\n\n`;
 
   if (summary) {
-    md += `## 📊 Quantitative Execution Snapshot\n\n`;
+    md += `## Quantitative Execution Snapshot\n\n`;
     md += `| Metric | Achieved Value |\n`;
     md += `| :--- | :--- |\n`;
     md += `| **Deep Focus Time** | ${formatMinutesToHoursMinutes(summary.focusMinutesCompleted)} (${summary.focusCompletionRate}% of planned ${formatMinutesToHoursMinutes(summary.focusMinutesPlanned)}) |\n`;
     md += `| **Tasks Completed** | ${summary.tasksCompletedCount} tasks |\n`;
     md += `| **Goals Reached** | ${summary.goalsCompletedCount} goals |\n`;
-    md += `| **Habit Consistency** | ${summary.habitConsistencyPercent}% (Best streak: ${summary.bestHabitStreak} days) |\n`;
+    md += `| **Habit Consistency** | ${summary.habitConsistencyPercent}% (Best rhythm: ${summary.bestHabitStreak} days) |\n`;
     md += `| **Workouts Completed** | ${summary.workoutSessionsCount} sessions${summary.workoutVolumeKg ? ` (${summary.workoutVolumeKg} kg volume)` : ''} |\n`;
     md += `| **Pages Read** | ${summary.readingPagesCount} pages |\n`;
     md += `| **Intentional Screen-Time** | ${summary.intentionalScreenTimePercent}% (${formatMinutesToHoursMinutes(summary.screenTimeMinutesTotal)} total) |\n`;
     md += `| **Average Mood Score** | ${summary.averageMoodScore.toFixed(1)} / 4.0 |\n\n`;
 
     if (summary.domainMilestonesHit.length > 0) {
-      md += `### 🎯 Transformation Domain Progress\n`;
+      md += `### Transformation Domain Progress\n`;
       summary.domainMilestonesHit.forEach(d => {
         md += `- **${d.domainName}**: ${d.count} completed milestones\n`;
       });
@@ -281,16 +282,16 @@ export function generateReviewMarkdownExport(review: PeriodReviewEntry): string 
     }
   }
 
-  md += `## 🏆 Wins & Breakthroughs\n`;
+  md += `## Wins & Breakthroughs\n`;
   md += `${review.winsText ? review.winsText : '*(No wins recorded)*'}\n\n`;
 
-  md += `## ⚠️ Bottlenecks & Friction Points\n`;
+  md += `## Bottlenecks & Friction Points\n`;
   if (review.frictionTags && review.frictionTags.length > 0) {
     md += `**Friction Tags:** ${review.frictionTags.join(', ')}\n\n`;
   }
   md += `${review.frictionNotes ? review.frictionNotes : '*(No friction notes recorded)*'}\n\n`;
 
-  md += `## 🧭 Forward Commitments for Next Period\n`;
+  md += `## Forward Commitments for Next Period\n`;
   if (review.focusDomainName) {
     md += `**Focus Domain:** ${review.focusDomainName}\n`;
   }
@@ -364,7 +365,7 @@ export function isReviewDue(state: AppState, periodType: ReviewPeriodType = 'wee
       };
     }
 
-    const lastDate = latest.weekEndDate || (latest.completedAt ? new Date(latest.completedAt).toISOString().split('T')[0] : '');
+    const lastDate = latest.weekEndDate || (latest.completedAt ? formatLocalDateStr(new Date(latest.completedAt)) : '');
     const daysSince = lastDate ? DateUtils.daysBetween(lastDate, today) : 7;
     const isDue = daysSince >= 7 || ((dayOfWeek === 0 || dayOfWeek === 1) && daysSince >= 5);
     const daysOverdue = Math.max(0, daysSince - 7);
@@ -390,7 +391,7 @@ export function isReviewDue(state: AppState, periodType: ReviewPeriodType = 'wee
       };
     }
 
-    const lastDate = latest.weekEndDate || (latest.completedAt ? new Date(latest.completedAt).toISOString().split('T')[0] : '');
+    const lastDate = latest.weekEndDate || (latest.completedAt ? formatLocalDateStr(new Date(latest.completedAt)) : '');
     const daysSince = lastDate ? DateUtils.daysBetween(lastDate, today) : 30;
     const isDue = daysSince >= 30 || ((dayOfMonth >= 27 || dayOfMonth <= 3) && daysSince >= 25);
     const daysOverdue = Math.max(0, daysSince - 30);
@@ -421,12 +422,12 @@ export function computeRollingStreakRecap(state: AppState, daysCount: number = 2
       tb => tb.date === dStr && (tb.outcome === 'completed' || (tb.actualDurationMinutes || 0) > 0)
     );
     const hasReading = (state.readingSessions || []).some(
-      rs => (rs.date || new Date(rs.timestamp).toISOString().split('T')[0]) === dStr
+      rs => (rs.date || formatLocalDateStr(new Date(rs.timestamp))) === dStr
     );
     const hasTasks = (state.connectedTasks || []).some(t => {
       if (t.status !== 'done') return false;
       const ts = t.completedAt || t.updatedAt;
-      return ts ? new Date(ts).toISOString().split('T')[0] === dStr : false;
+      return ts ? formatLocalDateStr(new Date(ts)) === dStr : false;
     });
 
     if (hasFocus || hasReading || hasTasks) {
@@ -435,7 +436,7 @@ export function computeRollingStreakRecap(state: AppState, daysCount: number = 2
     }
 
     const hasWorkout = (state.workoutSessions || []).some(
-      w => (w.date || new Date(w.timestamp).toISOString().split('T')[0]) === dStr
+      w => (w.date || formatLocalDateStr(new Date(w.timestamp))) === dStr
     );
     if (hasWorkout) {
       pillars.push('Body');
@@ -443,7 +444,7 @@ export function computeRollingStreakRecap(state: AppState, daysCount: number = 2
     }
 
     const habitEvents = (state.ev || []).filter(e => {
-      const d = e.t ? new Date(e.t).toISOString().split('T')[0] : '';
+      const d = e.d || (e.t ? formatLocalDateStr(new Date(e.t)) : '');
       return d === dStr;
     });
     if (habitEvents.length > 0) {
@@ -453,7 +454,7 @@ export function computeRollingStreakRecap(state: AppState, daysCount: number = 2
 
     const hasJournal = (state.jr || []).some(j => j.d === dStr);
     const hasReview = (state.weeklyReviews || []).some(r => {
-      const d = r.weekEndDate || (r.completedAt ? new Date(r.completedAt).toISOString().split('T')[0] : '');
+      const d = r.weekEndDate || (r.completedAt ? formatLocalDateStr(new Date(r.completedAt)) : '');
       return d === dStr;
     });
     if (hasJournal || hasReview) {

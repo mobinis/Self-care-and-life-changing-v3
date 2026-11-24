@@ -6,7 +6,7 @@ import {
   ExerciseMovementPattern,
   ExerciseItem
 } from '../../types';
-import { X, Plus, Trash2, ArrowUp, ArrowDown, Dumbbell, Sparkles, Clock, Target } from 'lucide-react';
+import { X, Plus, Trash2, ArrowUp, ArrowDown, Dumbbell, Check } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 
 interface WorkoutTemplateModalProps {
@@ -14,6 +14,17 @@ interface WorkoutTemplateModalProps {
   onClose: () => void;
   initialTemplate?: WorkoutRoutineTemplate | null;
 }
+
+const ALL_PATTERNS: { id: ExerciseMovementPattern; label: string }[] = [
+  { id: 'push', label: 'Push' },
+  { id: 'pull', label: 'Pull' },
+  { id: 'legs', label: 'Legs' },
+  { id: 'core', label: 'Core' },
+  { id: 'cardio', label: 'Cardio' },
+  { id: 'mobility', label: 'Mobility' }
+];
+
+const COMMON_ICONS = ['💪', '🧗', '🦵', '🛡️', '⚡', '🔥', '🧘', '🏆', '🎯', '🏃'];
 
 export const WorkoutTemplateModal: React.FC<WorkoutTemplateModalProps> = ({
   isOpen,
@@ -33,14 +44,12 @@ export const WorkoutTemplateModal: React.FC<WorkoutTemplateModalProps> = ({
   const [cooldownNotes, setCooldownNotes] = useState(initialTemplate?.cooldownNotes || '');
   const [linkedTargetId, setLinkedTargetId] = useState(initialTemplate?.linkedTargetId || '');
 
-  // Exercises sequence in this template
   const [exercises, setExercises] = useState<WorkoutRoutineExercise[]>(
     initialTemplate?.exercises || [
       { exerciseId: 'ex_pushup', sets: 3, targetReps: 15, restSeconds: 60, notes: '' }
     ]
   );
 
-  // Exercise picker state
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [pickerSearch, setPickerSearch] = useState('');
   const [pickerPattern, setPickerPattern] = useState<string>('all');
@@ -112,18 +121,6 @@ export const WorkoutTemplateModal: React.FC<WorkoutTemplateModalProps> = ({
     onClose();
   };
 
-  const allPatterns: { id: ExerciseMovementPattern; label: string; icon: string }[] = [
-    { id: 'push', label: 'Push', icon: '💪' },
-    { id: 'pull', label: 'Pull', icon: '🧗' },
-    { id: 'legs', label: 'Legs', icon: '🦵' },
-    { id: 'core', label: 'Core', icon: '🛡️' },
-    { id: 'cardio', label: 'Cardio', icon: '🔥' },
-    { id: 'mobility', label: 'Mobility', icon: '🧘' }
-  ];
-
-  const commonIcons = ['💪', '🧗', '🦵', '🛡️', '⚡', '🔥', '🧘', '🏆', '🎯', '🏃'];
-
-  // Filter exercises for picker
   const filteredLibrary = state.exerciseLibrary.filter(ex => {
     if (pickerPattern !== 'all' && ex.pattern !== pickerPattern) return false;
     if (pickerSearch.trim()) {
@@ -134,24 +131,33 @@ export const WorkoutTemplateModal: React.FC<WorkoutTemplateModalProps> = ({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs overflow-y-auto">
-      <div className="relative w-full max-w-2xl my-auto rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-2xl p-5 sm:p-6 text-[#F4F7F4] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E] max-h-[92vh] flex flex-col">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="workout-template-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 overflow-y-auto"
+    >
+      <div className="relative w-full max-w-2xl my-auto rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 sm:p-6 text-[var(--text-primary)] max-h-[92vh] flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
-          <div className="flex items-center gap-2">
-            <span className="text-xl">{icon}</span>
-            <div>
-              <h3 className="text-base font-black tracking-tight">
+        <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)] gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex items-center justify-center text-xl shrink-0">
+              {icon}
+            </div>
+            <div className="min-w-0">
+              <h3 id="workout-template-title" className="text-base font-semibold tracking-tight truncate">
                 {initialTemplate ? 'Edit Workout Routine' : 'Create Workout Routine'}
               </h3>
-              <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+              <p className="text-[11px] text-[var(--text-muted)]">
                 Define exercises, sets, rest intervals, and linked targets
               </p>
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close modal"
             onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] light:hover:bg-[#F2F1EC]"
+            className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)] transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -161,37 +167,39 @@ export const WorkoutTemplateModal: React.FC<WorkoutTemplateModalProps> = ({
         <form onSubmit={handleSubmit} className="overflow-y-auto flex-1 py-4 space-y-4 pr-1">
           {/* Routine Name & Icon */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+            <label className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
               Routine Title *
             </label>
             <div className="flex items-center gap-2">
               <input
                 type="text"
+                aria-label="Routine icon"
                 value={icon}
                 onChange={e => setIcon(e.target.value)}
-                className="w-12 h-11 text-center text-xl rounded-xl bg-[#242D29] border border-[#384A41] focus:border-[#3D7D62] outline-hidden light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                className="w-12 min-h-[44px] text-center text-xl rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] focus:border-[var(--primary)] outline-hidden"
                 maxLength={2}
               />
               <input
                 type="text"
-                placeholder="e.g. Upper Body Hypertrophy & Core"
+                placeholder="e.g. Upper Body Strength & Core"
                 value={name}
                 onChange={e => setName(e.target.value)}
                 required
-                className="flex-1 h-11 px-3.5 rounded-xl bg-[#242D29] border border-[#384A41] text-sm text-[#F4F7F4] placeholder-[#859A90]/60 focus:border-[#3D7D62] outline-hidden light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                className="flex-1 min-h-[44px] px-3.5 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] outline-hidden"
               />
             </div>
             {/* Quick Icon Selector */}
             <div className="flex items-center gap-1.5 pt-1 overflow-x-auto pb-1">
-              {commonIcons.map(ic => (
+              {COMMON_ICONS.map(ic => (
                 <button
                   type="button"
                   key={ic}
+                  aria-label={`Select routine icon ${ic}`}
                   onClick={() => setIcon(ic)}
-                  className={`w-7 h-7 rounded-lg text-sm flex items-center justify-center transition-all ${
+                  className={`min-w-[44px] min-h-[44px] rounded-xl text-base flex items-center justify-center transition-colors border shrink-0 ${
                     icon === ic
-                      ? 'bg-[#3D7D62] text-white scale-110 shadow-xs'
-                      : 'bg-[#242D29] hover:bg-[#384A41]/40 light:bg-[#EAE8E0]'
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
+                      : 'bg-[var(--bg-raised)] border-[var(--border-subtle)] hover:border-[var(--text-muted)]'
                   }`}
                 >
                   {ic}
@@ -202,40 +210,39 @@ export const WorkoutTemplateModal: React.FC<WorkoutTemplateModalProps> = ({
 
           {/* Description */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
-              Description & Objective
+            <label className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+              Description &amp; Objective
             </label>
             <textarea
               rows={2}
-              placeholder="e.g. Focused on compound pushing volume and shoulder posture alignment."
+              placeholder="e.g. Focused on compound pushing volume and shoulder stability."
               value={description}
               onChange={e => setDescription(e.target.value)}
-              className="w-full p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90]/60 focus:border-[#3D7D62] outline-hidden resize-none light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="w-full p-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] outline-hidden resize-none"
             />
           </div>
 
           {/* Movement Patterns & Duration */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+              <label className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
                 Movement Patterns
               </label>
               <div className="flex flex-wrap gap-1.5">
-                {allPatterns.map(p => {
+                {ALL_PATTERNS.map(p => {
                   const isSelected = selectedPatterns.includes(p.id);
                   return (
                     <button
                       type="button"
                       key={p.id}
                       onClick={() => togglePattern(p.id)}
-                      className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-all ${
+                      className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold transition-colors border ${
                         isSelected
-                          ? 'bg-[#3D7D62] text-white shadow-xs'
-                          : 'bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] border border-[#384A41]/40 light:bg-[#F7F6F2] light:border-[#E5E3DA]'
+                          ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
+                          : 'bg-[var(--bg-raised)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border-[var(--border-subtle)]'
                       }`}
                     >
-                      <span>{p.icon}</span>
-                      <span>{p.label}</span>
+                      {p.label}
                     </button>
                   );
                 })}
@@ -243,7 +250,7 @@ export const WorkoutTemplateModal: React.FC<WorkoutTemplateModalProps> = ({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+              <label className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
                 Estimated Duration (Minutes)
               </label>
               <div className="flex items-center gap-2">
@@ -254,29 +261,29 @@ export const WorkoutTemplateModal: React.FC<WorkoutTemplateModalProps> = ({
                   step={5}
                   value={estimatedMinutes}
                   onChange={e => setEstimatedMinutes(parseInt(e.target.value) || 20)}
-                  className="w-24 h-10 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-center font-mono font-bold text-sm text-[#F4F7F4] focus:border-[#3D7D62] outline-hidden light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  className="w-24 min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-center font-mono tabular-nums font-semibold text-sm text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden"
                 />
-                <span className="text-xs text-[#859A90]">mins total session</span>
+                <span className="text-xs text-[var(--text-muted)]">mins total session</span>
               </div>
             </div>
           </div>
 
           {/* Linked Measurable Target */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+            <label className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
               Link to Measurable Target (Auto-Accumulates Progress)
             </label>
             <select
               value={linkedTargetId}
               onChange={e => setLinkedTargetId(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] outline-hidden light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden"
             >
               <option value="">None (Stand-alone workout)</option>
               {state.measurableTargets
                 .filter(t => t.category === 'fitness' || t.status === 'active')
                 .map(t => (
                   <option key={t.id} value={t.id}>
-                    {t.icon} {t.title} ({t.currentProgress}/{t.targetValue} {t.unit})
+                    {t.title} ({t.currentProgress}/{t.targetValue} {t.unit})
                   </option>
                 ))}
             </select>
@@ -284,27 +291,26 @@ export const WorkoutTemplateModal: React.FC<WorkoutTemplateModalProps> = ({
 
           {/* Exercise Sequence Builder */}
           <div className="space-y-2 pt-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
-                <Dumbbell className="w-4 h-4 text-[#3D7D62]" />
-                <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+                <Dumbbell className="w-4 h-4 text-[var(--primary)]" />
+                <label className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider tabular-nums">
                   Exercise Sequence ({exercises.length})
                 </label>
               </div>
               <button
                 type="button"
                 onClick={() => setIsPickerOpen(true)}
-                className="px-3 py-1.5 rounded-xl bg-[#3D7D62]/20 text-[#68D391] hover:bg-[#3D7D62]/30 text-xs font-bold flex items-center gap-1 border border-[#3D7D62]/40"
+                className="min-h-[44px] px-3.5 rounded-xl bg-[var(--bg-raised)] text-[var(--primary)] hover:border-[var(--primary)] text-xs font-semibold flex items-center gap-1.5 border border-[var(--border-subtle)] transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Exercise</span>
               </button>
             </div>
 
-            {/* Exercise List */}
             {exercises.length === 0 ? (
-              <div className="p-6 rounded-2xl bg-[#242D29]/50 border border-dashed border-[#384A41] text-center text-xs text-[#859A90]">
-                No exercises added yet. Tap "+ Add Exercise" to choose from the library.
+              <div className="p-6 rounded-2xl bg-[var(--bg-raised)] border border-dashed border-[var(--border-subtle)] text-center text-xs text-[var(--text-muted)]">
+                No exercises added yet. Select &quot;Add Exercise&quot; to choose from the library.
               </div>
             ) : (
               <div className="space-y-2">
@@ -313,54 +319,55 @@ export const WorkoutTemplateModal: React.FC<WorkoutTemplateModalProps> = ({
                   return (
                     <div
                       key={idx}
-                      className="p-3 rounded-2xl bg-[#242D29] border border-[#384A41]/70 flex flex-col gap-2 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                      className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-2"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-5 h-5 rounded-full bg-[#1B211E] text-[10px] font-bold flex items-center justify-center text-[#859A90] light:bg-[#EAE8E0]">
+                          <span className="w-6 h-6 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-semibold tabular-nums flex items-center justify-center text-[var(--text-muted)] shrink-0">
                             {idx + 1}
                           </span>
-                          <span className="text-base">{ex?.icon || '💪'}</span>
+                          <span className="text-base shrink-0">{ex?.icon || '💪'}</span>
                           <div className="min-w-0">
-                            <h5 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] truncate">
+                            <h5 className="text-xs font-semibold text-[var(--text-primary)] truncate">
                               {ex?.name || item.exerciseId}
                             </h5>
-                            <span className="text-[10px] text-[#859A90]">{ex?.primaryMuscle}</span>
+                            <span className="text-[11px] text-[var(--text-muted)]">{ex?.primaryMuscle}</span>
                           </div>
                         </div>
 
-                        {/* Reorder and Delete Actions */}
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
                             disabled={idx === 0}
                             onClick={() => handleMoveExercise(idx, 'up')}
-                            className="p-1 text-[#859A90] hover:text-[#F4F7F4] disabled:opacity-30"
+                            aria-label="Move exercise up"
+                            className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] disabled:opacity-30"
                           >
-                            <ArrowUp className="w-3.5 h-3.5" />
+                            <ArrowUp className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
                             disabled={idx === exercises.length - 1}
                             onClick={() => handleMoveExercise(idx, 'down')}
-                            className="p-1 text-[#859A90] hover:text-[#F4F7F4] disabled:opacity-30"
+                            aria-label="Move exercise down"
+                            className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] disabled:opacity-30"
                           >
-                            <ArrowDown className="w-3.5 h-3.5" />
+                            <ArrowDown className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
                             onClick={() => handleRemoveExercise(idx)}
-                            className="p-1 text-[#859A90] hover:text-[#EF4444]"
+                            aria-label="Remove exercise"
+                            className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--bg-surface)]"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       </div>
 
-                      {/* Sets, Reps, Rest Config */}
-                      <div className="grid grid-cols-3 gap-2 pt-1 border-t border-[#384A41]/30">
+                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--border-subtle)]">
                         <div>
-                          <span className="text-[10px] text-[#859A90]">Sets</span>
+                          <span className="text-[10px] text-[var(--text-muted)] block mb-1">Sets</span>
                           <input
                             type="number"
                             min={1}
@@ -369,11 +376,11 @@ export const WorkoutTemplateModal: React.FC<WorkoutTemplateModalProps> = ({
                             onChange={e =>
                               handleUpdateExercise(idx, { sets: parseInt(e.target.value) || 1 })
                             }
-                            className="w-full h-8 px-2 rounded-lg bg-[#1B211E] border border-[#384A41]/60 text-center font-mono text-xs font-bold text-[#F4F7F4] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                            className="w-full min-h-[44px] px-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center font-mono tabular-nums text-xs font-semibold text-[var(--text-primary)]"
                           />
                         </div>
                         <div>
-                          <span className="text-[10px] text-[#859A90]">Target Reps</span>
+                          <span className="text-[10px] text-[var(--text-muted)] block mb-1">Target Reps</span>
                           <input
                             type="number"
                             min={1}
@@ -382,11 +389,11 @@ export const WorkoutTemplateModal: React.FC<WorkoutTemplateModalProps> = ({
                             onChange={e =>
                               handleUpdateExercise(idx, { targetReps: parseInt(e.target.value) || 1 })
                             }
-                            className="w-full h-8 px-2 rounded-lg bg-[#1B211E] border border-[#384A41]/60 text-center font-mono text-xs font-bold text-[#F4F7F4] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                            className="w-full min-h-[44px] px-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center font-mono tabular-nums text-xs font-semibold text-[var(--text-primary)]"
                           />
                         </div>
                         <div>
-                          <span className="text-[10px] text-[#859A90]">Rest (sec)</span>
+                          <span className="text-[10px] text-[var(--text-muted)] block mb-1">Rest (sec)</span>
                           <input
                             type="number"
                             min={15}
@@ -396,7 +403,7 @@ export const WorkoutTemplateModal: React.FC<WorkoutTemplateModalProps> = ({
                             onChange={e =>
                               handleUpdateExercise(idx, { restSeconds: parseInt(e.target.value) || 60 })
                             }
-                            className="w-full h-8 px-2 rounded-lg bg-[#1B211E] border border-[#384A41]/60 text-center font-mono text-xs font-bold text-[#F4F7F4] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                            className="w-full min-h-[44px] px-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center font-mono tabular-nums text-xs font-semibold text-[var(--text-primary)]"
                           />
                         </div>
                       </div>
@@ -410,7 +417,7 @@ export const WorkoutTemplateModal: React.FC<WorkoutTemplateModalProps> = ({
           {/* Warmup & Cooldown Notes */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+              <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
                 Warm-up Recommendations
               </label>
               <textarea
@@ -418,38 +425,38 @@ export const WorkoutTemplateModal: React.FC<WorkoutTemplateModalProps> = ({
                 placeholder="e.g. 2m wrist rolls, scapular pull-ups, arm circles"
                 value={warmupNotes}
                 onChange={e => setWarmupNotes(e.target.value)}
-                className="w-full p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90]/60 focus:border-[#3D7D62] outline-hidden resize-none light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                className="w-full p-2.5 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] outline-hidden resize-none"
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
-                Cool-down & Stretches
+              <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+                Cool-down &amp; Stretches
               </label>
               <textarea
                 rows={2}
                 placeholder="e.g. Overhead triceps stretch & child's pose"
                 value={cooldownNotes}
                 onChange={e => setCooldownNotes(e.target.value)}
-                className="w-full p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90]/60 focus:border-[#3D7D62] outline-hidden resize-none light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                className="w-full p-2.5 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] outline-hidden resize-none"
               />
             </div>
           </div>
 
           {/* Submit Action */}
-          <div className="pt-3 border-t border-[#384A41]/60 flex items-center justify-end gap-2 light:border-[#E5E3DA]">
+          <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl text-xs font-bold text-[#859A90] hover:bg-[#242D29] light:hover:bg-[#F2F1EC]"
+              className="min-h-[44px] px-4 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)] transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={exercises.length === 0}
-              className="px-5 py-2.5 rounded-xl bg-[#3D7D62] text-white text-xs font-black hover:bg-[#326750] disabled:opacity-50 shadow-sm flex items-center gap-1.5"
+              className="min-h-[44px] px-5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 disabled:opacity-50 flex items-center gap-1.5 transition-opacity"
             >
-              <Sparkles className="w-4 h-4" />
+              <Check className="w-4 h-4" />
               <span>Save Routine</span>
             </button>
           </div>
@@ -457,38 +464,43 @@ export const WorkoutTemplateModal: React.FC<WorkoutTemplateModalProps> = ({
 
         {/* Nested Exercise Selector Drawer */}
         {isPickerOpen && (
-          <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/80">
-            <div className="w-full max-w-md max-h-[85vh] rounded-3xl bg-[#1B211E] border border-[#384A41] p-5 flex flex-col shadow-2xl light:bg-white light:border-[#E5E3DA]">
-              <div className="flex items-center justify-between pb-3 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
-                <h4 className="text-sm font-bold">Select Exercise</h4>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Select Exercise"
+            className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/80"
+          >
+            <div className="w-full max-w-md max-h-[85vh] rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 flex flex-col text-[var(--text-primary)]">
+              <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
+                <h4 className="text-sm font-semibold">Select Exercise</h4>
                 <button
                   type="button"
+                  aria-label="Close exercise picker"
                   onClick={() => setIsPickerOpen(false)}
-                  className="p-1 text-[#859A90] hover:text-white"
+                  className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-raised)]"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              {/* Search & Pattern filter */}
               <div className="py-3 space-y-2">
                 <input
                   type="text"
                   placeholder="Search exercise..."
                   value={pickerSearch}
                   onChange={e => setPickerSearch(e.target.value)}
-                  className="w-full h-9 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90]/60 outline-hidden focus:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-hidden focus:border-[var(--primary)]"
                 />
-                <div className="flex gap-1 overflow-x-auto pb-1">
+                <div className="flex gap-1.5 overflow-x-auto pb-1">
                   {['all', 'push', 'pull', 'legs', 'core', 'cardio', 'mobility'].map(p => (
                     <button
                       type="button"
                       key={p}
                       onClick={() => setPickerPattern(p)}
-                      className={`px-2 py-1 rounded-lg text-[10px] font-bold capitalize shrink-0 ${
+                      className={`min-h-[44px] px-3 rounded-xl text-[11px] font-semibold capitalize shrink-0 border ${
                         pickerPattern === p
-                          ? 'bg-[#3D7D62] text-white'
-                          : 'bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#EAE8E0]'
+                          ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
+                          : 'bg-[var(--bg-raised)] text-[var(--text-muted)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {p}
@@ -497,27 +509,26 @@ export const WorkoutTemplateModal: React.FC<WorkoutTemplateModalProps> = ({
                 </div>
               </div>
 
-              {/* Exercise List */}
               <div className="overflow-y-auto flex-1 space-y-1.5 pr-1 max-h-[50vh]">
                 {filteredLibrary.map(ex => (
                   <button
                     type="button"
                     key={ex.id}
                     onClick={() => handleAddExerciseFromPicker(ex)}
-                    className="w-full p-2.5 rounded-xl bg-[#242D29] hover:bg-[#384A41]/40 border border-[#384A41]/40 flex items-center justify-between text-left transition-all light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+                    className="w-full min-h-[44px] p-3 rounded-xl bg-[var(--bg-raised)] hover:border-[var(--primary)] border border-[var(--border-subtle)] flex items-center justify-between text-left transition-colors"
                   >
-                    <div className="flex items-center gap-2.5">
-                      <span className="text-xl">{ex.icon}</span>
-                      <div>
-                        <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="text-xl shrink-0">{ex.icon}</span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
                           {ex.name}
                         </div>
-                        <span className="text-[10px] text-[#859A90]">
+                        <span className="text-[11px] text-[var(--text-muted)]">
                           {ex.primaryMuscle} • {ex.equipment}
                         </span>
                       </div>
                     </div>
-                    <span className="text-xs text-[#3D7D62] font-bold">+ Select</span>
+                    <span className="text-xs text-[var(--primary)] font-semibold shrink-0">+ Select</span>
                   </button>
                 ))}
               </div>

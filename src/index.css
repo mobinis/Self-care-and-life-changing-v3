@@ -65,6 +65,8 @@
   /* Backward-Compatible Token Aliases (Light) */
   --bg-canvas: var(--bg);
   --bg-canvas-subtle: var(--surface-sunken);
+  --bg-surface: var(--surface);
+  --bg-raised: var(--surface-raised);
   --surface-card: var(--surface);
   --surface-card-warm: var(--surface-sunken);
   --surface-card-sunlit: var(--ember-soft);
@@ -77,6 +79,9 @@
   --text-primary: var(--text);
   --text-secondary: var(--text-2);
   --text-muted: var(--text-2);
+  --accent: var(--ember);
+  --good: var(--ok);
+  --info: var(--cat-mind);
   --accent-primary: var(--primary);
   --accent-sage: var(--primary);
   --accent-sage-light: var(--surface-sunken);
@@ -142,6 +147,8 @@ body.dark {
   /* Backward-Compatible Token Aliases (Dark) */
   --bg-canvas: var(--bg);
   --bg-canvas-subtle: var(--surface-sunken);
+  --bg-surface: var(--surface);
+  --bg-raised: var(--surface-raised);
   --surface-card: var(--surface);
   --surface-card-warm: var(--surface-sunken);
   --surface-card-sunlit: var(--ember-soft);
@@ -154,6 +161,9 @@ body.dark {
   --text-primary: var(--text);
   --text-secondary: var(--text-2);
   --text-muted: var(--text-2);
+  --accent: var(--ember);
+  --good: var(--ok);
+  --info: var(--cat-mind);
   --accent-primary: var(--primary);
   /* Transitional contrast-safe dark surface fill for white-text legacy buttons until Chunk 2-4 screen sweeps */
   --accent-sage: #B33F1C;

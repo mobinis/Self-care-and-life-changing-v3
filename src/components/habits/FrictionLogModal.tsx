@@ -107,51 +107,52 @@ export const FrictionLogModal: React.FC<FrictionLogModalProps> = ({
       timestamp: Date.now()
     });
 
-    showToast('🌱 Friction recorded with compassion. Calibrating your sanctuary.');
+    showToast('Friction recorded. Calibrating your system.');
     if (onLogged) onLogged();
     onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70">
       <div
-        className="w-full sm:max-w-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-t-3xl sm:rounded-3xl shadow-2xl p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+        className="w-full sm:max-w-lg bg-[var(--surface-raised)] border border-[var(--line)] rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto text-[var(--text)]"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--line)] pb-3">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xl">🌊</span>
-              <h3 className="text-base sm:text-lg font-black text-[var(--text-primary)]">
-                Friction & Compassion Log
+              <Waves className="w-5 h-5 text-[var(--ember)]" />
+              <h3 className="text-base sm:text-lg font-semibold text-[var(--text)]">
+                Friction & Calibration Log
               </h3>
             </div>
-            <p className="text-xs text-[var(--text-muted)] mt-1">
-              Friction is not failure — it is vital calibration data for your sanctuary.
+            <p className="text-xs text-[var(--text-2)] mt-1">
+              Friction is design feedback, not failure — adjust the system around real life.
             </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
             aria-label="Close"
-            className="p-1.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-all"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Task Context Card */}
-        <div className="p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] flex items-center justify-between gap-3">
+        <div className="p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
               Paused / Skipped Item
             </span>
-            <div className="text-sm font-black text-[var(--text-primary)] truncate">
+            <div className="text-sm font-semibold text-[var(--text)] truncate">
               {taskTitle}
             </div>
           </div>
           {scheduledTime && (
-            <span className="text-xs font-mono font-bold px-2 py-1 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-muted)] shrink-0">
+            <span className="text-xs font-mono tabular-nums font-medium px-2 py-1 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[var(--text-2)] shrink-0">
               {scheduledTime}
             </span>
           )}
@@ -159,7 +160,7 @@ export const FrictionLogModal: React.FC<FrictionLogModalProps> = ({
 
         {/* 8 Friction Reasons Grid */}
         <div className="space-y-2">
-          <label className="text-[11px] font-black uppercase tracking-wider text-[var(--text-muted)]">
+          <label className="text-xs font-medium uppercase tracking-wider text-[var(--text-2)]">
             What was the primary source of friction?
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -173,21 +174,21 @@ export const FrictionLogModal: React.FC<FrictionLogModalProps> = ({
                     soundManager.playChime('click');
                     setSelectedReason(r.id);
                   }}
-                  className={`p-2.5 rounded-2xl border text-left transition-all active:scale-98 flex items-start gap-2.5 ${
+                  className={`min-h-[44px] p-2.5 rounded-xl border text-left transition-colors flex items-start gap-2.5 ${
                     isSelected
-                      ? 'bg-[var(--accent-amber-light)] border-[var(--accent-amber)] shadow-xs'
-                      : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] hover:border-[var(--border-default)]'
+                      ? 'bg-[var(--ember-soft)] border-[var(--ember)]'
+                      : 'bg-[var(--surface-sunken)] border-[var(--line)] hover:border-[var(--line-strong)]'
                   }`}
                 >
-                  <div className="p-1.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shrink-0">
+                  <div className="p-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] shrink-0">
                     {r.icon}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="text-xs font-bold text-[var(--text-primary)] flex items-center justify-between">
+                    <div className="text-xs font-semibold text-[var(--text)] flex items-center justify-between">
                       <span>{r.label}</span>
-                      {isSelected && <Check className="w-3.5 h-3.5 text-[var(--accent-amber)]" />}
+                      {isSelected && <Check className="w-3.5 h-3.5 text-[var(--ember)]" />}
                     </div>
-                    <div className="text-[10px] text-[var(--text-muted)] leading-tight mt-0.5">
+                    <div className="text-[11px] text-[var(--text-2)] leading-tight mt-0.5">
                       {r.desc}
                     </div>
                   </div>
@@ -199,14 +200,14 @@ export const FrictionLogModal: React.FC<FrictionLogModalProps> = ({
 
         {/* MVD Suggestion Shortcut when fatigued */}
         {(selectedReason === 'low_energy' || selectedReason === 'overwhelmed') && !state.mvdModeEnabled && (
-          <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3">
+          <div className="p-3 rounded-xl bg-[var(--ember-soft)] border border-[var(--ember)] flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-xs font-black text-amber-500 flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5" />
+              <div className="text-xs font-semibold text-[var(--ember-text)] flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4" />
                 <span>Switch to Minimum Viable Day?</span>
               </div>
-              <p className="text-[10px] text-[var(--text-muted)] mt-0.5">
-                Collapse today to only 3 essential non-negotiable micro-wins.
+              <p className="text-[11px] text-[var(--text-2)] mt-0.5">
+                Collapse today to essential non-negotiable minimum actions.
               </p>
             </div>
             <button
@@ -214,9 +215,9 @@ export const FrictionLogModal: React.FC<FrictionLogModalProps> = ({
               onClick={() => {
                 soundManager.playChime('click');
                 setMvdModeEnabled(true);
-                showToast('🛡️ Minimum Viable Day activated. Low cognitive load engaged.');
+                showToast('Minimum Viable Day activated. Low cognitive load engaged.');
               }}
-              className="px-2.5 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-black shrink-0 active:scale-95 transition-all"
+              className="min-h-[44px] px-3 py-1.5 rounded-[10px] bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold shrink-0 transition-opacity hover:opacity-90"
             >
               Enable MVD
             </button>
@@ -225,15 +226,15 @@ export const FrictionLogModal: React.FC<FrictionLogModalProps> = ({
 
         {/* Notes */}
         <div className="space-y-1.5">
-          <label className="text-[11px] font-black uppercase tracking-wider text-[var(--text-muted)]">
+          <label className="text-xs font-medium uppercase tracking-wider text-[var(--text-2)]">
             Personal Note (Optional)
           </label>
           <textarea
             value={note}
             onChange={e => setNote(e.target.value)}
             rows={2}
-            placeholder="Gentle observations... (e.g. slept poorly, needed unexpected recovery)"
-            className="w-full p-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-hidden focus:border-[var(--accent-amber)]"
+            placeholder="Observations... (e.g. slept poorly, needed unexpected recovery)"
+            className="w-full p-2.5 rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder-[var(--text-3)] focus:outline-hidden focus:border-[var(--line-strong)]"
           />
         </div>
 
@@ -242,14 +243,14 @@ export const FrictionLogModal: React.FC<FrictionLogModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-primary)] active:scale-98 transition-all"
+            className="flex-1 min-h-[44px] py-2.5 rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] transition-colors"
           >
             Skip Logging
           </button>
           <button
             type="button"
             onClick={handleSave}
-            className="flex-1 py-2.5 rounded-xl bg-[var(--accent-amber)] hover:opacity-90 text-white text-xs font-black shadow-xs active:scale-98 transition-all"
+            className="flex-1 min-h-[44px] py-2.5 rounded-[10px] bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs font-semibold transition-opacity"
           >
             Save & Calibrate
           </button>

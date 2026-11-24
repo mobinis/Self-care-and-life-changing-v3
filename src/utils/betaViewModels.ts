@@ -541,7 +541,7 @@ export function createRootPillarNode(
     g: 1,
     nature: 'skill',
     importance: 'high',
-    color: input.color || '#3D7D62',
+    color: input.color || '#3D7A5A',
     description: input.description?.trim() || undefined,
     isCustom: true,
     isArchived: false,
@@ -799,12 +799,12 @@ export interface ComputedLayoutConnection {
 }
 
 const DEFAULT_PILLAR_COLORS: Record<string, { fill: string; glow: string }> = {
-  learn: { fill: '#3B82F6', glow: 'rgba(59, 130, 246, 0.4)' },
-  build: { fill: '#E5A93C', glow: 'rgba(229, 169, 60, 0.4)' },
-  body: { fill: '#3D7D62', glow: 'rgba(61, 125, 98, 0.4)' },
-  mind: { fill: '#8B5CF6', glow: 'rgba(139, 92, 246, 0.4)' },
-  care: { fill: '#14B8A6', glow: 'rgba(20, 184, 166, 0.4)' },
-  faith: { fill: '#F59E0B', glow: 'rgba(245, 158, 11, 0.4)' },
+  learn: { fill: '#4E6E8E', glow: 'rgba(78, 110, 142, 0.25)' },
+  build: { fill: '#B86A36', glow: 'rgba(184, 106, 54, 0.25)' },
+  body: { fill: '#3D7A5A', glow: 'rgba(61, 122, 90, 0.25)' },
+  mind: { fill: '#6E5A8A', glow: 'rgba(110, 90, 138, 0.25)' },
+  care: { fill: '#7B7870', glow: 'rgba(123, 120, 112, 0.25)' },
+  faith: { fill: '#A65252', glow: 'rgba(166, 82, 82, 0.25)' },
 };
 
 /**
@@ -860,9 +860,9 @@ export function computeMindMapLayout(
     const preset = DEFAULT_PILLAR_COLORS[node.id];
     if (preset) return preset;
     if (node.color) {
-      return { fill: node.color, glow: 'rgba(61, 125, 98, 0.35)' };
+      return { fill: node.color, glow: 'rgba(61, 122, 90, 0.25)' };
     }
-    return { fill: '#3D7D62', glow: 'rgba(61, 125, 98, 0.4)' };
+    return { fill: '#3D7A5A', glow: 'rgba(61, 122, 90, 0.25)' };
   };
 
   const placeDescendants = (

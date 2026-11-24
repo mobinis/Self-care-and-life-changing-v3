@@ -15,6 +15,7 @@ import {
   restoreBundledMediaAssets,
 } from '../utils/backupMediaPortability';
 import { normalizeThemePersonalization } from '../styles/designTokens';
+import { DateUtils } from '../utils/dateUtils';
 
 export const STORAGE_VERSION = 23;
 
@@ -646,7 +647,7 @@ class StoragePersistenceService {
                   plannedEndTime: item.plannedEndTime,
                   actualStartTime: item.actualStartTime,
                   actualEndTime: item.actualEndTime,
-                  date: item.date || new Date().toISOString().split('T')[0],
+                  date: item.date || DateUtils.todayStr(),
                   completed: !!item.completed,
                   completedAt: item.completedAt || null,
                   inTimeline: item.inTimeline ?? Boolean(item.scheduledTime),

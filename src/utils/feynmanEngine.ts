@@ -415,3 +415,120 @@ export function selectRecentRecallAttempts(
     .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
     .slice(0, limit);
 }
+
+/**
+ * Interleaves topics across distinct categories within each due/non-due tier
+ * (Rohrer & Taylor, 2007; Kornell & Bjork, 2008) to strengthen discrimination and transfer.
+ */
+export function interleaveTopicDeck(topics: FeynmanDeckTopic[]): FeynmanDeckTopic[] {
+  if (topics.length <= 2) return topics;
+
+  const interleaveBucket = (bucket: FeynmanDeckTopic[]): FeynmanDeckTopic[] => {
+    if (bucket.length <= 2) return bucket;
+    const queues = new Map<string, FeynmanDeckTopic[]>();
+    for (const item of bucket) {
+      const cat = (item.category || 'general').toLowerCase();
+      const list = queues.get(cat) || [];
+      list.push(item);
+      queues.set(cat, list);
+    }
+    const orderedKeys = Array.from(queues.keys());
+    const result: FeynmanDeckTopic[] = [];
+    let added = true;
+    while (added) {
+      added = false;
+      for (const key of orderedKeys) {
+        const list = queues.get(key);
+        if (list && list.length > 0) {
+          result.push(list.shift()!);
+          added = true;
+        }
+      }
+    }
+    return result;
+  };
+
+  const due = topics.filter(t => t.isDue);
+  const upcoming = topics.filter(t => !t.isDue);
+  return [...interleaveBucket(due), ...interleaveBucket(upcoming)];
+}
+
+export interface MetacognitiveCalibrationSummary {
+  sampleSize: number;
+  overconfidentCount: number;
+  underconfidentCount: number;
+  calibratedCount: number;
+  status: 'insufficient_data' | 'well_calibrated' | 'watch_illusion_of_knowing' | 'underestimating_recall';
+  guidance: string;
+}
+
+/**
+ * Evaluates pre-reveal confidence against post-retrieval difficulty (Dunlosky et al., 2013)
+ * to surface Illusion of Knowing or under-confidence without arbitrary numeric grades.
+ */
+export function computeMetacognitiveCalibration(
+  attempts: RecallAttempt[] | undefined,
+  windowSize: number = 12
+): MetacognitiveCalibrationSummary {
+  const recent = selectRecentRecallAttempts(attempts, windowSize).filter(
+    a => typeof a.confidence === 'number' && typeof a.difficulty === 'string'
+  );
+
+  if (recent.length < 3) {
+    return {
+      sampleSize: recent.length,
+      overconfidentCount: 0,
+      underconfidentCount: 0,
+      calibratedCount: recent.length,
+      status: 'insufficient_data',
+      guidance: 'Complete 3+ recall sessions with confidence and effort ratings to spot calibration patterns.',
+    };
+  }
+
+  let overconfidentCount = 0;
+  let underconfidentCount = 0;
+  let calibratedCount = 0;
+
+  for (const att of recent) {
+    const conf = att.confidence || 3;
+    const diff = att.difficulty;
+    if (conf >= 4 && diff === 'hard') {
+      overconfidentCount++;
+    } else if (conf <= 2 && diff === 'easy') {
+      underconfidentCount++;
+    } else {
+      calibratedCount++;
+    }
+  }
+
+  if (overconfidentCount >= 2 && overconfidentCount >= underconfidentCount) {
+    return {
+      sampleSize: recent.length,
+      overconfidentCount,
+      underconfidentCount,
+      calibratedCount,
+      status: 'watch_illusion_of_knowing',
+      guidance: `Confidence felt high (${overconfidentCount}× rated 4–5) on items that felt hard to recall. Write one causal sentence before revealing to test fluency.`,
+    };
+  }
+
+  if (underconfidentCount >= 2) {
+    return {
+      sampleSize: recent.length,
+      overconfidentCount,
+      underconfidentCount,
+      calibratedCount,
+      status: 'underestimating_recall',
+      guidance: `You underestimated recall ${underconfidentCount}× (rated 1–2 confidence yet retrieved easily). Trust longer spacing intervals.`,
+    };
+  }
+
+  return {
+    sampleSize: recent.length,
+    overconfidentCount,
+    underconfidentCount,
+    calibratedCount,
+    status: 'well_calibrated',
+    guidance: `Metacognitive calibration is steady across ${recent.length} sessions — your confidence matches retrieval effort.`,
+  };
+}

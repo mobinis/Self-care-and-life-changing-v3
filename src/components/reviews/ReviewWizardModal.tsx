@@ -2,7 +2,6 @@ import React, { useState, useMemo } from 'react';
 import {
   X,
   Sparkles,
-  Calendar,
   CheckCircle2,
   AlertTriangle,
   ArrowRight,
@@ -15,14 +14,13 @@ import {
   Dumbbell,
   BookOpen,
   Smile,
-  ShieldCheck,
-  Tag
+  Award,
+  Check
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { ReviewPeriodType, PeriodReviewEntry } from '../../types';
 import {
   aggregateReviewPeriodData,
-  calculatePeriodDateRange,
   formatMinutesToHoursMinutes,
   generateReviewMarkdownExport,
   FRICTION_TAG_OPTIONS
@@ -37,6 +35,14 @@ interface ReviewWizardModalProps {
 
 type WizardStep = 1 | 2 | 3 | 4;
 
+const VITALITY_LABELS: Record<number, string> = {
+  5: 'High Energy & Consistency',
+  4: 'Steady Progress',
+  3: 'Balanced & Grounded',
+  2: 'Low Energy / Higher Resistance',
+  1: 'Heavy Fatigue — Keep Minimal'
+};
+
 export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
   isOpen,
   onClose,
@@ -47,7 +53,6 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
   const [periodType, setPeriodType] = useState<ReviewPeriodType>(initialPeriodType);
   const [currentStep, setCurrentStep] = useState<WizardStep>(1);
 
-  // Qualitative fields
   const [winsText, setWinsText] = useState('');
   const [selectedFrictionTags, setSelectedFrictionTags] = useState<string[]>([]);
   const [customTagInput, setCustomTagInput] = useState('');
@@ -56,7 +61,6 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
   const [vitalityRating, setVitalityRating] = useState<number>(4);
   const [selectedDomainId, setSelectedDomainId] = useState<string>('');
 
-  // Generated Review Snapshot
   const summary = useMemo(() => {
     return aggregateReviewPeriodData(state, periodType);
   }, [state, periodType]);
@@ -89,7 +93,7 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
 
   const handleCompleteReview = () => {
     const periodName = periodType === 'monthly' ? 'Monthly' : 'Weekly';
-    const saved = savePeriodReview({
+    savePeriodReview({
       periodType,
       weekStartDate: summary.startDate,
       weekEndDate: summary.endDate,
@@ -127,7 +131,7 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
     };
     const md = generateReviewMarkdownExport(tempEntry);
     navigator.clipboard.writeText(md);
-    showToast('📋 Review copied as Markdown note!');
+    showToast('Review copied as Markdown note.');
   };
 
   const handleDownloadMarkdown = () => {
@@ -159,65 +163,71 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast('💾 Markdown review downloaded!');
+    showToast('Markdown review downloaded.');
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-      <div className="relative w-full max-w-xl max-h-[90vh] flex flex-col rounded-3xl bg-[#141816] border border-[#384A41] text-[#F4F7F4] shadow-2xl overflow-hidden light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]">
-        
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="review-wizard-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80"
+    >
+      <div className="relative w-full max-w-xl max-h-[90vh] flex flex-col rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] overflow-hidden">
         {/* Modal Header */}
-        <div className="p-4 sm:p-5 border-b border-[#384A41]/60 flex items-center justify-between bg-[#1B211E]/80 light:bg-[#F4F7F2]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-[#3D7D62]/20 border border-[#3D7D62] text-[#34D399] flex items-center justify-center text-lg shadow-xs light:bg-[#E8F3ED]">
-              🪞
+        <div className="p-4 sm:p-5 border-b border-[var(--border-subtle)] flex items-center justify-between bg-[var(--bg-raised)] gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--bg-surface)] border border-[var(--primary)] text-[var(--good)] flex items-center justify-center shrink-0">
+              <BookOpen className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-black tracking-tight text-[#F4F7F4] light:text-[#1C221E]">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 id="review-wizard-title" className="text-base font-semibold tracking-tight text-[var(--text-primary)]">
                   {periodType === 'monthly' ? 'Monthly Synthesis' : 'Weekly Reflection'}
                 </h3>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#2A5643] text-[#34D399] light:bg-[#E8F3ED] light:text-[#2D6A4F]">
+                <span className="text-[10px] font-semibold tabular-nums px-2 py-0.5 rounded-full bg-[var(--bg-surface)] border border-[var(--good)] text-[var(--good)]">
                   Step {currentStep} of 4
                 </span>
               </div>
-              <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+              <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
                 {summary.startDate} to {summary.endDate} ({periodType === 'weekly' ? '7 Days' : '30 Days'})
               </p>
             </div>
           </div>
 
           <button
+            type="button"
+            aria-label="Close review wizard"
             onClick={() => {
               soundManager.playChime('click');
               onClose();
             }}
-            className="p-2 rounded-xl text-[#859A90] hover:text-[#F4F7F4] hover:bg-[#242D29] transition-colors light:text-[#5C655E] light:hover:bg-[#E5E3DA]"
+            className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] flex items-center justify-center transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Step Progress Indicators */}
-        <div className="grid grid-cols-4 gap-1 px-4 py-2 bg-[#121514] border-b border-[#384A41]/40 light:bg-[#EFECE6]">
+        <div className="grid grid-cols-4 gap-1 px-4 py-2 bg-[var(--bg-canvas)] border-b border-[var(--border-subtle)]">
           {[
             { step: 1, label: 'Execution' },
             { step: 2, label: 'Reflection' },
             { step: 3, label: 'Commitments' },
-            { step: 4, label: 'Seal & Earn' }
+            { step: 4, label: 'Save & Earn' }
           ].map(s => (
             <div
               key={s.step}
-              className={`flex items-center gap-1.5 py-1 px-2 rounded-lg text-[10px] font-bold transition-all ${
+              className={`flex items-center gap-1.5 py-1.5 px-2 rounded-lg text-[10px] font-semibold ${
                 currentStep === s.step
-                  ? 'bg-[#3D7D62] text-white'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)]'
                   : currentStep > s.step
-                  ? 'text-[#34D399] bg-[#3D7D62]/10'
-                  : 'text-[#859A90] opacity-60'
+                  ? 'text-[var(--good)] bg-[var(--bg-raised)]'
+                  : 'text-[var(--text-muted)] opacity-65'
               }`}
             >
-              <span className="w-3.5 h-3.5 rounded-full bg-black/30 flex items-center justify-center text-[9px]">
-                {currentStep > s.step ? '✓' : s.step}
+              <span className="w-4 h-4 rounded-full bg-[var(--bg-surface)] flex items-center justify-center text-[10px] tabular-nums shrink-0">
+                {currentStep > s.step ? <Check className="w-2.5 h-2.5" /> : s.step}
               </span>
               <span className="truncate">{s.label}</span>
             </div>
@@ -226,26 +236,24 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
 
         {/* Modal Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 flex flex-col gap-4">
-          
           {/* STEP 1: AUTOMATED EXECUTION METRICS */}
           {currentStep === 1 && (
             <div className="flex flex-col gap-4">
-              {/* Period Selector Toggle */}
-              <div className="flex items-center justify-between p-2 rounded-2xl bg-[#1B211E] border border-[#384A41] light:bg-[#F4F7F2] light:border-[#E5E3DA]">
-                <span className="text-xs font-bold text-[#859A90] px-2 light:text-[#5C655E]">
-                  Review Cadence:
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)]">
+                <span className="text-xs font-semibold text-[var(--text-muted)] px-1">
+                  Review Window:
                 </span>
-                <div className="flex gap-1">
+                <div className="flex gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
                       soundManager.playChime('click');
                       setPeriodType('weekly');
                     }}
-                    className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-all ${
+                    className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold transition-colors ${
                       periodType === 'weekly'
-                        ? 'bg-[#3D7D62] text-white shadow-xs'
-                        : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     Last 7 Days (Weekly)
@@ -256,10 +264,10 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                       soundManager.playChime('click');
                       setPeriodType('monthly');
                     }}
-                    className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-all ${
+                    className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold transition-colors ${
                       periodType === 'monthly'
-                        ? 'bg-[#3D7D62] text-white shadow-xs'
-                        : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     Last 30 Days (Monthly)
@@ -267,107 +275,111 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                 </div>
               </div>
 
-              {/* Execution Snapshot Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {/* 1. Deep Focus Time */}
-                <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] flex flex-col gap-1 light:bg-white light:border-[#E5E3DA]">
+                <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-bold text-[#859A90] tracking-wider">Deep Focus</span>
-                    <Clock className="w-3.5 h-3.5 text-[#34D399]" />
+                    <span className="text-[10px] uppercase font-semibold text-[var(--text-muted)] tracking-wider">
+                      Deep Focus
+                    </span>
+                    <Clock className="w-3.5 h-3.5 text-[var(--good)]" />
                   </div>
-                  <div className="text-base font-black font-mono text-[#F4F7F4] light:text-[#1C221E]">
+                  <div className="text-base font-semibold font-mono tabular-nums text-[var(--text-primary)]">
                     {formatMinutesToHoursMinutes(summary.focusMinutesCompleted)}
                   </div>
-                  <span className="text-[10px] text-[#859A90]">
+                  <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
                     {summary.focusCompletionRate}% of {formatMinutesToHoursMinutes(summary.focusMinutesPlanned)} planned
                   </span>
                 </div>
 
-                {/* 2. Habit Consistency */}
-                <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] flex flex-col gap-1 light:bg-white light:border-[#E5E3DA]">
+                <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-bold text-[#859A90] tracking-wider">Habit Consistency</span>
-                    <Flame className="w-3.5 h-3.5 text-[#E5A93C]" />
+                    <span className="text-[10px] uppercase font-semibold text-[var(--text-muted)] tracking-wider">
+                      Consistency
+                    </span>
+                    <Flame className="w-3.5 h-3.5 text-[var(--warn)]" />
                   </div>
-                  <div className="text-base font-black font-mono text-[#F4F7F4] light:text-[#1C221E]">
+                  <div className="text-base font-semibold font-mono tabular-nums text-[var(--text-primary)]">
                     {summary.habitConsistencyPercent}%
                   </div>
-                  <span className="text-[10px] text-[#859A90]">
-                    Best streak: {summary.bestHabitStreak} days
+                  <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                    Best run: {summary.bestHabitStreak} days
                   </span>
                 </div>
 
-                {/* 3. Tasks & Goals Done */}
-                <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] flex flex-col gap-1 light:bg-white light:border-[#E5E3DA]">
+                <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-bold text-[#859A90] tracking-wider">Completed Work</span>
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#60A5FA]" />
+                    <span className="text-[10px] uppercase font-semibold text-[var(--text-muted)] tracking-wider">
+                      Completed Work
+                    </span>
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[var(--info)]" />
                   </div>
-                  <div className="text-base font-black font-mono text-[#F4F7F4] light:text-[#1C221E]">
+                  <div className="text-base font-semibold font-mono tabular-nums text-[var(--text-primary)]">
                     {summary.tasksCompletedCount} Tasks
                   </div>
-                  <span className="text-[10px] text-[#859A90]">
+                  <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
                     {summary.goalsCompletedCount} goals completed
                   </span>
                 </div>
 
-                {/* 4. Physical Training */}
-                <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] flex flex-col gap-1 light:bg-white light:border-[#E5E3DA]">
+                <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-bold text-[#859A90] tracking-wider">Workouts</span>
-                    <Dumbbell className="w-3.5 h-3.5 text-[#F472B6]" />
+                    <span className="text-[10px] uppercase font-semibold text-[var(--text-muted)] tracking-wider">
+                      Workouts
+                    </span>
+                    <Dumbbell className="w-3.5 h-3.5 text-[var(--ember)]" />
                   </div>
-                  <div className="text-base font-black font-mono text-[#F4F7F4] light:text-[#1C221E]">
+                  <div className="text-base font-semibold font-mono tabular-nums text-[var(--text-primary)]">
                     {summary.workoutSessionsCount} Sessions
                   </div>
-                  <span className="text-[10px] text-[#859A90]">
+                  <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
                     {summary.workoutVolumeKg ? `${summary.workoutVolumeKg} kg volume` : 'Bodyweight & skills'}
                   </span>
                 </div>
 
-                {/* 5. Reading & Knowledge */}
-                <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] flex flex-col gap-1 light:bg-white light:border-[#E5E3DA]">
+                <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-bold text-[#859A90] tracking-wider">Reading</span>
-                    <BookOpen className="w-3.5 h-3.5 text-[#A78BFA]" />
+                    <span className="text-[10px] uppercase font-semibold text-[var(--text-muted)] tracking-wider">
+                      Reading
+                    </span>
+                    <BookOpen className="w-3.5 h-3.5 text-[var(--info)]" />
                   </div>
-                  <div className="text-base font-black font-mono text-[#F4F7F4] light:text-[#1C221E]">
+                  <div className="text-base font-semibold font-mono tabular-nums text-[var(--text-primary)]">
                     {summary.readingPagesCount} Pages
                   </div>
-                  <span className="text-[10px] text-[#859A90]">
-                    Wisdom & mastery sessions
+                  <span className="text-[11px] text-[var(--text-muted)]">
+                    Study &amp; reading logs
                   </span>
                 </div>
 
-                {/* 6. Mood Climate */}
-                <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] flex flex-col gap-1 light:bg-white light:border-[#E5E3DA]">
+                <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-bold text-[#859A90] tracking-wider">Avg Mood</span>
-                    <Smile className="w-3.5 h-3.5 text-[#34D399]" />
+                    <span className="text-[10px] uppercase font-semibold text-[var(--text-muted)] tracking-wider">
+                      Avg Mood
+                    </span>
+                    <Smile className="w-3.5 h-3.5 text-[var(--good)]" />
                   </div>
-                  <div className="text-base font-black font-mono text-[#F4F7F4] light:text-[#1C221E]">
+                  <div className="text-base font-semibold font-mono tabular-nums text-[var(--text-primary)]">
                     {summary.averageMoodScore.toFixed(1)} / 4.0
                   </div>
-                  <span className="text-[10px] text-[#859A90]">
+                  <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
                     {summary.intentionalScreenTimePercent}% intentional screen
                   </span>
                 </div>
               </div>
 
-              {/* Transformation Domain Progress List */}
               {summary.domainMilestonesHit.length > 0 && (
-                <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] flex flex-col gap-2 light:bg-white light:border-[#E5E3DA]">
-                  <h4 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
-                    <Target className="w-3.5 h-3.5 text-[#34D399]" />
-                    <span>Domain Milestones Achieved This Period</span>
+                <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-2">
+                  <h4 className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+                    <Target className="w-3.5 h-3.5 text-[var(--good)]" />
+                    <span>Domain Milestones Hit This Period</span>
                   </h4>
                   <div className="flex flex-wrap gap-2">
                     {summary.domainMilestonesHit.map(d => (
                       <span
                         key={d.domainKey}
-                        className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-[#242D29] border border-[#384A41] text-[#F4F7F4] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
+                        className="text-[11px] font-semibold px-2.5 py-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] tabular-nums"
                       >
-                        {d.domainName}: <strong className="text-[#34D399] font-mono">{d.count}</strong>
+                        {d.domainName}: <strong className="text-[var(--good)] font-mono">{d.count}</strong>
                       </span>
                     ))}
                   </div>
@@ -379,26 +391,24 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
           {/* STEP 2: QUALITATIVE REFLECTION */}
           {currentStep === 2 && (
             <div className="flex flex-col gap-4">
-              {/* Wins */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#E5A93C]" />
-                  <span>Wins, Breakthroughs & What Worked</span>
+                <label className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--warn)]" />
+                  <span>What Worked &amp; Key Wins</span>
                 </label>
                 <textarea
                   value={winsText}
                   onChange={e => setWinsText(e.target.value)}
-                  placeholder="What routines went well? What obstacles did you overcome? What progress brought you momentum?..."
+                  placeholder="Which routines held up cleanly? What obstacles did you handle well?"
                   rows={4}
-                  className="w-full p-3 rounded-2xl bg-[#1B211E] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] focus:outline-none light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                  className="w-full p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:outline-none"
                 />
               </div>
 
-              {/* Friction Tags */}
               <div className="flex flex-col gap-2">
-                <label className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5 text-[#EF4444]" />
-                  <span>Bottlenecks & Friction Encountered (Select all that apply)</span>
+                <label className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 text-[var(--danger)]" />
+                  <span>Bottlenecks &amp; Friction Encountered</span>
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {FRICTION_TAG_OPTIONS.map(tag => {
@@ -408,10 +418,10 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                         key={tag}
                         type="button"
                         onClick={() => handleToggleFrictionTag(tag)}
-                        className={`text-xs font-bold px-2.5 py-1 rounded-xl transition-all ${
+                        className={`min-h-[44px] text-xs font-semibold px-3 rounded-xl border transition-colors ${
                           isSelected
-                            ? 'bg-[#EF4444]/20 border border-[#EF4444] text-[#FCA5A5]'
-                            : 'bg-[#1B211E] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#EFECE6] light:border-[#E5E3DA]'
+                            ? 'bg-[var(--bg-raised)] border-[var(--danger)] text-[var(--danger)]'
+                            : 'bg-[var(--bg-raised)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                         }`}
                       >
                         {tag}
@@ -419,28 +429,26 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                     );
                   })}
                 </div>
-                {/* Custom tag input */}
                 <input
                   type="text"
                   value={customTagInput}
                   onChange={e => setCustomTagInput(e.target.value)}
                   onKeyDown={handleAddCustomTag}
                   placeholder="Type custom #friction tag and press Enter..."
-                  className="p-2 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#EF4444] focus:outline-none light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                  className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--danger)] focus:outline-none"
                 />
               </div>
 
-              {/* Friction Notes */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-[#859A90] light:text-[#5C655E]">
-                  Friction Root Cause & Drift Analysis:
+                <label className="text-xs font-semibold text-[var(--text-muted)]">
+                  What Conditions Created Friction? (System Feedback):
                 </label>
                 <textarea
                   value={frictionNotes}
                   onChange={e => setFrictionNotes(e.target.value)}
-                  placeholder="Where did friction occur? What triggered distractions or fatigue? How can you protect against this next week?..."
+                  placeholder="Was the minimum small enough? Was the cue real? What should adjust next week?"
                   rows={3}
-                  className="w-full p-3 rounded-2xl bg-[#1B211E] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] focus:outline-none light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                  className="w-full p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:outline-none"
                 />
               </div>
             </div>
@@ -449,47 +457,44 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
           {/* STEP 3: FORWARD COMMITMENTS */}
           {currentStep === 3 && (
             <div className="flex flex-col gap-4">
-              {/* Focus Transformation Domain */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
-                  <Target className="w-3.5 h-3.5 text-[#34D399]" />
+                <label className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+                  <Target className="w-3.5 h-3.5 text-[var(--good)]" />
                   <span>Primary Focus Domain for Next Period</span>
                 </label>
                 <select
                   value={selectedDomainId}
                   onChange={e => setSelectedDomainId(e.target.value)}
-                  className="w-full p-2.5 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs font-bold text-[#F4F7F4] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)]"
                 >
                   <option value="">-- Select Priority Domain (Optional) --</option>
                   {(state.connectedDomains || []).map(d => (
                     <option key={d.id} value={d.id}>
-                      {d.icon} {d.name}
+                      {d.name}
                     </option>
                   ))}
                 </select>
               </div>
 
-              {/* Next Commitments */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#34D399]" />
-                  <span>1 to 3 Non-Negotiable Commitments</span>
+                <label className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[var(--good)]" />
+                  <span>1 to 3 Next-Week Adjustments &amp; Commitments</span>
                 </label>
                 <textarea
                   value={nextCommitments}
                   onChange={e => setNextCommitments(e.target.value)}
-                  placeholder="1. Finish Milestone 7 core release.&#10;2. Calisthenics strength sessions on Mon/Wed/Fri.&#10;3. Zero screens 45 minutes before bedtime."
+                  placeholder="1. Lower minimum action for low-energy days.&#10;2. Strength sessions on Mon/Wed/Fri.&#10;3. Screens away 45 minutes before sleep."
                   rows={4}
-                  className="w-full p-3 rounded-2xl bg-[#1B211E] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] focus:outline-none light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                  className="w-full p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:outline-none"
                 />
               </div>
 
-              {/* Period Vitality & Energy Rating */}
-              <div className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] flex flex-col gap-2 light:bg-white light:border-[#E5E3DA]">
-                <label className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
-                  Overall Period Vitality & Self-Trust Rating:
+              <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-2">
+                <label className="text-xs font-semibold text-[var(--text-primary)]">
+                  Overall Energy &amp; System Fit Rating:
                 </label>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   {[1, 2, 3, 4, 5].map(rating => (
                     <button
                       key={rating}
@@ -498,80 +503,78 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                         soundManager.playChime('click');
                         setVitalityRating(rating);
                       }}
-                      className={`w-10 h-10 rounded-2xl font-bold text-sm transition-all flex items-center justify-center ${
+                      className={`min-w-[44px] min-h-[44px] px-3 rounded-2xl font-semibold tabular-nums text-xs border transition-colors flex items-center justify-center ${
                         vitalityRating >= rating
-                          ? 'bg-[#E5A93C] text-[#121413] shadow-md shadow-[#E5A93C]/30 scale-105'
-                          : 'bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#EFECE6] light:border-[#E5E3DA]'
+                          ? 'bg-[var(--warn)] border-[var(--warn)] text-black'
+                          : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       ★ {rating}
                     </button>
                   ))}
-                  <span className="text-xs font-bold text-[#859A90] ml-2">
-                    {vitalityRating === 5 && '🌟 Unstoppable Harmony'}
-                    {vitalityRating === 4 && '✨ Strong Consistency'}
-                    {vitalityRating === 3 && '⚖️ Steady & Grounded'}
-                    {vitalityRating === 2 && '🌧️ Low Energy / High Resistance'}
-                    {vitalityRating === 1 && '🥀 Heavy Fatigue'}
-                  </span>
                 </div>
+                <span className="text-xs font-semibold text-[var(--text-muted)]">
+                  {VITALITY_LABELS[vitalityRating]}
+                </span>
               </div>
             </div>
           )}
 
-          {/* STEP 4: SEAL & EARN REWARDS */}
+          {/* STEP 4: SAVE & EXPORT */}
           {currentStep === 4 && (
             <div className="flex flex-col gap-4">
-              {/* Reward Card */}
-              <div className="p-4 rounded-2xl bg-gradient-to-br from-[#2E2308] to-[#1B211E] border border-[#E5A93C] flex items-center justify-between shadow-lg">
+              <div className="p-4 rounded-2xl bg-[var(--bg-raised)] border border-[var(--warn)] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-[#E5A93C] text-[#121413] flex items-center justify-center text-2xl font-black shadow-md">
-                    👑
+                  <div className="w-12 h-12 rounded-2xl bg-[var(--warn)] text-black flex items-center justify-center shrink-0">
+                    <Award className="w-6 h-6" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-black text-[#F4F7F4]">
-                      {periodType === 'monthly' ? 'Monthly Grand Synthesis Bonus' : 'Weekly Keystone Review Bonus'}
+                    <h4 className="text-sm font-semibold text-[var(--text-primary)]">
+                      {periodType === 'monthly' ? 'Monthly Synthesis Complete' : 'Weekly Review Complete'}
                     </h4>
-                    <p className="text-xs text-[#E5A93C] font-bold">
-                      +{periodType === 'monthly' ? 150 : 50} XP • +{periodType === 'monthly' ? 15 : 5} Vault Coins
+                    <p className="text-xs text-[var(--warn)] font-semibold tabular-nums">
+                      +{periodType === 'monthly' ? 150 : 50} XP • +{periodType === 'monthly' ? 15 : 5} Coins
                     </p>
                   </div>
                 </div>
-                <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-[#E5A93C]/20 border border-[#E5A93C] text-[#E5A93C]">
-                  Guaranteed
-                </span>
               </div>
 
-              {/* Review Summary Highlights */}
-              <div className="p-4 rounded-2xl bg-[#1B211E] border border-[#384A41] flex flex-col gap-3 text-xs light:bg-white light:border-[#E5E3DA]">
-                <div className="flex items-center justify-between pb-2 border-b border-[#384A41]/40">
-                  <span className="text-[#859A90]">Period Window</span>
-                  <span className="font-mono font-bold">{summary.startDate} → {summary.endDate}</span>
+              <div className="p-4 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-3 text-xs tabular-nums">
+                <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
+                  <span className="text-[var(--text-muted)]">Period Window</span>
+                  <span className="font-mono font-semibold">{summary.startDate} → {summary.endDate}</span>
                 </div>
-                <div className="flex items-center justify-between pb-2 border-b border-[#384A41]/40">
-                  <span className="text-[#859A90]">Focus Hours Logged</span>
-                  <span className="font-mono font-bold text-[#34D399]">{formatMinutesToHoursMinutes(summary.focusMinutesCompleted)}</span>
+                <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
+                  <span className="text-[var(--text-muted)]">Focus Hours Logged</span>
+                  <span className="font-mono font-semibold text-[var(--good)]">
+                    {formatMinutesToHoursMinutes(summary.focusMinutesCompleted)}
+                  </span>
                 </div>
-                <div className="flex items-center justify-between pb-2 border-b border-[#384A41]/40">
-                  <span className="text-[#859A90]">Habit Consistency Rate</span>
-                  <span className="font-mono font-bold text-[#E5A93C]">{summary.habitConsistencyPercent}%</span>
+                <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
+                  <span className="text-[var(--text-muted)]">Habit Consistency Rate</span>
+                  <span className="font-mono font-semibold text-[var(--warn)]">
+                    {summary.habitConsistencyPercent}%
+                  </span>
                 </div>
-                <div className="flex items-center justify-between pb-2 border-b border-[#384A41]/40">
-                  <span className="text-[#859A90]">Tasks & Goals Completed</span>
-                  <span className="font-mono font-bold text-[#60A5FA]">{summary.tasksCompletedCount} Tasks, {summary.goalsCompletedCount} Goals</span>
+                <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
+                  <span className="text-[var(--text-muted)]">Tasks &amp; Goals Completed</span>
+                  <span className="font-mono font-semibold text-[var(--info)]">
+                    {summary.tasksCompletedCount} Tasks, {summary.goalsCompletedCount} Goals
+                  </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[#859A90]">Vitality Rating</span>
-                  <span className="font-bold text-[#E5A93C]">{'★'.repeat(vitalityRating)} ({vitalityRating}/5)</span>
+                  <span className="text-[var(--text-muted)]">Vitality Rating</span>
+                  <span className="font-semibold text-[var(--warn)]">
+                    {'★'.repeat(vitalityRating)} ({vitalityRating}/5)
+                  </span>
                 </div>
               </div>
 
-              {/* Export Options */}
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleCopyMarkdown}
-                  className="flex-1 py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#F4F7F4] hover:border-[#3D7D62] flex items-center justify-center gap-1.5 transition-all light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  className="flex-1 min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--primary)] flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Copy className="w-3.5 h-3.5" />
                   <span>Copy Markdown</span>
@@ -579,7 +582,7 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                 <button
                   type="button"
                   onClick={handleDownloadMarkdown}
-                  className="flex-1 py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#F4F7F4] hover:border-[#3D7D62] flex items-center justify-center gap-1.5 transition-all light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  className="flex-1 min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--primary)] flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download .md</span>
@@ -587,11 +590,10 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
               </div>
             </div>
           )}
-
         </div>
 
         {/* Modal Footer Controls */}
-        <div className="p-4 border-t border-[#384A41]/60 flex items-center justify-between bg-[#1B211E]/80 light:bg-[#F4F7F2]">
+        <div className="p-4 border-t border-[var(--border-subtle)] flex items-center justify-between bg-[var(--bg-raised)] gap-3">
           {currentStep > 1 ? (
             <button
               type="button"
@@ -599,7 +601,7 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                 soundManager.playChime('click');
                 setCurrentStep(prev => (prev - 1) as WizardStep);
               }}
-              className="py-2 px-3.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#859A90] hover:text-[#F4F7F4] flex items-center gap-1.5 transition-all light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#5C655E]"
+              className="min-h-[44px] px-4 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back</span>
@@ -615,7 +617,7 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                 soundManager.playChime('click');
                 setCurrentStep(prev => (prev + 1) as WizardStep);
               }}
-              className="py-2.5 px-5 rounded-xl bg-[#3D7D62] text-white text-xs font-bold hover:bg-[#2D6A4F] flex items-center gap-1.5 shadow-md transition-all active:scale-95"
+              className="min-h-[44px] px-5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 flex items-center gap-1.5 transition-opacity"
             >
               <span>Next</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -624,14 +626,13 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
             <button
               type="button"
               onClick={handleCompleteReview}
-              className="py-2.5 px-6 rounded-xl bg-gradient-to-r from-[#E5A93C] to-[#F59E0B] text-[#121413] text-xs font-black shadow-lg shadow-[#E5A93C]/30 hover:scale-105 active:scale-95 transition-all flex items-center gap-2"
+              className="min-h-[44px] px-6 rounded-xl bg-[var(--warn)] text-black text-xs font-semibold hover:opacity-90 transition-opacity flex items-center gap-2"
             >
-              <Sparkles className="w-4 h-4" />
-              <span>Seal Review & Claim Rewards</span>
+              <CheckCircle2 className="w-4 h-4" />
+              <span>Save Review</span>
             </button>
           )}
         </div>
-
       </div>
     </div>
   );

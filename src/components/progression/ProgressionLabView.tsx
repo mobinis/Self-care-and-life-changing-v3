@@ -1,16 +1,10 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import {
-  MeasurableTarget,
-  ActivityRecord,
-  TargetCategory,
-  TargetStatus
-} from '../../types';
+import { MeasurableTarget } from '../../types';
 import {
   Target,
   Plus,
   Search,
-  Filter,
   CheckCircle2,
   Clock,
   Trash2,
@@ -19,20 +13,19 @@ import {
   Pause,
   Play,
   Archive,
-  RefreshCw,
-  Flame,
-  Zap,
-  TrendingUp,
   ShieldCheck,
   AlertTriangle,
-  ChevronRight,
-  Sparkles,
-  Calendar,
   Dumbbell,
   BookOpen,
   Smartphone,
   Heart,
-  BarChart3
+  BarChart3,
+  Globe,
+  Brain,
+  Moon,
+  Rocket,
+  Sprout,
+  ScrollText
 } from 'lucide-react';
 import { TargetEditorModal } from './TargetEditorModal';
 import { LogProgressModal } from './LogProgressModal';
@@ -50,36 +43,37 @@ export const ProgressionLabView: React.FC = () => {
     deleteMeasurableTarget,
     toggleTargetStatus,
     toggleTargetMilestone,
-    deleteActivityRecord,
-    awardXp,
-    awardCoins,
-    showToast
+    deleteActivityRecord
   } = useApp();
 
-  const [mainView, setMainView] = useState<'targets' | 'workouts' | 'reading' | 'digital' | 'impact' | 'activity_log' | 'analytics'>('targets');
+  const [mainView, setMainView] = useState<
+    'targets' | 'workouts' | 'reading' | 'digital' | 'impact' | 'activity_log' | 'analytics'
+  >('targets');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'active' | 'paused' | 'archived' | 'all'>('active');
 
-  // Modals state
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [editingTarget, setEditingTarget] = useState<MeasurableTarget | null>(null);
 
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
   const [loggingTarget, setLoggingTarget] = useState<MeasurableTarget | null>(null);
 
-  // Active target context menu
   const [openMenuTargetId, setOpenMenuTargetId] = useState<string | null>(null);
+  const [confirmDeleteTargetId, setConfirmDeleteTargetId] = useState<string | null>(null);
+  const [confirmDeleteActivityId, setConfirmDeleteActivityId] = useState<string | null>(null);
 
   const today = DateUtils.todayStr();
 
-  // Summary Metrics
   const activeTargets = state.measurableTargets.filter(t => t.status === 'active');
-  const completedTargets = state.measurableTargets.filter(t => t.status === 'completed' || (!t.isReductionTarget && t.currentProgress >= t.targetValue));
-  const safeReductions = state.measurableTargets.filter(t => t.isReductionTarget && t.currentProgress <= t.targetValue);
+  const completedTargets = state.measurableTargets.filter(
+    t => t.status === 'completed' || (!t.isReductionTarget && t.currentProgress >= t.targetValue)
+  );
+  const safeReductions = state.measurableTargets.filter(
+    t => t.isReductionTarget && t.currentProgress <= t.targetValue
+  );
   const todayActivities = state.activityRecords.filter(a => a.date === today);
 
-  // Filtered Targets
   const filteredTargets = state.measurableTargets.filter(t => {
     if (statusFilter !== 'all' && t.status !== statusFilter) return false;
     if (selectedCategory !== 'all' && t.category !== selectedCategory) return false;
@@ -93,7 +87,6 @@ export const ProgressionLabView: React.FC = () => {
     return true;
   });
 
-  // Filtered Activity Records
   const filteredActivities = state.activityRecords.filter(a => {
     if (selectedCategory !== 'all') {
       const matchTarget = state.measurableTargets.find(t => t.id === a.targetId);
@@ -126,303 +119,338 @@ export const ProgressionLabView: React.FC = () => {
     setIsLogModalOpen(true);
   };
 
-  const categories: { id: string; label: string; icon: string }[] = [
-    { id: 'all', label: 'All Domains', icon: '🌐' },
-    { id: 'fitness', label: 'Fitness', icon: '💪' },
-    { id: 'reading', label: 'Reading', icon: '📖' },
-    { id: 'learning', label: 'Learning', icon: '🧠' },
-    { id: 'wellbeing', label: 'Wellbeing', icon: '🌙' },
-    { id: 'digital', label: 'Digital Detox', icon: '📵' },
-    { id: 'work', label: 'Work', icon: '🚀' },
-    { id: 'impact', label: 'Impact', icon: '🌱' }
+  const categories: { id: string; label: string; icon: React.ReactNode }[] = [
+    { id: 'all', label: 'All Domains', icon: <Globe className="w-3.5 h-3.5" /> },
+    { id: 'fitness', label: 'Fitness', icon: <Dumbbell className="w-3.5 h-3.5" /> },
+    { id: 'reading', label: 'Reading', icon: <BookOpen className="w-3.5 h-3.5" /> },
+    { id: 'learning', label: 'Learning', icon: <Brain className="w-3.5 h-3.5" /> },
+    { id: 'wellbeing', label: 'Wellbeing', icon: <Moon className="w-3.5 h-3.5" /> },
+    { id: 'digital', label: 'Digital Detox', icon: <Smartphone className="w-3.5 h-3.5" /> },
+    { id: 'work', label: 'Work', icon: <Rocket className="w-3.5 h-3.5" /> },
+    { id: 'impact', label: 'Impact', icon: <Sprout className="w-3.5 h-3.5" /> }
   ];
 
+  const getActivityIcon = (domain: string) => {
+    switch (domain) {
+      case 'workout':
+        return <Dumbbell className="w-4 h-4 text-[var(--good)]" />;
+      case 'reading':
+        return <BookOpen className="w-4 h-4 text-[var(--warn)]" />;
+      case 'learning':
+        return <Brain className="w-4 h-4 text-[var(--info)]" />;
+      case 'screentime':
+        return <Smartphone className="w-4 h-4 text-[var(--info)]" />;
+      case 'impact':
+        return <Sprout className="w-4 h-4 text-[var(--good)]" />;
+      default:
+        return <Target className="w-4 h-4 text-[var(--primary)]" />;
+    }
+  };
+
   return (
-    <div className="flex flex-col gap-4 text-[#F4F7F4] light:text-[#1C221E]">
+    <div className="flex flex-col gap-4 text-[var(--text-primary)]">
       {/* 1. Header & Metric Summary Bar */}
-      <div className="flex flex-col gap-3 p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-sm light:bg-white light:border-[#E5E3DA]">
+      <div className="flex flex-col gap-3 p-4 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xl">🎯</span>
-              <h2 className="text-base font-black tracking-tight">Progression Lab</h2>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#3D7D62]/20 text-[#68D391] border border-[#3D7D62]/40">
-                Active Targets
+            <div className="flex items-center gap-2 flex-wrap">
+              <Target className="w-5 h-5 text-[var(--primary)]" />
+              <h2 className="text-base font-semibold tracking-tight">Progression Lab</h2>
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-raised)] text-[var(--good)] border border-[var(--good)]">
+                Targets &amp; Practice Logs
               </span>
             </div>
-            <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+            <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
               Define measurable targets, baselines, and review unified activity history
             </p>
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">
             <button
+              type="button"
               onClick={() => {
                 soundManager.playChime('click');
                 setMainView('reading');
               }}
-              className="flex-1 sm:flex-none px-3 py-2 rounded-xl bg-[#242D29] hover:bg-[#384A41] border border-[#384A41] text-xs font-bold text-[#F4F7F4] flex items-center justify-center gap-1.5 transition-all active:scale-95 light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] hover:border-[var(--primary)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] flex items-center justify-center gap-1.5 transition-colors"
             >
-              <BookOpen className="w-3.5 h-3.5 text-[#E5A93C]" />
+              <BookOpen className="w-3.5 h-3.5 text-[var(--warn)]" />
               <span>Reading</span>
             </button>
             <button
+              type="button"
               onClick={() => {
                 soundManager.playChime('click');
                 setMainView('workouts');
               }}
-              className="flex-1 sm:flex-none px-3 py-2 rounded-xl bg-[#242D29] hover:bg-[#384A41] border border-[#384A41] text-xs font-bold text-[#F4F7F4] flex items-center justify-center gap-1.5 transition-all active:scale-95 light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] hover:border-[var(--primary)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] flex items-center justify-center gap-1.5 transition-colors"
             >
-              <Dumbbell className="w-3.5 h-3.5 text-[#3D7D62]" />
+              <Dumbbell className="w-3.5 h-3.5 text-[var(--good)]" />
               <span>Workouts</span>
             </button>
             <button
+              type="button"
               onClick={() => {
                 soundManager.playChime('click');
                 setMainView('digital');
               }}
-              className="flex-1 sm:flex-none px-3 py-2 rounded-xl bg-[#242D29] hover:bg-[#384A41] border border-[#384A41] text-xs font-bold text-[#F4F7F4] flex items-center justify-center gap-1.5 transition-all active:scale-95 light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] hover:border-[var(--primary)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] flex items-center justify-center gap-1.5 transition-colors"
             >
-              <Smartphone className="w-3.5 h-3.5 text-[#38BDF8]" />
+              <Smartphone className="w-3.5 h-3.5 text-[var(--info)]" />
               <span>Digital</span>
             </button>
             <button
+              type="button"
               onClick={() => handleOpenLogForTarget()}
-              className="flex-1 sm:flex-none px-3 py-2 rounded-xl bg-[#242D29] hover:bg-[#384A41] border border-[#384A41] text-xs font-bold text-[#F4F7F4] flex items-center justify-center gap-1.5 transition-all active:scale-95 light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] hover:border-[var(--primary)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] flex items-center justify-center gap-1.5 transition-colors"
             >
-              <Clock className="w-3.5 h-3.5 text-[#3D7D62]" />
+              <Clock className="w-3.5 h-3.5 text-[var(--good)]" />
               <span>Log Activity</span>
             </button>
             <button
+              type="button"
               onClick={handleOpenCreateTarget}
-              className="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-xs font-black text-white shadow-md shadow-[#3D7D62]/20 flex items-center justify-center gap-1.5 transition-all active:scale-95"
+              className="flex-1 sm:flex-none min-h-[44px] px-4 rounded-xl bg-[var(--primary)] hover:opacity-90 text-xs font-semibold text-[var(--on-primary)] flex items-center justify-center gap-1.5 transition-opacity"
             >
-              <Plus className="w-3.5 h-3.5 stroke-[3]" />
+              <Plus className="w-4 h-4" />
               <span>New Target</span>
             </button>
           </div>
         </div>
 
         {/* 4 Metric Summary Tiles */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-[#384A41]/50 light:border-[#E5E3DA]">
-          <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41]/50 flex flex-col light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-            <span className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[var(--border-subtle)]">
+          <div className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col">
+            <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
               Active Targets
             </span>
-            <div className="flex items-baseline gap-1 mt-0.5">
-              <span className="text-xl font-black font-mono tabular-nums text-[#F4F7F4] light:text-[#1C221E]">
+            <div className="flex items-baseline gap-1 mt-0.5 tabular-nums">
+              <span className="text-xl font-semibold font-mono text-[var(--text-primary)]">
                 {activeTargets.length}
               </span>
-              <span className="text-[10px] text-[#859A90]">tracked</span>
+              <span className="text-[11px] text-[var(--text-muted)]">tracked</span>
             </div>
           </div>
 
-          <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41]/50 flex flex-col light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-            <span className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
-              Goals Cleared
+          <div className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col">
+            <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+              Targets Reached
             </span>
-            <div className="flex items-baseline gap-1 mt-0.5">
-              <span className="text-xl font-black font-mono tabular-nums text-[#68D391]">
+            <div className="flex items-baseline gap-1 mt-0.5 tabular-nums">
+              <span className="text-xl font-semibold font-mono text-[var(--good)]">
                 {completedTargets.length}
               </span>
-              <span className="text-[10px] text-[#859A90]">achieved</span>
+              <span className="text-[11px] text-[var(--text-muted)]">completed</span>
             </div>
           </div>
 
-          <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41]/50 flex flex-col light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-            <span className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
-              Curfew Shield
+          <div className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col">
+            <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+              Under Ceiling
             </span>
-            <div className="flex items-baseline gap-1 mt-0.5">
-              <span className="text-xl font-black font-mono tabular-nums text-[#38BDF8]">
+            <div className="flex items-baseline gap-1 mt-0.5 tabular-nums">
+              <span className="text-xl font-semibold font-mono text-[var(--info)]">
                 {safeReductions.length}
               </span>
-              <span className="text-[10px] text-[#859A90]">under ceiling</span>
+              <span className="text-[11px] text-[var(--text-muted)]">within limit</span>
             </div>
           </div>
 
-          <div className="p-2.5 rounded-2xl bg-[#242D29] border border-[#384A41]/50 flex flex-col light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-            <span className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
-              Today's Logs
+          <div className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col">
+            <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+              Today&apos;s Logs
             </span>
-            <div className="flex items-baseline gap-1 mt-0.5">
-              <span className="text-xl font-black font-mono tabular-nums text-[#E5A93C]">
+            <div className="flex items-baseline gap-1 mt-0.5 tabular-nums">
+              <span className="text-xl font-semibold font-mono text-[var(--warn)]">
                 {todayActivities.length}
               </span>
-              <span className="text-[10px] text-[#859A90]">entries</span>
+              <span className="text-[11px] text-[var(--text-muted)]">entries</span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* 2. Sub-Navigation (Targets Matrix vs Workouts vs Reading vs Digital vs Daily Activity Log) */}
+      {/* 2. Sub-Navigation */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5">
-        <div className="w-full sm:w-auto grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-1 p-1 rounded-2xl bg-[#1B211E] border border-[#384A41] light:bg-white light:border-[#E5E3DA]">
+        <div className="w-full sm:w-auto grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-1 p-1 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               setMainView('targets');
             }}
-            className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+            className={`min-h-[44px] px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors tabular-nums ${
               mainView === 'targets'
-                ? 'bg-[#3D7D62] text-white shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <Target className="w-3.5 h-3.5" />
+            <Target className="w-3.5 h-3.5 shrink-0" />
             <span>Targets ({activeTargets.length})</span>
           </button>
 
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               setMainView('workouts');
             }}
-            className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+            className={`min-h-[44px] px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors tabular-nums ${
               mainView === 'workouts'
-                ? 'bg-[#3D7D62] text-white shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <Dumbbell className="w-3.5 h-3.5" />
+            <Dumbbell className="w-3.5 h-3.5 shrink-0" />
             <span>Workouts ({state.workoutTemplates.length})</span>
           </button>
 
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               setMainView('reading');
             }}
-            className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+            className={`min-h-[44px] px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors tabular-nums ${
               mainView === 'reading'
-                ? 'bg-[#3D7D62] text-white shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <BookOpen className="w-3.5 h-3.5 text-[#E5A93C]" />
+            <BookOpen className="w-3.5 h-3.5 shrink-0" />
             <span>Reading ({state.bookResources.filter(b => b.status === 'reading').length})</span>
           </button>
 
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               setMainView('digital');
             }}
-            className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+            className={`min-h-[44px] px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors tabular-nums ${
               mainView === 'digital'
-                ? 'bg-[#3D7D62] text-white shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <Smartphone className="w-3.5 h-3.5 text-[#38BDF8]" />
+            <Smartphone className="w-3.5 h-3.5 shrink-0" />
             <span>Digital ({state.screenTimeApps?.length || 0})</span>
           </button>
 
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               setMainView('impact');
             }}
-            className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+            className={`min-h-[44px] px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors tabular-nums ${
               mainView === 'impact'
-                ? 'bg-[#3D7D62] text-white shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <Heart className="w-3.5 h-3.5 text-[#E5A93C]" />
+            <Heart className="w-3.5 h-3.5 shrink-0" />
             <span>Impact ({state.impactDeeds?.length || 0})</span>
           </button>
 
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               setMainView('activity_log');
             }}
-            className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+            className={`min-h-[44px] px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors tabular-nums ${
               mainView === 'activity_log'
-                ? 'bg-[#3D7D62] text-white shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <Clock className="w-3.5 h-3.5" />
-            <span>Activity Log ({state.activityRecords.length})</span>
+            <Clock className="w-3.5 h-3.5 shrink-0" />
+            <span>Log ({state.activityRecords.length})</span>
           </button>
 
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               setMainView('analytics');
             }}
-            className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+            className={`min-h-[44px] px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
               mainView === 'analytics'
-                ? 'bg-[#3D7D62] text-white shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <BarChart3 className="w-3.5 h-3.5 text-[#E5A93C]" />
+            <BarChart3 className="w-3.5 h-3.5 shrink-0" />
             <span>Analytics</span>
           </button>
         </div>
 
-        {/* Search Input (shown when on targets or activity log) */}
-        {mainView !== 'workouts' && mainView !== 'reading' && mainView !== 'digital' && mainView !== 'impact' && (
-          <div className="w-full sm:w-64 relative flex items-center">
-            <Search className="w-3.5 h-3.5 text-[#859A90] absolute left-3 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              placeholder={mainView === 'targets' ? 'Search targets...' : 'Search activity records...'}
-              className="w-full h-9 pl-8 pr-3 rounded-xl bg-[#1B211E] border border-[#384A41] text-xs focus:border-[#3D7D62] focus:outline-hidden light:bg-white light:border-[#E5E3DA]"
-            />
-          </div>
-        )}
+        {mainView !== 'workouts' &&
+          mainView !== 'reading' &&
+          mainView !== 'digital' &&
+          mainView !== 'impact' && (
+            <div className="w-full sm:w-64 relative flex items-center">
+              <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                placeholder={mainView === 'targets' ? 'Search targets...' : 'Search activity records...'}
+                className="w-full min-h-[44px] pl-9 pr-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:outline-hidden"
+              />
+            </div>
+          )}
       </div>
 
-      {/* 3. Category Filter Chips (shown on targets and activity_log) */}
-      {mainView !== 'workouts' && mainView !== 'reading' && mainView !== 'digital' && mainView !== 'impact' && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-          {categories.map(c => {
-            const isSelected = selectedCategory === c.id;
-            return (
-              <button
-                key={c.id}
-                onClick={() => {
-                  soundManager.playChime('click');
-                  setSelectedCategory(c.id);
-                }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-medium shrink-0 flex items-center gap-1.5 border transition-all ${
-                  isSelected
-                    ? 'bg-[#3D7D62] border-[#3D7D62] text-white font-bold shadow-xs'
-                    : 'bg-[#1B211E] border-[#384A41]/60 text-[#859A90] hover:text-[#F4F7F4] hover:border-[#384A41] light:bg-white light:border-[#E5E3DA] light:text-[#5C655E]'
-                }`}
-              >
-                <span>{c.icon}</span>
-                <span>{c.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {/* 3. Category Filter Chips */}
+      {mainView !== 'workouts' &&
+        mainView !== 'reading' &&
+        mainView !== 'digital' &&
+        mainView !== 'impact' && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {categories.map(c => {
+              const isSelected = selectedCategory === c.id;
+              return (
+                <button
+                  type="button"
+                  key={c.id}
+                  onClick={() => {
+                    soundManager.playChime('click');
+                    setSelectedCategory(c.id);
+                  }}
+                  className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold shrink-0 flex items-center gap-1.5 border transition-colors ${
+                    isSelected
+                      ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
+                      : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {c.icon}
+                  <span>{c.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
       {/* 4. MAIN VIEW: TARGETS MATRIX */}
       {mainView === 'targets' && (
         <div className="flex flex-col gap-3">
-          {/* Status filter bar */}
-          <div className="flex items-center justify-between text-xs px-1">
-            <span className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+          <div className="flex items-center justify-between text-xs px-1 flex-wrap gap-2">
+            <span className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider tabular-nums">
               {filteredTargets.length} Targets Found
             </span>
 
             <div className="flex items-center gap-1">
               {(['active', 'paused', 'archived', 'all'] as const).map(s => (
                 <button
+                  type="button"
                   key={s}
                   onClick={() => setStatusFilter(s)}
-                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold capitalize transition-all ${
+                  className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold capitalize transition-colors border ${
                     statusFilter === s
-                      ? 'bg-[#242D29] text-[#68D391] border border-[#384A41] light:bg-[#F2F1EC]'
-                      : 'text-[#859A90] hover:text-[#F4F7F4]'
+                      ? 'bg-[var(--bg-raised)] text-[var(--good)] border-[var(--good)]'
+                      : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {s}
@@ -431,17 +459,17 @@ export const ProgressionLabView: React.FC = () => {
             </div>
           </div>
 
-          {/* Targets Grid */}
           {filteredTargets.length === 0 ? (
-            <div className="p-8 rounded-3xl bg-[#1B211E] border border-[#384A41] text-center flex flex-col items-center gap-2 light:bg-white light:border-[#E5E3DA]">
-              <span className="text-3xl">🎯</span>
-              <h4 className="text-sm font-bold">No progression targets found</h4>
-              <p className="text-xs text-[#859A90] max-w-sm light:text-[#5C655E]">
-                Create a measurable target for pushups, reading, deep work, or a reduction ceiling.
+            <div className="p-8 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center flex flex-col items-center gap-2">
+              <Target className="w-8 h-8 text-[var(--primary)]" />
+              <h4 className="text-sm font-semibold">No progression targets found</h4>
+              <p className="text-xs text-[var(--text-muted)] max-w-sm">
+                Create a measurable target for strength, reading, focus, or screen limits.
               </p>
               <button
+                type="button"
                 onClick={handleOpenCreateTarget}
-                className="mt-2 px-4 py-2 rounded-xl bg-[#3D7D62] text-white text-xs font-black shadow-sm"
+                className="mt-2 min-h-[44px] px-4 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold"
               >
                 + Create First Target
               </button>
@@ -449,40 +477,38 @@ export const ProgressionLabView: React.FC = () => {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {filteredTargets.map(t => {
-                const percent = t.targetValue > 0 ? Math.min(100, Math.round((t.currentProgress / t.targetValue) * 100)) : 0;
+                const percent =
+                  t.targetValue > 0 ? Math.min(100, Math.round((t.currentProgress / t.targetValue) * 100)) : 0;
                 const isOverCeiling = t.isReductionTarget && t.currentProgress > t.targetValue;
                 const isSafeReduction = t.isReductionTarget && t.currentProgress <= t.targetValue;
 
-                // Circular Progress SVG dimensions
                 const size = 56;
                 const strokeWidth = 4.5;
                 const radius = (size - strokeWidth) / 2;
                 const circumference = radius * 2 * Math.PI;
                 const strokeOffset = circumference - (Math.min(100, percent) / 100) * circumference;
 
-                const ringColor = t.isReductionTarget
+                const ringStrokeVar = t.isReductionTarget
                   ? isOverCeiling
-                    ? '#EF4444'
-                    : '#38BDF8'
+                    ? 'var(--danger)'
+                    : 'var(--info)'
                   : percent >= 100
-                  ? '#68D391'
-                  : '#3D7D62';
+                  ? 'var(--good)'
+                  : 'var(--primary)';
 
                 return (
                   <div
                     key={t.id}
-                    className={`relative p-4 rounded-3xl bg-[#1B211E] border transition-all flex flex-col justify-between gap-3 light:bg-white ${
+                    className={`relative p-4 rounded-3xl bg-[var(--bg-surface)] border transition-colors flex flex-col justify-between gap-3 ${
                       t.status === 'paused'
-                        ? 'opacity-60 border-[#384A41]/40 light:border-[#E5E3DA]'
+                        ? 'opacity-70 border-[var(--border-subtle)]'
                         : isOverCeiling
-                        ? 'border-[#EF4444]/60 shadow-xs light:border-[#EF4444]/60'
-                        : 'border-[#384A41] hover:border-[#3D7D62] light:border-[#E5E3DA]'
+                        ? 'border-[var(--danger)]'
+                        : 'border-[var(--border-subtle)] hover:border-[var(--primary)]'
                     }`}
                   >
-                    {/* Top Row: Icon, Title, Category, More Menu */}
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-3">
-                        {/* Progress Ring / Gauge */}
+                      <div className="flex items-center gap-3 min-w-0">
                         <div className="relative w-14 h-14 shrink-0 flex items-center justify-center">
                           <svg className="w-full h-full -rotate-90" viewBox={`0 0 ${size} ${size}`}>
                             <circle
@@ -490,188 +516,215 @@ export const ProgressionLabView: React.FC = () => {
                               cy={size / 2}
                               r={radius}
                               fill="transparent"
-                              stroke="currentColor"
+                              stroke="var(--border-subtle)"
                               strokeWidth={strokeWidth}
-                              className="text-[#242D29] light:text-[#E5E3DA]"
                             />
                             <circle
                               cx={size / 2}
                               cy={size / 2}
                               r={radius}
                               fill="transparent"
-                              stroke={ringColor}
+                              stroke={ringStrokeVar}
                               strokeWidth={strokeWidth}
                               strokeDasharray={circumference}
                               strokeDashoffset={strokeOffset}
                               strokeLinecap="round"
-                              className="transition-all duration-500"
                             />
                           </svg>
                           <span className="absolute text-lg">{t.icon}</span>
                         </div>
 
-                        {/* Title and metadata */}
                         <div className="flex flex-col min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <h4 className="text-sm font-bold text-[#F4F7F4] light:text-[#1C221E] truncate">
+                            <h4 className="text-sm font-semibold text-[var(--text-primary)] truncate">
                               {t.title}
                             </h4>
                             {t.status === 'paused' && (
-                              <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-[#F59E0B]/20 text-[#F59E0B] font-bold">
+                              <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--bg-raised)] border border-[var(--warn)] text-[var(--warn)] font-semibold">
                                 Paused
                               </span>
                             )}
                           </div>
 
-                          <div className="flex items-center gap-2 text-[10px] text-[#859A90] light:text-[#5C655E] flex-wrap mt-0.5">
+                          <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)] flex-wrap mt-0.5">
                             <span className="capitalize">{t.category}</span>
                             <span>•</span>
                             <span className="capitalize">{t.trackingPeriod}</span>
                             {t.linkedSkillId && (
                               <>
                                 <span>•</span>
-                                <span className="text-[#3D7D62] font-semibold">Skill Link</span>
+                                <span className="text-[var(--good)] font-semibold">Skill Link</span>
                               </>
                             )}
                           </div>
                         </div>
                       </div>
 
-                      {/* More Menu Toggle */}
-                      <div className="relative">
+                      <div className="relative shrink-0">
                         <button
-                          onClick={() => setOpenMenuTargetId(openMenuTargetId === t.id ? null : t.id)}
-                          className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-[#242D29] text-[#859A90] light:hover:bg-[#F2F1EC]"
+                          type="button"
+                          aria-label={`Target actions for ${t.title}`}
+                          aria-expanded={openMenuTargetId === t.id}
+                          onClick={() => {
+                            setOpenMenuTargetId(openMenuTargetId === t.id ? null : t.id);
+                            setConfirmDeleteTargetId(null);
+                          }}
+                          className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center hover:bg-[var(--bg-raised)] text-[var(--text-muted)]"
                         >
                           <MoreVertical className="w-4 h-4" />
                         </button>
 
-                        {/* Dropdown Menu */}
                         {openMenuTargetId === t.id && (
-                          <div className="absolute right-0 top-8 z-30 w-44 rounded-2xl bg-[#242D29] border border-[#384A41] shadow-xl p-1.5 flex flex-col gap-0.5 text-xs light:bg-white light:border-[#E5E3DA]">
+                          <div className="absolute right-0 top-12 z-30 w-48 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] p-1.5 flex flex-col gap-0.5 text-xs">
                             <button
+                              type="button"
                               onClick={() => handleOpenEditTarget(t)}
-                              className="px-2.5 py-1.5 rounded-lg text-left hover:bg-[#1B211E] flex items-center gap-2 text-[#F4F7F4] light:text-[#1C221E] light:hover:bg-[#F2F1EC]"
+                              className="min-h-[44px] px-3 rounded-xl text-left hover:bg-[var(--bg-surface)] flex items-center gap-2 text-[var(--text-primary)]"
                             >
-                              <Edit2 className="w-3.5 h-3.5 text-[#859A90]" />
+                              <Edit2 className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                               <span>Edit Target</span>
                             </button>
 
                             <button
+                              type="button"
                               onClick={() => {
                                 toggleTargetStatus(t.id, t.status === 'paused' ? 'active' : 'paused');
                                 setOpenMenuTargetId(null);
                               }}
-                              className="px-2.5 py-1.5 rounded-lg text-left hover:bg-[#1B211E] flex items-center gap-2 text-[#F4F7F4] light:text-[#1C221E] light:hover:bg-[#F2F1EC]"
+                              className="min-h-[44px] px-3 rounded-xl text-left hover:bg-[var(--bg-surface)] flex items-center gap-2 text-[var(--text-primary)]"
                             >
                               {t.status === 'paused' ? (
                                 <>
-                                  <Play className="w-3.5 h-3.5 text-[#68D391]" />
+                                  <Play className="w-3.5 h-3.5 text-[var(--good)]" />
                                   <span>Resume Target</span>
                                 </>
                               ) : (
                                 <>
-                                  <Pause className="w-3.5 h-3.5 text-[#F59E0B]" />
+                                  <Pause className="w-3.5 h-3.5 text-[var(--warn)]" />
                                   <span>Pause Target</span>
                                 </>
                               )}
                             </button>
 
                             <button
+                              type="button"
                               onClick={() => {
                                 toggleTargetStatus(t.id, t.status === 'archived' ? 'active' : 'archived');
                                 setOpenMenuTargetId(null);
                               }}
-                              className="px-2.5 py-1.5 rounded-lg text-left hover:bg-[#1B211E] flex items-center gap-2 text-[#859A90] light:hover:bg-[#F2F1EC]"
+                              className="min-h-[44px] px-3 rounded-xl text-left hover:bg-[var(--bg-surface)] flex items-center gap-2 text-[var(--text-muted)]"
                             >
                               <Archive className="w-3.5 h-3.5" />
                               <span>{t.status === 'archived' ? 'Unarchive' : 'Archive'}</span>
                             </button>
 
-                            <button
-                              onClick={() => {
-                                deleteMeasurableTarget(t.id);
-                                setOpenMenuTargetId(null);
-                              }}
-                              className="px-2.5 py-1.5 rounded-lg text-left hover:bg-[#D95D39]/20 text-[#D95D39] flex items-center gap-2"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>Delete</span>
-                            </button>
+                            {confirmDeleteTargetId === t.id ? (
+                              <div className="flex items-center gap-1 p-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    deleteMeasurableTarget(t.id);
+                                    setOpenMenuTargetId(null);
+                                    setConfirmDeleteTargetId(null);
+                                  }}
+                                  className="flex-1 min-h-[44px] px-2 rounded-xl bg-[var(--danger)] text-white text-xs font-semibold"
+                                >
+                                  Delete
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteTargetId(null)}
+                                  className="flex-1 min-h-[44px] px-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)] text-xs font-semibold"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteTargetId(t.id)}
+                                className="min-h-[44px] px-3 rounded-xl text-left hover:bg-[var(--bg-surface)] text-[var(--danger)] flex items-center gap-2"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Delete</span>
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
                     </div>
 
-                    {/* Progress Bar & Value Metrics */}
-                    <div className="flex flex-col gap-1.5 p-2.5 rounded-2xl bg-[#242D29]/70 border border-[#384A41]/40 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-                      <div className="flex items-center justify-between text-xs">
+                    {/* Progress Bar */}
+                    <div className="flex flex-col gap-1.5 p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)]">
+                      <div className="flex items-center justify-between text-xs tabular-nums">
                         <div className="flex items-baseline gap-1">
-                          <span className="font-mono tabular-nums font-black text-sm text-[#F4F7F4] light:text-[#1C221E]">
+                          <span className="font-mono font-semibold text-sm text-[var(--text-primary)]">
                             {t.currentProgress}
                           </span>
-                          <span className="text-[10px] text-[#859A90]">/</span>
-                          <span className="font-mono tabular-nums text-xs text-[#859A90]">
+                          <span className="text-[11px] text-[var(--text-muted)]">/</span>
+                          <span className="font-mono text-xs text-[var(--text-muted)]">
                             {t.targetValue} {t.unit}
                           </span>
                         </div>
 
                         {t.isReductionTarget ? (
                           isSafeReduction ? (
-                            <span className="text-[10px] font-bold text-[#38BDF8] flex items-center gap-1">
-                              <ShieldCheck className="w-3 h-3" />
+                            <span className="text-[11px] font-semibold text-[var(--info)] flex items-center gap-1">
+                              <ShieldCheck className="w-3.5 h-3.5" />
                               <span>Under Ceiling</span>
                             </span>
                           ) : (
-                            <span className="text-[10px] font-bold text-[#EF4444] flex items-center gap-1">
-                              <AlertTriangle className="w-3 h-3" />
+                            <span className="text-[11px] font-semibold text-[var(--danger)] flex items-center gap-1">
+                              <AlertTriangle className="w-3.5 h-3.5" />
                               <span>Exceeded</span>
                             </span>
                           )
                         ) : (
-                          <span className="text-[10px] font-mono font-bold text-[#68D391]">
+                          <span className="text-[11px] font-mono font-semibold text-[var(--good)]">
                             {percent}%
                           </span>
                         )}
                       </div>
 
-                      {/* Linear Bar */}
-                      <div className="w-full h-1.5 rounded-full bg-[#1B211E] overflow-hidden light:bg-[#E5E3DA]">
+                      <div className="w-full h-2 rounded-full bg-[var(--bg-canvas)] overflow-hidden">
                         <div
-                          className="h-full rounded-full transition-all duration-500"
+                          className="h-full rounded-full transition-all duration-300"
                           style={{
                             width: `${Math.min(100, percent)}%`,
-                            backgroundColor: ringColor
+                            backgroundColor: ringStrokeVar
                           }}
                         />
                       </div>
                     </div>
 
-                    {/* Milestones Stepper (if any) */}
+                    {/* Milestones Stepper */}
                     {t.milestones && t.milestones.length > 0 && (
                       <div className="flex flex-col gap-1 pt-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#859A90] light:text-[#5C655E]">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] tabular-nums">
                           Milestones ({t.milestones.filter(m => m.isCompleted).length}/{t.milestones.length})
                         </span>
                         <div className="flex flex-col gap-1">
                           {t.milestones.map((m, idx) => (
                             <button
+                              type="button"
                               key={m.id}
                               onClick={() => toggleTargetMilestone(t.id, m.id)}
-                              className="flex items-center gap-2 text-left p-1 rounded-lg hover:bg-[#242D29] text-xs transition-all light:hover:bg-[#F2F1EC]"
+                              className="min-h-[44px] flex items-center gap-2 text-left px-2 rounded-xl hover:bg-[var(--bg-raised)] text-xs transition-colors"
                             >
                               <div
-                                className={`w-3.5 h-3.5 rounded-sm flex items-center justify-center shrink-0 border transition-all ${
+                                className={`w-4 h-4 rounded-sm flex items-center justify-center shrink-0 border transition-colors ${
                                   m.isCompleted
-                                    ? 'bg-[#3D7D62] border-[#3D7D62] text-white'
-                                    : 'border-[#384A41] text-transparent light:border-[#CBD5E1]'
+                                    ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
+                                    : 'border-[var(--border-subtle)] text-transparent'
                                 }`}
                               >
-                                <CheckCircle2 className="w-3 h-3 stroke-[3]" />
+                                <CheckCircle2 className="w-3 h-3" />
                               </div>
                               <span
-                                className={`text-[11px] truncate ${
-                                  m.isCompleted ? 'line-through text-[#859A90]' : 'text-[#F4F7F4] light:text-[#1C221E]'
+                                className={`text-xs truncate ${
+                                  m.isCompleted
+                                    ? 'line-through text-[var(--text-muted)]'
+                                    : 'text-[var(--text-primary)]'
                                 }`}
                               >
                                 #{idx + 1} {m.title}
@@ -684,18 +737,15 @@ export const ProgressionLabView: React.FC = () => {
 
                     {/* Shared Tags */}
                     {t.tagIds.length > 0 && (
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex flex-wrap gap-1.5">
                         {t.tagIds.map(tId => {
                           const tag = state.sharedTags.find(st => st.id === tId);
                           if (!tag) return null;
                           return (
                             <span
                               key={tag.id}
-                              className="px-2 py-0.5 rounded-md text-[10px] font-medium"
-                              style={{
-                                backgroundColor: `${tag.color}20`,
-                                color: tag.color
-                              }}
+                              className="px-2 py-0.5 rounded-md text-[10px] font-semibold border border-[var(--border-subtle)] bg-[var(--bg-raised)]"
+                              style={{ color: tag.color }}
                             >
                               {tag.name}
                             </span>
@@ -704,15 +754,16 @@ export const ProgressionLabView: React.FC = () => {
                       </div>
                     )}
 
-                    {/* Bottom Quick-Log Button */}
-                    <div className="pt-2 border-t border-[#384A41]/50 flex items-center justify-between gap-2 light:border-[#E5E3DA]">
-                      <span className="text-[10px] text-[#859A90] font-mono">
+                    {/* Bottom Quick-Log */}
+                    <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-[var(--text-muted)] font-mono tabular-nums">
                         Base: {t.baselineValue} {t.unit}
                       </span>
 
                       <button
+                        type="button"
                         onClick={() => handleOpenLogForTarget(t)}
-                        className="px-3 py-1.5 rounded-xl bg-[#3D7D62]/20 hover:bg-[#3D7D62] text-[#68D391] hover:text-white border border-[#3D7D62]/40 text-xs font-bold flex items-center gap-1 transition-all active:scale-95"
+                        className="min-h-[44px] px-3.5 rounded-xl bg-[var(--bg-raised)] hover:bg-[var(--primary)] text-[var(--good)] hover:text-[var(--on-primary)] border border-[var(--border-subtle)] text-xs font-semibold flex items-center gap-1.5 transition-colors"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Log Session</span>
@@ -726,44 +777,38 @@ export const ProgressionLabView: React.FC = () => {
         </div>
       )}
 
-      {/* 5. MAIN VIEW: READING & KNOWLEDGE PROGRESSION HUB */}
       {mainView === 'reading' && <ReadingHubView />}
-
-      {/* 6. MAIN VIEW: WORKOUT & PHYSICAL TRAINING HUB */}
       {mainView === 'workouts' && <WorkoutHubView />}
-
-      {/* 7. MAIN VIEW: DIGITAL WELLBEING & SCREEN TIME HUB */}
       {mainView === 'digital' && <DigitalWellbeingHubView />}
-
-      {/* 8. MAIN VIEW: DAILY IMPACT & MEANINGFUL ACTIONS HUB */}
       {mainView === 'impact' && <ImpactHubView />}
 
-      {/* 7. MAIN VIEW: UNIFIED DAILY ACTIVITY LOG */}
       {mainView === 'activity_log' && (
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between text-xs px-1">
-            <span className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
-              {filteredActivities.length} Activity Records Logged
+            <span className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider tabular-nums">
+              {filteredActivities.length} Activity Records
             </span>
             <button
+              type="button"
               onClick={() => handleOpenLogForTarget()}
-              className="px-3 py-1 rounded-xl bg-[#3D7D62] text-white text-[11px] font-bold flex items-center gap-1 shadow-xs"
+              className="min-h-[44px] px-3.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold flex items-center gap-1.5"
             >
-              <Plus className="w-3 h-3" />
+              <Plus className="w-3.5 h-3.5" />
               <span>Record Activity</span>
             </button>
           </div>
 
           {filteredActivities.length === 0 ? (
-            <div className="p-8 rounded-3xl bg-[#1B211E] border border-[#384A41] text-center flex flex-col items-center gap-2 light:bg-white light:border-[#E5E3DA]">
-              <span className="text-3xl">📜</span>
-              <h4 className="text-sm font-bold">No activity recorded yet</h4>
-              <p className="text-xs text-[#859A90] max-w-sm light:text-[#5C655E]">
-                Log your first workout set, reading pages, deep focus session, or screen time check.
+            <div className="p-8 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center flex flex-col items-center gap-2">
+              <ScrollText className="w-8 h-8 text-[var(--text-muted)]" />
+              <h4 className="text-sm font-semibold">No activity recorded yet</h4>
+              <p className="text-xs text-[var(--text-muted)] max-w-sm">
+                Log a workout set, reading pages, deep focus session, or screen-time check.
               </p>
               <button
+                type="button"
                 onClick={() => handleOpenLogForTarget()}
-                className="mt-2 px-4 py-2 rounded-xl bg-[#3D7D62] text-white text-xs font-black shadow-sm"
+                className="mt-2 min-h-[44px] px-4 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold"
               >
                 + Log Activity
               </button>
@@ -776,39 +821,29 @@ export const ProgressionLabView: React.FC = () => {
                   minute: '2-digit'
                 });
                 const isToday = act.date === today;
-
-                const domainEmojis: Record<string, string> = {
-                  workout: '💪',
-                  reading: '📖',
-                  learning: '🧠',
-                  screentime: '📵',
-                  impact: '🌱',
-                  target: '🎯',
-                  skill: '⭐'
-                };
+                const isConfirming = confirmDeleteActivityId === act.id;
 
                 return (
                   <div
                     key={act.id}
-                    className="p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] hover:border-[#3D7D62]/60 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 light:bg-white light:border-[#E5E3DA]"
+                    className="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--primary)] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="flex items-start gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-[#242D29] border border-[#384A41] flex items-center justify-center shrink-0 text-base light:bg-[#F7F6F2] light:border-[#E5E3DA]">
-                        {domainEmojis[act.domain] || '🎯'}
+                      <div className="w-9 h-9 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0">
+                        {getActivityIcon(act.domain)}
                       </div>
 
                       <div className="flex flex-col min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                          <h4 className="text-xs font-semibold text-[var(--text-primary)]">
                             {act.title}
                           </h4>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#3D7D62]/20 text-[#68D391] font-bold">
+                          <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-[var(--bg-raised)] border border-[var(--good)] text-[var(--good)] font-semibold">
                             +{act.value} {act.unit}
                           </span>
                         </div>
 
-                        {/* Metadata row */}
-                        <div className="flex items-center gap-2 text-[10px] text-[#859A90] light:text-[#5C655E] flex-wrap mt-0.5">
+                        <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)] flex-wrap mt-0.5 tabular-nums">
                           <span className="font-mono">
                             {isToday ? `Today at ${actTime}` : `${act.date} • ${actTime}`}
                           </span>
@@ -819,17 +854,15 @@ export const ProgressionLabView: React.FC = () => {
                             </>
                           )}
                           <span>•</span>
-                          <span className="text-[#E5A93C] font-semibold">+{act.xpEarned || 15} XP</span>
+                          <span className="text-[var(--warn)] font-semibold">+{act.xpEarned || 15} XP</span>
                         </div>
 
-                        {/* Notes */}
                         {act.notes && (
-                          <p className="text-[11px] font-mono text-[#BAC8C0] light:text-[#4A5568] mt-1.5 bg-[#242D29]/60 p-2 rounded-xl border border-[#384A41]/40 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+                          <p className="text-[11px] font-mono text-[var(--text-secondary)] mt-1.5 bg-[var(--bg-raised)] p-2 rounded-xl border border-[var(--border-subtle)]">
                             {act.notes}
                           </p>
                         )}
 
-                        {/* Tags */}
                         {act.tagIds.length > 0 && (
                           <div className="flex flex-wrap gap-1 mt-1.5">
                             {act.tagIds.map(tId => {
@@ -838,11 +871,8 @@ export const ProgressionLabView: React.FC = () => {
                               return (
                                 <span
                                   key={tag.id}
-                                  className="px-2 py-0.5 rounded-md text-[9px] font-medium"
-                                  style={{
-                                    backgroundColor: `${tag.color}20`,
-                                    color: tag.color
-                                  }}
+                                  className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--bg-raised)] border border-[var(--border-subtle)]"
+                                  style={{ color: tag.color }}
                                 >
                                   {tag.name}
                                 </span>
@@ -853,15 +883,37 @@ export const ProgressionLabView: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Delete button */}
-                    <div className="flex items-center justify-end">
-                      <button
-                        onClick={() => deleteActivityRecord(act.id)}
-                        className="p-1.5 rounded-lg text-[#859A90] hover:text-[#D95D39] hover:bg-[#242D29] transition-all light:hover:bg-[#F2F1EC]"
-                        title="Delete log entry"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                    <div className="flex items-center justify-end shrink-0">
+                      {isConfirming ? (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              deleteActivityRecord(act.id);
+                              setConfirmDeleteActivityId(null);
+                            }}
+                            className="min-h-[44px] px-3 rounded-xl bg-[var(--danger)] text-white text-xs font-semibold"
+                          >
+                            Delete
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteActivityId(null)}
+                            className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[var(--text-muted)] text-xs font-semibold"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteActivityId(act.id)}
+                          aria-label={`Delete ${act.title}`}
+                          className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--bg-raised)] flex items-center justify-center transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -871,10 +923,8 @@ export const ProgressionLabView: React.FC = () => {
         </div>
       )}
 
-      {/* 5. MAIN VIEW: VISUAL ANALYTICS */}
       {mainView === 'analytics' && <VisualAnalyticsView />}
 
-      {/* Target Editor Modal */}
       <TargetEditorModal
         isOpen={isEditorOpen}
         onClose={() => {
@@ -884,7 +934,6 @@ export const ProgressionLabView: React.FC = () => {
         target={editingTarget}
       />
 
-      {/* Log Progress Modal */}
       <LogProgressModal
         isOpen={isLogModalOpen}
         onClose={() => {

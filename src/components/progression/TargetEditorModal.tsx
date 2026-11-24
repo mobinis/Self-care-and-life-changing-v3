@@ -88,7 +88,7 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
   };
 
   const handleInsertTimestamp = () => {
-    const stamp = `[${new Date().toISOString().slice(0, 16).replace('T', ' ')}] `;
+    const stamp = `[${DateUtils.todayStr()} ${DateUtils.nowTimeStr()}] `;
     setNotes(prev => (prev ? `${prev}\n${stamp}` : stamp));
     soundManager.playChime('click');
   };
@@ -168,17 +168,17 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/75 overflow-y-auto">
-      <div className="relative w-full max-w-xl my-6 rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] shadow-xl p-5 text-[var(--foreground)] flex flex-col gap-4.5 max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/70 overflow-y-auto">
+      <div className="relative w-full max-w-xl my-6 rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] p-5 text-[var(--text)] flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
           <div className="flex items-center gap-2.5">
             <span className="text-2xl">{icon}</span>
             <div>
-              <h3 className="text-base font-bold tracking-tight text-[var(--foreground)]">
+              <h3 className="text-base font-semibold tracking-tight text-[var(--text)]">
                 {target ? 'Edit Measurable Target' : 'Create Progression Target'}
               </h3>
-              <p className="text-[11px] text-[var(--foreground-muted)]">
+              <p className="text-xs text-[var(--text-2)]">
                 Define measurable metrics, baselines, and tracking periods
               </p>
             </div>
@@ -186,7 +186,7 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-11 h-11 rounded-lg flex items-center justify-center hover:bg-[var(--surface-sunken)] text-[var(--foreground-muted)] hover:text-[var(--foreground)] min-h-[44px] min-w-[44px]"
+            className="w-11 h-11 rounded-[10px] flex items-center justify-center bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] min-h-[44px] min-w-[44px]"
             aria-label="Close modal"
           >
             <X className="w-4 h-4" />
@@ -198,7 +198,7 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
           {/* Icon picker & Title */}
           <div className="flex items-start gap-2.5">
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--foreground-muted)]">
+              <label className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
                 Icon
               </label>
               <div className="relative flex items-center">
@@ -206,12 +206,12 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
                   type="text"
                   value={icon}
                   onChange={e => setIcon(e.target.value)}
-                  className="w-12 h-11 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-center text-lg focus:border-[var(--accent)] focus:outline-hidden min-h-[44px]"
+                  className="w-12 h-11 rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] text-center text-lg focus:border-[var(--line-strong)] focus:outline-hidden min-h-[44px]"
                 />
               </div>
             </div>
             <div className="flex-1 flex flex-col gap-1">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--foreground-muted)]">
+              <label className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
                 Target Title *
               </label>
               <input
@@ -219,7 +219,7 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
                 value={title}
                 onChange={e => setTitle(e.target.value)}
                 placeholder="e.g. Push-Up Volume, Carnegie Reading, Deep Work..."
-                className="w-full h-11 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold focus:border-[var(--accent)] focus:outline-hidden min-h-[44px]"
+                className="w-full h-11 px-3 rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] focus:border-[var(--line-strong)] focus:outline-hidden min-h-[44px]"
               />
             </div>
           </div>
@@ -231,10 +231,10 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
                 key={i}
                 type="button"
                 onClick={() => setIcon(i)}
-                className={`min-h-[44px] min-w-[44px] rounded-lg text-sm flex items-center justify-center border transition-all ${
+                className={`min-h-[44px] min-w-[44px] rounded-lg text-sm flex items-center justify-center border transition-colors ${
                   icon === i
-                    ? 'border-[var(--accent)] bg-[var(--accent-subtle)] font-bold text-[var(--accent)]'
-                    : 'border-[var(--line)] bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] text-[var(--foreground)]'
+                    ? 'border-[var(--primary)] bg-[var(--ember-soft)] font-semibold text-[var(--text)]'
+                    : 'border-[var(--line)] bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] text-[var(--text)]'
                 }`}
                 aria-label={`Select icon ${i}`}
               >
@@ -245,7 +245,7 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
 
           {/* Description */}
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--foreground-muted)]">
+            <label className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
               Description & Purpose
             </label>
             <input
@@ -253,7 +253,7 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
               value={description}
               onChange={e => setDescription(e.target.value)}
               placeholder="What makes this target meaningful? e.g. Build calisthenics shoulder stability"
-              className="w-full h-11 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs focus:border-[var(--accent)] focus:outline-hidden min-h-[44px]"
+              className="w-full h-11 px-3 rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--line-strong)] focus:outline-hidden min-h-[44px]"
             />
           </div>
 
@@ -261,17 +261,17 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Category */}
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--foreground-muted)]">
+              <label className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
                 Category
               </label>
               <select
                 value={category}
                 onChange={e => setCategory(e.target.value as TargetCategory)}
-                className="w-full h-11 px-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium focus:border-[var(--accent)] focus:outline-hidden min-h-[44px]"
+                className="w-full h-11 px-2.5 rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] focus:border-[var(--line-strong)] focus:outline-hidden min-h-[44px]"
               >
                 {CATEGORY_OPTIONS.map(c => (
                   <option key={c.id} value={c.id}>
-                    {c.icon} {c.label}
+                    {c.label}
                   </option>
                 ))}
               </select>
@@ -279,13 +279,13 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
 
             {/* Target Type */}
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--foreground-muted)]">
+              <label className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
                 Target Type
               </label>
               <select
                 value={type}
                 onChange={e => handleTypeChange(e.target.value as TargetType)}
-                className="w-full h-11 px-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium focus:border-[var(--accent)] focus:outline-hidden min-h-[44px]"
+                className="w-full h-11 px-2.5 rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] focus:border-[var(--line-strong)] focus:outline-hidden min-h-[44px]"
               >
                 {TYPE_OPTIONS.map(t => (
                   <option key={t.id} value={t.id}>
@@ -299,15 +299,15 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
           {/* Measurements: Baseline, Target Value, Unit */}
           <div className="p-3.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-[var(--foreground)]">
+              <span className="text-xs font-medium text-[var(--text)]">
                 Measurement Parameters
               </span>
               {type === 'reduction' || isReduction ? (
-                <span className="text-[10px] px-2 py-0.5 rounded-md bg-[var(--danger)]/15 text-[var(--danger)] font-bold">
+                <span className="text-[11px] px-2 py-0.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[var(--danger)] font-medium">
                   Ceiling Target (Keep Under)
                 </span>
               ) : (
-                <span className="text-[10px] px-2 py-0.5 rounded-md bg-[var(--accent-subtle)] text-[var(--accent)] font-bold">
+                <span className="text-[11px] px-2 py-0.5 rounded-lg bg-[var(--ember-soft)] text-[var(--ember-text)] font-medium">
                   Accumulation Target
                 </span>
               )}
@@ -315,42 +315,42 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
 
             <div className="grid grid-cols-3 gap-2">
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] text-[var(--foreground-muted)]">Baseline</label>
+                <label className="text-[11px] text-[var(--text-2)]">Baseline</label>
                 <input
                   type="number"
                   value={baselineValue}
                   onChange={e => setBaselineValue(e.target.value)}
-                  className="h-10 px-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] font-mono tabular-nums text-xs"
+                  className="min-h-[44px] px-2.5 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] font-mono tabular-nums text-xs text-[var(--text)]"
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] text-[var(--foreground-muted)]">Target Goal *</label>
+                <label className="text-[11px] text-[var(--text-2)]">Target Goal *</label>
                 <input
                   type="number"
                   value={targetValue}
                   onChange={e => setTargetValue(e.target.value)}
-                  className="h-10 px-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] font-mono tabular-nums text-xs font-bold text-[var(--accent)]"
+                  className="min-h-[44px] px-2.5 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] font-mono tabular-nums text-xs font-semibold text-[var(--ember-text)]"
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] text-[var(--foreground-muted)]">Unit</label>
+                <label className="text-[11px] text-[var(--text-2)]">Unit</label>
                 <input
                   type="text"
                   value={unit}
                   onChange={e => setUnit(e.target.value)}
                   placeholder="reps, min, pages"
-                  className="h-10 px-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs"
+                  className="min-h-[44px] px-2.5 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)]"
                 />
               </div>
             </div>
 
             {/* Reduction Ceiling Checkbox */}
-            <label className="flex items-center gap-2 pt-1 text-[11px] text-[var(--foreground-muted)] cursor-pointer min-h-[32px]">
+            <label className="flex items-center gap-2 pt-1 text-xs text-[var(--text-2)] cursor-pointer min-h-[44px]">
               <input
                 type="checkbox"
                 checked={isReduction}
                 onChange={e => setIsReduction(e.target.checked)}
-                className="w-4 h-4 rounded-sm accent-[var(--accent)]"
+                className="w-4 h-4 rounded-sm accent-[var(--ember)]"
               />
               <span>Treat as reduction ceiling (Staying below target value is victory)</span>
             </label>
@@ -359,13 +359,13 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
           {/* Tracking Period & Dates */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--foreground-muted)]">
+              <label className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
                 Tracking Period
               </label>
               <select
                 value={trackingPeriod}
                 onChange={e => setTrackingPeriod(e.target.value as TrackingPeriod)}
-                className="h-11 px-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs min-h-[44px]"
+                className="h-11 px-2.5 rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] min-h-[44px]"
               >
                 <option value="daily">Daily Reset</option>
                 <option value="weekly">Weekly Target</option>
@@ -374,25 +374,25 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
               </select>
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--foreground-muted)]">
+              <label className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
                 Start Date
               </label>
               <input
                 type="date"
                 value={startDate}
                 onChange={e => setStartDate(e.target.value)}
-                className="h-11 px-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-mono min-h-[44px]"
+                className="h-11 px-2.5 rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-mono tabular-nums text-[var(--text)] min-h-[44px]"
               />
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--foreground-muted)]">
+              <label className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
                 Target Date (Optional)
               </label>
               <input
                 type="date"
                 value={targetDate}
                 onChange={e => setTargetDate(e.target.value)}
-                className="h-11 px-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-mono min-h-[44px]"
+                className="h-11 px-2.5 rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-mono tabular-nums text-[var(--text)] min-h-[44px]"
               />
             </div>
           </div>
@@ -400,36 +400,36 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
           {/* Skill Link & Roadmap Link */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--foreground-muted)]">
+              <label className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
                 Link to Skill Node
               </label>
               <select
                 value={linkedSkillId}
                 onChange={e => setLinkedSkillId(e.target.value)}
-                className="h-11 px-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs min-h-[44px]"
+                className="h-11 px-2.5 rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] min-h-[44px]"
               >
                 <option value="">None (Independent target)</option>
                 {state.nodes.map(n => (
                   <option key={n.id} value={n.id}>
-                    {n.e} {n.n} {n.p === '0' ? '(Root Pillar)' : ''}
+                    {n.n} {n.p === '0' ? '(Root Pillar)' : ''}
                   </option>
                 ))}
               </select>
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--foreground-muted)]">
+              <label className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
                 Link to Roadmap Goal
               </label>
               <select
                 value={linkedRoadmapGoalId}
                 onChange={e => setLinkedRoadmapGoalId(e.target.value)}
-                className="h-11 px-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs min-h-[44px]"
+                className="h-11 px-2.5 rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] min-h-[44px]"
               >
                 <option value="">None</option>
                 {state.roadmapGoals.map(g => (
                   <option key={g.id} value={g.id}>
-                    🧭 {g.title}
+                    {g.title}
                   </option>
                 ))}
               </select>
@@ -439,13 +439,13 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
           {/* Shared Tags Selection */}
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--foreground-muted)]">
+              <label className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
                 Tags ({selectedTagIds.length} selected)
               </label>
               <button
                 type="button"
                 onClick={() => setIsCreatingTag(!isCreatingTag)}
-                className="text-[11px] text-[var(--accent)] hover:underline font-bold flex items-center gap-1 min-h-[36px]"
+                className="text-xs text-[var(--ember-text)] hover:underline font-medium flex items-center gap-1 min-h-[44px] px-2"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>New Tag</span>
@@ -460,19 +460,19 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
                   value={newTagName}
                   onChange={e => setNewTagName(e.target.value)}
                   placeholder="Tag label..."
-                  className="flex-1 h-10 px-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--foreground)]"
+                  className="flex-1 min-h-[44px] px-2.5 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)]"
                 />
                 <input
                   type="color"
                   value={newTagColor}
                   onChange={e => setNewTagColor(e.target.value)}
-                  className="w-10 h-10 rounded-lg cursor-pointer bg-transparent"
+                  className="w-11 h-11 rounded-[10px] cursor-pointer bg-transparent"
                   aria-label="Tag color"
                 />
                 <button
                   type="button"
                   onClick={handleCreateTag}
-                  className="px-3 min-h-[44px] rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] font-bold text-xs"
+                  className="px-3 min-h-[44px] rounded-[10px] bg-[var(--primary)] text-[var(--on-primary)] font-medium text-xs"
                 >
                   Add
                 </button>
@@ -488,15 +488,14 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
                     key={tag.id}
                     type="button"
                     onClick={() => handleToggleTag(tag.id)}
-                    className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium border flex items-center gap-1.5 transition-all ${
+                    className={`min-h-[44px] px-2.5 py-1 rounded-lg text-xs font-medium border flex items-center gap-1.5 transition-colors ${
                       isSelected
-                        ? 'border-transparent text-white font-bold shadow-xs'
-                        : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--foreground-muted)] hover:text-[var(--foreground)]'
+                        ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
+                        : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)]'
                     }`}
-                    style={isSelected ? { backgroundColor: tag.color } : {}}
                   >
                     <span>{tag.name}</span>
-                    <span className="text-[9px] opacity-70">({tag.scope})</span>
+                    <span className="text-[10px] opacity-75">({tag.scope})</span>
                   </button>
                 );
               })}
@@ -506,10 +505,10 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
           {/* Sequential Milestones Section */}
           <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)]">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-[var(--foreground)]">
+              <span className="text-xs font-medium text-[var(--text)]">
                 Ordered Milestones & Sub-targets ({milestones.length})
               </span>
-              <span className="text-[10px] text-[var(--foreground-muted)]">
+              <span className="text-[11px] text-[var(--text-2)]">
                 {type === 'milestone' ? 'Required for progression' : 'Optional stepping stones'}
               </span>
             </div>
@@ -522,15 +521,15 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
                     className="flex items-center justify-between px-2.5 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-mono tabular-nums text-[var(--foreground-muted)]">#{idx + 1}</span>
-                      <span className={m.isCompleted ? 'line-through text-[var(--foreground-muted)]' : 'font-medium text-[var(--foreground)]'}>
+                      <span className="text-[11px] font-mono tabular-nums text-[var(--text-2)]">#{idx + 1}</span>
+                      <span className={m.isCompleted ? 'line-through text-[var(--text-2)]' : 'font-medium text-[var(--text)]'}>
                         {m.title}
                       </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleRemoveMilestone(m.id)}
-                      className="min-h-[36px] min-w-[36px] flex items-center justify-center text-[var(--foreground-muted)] hover:text-[var(--danger)]"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[var(--text-2)] hover:text-[var(--danger)]"
                       aria-label={`Remove milestone ${m.title}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -547,12 +546,12 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
                 onChange={e => setNewMilestoneTitle(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), handleAddMilestone())}
                 placeholder="New milestone, e.g. 50 pushups in 1 set..."
-                className="flex-1 h-11 px-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs min-h-[44px]"
+                className="flex-1 h-11 px-2.5 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] min-h-[44px]"
               />
               <button
                 type="button"
                 onClick={handleAddMilestone}
-                className="px-3 min-h-[44px] rounded-lg bg-[var(--surface-raised)] border border-[var(--line)] hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] text-[var(--foreground)] text-xs font-bold transition-all"
+                className="px-3 min-h-[44px] rounded-[10px] bg-[var(--surface-raised)] border border-[var(--line)] hover:border-[var(--line-strong)] text-[var(--text)] text-xs font-medium transition-colors"
               >
                 + Step
               </button>
@@ -561,12 +560,12 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
 
           {/* Reminders Toggle */}
           <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] min-h-[44px]">
-            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[var(--foreground)]">
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-[var(--text)]">
               <input
                 type="checkbox"
                 checked={reminderEnabled}
                 onChange={e => setReminderEnabled(e.target.checked)}
-                className="w-4 h-4 rounded-sm accent-[var(--accent)]"
+                className="w-4 h-4 rounded-sm accent-[var(--ember)]"
               />
               <span>Daily Practice Reminder</span>
             </label>
@@ -575,7 +574,7 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
                 type="time"
                 value={reminderTime}
                 onChange={e => setReminderTime(e.target.value)}
-                className="h-8 px-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-mono tabular-nums text-[var(--foreground)]"
+                className="min-h-[44px] px-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-mono tabular-nums text-[var(--text)]"
               />
             )}
           </div>
@@ -583,15 +582,15 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
           {/* Notes with timestamp inserter */}
           <div className="flex flex-col gap-1">
             <div className="flex items-center justify-between">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--foreground-muted)]">
+              <label className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
                 Personal Strategy & Form Notes
               </label>
               <button
                 type="button"
                 onClick={handleInsertTimestamp}
-                className="text-[10px] text-[var(--accent)] hover:underline font-bold flex items-center gap-1 min-h-[32px]"
+                className="text-xs text-[var(--ember-text)] hover:underline font-medium flex items-center gap-1 min-h-[44px] px-2"
               >
-                <Clock className="w-3 h-3" />
+                <Clock className="w-3.5 h-3.5" />
                 <span>+ Insert Stamp</span>
               </button>
             </div>
@@ -600,7 +599,7 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
               value={notes}
               onChange={e => setNotes(e.target.value)}
               placeholder="Technique cues, mindset anchors, friction mitigation..."
-              className="w-full p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-mono focus:border-[var(--accent)] focus:outline-hidden resize-none"
+              className="w-full p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-mono text-[var(--text)] focus:border-[var(--line-strong)] focus:outline-hidden resize-none"
             />
           </div>
         </div>
@@ -610,14 +609,14 @@ export const TargetEditorModal: React.FC<TargetEditorModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 min-h-[44px] rounded-xl text-xs font-bold text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-sunken)] transition-all"
+            className="px-4 min-h-[44px] rounded-[10px] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--surface-sunken)] transition-colors"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleSave}
-            className="px-5 min-h-[44px] rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-contrast)] text-xs font-bold shadow-sm transition-all active:scale-95"
+            className="px-5 min-h-[44px] rounded-[10px] bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs font-semibold transition-opacity"
           >
             {target ? 'Save Target Changes' : 'Create Target'}
           </button>

@@ -3,27 +3,17 @@ import { useApp } from '../../context/AppContext';
 import {
   TransformationDomain,
   BaselineStatus,
-  ConnectedGoal,
-  ConnectedTask
+  ConnectedGoal
 } from '../../types';
 import { soundManager } from '../../utils/soundHaptics';
+import { DateUtils } from '../../utils/dateUtils';
 import {
   X,
   Target,
-  Sparkles,
   Calendar,
   Clock,
-  Compass,
   CheckCircle2,
-  ChevronRight,
   Plus,
-  Flame,
-  Info,
-  Edit3,
-  BookOpen,
-  Activity,
-  Layers,
-  Link,
   Check
 } from 'lucide-react';
 import {
@@ -53,38 +43,34 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
     addConnectedGoal,
     updateConnectedGoal,
     awardXp,
-    awardCoins,
     showToast
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'protocols' | 'habits' | 'baseline' | 'goals' | 'schedule'>('overview');
+  const [activeTab, setActiveTab] = useState<
+    'overview' | 'protocols' | 'habits' | 'baseline' | 'goals' | 'schedule'
+  >('overview');
 
-  // Form states for editable fields
   const [vision, setVision] = useState(domain.vision);
   const [desiredOutcome, setDesiredOutcome] = useState(domain.desiredOutcome);
   const [whyItMatters, setWhyItMatters] = useState(domain.whyItMatters);
-  const [notes, setNotes] = useState(domain.notes || '');
+  const [notes] = useState(domain.notes || '');
 
-  // Baseline states
   const [baselineStatus, setBaselineStatus] = useState<BaselineStatus>(domain.baseline.status);
   const [metricLabel, setMetricLabel] = useState(domain.baseline.metricLabel || '');
   const [currentValue, setCurrentValue] = useState(domain.baseline.currentValue?.toString() || '');
   const [targetValue, setTargetValue] = useState(domain.baseline.targetValue?.toString() || '');
   const [qualitativeNotes, setQualitativeNotes] = useState(domain.baseline.qualitativeNotes || '');
 
-  // 1-Tap Scheduling Action form (BQ-017)
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = DateUtils.todayStr();
   const [actionTitle, setActionTitle] = useState('');
   const [actionDuration, setActionDuration] = useState<number>(30);
   const [actionDate, setActionDate] = useState<string>(todayStr);
   const [actionTime, setActionTime] = useState<string>('10:00');
 
-  // Quick goal creation
   const [newGoalTitle, setNewGoalTitle] = useState('');
   const [isAddingGoal, setIsAddingGoal] = useState(false);
   const [milestoneInputs, setMilestoneInputs] = useState<Record<string, string>>({});
 
-  // Dynamic Vitality & Presets
   const vitality = useMemo(() => {
     return calculateDomainVitality(domain, state, todayStr);
   }, [domain, state, todayStr]);
@@ -93,18 +79,12 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
     return getDomainPresets(domain.key);
   }, [domain.key]);
 
-  // All active habits from habit sanctuary
   const activeHabits = useMemo(() => {
     return state.nodes.filter(n => n.p !== '0' && !n.isArchived);
   }, [state.nodes]);
 
-  // Linked Goals & Tasks from shared state
   const linkedGoals = (state.connectedGoals || []).filter(
     g => g.domainId === domain.id || domain.goalIds?.includes(g.id)
-  );
-
-  const linkedTasks = (state.connectedTasks || []).filter(
-    t => t.domainId === domain.id || domain.taskIds?.includes(t.id)
   );
 
   if (!isOpen) return null;
@@ -122,7 +102,7 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
       vision,
       desiredOutcome,
       whyItMatters,
-      notes,
+      notes
     });
     soundManager.playChime('success');
     showToast('Domain vision & notes saved');
@@ -136,7 +116,7 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
         currentValue: currentValue.trim() || undefined,
         targetValue: targetValue.trim() || undefined,
         qualitativeNotes: qualitativeNotes.trim() || undefined,
-        lastAssessedDate: todayStr,
+        lastAssessedDate: todayStr
       }
     });
     soundManager.playChime('success');
@@ -196,9 +176,9 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
       habitIds: [],
       milestones: [
         { id: `m_${Date.now()}_1`, title: 'Initial milestone practice', isCompleted: false },
-        { id: `m_${Date.now()}_2`, title: 'Consolidated routine consistency', isCompleted: false },
+        { id: `m_${Date.now()}_2`, title: 'Consolidated routine consistency', isCompleted: false }
       ],
-      tags: [domain.key],
+      tags: [domain.key]
     });
 
     updateTransformationDomain(domain.id, {
@@ -218,7 +198,7 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
         if (nextState) {
           awardXp(10, 'Goal milestone completed');
           soundManager.playChime('levelUp');
-          showToast(`Milestone completed (+10 XP)`);
+          showToast('Milestone completed (+10 XP)');
         } else {
           soundManager.playChime('click');
         }
@@ -253,119 +233,77 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-      <div className="relative w-full max-w-xl max-h-[90vh] flex flex-col rounded-3xl bg-[#18201B]/95 border border-[#384A41] shadow-2xl text-[#F4F7F4] overflow-hidden light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="domain-detail-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80"
+    >
+      <div className="relative w-full max-w-xl max-h-[90vh] flex flex-col rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] overflow-hidden">
         {/* Header Bar */}
-        <div className="p-4 sm:p-5 border-b border-[#384A41]/60 flex items-center justify-between gap-3 bg-gradient-to-r from-[#242D29]/60 to-[#1B211E]/80 light:from-[#F0F8F3] light:to-white">
+        <div className="p-4 sm:p-5 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3 bg-[var(--bg-raised)]">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="text-3xl p-2 rounded-2xl bg-[#25322B] border border-[#3D7D62]/40 shadow-xs shrink-0 light:bg-[#EFECE6] light:border-[#E5E3DA]">
+            <span className="text-3xl p-2 rounded-2xl bg-[var(--bg-surface)] border border-[var(--primary)] shrink-0">
               {domain.icon}
             </span>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#06B6D4] px-2 py-0.5 rounded-full bg-[#06B6D4]/10 border border-[#06B6D4]/20">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--info)] px-2 py-0.5 rounded-full bg-[var(--bg-surface)] border border-[var(--info)]">
                   {categoryLabel}
                 </span>
-                <span className="text-[10px] text-[#859A90] font-mono">
+                <span className="text-[11px] text-[var(--text-muted)] font-mono tabular-nums">
                   {vitality.momentumLabel} • {vitality.score}% Vitality
                 </span>
               </div>
-              <h2 className="text-base sm:text-lg font-black break-words tracking-tight text-[#F4F7F4] light:text-[#1C221E] mt-0.5 leading-snug">
+              <h2
+                id="domain-detail-title"
+                className="text-base sm:text-lg font-semibold break-words tracking-tight text-[var(--text-primary)] mt-0.5 leading-snug"
+              >
                 {domain.name}
               </h2>
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close modal"
             onClick={() => {
               soundManager.playChime('click');
               onClose();
             }}
-            className="w-9 h-9 rounded-2xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-white flex items-center justify-center transition-all hover:scale-105 active:scale-95 shrink-0 light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+            className="min-w-[44px] min-h-[44px] rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Navigation Tabs */}
-        <div className="grid grid-cols-6 gap-1 p-1 mx-3 mt-2.5 rounded-2xl bg-[#121614] border border-[#384A41]/40 text-xs font-bold light:bg-[#F2F1EC] light:border-[#E5E3DA]">
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              setActiveTab('overview');
-            }}
-            className={`py-2 px-1 rounded-xl transition-all ${
-              activeTab === 'overview'
-                ? 'bg-[#3D7D62] text-white shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
-            }`}
-          >
-            Vision
-          </button>
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              setActiveTab('protocols');
-            }}
-            className={`py-2 px-1 rounded-xl transition-all ${
-              activeTab === 'protocols'
-                ? 'bg-[#3D7D62] text-white shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
-            }`}
-          >
-            Protocols
-          </button>
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              setActiveTab('habits');
-            }}
-            className={`py-2 px-1 rounded-xl transition-all ${
-              activeTab === 'habits'
-                ? 'bg-[#3D7D62] text-white shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
-            }`}
-          >
-            Habits ({(domain.habitIds || []).length})
-          </button>
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              setActiveTab('baseline');
-            }}
-            className={`py-2 px-1 rounded-xl transition-all ${
-              activeTab === 'baseline'
-                ? 'bg-[#3D7D62] text-white shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
-            }`}
-          >
-            Baseline
-          </button>
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              setActiveTab('goals');
-            }}
-            className={`py-2 px-1 rounded-xl transition-all ${
-              activeTab === 'goals'
-                ? 'bg-[#3D7D62] text-white shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
-            }`}
-          >
-            Goals ({linkedGoals.length})
-          </button>
-          <button
-            onClick={() => {
-              soundManager.playChime('click');
-              setActiveTab('schedule');
-            }}
-            className={`py-2 px-1 rounded-xl transition-all ${
-              activeTab === 'schedule'
-                ? 'bg-[#3D7D62] text-white shadow-xs'
-                : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
-            }`}
-          >
-            Schedule
-          </button>
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 p-1.5 mx-3 mt-2.5 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-xs font-semibold">
+          {(
+            [
+              { id: 'overview', label: 'Vision' },
+              { id: 'protocols', label: 'Protocols' },
+              { id: 'habits', label: `Habits (${(domain.habitIds || []).length})` },
+              { id: 'baseline', label: 'Baseline' },
+              { id: 'goals', label: `Goals (${linkedGoals.length})` },
+              { id: 'schedule', label: 'Schedule' }
+            ] as const
+          ).map(tab => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                soundManager.playChime('click');
+                setActiveTab(tab.id);
+              }}
+              className={`min-h-[44px] px-2 rounded-xl transition-colors tabular-nums truncate ${
+                activeTab === tab.id
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
         {/* Scrollable Content Body */}
@@ -373,85 +311,86 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
           {/* TAB 1: OVERVIEW & VISION */}
           {activeTab === 'overview' && (
             <div className="space-y-4">
-              {/* Dynamic Vitality Bar */}
-              <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#202C25] to-[#16201B] border border-[#3D7D62]/40 flex items-center justify-between gap-3 light:from-[#F0F8F3] light:to-white light:border-[#B7D8C5]">
+              <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--primary)] flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#2A5643]/40 border border-[#3D7D62] flex items-center justify-center font-mono font-bold text-sm text-[#34D399]">
+                  <div className="w-10 h-10 rounded-xl bg-[var(--bg-surface)] border border-[var(--primary)] flex items-center justify-center font-mono tabular-nums font-semibold text-sm text-[var(--good)] shrink-0">
                     {vitality.score}%
                   </div>
                   <div>
-                    <div className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
-                      <span>Vitality: {vitality.momentumLabel}</span>
+                    <div className="text-xs font-semibold text-[var(--text-primary)]">
+                      Vitality: {vitality.momentumLabel}
                     </div>
-                    <div className="text-[10px] text-[#859A90] light:text-[#5C655E]">
-                      {vitality.completedBlocksCount} blocks completed • {vitality.linkedHabitsCount} habits connected
+                    <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                      {vitality.completedBlocksCount} blocks completed • {vitality.linkedHabitsCount} habits linked
                     </div>
                   </div>
                 </div>
 
                 <button
+                  type="button"
                   onClick={() => setActiveTab('protocols')}
-                  className="py-1.5 px-3 rounded-xl bg-[#3D7D62] text-white text-xs font-bold hover:bg-[#2D6A4F] transition-all shadow-sm shrink-0"
+                  className="min-h-[44px] px-3.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 transition-opacity shrink-0"
                 >
                   View Protocols
                 </button>
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-[#1B2420] border border-[#384A41]/70 light:bg-[#F9F8F5] light:border-[#E5E3DA]">
-                <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider block mb-1">
+              <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)]">
+                <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider block mb-1.5">
                   Personal Vision
                 </label>
                 <textarea
                   value={vision}
                   onChange={e => setVision(e.target.value)}
                   rows={2}
-                  className="w-full p-2.5 rounded-xl bg-[#121614] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] outline-hidden leading-relaxed resize-none light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                  className="w-full p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden leading-relaxed resize-none"
                   placeholder="Describe your long-term desired standard..."
                 />
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-[#1B2420] border border-[#384A41]/70 light:bg-[#F9F8F5] light:border-[#E5E3DA]">
-                <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider block mb-1">
+              <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)]">
+                <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider block mb-1.5">
                   Desired Outcome
                 </label>
                 <textarea
                   value={desiredOutcome}
                   onChange={e => setDesiredOutcome(e.target.value)}
                   rows={2}
-                  className="w-full p-2.5 rounded-xl bg-[#121614] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] outline-hidden leading-relaxed resize-none light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                  className="w-full p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden leading-relaxed resize-none"
                   placeholder="What tangible changes will you see and feel?"
                 />
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-[#1B2420] border border-[#384A41]/70 light:bg-[#F9F8F5] light:border-[#E5E3DA]">
-                <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider block mb-1">
+              <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)]">
+                <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider block mb-1.5">
                   Why It Matters
                 </label>
                 <textarea
                   value={whyItMatters}
                   onChange={e => setWhyItMatters(e.target.value)}
                   rows={2}
-                  className="w-full p-2.5 rounded-xl bg-[#121614] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] outline-hidden leading-relaxed resize-none light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
-                  placeholder="Connect this area to your self-respect and life direction..."
+                  className="w-full p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden leading-relaxed resize-none"
+                  placeholder="Connect this area to your priorities and direction..."
                 />
               </div>
 
               <button
+                type="button"
                 onClick={handleSaveOverview}
-                className="w-full py-2.5 rounded-xl bg-[#3D7D62] text-white text-xs font-bold hover:bg-[#2D6A4F] transition-all shadow-md active:scale-98 flex items-center justify-center gap-1.5"
+                className="w-full min-h-[44px] rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-1.5"
               >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Save Vision & Outcomes</span>
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Save Vision &amp; Outcomes</span>
               </button>
             </div>
           )}
 
-          {/* TAB 2: CURATED PROTOCOLS & PRESETS */}
+          {/* TAB 2: PROTOCOLS & PRESETS */}
           {activeTab === 'protocols' && (
             <div className="space-y-3">
-              <div className="p-3 rounded-2xl bg-[#202C25] border border-[#3D7D62]/40 text-xs text-[#859A90] light:bg-[#F0F8F3] light:border-[#B7D8C5] light:text-[#5C655E]">
+              <div className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--primary)] text-xs text-[var(--text-muted)]">
                 <p>
-                  Curated evidence-grounded protocols for <strong className="text-white light:text-[#1C221E]">{domain.name}</strong>. Schedule any action directly into your Day/Week timeline with 1 click.
+                  Evidence-grounded protocols for <strong className="text-[var(--text-primary)]">{domain.name}</strong>. Schedule any action directly into your timeline.
                 </p>
               </div>
 
@@ -459,26 +398,26 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                 {presets.map(p => (
                   <div
                     key={p.id}
-                    className="p-3.5 rounded-2xl bg-[#1B2420] border border-[#384A41] flex flex-col gap-2 hover:border-[#3D7D62] transition-all light:bg-white light:border-[#E5E3DA]"
+                    className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-2 hover:border-[var(--primary)] transition-colors"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h4 className="text-xs font-black text-[#F4F7F4] light:text-[#1C221E]">
+                        <h4 className="text-xs font-semibold text-[var(--text-primary)]">
                           {p.title}
                         </h4>
-                        <p className="text-[11px] text-[#859A90] light:text-[#5C655E] mt-0.5 leading-relaxed">
+                        <p className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-relaxed">
                           {p.description}
                         </p>
                       </div>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-[#242D29] text-[#E5A93C] font-bold shrink-0">
+                      <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--warn)] font-semibold shrink-0">
                         {p.durationMinutes}m
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between pt-1 border-t border-[#384A41]/40">
+                    <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] flex-wrap gap-2">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         {p.tags.map(t => (
-                          <span key={t} className="text-[9px] text-[#859A90] font-mono">
+                          <span key={t} className="text-[10px] text-[var(--text-muted)] font-mono">
                             #{t}
                           </span>
                         ))}
@@ -486,17 +425,19 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
 
                       <div className="flex items-center gap-1.5">
                         <button
+                          type="button"
                           onClick={() => handleSchedulePreset(p, 15)}
-                          className="py-1 px-2 rounded-lg bg-[#242D29] border border-[#384A41] text-[#E5A93C] text-[10px] font-bold hover:text-white"
+                          className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--warn)] text-xs font-semibold hover:border-[var(--warn)] tabular-nums"
                           title="Schedule 15m Quick Version"
                         >
                           15m
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleSchedulePreset(p, p.durationMinutes)}
-                          className="py-1 px-2.5 rounded-lg bg-[#3D7D62] text-white text-[10px] font-bold hover:bg-[#2D6A4F] flex items-center gap-1 shadow-sm"
+                          className="min-h-[44px] px-3.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 flex items-center gap-1.5 tabular-nums"
                         >
-                          <Plus className="w-3 h-3" />
+                          <Plus className="w-3.5 h-3.5" />
                           <span>Schedule {p.durationMinutes}m</span>
                         </button>
                       </div>
@@ -507,53 +448,59 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
             </div>
           )}
 
-          {/* TAB 3: INTERACTIVE HABIT & SKILL LINKER */}
+          {/* TAB 3: HABIT LINKER */}
           {activeTab === 'habits' && (
             <div className="space-y-3">
-              <div className="p-3 rounded-2xl bg-[#202C25] border border-[#3D7D62]/40 text-xs text-[#859A90] light:bg-[#F0F8F3] light:border-[#B7D8C5] light:text-[#5C655E]">
+              <div className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--primary)] text-xs text-[var(--text-muted)]">
                 <p>
-                  Connect habits from your Habit Sanctuary directly to <strong className="text-white light:text-[#1C221E]">{domain.name}</strong>. Completing linked habits powers this domain's Vitality Score automatically.
+                  Link existing habits to <strong className="text-[var(--text-primary)]">{domain.name}</strong>. Linked completions update this domain&apos;s activity summary automatically.
                 </p>
               </div>
 
               {activeHabits.length === 0 ? (
-                <div className="p-6 text-center text-xs text-[#859A90]">
-                  No habits in sanctuary yet. Create a habit in the Habits screen to link it here!
+                <div className="p-6 text-center text-xs text-[var(--text-muted)]">
+                  No active habits yet. Create a practice first to link it here.
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-2">
                   {activeHabits.map(h => {
                     const isLinked = (domain.habitIds || []).includes(h.id);
                     return (
-                      <div
+                      <button
+                        type="button"
                         key={h.id}
+                        aria-pressed={isLinked}
                         onClick={() => handleToggleHabitLink(h.id)}
-                        className={`p-3 rounded-2xl border cursor-pointer transition-all flex items-center justify-between gap-3 ${
+                        className={`w-full min-h-[44px] p-3 rounded-2xl border text-left transition-colors flex items-center justify-between gap-3 ${
                           isLinked
-                            ? 'bg-[#202C25] border-[#3D7D62] text-white light:bg-[#EBF5EE] light:border-[#3D7D62]'
-                            : 'bg-[#1B2420] border-[#384A41]/70 text-[#859A90] hover:border-[#3D7D62]/50 light:bg-white light:border-[#E5E3DA]'
+                            ? 'bg-[var(--bg-raised)] border-[var(--primary)] text-[var(--text-primary)]'
+                            : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:border-[var(--primary)]'
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="text-xl p-1 rounded-xl bg-[#242D29] light:bg-[#EFECE6] shrink-0">
+                          <span className="text-xl p-1.5 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] shrink-0">
                             {h.e || '✨'}
                           </span>
                           <div className="min-w-0 flex-1">
-                            <h4 className="text-xs font-bold break-words leading-tight text-[#F4F7F4] light:text-[#1C221E]">
+                            <div className="text-xs font-semibold break-words leading-tight text-[var(--text-primary)]">
                               {h.n}
-                            </h4>
-                            <p className="text-[10px] text-[#859A90] break-words leading-tight">
-                              {h.ifThenAnchor || 'Habit Anchor'}
-                            </p>
+                            </div>
+                            <div className="text-[11px] text-[var(--text-muted)] break-words leading-tight mt-0.5">
+                              {h.ifThenAnchor || 'Practice cue'}
+                            </div>
                           </div>
                         </div>
 
-                        <div className={`w-6 h-6 rounded-xl flex items-center justify-center transition-all ${
-                          isLinked ? 'bg-[#3D7D62] text-white' : 'bg-[#242D29] border border-[#384A41] text-transparent'
-                        }`}>
-                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        <div
+                          className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
+                            isLinked
+                              ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
+                              : 'bg-[var(--bg-canvas)] border-[var(--border-subtle)] text-transparent'
+                          }`}
+                        >
+                          <Check className="w-3.5 h-3.5" />
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -564,8 +511,8 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
           {/* TAB 4: VOLUNTARY BASELINE ASSESSMENT */}
           {activeTab === 'baseline' && (
             <div className="space-y-4">
-              <div className="p-3 rounded-2xl bg-[#1B2420] border border-[#384A41]/70 space-y-2 light:bg-[#F9F8F5] light:border-[#E5E3DA]">
-                <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider block">
+              <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] space-y-2">
+                <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider block">
                   Voluntary Baseline Status
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -574,10 +521,10 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                       key={st}
                       type="button"
                       onClick={() => setBaselineStatus(st)}
-                      className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all ${
+                      className={`min-h-[44px] px-2 rounded-xl text-xs font-semibold border transition-colors ${
                         baselineStatus === st
-                          ? 'bg-[#3D7D62] border-[#3D7D62] text-white shadow-xs'
-                          : 'bg-[#121614] border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] light:bg-white light:border-[#E5E3DA]'
+                          ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
+                          : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {st === 'not_measured' && 'Unmeasured'}
@@ -586,15 +533,15 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                     </button>
                   ))}
                 </div>
-                <p className="text-[10px] text-[#859A90] light:text-[#5C655E]">
-                  Non-punitive baseline tracking. Your privacy is paramount.
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Non-judgmental baseline tracking. All entries stay locally on your device.
                 </p>
               </div>
 
               {baselineStatus === 'measured' && (
-                <div className="p-3.5 rounded-2xl bg-[#1B2420] border border-[#384A41]/70 space-y-3 light:bg-[#F9F8F5] light:border-[#E5E3DA]">
+                <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] space-y-3">
                   <div>
-                    <label className="text-[10px] font-bold text-[#859A90] uppercase block mb-1">
+                    <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase block mb-1">
                       Measurement Metric
                     </label>
                     <input
@@ -602,13 +549,13 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                       value={metricLabel}
                       onChange={e => setMetricLabel(e.target.value)}
                       placeholder="e.g. Daily Water (L), Pushup Reps, Deep Work Hours"
-                      className="w-full py-2 px-3 rounded-xl bg-[#121614] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] outline-hidden light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                      className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden"
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="text-[10px] font-bold text-[#859A90] uppercase block mb-1">
+                      <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase block mb-1">
                         Current Baseline
                       </label>
                       <input
@@ -616,11 +563,11 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                         value={currentValue}
                         onChange={e => setCurrentValue(e.target.value)}
                         placeholder="e.g. 1.5L / day"
-                        className="w-full py-2 px-3 rounded-xl bg-[#121614] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] outline-hidden light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                        className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden"
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] font-bold text-[#859A90] uppercase block mb-1">
+                      <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase block mb-1">
                         Target Standard
                       </label>
                       <input
@@ -628,73 +575,78 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                         value={targetValue}
                         onChange={e => setTargetValue(e.target.value)}
                         placeholder="e.g. 3.0L / day"
-                        className="w-full py-2 px-3 rounded-xl bg-[#121614] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] outline-hidden light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                        className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-bold text-[#859A90] uppercase block mb-1">
-                      Qualitative Observations & History
+                    <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase block mb-1">
+                      Observations &amp; Context
                     </label>
                     <textarea
                       value={qualitativeNotes}
                       onChange={e => setQualitativeNotes(e.target.value)}
                       rows={2}
-                      placeholder="How do you physically or emotionally feel regarding this domain?"
-                      className="w-full p-2.5 rounded-xl bg-[#121614] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] outline-hidden resize-none light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                      placeholder="Notes about your current baseline and constraints..."
+                      className="w-full p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden resize-none"
                     />
                   </div>
                 </div>
               )}
 
               <button
+                type="button"
                 onClick={handleSaveBaseline}
-                className="w-full py-2.5 rounded-xl bg-[#3D7D62] text-white text-xs font-bold hover:bg-[#2D6A4F] transition-all shadow-md active:scale-98 flex items-center justify-center gap-1.5"
+                className="w-full min-h-[44px] rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-1.5"
               >
-                <CheckCircle2 className="w-3.5 h-3.5" />
+                <CheckCircle2 className="w-4 h-4" />
                 <span>Save Baseline Assessment</span>
               </button>
             </div>
           )}
 
-          {/* TAB 5: LINKED GOALS & PROJECTS */}
+          {/* TAB 5: LINKED GOALS */}
           {activeTab === 'goals' && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#859A90]">
+                <span className="text-xs font-semibold text-[var(--text-muted)] tabular-nums">
                   Target Goals ({linkedGoals.length})
                 </span>
                 <button
+                  type="button"
                   onClick={() => setIsAddingGoal(!isAddingGoal)}
-                  className="py-1 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[10px] font-bold text-[#E5A93C] hover:text-white flex items-center gap-1"
+                  className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--warn)] hover:border-[var(--warn)] flex items-center gap-1.5"
                 >
-                  <Plus className="w-3 h-3" />
+                  <Plus className="w-3.5 h-3.5" />
                   <span>Add Goal</span>
                 </button>
               </div>
 
               {isAddingGoal && (
-                <form onSubmit={handleCreateGoal} className="p-3 rounded-2xl bg-[#1B2420] border border-[#3D7D62]/50 space-y-2">
+                <form
+                  onSubmit={handleCreateGoal}
+                  className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--primary)] space-y-2"
+                >
                   <input
                     type="text"
                     value={newGoalTitle}
                     onChange={e => setNewGoalTitle(e.target.value)}
                     placeholder={`Goal title for ${domain.name}...`}
-                    className="w-full py-2 px-3 rounded-xl bg-[#121614] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] outline-hidden light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                    className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden"
                     required
                   />
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setIsAddingGoal(false)}
-                      className="py-1 px-3 text-xs text-[#859A90]"
+                      className="min-h-[44px] px-3 text-xs font-semibold text-[var(--text-muted)]"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      className="py-1 px-3 rounded-xl bg-[#3D7D62] text-white text-xs font-bold hover:bg-[#2D6A4F]"
+                      className="min-h-[44px] px-4 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold"
                     >
                       Create
                     </button>
@@ -703,33 +655,34 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
               )}
 
               {linkedGoals.length === 0 ? (
-                <div className="p-6 text-center text-xs text-[#859A90]">
-                  No goals linked to this domain yet. Add a target goal above to track milestones!
+                <div className="p-6 text-center text-xs text-[var(--text-muted)]">
+                  No goals linked to this domain yet. Add a goal above to track milestones.
                 </div>
               ) : (
                 <div className="space-y-2">
                   {linkedGoals.map(g => (
                     <div
                       key={g.id}
-                      className="p-3.5 rounded-2xl bg-[#1B2420] border border-[#384A41] space-y-2.5 light:bg-white light:border-[#E5E3DA]"
+                      className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] space-y-2.5"
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
                         <div className="min-w-0 flex-1">
-                          <h4 className="text-xs font-bold text-[#F4F7F4] light:text-[#1C221E] break-words leading-tight">
+                          <h4 className="text-xs font-semibold text-[var(--text-primary)] break-words leading-tight">
                             {g.title}
                           </h4>
                           {g.description && (
-                            <p className="text-[10px] text-[#859A90] break-words leading-snug mt-0.5">
+                            <p className="text-[11px] text-[var(--text-muted)] break-words leading-snug mt-0.5">
                               {g.description}
                             </p>
                           )}
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <button
+                            type="button"
                             onClick={() => {
                               scheduleDomainAction(
                                 domain.id,
-                                `🎯 Focus: ${g.title}`,
+                                `Focus: ${g.title}`,
                                 45,
                                 todayStr,
                                 '10:00'
@@ -737,68 +690,66 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                               soundManager.playChime('success');
                               showToast(`Scheduled focus block for "${g.title}"`);
                             }}
-                            className="py-1 px-2 rounded-xl bg-[#242D29] border border-[#384A41] text-[10px] font-bold text-[#E5A93C] hover:text-white transition-all flex items-center gap-1"
-                            title="Schedule Focus Block for Goal"
+                            className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--warn)] hover:border-[var(--warn)] transition-colors flex items-center gap-1.5"
                           >
-                            <Clock className="w-3 h-3" />
+                            <Clock className="w-3.5 h-3.5" />
                             <span>Schedule</span>
                           </button>
-                          <span className="text-[11px] font-mono font-bold text-[#34D399]">
+                          <span className="text-xs font-mono tabular-nums font-semibold text-[var(--good)]">
                             {g.progressPercent}%
                           </span>
                         </div>
                       </div>
 
-                      {/* Progress Bar */}
-                      <div className="w-full h-1.5 rounded-full bg-[#121614] overflow-hidden">
+                      <div className="w-full h-1.5 rounded-full bg-[var(--bg-canvas)] overflow-hidden">
                         <div
-                          className="h-full bg-gradient-to-r from-[#3D7D62] to-[#34D399] transition-all"
+                          className="h-full bg-[var(--primary)] transition-all"
                           style={{ width: `${g.progressPercent}%` }}
                         />
                       </div>
 
-                      {/* Milestones list with interactive checkboxes */}
                       {g.milestones && g.milestones.length > 0 && (
-                        <div className="space-y-1 pt-1 border-t border-[#384A41]/40">
+                        <div className="space-y-1.5 pt-1 border-t border-[var(--border-subtle)]">
                           {g.milestones.map(m => (
                             <button
                               key={m.id}
                               type="button"
                               onClick={() => handleToggleMilestone(g, m.id)}
-                              className={`w-full py-1.5 px-2.5 rounded-xl border flex items-center justify-between text-left transition-all ${
+                              className={`w-full min-h-[44px] px-3 rounded-xl border flex items-center justify-between text-left transition-colors ${
                                 m.isCompleted
-                                  ? 'bg-[#2A5643]/30 border-[#3D7D62]/50 text-[#A3E635]'
-                                  : 'bg-[#121614]/60 border-[#384A41]/40 text-[#B2C4BC] hover:border-[#3D7D62]'
+                                  ? 'bg-[var(--bg-surface)] border-[var(--primary)] text-[var(--good)]'
+                                  : 'bg-[var(--bg-canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--primary)]'
                               }`}
                             >
                               <div className="flex items-center gap-2 min-w-0">
                                 <div
                                   className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 ${
                                     m.isCompleted
-                                      ? 'bg-[#3D7D62] border-[#3D7D62] text-white'
-                                      : 'border-[#384A41]'
+                                      ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
+                                      : 'border-[var(--border-subtle)]'
                                   }`}
                                 >
-                                  {m.isCompleted && <Check className="w-3 h-3 stroke-[3]" />}
+                                  {m.isCompleted && <Check className="w-3 h-3" />}
                                 </div>
-                                <span className={`text-[11px] truncate ${m.isCompleted ? 'line-through opacity-75' : ''}`}>
+                                <span className={`text-xs truncate ${m.isCompleted ? 'line-through opacity-75' : ''}`}>
                                   {m.title}
                                 </span>
                               </div>
                               {m.isCompleted && (
-                                <span className="text-[9px] font-mono text-[#34D399] shrink-0">Done</span>
+                                <span className="text-[10px] font-mono text-[var(--good)] shrink-0">Done</span>
                               )}
                             </button>
                           ))}
                         </div>
                       )}
 
-                      {/* Add new milestone inline */}
                       <div className="flex items-center gap-1.5 pt-1">
                         <input
                           type="text"
                           value={milestoneInputs[g.id] || ''}
-                          onChange={e => setMilestoneInputs(prev => ({ ...prev, [g.id]: e.target.value }))}
+                          onChange={e =>
+                            setMilestoneInputs(prev => ({ ...prev, [g.id]: e.target.value }))
+                          }
                           onKeyDown={e => {
                             if (e.key === 'Enter') {
                               e.preventDefault();
@@ -806,14 +757,14 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                             }
                           }}
                           placeholder="Add milestone step..."
-                          className="flex-1 py-1 px-2.5 rounded-xl bg-[#121614] border border-[#384A41]/70 text-[11px] text-[#F4F7F4] placeholder-[#859A90]/60 outline-hidden focus:border-[#3D7D62]"
+                          className="flex-1 min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-hidden focus:border-[var(--primary)]"
                         />
                         <button
                           type="button"
                           onClick={() => handleAddMilestoneToGoal(g.id)}
-                          className="py-1 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-[10px] font-bold text-[#34D399] hover:bg-[#2A5643] transition-all flex items-center gap-1 shrink-0"
+                          className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--good)] hover:border-[var(--primary)] transition-colors flex items-center gap-1 shrink-0"
                         >
-                          <Plus className="w-3 h-3" />
+                          <Plus className="w-3.5 h-3.5" />
                           <span>Add</span>
                         </button>
                       </div>
@@ -824,23 +775,23 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
             </div>
           )}
 
-          {/* TAB 6: CUSTOM 1-TAP TIME BLOCKING SCHEDULER */}
+          {/* TAB 6: TIME BLOCKING SCHEDULER */}
           {activeTab === 'schedule' && (
             <div className="space-y-4">
-              <div className="p-3 rounded-2xl bg-[#E5A93C]/10 border border-[#E5A93C]/20 flex items-start gap-2.5 text-xs text-[#FDE68A]">
-                <Calendar className="w-4 h-4 shrink-0 mt-0.5 text-[#E5A93C]" />
+              <div className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--warn)] flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+                <Calendar className="w-4 h-4 shrink-0 mt-0.5 text-[var(--warn)]" />
                 <p className="text-[11px] leading-relaxed">
-                  <strong className="text-white">Custom Time-Blocking: </strong>
-                  Inject practical transformation steps directly into your Day/Week schedule.
+                  <strong className="text-[var(--text-primary)]">Time Blocking: </strong>
+                  Schedule practical actions directly into your Day/Week timeline.
                 </p>
               </div>
 
               <form
                 onSubmit={handleScheduleAction}
-                className="p-4 rounded-2xl bg-[#1B2420] border border-[#384A41] space-y-3 light:bg-[#F9F8F5] light:border-[#E5E3DA]"
+                className="p-4 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] space-y-3"
               >
                 <div>
-                  <label className="text-[10px] font-bold text-[#859A90] uppercase block mb-1">
+                  <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase block mb-1">
                     Action / Practice Title
                   </label>
                   <input
@@ -848,38 +799,38 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                     value={actionTitle}
                     onChange={e => setActionTitle(e.target.value)}
                     placeholder={`e.g. 20m ${domain.name} Routine...`}
-                    className="w-full py-2 px-3 rounded-xl bg-[#121614] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] outline-hidden light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                    className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden"
                     required
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
-                    <label className="text-[10px] font-bold text-[#859A90] uppercase block mb-1">
+                    <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase block mb-1">
                       Target Date
                     </label>
                     <input
                       type="date"
                       value={actionDate}
                       onChange={e => setActionDate(e.target.value)}
-                      className="w-full py-2 px-3 rounded-xl bg-[#121614] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] outline-hidden light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                      className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] font-bold text-[#859A90] uppercase block mb-1">
+                    <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase block mb-1">
                       Start Time
                     </label>
                     <input
                       type="time"
                       value={actionTime}
                       onChange={e => setActionTime(e.target.value)}
-                      className="w-full py-2 px-3 rounded-xl bg-[#121614] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] outline-hidden light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                      className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-bold text-[#859A90] uppercase block mb-1.5">
+                  <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase block mb-1.5 tabular-nums">
                     Duration: {actionDuration} minutes
                   </label>
                   <div className="grid grid-cols-4 gap-2">
@@ -888,10 +839,10 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                         key={mins}
                         type="button"
                         onClick={() => setActionDuration(mins)}
-                        className={`py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                        className={`min-h-[44px] rounded-xl text-xs font-semibold tabular-nums border transition-colors ${
                           actionDuration === mins
-                            ? 'bg-[#3D7D62] border-[#3D7D62] text-white shadow-xs'
-                            : 'bg-[#121614] border-[#384A41] text-[#859A90] hover:text-white'
+                            ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
+                            : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                         }`}
                       >
                         {mins}m
@@ -902,9 +853,9 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
 
                 <button
                   type="submit"
-                  className="w-full py-2.5 rounded-xl bg-[#3D7D62] text-white text-xs font-bold hover:bg-[#2D6A4F] transition-all shadow-md active:scale-98 flex items-center justify-center gap-1.5 mt-2"
+                  className="w-full min-h-[44px] rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-1.5 mt-2"
                 >
-                  <Calendar className="w-3.5 h-3.5" />
+                  <Calendar className="w-4 h-4" />
                   <span>Schedule in Time Blocks</span>
                 </button>
               </form>

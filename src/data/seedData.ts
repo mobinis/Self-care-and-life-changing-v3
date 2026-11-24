@@ -1019,7 +1019,7 @@ export const SeedData = {
       { id: 'tag_comm', name: 'Communication', color: '#EC4899' },
       { id: 'tag_career', name: 'Career', color: '#F59E0B' },
       { id: 'tag_reading', name: 'Reading', color: '#10B981' },
-      { id: 'tag_growth', name: 'Personal Growth', color: '#3D7D62' },
+      { id: 'tag_growth', name: 'Personal Growth', color: '#3D7A5A' },
     ];
   },
 
@@ -1352,8 +1352,8 @@ export const SeedData = {
 
   getInitialSharedTags(): SharedTag[] {
     return [
-      { id: 'tag_univ_focus', name: 'Deep Focus', color: '#3D7D62', scope: 'universal', category: 'universal', icon: '🎯', usageCount: 4 },
-      { id: 'tag_univ_habit', name: 'Daily Habit', color: '#E5A93C', scope: 'universal', category: 'universal', icon: '⭐', usageCount: 8 },
+      { id: 'tag_univ_focus', name: 'Deep Focus', color: '#3D7A5A', scope: 'universal', category: 'universal', icon: '🎯', usageCount: 4 },
+      { id: 'tag_univ_habit', name: 'Daily Habit', color: '#B56E18', scope: 'universal', category: 'universal', icon: '⭐', usageCount: 8 },
       { id: 'tag_fit_strength', name: 'Strength', color: '#D95D39', scope: 'fitness', category: 'fitness', icon: '💪', usageCount: 6 },
       { id: 'tag_fit_calisthenics', name: 'Calisthenics', color: '#F97316', scope: 'fitness', category: 'fitness', icon: '🤸', usageCount: 3 },
       { id: 'tag_read_psych', name: 'Psychology', color: '#8B5CF6', scope: 'reading', category: 'reading', icon: '🧠', usageCount: 5 },

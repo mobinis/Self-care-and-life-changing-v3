@@ -755,8 +755,8 @@ export const VisualAnalyticsView: React.FC = () => {
                         soundManager.playChime('click');
                         setSelectedHeatmapDate(isSelected ? null : d.date);
                       }}
-                      className={`w-3.5 h-3.5 rounded-xs border transition-transform hover:scale-125 hover:z-10 relative ${bgClass} ${
-                        isSelected ? 'ring-2 ring-[var(--primary)] scale-110 z-10' : ''
+                      className={`w-3.5 h-3.5 rounded-xs border transition-colors hover:z-10 relative ${bgClass} ${
+                        isSelected ? 'ring-2 ring-[var(--primary)] z-10' : ''
                       } ${isToday ? 'border-dashed border-[var(--ember)]' : ''}`}
                       title={`${d.date}: ${d.count} activities`}
                       aria-label={`${d.date}: ${d.count} activities`}

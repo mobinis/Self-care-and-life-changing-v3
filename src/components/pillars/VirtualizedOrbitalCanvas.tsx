@@ -95,8 +95,8 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
     const pan = panRef.current;
     const dpr = window.devicePixelRatio || 1;
 
-    // Clear background with rich botanical dark surface
-    ctx.fillStyle = '#0D110F';
+    // Clear background with Ink & Ember sunken surface
+    ctx.fillStyle = '#111111';
     ctx.fillRect(0, 0, width, height);
 
     ctx.save();
@@ -114,9 +114,9 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
 
     // 1. Draw Concentric Mastery Orbit Rings (Cached & virtualized)
     const orbitRings = [
-      { r: 175, stroke: 'rgba(61, 125, 98, 0.25)', label: 'Pillars Orbit' },
-      { r: 275, stroke: 'rgba(59, 130, 246, 0.18)', label: 'Inner Mastery Ring (Novice)' },
-      { r: 360, stroke: 'rgba(229, 169, 60, 0.18)', label: 'Outer Mastery Ring (Adept)' }
+      { r: 175, stroke: 'rgba(61, 122, 90, 0.25)', label: 'Pillars Orbit' },
+      { r: 275, stroke: 'rgba(78, 110, 142, 0.22)', label: 'Inner Mastery Ring (Novice)' },
+      { r: 360, stroke: 'rgba(228, 87, 46, 0.20)', label: 'Outer Mastery Ring (Adept)' }
     ];
 
     orbitRings.forEach(ring => {
@@ -149,7 +149,7 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
       ctx.beginPath();
       ctx.moveTo(fromNode.x, fromNode.y);
       ctx.lineTo(toNode.x, toNode.y);
-      ctx.strokeStyle = conn.color || 'rgba(61, 125, 98, 0.4)';
+      ctx.strokeStyle = conn.color || 'rgba(61, 122, 90, 0.4)';
       ctx.lineWidth = 1.8;
       ctx.stroke();
     });
@@ -172,39 +172,36 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
       rendered++;
       const isSelected = currentSelectedId === node.id;
 
-      // Glow / Selection ring
+      // Crisp selection ring (flat figure-ground, no neon blur)
       if (isSelected) {
         ctx.beginPath();
-        ctx.arc(node.x, node.y, node.radius + 6, 0, Math.PI * 2);
-        ctx.strokeStyle = '#E5A93C';
-        ctx.lineWidth = 3;
-        ctx.shadowColor = '#E5A93C';
-        ctx.shadowBlur = 12;
+        ctx.arc(node.x, node.y, node.radius + 5, 0, Math.PI * 2);
+        ctx.strokeStyle = '#FF7A45';
+        ctx.lineWidth = 2.5;
         ctx.stroke();
-        ctx.shadowBlur = 0;
       }
 
       // Outer Node Circle Fill
       ctx.beginPath();
       ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
-      ctx.fillStyle = node.color || '#3D7D62';
+      ctx.fillStyle = node.color || '#3D7A5A';
       ctx.fill();
 
-      // Inner Core Gradient Fill
+      // Inner Core Fill
       ctx.beginPath();
       ctx.arc(node.x, node.y, node.radius - 2.5, 0, Math.PI * 2);
-      ctx.fillStyle = node.type === 'center' ? '#2A4535' : '#1A211D';
+      ctx.fillStyle = node.type === 'center' ? '#1F2A22' : '#161616';
       ctx.fill();
 
-      // Emoji in Center
+      // Emoji/glyph in Center
       ctx.font = `${Math.round(node.radius * 0.9)}px sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(node.emoji || '🌱', node.x, node.y);
+      ctx.fillText(node.emoji || '◎', node.x, node.y);
 
       // Label below node
       const fontSize = Math.max(9, Math.min(12, Math.round(11 / Math.sqrt(zoom))));
-      ctx.font = `bold ${fontSize}px system-ui, sans-serif`;
+      ctx.font = `600 ${fontSize}px system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
 
@@ -215,7 +212,7 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
       const textHeight = fontSize + 4;
       const textY = node.y + node.radius + 4;
 
-      ctx.fillStyle = 'rgba(18, 22, 20, 0.85)';
+      ctx.fillStyle = 'rgba(22, 22, 22, 0.9)';
       ctx.beginPath();
       ctx.roundRect(
         node.x - textWidth / 2 - 4,
@@ -227,14 +224,14 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
       ctx.fill();
 
       // Label text
-      ctx.fillStyle = isSelected ? '#E5A93C' : '#F4F7F4';
+      ctx.fillStyle = isSelected ? '#FF9468' : '#F1F0EC';
       ctx.fillText(labelText, node.x, textY + 2);
 
-      // Mastery Star Pill for skills
+      // Mastery Level for skills
       if (node.type === 'skill' && node.level !== undefined) {
-        ctx.font = 'bold 8px monospace';
-        ctx.fillStyle = '#859A90';
-        ctx.fillText(`★ ${node.level}/10`, node.x, textY + textHeight + 2);
+        ctx.font = '500 8px monospace';
+        ctx.fillStyle = '#9A9893';
+        ctx.fillText(`Lv.${node.level}/10`, node.x, textY + textHeight + 2);
       }
     });
 
@@ -407,16 +404,16 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
   return (
     <div
       ref={containerRef}
-      className="relative w-full rounded-3xl bg-[var(--surface-sunken)] border border-[var(--line)] overflow-hidden select-none touch-none shadow-sm flex items-center justify-center"
+      className="relative w-full rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] overflow-hidden select-none touch-none flex items-center justify-center"
       style={{ height: isFullscreen ? 'calc(100vh - 120px)' : 'clamp(380px, 52vh, 520px)' }}
     >
       {/* 60 FPS Virtualized Status Overlay */}
-      <div className="absolute top-4 left-4 z-10 flex flex-col gap-1 pointer-events-none bg-[var(--surface-raised)] p-2.5 rounded-2xl border border-[var(--line)] text-[10px] text-[var(--text-muted)] font-mono tabular-nums shadow-sm">
-        <div className="flex items-center gap-1.5 font-bold text-[var(--accent)]">
-          <span className="w-2 h-2 rounded-full bg-[var(--accent)]" />
+      <div className="absolute top-3 left-3 z-10 flex flex-col gap-0.5 pointer-events-none bg-[var(--surface-raised)] px-2.5 py-2 rounded-xl border border-[var(--line)] text-[10px] text-[var(--text-2)] font-mono tabular-nums">
+        <div className="flex items-center gap-1.5 font-medium text-[var(--text)]">
+          <span className="w-2 h-2 rounded-full bg-[var(--ember)]" />
           <span>Visual Map ({nodes.length} nodes)</span>
         </div>
-        <div className="flex items-center gap-2 text-[9px] text-[var(--text-dim)]">
+        <div className="flex items-center gap-2 text-[10px] text-[var(--text-3)]">
           <span>Visible: <span ref={renderedCountRef}>0</span> / {nodes.length}</span>
         </div>
       </div>

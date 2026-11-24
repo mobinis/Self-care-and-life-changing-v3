@@ -18,16 +18,15 @@ import {
   Plus,
   RotateCcw,
   Check,
-  ChevronRight,
   Bookmark,
-  Calendar,
-  Layers,
-  Award,
-  Zap,
-  Filter,
   Flame,
   Trash2,
-  Edit2
+  Edit2,
+  HelpCircle,
+  Lightbulb,
+  XCircle,
+  Zap,
+  Award
 } from 'lucide-react';
 
 export const ThingsILearnedView: React.FC = () => {
@@ -95,34 +94,34 @@ export const ThingsILearnedView: React.FC = () => {
   };
 
   const pillars = [
-    { id: 'all', name: 'All Wisdom', icon: '🌌' },
-    { id: 'learn', name: 'Learn', icon: '🌱' },
-    { id: 'mind', name: 'Mind', icon: '🪞' },
-    { id: 'body', name: 'Body', icon: '🏋️' },
-    { id: 'build', name: 'Build', icon: '🛠️' },
-    { id: 'care', name: 'Care', icon: '🌿' }
+    { id: 'all', name: 'All Lessons', colorVar: 'var(--text-2)' },
+    { id: 'learn', name: 'Learn', colorVar: 'var(--cat-learn)' },
+    { id: 'mind', name: 'Mind', colorVar: 'var(--cat-mind)' },
+    { id: 'body', name: 'Body', colorVar: 'var(--cat-body)' },
+    { id: 'build', name: 'Build', colorVar: 'var(--cat-work)' },
+    { id: 'care', name: 'Care', colorVar: 'var(--cat-rest)' }
   ];
 
   return (
-    <div className="flex flex-col gap-4 pb-12 animate-fade-in text-[var(--text-primary)]">
+    <div className="flex flex-col gap-4 pb-12 text-[var(--text)]">
       {/* 1. Header Banner & Mode Selector */}
-      <section className="glass-card p-4 sm:p-5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col gap-4">
+      <section className="p-4 sm:p-5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] border border-[var(--accent-sage)]/25 flex items-center justify-center text-xl shadow-xs shrink-0">
-              🧠
+            <div className="w-11 h-11 rounded-xl bg-[var(--surface-sunken)] text-[var(--text)] border border-[var(--line)] flex items-center justify-center shrink-0">
+              <Brain className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-lg sm:text-xl font-black tracking-tight">
+                <h2 className="text-lg font-medium tracking-tight text-[var(--text)]">
                   Things I Learned
                 </h2>
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/25">
+                <span className="text-xs font-mono px-2 py-0.5 rounded-lg bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)]">
                   SM-2 Vault
                 </span>
               </div>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                Crystallize insights, retain lessons, and schedule active spaced reviews
+              <p className="text-xs text-[var(--text-2)] mt-0.5">
+                Capture lessons, retain insights, and schedule active spaced reviews
               </p>
             </div>
           </div>
@@ -134,9 +133,9 @@ export const ThingsILearnedView: React.FC = () => {
                 soundManager.playChime('click');
                 setActiveTab('learn');
               }}
-              className="min-h-[44px] py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] hover:border-[var(--accent-sage)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5"
+              className="min-h-[44px] py-2 px-3 rounded-xl bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-[var(--text)] text-xs font-medium flex items-center gap-1.5"
             >
-              <Brain className="w-4 h-4 text-[var(--accent-sage)]" />
+              <Brain className="w-4 h-4 text-[var(--cat-learn)]" />
               <span>Feynman Loop</span>
             </button>
 
@@ -147,7 +146,7 @@ export const ThingsILearnedView: React.FC = () => {
                 setItemToEdit(null);
                 setIsEditModalOpen(true);
               }}
-              className="min-h-[44px] py-2 px-3.5 rounded-xl bg-[var(--accent-sage)] dark:bg-[#2D6A4F] hover:opacity-90 text-white text-xs font-black shadow-xs transition-all active:scale-95 flex items-center gap-1.5"
+              className="min-h-[44px] py-2 px-3.5 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs font-medium flex items-center gap-1.5"
             >
               <Plus className="w-4 h-4" />
               <span>Record Lesson</span>
@@ -156,20 +155,21 @@ export const ThingsILearnedView: React.FC = () => {
         </div>
 
         {/* Dual Mode Switcher Tabs */}
-        <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)]">
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)]">
           <button
             type="button"
             onClick={() => {
               soundManager.playChime('click');
               setActiveMode('deck');
             }}
-            className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+            aria-pressed={activeMode === 'deck'}
+            className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-medium flex items-center justify-center gap-2 tabular-nums transition-colors ${
               activeMode === 'deck'
-                ? 'bg-[var(--surface-card)] text-[var(--accent-amber)] shadow-xs border border-[var(--border-subtle)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                ? 'bg-[var(--surface)] text-[var(--text)] border border-[var(--line)]'
+                : 'text-[var(--text-2)] hover:text-[var(--text)]'
             }`}
           >
-            <Sparkles className="w-4 h-4 shrink-0" />
+            <Sparkles className="w-4 h-4 shrink-0 text-[var(--ember)]" />
             <span className="truncate">Active Recall Deck ({dueItems.length} Due)</span>
           </button>
 
@@ -179,14 +179,15 @@ export const ThingsILearnedView: React.FC = () => {
               soundManager.playChime('click');
               setActiveMode('journal');
             }}
-            className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+            aria-pressed={activeMode === 'journal'}
+            className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-medium flex items-center justify-center gap-2 tabular-nums transition-colors ${
               activeMode === 'journal'
-                ? 'bg-[var(--surface-card)] text-[var(--accent-sage)] shadow-xs border border-[var(--border-subtle)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                ? 'bg-[var(--surface)] text-[var(--text)] border border-[var(--line)]'
+                : 'text-[var(--text-2)] hover:text-[var(--text)]'
             }`}
           >
             <BookOpen className="w-4 h-4 shrink-0" />
-            <span className="truncate">Wisdom Journal ({learnedItems.length})</span>
+            <span className="truncate">Lesson Journal ({learnedItems.length})</span>
           </button>
         </div>
       </section>
@@ -195,11 +196,13 @@ export const ThingsILearnedView: React.FC = () => {
       {activeMode === 'deck' && (
         <section aria-label="Active recall flashcard practice" className="flex flex-col gap-3">
           {deckItems.length === 0 ? (
-            <div className="p-8 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-center flex flex-col items-center gap-3">
-              <span className="text-4xl">🌱</span>
-              <h3 className="text-base font-black">Your Memory Deck is Empty</h3>
-              <p className="text-xs text-[var(--text-muted)] max-w-sm">
-                Capture lessons from books, coding, workouts, or daily reflections to start practicing spaced repetition.
+            <div className="p-8 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-center flex flex-col items-center gap-3">
+              <div className="w-11 h-11 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-[var(--text-2)]">
+                <BookOpen className="w-5 h-5" />
+              </div>
+              <h3 className="text-base font-medium text-[var(--text)]">Your Memory Deck is Empty</h3>
+              <p className="text-xs text-[var(--text-2)] max-w-sm">
+                Capture lessons from books, craft, movement, or daily reflections to start spaced repetition practice.
               </p>
               <button
                 type="button"
@@ -208,26 +211,26 @@ export const ThingsILearnedView: React.FC = () => {
                   setItemToEdit(null);
                   setIsEditModalOpen(true);
                 }}
-                className="mt-2 min-h-[44px] py-2.5 px-4 rounded-xl bg-[var(--accent-sage)] text-white text-xs font-black shadow-xs"
+                className="mt-2 min-h-[44px] py-2.5 px-4 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-medium"
               >
-                Capture First Insight
+                Capture First Lesson
               </button>
             </div>
           ) : (
             <div className="flex flex-col gap-3">
               {/* Deck Progress Bar */}
-              <div className="flex items-center justify-between text-xs px-1">
-                <span className="font-bold text-[var(--text-muted)]">
+              <div className="flex items-center justify-between text-xs px-1 tabular-nums">
+                <span className="font-medium text-[var(--text-2)]">
                   Card {safeDeckIndex + 1} of {deckItems.length}
                 </span>
                 <div className="flex items-center gap-2 text-xs">
                   {isCurrentDue ? (
-                    <span className="font-mono font-bold text-[var(--accent-amber)] flex items-center gap-1">
+                    <span className="font-mono font-medium text-[var(--ember-text)] flex items-center gap-1">
                       <Flame className="w-3.5 h-3.5" />
                       <span>Review Due Today</span>
                     </span>
                   ) : (
-                    <span className="text-[var(--text-muted)]">
+                    <span className="text-[var(--text-2)]">
                       Next due: {currentDeckItem.nextReviewDate}
                     </span>
                   )}
@@ -242,23 +245,22 @@ export const ThingsILearnedView: React.FC = () => {
                   setIsCardFlipped(prev => !prev);
                 }}
                 aria-label={isCardFlipped ? 'Flip card back to recall prompt' : 'Flip card to reveal answer'}
-                className={`w-full text-left relative min-h-[260px] p-6 rounded-3xl border transition-all cursor-pointer flex flex-col justify-between shadow-[var(--shadow-card)] ${
+                className={`w-full text-left relative min-h-[260px] p-6 rounded-xl border transition-colors cursor-pointer flex flex-col justify-between bg-[var(--surface)] ${
                   isCardFlipped
-                    ? 'bg-[var(--surface-card)] border-[var(--accent-sage)]'
-                    : 'bg-[var(--surface-card)] border-[var(--border-subtle)] hover:border-[var(--accent-amber)]/60'
+                    ? 'border-[var(--ok)]'
+                    : 'border-[var(--line)] hover:border-[var(--line-strong)]'
                 }`}
               >
                 {/* Top Card Kicker */}
-                <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+                <div className="flex items-center justify-between text-xs text-[var(--text-2)]">
                   <div className="flex items-center gap-2">
-                    <span className="font-bold uppercase tracking-wider text-[10px]">
+                    <span className="font-medium uppercase tracking-wider text-[11px]">
                       {isCardFlipped ? 'Answer & Core Principle' : 'Recall Prompt'}
                     </span>
                     <span>·</span>
                     <span className="capitalize">{currentDeckItem.pillarId}</span>
                   </div>
-                  <div className="text-[11px] font-mono text-[var(--text-muted)] flex items-center gap-1">
-                    <span>{getMasteryMetadata(currentDeckItem.masteryLevel).icon}</span>
+                  <div className="text-xs font-mono text-[var(--text-2)] flex items-center gap-1.5">
                     <span className="capitalize">{currentDeckItem.masteryLevel}</span>
                   </div>
                 </div>
@@ -266,25 +268,25 @@ export const ThingsILearnedView: React.FC = () => {
                 {/* Card Center Content */}
                 <div className="py-6 flex flex-col items-center justify-center text-center">
                   {!isCardFlipped ? (
-                    <div className="flex flex-col gap-3">
-                      <span className="text-3xl select-none">❓</span>
-                      <h3 className="text-lg sm:text-xl font-black leading-snug">
+                    <div className="flex flex-col items-center gap-3">
+                      <HelpCircle className="w-7 h-7 text-[var(--text-2)]" />
+                      <h3 className="text-lg sm:text-xl font-medium leading-snug text-[var(--text)]">
                         {currentDeckItem.recallPrompt || currentDeckItem.title}
                       </h3>
                       {currentDeckItem.sourceTitle && (
-                        <p className="text-xs text-[var(--text-muted)]">
+                        <p className="text-xs text-[var(--text-2)]">
                           Source: {currentDeckItem.sourceTitle}
                         </p>
                       )}
                     </div>
                   ) : (
-                    <div className="flex flex-col gap-3 animate-fade-in">
-                      <span className="text-3xl select-none">💡</span>
-                      <h4 className="text-sm sm:text-base font-bold leading-relaxed text-[var(--text-primary)]">
+                    <div className="flex flex-col items-center gap-3">
+                      <Lightbulb className="w-7 h-7 text-[var(--ok)]" />
+                      <h4 className="text-sm sm:text-base font-medium leading-relaxed text-[var(--text)]">
                         {currentDeckItem.recallAnswer || currentDeckItem.takeaway}
                       </h4>
                       {currentDeckItem.takeaway && currentDeckItem.recallAnswer && (
-                        <p className="text-xs text-[var(--text-muted)] mt-1 border-t border-[var(--border-subtle)] pt-2">
+                        <p className="text-xs text-[var(--text-2)] mt-1 border-t border-[var(--line)] pt-2">
                           {currentDeckItem.takeaway}
                         </p>
                       )}
@@ -293,56 +295,57 @@ export const ThingsILearnedView: React.FC = () => {
                 </div>
 
                 {/* Bottom Card Footer */}
-                <div className="w-full text-center text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider">
-                  {isCardFlipped ? 'Tap to flip back' : 'Tap to reveal takeaway & self-score'}
+                <div className="w-full text-center text-xs font-medium text-[var(--text-2)] uppercase tracking-wider flex items-center justify-center gap-1.5">
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{isCardFlipped ? 'Tap to flip back' : 'Tap to reveal takeaway & self-score'}</span>
                 </div>
               </button>
 
               {/* SM-2 Recall Self-Scoring Buttons (Shown when flipped) */}
               {isCardFlipped && (
-                <div className="flex flex-col gap-2 p-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] animate-fade-in">
-                  <div className="text-[11px] font-black uppercase tracking-wider text-[var(--text-muted)] text-center">
+                <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+                  <div className="text-xs font-medium text-[var(--text-2)] text-center">
                     How well did you recall this concept?
                   </div>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <button
                       type="button"
                       onClick={() => handleGradeRecall(1)}
-                      className="min-h-[44px] py-2.5 px-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30 text-xs font-bold flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-all"
+                      className="min-h-[44px] py-2.5 px-2 rounded-xl bg-[var(--surface-sunken)] hover:border-[var(--danger)] text-[var(--danger)] border border-[var(--line)] text-xs font-medium flex flex-col items-center justify-center gap-0.5 tabular-nums"
                     >
-                      <span className="text-sm">❌</span>
+                      <XCircle className="w-4 h-4" />
                       <span>Forgot</span>
-                      <span className="text-[9px] opacity-75">1d reset</span>
+                      <span className="text-[10px] text-[var(--text-2)]">1d reset</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => handleGradeRecall(3)}
-                      className="min-h-[44px] py-2.5 px-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-xs font-bold flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-all"
+                      className="min-h-[44px] py-2.5 px-2 rounded-xl bg-[var(--surface-sunken)] hover:border-[var(--warn)] text-[var(--warn)] border border-[var(--line)] text-xs font-medium flex flex-col items-center justify-center gap-0.5 tabular-nums"
                     >
-                      <span className="text-sm">⚡</span>
+                      <Zap className="w-4 h-4" />
                       <span>Hard</span>
-                      <span className="text-[9px] opacity-75">Shorter</span>
+                      <span className="text-[10px] text-[var(--text-2)]">Shorter</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => handleGradeRecall(4)}
-                      className="min-h-[44px] py-2.5 px-2 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/30 text-xs font-bold flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-all"
+                      className="min-h-[44px] py-2.5 px-2 rounded-xl bg-[var(--surface-sunken)] hover:border-[var(--cat-mind)] text-[var(--cat-mind)] border border-[var(--line)] text-xs font-medium flex flex-col items-center justify-center gap-0.5 tabular-nums"
                     >
-                      <span className="text-sm">👍</span>
+                      <Check className="w-4 h-4" />
                       <span>Good</span>
-                      <span className="text-[9px] opacity-75">Standard</span>
+                      <span className="text-[10px] text-[var(--text-2)]">Standard</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => handleGradeRecall(5)}
-                      className="min-h-[44px] py-2.5 px-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-xs font-bold flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-all"
+                      className="min-h-[44px] py-2.5 px-2 rounded-xl bg-[var(--surface-sunken)] hover:border-[var(--ok)] text-[var(--ok)] border border-[var(--line)] text-xs font-medium flex flex-col items-center justify-center gap-0.5 tabular-nums"
                     >
-                      <span className="text-sm">💎</span>
-                      <span>Perfect</span>
-                      <span className="text-[9px] opacity-75">+Easy boost</span>
+                      <Award className="w-4 h-4" />
+                      <span>Clear</span>
+                      <span className="text-[10px] text-[var(--text-2)]">Longer</span>
                     </button>
                   </div>
                 </div>
@@ -352,19 +355,19 @@ export const ThingsILearnedView: React.FC = () => {
         </section>
       )}
 
-      {/* 3. MODE B: Categorized Wisdom Journal */}
+      {/* 3. MODE B: Categorized Lesson Journal */}
       {activeMode === 'journal' && (
-        <section aria-label="Categorized wisdom journal" className="flex flex-col gap-3">
+        <section aria-label="Categorized lesson journal" className="flex flex-col gap-3">
           {/* Search & Pillar Filter Row */}
           <div className="flex flex-col gap-2">
             <div className="relative">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-2)]" />
               <input
                 type="text"
                 placeholder="Search learned concepts, tags, or sources..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] focus:border-[var(--accent-sage)] text-xs text-[var(--text-primary)] focus:outline-none shadow-xs"
+                className="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-xl bg-[var(--surface)] border border-[var(--line)] focus:border-[var(--line-strong)] text-xs text-[var(--text)] focus:outline-none"
               />
             </div>
 
@@ -378,24 +381,28 @@ export const ThingsILearnedView: React.FC = () => {
                     soundManager.playChime('click');
                     setSelectedPillar(p.id);
                   }}
-                  className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold shrink-0 transition-all flex items-center gap-1.5 ${
+                  aria-pressed={selectedPillar === p.id}
+                  className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-medium shrink-0 transition-colors flex items-center gap-1.5 border ${
                     selectedPillar === p.id
-                      ? 'bg-[var(--accent-sage)] text-white shadow-xs'
-                      : 'bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
+                      : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
                   }`}
                 >
-                  <span>{p.icon}</span>
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: p.colorVar }}
+                  />
                   <span>{p.name}</span>
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Wisdom Journal Cards */}
+          {/* Lesson Journal Cards */}
           <div className="flex flex-col gap-2.5">
             {filteredJournalItems.length === 0 ? (
-              <div className="p-8 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-center text-xs text-[var(--text-muted)]">
-                No matching insights found. Tap "Record Lesson" above to add new wisdom.
+              <div className="p-8 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-center text-xs text-[var(--text-2)]">
+                No matching insights found. Tap &quot;Record Lesson&quot; above to add a lesson.
               </div>
             ) : (
               filteredJournalItems.map(item => {
@@ -405,13 +412,13 @@ export const ThingsILearnedView: React.FC = () => {
                 return (
                   <div
                     key={item.id}
-                    className="p-4 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)]/50 transition-all shadow-xs flex flex-col gap-2"
+                    className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--line-strong)] transition-colors flex flex-col gap-2"
                   >
                     {/* Header Row */}
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)] mb-1 flex-wrap">
-                          <span className="font-bold text-[var(--accent-sage)] uppercase tracking-wider">
+                        <div className="flex items-center gap-2 text-xs text-[var(--text-2)] mb-1 flex-wrap">
+                          <span className="font-medium text-[var(--ok)] uppercase tracking-wider">
                             {item.pillarId}
                           </span>
                           <span>·</span>
@@ -423,14 +430,14 @@ export const ThingsILearnedView: React.FC = () => {
                             </>
                           )}
                         </div>
-                        <h4 className="text-sm font-black leading-snug break-words">
+                        <h4 className="text-sm font-medium leading-snug break-words text-[var(--text)]">
                           {item.title}
                         </h4>
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
                         {item.isFavorite && (
-                          <Bookmark className="w-3.5 h-3.5 fill-[var(--accent-amber)] text-[var(--accent-amber)]" />
+                          <Bookmark className="w-3.5 h-3.5 fill-[var(--ember)] text-[var(--ember)]" />
                         )}
                         <button
                           type="button"
@@ -440,7 +447,7 @@ export const ThingsILearnedView: React.FC = () => {
                             setIsEditModalOpen(true);
                           }}
                           aria-label={`Edit ${item.title}`}
-                          className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-card-warm)] flex items-center justify-center"
+                          className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--surface-sunken)] flex items-center justify-center"
                         >
                           <Edit2 className="w-4 h-4" />
                         </button>
@@ -454,14 +461,14 @@ export const ThingsILearnedView: React.FC = () => {
                                 setConfirmDeleteItemId(null);
                               }}
                               aria-label={`Confirm delete ${item.title}`}
-                              className="min-h-[44px] px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center"
+                              className="min-h-[44px] px-3 rounded-xl bg-[var(--danger)] hover:opacity-90 text-white text-xs font-medium flex items-center justify-center"
                             >
                               Confirm delete
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteItemId(null)}
-                              className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-primary)] flex items-center justify-center"
+                              className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] flex items-center justify-center"
                             >
                               Cancel
                             </button>
@@ -474,7 +481,7 @@ export const ThingsILearnedView: React.FC = () => {
                               setConfirmDeleteItemId(item.id);
                             }}
                             aria-label={`Delete ${item.title}`}
-                            className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-muted)] hover:text-rose-500 hover:bg-[var(--surface-card-warm)] flex items-center justify-center"
+                            className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-2)] hover:text-[var(--danger)] hover:bg-[var(--surface-sunken)] flex items-center justify-center"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -483,26 +490,25 @@ export const ThingsILearnedView: React.FC = () => {
                     </div>
 
                     {/* Takeaway */}
-                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    <p className="text-xs text-[var(--text-2)] leading-relaxed">
                       {item.takeaway}
                     </p>
 
                     {/* Active Recall Question Prompt Preview */}
                     {item.recallPrompt && (
-                      <div className="p-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-muted)] flex items-start gap-2">
-                        <Sparkles className="w-3.5 h-3.5 text-[var(--accent-amber)] shrink-0 mt-0.5" />
+                      <div className="p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text-2)] flex items-start gap-2">
+                        <Sparkles className="w-3.5 h-3.5 text-[var(--ember)] shrink-0 mt-0.5" />
                         <div className="min-w-0 flex-1">
-                          <span className="font-semibold text-[var(--text-primary)]">Recall Card: </span>
+                          <span className="font-medium text-[var(--text)]">Recall Card: </span>
                           <span>{item.recallPrompt}</span>
                         </div>
                       </div>
                     )}
 
-                    {/* Footer Typographic Metadata (Zero-Pill Discipline) */}
-                    <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px] text-[var(--text-muted)] flex-wrap gap-2">
+                    {/* Footer Typographic Metadata */}
+                    <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between text-xs text-[var(--text-2)] flex-wrap gap-2 tabular-nums">
                       <div className="flex items-center gap-1.5">
-                        <span>{meta.icon}</span>
-                        <span className="font-bold">{meta.label}</span>
+                        <span className="font-medium">{meta.label}</span>
                         <span>·</span>
                         <span>{item.repetitions} reviews</span>
                         <span>·</span>
@@ -511,7 +517,7 @@ export const ThingsILearnedView: React.FC = () => {
 
                       <div className="flex items-center gap-2">
                         {isDue ? (
-                          <span className="font-bold text-[var(--accent-amber)] flex items-center gap-1">
+                          <span className="font-medium text-[var(--ember-text)] flex items-center gap-1">
                             <Flame className="w-3 h-3" />
                             <span>Due Today</span>
                           </span>

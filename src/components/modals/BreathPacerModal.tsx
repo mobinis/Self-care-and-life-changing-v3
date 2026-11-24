@@ -1,85 +1,67 @@
 import React, { useState, useEffect } from 'react';
-import { X, Play, Pause, RotateCcw } from 'lucide-react';
+import { X, Play, Pause, RotateCcw, Wind } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
+import {
+  BREATH_PROTOCOLS,
+  BreathTechniqueId,
+  createInitialBreathState,
+  getBreathProtocol,
+  tickBreathState,
+} from '../../utils/breathProtocols';
 
 interface BreathPacerModalProps {
   isOpen: boolean;
   onClose: () => void;
   onComplete?: (xp: number) => void;
+  initialTechnique?: BreathTechniqueId;
 }
 
-type Technique = 'box' | '478' | 'resonance';
+const TECHNIQUE_ORDER: BreathTechniqueId[] = ['sigh', 'resonance', 'box', '478'];
 
-export const BreathPacerModal: React.FC<BreathPacerModalProps> = ({ isOpen, onClose, onComplete }) => {
-  const [technique, setTechnique] = useState<Technique>('box');
-  const [phase, setPhase] = useState<'Inhale' | 'Hold' | 'Exhale' | 'Pause'>('Inhale');
-  const [phaseSeconds, setPhaseSeconds] = useState<number>(4);
+export const BreathPacerModal: React.FC<BreathPacerModalProps> = ({
+  isOpen,
+  onClose,
+  onComplete,
+  initialTechnique = 'sigh',
+}) => {
+  const [technique, setTechnique] = useState<BreathTechniqueId>(initialTechnique);
+  const [breathState, setBreathState] = useState(() => createInitialBreathState(initialTechnique));
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
-  const [cyclesCompleted, setCyclesCompleted] = useState<number>(0);
 
-  // Technique timing maps
-  const getPhaseTiming = (t: Technique) => {
-    switch (t) {
-      case 'box':
-        return { Inhale: 4, Hold: 4, Exhale: 4, Pause: 4 };
-      case '478':
-        return { Inhale: 4, Hold: 7, Exhale: 8, Pause: 0 };
-      case 'resonance':
-        return { Inhale: 5, Hold: 0, Exhale: 5, Pause: 0 };
-    }
-  };
+  const protocol = getBreathProtocol(technique);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setTechnique(initialTechnique);
+    setBreathState(createInitialBreathState(initialTechnique));
+    setIsPlaying(true);
+  }, [isOpen, initialTechnique]);
 
   useEffect(() => {
     if (!isOpen || !isPlaying) return;
 
-    const timings = getPhaseTiming(technique);
-
     const interval = setInterval(() => {
-      setPhaseSeconds(prev => {
-        if (prev > 1) {
-          return prev - 1;
-        }
-
-        // Advance phase
-        if (phase === 'Inhale') {
-          if (timings.Hold > 0) {
-            setPhase('Hold');
-            soundManager.playChime('click');
-            return timings.Hold;
-          } else {
-            setPhase('Exhale');
-            soundManager.playChime('click');
-            return timings.Exhale;
-          }
-        } else if (phase === 'Hold') {
-          setPhase('Exhale');
-          soundManager.playChime('click');
-          return timings.Exhale;
-        } else if (phase === 'Exhale') {
-          if (timings.Pause > 0) {
-            setPhase('Pause');
-            soundManager.playChime('click');
-            return timings.Pause;
-          } else {
-            setPhase('Inhale');
-            soundManager.playChime('step');
-            setCyclesCompleted(c => c + 1);
-            return timings.Inhale;
-          }
-        } else {
-          // Pause finished
-          setPhase('Inhale');
+      setBreathState(prev => {
+        const { nextState, phaseChanged, cycleCompleted } = tickBreathState(prev, technique);
+        if (cycleCompleted) {
           soundManager.playChime('step');
-          setCyclesCompleted(c => c + 1);
-          return timings.Inhale;
+        } else if (phaseChanged) {
+          soundManager.playChime('click');
         }
+        return nextState;
       });
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [isOpen, isPlaying, phase, technique]);
+  }, [isOpen, isPlaying, technique]);
 
   if (!isOpen) return null;
+
+  const handleSelectTechnique = (id: BreathTechniqueId) => {
+    soundManager.playChime('click');
+    setTechnique(id);
+    setBreathState(createInitialBreathState(id));
+  };
 
   const handleFinish = () => {
     onComplete?.(20);
@@ -87,112 +69,132 @@ export const BreathPacerModal: React.FC<BreathPacerModalProps> = ({ isOpen, onCl
     onClose();
   };
 
+  const ringSizeClass =
+    breathState.phase === 'Inhale'
+      ? 'w-40 h-40 border-[var(--ok)] bg-[var(--ok)]/10'
+      : breathState.phase === 'Top-up Inhale'
+      ? 'w-44 h-44 border-[var(--ember)] bg-[var(--ember-soft)]'
+      : breathState.phase === 'Hold' || breathState.phase === 'Pause'
+      ? 'w-36 h-36 border-[var(--ember)] bg-[var(--surface-raised)]'
+      : 'w-28 h-28 border-[var(--line-strong)] bg-[var(--surface-raised)]';
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-2xl bg-[#1B211E] border border-[#384A41] p-6 shadow-2xl flex flex-col gap-5 light:bg-white light:border-[#E5E3DA]">
-        <div className="flex items-center justify-between">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Somatic Breath Pacer"
+      className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
+    >
+      <div className="w-full max-w-md rounded-xl bg-[var(--surface-raised)] border border-[var(--line)] p-5 sm:p-6 flex flex-col gap-4 max-h-[92vh] overflow-y-auto">
+        <div className="flex items-start justify-between gap-2">
           <div>
-            <h3 className="text-lg font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-2">
-              <span>🫁</span> Somatic Breath Pacer
+            <h3 className="text-lg font-semibold text-[var(--text)] flex items-center gap-2">
+              <Wind className="w-5 h-5 text-[var(--ok)] shrink-0 stroke-[1.75]" />
+              <span>Somatic Breath Pacer</span>
             </h3>
-            <p className="text-xs text-[#859A90] light:text-[#5C655E]">
-              Balances autonomic tone, vagus nerve stimulation & calm focus
+            <p className="text-xs text-[var(--text-2)] mt-0.5">
+              Evidence-based autonomic down-regulation &amp; HRV pacing
             </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[#859A90] hover:text-[#F4F7F4] hover:bg-[#242D29] light:hover:bg-[#EFECE6]"
+            aria-label="Close breath pacer"
+            className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--surface-sunken)] flex items-center justify-center shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5 stroke-[1.75]" />
           </button>
         </div>
 
         {/* Technique Selector */}
-        <div className="grid grid-cols-3 gap-2">
-          <button
-            onClick={() => { setTechnique('box'); setPhase('Inhale'); setPhaseSeconds(4); }}
-            className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition-colors ${
-              technique === 'box'
-                ? 'bg-[#2A5643] border-[#3D7D62] text-[#E8F3ED] light:bg-[#E8F3ED] light:text-[#1C3026]'
-                : 'bg-[#242D29] border-[#384A41] text-[#859A90] light:bg-[#EFECE6] light:border-[#E5E3DA]'
-            }`}
-          >
-            Box (4-4-4-4)
-          </button>
-          <button
-            onClick={() => { setTechnique('478'); setPhase('Inhale'); setPhaseSeconds(4); }}
-            className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition-colors ${
-              technique === '478'
-                ? 'bg-[#2A5643] border-[#3D7D62] text-[#E8F3ED] light:bg-[#E8F3ED] light:text-[#1C3026]'
-                : 'bg-[#242D29] border-[#384A41] text-[#859A90] light:bg-[#EFECE6] light:border-[#E5E3DA]'
-            }`}
-          >
-            Rest (4-7-8)
-          </button>
-          <button
-            onClick={() => { setTechnique('resonance'); setPhase('Inhale'); setPhaseSeconds(5); }}
-            className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition-colors ${
-              technique === 'resonance'
-                ? 'bg-[#2A5643] border-[#3D7D62] text-[#E8F3ED] light:bg-[#E8F3ED] light:text-[#1C3026]'
-                : 'bg-[#242D29] border-[#384A41] text-[#859A90] light:bg-[#EFECE6] light:border-[#E5E3DA]'
-            }`}
-          >
-            Resonance (5-5)
-          </button>
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Breathing protocol">
+          {TECHNIQUE_ORDER.map(id => {
+            const p = BREATH_PROTOCOLS[id];
+            const active = technique === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => handleSelectTechnique(id)}
+                className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-medium border transition-colors text-left ${
+                  active
+                    ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)] font-semibold'
+                    : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] hover:border-[var(--line-strong)]'
+                }`}
+              >
+                {p.shortLabel}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Animated Breath Visualizer */}
-        <div className="h-56 rounded-2xl bg-[#242D29] border border-[#384A41] flex flex-col items-center justify-center relative overflow-hidden light:bg-[#EFECE6] light:border-[#E5E3DA]">
-          {/* Pulsing ring based on phase */}
-          <div
-            className={`w-36 h-36 rounded-full border-4 border-[#3D7D62] bg-[#3D7D62]/10 flex flex-col items-center justify-center transition-all duration-1000 ${
-              phase === 'Inhale'
-                ? 'scale-125 border-[#3D7D62] bg-[#3D7D62]/20 shadow-lg shadow-[#3D7D62]/30'
-                : phase === 'Hold' || phase === 'Pause'
-                ? 'scale-120 border-[#E5A93C] bg-[#E5A93C]/10'
-                : 'scale-90 border-[#384A41] bg-[#384A41]/10'
-            }`}
-          >
-            <span className="text-sm font-extrabold uppercase tracking-widest text-[#E8F3ED] light:text-[#1C3026]">
-              {phase}
+        {/* Scientific Rationale */}
+        <div className="p-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-xs font-semibold text-[var(--text)]">{protocol.label}</span>
+            <span className="text-[11px] font-mono text-[var(--ember-text)] tabular-nums">
+              {protocol.timingLabel}
             </span>
-            <span className="text-3xl font-black font-mono text-[#E5A93C] light:text-[#D97706]">
-              {phaseSeconds}
+          </div>
+          <p className="text-[11px] text-[var(--text-2)] leading-relaxed">
+            {protocol.summary}
+          </p>
+          <span className="text-[10px] text-[var(--text-3)]">
+            Ref: {protocol.citation}
+          </span>
+        </div>
+
+        {/* Breath Visualizer */}
+        <div className="h-52 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col items-center justify-center relative overflow-hidden">
+          <div
+            className={`rounded-full border-4 flex flex-col items-center justify-center transition-all duration-700 ${ringSizeClass}`}
+          >
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text)] text-center px-2">
+              {breathState.phase}
+            </span>
+            <span className="text-3xl font-semibold font-mono text-[var(--ember-text)] tabular-nums">
+              {breathState.secondsRemaining}
             </span>
           </div>
 
-          <div className="absolute bottom-3 text-xs font-medium text-[#859A90] light:text-[#5C655E]">
-            Cycles Completed: <span className="text-[#F4F7F4] font-bold light:text-[#1C221E]">{cyclesCompleted}</span>
+          <div className="absolute bottom-3 text-xs font-medium text-[var(--text-2)] tabular-nums">
+            Cycles completed:{' '}
+            <span className="text-[var(--text)] font-semibold">{breathState.cyclesCompleted}</span>
           </div>
         </div>
 
         {/* Controls */}
         <div className="flex items-center gap-3">
           <button
+            type="button"
             onClick={() => setIsPlaying(!isPlaying)}
-            className="flex-1 py-3 px-4 rounded-xl bg-[#242D29] border border-[#384A41] text-[#F4F7F4] font-bold text-sm flex items-center justify-center gap-2 hover:border-[#3D7D62] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
+            className="flex-1 min-h-[44px] py-2.5 px-4 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] font-semibold text-sm flex items-center justify-center gap-2 hover:border-[var(--line-strong)]"
           >
-            {isPlaying ? <Pause className="w-4 h-4 text-[#E5A93C]" /> : <Play className="w-4 h-4 text-[#3D7D62]" />}
+            {isPlaying ? (
+              <Pause className="w-4 h-4 text-[var(--ember-text)] stroke-[1.75]" />
+            ) : (
+              <Play className="w-4 h-4 text-[var(--ok)] stroke-[1.75]" />
+            )}
             <span>{isPlaying ? 'Pause' : 'Resume'}</span>
           </button>
           <button
-            onClick={() => {
-              setCyclesCompleted(0);
-              setPhase('Inhale');
-              setPhaseSeconds(getPhaseTiming(technique).Inhale);
-            }}
-            className="p-3 rounded-xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] light:bg-[#EFECE6] light:border-[#E5E3DA]"
+            type="button"
+            onClick={() => setBreathState(createInitialBreathState(technique))}
+            aria-label="Reset breath session"
+            className="min-w-[44px] min-h-[44px] p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center"
             title="Reset"
           >
-            <RotateCcw className="w-4 h-4" />
+            <RotateCcw className="w-4 h-4 stroke-[1.75]" />
           </button>
         </div>
 
         <button
+          type="button"
           onClick={handleFinish}
-          className="w-full py-3 rounded-xl bg-[#2D6A4F] text-white font-bold text-sm hover:bg-[#22533E] transition-colors shadow-md light:bg-[#2D6A4F]"
+          className="w-full min-h-[44px] py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-semibold text-sm hover:opacity-90 transition-opacity tabular-nums"
         >
-          Complete Session (+20 XP, +2 🪙)
+          Complete Session (+20 XP, +2 Coins)
         </button>
       </div>
     </div>

@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Clock, Dumbbell, CheckCircle2, Award, Calendar, BarChart3 } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
+import { DateUtils } from '../../utils/dateUtils';
 
 export const MultiHeatMapMatrix: React.FC = () => {
   const { state } = useApp();
@@ -17,11 +18,8 @@ export const MultiHeatMapMatrix: React.FC = () => {
   // Generate days array based on chosen timeframe
   const matrixDays = useMemo(() => {
     const days: string[] = [];
-    const today = new Date();
     for (let i = timeframeDays - 1; i >= 0; i--) {
-      const d = new Date(today);
-      d.setDate(today.getDate() - i);
-      days.push(d.toISOString().split('T')[0]);
+      days.push(DateUtils.daysAgoStr(i));
     }
     return days;
   }, [timeframeDays]);

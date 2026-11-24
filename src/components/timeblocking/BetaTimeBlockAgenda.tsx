@@ -33,6 +33,7 @@ import {
   BetaBlockStatus,
 } from '../../utils/betaViewModels';
 import { calculateEndTime, parseTimeMinutes } from '../../utils/timeBlockingEngine';
+import { computeCircadianWindows, evaluateCircadianStatus } from '../../utils/circadianSleep';
 
 interface BetaTimeBlockAgendaProps {
   selectedDate: string;
@@ -88,6 +89,15 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
   const agendaVm = useMemo(() => {
     return buildTimeBlockAgendaViewModel(appState, selectedDate);
   }, [appState, selectedDate, tasks]);
+
+  const circadianBanner = useMemo(() => {
+    if (!isToday) return null;
+    const bed = appState.circadianConfig?.bedTimeStr || '23:00';
+    const wake = appState.circadianConfig?.wakeTimeStr || '07:00';
+    const status = evaluateCircadianStatus(DateUtils.nowTimeStr(), bed, wake);
+    const windows = computeCircadianWindows(bed, wake);
+    return { status, windows };
+  }, [isToday, appState.circadianConfig]);
 
   // 7-day phone day strip centered around selectedDate (-2 .. +4 days)
   const dayStripDates = useMemo(() => {
@@ -497,6 +507,23 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
           </button>
         ))}
       </div>
+
+      {/* Compact Chronobiology Timing Strip (Today only) */}
+      {circadianBanner && (
+        <div className="px-3.5 py-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-between gap-2 flex-wrap text-[11px]">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="font-semibold text-[var(--ember-text)] shrink-0">
+              {circadianBanner.status.zoneTitle}
+            </span>
+            <span className="text-[var(--text-2)] truncate">
+              · Peak {circadianBanner.windows.peakCognitiveStart}–{circadianBanner.windows.peakCognitiveEnd}
+            </span>
+          </div>
+          <span className="font-mono tabular-nums text-[var(--text-2)] shrink-0">
+            Dip {circadianBanner.windows.postPrandialDipStart}–{circadianBanner.windows.postPrandialDipEnd} · Wind-down {circadianBanner.windows.windDownStartTime}
+          </span>
+        </div>
+      )}
 
       {/* Undo Delete Banner */}
       {lastDeletedBlock && (

@@ -19,6 +19,7 @@ import {
   Award
 } from 'lucide-react';
 import { createInitialTransformationDomains } from '../../services/relationshipEngine';
+import { DateUtils } from '../../utils/dateUtils';
 
 interface TransformationCycleModalProps {
   isOpen: boolean;
@@ -48,7 +49,7 @@ export const TransformationCycleModal: React.FC<TransformationCycleModalProps> =
   const [selectedDomainIds, setSelectedDomainIds] = useState<string[]>(
     allDomains.slice(0, 2).map(d => d.id)
   );
-  const [startDate, setStartDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [startDate, setStartDate] = useState<string>(DateUtils.todayStr());
   const [reflectionNotes, setReflectionNotes] = useState<string>('');
 
   // Review Active Cycle State
@@ -113,31 +114,33 @@ export const TransformationCycleModal: React.FC<TransformationCycleModalProps> =
   const progressPercent = Math.min(100, Math.round((elapsedDays / totalDays) * 100));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-      <div className="relative w-full max-w-lg max-h-[90vh] flex flex-col rounded-3xl bg-[#18201B]/95 border border-[#384A41] shadow-2xl text-[#F4F7F4] overflow-hidden light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75">
+      <div className="relative w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] text-[var(--text)] overflow-hidden">
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-[#384A41]/60 flex items-center justify-between gap-3 bg-gradient-to-r from-[#242D29]/60 to-[#1B211E]/80">
+        <div className="p-4 sm:p-5 border-b border-[var(--line)] flex items-center justify-between gap-3 bg-[var(--surface)]">
           <div className="flex items-center gap-2.5">
-            <span className="text-2xl p-2 rounded-2xl bg-[#25322B] border border-[#3D7D62]/40 shadow-xs">
-              🌟
-            </span>
+            <div className="w-10 h-10 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-[var(--ember)] shrink-0">
+              <Compass className="w-5 h-5" />
+            </div>
             <div>
-              <h2 className="text-base font-black text-[#F4F7F4] light:text-[#1C221E]">
+              <h2 className="text-base font-medium text-[var(--text)]">
                 {activeCycle ? 'Transformation Cycle Review' : 'Start Transformation Cycle'}
               </h2>
-              <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+              <p className="text-xs text-[var(--text-2)]">
                 {activeCycle
                   ? 'Reflect without judgment — continue, adapt, or complete your sprint'
-                  : 'Flexible 7, 30, 60 or 90-day intentional growth horizons (Zero punishment)'}
+                  : 'Flexible 7, 30, 60 or 90-day intentional growth horizons'}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               onClose();
             }}
-            className="w-9 h-9 rounded-2xl bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-white flex items-center justify-center transition-all hover:scale-105 active:scale-95"
+            aria-label="Close transformation cycle modal"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>
@@ -148,23 +151,23 @@ export const TransformationCycleModal: React.FC<TransformationCycleModalProps> =
           {activeCycle ? (
             /* ACTIVE CYCLE REVIEW VIEW */
             <div className="space-y-4">
-              <div className="p-4 rounded-2xl bg-[#1B2420] border border-[#384A41] space-y-3">
-                <div className="flex items-center justify-between">
+              <div className="p-4 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] space-y-3">
+                <div className="flex items-center justify-between tabular-nums">
                   <div>
-                    <span className="text-[10px] font-mono text-[#06B6D4] font-bold uppercase">
+                    <span className="text-xs font-mono text-[var(--cat-mind)] font-medium uppercase">
                       {activeCycle.cycleDuration}-Day Active Cycle
                     </span>
-                    <h3 className="text-xs font-bold text-white mt-0.5">
+                    <h3 className="text-xs font-medium text-[var(--text)] mt-0.5">
                       Day {elapsedDays} of {totalDays}
                     </h3>
                   </div>
-                  <span className="text-xs font-mono font-bold text-[#10B981]">
+                  <span className="text-xs font-mono font-medium text-[var(--ok)]">
                     {progressPercent}% Elapsed
                   </span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-[#121614] overflow-hidden">
+                <div className="w-full h-2 rounded-full bg-[var(--surface)] border border-[var(--line)] overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-[#06B6D4] to-[#10B981] transition-all duration-300"
+                    className="h-full bg-[var(--ok)] transition-all duration-300"
                     style={{ width: `${progressPercent}%` }}
                   />
                 </div>
@@ -172,7 +175,7 @@ export const TransformationCycleModal: React.FC<TransformationCycleModalProps> =
 
               {/* Chosen Domains */}
               <div>
-                <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider block mb-2">
+                <label className="text-xs font-medium text-[var(--text-2)] uppercase tracking-wider block mb-2">
                   Focus Domains
                 </label>
                 <div className="flex flex-wrap gap-2">
@@ -182,9 +185,9 @@ export const TransformationCycleModal: React.FC<TransformationCycleModalProps> =
                     return (
                       <span
                         key={dId}
-                        className="py-1 px-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#F4F7F4] flex items-center gap-1.5"
+                        className="py-1 px-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] flex items-center gap-1.5"
                       >
-                        <span>{dom.icon}</span>
+                        {dom.icon && <span>{dom.icon}</span>}
                         <span>{dom.name}</span>
                       </span>
                     );
@@ -192,9 +195,9 @@ export const TransformationCycleModal: React.FC<TransformationCycleModalProps> =
                 </div>
               </div>
 
-              {/* Completion / Adjustment Options (Section 5.3: continue, change, pause, finish) */}
+              {/* Completion / Adjustment Options */}
               <div className="space-y-2">
-                <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider block">
+                <label className="text-xs font-medium text-[var(--text-2)] uppercase tracking-wider block">
                   How would you like to proceed?
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -202,7 +205,7 @@ export const TransformationCycleModal: React.FC<TransformationCycleModalProps> =
                     { id: 'continue', label: 'Keep Going', desc: 'Maintain current cadence' },
                     { id: 'change', label: 'Change Focus', desc: 'Swap target domains' },
                     { id: 'pause', label: 'Gentle Pause', desc: 'Rest without penalty' },
-                    { id: 'finish', label: 'Finish Cycle', desc: 'Claim reward & conclude' },
+                    { id: 'finish', label: 'Finish Cycle', desc: 'Complete cycle' },
                   ].map(opt => (
                     <button
                       key={opt.id}
@@ -211,21 +214,24 @@ export const TransformationCycleModal: React.FC<TransformationCycleModalProps> =
                         soundManager.playChime('click');
                         setReviewChoice(opt.id as CycleCompletionChoice);
                       }}
-                      className={`p-2.5 rounded-2xl text-left border transition-all ${
+                      aria-pressed={reviewChoice === opt.id}
+                      className={`min-h-[44px] p-2.5 rounded-xl text-left border transition-colors ${
                         reviewChoice === opt.id
-                          ? 'bg-[#3D7D62]/30 border-[#3D7D62] text-white shadow-xs'
-                          : 'bg-[#121614] border-[#384A41] text-[#859A90] hover:text-[#F4F7F4]'
+                          ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
+                          : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
                       }`}
                     >
-                      <div className="text-xs font-bold text-[#F4F7F4]">{opt.label}</div>
-                      <div className="text-[10px] text-[#859A90] mt-0.5">{opt.desc}</div>
+                      <div className="text-xs font-medium">{opt.label}</div>
+                      <div className={`text-[11px] mt-0.5 ${reviewChoice === opt.id ? 'opacity-80' : 'text-[var(--text-2)]'}`}>
+                        {opt.desc}
+                      </div>
                     </button>
                   ))}
                 </div>
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider block mb-1">
+                <label className="text-xs font-medium text-[var(--text-2)] uppercase tracking-wider block mb-1">
                   Reflection Note (Optional)
                 </label>
                 <textarea
@@ -233,16 +239,17 @@ export const TransformationCycleModal: React.FC<TransformationCycleModalProps> =
                   onChange={e => setReviewReflection(e.target.value)}
                   rows={2}
                   placeholder="What worked well during this stretch? What felt sustainable?"
-                  className="w-full p-2.5 rounded-xl bg-[#121614] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] outline-hidden resize-none"
+                  className="w-full p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--line-strong)] outline-hidden resize-none"
                 />
               </div>
 
               <button
+                type="button"
                 onClick={handleCompleteReview}
-                className="w-full py-2.5 rounded-xl bg-[#3D7D62] text-white text-xs font-bold hover:bg-[#2D6A4F] transition-all shadow-md active:scale-98 flex items-center justify-center gap-1.5"
+                className="min-h-[44px] w-full py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-medium hover:opacity-90 flex items-center justify-center gap-1.5"
               >
                 <Award className="w-4 h-4" />
-                <span>Save Review (+50 XP, +10 🪙)</span>
+                <span>Save Review</span>
               </button>
             </div>
           ) : (
@@ -250,10 +257,10 @@ export const TransformationCycleModal: React.FC<TransformationCycleModalProps> =
             <form onSubmit={handleStartCycle} className="space-y-4">
               {/* Duration Selector */}
               <div>
-                <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider block mb-1.5">
+                <label className="text-xs font-medium text-[var(--text-2)] uppercase tracking-wider block mb-1.5">
                   Cycle Duration (Planning Interval)
                 </label>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 tabular-nums">
                   {[
                     { id: 7, label: '7-Day Sprint' },
                     { id: 30, label: '30 Days' },
@@ -264,10 +271,11 @@ export const TransformationCycleModal: React.FC<TransformationCycleModalProps> =
                       key={item.id}
                       type="button"
                       onClick={() => setDuration(item.id as TransformationCycleDuration)}
-                      className={`py-2 px-1 rounded-xl text-xs font-bold border transition-all text-center ${
+                      aria-pressed={duration === item.id}
+                      className={`min-h-[44px] py-2 px-2 rounded-xl text-xs font-medium border transition-colors text-center ${
                         duration === item.id
-                          ? 'bg-[#3D7D62] border-[#3D7D62] text-white shadow-xs'
-                          : 'bg-[#121614] border-[#384A41] text-[#859A90] hover:text-white'
+                          ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
+                          : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
                       }`}
                     >
                       {item.label}
@@ -279,14 +287,14 @@ export const TransformationCycleModal: React.FC<TransformationCycleModalProps> =
               {/* Domain Picker */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider">
+                  <label className="text-xs font-medium text-[var(--text-2)] uppercase tracking-wider">
                     Select 1 to 3 Focus Domains
                   </label>
-                  <span className="text-[10px] text-[#06B6D4] font-bold">
+                  <span className="text-xs text-[var(--cat-mind)] font-medium tabular-nums">
                     {selectedDomainIds.length} Selected
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-1.5 max-h-48 overflow-y-auto p-1 rounded-2xl bg-[#121614] border border-[#384A41]/50">
+                <div className="grid grid-cols-2 gap-1.5 max-h-48 overflow-y-auto p-1.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)]">
                   {allDomains.map(d => {
                     const isSelected = selectedDomainIds.includes(d.id);
                     return (
@@ -294,14 +302,15 @@ export const TransformationCycleModal: React.FC<TransformationCycleModalProps> =
                         key={d.id}
                         type="button"
                         onClick={() => toggleDomain(d.id)}
-                        className={`p-2 rounded-xl text-left border transition-all flex items-center gap-2 ${
+                        aria-pressed={isSelected}
+                        className={`min-h-[44px] p-2 rounded-xl text-left border transition-colors flex items-center gap-2 ${
                           isSelected
-                            ? 'bg-[#25322B] border-[#3D7D62] text-white'
-                            : 'bg-[#18201B]/50 border-transparent text-[#859A90] hover:text-white'
+                            ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
+                            : 'bg-[var(--surface)] border-transparent text-[var(--text-2)] hover:text-[var(--text)]'
                         }`}
                       >
-                        <span className="text-base shrink-0">{d.icon}</span>
-                        <span className="text-xs font-bold truncate">{d.name}</span>
+                        {d.icon && <span className="text-base shrink-0">{d.icon}</span>}
+                        <span className="text-xs font-medium truncate">{d.name}</span>
                       </button>
                     );
                   })}
@@ -310,20 +319,20 @@ export const TransformationCycleModal: React.FC<TransformationCycleModalProps> =
 
               {/* Start Date */}
               <div>
-                <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider block mb-1">
+                <label className="text-xs font-medium text-[var(--text-2)] uppercase tracking-wider block mb-1">
                   Start Date
                 </label>
                 <input
                   type="date"
                   value={startDate}
                   onChange={e => setStartDate(e.target.value)}
-                  className="w-full py-2 px-3 rounded-xl bg-[#121614] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] outline-hidden"
+                  className="w-full min-h-[44px] py-2 px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-mono tabular-nums text-[var(--text)] focus:border-[var(--line-strong)] outline-hidden"
                 />
               </div>
 
               {/* Vision / Intentions */}
               <div>
-                <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider block mb-1">
+                <label className="text-xs font-medium text-[var(--text-2)] uppercase tracking-wider block mb-1">
                   Sprint Purpose / Key Intention
                 </label>
                 <textarea
@@ -331,16 +340,16 @@ export const TransformationCycleModal: React.FC<TransformationCycleModalProps> =
                   onChange={e => setReflectionNotes(e.target.value)}
                   rows={2}
                   placeholder="What is your main priority for this period? (e.g. Master sleep wind-down and posture resets)"
-                  className="w-full p-2.5 rounded-xl bg-[#121614] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] outline-hidden resize-none"
+                  className="w-full p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--line-strong)] outline-hidden resize-none"
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full py-2.5 rounded-xl bg-[#3D7D62] text-white text-xs font-bold hover:bg-[#2D6A4F] transition-all shadow-md active:scale-98 flex items-center justify-center gap-1.5"
+                className="min-h-[44px] w-full py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-medium hover:opacity-90 flex items-center justify-center gap-1.5"
               >
-                <Sparkles className="w-4 h-4 text-[#FDE68A]" />
-                <span>Launch Transformation Cycle (+30 XP)</span>
+                <Sparkles className="w-4 h-4" />
+                <span>Launch Transformation Cycle</span>
               </button>
             </form>
           )}

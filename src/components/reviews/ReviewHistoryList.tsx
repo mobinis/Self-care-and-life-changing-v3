@@ -10,9 +10,11 @@ import {
   Clock,
   Flame,
   CheckCircle2,
-  Tag,
-  Star,
-  Plus
+  Plus,
+  Compass,
+  Trophy,
+  AlertTriangle,
+  BookOpen
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { PeriodReviewEntry, ReviewPeriodType } from '../../types';
@@ -38,63 +40,70 @@ export const ReviewDueBanner: React.FC<ReviewDueBannerProps> = ({ status, onStar
 
   return (
     <div
-      className={`p-4 rounded-3xl border shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 transition-all ${
+      className={`p-4 rounded-3xl border bg-[var(--bg-surface)] flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 transition-colors ${
         isMonthly
-          ? 'bg-gradient-to-r from-[#2A2111]/90 via-[#1F1B12]/90 to-[#18201C]/90 border-[#E5A93C]/50'
+          ? 'border-[var(--warn)]'
           : isOverdue
-          ? 'bg-gradient-to-r from-[#2A1818]/90 via-[#201818]/90 to-[#18201C]/90 border-[#EF4444]/50'
-          : 'bg-gradient-to-r from-[#173024]/90 via-[#18261F]/90 to-[#18201C]/90 border-[#34D399]/40'
+          ? 'border-[var(--danger)]'
+          : 'border-[var(--good)]'
       }`}
     >
       <div className="flex items-start gap-3">
         <div
-          className={`w-10 h-10 rounded-2xl flex items-center justify-center text-xl shrink-0 ${
+          className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 bg-[var(--bg-raised)] border ${
             isMonthly
-              ? 'bg-[#E5A93C]/20 border border-[#E5A93C]/30 text-[#E5A93C]'
+              ? 'border-[var(--warn)] text-[var(--warn)]'
               : isOverdue
-              ? 'bg-[#EF4444]/20 border border-[#EF4444]/30 text-[#F87171]'
-              : 'bg-[#10B981]/20 border border-[#10B981]/30 text-[#34D399]'
+              ? 'border-[var(--danger)] text-[var(--danger)]'
+              : 'border-[var(--good)] text-[var(--good)]'
           }`}
         >
-          {isMonthly ? '🪐' : isOverdue ? '⏳' : '🪞'}
+          {isMonthly ? (
+            <Calendar className="w-5 h-5" />
+          ) : isOverdue ? (
+            <Clock className="w-5 h-5" />
+          ) : (
+            <BookOpen className="w-5 h-5" />
+          )}
         </div>
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="text-sm font-black text-[#F4F7F4] light:text-[#1C221E]">
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
               {status.title}
             </h3>
             {isOverdue && (
-              <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-[#EF4444]/20 text-[#F87171] font-bold border border-[#EF4444]/30">
+              <span className="text-[10px] font-mono tabular-nums uppercase px-2 py-0.5 rounded-full bg-[var(--bg-raised)] text-[var(--danger)] font-semibold border border-[var(--danger)]">
                 {status.daysOverdue}d Overdue
               </span>
             )}
             <span
-              className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold ${
+              className={`text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-full font-semibold bg-[var(--bg-raised)] border ${
                 isMonthly
-                  ? 'bg-[#E5A93C]/15 text-[#E5A93C] border border-[#E5A93C]/30'
-                  : 'bg-[#10B981]/15 text-[#34D399] border border-[#10B981]/30'
+                  ? 'text-[var(--warn)] border-[var(--warn)]'
+                  : 'text-[var(--good)] border-[var(--good)]'
               }`}
             >
               +{isMonthly ? '100' : '50'} XP
             </span>
           </div>
-          <p className="text-xs text-[#859A90] light:text-[#5C655E] mt-1 max-w-xl">
+          <p className="text-xs text-[var(--text-muted)] mt-1 max-w-xl">
             {status.message}
           </p>
         </div>
       </div>
 
       <button
+        type="button"
         onClick={() => {
           soundManager.playChime('click');
           onStart(status.periodType);
         }}
-        className={`px-4 py-2.5 rounded-2xl text-xs font-bold font-mono tracking-wide transition-all shadow-md active:scale-95 shrink-0 flex items-center justify-center gap-1.5 ${
+        className={`min-h-[44px] px-4 rounded-2xl text-xs font-semibold tracking-wide transition-opacity hover:opacity-90 shrink-0 flex items-center justify-center gap-1.5 ${
           isMonthly
-            ? 'bg-[#E5A93C] text-black hover:bg-[#F59E0B]'
+            ? 'bg-[var(--warn)] text-black'
             : isOverdue
-            ? 'bg-[#EF4444] text-white hover:bg-[#DC2626]'
-            : 'bg-[#10B981] text-black hover:bg-[#34D399]'
+            ? 'bg-[var(--danger)] text-white'
+            : 'bg-[var(--primary)] text-[var(--on-primary)]'
         }`}
       >
         <span>Begin {isMonthly ? 'Monthly Audit' : 'Synthesis'}</span>
@@ -111,111 +120,121 @@ export const RollingStreakRecapCard: React.FC<{ recap: RollingStreakRecap }> = (
   const selectedDay = selectedDayIndex !== null ? recap.days[selectedDayIndex] : null;
 
   return (
-    <div className="p-4 rounded-3xl bg-[#1B211E]/90 border border-[#384A41]/80 shadow-md light:bg-white light:border-[#E5E3DA]">
-      <div
-        className="flex items-center justify-between cursor-pointer select-none"
+    <div className="p-4 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+      <button
+        type="button"
         onClick={() => setIsCollapsed(!isCollapsed)}
+        aria-expanded={!isCollapsed}
+        className="w-full min-h-[44px] flex items-center justify-between gap-2 text-left select-none"
       >
         <div className="flex items-center gap-2">
-          <Flame className="w-4 h-4 text-[#F59E0B]" />
+          <Flame className="w-4 h-4 text-[var(--warn)] shrink-0" />
           <div>
-            <h3 className="text-sm font-bold text-[#F4F7F4] light:text-[#1C221E]">
-              4-Week Momentum Matrix
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+              4-Week Consistency Matrix
             </h3>
-            <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
-              Rolling 28-day cross-pillar activity & rhythm consistency
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Rolling 28-day cross-pillar activity and active rhythm
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="hidden sm:flex items-center gap-1.5 font-mono text-xs text-[#859A90]">
-            <span>Current: <strong className="text-[#34D399] tabular-nums">{recap.currentStreak}d</strong></span>
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden sm:flex items-center gap-1.5 font-mono text-xs text-[var(--text-muted)] tabular-nums">
+            <span>
+              Current: <strong className="text-[var(--good)]">{recap.currentStreak}d</strong>
+            </span>
             <span>·</span>
-            <span>Best: <strong className="text-[#F4F7F4] light:text-[#1C221E] tabular-nums">{recap.bestStreak}d</strong></span>
+            <span>
+              Best: <strong className="text-[var(--text-primary)]">{recap.bestStreak}d</strong>
+            </span>
             <span>·</span>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#10B981]/15 text-[#34D399] font-bold border border-[#10B981]/30 tabular-nums">
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--bg-raised)] text-[var(--good)] font-semibold border border-[var(--good)]">
               {recap.adherencePercent}%
             </span>
           </div>
-          <button
-            type="button"
-            className="p-1 rounded-lg text-[#859A90] hover:text-[#F4F7F4] transition-colors"
-            aria-label={isCollapsed ? 'Expand matrix' : 'Collapse matrix'}
-          >
+          <span className="p-1.5 rounded-lg text-[var(--text-muted)]">
             {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
-          </button>
+          </span>
         </div>
-      </div>
+      </button>
 
       {!isCollapsed && (
-        <div className="mt-3 pt-3 border-t border-[#384A41]/40">
+        <div className="mt-3 pt-3 border-t border-[var(--border-subtle)]">
           {/* 28-Day Grid */}
           <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
             {recap.days.map((day, idx) => {
               const isSelected = selectedDayIndex === idx;
-              let bg = 'bg-[#242D29] light:bg-[#EAE7DD]';
-              if (day.intensity === 1) bg = 'bg-[#144534] text-[#A7F3D0]';
-              else if (day.intensity === 2) bg = 'bg-[#059669] text-white';
-              else if (day.intensity === 3) bg = 'bg-[#34D399] text-black shadow-[0_0_8px_rgba(52,211,153,0.3)]';
+              let bgClass = 'bg-[var(--bg-raised)] text-[var(--text-muted)] border-[var(--border-subtle)]';
+              if (day.intensity === 1) {
+                bgClass = 'bg-[var(--primary)]/30 text-[var(--text-primary)] border-[var(--primary)]/50';
+              } else if (day.intensity === 2) {
+                bgClass = 'bg-[var(--primary)]/65 text-[var(--on-primary)] border-[var(--primary)]';
+              } else if (day.intensity === 3) {
+                bgClass = 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]';
+              }
 
               return (
-                <div
+                <button
+                  type="button"
                   key={day.date}
                   onClick={() => setSelectedDayIndex(isSelected ? null : idx)}
-                  className={`h-9 rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all border ${
-                    isSelected ? 'ring-2 ring-[#34D399] scale-105 z-10' : 'border-transparent hover:scale-102'
-                  } ${bg}`}
+                  aria-label={`${day.date}: ${day.pillars.join(', ') || 'No activity'}`}
+                  aria-pressed={isSelected}
+                  className={`min-h-[44px] rounded-xl flex flex-col items-center justify-center transition-colors border ${
+                    isSelected ? 'ring-2 ring-[var(--ember)] z-10' : ''
+                  } ${bgClass}`}
                   title={`${day.date}: ${day.pillars.join(', ') || 'No activity'}`}
                 >
-                  <span className="text-[10px] font-mono font-bold">{day.date.slice(-2)}</span>
+                  <span className="text-[11px] font-mono tabular-nums font-semibold">{day.date.slice(-2)}</span>
                   <div className="flex gap-0.5 mt-0.5">
                     {day.pillars.slice(0, 3).map((_, pIdx) => (
                       <span
                         key={pIdx}
-                        className="w-1 h-1 rounded-full bg-current opacity-70"
+                        className="w-1 h-1 rounded-full bg-current opacity-80"
                       />
                     ))}
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
 
           {/* Day Inspection Detail Bar */}
           {selectedDay && (
-            <div className="mt-3 p-2.5 rounded-xl bg-[#18201C] border border-[#384A41]/60 flex items-center justify-between text-xs text-[#859A90] light:bg-[#FAF9F5] light:border-[#E5E3DA]">
+            <div className="mt-3 p-2.5 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-muted)] flex-wrap gap-2">
               <div className="flex items-center gap-2">
-                <span className="font-mono font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                <span className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">
                   {selectedDay.date}
                 </span>
                 <span>·</span>
                 <span>
                   {selectedDay.pillars.length > 0
                     ? `Pillars: ${selectedDay.pillars.join(' · ')}`
-                    : 'Rest / Inactive'}
+                    : 'Rest / No activity logged'}
                 </span>
               </div>
-              <span className="font-mono text-[11px] text-[#34D399]">
+              <span className="font-mono tabular-nums text-[11px] text-[var(--good)]">
                 {selectedDay.count} logged actions
               </span>
             </div>
           )}
 
           {/* Legend and Summary Stats */}
-          <div className="mt-3 flex items-center justify-between text-[11px] text-[#859A90] light:text-[#5C655E] flex-wrap gap-2">
+          <div className="mt-3 flex items-center justify-between text-[11px] text-[var(--text-muted)] flex-wrap gap-2">
             <div className="flex items-center gap-2">
               <span>Intensity:</span>
               <div className="flex items-center gap-1">
-                <div className="w-2.5 h-2.5 rounded bg-[#242D29] light:bg-[#EAE7DD]" title="Inactive" />
-                <div className="w-2.5 h-2.5 rounded bg-[#144534]" title="1 Pillar" />
-                <div className="w-2.5 h-2.5 rounded bg-[#059669]" title="2 Pillars" />
-                <div className="w-2.5 h-2.5 rounded bg-[#34D399]" title="3+ Pillars" />
+                <div className="w-2.5 h-2.5 rounded bg-[var(--bg-raised)] border border-[var(--border-subtle)]" title="Inactive" />
+                <div className="w-2.5 h-2.5 rounded bg-[var(--primary)]/30" title="1 Pillar" />
+                <div className="w-2.5 h-2.5 rounded bg-[var(--primary)]/65" title="2 Pillars" />
+                <div className="w-2.5 h-2.5 rounded bg-[var(--primary)]" title="3+ Pillars" />
               </div>
             </div>
 
-            <div className="font-mono">
-              <span className="text-[#34D399] font-bold">{recap.activeDaysCount}</span> of {recap.totalDays} days active ({recap.adherencePercent}%)
+            <div className="font-mono tabular-nums">
+              <span className="text-[var(--good)] font-semibold">{recap.activeDaysCount}</span> of{' '}
+              {recap.totalDays} days active ({recap.adherencePercent}%)
             </div>
           </div>
         </div>
@@ -248,16 +267,14 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
     setExpandedReviewId(prev => (prev === id ? null : id));
   };
 
-  const handleCopy = (r: PeriodReviewEntry, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleCopy = (r: PeriodReviewEntry) => {
     soundManager.playChime('click');
     const md = generateReviewMarkdownExport(r);
     navigator.clipboard.writeText(md);
-    showToast('📋 Review copied as Markdown!');
+    showToast('Review copied as Markdown.');
   };
 
-  const handleDownload = (r: PeriodReviewEntry, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleDownload = (r: PeriodReviewEntry) => {
     soundManager.playChime('click');
     const md = generateReviewMarkdownExport(r);
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
@@ -269,11 +286,10 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast('💾 Review downloaded!');
+    showToast('Review downloaded.');
   };
 
-  const handleDelete = (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleDelete = (id: string) => {
     if (deleteConfirmId === id) {
       deletePeriodReview(id);
       setDeleteConfirmId(null);
@@ -286,14 +302,19 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
   const weeklyDue = isReviewDue(state, 'weekly');
   const monthlyDue = isReviewDue(state, 'monthly');
   const streakRecap = computeRollingStreakRecap(state, 28);
-  const activeDue = monthlyDue.isDue && monthlyDue.daysOverdue >= weeklyDue.daysOverdue ? monthlyDue : (weeklyDue.isDue ? weeklyDue : (monthlyDue.isDue ? monthlyDue : null));
+  const activeDue =
+    monthlyDue.isDue && monthlyDue.daysOverdue >= weeklyDue.daysOverdue
+      ? monthlyDue
+      : weeklyDue.isDue
+      ? weeklyDue
+      : monthlyDue.isDue
+      ? monthlyDue
+      : null;
 
   return (
     <div className="flex flex-col gap-4">
       {/* Review Due Schedule Reminder Banner */}
-      {activeDue && (
-        <ReviewDueBanner status={activeDue} onStart={onStartReview} />
-      )}
+      {activeDue && <ReviewDueBanner status={activeDue} onStart={onStartReview} />}
 
       {/* 4-Week Rolling Streak Recap Matrix */}
       <RollingStreakRecapCard recap={streakRecap} />
@@ -302,20 +323,20 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
       <WeeklySystemReviewCard />
 
       {/* Top Action & Filter Controls */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#1B211E] border border-[#384A41] light:bg-white light:border-[#E5E3DA]">
-        {/* Filter Pills */}
-        <div className="flex items-center gap-1">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+        <div className="flex items-center gap-1.5 flex-wrap">
           {(['all', 'weekly', 'monthly'] as const).map(tab => (
             <button
+              type="button"
               key={tab}
               onClick={() => {
                 soundManager.playChime('click');
                 setFilterType(tab);
               }}
-              className={`py-1.5 px-3 rounded-xl text-xs font-bold capitalize transition-all ${
+              className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold capitalize transition-colors border ${
                 filterType === tab
-                  ? 'bg-[#3D7D62] text-white shadow-xs'
-                  : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
+                  : 'bg-[var(--bg-raised)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
               {tab === 'all' ? 'All Reviews' : `${tab} Only`}
@@ -323,24 +344,25 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
           ))}
         </div>
 
-        {/* Start Review Buttons */}
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               onStartReview('weekly');
             }}
-            className="flex-1 sm:flex-none py-1.5 px-3 rounded-xl bg-[#2A5643] border border-[#3D7D62] text-white text-xs font-bold hover:bg-[#3D7D62] flex items-center justify-center gap-1.5 shadow-xs transition-all active:scale-95"
+            className="flex-1 sm:flex-none min-h-[44px] px-3.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 flex items-center justify-center gap-1.5 transition-opacity"
           >
-            <Plus className="w-3.5 h-3.5 stroke-[3]" />
+            <Plus className="w-3.5 h-3.5" />
             <span>Weekly Review</span>
           </button>
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               onStartReview('monthly');
             }}
-            className="flex-1 sm:flex-none py-1.5 px-3 rounded-xl bg-[#2E2308] border border-[#E5A93C] text-[#E5A93C] text-xs font-bold hover:bg-[#3D2E0A] flex items-center justify-center gap-1.5 shadow-xs transition-all active:scale-95"
+            className="flex-1 sm:flex-none min-h-[44px] px-3.5 rounded-xl bg-[var(--bg-raised)] border border-[var(--warn)] text-[var(--warn)] text-xs font-semibold hover:bg-[var(--bg-canvas)] flex items-center justify-center gap-1.5 transition-colors"
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>Monthly Review</span>
@@ -350,22 +372,23 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
 
       {/* Reviews List */}
       {filteredReviews.length === 0 ? (
-        <div className="p-8 rounded-3xl bg-[#1B211E] border border-[#384A41] text-center flex flex-col items-center justify-center gap-3 light:bg-white light:border-[#E5E3DA]">
-          <div className="w-12 h-12 rounded-2xl bg-[#242D29] text-2xl flex items-center justify-center text-[#859A90] light:bg-[#EFECE6]">
-            🪞
+        <div className="p-8 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center flex flex-col items-center justify-center gap-3">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-muted)]">
+            <BookOpen className="w-6 h-6" />
           </div>
           <div>
-            <h4 className="text-sm font-bold text-[#F4F7F4] light:text-[#1C221E]">
+            <h4 className="text-sm font-semibold text-[var(--text-primary)]">
               No Reflection Reviews Yet
             </h4>
-            <p className="text-xs text-[#859A90] light:text-[#5C655E] mt-1 max-w-sm">
-              Conduct your first weekly or monthly review to aggregate your deep focus time, habit streaks, workouts, and qualitative breakthroughs.
+            <p className="text-xs text-[var(--text-muted)] mt-1 max-w-sm">
+              Conduct your first weekly or monthly review to aggregate deep focus time, habit completions, workouts, and notes.
             </p>
           </div>
           <div className="flex gap-2 mt-2">
             <button
+              type="button"
               onClick={() => onStartReview('weekly')}
-              className="py-2 px-4 rounded-xl bg-[#3D7D62] text-white text-xs font-bold hover:bg-[#2D6A4F] transition-all shadow-md active:scale-95"
+              className="min-h-[44px] px-4 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 transition-opacity"
             >
               Start 7-Day Review (+50 XP)
             </button>
@@ -381,128 +404,166 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
             return (
               <div
                 key={r.id}
-                className={`rounded-2xl border transition-all overflow-hidden ${
-                  isMonthly
-                    ? 'bg-[#1B211E] border-[#E5A93C]/50 light:bg-white light:border-[#E5A93C]'
-                    : 'bg-[#1B211E] border-[#384A41] light:bg-white light:border-[#E5E3DA]'
+                className={`rounded-2xl border bg-[var(--bg-surface)] overflow-hidden transition-colors ${
+                  isMonthly ? 'border-[var(--warn)]' : 'border-[var(--border-subtle)]'
                 }`}
               >
-                {/* Header Card (Clickable to Expand) */}
-                <div
-                  onClick={() => handleToggleExpand(r.id)}
-                  className="p-4 cursor-pointer flex flex-col gap-3 hover:bg-[#242D29]/40 transition-colors light:hover:bg-[#F4F7F2]"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
+                {/* Header Row */}
+                <div className="p-4 flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleExpand(r.id)}
+                      aria-expanded={isExpanded}
+                      className="min-h-[44px] flex-1 flex items-center gap-2 text-left min-w-0"
+                    >
                       <span
-                        className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
+                        className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full border shrink-0 ${
                           isMonthly
-                            ? 'bg-[#2E2308] border border-[#E5A93C] text-[#E5A93C]'
-                            : 'bg-[#2A5643] border border-[#3D7D62] text-[#34D399]'
+                            ? 'bg-[var(--bg-raised)] border-[var(--warn)] text-[var(--warn)]'
+                            : 'bg-[var(--bg-raised)] border-[var(--good)] text-[var(--good)]'
                         }`}
                       >
                         {isMonthly ? 'Monthly Synthesis' : 'Weekly Review'}
                       </span>
-                      <span className="text-xs font-mono font-bold text-[#F4F7F4] light:text-[#1C221E]">
+                      <span className="text-xs font-mono tabular-nums font-semibold text-[var(--text-primary)] truncate">
                         {r.weekStartDate} → {r.weekEndDate}
                       </span>
-                    </div>
+                      <span className="text-[var(--text-muted)] ml-auto shrink-0">
+                        {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                      </span>
+                    </button>
 
-                    <div className="flex items-center gap-1.5">
-                      {/* Rating Stars */}
-                      <span className="text-xs text-[#E5A93C] font-mono mr-1">
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="text-xs text-[var(--warn)] font-mono tabular-nums mr-1">
                         {'★'.repeat(r.vitalityRating || 4)}
                       </span>
-                      {/* Quick Actions */}
                       <button
                         type="button"
-                        onClick={e => handleCopy(r, e)}
+                        onClick={() => handleCopy(r)}
+                        aria-label="Copy review as Markdown"
                         title="Copy Markdown"
-                        className="p-1.5 rounded-lg text-[#859A90] hover:text-[#F4F7F4] hover:bg-[#384A41] transition-all"
+                        className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-raised)] transition-colors"
                       >
-                        <Copy className="w-3.5 h-3.5" />
+                        <Copy className="w-4 h-4" />
                       </button>
                       <button
                         type="button"
-                        onClick={e => handleDownload(r, e)}
+                        onClick={() => handleDownload(r)}
+                        aria-label="Download review as Markdown"
                         title="Download Markdown"
-                        className="p-1.5 rounded-lg text-[#859A90] hover:text-[#F4F7F4] hover:bg-[#384A41] transition-all"
+                        className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-raised)] transition-colors"
                       >
-                        <Download className="w-3.5 h-3.5" />
+                        <Download className="w-4 h-4" />
                       </button>
-                      <button
-                        type="button"
-                        onClick={e => handleDelete(r.id, e)}
-                        title={deleteConfirmId === r.id ? 'Click again to confirm delete' : 'Delete Review'}
-                        className={`p-1.5 rounded-lg transition-all ${
-                          deleteConfirmId === r.id
-                            ? 'bg-[#EF4444] text-white'
-                            : 'text-[#859A90] hover:text-[#EF4444] hover:bg-[#384A41]'
-                        }`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                      <div className="text-[#859A90] ml-1">
-                        {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                      </div>
+                      {deleteConfirmId === r.id ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(r.id)}
+                            className="min-h-[44px] px-2.5 rounded-xl bg-[var(--danger)] text-white text-xs font-semibold"
+                          >
+                            Delete
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteConfirmId(null)}
+                            className="min-h-[44px] px-2.5 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[var(--text-muted)] text-xs font-semibold"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(r.id)}
+                          aria-label="Delete Review"
+                          title="Delete Review"
+                          className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--bg-raised)] transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
 
                   {/* Summary Metric Chips */}
                   {summary && (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-[#384A41]/40 text-[11px]">
-                      <div className="flex items-center gap-1 text-[#859A90]">
-                        <Clock className="w-3 h-3 text-[#34D399]" />
-                        <span>Focus: <strong className="text-[#F4F7F4] light:text-[#1C221E] font-mono">{formatMinutesToHoursMinutes(summary.focusMinutesCompleted)}</strong></span>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[var(--border-subtle)] text-[11px] tabular-nums">
+                      <div className="flex items-center gap-1.5 text-[var(--text-muted)]">
+                        <Clock className="w-3.5 h-3.5 text-[var(--good)] shrink-0" />
+                        <span>
+                          Focus:{' '}
+                          <strong className="text-[var(--text-primary)] font-mono">
+                            {formatMinutesToHoursMinutes(summary.focusMinutesCompleted)}
+                          </strong>
+                        </span>
                       </div>
-                      <div className="flex items-center gap-1 text-[#859A90]">
-                        <Flame className="w-3 h-3 text-[#E5A93C]" />
-                        <span>Habits: <strong className="text-[#F4F7F4] light:text-[#1C221E] font-mono">{summary.habitConsistencyPercent}%</strong></span>
+                      <div className="flex items-center gap-1.5 text-[var(--text-muted)]">
+                        <Flame className="w-3.5 h-3.5 text-[var(--warn)] shrink-0" />
+                        <span>
+                          Habits:{' '}
+                          <strong className="text-[var(--text-primary)] font-mono">
+                            {summary.habitConsistencyPercent}%
+                          </strong>
+                        </span>
                       </div>
-                      <div className="flex items-center gap-1 text-[#859A90]">
-                        <CheckCircle2 className="w-3 h-3 text-[#60A5FA]" />
-                        <span>Tasks: <strong className="text-[#F4F7F4] light:text-[#1C221E] font-mono">{summary.tasksCompletedCount}</strong></span>
+                      <div className="flex items-center gap-1.5 text-[var(--text-muted)]">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[var(--info)] shrink-0" />
+                        <span>
+                          Tasks:{' '}
+                          <strong className="text-[var(--text-primary)] font-mono">
+                            {summary.tasksCompletedCount}
+                          </strong>
+                        </span>
                       </div>
-                      <div className="flex items-center gap-1 text-[#859A90]">
-                        <Sparkles className="w-3 h-3 text-[#F472B6]" />
-                        <span>Workouts: <strong className="text-[#F4F7F4] light:text-[#1C221E] font-mono">{summary.workoutSessionsCount}</strong></span>
+                      <div className="flex items-center gap-1.5 text-[var(--text-muted)]">
+                        <Sparkles className="w-3.5 h-3.5 text-[var(--ember)] shrink-0" />
+                        <span>
+                          Workouts:{' '}
+                          <strong className="text-[var(--text-primary)] font-mono">
+                            {summary.workoutSessionsCount}
+                          </strong>
+                        </span>
                       </div>
                     </div>
                   )}
 
                   {/* Snippet of Wins */}
                   {r.winsText && !isExpanded && (
-                    <p className="text-xs text-[#859A90] line-clamp-1 italic">
-                      "{r.winsText}"
+                    <p className="text-xs text-[var(--text-muted)] line-clamp-1 italic">
+                      &ldquo;{r.winsText}&rdquo;
                     </p>
                   )}
                 </div>
 
                 {/* Expanded Details Section */}
                 {isExpanded && (
-                  <div className="p-4 bg-[#141816]/60 border-t border-[#384A41]/60 flex flex-col gap-3 text-xs light:bg-[#F9FAF8]">
+                  <div className="p-4 bg-[var(--bg-canvas)] border-t border-[var(--border-subtle)] flex flex-col gap-3 text-xs">
                     {/* Wins Section */}
                     <div>
-                      <h5 className="text-[11px] font-bold uppercase tracking-wider text-[#34D399] flex items-center gap-1 mb-1">
-                        <span>🏆 Wins & Breakthroughs</span>
+                      <h5 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--good)] flex items-center gap-1.5 mb-1">
+                        <Trophy className="w-3.5 h-3.5" />
+                        <span>Wins &amp; Breakthroughs</span>
                       </h5>
-                      <p className="text-xs text-[#F4F7F4] whitespace-pre-wrap light:text-[#1C221E]">
+                      <p className="text-xs text-[var(--text-primary)] whitespace-pre-wrap">
                         {r.winsText}
                       </p>
                     </div>
 
                     {/* Friction Section */}
                     {(r.frictionTags?.length > 0 || r.frictionNotes) && (
-                      <div className="pt-2 border-t border-[#384A41]/40">
-                        <h5 className="text-[11px] font-bold uppercase tracking-wider text-[#F87171] flex items-center gap-1 mb-1.5">
-                          <span>⚠️ Friction & Bottlenecks</span>
+                      <div className="pt-2 border-t border-[var(--border-subtle)]">
+                        <h5 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--danger)] flex items-center gap-1.5 mb-1.5">
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                          <span>Friction &amp; Bottlenecks</span>
                         </h5>
                         {r.frictionTags?.length > 0 && (
                           <div className="flex flex-wrap gap-1 mb-1.5">
                             {r.frictionTags.map(tag => (
                               <span
                                 key={tag}
-                                className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-[#EF4444]/15 border border-[#EF4444]/40 text-[#FCA5A5]"
+                                className="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-[var(--bg-raised)] border border-[var(--danger)] text-[var(--danger)]"
                               >
                                 {tag}
                               </span>
@@ -510,7 +571,7 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
                           </div>
                         )}
                         {r.frictionNotes && (
-                          <p className="text-xs text-[#859A90] whitespace-pre-wrap light:text-[#5C655E]">
+                          <p className="text-xs text-[var(--text-muted)] whitespace-pre-wrap">
                             {r.frictionNotes}
                           </p>
                         )}
@@ -519,17 +580,18 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
 
                     {/* Forward Commitments */}
                     {(r.nextPeriodCommitments || r.focusDomainName) && (
-                      <div className="pt-2 border-t border-[#384A41]/40">
-                        <h5 className="text-[11px] font-bold uppercase tracking-wider text-[#60A5FA] flex items-center gap-1 mb-1">
-                          <span>🧭 Forward Commitments</span>
+                      <div className="pt-2 border-t border-[var(--border-subtle)]">
+                        <h5 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--info)] flex items-center gap-1.5 mb-1">
+                          <Compass className="w-3.5 h-3.5" />
+                          <span>Forward Commitments</span>
                         </h5>
                         {r.focusDomainName && (
-                          <div className="text-[11px] font-bold text-[#E5A93C] mb-1">
+                          <div className="text-[11px] font-semibold text-[var(--warn)] mb-1">
                             Focus Domain: {r.focusDomainName}
                           </div>
                         )}
                         {r.nextPeriodCommitments && (
-                          <p className="text-xs text-[#F4F7F4] whitespace-pre-wrap light:text-[#1C221E]">
+                          <p className="text-xs text-[var(--text-primary)] whitespace-pre-wrap">
                             {r.nextPeriodCommitments}
                           </p>
                         )}
@@ -538,15 +600,15 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
 
                     {/* Domain Milestones Breakdown if present */}
                     {summary?.domainMilestonesHit && summary.domainMilestonesHit.length > 0 && (
-                      <div className="pt-2 border-t border-[#384A41]/40">
-                        <span className="text-[10px] font-bold text-[#859A90] uppercase block mb-1">
+                      <div className="pt-2 border-t border-[var(--border-subtle)]">
+                        <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase block mb-1">
                           Domain Milestones Hit:
                         </span>
                         <div className="flex flex-wrap gap-1.5">
                           {summary.domainMilestonesHit.map(d => (
                             <span
                               key={d.domainKey}
-                              className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-[#242D29] border border-[#384A41] text-[#34D399]"
+                              className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-md bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[var(--good)]"
                             >
                               {d.domainName}: {d.count}
                             </span>
@@ -555,9 +617,9 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between pt-2 border-t border-[#384A41]/40 text-[10px] text-[#859A90]">
+                    <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)] tabular-nums">
                       <span>Completed on {new Date(r.completedAt).toLocaleDateString()}</span>
-                      <span className="text-[#E5A93C] font-bold">+{r.xpAwarded} XP awarded</span>
+                      <span className="text-[var(--warn)] font-semibold">+{r.xpAwarded} XP awarded</span>
                     </div>
                   </div>
                 )}

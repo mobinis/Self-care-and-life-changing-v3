@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ExerciseMovementPattern, ExerciseCategory } from '../../types';
-import { X, Plus, Trash2, Dumbbell, Sparkles } from 'lucide-react';
+import { X, Plus, Trash2, Dumbbell, Check } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 
 interface CustomExerciseModalProps {
@@ -9,12 +9,23 @@ interface CustomExerciseModalProps {
   onClose: () => void;
 }
 
+const PATTERN_OPTIONS: { id: ExerciseMovementPattern; label: string }[] = [
+  { id: 'push', label: 'Push' },
+  { id: 'pull', label: 'Pull' },
+  { id: 'legs', label: 'Legs' },
+  { id: 'core', label: 'Core' },
+  { id: 'cardio', label: 'Cardio' },
+  { id: 'mobility', label: 'Mobility' },
+];
+
+const COMMON_ICONS = ['💪', '🧗', '🦵', '🛡️', '⚡', '🔥', '🧘', '💎', '🚣', '🏋️', '🤸', '🎯'];
+
 export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({ isOpen, onClose }) => {
   const { addCustomExercise } = useApp();
 
   const [name, setName] = useState('');
   const [pattern, setPattern] = useState<ExerciseMovementPattern>('push');
-  const [category, setCategory] = useState<ExerciseCategory>('calisthenics');
+  const [category] = useState<ExerciseCategory>('calisthenics');
   const [primaryMuscle, setPrimaryMuscle] = useState('');
   const [equipment, setEquipment] = useState('Bodyweight');
   const [icon, setIcon] = useState('💪');
@@ -59,29 +70,29 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({ isOpen
     onClose();
   };
 
-  const patternIcons: Record<ExerciseMovementPattern, string> = {
-    push: '💪 Push',
-    pull: '🧗 Pull',
-    legs: '🦵 Legs',
-    core: '🛡️ Core',
-    cardio: '🔥 Cardio',
-    mobility: '🧘 Mobility'
-  };
-
-  const commonIcons = ['💪', '🧗', '🦵', '🛡️', '⚡', '🔥', '🧘', '💎', '🚣', '🏋️', '🤸', '🎯'];
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs overflow-y-auto">
-      <div className="relative w-full max-w-lg my-auto rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-2xl p-5 sm:p-6 text-[#F4F7F4] light:bg-white light:border-[#E5E3DA] light:text-[#1C221E] max-h-[92vh] flex flex-col">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="custom-exercise-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 overflow-y-auto"
+    >
+      <div className="relative w-full max-w-lg my-auto rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 sm:p-6 text-[var(--text-primary)] max-h-[92vh] flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
-          <div className="flex items-center gap-2">
-            <span className="text-xl">✨</span>
-            <h3 className="text-base font-black tracking-tight">Create Custom Exercise</h3>
+        <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[var(--ember)] flex items-center justify-center shrink-0">
+              <Dumbbell className="w-5 h-5" />
+            </div>
+            <h3 id="custom-exercise-modal-title" className="text-base font-semibold tracking-tight">
+              Create Custom Exercise
+            </h3>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] light:hover:bg-[#F2F1EC]"
+            aria-label="Close modal"
+            className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)] transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -91,39 +102,39 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({ isOpen
         <form onSubmit={handleSubmit} className="overflow-y-auto flex-1 py-4 space-y-4 pr-1">
           {/* Name & Icon */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+            <label className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
               Exercise Name *
             </label>
             <div className="flex items-center gap-2">
-              <div className="relative">
-                <input
-                  type="text"
-                  value={icon}
-                  onChange={e => setIcon(e.target.value)}
-                  className="w-12 h-11 text-center text-xl rounded-xl bg-[#242D29] border border-[#384A41] focus:border-[#3D7D62] outline-hidden light:bg-[#F7F6F2] light:border-[#E5E3DA]"
-                  maxLength={2}
-                />
-              </div>
+              <input
+                type="text"
+                aria-label="Exercise icon"
+                value={icon}
+                onChange={e => setIcon(e.target.value)}
+                className="w-12 min-h-[44px] text-center text-xl rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] focus:border-[var(--primary)] outline-hidden"
+                maxLength={2}
+              />
               <input
                 type="text"
                 placeholder="e.g. Ring Archer Push-Ups"
                 value={name}
                 onChange={e => setName(e.target.value)}
                 required
-                className="flex-1 h-11 px-3.5 rounded-xl bg-[#242D29] border border-[#384A41] text-sm text-[#F4F7F4] placeholder-[#859A90]/60 focus:border-[#3D7D62] outline-hidden light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                className="flex-1 min-h-[44px] px-3.5 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] outline-hidden"
               />
             </div>
             {/* Quick Icon Selector */}
             <div className="flex items-center gap-1.5 pt-1 overflow-x-auto pb-1">
-              {commonIcons.map(ic => (
+              {COMMON_ICONS.map(ic => (
                 <button
                   type="button"
                   key={ic}
                   onClick={() => setIcon(ic)}
-                  className={`w-7 h-7 rounded-lg text-sm flex items-center justify-center transition-all ${
+                  aria-label={`Select icon ${ic}`}
+                  className={`min-w-[44px] min-h-[44px] rounded-xl text-base flex items-center justify-center transition-colors border shrink-0 ${
                     icon === ic
-                      ? 'bg-[#3D7D62] text-white scale-110 shadow-xs'
-                      : 'bg-[#242D29] hover:bg-[#384A41]/40 light:bg-[#EAE8E0]'
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
+                      : 'bg-[var(--bg-raised)] border-[var(--border-subtle)] hover:border-[var(--text-muted)]'
                   }`}
                 >
                   {ic}
@@ -134,22 +145,22 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({ isOpen
 
           {/* Movement Pattern */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+            <label className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
               Movement Pattern
             </label>
             <div className="grid grid-cols-3 gap-1.5">
-              {(Object.keys(patternIcons) as ExerciseMovementPattern[]).map(p => (
+              {PATTERN_OPTIONS.map(p => (
                 <button
                   type="button"
-                  key={p}
-                  onClick={() => setPattern(p)}
-                  className={`py-2 px-2 rounded-xl text-xs font-bold transition-all text-center ${
-                    pattern === p
-                      ? 'bg-[#3D7D62] text-white shadow-xs'
-                      : 'bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] border border-[#384A41]/40 light:bg-[#F7F6F2] light:border-[#E5E3DA]'
+                  key={p.id}
+                  onClick={() => setPattern(p.id)}
+                  className={`min-h-[44px] px-2 rounded-xl text-xs font-semibold transition-colors text-center border ${
+                    pattern === p.id
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
+                      : 'bg-[var(--bg-raised)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border-[var(--border-subtle)]'
                   }`}
                 >
-                  {patternIcons[p]}
+                  {p.label}
                 </button>
               ))}
             </div>
@@ -158,7 +169,7 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({ isOpen
           {/* Muscle & Equipment Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+              <label className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
                 Primary Muscle *
               </label>
               <input
@@ -167,11 +178,11 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({ isOpen
                 value={primaryMuscle}
                 onChange={e => setPrimaryMuscle(e.target.value)}
                 required
-                className="w-full h-11 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90]/60 focus:border-[#3D7D62] outline-hidden light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] outline-hidden"
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+              <label className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
                 Equipment
               </label>
               <input
@@ -179,7 +190,7 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({ isOpen
                 placeholder="e.g. Bodyweight, Rings, Dumbbells"
                 value={equipment}
                 onChange={e => setEquipment(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90]/60 focus:border-[#3D7D62] outline-hidden light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] outline-hidden"
               />
             </div>
           </div>
@@ -187,7 +198,7 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({ isOpen
           {/* Defaults (Sets, Reps, Rest) */}
           <div className="grid grid-cols-3 gap-2">
             <div className="space-y-1.5">
-              <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+              <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
                 Default Sets
               </label>
               <input
@@ -196,11 +207,11 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({ isOpen
                 max={20}
                 value={defaultSets}
                 onChange={e => setDefaultSets(parseInt(e.target.value) || 1)}
-                className="w-full h-10 px-2 rounded-xl bg-[#242D29] border border-[#384A41] text-center font-mono text-sm font-bold text-[#F4F7F4] focus:border-[#3D7D62] outline-hidden light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                className="w-full min-h-[44px] px-2 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-center font-mono tabular-nums text-sm font-semibold text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden"
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+              <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
                 Target Reps / Sec
               </label>
               <input
@@ -209,11 +220,11 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({ isOpen
                 max={500}
                 value={defaultReps}
                 onChange={e => setDefaultReps(parseInt(e.target.value) || 1)}
-                className="w-full h-10 px-2 rounded-xl bg-[#242D29] border border-[#384A41] text-center font-mono text-sm font-bold text-[#F4F7F4] focus:border-[#3D7D62] outline-hidden light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                className="w-full min-h-[44px] px-2 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-center font-mono tabular-nums text-sm font-semibold text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden"
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+              <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
                 Rest (seconds)
               </label>
               <input
@@ -223,7 +234,7 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({ isOpen
                 max={300}
                 value={defaultRestSeconds}
                 onChange={e => setDefaultRestSeconds(parseInt(e.target.value) || 60)}
-                className="w-full h-10 px-2 rounded-xl bg-[#242D29] border border-[#384A41] text-center font-mono text-sm font-bold text-[#F4F7F4] focus:border-[#3D7D62] outline-hidden light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                className="w-full min-h-[44px] px-2 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-center font-mono tabular-nums text-sm font-semibold text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden"
               />
             </div>
           </div>
@@ -231,13 +242,13 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({ isOpen
           {/* Form Cues */}
           <div className="space-y-1.5 pt-1">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+              <label className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
                 Form Tips & Cues
               </label>
               <button
                 type="button"
                 onClick={handleAddCue}
-                className="text-xs font-bold text-[#3D7D62] hover:text-[#68D391] flex items-center gap-1"
+                className="min-h-[44px] px-2.5 rounded-xl text-xs font-semibold text-[var(--primary)] hover:bg-[var(--bg-raised)] flex items-center gap-1 transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Cue</span>
@@ -246,21 +257,22 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({ isOpen
             <div className="space-y-2">
               {formCues.map((cue, idx) => (
                 <div key={idx} className="flex items-center gap-1.5">
-                  <span className="text-xs font-bold text-[#859A90] w-4">{idx + 1}.</span>
+                  <span className="text-xs font-semibold tabular-nums text-[var(--text-muted)] w-5">{idx + 1}.</span>
                   <input
                     type="text"
                     placeholder="e.g. Keep ribcage pinned down without hyperextending"
                     value={cue}
                     onChange={e => handleUpdateCue(idx, e.target.value)}
-                    className="flex-1 h-9 px-3 rounded-lg bg-[#242D29] border border-[#384A41]/80 text-xs text-[#F4F7F4] placeholder-[#859A90]/60 focus:border-[#3D7D62] outline-hidden light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+                    className="flex-1 min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] outline-hidden"
                   />
                   {formCues.length > 1 && (
                     <button
                       type="button"
                       onClick={() => handleRemoveCue(idx)}
-                      className="p-1 text-[#859A90] hover:text-[#EF4444]"
+                      aria-label={`Remove cue ${idx + 1}`}
+                      className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--bg-raised)] transition-colors"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   )}
                 </div>
@@ -269,19 +281,19 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({ isOpen
           </div>
 
           {/* Submit Action */}
-          <div className="pt-3 border-t border-[#384A41]/60 flex items-center justify-end gap-2 light:border-[#E5E3DA]">
+          <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl text-xs font-bold text-[#859A90] hover:bg-[#242D29] light:hover:bg-[#F2F1EC]"
+              className="min-h-[44px] px-4 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)] transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-xl bg-[#3D7D62] text-white text-xs font-black hover:bg-[#326750] shadow-sm flex items-center gap-1.5"
+              className="min-h-[44px] px-5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 flex items-center gap-1.5 transition-opacity"
             >
-              <Sparkles className="w-4 h-4" />
+              <Check className="w-4 h-4" />
               <span>Save Exercise</span>
             </button>
           </div>

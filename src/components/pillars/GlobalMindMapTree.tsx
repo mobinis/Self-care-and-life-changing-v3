@@ -60,7 +60,7 @@ import {
   FlatConnection
 } from './VirtualizedOrbitalCanvas';
 
-const ROOT_COLORS = ['#3D7D62', '#3B82F6', '#E5A93C', '#8B5CF6', '#14B8A6', '#D95D39'];
+const ROOT_COLORS = ['#3D7A5A', '#4E6E8E', '#B86A36', '#6E5A8A', '#A65252', '#7B7870'];
 
 export const GlobalMindMapTree: React.FC<{
   onOpenAddSkill?: (parentId: string) => void;
@@ -87,7 +87,7 @@ export const GlobalMindMapTree: React.FC<{
   const [isCreatingRoot, setIsCreatingRoot] = useState(false);
   const [newRootName, setNewRootName] = useState('');
   const [newRootEmoji, setNewRootEmoji] = useState('🌿');
-  const [newRootColor, setNewRootColor] = useState('#3D7D62');
+  const [newRootColor, setNewRootColor] = useState('#3D7A5A');
 
   // Inline Add Child & Inline Rename & Safe Delete confirmation state
   const [addingChildParentId, setAddingChildParentId] = useState<string | null>(null);
@@ -517,21 +517,21 @@ export const GlobalMindMapTree: React.FC<{
   // Available linkable entities for Details Drawer
   const linkableOptions = useMemo(() => {
     if (linkedEntityType === 'system') {
-      return (state.systems || []).map(s => ({ id: s.id, label: `${s.icon || '⚙️'} ${s.name}` }));
+      return (state.systems || []).map(s => ({ id: s.id, label: s.name }));
     }
     if (linkedEntityType === 'practice') {
       return state.nodes
         .filter(n => n.p !== '0' && !n.isArchived && n.id !== editingNode?.id)
-        .map(n => ({ id: n.id, label: `${n.e} ${n.n}` }));
+        .map(n => ({ id: n.id, label: n.n }));
     }
     if (linkedEntityType === 'recall') {
-      const fromLearned = (state.learnedItems || []).map(i => ({ id: i.id, label: `💎 ${i.title}` }));
-      const fromStack = (state.learnStack || []).map(i => ({ id: i.id, label: `📖 ${i.title}` }));
+      const fromLearned = (state.learnedItems || []).map(i => ({ id: i.id, label: `Learned: ${i.title}` }));
+      const fromStack = (state.learnStack || []).map(i => ({ id: i.id, label: `Queue: ${i.title}` }));
       return [...fromLearned, ...fromStack];
     }
     if (linkedEntityType === 'goal') {
-      const conn = (state.connectedGoals || []).map(g => ({ id: g.id, label: `🎯 ${g.title}` }));
-      const road = (state.roadmapGoals || []).map(g => ({ id: g.id, label: `🧭 ${g.title}` }));
+      const conn = (state.connectedGoals || []).map(g => ({ id: g.id, label: g.title }));
+      const road = (state.roadmapGoals || []).map(g => ({ id: g.id, label: `Roadmap: ${g.title}` }));
       return [...conn, ...road];
     }
     return [];
@@ -573,14 +573,14 @@ export const GlobalMindMapTree: React.FC<{
       }`}
     >
       {/* 1. Header Toolbar */}
-      <div className="flex flex-col gap-3 p-3.5 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
+      <div className="flex flex-col gap-3 p-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-[var(--accent-sage-light)] border border-[var(--accent-sage)]/30 text-[var(--accent-sage)] flex items-center justify-center text-xl shrink-0">
-              🌿
+            <div className="w-10 h-10 rounded-xl bg-[var(--surface-sunken)] border border-[var(--border-subtle)] text-[var(--accent-sage)] flex items-center justify-center shrink-0">
+              <Compass className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-black text-[var(--text-primary)] truncate">
+              <h3 className="text-sm sm:text-base font-semibold text-[var(--text-primary)] truncate">
                 Life Mind Map
               </h3>
               <p className="text-[11px] text-[var(--text-muted)] truncate">
@@ -597,7 +597,7 @@ export const GlobalMindMapTree: React.FC<{
                 setIsCreatingRoot(prev => !prev);
                 soundManager.playChime('click');
               }}
-              className="min-h-[44px] px-3 rounded-xl bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs hover:opacity-95 transition-all"
+              className="min-h-[44px] px-3.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold flex items-center gap-1.5 hover:opacity-95 transition-opacity"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Create root</span>
@@ -637,9 +637,9 @@ export const GlobalMindMapTree: React.FC<{
                 soundManager.playChime('click');
               }}
               aria-pressed={viewMode === 'outline'}
-              className={`py-2 px-3 min-h-[44px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+              className={`py-2 px-3 min-h-[44px] rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
                 viewMode === 'outline'
-                  ? 'bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white shadow-xs'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -654,9 +654,9 @@ export const GlobalMindMapTree: React.FC<{
                 soundManager.playChime('click');
               }}
               aria-pressed={viewMode === 'canvas'}
-              className={`py-2 px-3 min-h-[44px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+              className={`py-2 px-3 min-h-[44px] rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
                 viewMode === 'canvas'
-                  ? 'bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white shadow-xs'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -671,9 +671,9 @@ export const GlobalMindMapTree: React.FC<{
                 soundManager.playChime('click');
               }}
               aria-pressed={viewMode === 'radial'}
-              className={`py-2 px-3 min-h-[44px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+              className={`py-2 px-3 min-h-[44px] rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
                 viewMode === 'radial'
-                  ? 'bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white shadow-xs'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -688,9 +688,9 @@ export const GlobalMindMapTree: React.FC<{
                 soundManager.playChime('click');
               }}
               aria-pressed={viewMode === 'tree'}
-              className={`py-2 px-3 min-h-[44px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+              className={`py-2 px-3 min-h-[44px] rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
                 viewMode === 'tree'
-                  ? 'bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white shadow-xs'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -710,7 +710,7 @@ export const GlobalMindMapTree: React.FC<{
               >
                 <ZoomOut className="w-4 h-4" />
               </button>
-              <span className="text-[11px] font-mono font-bold text-[var(--text-primary)] px-1">
+              <span className="text-[11px] font-mono font-semibold text-[var(--text-primary)] px-1 tabular-nums">
                 {Math.round(zoomLevel * 100)}%
               </span>
               <button
@@ -766,13 +766,13 @@ export const GlobalMindMapTree: React.FC<{
             className="p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--accent-sage)]/40 flex flex-col gap-2.5"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-black text-[var(--text-primary)]">
+              <span className="text-xs font-semibold text-[var(--text-primary)]">
                 New Root Pillar / Map
               </span>
               <button
                 type="button"
                 onClick={() => setIsCreatingRoot(false)}
-                className="text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                className="min-h-[44px] px-3 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               >
                 Cancel
               </button>
@@ -805,8 +805,8 @@ export const GlobalMindMapTree: React.FC<{
                     className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl"
                   >
                     <span
-                      className={`w-6 h-6 rounded-full border-2 transition-transform ${
-                        newRootColor === hex ? 'border-[var(--text-primary)] scale-110' : 'border-transparent'
+                      className={`w-6 h-6 rounded-full border-2 ${
+                        newRootColor === hex ? 'border-[var(--text-primary)] ring-2 ring-[var(--accent)]' : 'border-transparent'
                       }`}
                       style={{ backgroundColor: hex }}
                     />
@@ -815,7 +815,7 @@ export const GlobalMindMapTree: React.FC<{
               </div>
               <button
                 type="submit"
-                className="min-h-[44px] px-4 rounded-xl bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white text-xs font-bold shrink-0"
+                className="min-h-[44px] px-4 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold shrink-0"
               >
                 Save root
               </button>
@@ -855,13 +855,13 @@ export const GlobalMindMapTree: React.FC<{
             setFocusedBranchId(null);
             soundManager.playChime('click');
           }}
-          className={`py-1.5 px-3 min-h-[44px] rounded-xl text-xs font-bold shrink-0 transition-all ${
+          className={`py-1.5 px-3 min-h-[44px] rounded-xl text-xs font-semibold shrink-0 transition-colors ${
             selectedPillarFilter === 'all' && !focusedBranchId
-              ? 'bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white shadow-xs'
+              ? 'bg-[var(--primary)] text-[var(--on-primary)]'
               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
-          🌿 All Pillars
+          All Pillars
         </button>
         {rootPillars.map(p => (
           <button
@@ -872,9 +872,9 @@ export const GlobalMindMapTree: React.FC<{
               setFocusedBranchId(null);
               soundManager.playChime('click');
             }}
-            className={`py-1.5 px-3 min-h-[44px] rounded-xl text-xs font-bold shrink-0 flex items-center gap-1.5 transition-all ${
+            className={`py-1.5 px-3 min-h-[44px] rounded-xl text-xs font-semibold shrink-0 flex items-center gap-1.5 transition-colors ${
               selectedPillarFilter === p.id && !focusedBranchId
-                ? 'bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white shadow-xs'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
@@ -916,7 +916,7 @@ export const GlobalMindMapTree: React.FC<{
               key={node.id}
               className={
                 depth === 0
-                  ? 'rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-2.5 sm:p-3 shadow-xs'
+                  ? 'rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-2.5 sm:p-3'
                   : 'mt-1.5'
               }
             >
@@ -955,9 +955,9 @@ export const GlobalMindMapTree: React.FC<{
                           toggleHabit(node.id);
                         }}
                         aria-label={isDoneToday ? `Unmark ${node.n} for today` : `Mark ${node.n} done today`}
-                        className={`min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center border shrink-0 transition-all ${
+                        className={`min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center border shrink-0 transition-colors ${
                           isDoneToday
-                            ? 'bg-[var(--accent-sage)] dark:bg-[#2D6A4F] border-[var(--accent-sage)] text-white'
+                            ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
                             : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-transparent hover:border-[var(--accent-sage)]'
                         }`}
                       >
@@ -991,7 +991,7 @@ export const GlobalMindMapTree: React.FC<{
                           <button
                             type="button"
                             onClick={() => handleSaveRename(node.id)}
-                            className="min-h-[44px] px-3 rounded-lg bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white text-xs font-bold"
+                            className="min-h-[44px] px-3 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold"
                           >
                             Save
                           </button>
@@ -1008,7 +1008,7 @@ export const GlobalMindMapTree: React.FC<{
                           <div className={`text-xs sm:text-sm font-bold break-words ${isDoneToday ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}`}>
                             {node.n}
                           </div>
-                          <div className="flex items-center gap-2 text-[10px] text-[var(--text-muted)] flex-wrap mt-0.5">
+                          <div className="flex items-center gap-2 text-[10px] text-[var(--text-muted)] flex-wrap mt-0.5 tabular-nums">
                             {(isRoot || descendantCount > 0) && (
                               <span>{descendantCount} child{descendantCount === 1 ? '' : 'ren'}</span>
                             )}
@@ -1019,19 +1019,22 @@ export const GlobalMindMapTree: React.FC<{
                               <span className="truncate max-w-[220px]">Why: {node.whyLearn}</span>
                             )}
                             {node.ifThenAnchor && (
-                              <span className="truncate max-w-[220px]">⚓ {node.ifThenAnchor}</span>
+                              <span className="inline-flex items-center gap-1 truncate max-w-[220px]">
+                                <Anchor className="w-3 h-3 text-[var(--accent-amber)] shrink-0" />
+                                <span>{node.ifThenAnchor}</span>
+                              </span>
                             )}
                             {linkedEntity && (
                               <button
                                 type="button"
                                 onClick={() => linkedEntity.found && handleNavigateLinkedEntity(linkedEntity.type)}
-                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border font-bold ${
+                                className={`inline-flex items-center gap-1 min-h-[44px] px-2.5 py-1 rounded-lg border font-semibold ${
                                   linkedEntity.found
-                                    ? 'bg-[var(--accent-sage-light)] border-[var(--accent-sage)]/30 text-[var(--accent-sage)] hover:underline'
-                                    : 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-300'
+                                    ? 'bg-[var(--surface-sunken)] border-[var(--accent-sage)]/40 text-[var(--accent-sage)] hover:underline'
+                                    : 'bg-[var(--warn)]/10 border-[var(--warn)]/40 text-[var(--warn)]'
                                 }`}
                               >
-                                <Link2 className="w-2.5 h-2.5" />
+                                <Link2 className="w-3 h-3" />
                                 <span>{linkedEntity.typeLabel}: {linkedEntity.title}</span>
                               </button>
                             )}
@@ -1102,9 +1105,9 @@ export const GlobalMindMapTree: React.FC<{
                         }}
                         aria-label={focusedBranchId === node.id ? `Exit focus on ${node.n}` : `Focus branch ${node.n}`}
                         title="Focus branch"
-                        className={`min-w-[44px] min-h-[44px] px-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1 ${
+                        className={`min-w-[44px] min-h-[44px] px-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1 ${
                           focusedBranchId === node.id
-                            ? 'bg-[var(--accent-sage)] dark:bg-[#2D6A4F] border-[var(--accent-sage)] text-white'
+                            ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
                             : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         }`}
                       >
@@ -1201,7 +1204,7 @@ export const GlobalMindMapTree: React.FC<{
                         <button
                           type="button"
                           onClick={() => handleSaveInlineChild(node.id)}
-                          className="min-h-[44px] px-3 rounded-xl bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white text-xs font-bold"
+                          className="min-h-[44px] px-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold"
                         >
                           Add
                         </button>
@@ -1348,14 +1351,14 @@ export const GlobalMindMapTree: React.FC<{
             Tip: Drag or use Arrow keys to pan · +/- to zoom · 0 to reset
           </div>
           {selectedNode && (
-            <div className="mt-2 p-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-sm">
+            <div className="mt-2 p-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="flex items-center gap-2.5 min-w-0">
                 <EntityIcon icon={selectedNode.e} sizeClass="w-8 h-8" textClass="text-xl" />
                 <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-black text-[var(--text-primary)] truncate">
+                  <div className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] truncate">
                     {selectedNode.n}
                   </div>
-                  <div className="text-[11px] text-[var(--text-muted)] truncate">
+                  <div className="text-[11px] text-[var(--text-muted)] truncate tabular-nums">
                     {selectedNode.note || selectedNode.whyLearn || `${selectedNode.nature} · Mastery ${selectedNode.masteryLevel ?? 5}/10`}
                   </div>
                 </div>
@@ -1364,7 +1367,7 @@ export const GlobalMindMapTree: React.FC<{
                 <button
                   type="button"
                   onClick={handleCenterOnSelection}
-                  className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-primary)] flex items-center gap-1"
+                  className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1"
                 >
                   <Crosshair className="w-3.5 h-3.5" />
                   <span>Center</span>
@@ -1372,7 +1375,7 @@ export const GlobalMindMapTree: React.FC<{
                 <button
                   type="button"
                   onClick={() => setFocusedBranchId(prev => (prev === selectedNode.id ? null : selectedNode.id))}
-                  className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-primary)] flex items-center gap-1"
+                  className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1"
                 >
                   <Focus className="w-3.5 h-3.5" />
                   <span>{focusedBranchId === selectedNode.id ? 'Exit focus' : 'Focus branch'}</span>
@@ -1380,7 +1383,7 @@ export const GlobalMindMapTree: React.FC<{
                 <button
                   type="button"
                   onClick={() => handleOpenDetailsModal(selectedNode)}
-                  className="min-h-[44px] px-3 rounded-xl bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white text-xs font-bold flex items-center gap-1"
+                  className="min-h-[44px] px-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold flex items-center gap-1"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
                   <span>Edit details</span>
@@ -1397,11 +1400,11 @@ export const GlobalMindMapTree: React.FC<{
           tabIndex={0}
           onKeyDown={handleMapKeyDown}
           aria-label="Radial Mind Map — use arrow keys to pan, plus or minus to zoom, 0 to reset"
-          className="relative w-full rounded-3xl bg-[var(--surface-sunken)] border border-[var(--line)] overflow-hidden select-none touch-none shadow-sm flex items-center justify-center min-h-[380px] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+          className="relative w-full rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] overflow-hidden select-none touch-none flex items-center justify-center min-h-[380px] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
         >
           {/* Radial Legend */}
-          <div className="hidden sm:flex absolute top-4 left-4 z-10 flex-col gap-1 pointer-events-none bg-[var(--surface-raised)] p-3 rounded-2xl border border-[var(--line)] shadow-sm">
-            <span className="text-[10px] font-black text-[var(--text-muted)] uppercase tracking-wider">
+          <div className="hidden sm:flex absolute top-4 left-4 z-10 flex-col gap-1 pointer-events-none bg-[var(--surface-raised)] p-3 rounded-2xl border border-[var(--line)]">
+            <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider tabular-nums">
               Radial Mind Map ({radialLayout.nodes.length} nodes)
             </span>
             <span className="text-[10px] text-[var(--text-dim)]">
@@ -1418,13 +1421,6 @@ export const GlobalMindMapTree: React.FC<{
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
           >
-            <defs>
-              <radialGradient id="centerCoreGrad" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#4A6B53" stopOpacity="1" />
-                <stop offset="70%" stopColor="#36503E" stopOpacity="0.9" />
-                <stop offset="100%" stopColor="#1E2E23" stopOpacity="0.8" />
-              </radialGradient>
-            </defs>
 
             <g
               ref={transformGroupRef}
@@ -1484,8 +1480,8 @@ export const GlobalMindMapTree: React.FC<{
                     />
                     <circle
                       r={node.radius}
-                      fill={isCenter ? 'url(#centerCoreGrad)' : state.isDarkMode ? '#1B2420' : '#FFFFFF'}
-                      stroke={isSelected ? '#FFFFFF' : node.color}
+                      fill={isCenter ? '#FF7A45' : state.isDarkMode ? '#161616' : '#FFFFFF'}
+                      stroke={isSelected ? '#FF7A45' : node.color}
                       strokeWidth={isSelected ? 3.5 : isPillar ? 2.5 : 2}
                     />
                     <text
@@ -1504,7 +1500,7 @@ export const GlobalMindMapTree: React.FC<{
                         width={Math.min(150, Math.max(60, node.name.length * 7.2 + 16))}
                         height={16}
                         rx={8}
-                        fill={state.isDarkMode ? 'rgba(22, 26, 24, 0.9)' : 'rgba(255, 255, 255, 0.96)'}
+                        fill={state.isDarkMode ? 'rgba(22, 22, 22, 0.94)' : 'rgba(255, 255, 255, 0.96)'}
                         stroke={isSelected ? node.color : state.isDarkMode ? 'rgba(255, 255, 255, 0.14)' : 'rgba(0, 0, 0, 0.1)'}
                         strokeWidth={isSelected ? 1.5 : 1}
                       />
@@ -1512,8 +1508,8 @@ export const GlobalMindMapTree: React.FC<{
                         textAnchor="middle"
                         dy={3.5}
                         fontSize={isCenter ? 12 : isPillar ? 11 : 9.5}
-                        fontWeight={isPillar || isCenter ? 900 : 700}
-                        fill={state.isDarkMode ? '#F1F5F9' : '#0F172A'}
+                        fontWeight={isPillar || isCenter ? 600 : 500}
+                        fill={state.isDarkMode ? '#F5F4F0' : '#181817'}
                         className="select-none pointer-events-none"
                       >
                         {node.name.length > 20 ? `${node.name.slice(0, 19)}…` : node.name}
@@ -1527,13 +1523,13 @@ export const GlobalMindMapTree: React.FC<{
 
           {/* Interactive Selected Node Inspector Card */}
           {selectedNode && (
-            <div className="absolute bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:w-96 z-20 p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-2xl flex flex-col gap-3">
+            <div className="absolute bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:w-96 z-20 p-4 rounded-2xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] flex flex-col gap-3">
               <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <EntityIcon icon={selectedNode.e} sizeClass="w-8 h-8" textClass="text-2xl" />
                   <div className="min-w-0">
-                    <h4 className="text-xs font-black text-[var(--text-primary)] truncate">{selectedNode.n}</h4>
-                    <span className="text-[10px] text-[var(--text-muted)] uppercase font-bold tracking-wider">
+                    <h4 className="text-xs font-semibold text-[var(--text-primary)] truncate">{selectedNode.n}</h4>
+                    <span className="text-[10px] text-[var(--text-muted)] uppercase font-semibold tracking-wider">
                       {selectedNode.nature} · {selectedNode.importance}
                     </span>
                   </div>
@@ -1602,7 +1598,7 @@ export const GlobalMindMapTree: React.FC<{
                 <button
                   type="button"
                   onClick={() => handleOpenDetailsModal(selectedNode)}
-                  className="min-h-[44px] px-3 rounded-xl bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white text-xs font-bold flex items-center gap-1.5"
+                  className="min-h-[44px] px-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold flex items-center gap-1.5"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
                   <span>Edit details</span>
@@ -1619,21 +1615,21 @@ export const GlobalMindMapTree: React.FC<{
             .filter(p => selectedPillarFilter === 'all' || selectedPillarFilter === p.id)
             .map(pillar => {
               const childSkills = state.nodes.filter(n => n.p === pillar.id && !n.isArchived);
-              const accent = pillar.color || '#3D7D62';
+              const accent = pillar.color || '#3D7A5A';
 
               return (
                 <div
                   key={pillar.id}
-                  className="flex flex-col gap-3 p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs"
+                  className="flex flex-col gap-3 p-4 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)]"
                 >
                   <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
                     <div className="flex items-center gap-2 min-w-0">
                       <EntityIcon icon={pillar.e} sizeClass="w-7 h-7" textClass="text-2xl" />
                       <div className="min-w-0">
-                        <h4 className="text-xs font-black uppercase tracking-wider truncate" style={{ color: accent }}>
+                        <h4 className="text-xs font-semibold uppercase tracking-wider truncate" style={{ color: accent }}>
                           {pillar.n}
                         </h4>
-                        <span className="text-[10px] text-[var(--text-muted)]">
+                        <span className="text-[10px] text-[var(--text-muted)] tabular-nums">
                           {childSkills.length} direct nodes
                         </span>
                       </div>
@@ -1719,17 +1715,17 @@ export const GlobalMindMapTree: React.FC<{
       {/* 4. Node Details, Notes, Custom Icon & Linked Entity Drawer */}
       {isDetailsModalOpen && editingNode && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--modal-backdrop)]"
           role="dialog"
           aria-modal="true"
           aria-label={`Edit details for ${editingNode.n}`}
         >
-          <div className="w-full max-w-lg rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-5 shadow-2xl flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-lg rounded-2xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] p-5 flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2.5 min-w-0">
                 <EntityIcon icon={customEmoji} sizeClass="w-8 h-8" textClass="text-2xl" />
                 <div className="min-w-0">
-                  <h4 className="text-sm font-black text-[var(--text-primary)] truncate">
+                  <h4 className="text-sm font-semibold text-[var(--text-primary)] truncate">
                     {detailsName || editingNode.n}
                   </h4>
                   <span className="text-[10px] text-[var(--text-muted)] uppercase tracking-wider font-bold">
@@ -1805,7 +1801,7 @@ export const GlobalMindMapTree: React.FC<{
                       setLinkedEntityId('');
                     }}
                     aria-label="Linked record type"
-                    className="min-h-[40px] px-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-primary)]"
+                    className="min-h-[44px] px-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)]"
                   >
                     <option value="">No linked record</option>
                     <option value="system">Life System</option>
@@ -1819,7 +1815,7 @@ export const GlobalMindMapTree: React.FC<{
                       value={linkedEntityId}
                       onChange={e => setLinkedEntityId(e.target.value)}
                       aria-label="Linked record item"
-                      className="min-h-[40px] px-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-primary)]"
+                      className="min-h-[44px] px-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)]"
                     >
                       <option value="">Select {linkedEntityType}...</option>
                       {linkableOptions.map(opt => (
@@ -1834,9 +1830,9 @@ export const GlobalMindMapTree: React.FC<{
 
               {/* Mastery Slider */}
               <div>
-                <div className="flex items-center justify-between text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
                   <span>Mastery Level</span>
-                  <span className="font-mono text-[var(--accent-amber)] text-xs">Level {sliderLevel} / 10</span>
+                  <span className="font-mono text-[var(--accent-amber)] text-xs tabular-nums">Level {sliderLevel} / 10</span>
                 </div>
                 <input
                   type="range"
@@ -1851,7 +1847,7 @@ export const GlobalMindMapTree: React.FC<{
               {/* Anchor & Deadline */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider flex items-center gap-1">
+                  <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider flex items-center gap-1">
                     <Anchor className="w-3 h-3 text-[var(--accent-amber)]" />
                     <span>Trigger / Anchor</span>
                   </label>
@@ -1860,11 +1856,11 @@ export const GlobalMindMapTree: React.FC<{
                     value={anchorTriggerText}
                     onChange={e => setAnchorTriggerText(e.target.value)}
                     placeholder="After [cue], I will..."
-                    className="w-full mt-1 min-h-[40px] px-3 py-1.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--accent-sage)] outline-none"
+                    className="w-full mt-1 min-h-[44px] px-3 py-1.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--accent-sage)] outline-none"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider flex items-center gap-1">
+                  <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider flex items-center gap-1">
                     <Clock className="w-3 h-3 text-rose-400" />
                     <span>Target Date</span>
                   </label>
@@ -1872,7 +1868,7 @@ export const GlobalMindMapTree: React.FC<{
                     type="date"
                     value={deadlineText}
                     onChange={e => setDeadlineText(e.target.value)}
-                    className="w-full mt-1 min-h-[40px] px-3 py-1.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--accent-sage)] outline-none"
+                    className="w-full mt-1 min-h-[44px] px-3 py-1.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--accent-sage)] outline-none"
                   />
                 </div>
               </div>
@@ -1919,7 +1915,7 @@ export const GlobalMindMapTree: React.FC<{
               <button
                 type="button"
                 onClick={handleSaveDetails}
-                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[var(--accent-sage)] dark:bg-[#2D6A4F] text-white text-xs font-black shadow-md flex items-center gap-1.5"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold flex items-center gap-1.5"
               >
                 <Check className="w-4 h-4" />
                 <span>Save details</span>

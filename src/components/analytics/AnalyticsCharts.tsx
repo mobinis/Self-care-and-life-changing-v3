@@ -391,7 +391,7 @@ export const HabitMoodTrendChart: React.FC<HabitMoodTrendChartProps> = ({
                 fill="var(--surface)"
                 stroke="var(--primary)"
                 strokeWidth="2"
-                className="cursor-pointer hover:scale-125 transition-transform"
+                className="cursor-pointer transition-opacity hover:opacity-80"
                 onClick={() => {
                   soundManager.playChime('click');
                   setActivePoint(c.point);

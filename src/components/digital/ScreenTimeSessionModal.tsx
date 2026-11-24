@@ -8,7 +8,6 @@ import {
   AlertTriangle,
   ShieldCheck,
   Clock,
-  Sparkles,
   Wind
 } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
@@ -47,7 +46,7 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
   const [isIntentional, setIsIntentional] = useState<boolean>(true);
   const [triggerCue, setTriggerCue] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
-  const [sessionDate, setSessionDate] = useState<string>(DateUtils.todayStr());
+  const [sessionDate] = useState<string>(DateUtils.todayStr());
 
   if (!isOpen) return null;
 
@@ -83,30 +82,37 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3.5 sm:p-4 animate-in fade-in">
-      <div className="w-full max-w-lg max-h-[92vh] rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-2xl flex flex-col overflow-hidden light:bg-white light:border-[#E5E3DA]">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="screen-time-modal-title"
+      className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3.5 sm:p-4"
+    >
+      <div className="w-full max-w-lg max-h-[92vh] rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col overflow-hidden text-[var(--text-primary)]">
         {/* Header */}
-        <div className="p-4 border-b border-[#384A41]/60 flex items-center justify-between light:border-[#E5E3DA]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#2E2308] border border-[#E5A93C] text-[#E5A93C] flex items-center justify-center text-lg shadow-sm">
-              📵
+        <div className="p-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--bg-raised)] border border-[var(--warn)] text-[var(--warn)] flex items-center justify-center shrink-0">
+              <Smartphone className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="text-base font-black text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-2">
-                <span>Log Screen-Time & Digital Check</span>
+            <div className="min-w-0">
+              <h3 id="screen-time-modal-title" className="text-base font-semibold text-[var(--text-primary)] truncate">
+                Log Screen Time
               </h3>
-              <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
-                Track intentional vs mindless usage against your daily ceilings
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Track intentional vs. impulsive usage against daily ceilings
               </p>
             </div>
           </div>
 
           <button
+            type="button"
+            aria-label="Close modal"
             onClick={() => {
               soundManager.playChime('click');
               onClose();
             }}
-            className="w-8 h-8 rounded-full bg-[#242D29] border border-[#384A41] flex items-center justify-center text-[#859A90] hover:text-white transition-colors light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -116,42 +122,42 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
         <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
           {/* App Selection */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+            <label className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
               Monitored App / Activity
             </label>
             <select
               value={selectedAppId}
               onChange={e => setSelectedAppId(e.target.value)}
-              className="p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#F4F7F4] focus:outline-none focus:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)]"
             >
               {state.screenTimeApps.map(app => (
                 <option key={app.id} value={app.id}>
-                  {app.icon} {app.name} (Budget: {app.dailyCeilingMinutes}m/day)
+                  {app.name} (Budget: {app.dailyCeilingMinutes}m/day)
                 </option>
               ))}
-              <option value="custom">➕ Other / Custom App</option>
+              <option value="custom">Other / Custom App</option>
             </select>
           </div>
 
           {selectedAppId === 'custom' && (
-            <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-[#242D29] border border-[#384A41] light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)]">
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-bold text-[#859A90]">App Name</label>
+                <label className="text-[10px] font-semibold text-[var(--text-muted)]">App Name</label>
                 <input
                   type="text"
                   value={customAppName}
                   onChange={e => setCustomAppName(e.target.value)}
-                  placeholder="e.g. TikTok"
-                  className="p-2 rounded-xl bg-[#121413] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-none light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                  placeholder="e.g. Short Video Feed"
+                  className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)]"
                 />
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-bold text-[#859A90]">Category</label>
+                <label className="text-[10px] font-semibold text-[var(--text-muted)]">Category</label>
                 <select
                   value={customCategory}
-                  onChange={e => setCustomCategory(e.target.value as any)}
-                  className="p-2 rounded-xl bg-[#121413] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-none light:bg-white light:border-[#E5E3DA] light:text-[#1C221E]"
+                  onChange={e => setCustomCategory(e.target.value as ScreenTimeCategory)}
+                  className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)]"
                 >
                   <option value="short_video">Short Video / Reels</option>
                   <option value="social_media">Social Media Feed</option>
@@ -164,25 +170,25 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
             </div>
           )}
 
-          {/* Intentionality Dual Pill Selector */}
+          {/* Intentionality Dual Selector */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
-              Conscious Intentionality
+            <label className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+              Session Quality
             </label>
-            <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-[#121413] border border-[#384A41]/60 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+            <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)]">
               <button
                 type="button"
                 onClick={() => {
                   soundManager.playChime('click');
                   setIsIntentional(true);
                 }}
-                className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
                   isIntentional
-                    ? 'bg-[#3D7D62] text-white shadow-sm'
-                    : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <ShieldCheck className="w-4 h-4 text-[#68D391]" />
+                <ShieldCheck className="w-4 h-4" />
                 <span>Intentional & Bounded</span>
               </button>
 
@@ -192,30 +198,29 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
                   soundManager.playChime('timer');
                   setIsIntentional(false);
                 }}
-                className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors border ${
                   !isIntentional
-                    ? 'bg-[#854D0E] text-white shadow-sm border border-[#E5A93C]'
-                    : 'text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]'
+                    ? 'bg-[var(--bg-raised)] text-[var(--warn)] border-[var(--warn)]'
+                    : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <AlertTriangle className="w-4 h-4 text-[#E5A93C]" />
-                <span>Mindless / Doom-scroll</span>
+                <AlertTriangle className="w-4 h-4" />
+                <span>Impulsive / Unplanned</span>
               </button>
             </div>
           </div>
 
           {/* Duration Selector */}
-          <div className="flex flex-col gap-2 p-3.5 rounded-2xl bg-[#242D29] border border-[#384A41]/60 light:bg-[#F7F6F2] light:border-[#E5E3DA]">
+          <div className="flex flex-col gap-2 p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)]">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+              <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
                 Duration (Minutes)
               </span>
-              <span className="text-base font-black font-mono text-[#E5A93C] light:text-[#D97706]">
+              <span className="text-base font-semibold font-mono tabular-nums text-[var(--warn)]">
                 {durationMinutes} min
               </span>
             </div>
 
-            {/* Quick minute pills */}
             <div className="flex items-center gap-1.5 flex-wrap">
               {[5, 10, 15, 20, 30, 45, 60, 90].map(mins => (
                 <button
@@ -225,10 +230,10 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
                     soundManager.playChime('click');
                     setDurationMinutes(mins);
                   }}
-                  className={`py-1 px-3 rounded-xl text-xs font-bold transition-all ${
+                  className={`min-h-[44px] min-w-[44px] px-3 rounded-xl text-xs font-semibold tabular-nums transition-colors border ${
                     durationMinutes === mins
-                      ? 'bg-[#3D7D62] text-white shadow-xs'
-                      : 'bg-[#1B211E] text-[#859A90] hover:text-white border border-[#384A41] light:bg-white light:border-[#E5E3DA]'
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
+                      : 'bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border-[var(--border-subtle)]'
                   }`}
                 >
                   {mins}m
@@ -237,12 +242,12 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
             </div>
           </div>
 
-          {/* Trigger Cue Selector (Especially prominent if mindless) */}
+          {/* Trigger Cue Selector */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+            <label className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
               What Triggered This Session?
             </label>
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               {TRIGGER_CUES.map(cue => (
                 <button
                   key={cue}
@@ -251,10 +256,10 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
                     soundManager.playChime('click');
                     setTriggerCue(triggerCue === cue ? '' : cue);
                   }}
-                  className={`p-2 rounded-xl text-[11px] font-semibold text-left transition-all truncate border ${
+                  className={`min-h-[44px] px-3 rounded-xl text-[11px] font-semibold text-left transition-colors truncate border ${
                     triggerCue === cue
-                      ? 'bg-[#2E2308] border-[#E5A93C] text-[#E5A93C]'
-                      : 'bg-[#242D29] border-[#384A41]/60 text-[#859A90] hover:text-[#F4F7F4] light:bg-[#F7F6F2] light:border-[#E5E3DA]'
+                      ? 'bg-[var(--bg-raised)] border-[var(--warn)] text-[var(--warn)]'
+                      : 'bg-[var(--bg-raised)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {cue}
@@ -266,32 +271,33 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
           {/* Notes & Timestamp */}
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+              <label className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
                 Reflection & Context
               </label>
               <button
                 type="button"
                 onClick={handleInsertTimestamp}
-                className="text-[10px] font-bold text-[#E5A93C] hover:text-[#F3BA55] flex items-center gap-1"
+                className="min-h-[44px] px-2 text-[11px] font-semibold text-[var(--warn)] hover:underline flex items-center gap-1"
               >
-                <span>+ Insert Stamp ⏱️</span>
+                <Clock className="w-3.5 h-3.5" />
+                <span>Insert Timestamp</span>
               </button>
             </div>
             <textarea
               rows={2}
               value={notes}
               onChange={e => setNotes(e.target.value)}
-              placeholder="What were you feeling right before opening the app? What snapped you out of it?"
-              className="p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-none focus:border-[#3D7D62] light:bg-[#F7F6F2] light:border-[#E5E3DA] light:text-[#1C221E]"
+              placeholder="What were you feeling right before opening the app? What helped you stop?"
+              className="p-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
             />
           </div>
 
-          {/* Mindful Friction Prompt if mindless */}
+          {/* Grounding Reset Prompt if unplanned */}
           {!isIntentional && (
-            <div className="p-3.5 rounded-2xl bg-[#242D29] border border-[#E5A93C]/40 flex items-start gap-2.5 light:bg-[#FEF3C7] light:border-[#F59E0B]/40">
-              <Sparkles className="w-4 h-4 text-[#E5A93C] shrink-0 mt-0.5" />
-              <div className="text-[11px] text-[#F4F7F4] light:text-[#92400E] leading-relaxed">
-                <strong>Mindful Reset:</strong> Dopamine seeking from algorithmic feeds is an automatic nervous system reflex to discomfort. Taking 4 deep cyclic breaths dissolves the compulsive loop.
+            <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--warn)] flex items-start gap-2.5">
+              <Wind className="w-4 h-4 text-[var(--warn)] shrink-0 mt-0.5" />
+              <div className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                <strong className="text-[var(--text-primary)]">Pause &amp; Reset:</strong> Checking feeds often follows boredom or discomfort. A short physiological sigh or breathing reset helps interrupt the automatic loop.
                 {onOpenBreathPacer && (
                   <button
                     type="button"
@@ -299,10 +305,10 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
                       onClose();
                       onOpenBreathPacer();
                     }}
-                    className="mt-1.5 py-1 px-2.5 rounded-lg bg-[#3D7D62] text-white text-[10px] font-bold flex items-center gap-1 shadow-xs"
+                    className="mt-2 min-h-[44px] px-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold flex items-center gap-1.5"
                   >
-                    <Wind className="w-3 h-3" />
-                    <span>Try 2-min Box Breathing Now</span>
+                    <Wind className="w-3.5 h-3.5" />
+                    <span>Open Breathing Reset</span>
                   </button>
                 )}
               </div>
@@ -311,11 +317,11 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-[#384A41]/60 flex items-center justify-between gap-3 light:border-[#E5E3DA]">
+        <div className="p-4 border-t border-[var(--border-subtle)] flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="py-2.5 px-4 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#859A90] hover:text-white transition-colors light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+            className="min-h-[44px] px-4 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
           >
             Cancel
           </button>
@@ -323,7 +329,7 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
           <button
             type="button"
             onClick={handleSave}
-            className="flex-1 py-2.5 px-5 rounded-xl bg-[#3D7D62] text-white text-xs font-black hover:bg-[#2D6A4F] transition-all flex items-center justify-center gap-2 shadow-md active:scale-95"
+            className="flex-1 min-h-[44px] px-5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
           >
             <CheckCircle2 className="w-4 h-4" />
             <span>Save Screen-Time Record</span>

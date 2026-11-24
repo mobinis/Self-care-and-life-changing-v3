@@ -16,7 +16,7 @@ import {
   X,
   Sparkles,
   Target,
-  ArrowRight
+  Compass
 } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 import { createSchedulePrefillFromRoadmapStep } from '../../utils/recordInterconnectionHelpers';
@@ -66,7 +66,12 @@ export const FutureLearningView: React.FC = () => {
 
   const [isTagManagerOpen, setIsTagManagerOpen] = useState(false);
   const [newTagName, setNewTagName] = useState('');
-  const [newTagColor, setNewTagColor] = useState('#4A6B53');
+  const [newTagColor, setNewTagColor] = useState('#3D7A5A');
+
+  // Inline 2-step delete confirmations (never window.confirm)
+  const [confirmDeleteGoalId, setConfirmDeleteGoalId] = useState<string | null>(null);
+  const [confirmDeleteStepId, setConfirmDeleteStepId] = useState<string | null>(null);
+  const [confirmDeleteTagId, setConfirmDeleteTagId] = useState<string | null>(null);
 
   // Notes editor modal
   const [notesModalItem, setNotesModalItem] = useState<{ type: 'goal' | 'step'; item: RoadmapGoal | RoadmapStep } | null>(null);
@@ -162,12 +167,12 @@ export const FutureLearningView: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Header Bar & Actions matching Reference Design */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
+      {/* Header Bar & Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)]">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xl">🧭</span>
-            <h2 className="text-lg font-black text-[var(--text-primary)] tracking-tight">
+            <Compass className="w-5 h-5 text-[var(--accent)] shrink-0" />
+            <h2 className="text-lg font-semibold text-[var(--text-primary)] tracking-tight">
               Personal Learning Roadmap
             </h2>
           </div>
@@ -180,13 +185,15 @@ export const FutureLearningView: React.FC = () => {
           {/* View Switcher: List vs Calendar */}
           <div className="flex items-center rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] p-0.5">
             <button
+              type="button"
               onClick={() => {
                 soundManager.playChime('click');
                 setViewMode('list');
               }}
-              className={`py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 min-h-[32px] ${
+              aria-pressed={viewMode === 'list'}
+              className={`py-1.5 px-3 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 min-h-[44px] ${
                 viewMode === 'list'
-                  ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -194,13 +201,15 @@ export const FutureLearningView: React.FC = () => {
               <span>Milestones</span>
             </button>
             <button
+              type="button"
               onClick={() => {
                 soundManager.playChime('click');
                 setViewMode('calendar');
               }}
-              className={`py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 min-h-[32px] ${
+              aria-pressed={viewMode === 'calendar'}
+              className={`py-1.5 px-3 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 min-h-[44px] ${
                 viewMode === 'calendar'
-                  ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -211,11 +220,12 @@ export const FutureLearningView: React.FC = () => {
 
           {/* Manage Tags Button */}
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               setIsTagManagerOpen(true);
             }}
-            className="py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs font-bold flex items-center gap-1.5 min-h-[36px] transition-all"
+            className="py-2 px-3 rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs font-semibold flex items-center gap-1.5 min-h-[44px] transition-colors"
           >
             <TagIcon className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
             <span>Tags</span>
@@ -223,14 +233,15 @@ export const FutureLearningView: React.FC = () => {
 
           {/* Add Goal Button */}
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               setEditingGoal(null);
               setIsGoalModalOpen(true);
             }}
-            className="py-2 px-4 rounded-xl bg-[var(--accent-amber)] hover:opacity-95 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs active:scale-95 transition-all min-h-[36px]"
+            className="py-2 px-4 rounded-xl bg-[var(--primary)] hover:opacity-95 text-[var(--on-primary)] text-xs font-semibold flex items-center gap-1.5 transition-opacity min-h-[44px]"
           >
-            <Plus className="w-4 h-4 stroke-[3]" />
+            <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>New Goal</span>
           </button>
         </div>
@@ -245,7 +256,8 @@ export const FutureLearningView: React.FC = () => {
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search learning goals, topics, prerequisites..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-amber)] focus:outline-none min-h-[38px] transition-all"
+            aria-label="Search learning goals"
+            className="w-full pl-9 pr-3 py-2 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-amber)] focus:outline-none min-h-[44px] transition-colors"
           />
         </div>
 
@@ -254,7 +266,8 @@ export const FutureLearningView: React.FC = () => {
           <select
             value={selectedStatusFilter}
             onChange={e => setSelectedStatusFilter(e.target.value)}
-            className="py-2 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-primary)] focus:outline-none min-h-[38px]"
+            aria-label="Filter by status"
+            className="py-2 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] focus:outline-none min-h-[44px]"
           >
             <option value="all">All Statuses</option>
             <option value="planned">Planned</option>
@@ -267,7 +280,8 @@ export const FutureLearningView: React.FC = () => {
           <select
             value={selectedTagFilter}
             onChange={e => setSelectedTagFilter(e.target.value)}
-            className="py-2 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-primary)] focus:outline-none min-h-[38px]"
+            aria-label="Filter by tag"
+            className="py-2 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] focus:outline-none min-h-[44px]"
           >
             <option value="all">All Tags</option>
             {state.roadmapTags.map(tag => (
@@ -281,22 +295,23 @@ export const FutureLearningView: React.FC = () => {
 
       {/* Empty State */}
       {filteredGoals.length === 0 && (
-        <div className="p-8 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-center shadow-xs">
-          <div className="w-12 h-12 rounded-2xl bg-[var(--accent-sage-light)] text-[var(--accent-sage)] flex items-center justify-center mx-auto mb-3">
+        <div className="p-8 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-center">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--surface-sunken)] text-[var(--accent-sage)] flex items-center justify-center mx-auto mb-3">
             <Sparkles className="w-6 h-6" />
           </div>
-          <h3 className="text-sm font-bold text-[var(--text-primary)]">No Learning Goals Found</h3>
+          <h3 className="text-sm font-semibold text-[var(--text-primary)]">No Learning Goals Found</h3>
           <p className="text-xs text-[var(--text-muted)] mt-1 mb-4 max-w-sm mx-auto">
             Design your future skills trajectory with nested prerequisite steps, study schedules, and notes.
           </p>
           <button
+            type="button"
             onClick={() => {
               setEditingGoal(null);
               setIsGoalModalOpen(true);
             }}
-            className="py-2.5 px-4 rounded-xl bg-[var(--accent-amber)] hover:opacity-90 text-white text-xs font-bold shadow-xs transition-all inline-flex items-center gap-1.5 min-h-[38px]"
+            className="py-2.5 px-4 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs font-semibold transition-opacity inline-flex items-center gap-1.5 min-h-[44px]"
           >
-            <Plus className="w-4 h-4 stroke-[3]" />
+            <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>Add Learning Goal</span>
           </button>
         </div>
@@ -304,9 +319,9 @@ export const FutureLearningView: React.FC = () => {
 
       {/* CALENDAR / TIMELINE VIEW */}
       {viewMode === 'calendar' && filteredGoals.length > 0 && (
-        <div className="p-4 rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs">
+        <div className="p-4 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)]">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2">
+            <h3 className="text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2">
               <Calendar className="w-4 h-4 text-[var(--accent-amber)]" /> Scheduled Milestones & Dates
             </h3>
             <span className="text-[11px] text-[var(--text-muted)] font-mono">Tap any step to inspect</span>
@@ -318,8 +333,8 @@ export const FutureLearningView: React.FC = () => {
               return (
                 <div key={goal.id} className="p-4 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)]">
                   <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
-                    <span className="text-sm font-bold text-[var(--text-primary)]">{goal.title}</span>
-                    <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-[var(--surface-card)] text-[var(--accent-amber)] font-mono font-bold border border-[var(--border-subtle)]">
+                    <span className="text-sm font-semibold text-[var(--text-primary)]">{goal.title}</span>
+                    <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-[var(--surface-card)] text-[var(--accent-amber)] font-mono font-semibold border border-[var(--border-subtle)] tabular-nums">
                       Target: {goal.targetCompletionDate || 'Flexible'}
                     </span>
                   </div>
@@ -327,20 +342,21 @@ export const FutureLearningView: React.FC = () => {
                   {goalSteps.length > 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
                       {goalSteps.map(step => (
-                        <div
+                        <button
                           key={step.id}
+                          type="button"
                           onClick={() => {
                             setNotesModalItem({ type: 'step', item: step });
                             setNotesDraft(step.notes || '');
                           }}
-                          className="flex items-center justify-between p-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] cursor-pointer hover:border-[var(--accent-amber)] transition-colors min-h-[42px]"
+                          className="w-full text-left flex items-center justify-between p-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-amber)] transition-colors min-h-[44px]"
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${step.isCompleted ? 'bg-[var(--accent-sage)]' : 'bg-[var(--accent-amber)]'}`} />
-                            <span className="text-xs font-bold text-[var(--text-primary)] truncate">{step.title}</span>
+                            <span className="text-xs font-semibold text-[var(--text-primary)] truncate">{step.title}</span>
                           </div>
-                          <span className="text-[10px] font-mono text-[var(--text-muted)] shrink-0 ml-2">{step.plannedDate}</span>
-                        </div>
+                          <span className="text-[10px] font-mono text-[var(--text-muted)] shrink-0 ml-2 tabular-nums">{step.plannedDate}</span>
+                        </button>
                       ))}
                     </div>
                   ) : (
@@ -368,46 +384,47 @@ export const FutureLearningView: React.FC = () => {
             return (
               <div
                 key={goal.id}
-                className="rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-xs overflow-hidden transition-all"
+                className="rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] overflow-hidden"
               >
                 {/* Main Goal Hero Card Header */}
                 <div className="p-4 sm:p-5 border-b border-[var(--border-subtle)] bg-[var(--surface-card)] flex flex-col gap-2.5">
                   {/* Top Row: Expander, Title & Status Badges */}
                   <div className="flex items-start gap-2.5">
                     <button
+                      type="button"
                       onClick={() => toggleGoalExpand(goal.id)}
-                      className="p-1 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] mt-0.5 shrink-0"
-                      aria-label="Expand goal"
+                      className="min-w-[44px] min-h-[44px] rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center shrink-0"
+                      aria-label={isExpanded ? 'Collapse goal' : 'Expand goal'}
                     >
                       {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                     </button>
 
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2 mb-1">
-                        <h3 className="text-base font-black text-[var(--text-primary)] tracking-tight leading-snug break-words">
+                        <h3 className="text-base font-semibold text-[var(--text-primary)] tracking-tight leading-snug break-words">
                           {goal.title}
                         </h3>
 
-                        {/* Status Pill */}
+                        {/* Status Tag */}
                         <span
-                          className={`text-[9px] px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
+                          className={`text-[10px] px-2.5 py-0.5 rounded-full font-semibold uppercase tracking-wider ${
                             goal.status === 'completed'
-                              ? 'bg-[var(--accent-sage-light)] text-[var(--accent-sage)] border border-[var(--accent-sage)]/30'
+                              ? 'bg-[var(--surface-sunken)] text-[var(--ok)] border border-[var(--ok)]/30'
                               : goal.status === 'in_progress'
-                              ? 'bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/30'
+                              ? 'bg-[var(--surface-sunken)] text-[var(--accent)] border border-[var(--accent)]/30'
                               : 'bg-[var(--surface-card-warm)] text-[var(--text-muted)] border border-[var(--border-subtle)]'
                           }`}
                         >
                           {goal.status.replace('_', ' ')}
                         </span>
 
-                        {/* Priority Pill */}
+                        {/* Priority Tag */}
                         <span
-                          className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase ${
+                          className={`text-[10px] px-2 py-0.5 rounded-full font-semibold uppercase ${
                             goal.priority === 'urgent'
-                              ? 'bg-red-50 text-red-600 border border-red-200'
+                              ? 'bg-[var(--danger)]/10 text-[var(--danger)] border border-[var(--danger)]/30'
                               : goal.priority === 'high'
-                              ? 'bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/30'
+                              ? 'bg-[var(--warn)]/10 text-[var(--warn)] border border-[var(--warn)]/30'
                               : 'bg-[var(--surface-card-warm)] text-[var(--text-muted)] border border-[var(--border-subtle)]'
                           }`}
                         >
@@ -424,7 +441,7 @@ export const FutureLearningView: React.FC = () => {
                   </div>
 
                   {/* Dates & Timeline Targets */}
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-secondary)] pt-1">
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-secondary)] pt-1 tabular-nums">
                     {goal.plannedStartDate && (
                       <span className="flex items-center gap-1 font-mono">
                         <Calendar className="w-3.5 h-3.5 text-[var(--accent-sage)]" />
@@ -432,8 +449,9 @@ export const FutureLearningView: React.FC = () => {
                       </span>
                     )}
                     {goal.targetCompletionDate && (
-                      <span className="flex items-center gap-1 font-mono font-bold text-[var(--accent-amber)]">
-                        <span>🎯 Target: {goal.targetCompletionDate}</span>
+                      <span className="flex items-center gap-1 font-mono font-semibold text-[var(--accent-amber)]">
+                        <Target className="w-3.5 h-3.5 shrink-0" />
+                        <span>Target: {goal.targetCompletionDate}</span>
                       </span>
                     )}
                     {goal.sessionTime && (
@@ -454,7 +472,7 @@ export const FutureLearningView: React.FC = () => {
                         return (
                           <span
                             key={tag.id}
-                            className="text-[10px] px-2 py-0.5 rounded-md font-bold text-white flex items-center gap-1"
+                            className="text-[10px] px-2 py-0.5 rounded-md font-semibold text-white flex items-center gap-1"
                             style={{ backgroundColor: tag.color }}
                           >
                             #{tag.name}
@@ -464,72 +482,94 @@ export const FutureLearningView: React.FC = () => {
                     </div>
 
                     {/* Goal Quick Action cluster */}
-                    <div className="flex items-center gap-1 shrink-0 ml-auto">
+                    <div className="flex items-center gap-1.5 shrink-0 ml-auto flex-wrap">
                       <button
+                        type="button"
                         onClick={() => {
                           soundManager.playChime('click');
                           openQuickAdd('timeblock', {
-                            title: `🎯 ${goal.title}`,
+                            title: goal.title,
                             duration: goal.estimatedDurationMinutes || 45,
                             date: goal.plannedStartDate || undefined,
                             startTime: goal.sessionTime || undefined
                           });
                         }}
                         title="Schedule Focus Block for this Goal"
-                        className="py-1 px-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--accent-amber)] hover:border-[var(--accent-amber)] text-xs font-bold flex items-center gap-1 transition-all"
+                        className="min-h-[44px] py-1 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--accent-amber)] hover:border-[var(--accent-amber)] text-xs font-semibold flex items-center gap-1.5 transition-colors"
                       >
                         <Calendar className="w-3.5 h-3.5" />
                         <span>Schedule</span>
                       </button>
 
                       <button
+                        type="button"
                         onClick={() => {
                           setNotesModalItem({ type: 'goal', item: goal });
                           setNotesDraft(goal.notes || '');
                         }}
                         title="View / Edit Notes with Timestamp"
-                        className="py-1 px-2 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs font-bold flex items-center gap-1 transition-all"
+                        className="min-h-[44px] py-1 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs font-semibold flex items-center gap-1.5 transition-colors"
                       >
                         <Clock className="w-3.5 h-3.5" />
                         <span>Notes</span>
                       </button>
 
                       <button
+                        type="button"
                         onClick={() => {
                           setEditingGoal(goal);
                           setIsGoalModalOpen(true);
                         }}
-                        className="p-1 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-all min-w-[28px] min-h-[28px]"
+                        className="min-w-[44px] min-h-[44px] rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors"
                         aria-label="Edit Goal"
                       >
-                        <Edit2 className="w-3.5 h-3.5" />
+                        <Edit2 className="w-4 h-4" />
                       </button>
 
-                      <button
-                        onClick={() => {
-                          if (confirm(`Delete learning goal "${goal.title}"?`)) {
-                            deleteRoadmapGoal(goal.id);
-                          }
-                        }}
-                        className="p-1 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-red-500 flex items-center justify-center transition-all min-w-[28px] min-h-[28px]"
-                        aria-label="Delete Goal"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      {confirmDeleteGoalId === goal.id ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              deleteRoadmapGoal(goal.id);
+                              setConfirmDeleteGoalId(null);
+                            }}
+                            className="min-h-[44px] px-3 rounded-xl bg-[var(--danger)] text-white text-xs font-semibold"
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteGoalId(null)}
+                            className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)]"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteGoalId(goal.id)}
+                          className="min-w-[44px] min-h-[44px] rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--danger)] flex items-center justify-center transition-colors"
+                          aria-label={`Delete Goal ${goal.title}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
 
-                  {/* Dual-Tone Visual Progress Bar */}
+                  {/* Flat Ink & Ember Progress Bar */}
                   <div className="mt-4 pt-3 border-t border-[var(--border-subtle)]/70">
-                    <div className="flex items-center justify-between text-xs mb-1.5 font-bold">
+                    <div className="flex items-center justify-between text-xs mb-1.5 font-semibold">
                       <span className="text-[var(--text-secondary)]">Prerequisites Progress:</span>
-                      <span className="text-[var(--accent-amber)] font-mono font-black">
+                      <span className="text-[var(--accent-amber)] font-mono font-semibold tabular-nums">
                         {stats.completed}/{stats.total} steps ({stats.percent}%)
                       </span>
                     </div>
-                    <div className="w-full h-2.5 rounded-full bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] overflow-hidden">
+                    <div className="w-full h-2 rounded-full bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] overflow-hidden">
                       <div
-                        className="h-full bg-gradient-to-r from-[var(--accent-amber)] to-[var(--accent-sage)] rounded-full transition-all duration-500"
+                        className="h-full bg-[var(--accent)] rounded-full transition-all duration-300"
                         style={{ width: `${stats.percent}%` }}
                       />
                     </div>
@@ -542,18 +582,19 @@ export const FutureLearningView: React.FC = () => {
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full bg-[var(--accent-amber)]" />
-                        <h4 className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider">
+                        <h4 className="text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider">
                           Prerequisite Milestones (Step by Step)
                         </h4>
                       </div>
                       <button
+                        type="button"
                         onClick={() => {
                           setStepModalGoalId(goal.id);
                           setStepModalParentId(null);
                           setEditingStep(null);
                           setIsStepModalOpen(true);
                         }}
-                        className="py-1.5 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-amber)] text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5 transition-all shadow-2xs"
+                        className="min-h-[44px] py-1.5 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-amber)] text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5 transition-colors"
                       >
                         <Plus className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
                         <span>Add Prerequisite</span>
@@ -580,11 +621,11 @@ export const FutureLearningView: React.FC = () => {
                             <div key={step.id} className="relative flex flex-col gap-2">
                               {/* Timeline Node Badge on the vertical line */}
                               <div
-                                className={`absolute -left-[23px] top-3.5 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold z-10 transition-all ${
+                                className={`absolute -left-[23px] top-4 w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold z-10 tabular-nums ${
                                   step.isCompleted
-                                    ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                                    ? 'bg-[var(--ok)] text-white'
                                     : isCurrentActive
-                                    ? 'bg-[var(--accent-amber)] text-white ring-4 ring-[var(--accent-amber-light)] shadow-xs animate-pulse'
+                                    ? 'bg-[var(--accent)] text-[var(--on-primary)] ring-2 ring-[var(--accent)]/40'
                                     : 'bg-[var(--surface-card)] border-2 border-[var(--border-subtle)] text-[var(--text-muted)]'
                                 }`}
                               >
@@ -593,21 +634,22 @@ export const FutureLearningView: React.FC = () => {
 
                               {/* Milestone Card */}
                               <div
-                                className={`p-3 sm:p-3.5 rounded-2xl border transition-all flex flex-col gap-2 ${
+                                className={`p-3 sm:p-3.5 rounded-2xl border flex flex-col gap-2 ${
                                   step.isCompleted
-                                    ? 'bg-[var(--surface-card)] border-[var(--accent-sage)]/30'
+                                    ? 'bg-[var(--surface-card)] border-[var(--ok)]/40'
                                     : isCurrentActive
-                                    ? 'bg-[var(--surface-card)] border-[var(--accent-amber)]/40 shadow-xs'
+                                    ? 'bg-[var(--surface-card)] border-[var(--accent)]/50'
                                     : 'bg-[var(--surface-card)] border-[var(--border-subtle)]'
                                 }`}
                               >
                                 {/* Top Row: Checkmark, Title, and Expander */}
                                 <div className="flex items-start gap-2.5">
                                   <button
+                                    type="button"
                                     onClick={() => toggleRoadmapStepComplete(step.id)}
-                                    className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+                                    className={`min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center shrink-0 transition-colors ${
                                       step.isCompleted
-                                        ? 'bg-[var(--accent-sage)] text-white shadow-xs'
+                                        ? 'bg-[var(--ok)] text-white'
                                         : 'bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] hover:border-[var(--accent-amber)]'
                                     }`}
                                     aria-label={step.isCompleted ? 'Mark incomplete' : 'Mark completed'}
@@ -638,8 +680,10 @@ export const FutureLearningView: React.FC = () => {
                                   {/* Sub-branch expander if has children */}
                                   {subSteps.length > 0 && (
                                     <button
+                                      type="button"
                                       onClick={() => toggleStepExpand(step.id)}
-                                      className="p-1 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0"
+                                      aria-label={isStepBranchOpen ? 'Collapse sub-items' : 'Expand sub-items'}
+                                      className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center shrink-0"
                                       title={isStepBranchOpen ? 'Collapse sub-items' : 'Expand sub-items'}
                                     >
                                       {isStepBranchOpen ? (
@@ -654,13 +698,12 @@ export const FutureLearningView: React.FC = () => {
                                 {/* Bottom Row: Status Tag, Date & Action Toolbar */}
                                 <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-subtle)]/60 flex-wrap">
                                   <div className="flex items-center gap-1.5 flex-wrap">
-                                    {/* Status Tag matching Screen #3 */}
                                     <span
-                                      className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
+                                      className={`text-[10px] px-2 py-0.5 rounded-full font-semibold uppercase tracking-wider ${
                                         step.isCompleted
-                                          ? 'bg-[var(--accent-sage-light)] text-[var(--accent-sage)] border border-[var(--accent-sage)]/30'
+                                          ? 'bg-[var(--surface-sunken)] text-[var(--ok)] border border-[var(--ok)]/30'
                                           : isCurrentActive
-                                          ? 'bg-[var(--accent-amber-light)] text-[var(--accent-amber)] border border-[var(--accent-amber)]/30'
+                                          ? 'bg-[var(--surface-sunken)] text-[var(--accent)] border border-[var(--accent)]/30'
                                           : 'bg-[var(--surface-card-warm)] text-[var(--text-muted)] border border-[var(--border-subtle)]'
                                       }`}
                                     >
@@ -668,16 +711,16 @@ export const FutureLearningView: React.FC = () => {
                                     </span>
 
                                     {step.plannedDate && (
-                                      <span className="text-[10px] font-mono font-bold text-[var(--text-secondary)]">
+                                      <span className="text-[10px] font-mono font-semibold text-[var(--text-secondary)] tabular-nums">
                                         {step.plannedDate}
                                       </span>
                                     )}
                                   </div>
 
                                   {/* Right Controls */}
-                                  <div className="flex items-center gap-1 shrink-0 ml-auto">
-                                    {/* 1-Tap Convert to Connected Daily Task */}
+                                  <div className="flex items-center gap-1 shrink-0 ml-auto flex-wrap">
                                     <button
+                                      type="button"
                                       onClick={() => {
                                         soundManager.playChime('success');
                                         addConnectedTask({
@@ -693,15 +736,15 @@ export const FutureLearningView: React.FC = () => {
                                         });
                                         showToast(`Added "${step.title}" to Daily Agenda`);
                                       }}
-                                      className="py-1 px-2 rounded-lg bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--accent-sage)] text-xs font-bold border border-[var(--border-subtle)] flex items-center gap-1 transition-all"
+                                      className="min-h-[44px] py-1 px-2.5 rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--accent-sage)] text-xs font-semibold border border-[var(--border-subtle)] flex items-center gap-1 transition-colors"
                                       title="Convert to actionable task on Today's agenda"
                                     >
                                       <Target className="w-3.5 h-3.5 text-[var(--accent-sage)]" />
                                       <span className="hidden sm:inline">Agenda</span>
                                     </button>
 
-                                    {/* Schedule Step */}
                                     <button
+                                      type="button"
                                       onClick={() => {
                                         soundManager.playChime('click');
                                         const prefill = createSchedulePrefillFromRoadmapStep(step, goal);
@@ -712,76 +755,96 @@ export const FutureLearningView: React.FC = () => {
                                           startTime: prefill.startTime
                                         });
                                       }}
-                                      className="py-1 px-2 rounded-lg bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--accent-amber)] text-xs font-bold border border-[var(--border-subtle)] flex items-center gap-1 transition-all"
+                                      className="min-h-[44px] py-1 px-2.5 rounded-xl bg-[var(--surface-card-warm)] hover:bg-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--accent-amber)] text-xs font-semibold border border-[var(--border-subtle)] flex items-center gap-1 transition-colors"
                                       title="Schedule Focus Block for step"
                                     >
                                       <Calendar className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
                                       <span className="hidden sm:inline">Block</span>
                                     </button>
 
-                                    {/* Notes Button */}
                                     <button
+                                      type="button"
                                       onClick={() => {
                                         setNotesModalItem({ type: 'step', item: step });
                                         setNotesDraft(step.notes || '');
                                       }}
-                                      className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                                      className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center"
                                       title="Notes & Timestamps"
-                                      aria-label="Notes"
+                                      aria-label={`Notes for ${step.title}`}
                                     >
-                                      <Clock className="w-3.5 h-3.5" />
+                                      <Clock className="w-4 h-4" />
                                     </button>
 
-                                    {/* Add Sub-item under this step */}
                                     <button
+                                      type="button"
                                       onClick={() => {
                                         setStepModalGoalId(goal.id);
                                         setStepModalParentId(step.id);
                                         setEditingStep(null);
                                         setIsStepModalOpen(true);
                                       }}
-                                      className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--accent-amber)]"
+                                      className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-muted)] hover:text-[var(--accent-amber)] flex items-center justify-center"
                                       title="Add nested sub-item"
-                                      aria-label="Add sub-item"
+                                      aria-label={`Add sub-item under ${step.title}`}
                                     >
-                                      <Plus className="w-3.5 h-3.5" />
+                                      <Plus className="w-4 h-4" />
                                     </button>
 
-                                    {/* Delete Step */}
-                                    <button
-                                      onClick={() => {
-                                        if (confirm(`Delete prerequisite "${step.title}"?`)) {
-                                          deleteRoadmapStep(step.id);
-                                        }
-                                      }}
-                                      className="p-1 rounded-lg text-[var(--text-muted)] hover:text-red-500"
-                                      title="Delete prerequisite"
-                                      aria-label="Delete prerequisite"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
+                                    {confirmDeleteStepId === step.id ? (
+                                      <div className="flex items-center gap-1">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            deleteRoadmapStep(step.id);
+                                            setConfirmDeleteStepId(null);
+                                          }}
+                                          className="min-h-[44px] px-2.5 rounded-xl bg-[var(--danger)] text-white text-xs font-semibold"
+                                        >
+                                          Confirm
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setConfirmDeleteStepId(null)}
+                                          className="min-h-[44px] px-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)]"
+                                        >
+                                          Cancel
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmDeleteStepId(step.id)}
+                                        className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-muted)] hover:text-[var(--danger)] flex items-center justify-center"
+                                        title="Delete prerequisite"
+                                        aria-label={`Delete prerequisite ${step.title}`}
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </button>
+                                    )}
                                   </div>
                                 </div>
                               </div>
 
                               {/* Nested Sub-Steps (Indented with sub-connectors) */}
                               {isStepBranchOpen && subSteps.length > 0 && (
-                                <div className="pl-6 flex flex-col gap-2 border-l-2 border-dashed border-[var(--border-subtle)] ml-3 my-1">
+                                <div className="pl-5 flex flex-col gap-2 border-l border-dashed border-[var(--border-subtle)] ml-3 my-1">
                                   {subSteps.map(sub => (
                                     <div
                                       key={sub.id}
-                                      className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)]"
+                                      className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] gap-2"
                                     >
                                       <div className="flex items-center gap-2 min-w-0 flex-1">
                                         <button
+                                          type="button"
                                           onClick={() => toggleRoadmapStepComplete(sub.id)}
-                                          className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${
+                                          aria-label={sub.isCompleted ? `Mark ${sub.title} incomplete` : `Mark ${sub.title} completed`}
+                                          className={`min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center shrink-0 ${
                                             sub.isCompleted
-                                              ? 'bg-[var(--accent-sage)] text-white'
+                                              ? 'bg-[var(--ok)] text-white'
                                               : 'bg-[var(--surface-card-warm)] border border-[var(--border-subtle)]'
                                           }`}
                                         >
-                                          <CheckCircle2 className={`w-3.5 h-3.5 ${sub.isCompleted ? 'text-white' : 'opacity-0'}`} />
+                                          <CheckCircle2 className={`w-4 h-4 ${sub.isCompleted ? 'text-white' : 'opacity-0'}`} />
                                         </button>
                                         <span
                                           className={`text-xs font-medium truncate ${
@@ -796,19 +859,23 @@ export const FutureLearningView: React.FC = () => {
 
                                       <div className="flex items-center gap-1 shrink-0">
                                         <button
+                                          type="button"
                                           onClick={() => {
                                             setNotesModalItem({ type: 'step', item: sub });
                                             setNotesDraft(sub.notes || '');
                                           }}
-                                          className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                                          aria-label={`Notes for ${sub.title}`}
+                                          className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center"
                                         >
-                                          <Clock className="w-3 h-3" />
+                                          <Clock className="w-3.5 h-3.5" />
                                         </button>
                                         <button
+                                          type="button"
                                           onClick={() => deleteRoadmapStep(sub.id)}
-                                          className="p-1 text-[var(--text-muted)] hover:text-red-500"
+                                          aria-label={`Delete ${sub.title}`}
+                                          className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-muted)] hover:text-[var(--danger)] flex items-center justify-center"
                                         >
-                                          <Trash2 className="w-3 h-3" />
+                                          <Trash2 className="w-3.5 h-3.5" />
                                         </button>
                                       </div>
                                     </div>
@@ -830,20 +897,22 @@ export const FutureLearningView: React.FC = () => {
 
       {/* MODAL: NOTES & TIMESTAMP LOG */}
       {notesModalItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-5 shadow-2xl flex flex-col gap-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--modal-backdrop)]" role="dialog" aria-modal="true" aria-label="Roadmap item notes">
+          <div className="w-full max-w-lg rounded-2xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] p-5 flex flex-col gap-3">
             <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
               <div>
-                <span className="text-[10px] font-mono uppercase text-[var(--accent-amber)] font-bold">
+                <span className="text-[10px] font-mono uppercase text-[var(--accent-amber)] font-semibold">
                   {notesModalItem.type === 'goal' ? 'Learning Goal Notes' : 'Prerequisite Step Notes'}
                 </span>
-                <h3 className="text-sm font-black text-[var(--text-primary)] truncate max-w-xs sm:max-w-md">
+                <h3 className="text-sm font-semibold text-[var(--text-primary)] truncate max-w-xs sm:max-w-md">
                   {notesModalItem.item.title}
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setNotesModalItem(null)}
-                className="w-8 h-8 rounded-full bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center"
+                aria-label="Close notes"
+                className="min-w-[44px] min-h-[44px] rounded-full bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -855,8 +924,9 @@ export const FutureLearningView: React.FC = () => {
                 Insert timestamp at cursor:
               </span>
               <button
+                type="button"
                 onClick={handleInsertTimestamp}
-                className="py-1 px-3 rounded-lg bg-[var(--accent-amber)] text-white text-xs font-bold flex items-center gap-1 shadow-xs active:scale-95 transition-all"
+                className="min-h-[44px] py-1 px-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold flex items-center gap-1"
               >
                 <Clock className="w-3.5 h-3.5" />
                 <span>+ Timestamp</span>
@@ -869,19 +939,21 @@ export const FutureLearningView: React.FC = () => {
               onChange={e => setNotesDraft(e.target.value)}
               rows={8}
               placeholder="Record study takeaways, key insights, links, and dated progress notes..."
-              className="w-full p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] font-mono focus:border-[var(--accent-amber)] focus:outline-none transition-all"
+              className="w-full p-3 rounded-2xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] font-mono focus:border-[var(--accent-amber)] focus:outline-none"
             />
 
             <div className="flex justify-end gap-2 pt-2">
               <button
+                type="button"
                 onClick={() => setNotesModalItem(null)}
-                className="py-2 px-4 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)]"
+                className="min-h-[44px] py-2 px-4 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)]"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={handleSaveNotes}
-                className="py-2 px-5 rounded-xl bg-[var(--accent-amber)] hover:opacity-90 text-white text-xs font-bold shadow-xs transition-all"
+                className="min-h-[44px] py-2 px-5 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs font-semibold"
               >
                 Save Notes
               </button>
@@ -892,15 +964,17 @@ export const FutureLearningView: React.FC = () => {
 
       {/* MODAL: TAG MANAGER */}
       {isTagManagerOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-5 shadow-2xl flex flex-col gap-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--modal-backdrop)]" role="dialog" aria-modal="true" aria-label="Manage custom tags">
+          <div className="w-full max-w-md rounded-2xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] p-5 flex flex-col gap-3">
             <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
-              <h3 className="text-sm font-black text-[var(--text-primary)] flex items-center gap-1.5">
+              <h3 className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
                 <TagIcon className="w-4 h-4 text-[var(--accent-amber)]" /> Manage Custom Tags
               </h3>
               <button
+                type="button"
                 onClick={() => setIsTagManagerOpen(false)}
-                className="w-8 h-8 rounded-full bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center"
+                aria-label="Close tag manager"
+                className="min-w-[44px] min-h-[44px] rounded-full bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -913,22 +987,25 @@ export const FutureLearningView: React.FC = () => {
                 value={newTagName}
                 onChange={e => setNewTagName(e.target.value)}
                 placeholder="New tag label (e.g. Design, Math)..."
-                className="flex-1 py-1.5 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-amber)]"
+                aria-label="New tag label"
+                className="flex-1 min-h-[44px] py-1.5 px-3 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-amber)]"
               />
               <input
                 type="color"
                 value={newTagColor}
                 onChange={e => setNewTagColor(e.target.value)}
-                className="w-9 h-9 rounded-xl bg-transparent border-0 cursor-pointer"
+                aria-label="Tag color"
+                className="w-11 h-11 rounded-xl bg-transparent border-0 cursor-pointer"
               />
               <button
+                type="button"
                 onClick={() => {
                   if (newTagName.trim()) {
                     addRoadmapTag(newTagName.trim(), newTagColor);
                     setNewTagName('');
                   }
                 }}
-                className="py-2 px-3 rounded-xl bg-[var(--accent-amber)] text-white text-xs font-bold hover:opacity-90 shadow-xs"
+                className="min-h-[44px] py-2 px-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90"
               >
                 Add
               </button>
@@ -939,22 +1016,42 @@ export const FutureLearningView: React.FC = () => {
               {state.roadmapTags.map(tag => (
                 <div
                   key={tag.id}
-                  className="flex items-center justify-between p-2 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)]"
+                  className="flex items-center justify-between p-2 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] gap-2"
                 >
-                  <div className="flex items-center gap-2">
-                    <span className="w-3.5 h-3.5 rounded-full" style={{ backgroundColor: tag.color }} />
-                    <span className="text-xs font-bold text-[var(--text-primary)]">{tag.name}</span>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-3.5 h-3.5 rounded-full shrink-0" style={{ backgroundColor: tag.color }} />
+                    <span className="text-xs font-semibold text-[var(--text-primary)] truncate">{tag.name}</span>
                   </div>
-                  <button
-                    onClick={() => {
-                      if (confirm(`Delete tag "${tag.name}"? Learning items will remain safe.`)) {
-                        deleteRoadmapTag(tag.id);
-                      }
-                    }}
-                    className="p-1 rounded-lg text-[var(--text-muted)] hover:text-red-500"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  {confirmDeleteTagId === tag.id ? (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          deleteRoadmapTag(tag.id);
+                          setConfirmDeleteTagId(null);
+                        }}
+                        className="min-h-[44px] px-2.5 rounded-xl bg-[var(--danger)] text-white text-xs font-semibold"
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteTagId(null)}
+                        className="min-h-[44px] px-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteTagId(tag.id)}
+                      aria-label={`Delete tag ${tag.name}`}
+                      className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-muted)] hover:text-[var(--danger)] flex items-center justify-center"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -1041,19 +1138,20 @@ const GoalEditorModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--modal-backdrop)]" role="dialog" aria-modal="true" aria-label={goal ? 'Edit Learning Goal' : 'New Learning Goal'}>
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-5 shadow-2xl flex flex-col gap-3"
+        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] p-5 flex flex-col gap-3"
       >
         <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
-          <h3 className="text-sm font-black text-[var(--text-primary)]">
+          <h3 className="text-sm font-semibold text-[var(--text-primary)]">
             {goal ? 'Edit Learning Goal' : 'New Learning Goal'}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center"
+            aria-label="Close goal editor"
+            className="min-w-[44px] min-h-[44px] rounded-full bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>
@@ -1172,9 +1270,9 @@ const GoalEditorModal: React.FC<{
                     key={t.id}
                     type="button"
                     onClick={() => toggleTag(t.id)}
-                    className={`text-[11px] px-2.5 py-1 rounded-lg font-bold border transition-all ${
+                    className={`min-h-[44px] text-[11px] px-3 py-1 rounded-lg font-semibold border transition-colors ${
                       isSelected
-                        ? 'text-white shadow-xs'
+                        ? 'text-white'
                         : 'bg-[var(--surface-card-warm)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
                     }`}
                     style={isSelected ? { backgroundColor: t.color, borderColor: t.color } : {}}
@@ -1203,13 +1301,13 @@ const GoalEditorModal: React.FC<{
           <button
             type="button"
             onClick={onClose}
-            className="py-2 px-4 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)]"
+            className="min-h-[44px] py-2 px-4 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)]"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="py-2 px-5 rounded-xl bg-[var(--accent-amber)] hover:opacity-90 text-white text-xs font-bold shadow-xs transition-all"
+            className="min-h-[44px] py-2 px-5 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs font-semibold"
           >
             {goal ? 'Update Goal' : 'Create Goal'}
           </button>
@@ -1255,19 +1353,20 @@ const StepEditorModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--modal-backdrop)]" role="dialog" aria-modal="true" aria-label={step ? 'Edit Prerequisite Step' : 'New Prerequisite Step'}>
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-lg rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-5 shadow-2xl flex flex-col gap-3"
+        className="w-full max-w-lg rounded-2xl bg-[var(--surface-raised)] border border-[var(--border-subtle)] p-5 flex flex-col gap-3"
       >
         <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
-          <h3 className="text-sm font-black text-[var(--text-primary)]">
+          <h3 className="text-sm font-semibold text-[var(--text-primary)]">
             {step ? 'Edit Prerequisite Step' : parentId ? 'New Nested Sub-Step' : 'New Prerequisite Step'}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center"
+            aria-label="Close step editor"
+            className="min-w-[44px] min-h-[44px] rounded-full bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>
@@ -1281,7 +1380,7 @@ const StepEditorModal: React.FC<{
             value={title}
             onChange={e => setTitle(e.target.value)}
             placeholder="e.g. Step 1: Linear Algebra & Vector Spaces"
-            className="w-full p-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-amber)]"
+            className="w-full min-h-[44px] p-2.5 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-amber)]"
           />
         </div>
 
@@ -1303,7 +1402,7 @@ const StepEditorModal: React.FC<{
               type="date"
               value={plannedDate}
               onChange={e => setPlannedDate(e.target.value)}
-              className="w-full p-2 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)]"
+              className="w-full min-h-[44px] p-2 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)]"
             />
           </div>
           <div>
@@ -1312,7 +1411,7 @@ const StepEditorModal: React.FC<{
               type="number"
               value={duration}
               onChange={e => setDuration(Number(e.target.value))}
-              className="w-full p-2 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)]"
+              className="w-full min-h-[44px] p-2 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] tabular-nums"
             />
           </div>
         </div>
@@ -1321,13 +1420,13 @@ const StepEditorModal: React.FC<{
           <button
             type="button"
             onClick={onClose}
-            className="py-2 px-4 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)]"
+            className="min-h-[44px] py-2 px-4 rounded-xl bg-[var(--surface-card-warm)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)]"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="py-2 px-5 rounded-xl bg-[var(--accent-amber)] hover:opacity-90 text-white text-xs font-bold shadow-xs transition-all"
+            className="min-h-[44px] py-2 px-5 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs font-semibold"
           >
             {step ? 'Update Step' : 'Add Step'}
           </button>

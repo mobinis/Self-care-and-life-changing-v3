@@ -114,3 +114,33 @@ export function createDefaultAdvanceOffsets(): AdvanceReminderOffset[] {
     }
   ];
 }
+
+export interface WoopSummaryResult {
+  isComplete: boolean;
+  ifThenStatement: string | null;
+  outcomeText: string | null;
+}
+
+/**
+ * Formats optional WOOP (Wish, Outcome, Obstacle, Plan — Oettingen, 2014)
+ * into a concise non-prescriptive implementation intention string.
+ */
+export function buildWoopImplementationIntention(input: {
+  woopOutcome?: string;
+  woopObstacle?: string;
+  woopPlan?: string;
+}): WoopSummaryResult {
+  const outcome = (input.woopOutcome || '').trim();
+  const obstacle = (input.woopObstacle || '').trim();
+  const plan = (input.woopPlan || '').trim();
+
+  const ifThenStatement =
+    obstacle && plan ? `If "${obstacle}", then I will "${plan}".` : null;
+
+  return {
+    isComplete: Boolean(outcome && obstacle && plan),
+    ifThenStatement,
+    outcomeText: outcome || null,
+  };
+}
+

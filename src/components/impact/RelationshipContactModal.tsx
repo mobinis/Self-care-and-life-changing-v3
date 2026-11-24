@@ -71,12 +71,12 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
 
   const emojiPresets = ['🏡', '💖', '✨', '🧭', '☕', '🏋️', '🤝', '🌻', '🎨', '📚', '🌟', '🌱'];
 
-  const channels: { id: ContactChannel; label: string; icon: string }[] = [
-    { id: 'call', label: 'Call', icon: '📞' },
-    { id: 'text', label: 'Message', icon: '💬' },
-    { id: 'coffee', label: 'Coffee', icon: '☕' },
-    { id: 'in_person', label: 'In Person', icon: '🤝' },
-    { id: 'letter', label: 'Letter / Note', icon: '💌' }
+  const channels: { id: ContactChannel; label: string }[] = [
+    { id: 'call', label: 'Call' },
+    { id: 'text', label: 'Message' },
+    { id: 'coffee', label: 'Coffee' },
+    { id: 'in_person', label: 'In Person' },
+    { id: 'letter', label: 'Letter / Note' }
   ];
 
   const cadencePresets = [
@@ -145,75 +145,78 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
       role="dialog"
       aria-modal="true"
       aria-labelledby="contact-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[var(--modal-backdrop)] overflow-y-auto"
       onClick={e => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full max-w-md rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-2xl p-5 sm:p-6 text-[#F4F7F4] flex flex-col gap-4 my-auto light:bg-white light:border-[#E5E3DA] light:text-[#1C221E] transition-all">
+      <div className="relative w-full max-w-md rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] p-5 sm:p-6 text-[var(--text)] flex flex-col gap-4 my-auto">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#384A41]/60 pb-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-[#3D7D62]/20 border border-[#3D7D62]/40 text-[#68D391] flex items-center justify-center text-lg">
+        <div className="flex items-center justify-between border-b border-[var(--line)] pb-3 gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--ok)] flex items-center justify-center text-lg shrink-0">
               {avatarEmoji}
             </div>
-            <div>
-              <h3 id="contact-modal-title" className="text-sm font-black tracking-tight">
+            <div className="min-w-0">
+              <h3 id="contact-modal-title" className="text-sm font-semibold tracking-tight truncate">
                 {contactToEdit ? 'Edit Contact' : 'Add to Relationship Circle'}
               </h3>
-              <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
+              <p className="text-[11px] text-[var(--text-muted)]">
                 Set a proactive touchpoint cadence to nurture genuine connection
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="w-8 h-8 rounded-xl flex items-center justify-center text-[#859A90] hover:text-[#F4F7F4] hover:bg-[#242D29] transition-colors light:hover:bg-[#F2F1EC]"
+            className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-sunken)] transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Name and Favorite */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-end gap-2">
           <div className="flex-1 flex flex-col gap-1">
-            <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+            <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
               Full Name or Moniker *
             </label>
             <input
               type="text"
               value={name}
               onChange={e => setName(e.target.value)}
-              placeholder="e.g. Mom & Dad, Alex, Marcus..."
-              className="w-full h-10 px-3.5 rounded-xl bg-[#121413] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90] focus:border-[#3D7D62] focus:outline-hidden light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+              placeholder="e.g. Mom &amp; Dad, Alex, Marcus..."
+              className="w-full min-h-[44px] px-3.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder-[var(--text-dim)] focus:border-[var(--accent)] focus:outline-none"
             />
           </div>
 
           <div className="flex flex-col gap-1">
-            <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
-              Pin ⭐
+            <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+              Pin
             </label>
             <button
               type="button"
+              aria-pressed={isFavorite}
+              aria-label={isFavorite ? 'Unpin contact' : 'Pin contact'}
               onClick={() => {
                 soundManager.playChime('click');
                 setIsFavorite(!isFavorite);
               }}
-              className={`h-10 px-3.5 rounded-xl border flex items-center justify-center transition-all ${
+              className={`min-w-[44px] min-h-[44px] px-3.5 rounded-xl border flex items-center justify-center transition-colors ${
                 isFavorite
-                  ? 'bg-[#E5A93C]/20 border-[#E5A93C] text-[#E5A93C]'
-                  : 'bg-[#121413] border-[#384A41] text-[#859A90] light:bg-[#FAF9F5] light:border-[#E5E3DA]'
+                  ? 'bg-[var(--accent)]/15 border-[var(--accent)] text-[var(--accent)]'
+                  : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-muted)]'
               }`}
             >
-              <Star className={`w-4 h-4 ${isFavorite ? 'fill-[#E5A93C]' : ''}`} />
+              <Star className={`w-4 h-4 ${isFavorite ? 'fill-[var(--accent)]' : ''}`} />
             </button>
           </div>
         </div>
 
         {/* Emoji Selector */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+          <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
             Avatar Icon
           </label>
           <div className="flex items-center gap-1.5 flex-wrap">
@@ -221,14 +224,16 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
               <button
                 key={emoji}
                 type="button"
+                aria-pressed={avatarEmoji === emoji}
+                aria-label={`Select avatar ${emoji}`}
                 onClick={() => {
                   soundManager.playChime('click');
                   setAvatarEmoji(emoji);
                 }}
-                className={`w-8 h-8 rounded-xl text-base flex items-center justify-center border transition-all ${
+                className={`min-w-[44px] min-h-[44px] rounded-xl text-base flex items-center justify-center border transition-colors ${
                   avatarEmoji === emoji
-                    ? 'bg-[#3D7D62] border-[#3D7D62] shadow-xs'
-                    : 'bg-[#121413] border-[#384A41]/60 hover:border-[#384A41] light:bg-[#FAF9F5] light:border-[#E5E3DA]'
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--accent)] ring-2 ring-[var(--accent)]'
+                    : 'bg-[var(--surface-sunken)] border-[var(--line)] hover:border-[var(--line-strong)]'
                 }`}
               >
                 {emoji}
@@ -240,13 +245,13 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
         {/* Relationship Type & Preferred Channel */}
         <div className="grid grid-cols-2 gap-3">
           <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+            <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
               Relationship
             </label>
             <select
               value={relationshipType}
               onChange={e => setRelationshipType(e.target.value as RelationshipType)}
-              className="w-full h-10 px-3 rounded-xl bg-[#121413] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] focus:outline-hidden light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--accent)] focus:outline-none"
             >
               <option value="friend">Friend</option>
               <option value="family">Family</option>
@@ -257,17 +262,17 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+            <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
               Preferred Reach-Out
             </label>
             <select
               value={preferredChannel}
               onChange={e => setPreferredChannel(e.target.value as ContactChannel)}
-              className="w-full h-10 px-3 rounded-xl bg-[#121413] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] focus:outline-hidden light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--accent)] focus:outline-none"
             >
               {channels.map(ch => (
                 <option key={ch.id} value={ch.id}>
-                  {ch.icon} {ch.label}
+                  {ch.label}
                 </option>
               ))}
             </select>
@@ -277,27 +282,28 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
         {/* Cadence Days Selection */}
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
-            <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+            <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
               Target Touchpoint Cadence
             </label>
-            <span className="text-xs font-mono font-bold text-[#68D391]">
+            <span className="text-xs font-mono font-semibold text-[var(--ok)] tabular-nums">
               Every {targetCadenceDays} {targetCadenceDays === 1 ? 'day' : 'days'}
             </span>
           </div>
 
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             {cadencePresets.map(cp => (
               <button
                 key={cp.days}
                 type="button"
+                aria-pressed={targetCadenceDays === cp.days}
                 onClick={() => {
                   soundManager.playChime('click');
                   setTargetCadenceDays(cp.days);
                 }}
-                className={`py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                className={`min-h-[44px] py-1.5 px-2 rounded-xl text-xs font-semibold border transition-colors tabular-nums ${
                   targetCadenceDays === cp.days
-                    ? 'bg-[#3D7D62] border-[#3D7D62] text-white shadow-xs'
-                    : 'bg-[#121413] border-[#384A41]/60 text-[#859A90] hover:border-[#384A41] light:bg-[#FAF9F5] light:border-[#E5E3DA]'
+                    ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
+                    : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-muted)] hover:border-[var(--line-strong)]'
                 }`}
               >
                 {cp.label}
@@ -306,44 +312,45 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
           </div>
 
           <div className="flex items-center gap-2 mt-1">
-            <span className="text-[10px] text-[#859A90]">Custom Days:</span>
+            <span className="text-[10px] text-[var(--text-muted)]">Custom Days:</span>
             <input
               type="number"
               min={1}
               max={365}
               value={targetCadenceDays}
               onChange={e => setTargetCadenceDays(Math.max(1, parseInt(e.target.value, 10) || 1))}
-              className="w-20 h-7 px-2 rounded-lg bg-[#121413] border border-[#384A41] text-xs text-[#F4F7F4] text-center font-mono light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+              aria-label="Custom cadence days"
+              className="w-24 min-h-[44px] px-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] text-center font-mono tabular-nums"
             />
           </div>
         </div>
 
         {/* Last Check-In Date */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
+          <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
             Last Connected Date
           </label>
           <input
             type="date"
             value={lastCheckInDate}
             onChange={e => setLastCheckInDate(e.target.value)}
-            className="w-full h-10 px-3 rounded-xl bg-[#121413] border border-[#384A41] text-xs text-[#F4F7F4] focus:border-[#3D7D62] focus:outline-hidden light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+            className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--accent)] focus:outline-none"
           />
         </div>
 
         {/* Notes with cursor-preserving timestamp button */}
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
-            <label className="text-[11px] font-bold text-[#859A90] uppercase tracking-wider light:text-[#5C655E]">
-              Context & Interests Notes
+            <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+              Context &amp; Interests Notes
             </label>
             <button
               type="button"
               onClick={handleInsertTimestamp}
-              className="text-[10px] px-2 py-0.5 rounded-lg bg-[#242D29] text-[#68D391] hover:bg-[#384A41] font-mono flex items-center gap-1 transition-colors light:bg-[#F2F1EC]"
+              className="min-h-[44px] text-xs px-3 py-1 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--ok)] hover:border-[var(--line-strong)] font-mono flex items-center gap-1.5 transition-colors"
             >
-              <Clock className="w-3 h-3" />
-              <span>+ Insert Stamp ⏱️</span>
+              <Clock className="w-3.5 h-3.5" />
+              <span>+ Insert Stamp</span>
             </button>
           </div>
           <textarea
@@ -352,23 +359,23 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
             onChange={e => setNotes(e.target.value)}
             rows={2}
             placeholder="Important dates, life updates, favorite topics to ask about..."
-            className="w-full p-2.5 rounded-xl bg-[#121413] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90] focus:border-[#3D7D62] focus:outline-hidden light:bg-[#FAF9F5] light:border-[#E5E3DA] light:text-[#1C221E]"
+            className="w-full p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder-[var(--text-dim)] focus:border-[var(--accent)] focus:outline-none"
           />
         </div>
 
         {/* Actions */}
-        <div className="pt-2 border-t border-[#384A41]/60 flex items-center justify-end gap-2">
+        <div className="pt-2 border-t border-[var(--line)] flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-bold text-[#859A90] hover:text-[#F4F7F4] light:text-[#5C655E]"
+            className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)]"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleSave}
-            className="px-5 py-2.5 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-white text-xs font-black shadow-md transition-all active:scale-95"
+            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs font-semibold transition-opacity"
           >
             {contactToEdit ? 'Save Changes' : 'Add to Circle'}
           </button>

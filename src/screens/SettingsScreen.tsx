@@ -32,6 +32,7 @@ import { verifyPin, hashPin } from '../utils/pinSecurity';
 import { createExportPayloadWithMedia, validateBackupPayload } from '../utils/backupRestore';
 import { restoreBundledMediaAssets } from '../utils/backupMediaPortability';
 import { FrictionReason, FrictionLogEntry } from '../types';
+import { DateUtils } from '../utils/dateUtils';
 import { ThemePersonalizationManager } from '../components/settings/ThemePersonalizationManager';
 
 type SettingsTab = 'profile' | 'resilience' | 'appearance' | 'notifications' | 'data' | 'about';
@@ -173,7 +174,7 @@ export const SettingsScreen: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute('href', url);
-    downloadAnchor.setAttribute('download', `bloomquest-backup-v${state.v}-${new Date().toISOString().split('T')[0]}.json`);
+    downloadAnchor.setAttribute('download', `bloomquest-backup-v${state.v}-${DateUtils.todayStr()}.json`);
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();

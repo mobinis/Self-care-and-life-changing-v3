@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { X, Video, Sparkles, Link, Check, Clipboard, Play, ExternalLink, Clock } from 'lucide-react';
+import { X, Video, Link, Clipboard, Clock, Check } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 
 interface AddMasterclassModalProps {
@@ -40,7 +40,7 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
   const [title, setTitle] = useState('');
   const [instructor, setInstructor] = useState('');
   const [category, setCategory] = useState(CATEGORY_OPTIONS[0]);
-  const [customCategory, setCustomCategory] = useState('');
+  const [customCategory] = useState('');
   const [durationLabel, setDurationLabel] = useState('25 min');
   const [description, setDescription] = useState('');
   const [thumbnailEmoji, setThumbnailEmoji] = useState('🎥');
@@ -51,7 +51,6 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
 
   if (!isOpen) return null;
 
-  // Helper to parse URL and auto-detect embed & platform
   const processUrl = (inputUrl: string) => {
     const trimmed = inputUrl.trim();
     setUrl(trimmed);
@@ -61,17 +60,15 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
       return;
     }
 
-    // YouTube regex detection
     const ytMatch = trimmed.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|shorts\/))([\w-]{11})/);
     if (ytMatch && ytMatch[1]) {
       const videoId = ytMatch[1];
       setPlatform('YouTube');
       setEmbedUrl(`https://www.youtube-nocookie.com/embed/${videoId}`);
-      if (!thumbnailEmoji || thumbnailEmoji === '🎥') setThumbnailEmoji('🎥');
+      if (!thumbnailEmoji) setThumbnailEmoji('🎥');
       return;
     }
 
-    // Vimeo detection
     const vimeoMatch = trimmed.match(/vimeo\.com\/(?:channels\/(?:\w+\/)?|groups\/([^\/]*)\/videos\/|album\/(\d+)\/video\/|)(\d+)(?:$|\/|\?)/);
     if (vimeoMatch && (vimeoMatch[3] || vimeoMatch[1])) {
       const vimeoId = vimeoMatch[3] || vimeoMatch[1];
@@ -80,21 +77,18 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
       return;
     }
 
-    // TED detection
     if (trimmed.includes('ted.com/talks/')) {
       setPlatform('TED');
       setThumbnailEmoji('🎙️');
       return;
     }
 
-    // Direct MP4 / WebM
     if (/\.(mp4|webm|ogg)($|\?)/i.test(trimmed)) {
       setPlatform('Direct Video');
       setEmbedUrl(trimmed);
       return;
     }
 
-    // General Web Link
     setPlatform('Web Link');
     setEmbedUrl(trimmed);
   };
@@ -104,7 +98,7 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
       const text = await navigator.clipboard.readText();
       if (text) {
         processUrl(text);
-        showToast('Link pasted from clipboard!');
+        showToast('Link pasted from clipboard.');
         soundManager.playChime('click');
       }
     } catch {
@@ -131,7 +125,7 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !url.trim()) {
-      showToast('Please provide a title and masterclass link');
+      showToast('Please provide a title and lecture link');
       return;
     }
 
@@ -145,7 +139,7 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
       instructor: instructor.trim() || undefined,
       category: finalCategory,
       durationLabel: durationLabel.trim() || '20 min',
-      description: description.trim() || `Masterclass lecture on ${finalCategory}`,
+      description: description.trim() || `Lecture on ${finalCategory}`,
       thumbnailEmoji,
       tags: selectedTags.length > 0 ? selectedTags : ['masterclass'],
       isFavorite: false
@@ -155,48 +149,55 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="w-full max-w-xl rounded-3xl bg-[#1B211E] border border-[#384A41] p-5 shadow-2xl flex flex-col gap-4 my-auto light:bg-white light:border-[#E5E3DA] animate-in fade-in zoom-in-95 duration-200">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="add-masterclass-title"
+      className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+    >
+      <div className="w-full max-w-xl rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 flex flex-col gap-4 my-auto text-[var(--text-primary)] max-h-[92vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-[#384A41]/60 light:border-[#E5E3DA]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-[#2E2308] border border-[#E5A93C] text-[#E5A93C] flex items-center justify-center text-xl shadow-sm">
+        <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)] gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--bg-raised)] border border-[var(--warn)] text-[var(--warn)] flex items-center justify-center shrink-0">
               <Video className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="text-base font-black text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1.5">
-                <span>Add Masterclass from Link</span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#E5A93C]/20 text-[#E5A93C]">
+            <div className="min-w-0">
+              <h3 id="add-masterclass-title" className="text-base font-semibold text-[var(--text-primary)] flex items-center gap-2 flex-wrap">
+                <span>Add Video Lecture</span>
+                <span className="text-[10px] font-semibold tabular-nums px-2 py-0.5 rounded-full bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[var(--warn)]">
                   +15 XP
                 </span>
               </h3>
-              <p className="text-[11px] text-[#859A90] light:text-[#5C655E]">
-                Import YouTube, Vimeo, TED talks or video lectures into your study sanctuary
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Save YouTube, Vimeo, TED talks, or video links to your study library
               </p>
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close modal"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[#242D29] border border-[#384A41] text-[#859A90] hover:text-[#F4F7F4] flex items-center justify-center light:bg-[#F7F6F2] light:border-[#E5E3DA]"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 text-xs">
-          {/* Masterclass Link Input & Platform Detector */}
+          {/* Link Input & Platform Detector */}
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <label className="font-bold text-[#E5A93C] flex items-center gap-1">
+            <div className="flex items-center justify-between gap-2">
+              <label className="font-semibold text-[var(--warn)] flex items-center gap-1">
                 <Link className="w-3.5 h-3.5" />
-                <span>Video / Masterclass URL *</span>
+                <span>Video URL *</span>
               </label>
               <button
                 type="button"
                 onClick={handlePasteClipboard}
-                className="text-[10px] font-bold text-[#859A90] hover:text-[#E5A93C] flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#242D29] border border-[#384A41] light:bg-[#EFECE6] light:border-[#E5E3DA]"
+                className="min-h-[44px] px-3 rounded-xl text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--warn)] flex items-center gap-1.5 bg-[var(--bg-raised)] border border-[var(--border-subtle)]"
               >
-                <Clipboard className="w-3 h-3" />
+                <Clipboard className="w-3.5 h-3.5" />
                 <span>Paste Link</span>
               </button>
             </div>
@@ -204,48 +205,48 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
               <input
                 type="url"
                 required
-                placeholder="https://www.youtube.com/watch?v=... or Vimeo, TED, MP4 link"
+                placeholder="https://www.youtube.com/watch?v=... or Vimeo, TED, MP4"
                 value={url}
                 onChange={e => processUrl(e.target.value)}
-                className="w-full p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-none focus:border-[#E5A93C] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E] pr-20"
+                className="w-full min-h-[44px] px-3 pr-24 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--warn)]"
               />
               {platform && platform !== 'Web' && (
-                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md bg-[#121413] border border-[#384A41] text-[10px] font-bold text-[#E5A93C]">
+                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[10px] font-semibold text-[var(--warn)]">
                   {platform}
                 </span>
               )}
             </div>
-            <p className="text-[10px] text-[#859A90]">
-              Supports YouTube (auto-embed), Vimeo, TED, Loom, Coursera, or direct .mp4 video files.
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Supports YouTube (auto-embed), Vimeo, TED, Loom, Coursera, or direct .mp4 files.
             </p>
           </div>
 
           {/* Title & Instructor */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
-              <label className="font-bold text-[#F4F7F4] light:text-[#1C221E]">
-                Lecture / Masterclass Title *
+              <label className="font-semibold text-[var(--text-primary)]">
+                Lecture Title *
               </label>
               <input
                 type="text"
                 required
-                placeholder="e.g. Master Your Dopamine & Drive"
+                placeholder="e.g. Deep Focus & Drive"
                 value={title}
                 onChange={e => setTitle(e.target.value)}
-                className="p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-none focus:border-[#3D7D62] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
+                className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
               />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="font-bold text-[#F4F7F4] light:text-[#1C221E]">
-                Speaker / Instructor / Channel
+              <label className="font-semibold text-[var(--text-primary)]">
+                Speaker / Instructor
               </label>
               <input
                 type="text"
-                placeholder="e.g. Dr. Andrew Huberman, Chris Voss"
+                placeholder="e.g. Dr. Andrew Huberman"
                 value={instructor}
                 onChange={e => setInstructor(e.target.value)}
-                className="p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-none focus:border-[#3D7D62] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
+                className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
               />
             </div>
           </div>
@@ -253,13 +254,13 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
           {/* Category & Duration */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
-              <label className="font-bold text-[#F4F7F4] light:text-[#1C221E]">
+              <label className="font-semibold text-[var(--text-primary)]">
                 Domain Category
               </label>
               <select
                 value={category}
                 onChange={e => setCategory(e.target.value)}
-                className="p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-none focus:border-[#3D7D62] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
+                className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)]"
               >
                 {CATEGORY_OPTIONS.map(c => (
                   <option key={c} value={c}>{c}</option>
@@ -268,20 +269,20 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="font-bold text-[#F4F7F4] light:text-[#1C221E] flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5 text-[#E5A93C]" />
+              <label className="font-semibold text-[var(--text-primary)] flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5 text-[var(--warn)]" />
                 <span>Estimated Duration</span>
               </label>
-              <div className="flex gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
                 {['15 min', '25 min', '45 min', '1 hr'].map(preset => (
                   <button
                     key={preset}
                     type="button"
                     onClick={() => setDurationLabel(preset)}
-                    className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-all ${
+                    className={`min-h-[44px] px-2.5 rounded-xl text-[11px] font-semibold tabular-nums transition-colors border ${
                       durationLabel === preset
-                        ? 'bg-[#3D7D62] text-white'
-                        : 'bg-[#242D29] text-[#859A90] border border-[#384A41]'
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
+                        : 'bg-[var(--bg-raised)] text-[var(--text-muted)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {preset}
@@ -289,18 +290,19 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
                 ))}
                 <input
                   type="text"
+                  aria-label="Custom duration label"
                   placeholder="Custom"
                   value={durationLabel}
                   onChange={e => setDurationLabel(e.target.value)}
-                  className="w-20 p-1 rounded-lg bg-[#242D29] border border-[#384A41] text-center text-[10px] text-[#F4F7F4] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
+                  className="w-20 min-h-[44px] px-2 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-center text-[11px] tabular-nums text-[var(--text-primary)]"
                 />
               </div>
             </div>
           </div>
 
-          {/* Emoji & Description */}
+          {/* Thumbnail Icon */}
           <div className="flex flex-col gap-2">
-            <label className="font-bold text-[#F4F7F4] light:text-[#1C221E]">
+            <label className="font-semibold text-[var(--text-primary)]">
               Thumbnail Icon
             </label>
             <div className="flex flex-wrap gap-2">
@@ -308,11 +310,12 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
                 <button
                   key={emoji}
                   type="button"
+                  aria-label={`Select thumbnail icon ${emoji}`}
                   onClick={() => setThumbnailEmoji(emoji)}
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg border transition-transform ${
+                  className={`min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-lg border transition-colors ${
                     thumbnailEmoji === emoji
-                      ? 'bg-[#3D7D62]/30 border-[#3D7D62] scale-110 shadow-sm'
-                      : 'bg-[#242D29] border-[#384A41] hover:border-[#859A90]'
+                      ? 'bg-[var(--bg-raised)] border-[var(--primary)] ring-1 ring-[var(--primary)]'
+                      : 'bg-[var(--bg-raised)] border-[var(--border-subtle)] hover:border-[var(--text-muted)]'
                   }`}
                 >
                   {emoji}
@@ -321,24 +324,24 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
             </div>
           </div>
 
-          {/* Description / Summary */}
+          {/* Summary */}
           <div className="flex flex-col gap-1.5">
-            <label className="font-bold text-[#F4F7F4] light:text-[#1C221E]">
-              Key Summary & Action Anchors
+            <label className="font-semibold text-[var(--text-primary)]">
+              Key Summary &amp; Action Anchors
             </label>
             <textarea
               rows={2}
-              placeholder="What core concept, technique or mental model does this lecture teach?"
+              placeholder="What core concept or technique does this lecture teach?"
               value={description}
               onChange={e => setDescription(e.target.value)}
-              className="p-2.5 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] focus:outline-none focus:border-[#3D7D62] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
+              className="p-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
             />
           </div>
 
           {/* Tags */}
           <div className="flex flex-col gap-1.5">
-            <label className="font-bold text-[#F4F7F4] light:text-[#1C221E]">
-              Recall Tags
+            <label className="font-semibold text-[var(--text-primary)]">
+              Topic Tags
             </label>
             <div className="flex flex-wrap gap-1.5 mb-1.5">
               {QUICK_TAGS.map(t => {
@@ -348,10 +351,10 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
                     key={t}
                     type="button"
                     onClick={() => toggleTag(t)}
-                    className={`px-2 py-0.5 rounded-lg text-[10px] font-bold transition-all ${
+                    className={`min-h-[44px] px-3 rounded-xl text-[11px] font-semibold transition-colors border ${
                       active
-                        ? 'bg-[#3D7D62] text-white shadow-xs'
-                        : 'bg-[#242D29] text-[#859A90] border border-[#384A41]'
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
+                        : 'bg-[var(--bg-raised)] text-[var(--text-muted)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     #{t}
@@ -371,12 +374,12 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
                     handleAddCustomTag();
                   }
                 }}
-                className="flex-1 p-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
+                className="flex-1 min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
               />
               <button
                 type="button"
                 onClick={handleAddCustomTag}
-                className="px-3 py-2 rounded-xl bg-[#242D29] border border-[#384A41] text-xs font-bold text-[#F4F7F4] hover:border-[#3D7D62]"
+                className="min-h-[44px] px-4 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--primary)]"
               >
                 Add
               </button>
@@ -385,23 +388,23 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
 
           {/* Live Card Preview */}
           {title && (
-            <div className="p-3 rounded-2xl bg-[#121413] border border-[#384A41] flex flex-col gap-2 light:bg-[#FAF9F5] light:border-[#E5E3DA]">
-              <span className="text-[10px] font-bold text-[#859A90] uppercase tracking-wider">
-                Preview In Sanctuary Library:
+            <div className="p-3 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] flex flex-col gap-2">
+              <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+                Library Preview
               </span>
               <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#242D29] border border-[#384A41] flex items-center justify-center text-xl shadow-xs">
+                <div className="w-10 h-10 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex items-center justify-center text-xl shrink-0">
                   {thumbnailEmoji}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h4 className="text-xs font-bold text-[#F4F7F4] truncate light:text-[#1C221E]">
+                  <h4 className="text-xs font-semibold text-[var(--text-primary)] truncate">
                     {title}
                   </h4>
-                  <p className="text-[10px] text-[#E5A93C] font-semibold">
+                  <p className="text-[11px] text-[var(--warn)] font-semibold">
                     {instructor ? `${instructor} • ` : ''}{category} • {durationLabel}
                   </p>
-                  <p className="text-[10px] text-[#859A90] line-clamp-1 mt-0.5">
-                    {description || 'Masterclass lecture'}
+                  <p className="text-[11px] text-[var(--text-muted)] line-clamp-1 mt-0.5">
+                    {description || 'Saved lecture'}
                   </p>
                 </div>
               </div>
@@ -409,20 +412,20 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
           )}
 
           {/* Action Buttons */}
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#384A41]/50">
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-[#242D29] text-[#859A90] hover:text-[#F4F7F4] text-xs font-bold light:bg-[#EFECE6] light:border-[#E5E3DA]"
+              className="min-h-[44px] px-4 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs font-semibold"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-xl bg-[#2D6A4F] text-white text-xs font-bold hover:bg-[#22533E] flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
+              className="min-h-[44px] px-5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 flex items-center gap-1.5 transition-opacity"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#E5A93C]" />
-              <span>Save & Add to Sanctuary (+15 XP)</span>
+              <Check className="w-4 h-4" />
+              <span>Save Lecture (+15 XP)</span>
             </button>
           </div>
         </form>

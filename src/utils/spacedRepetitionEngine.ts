@@ -41,7 +41,7 @@ export function calculateSM2(input: SM2ReviewInput, fromDateStr?: string): SM2Re
   }
   newEase = Math.round(newEase * 100) / 100;
 
-  // 2. Calculate interval & repetition count
+  // 2. Calculate interval & repetition count (DSR / FSRS soft-lapse for grade 2 on established items)
   if (q >= 3) {
     if (nextRepetitions === 0) {
       nextInterval = 1;
@@ -51,6 +51,9 @@ export function calculateSM2(input: SM2ReviewInput, fromDateStr?: string): SM2Re
       nextInterval = Math.round(intervalDays * newEase);
     }
     nextRepetitions += 1;
+  } else if (q === 2 && nextRepetitions > 1) {
+    nextInterval = Math.max(2, Math.round(intervalDays * 0.25));
+    nextRepetitions = 1;
   } else {
     nextRepetitions = 0;
     nextInterval = 1;
@@ -103,60 +106,60 @@ export function getDueLearnedItems(items: LearnedItem[] = [], todayStr?: string)
 }
 
 /**
- * Human-readable mastery level display metadata
+ * Human-readable retention stage metadata aligned with Ink & Ember tokens
  */
 export function getMasteryMetadata(level: LearnedItem['masteryLevel']) {
   switch (level) {
     case 'mastered':
       return {
-        label: 'Mastered',
-        description: 'Deeply crystallized & instinctual',
-        badgeBg: 'bg-emerald-500/15',
-        badgeText: 'text-emerald-700 dark:text-emerald-300',
-        badgeBorder: 'border-emerald-500/30',
-        color: '#10B981',
-        icon: '💎'
+        label: 'Durable',
+        description: 'Retained reliably across long spacing intervals',
+        badgeBg: 'bg-[var(--surface-sunken)]',
+        badgeText: 'text-[var(--ok)]',
+        badgeBorder: 'border-[var(--line-strong)]',
+        color: 'var(--ok)',
+        icon: ''
       };
     case 'deep':
       return {
-        label: 'Deeply Learned',
-        description: 'Strong retention across long intervals',
-        badgeBg: 'bg-blue-500/15',
-        badgeText: 'text-blue-700 dark:text-blue-300',
-        badgeBorder: 'border-blue-500/30',
-        color: '#3B82F6',
-        icon: '🧠'
+        label: 'Strong Recall',
+        description: 'Consistent retrieval across multi-week intervals',
+        badgeBg: 'bg-[var(--surface-sunken)]',
+        badgeText: 'text-[var(--cat-learn)]',
+        badgeBorder: 'border-[var(--line)]',
+        color: 'var(--cat-learn)',
+        icon: ''
       };
     case 'retained':
       return {
         label: 'Retained',
         description: 'Solid recall with growing spacing',
-        badgeBg: 'bg-amber-500/15',
-        badgeText: 'text-amber-700 dark:text-amber-300',
-        badgeBorder: 'border-amber-500/30',
-        color: '#F59E0B',
-        icon: '🌱'
+        badgeBg: 'bg-[var(--surface-sunken)]',
+        badgeText: 'text-[var(--text)]',
+        badgeBorder: 'border-[var(--line)]',
+        color: 'var(--cat-work)',
+        icon: ''
       };
     case 'familiar':
       return {
         label: 'Familiar',
-        description: 'Initial review passed',
-        badgeBg: 'bg-orange-500/15',
-        badgeText: 'text-orange-700 dark:text-orange-300',
-        badgeBorder: 'border-orange-500/30',
-        color: '#EA580C',
-        icon: '🌿'
+        description: 'Initial retrieval completed',
+        badgeBg: 'bg-[var(--ember-soft)]',
+        badgeText: 'text-[var(--ember-text)]',
+        badgeBorder: 'border-[var(--ember)]/30',
+        color: 'var(--ember)',
+        icon: ''
       };
     case 'seedling':
     default:
       return {
-        label: 'Seedling',
-        description: 'Newly captured or needing review reinforcement',
-        badgeBg: 'bg-zinc-500/15',
-        badgeText: 'text-zinc-700 dark:text-zinc-300',
-        badgeBorder: 'border-zinc-500/30',
-        color: '#71717A',
-        icon: '🌱'
+        label: 'New',
+        description: 'Newly captured or scheduled for early retrieval',
+        badgeBg: 'bg-[var(--surface-sunken)]',
+        badgeText: 'text-[var(--text-2)]',
+        badgeBorder: 'border-[var(--line)]',
+        color: 'var(--text-2)',
+        icon: ''
       };
   }
 }

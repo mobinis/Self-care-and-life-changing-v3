@@ -52,6 +52,7 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
   const [activeTab, setActiveTab] = useState<'all' | 'morning' | 'afternoon' | 'evening' | 'anytime'>('all');
   const [editingHabitId, setEditingHabitId] = useState<string | null>(null);
   const [isCreatingNew, setIsCreatingNew] = useState<boolean>(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // Form State
   const [formName, setFormName] = useState('');
@@ -66,7 +67,6 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
 
   if (!isOpen) return null;
 
-  // Filter all leaf habits
   const allHabits = state.nodes.filter(n => n.p !== '0');
   const filteredHabits = allHabits.filter(h => {
     if (activeTab === 'all') return true;
@@ -75,6 +75,7 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
 
   const handleStartEdit = (habit: NodeItem) => {
     soundManager.playChime('click');
+    setConfirmDeleteId(null);
     setEditingHabitId(habit.id);
     setIsCreatingNew(false);
     setFormName(habit.n);
@@ -90,6 +91,7 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
 
   const handleStartCreate = () => {
     soundManager.playChime('click');
+    setConfirmDeleteId(null);
     setEditingHabitId(null);
     setIsCreatingNew(true);
     setFormName('');
@@ -143,34 +145,33 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
     setIsCreatingNew(false);
   };
 
-  const handleDelete = (id: string, name: string) => {
-    if (confirm(`Are you sure you want to delete "${name}" from your daily habits?`)) {
-      soundManager.playChime('click');
-      deleteSkillNode(id);
-      if (editingHabitId === id) {
-        setEditingHabitId(null);
-      }
+  const handleConfirmDelete = (id: string) => {
+    soundManager.playChime('click');
+    deleteSkillNode(id);
+    if (editingHabitId === id) {
+      setEditingHabitId(null);
     }
+    setConfirmDeleteId(null);
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-3.5 sm:p-4 animate-in fade-in">
-      <div className="w-full max-w-xl max-h-[92vh] rounded-3xl bg-[var(--surface-raised)] border border-[var(--line)] shadow-2xl flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-3.5 sm:p-4">
+      <div className="w-full max-w-xl max-h-[92vh] rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] flex flex-col overflow-hidden text-[var(--text)]">
         {/* Header */}
-        <div className="p-4 border-b border-[var(--line)] flex items-center justify-between">
+        <div className="p-4 border-b border-[var(--line)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-lg">
-              ⚙️
+            <div className="w-9 h-9 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-[var(--ember)]">
+              <Check className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-base font-black text-[var(--text)] flex items-center gap-2">
+              <h3 className="text-base font-semibold text-[var(--text)] flex items-center gap-2 flex-wrap">
                 <span>Customize Daily Checklist</span>
-                <span className="text-[10px] font-mono tabular-nums font-bold px-2 py-0.5 rounded-full bg-[var(--surface-sunken)] text-[var(--accent)] border border-[var(--line)]">
+                <span className="text-[11px] font-mono tabular-nums font-medium px-2 py-0.5 rounded-lg bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)]">
                   {allHabits.length} habits
                 </span>
               </h3>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                Add, edit targets, reorder routines, and designate low-energy essentials
+              <p className="text-xs text-[var(--text-2)]">
+                Add, edit targets, and designate low-energy essentials
               </p>
             </div>
           </div>
@@ -179,7 +180,7 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
             type="button"
             onClick={onClose}
             aria-label="Close checklist editor"
-            className="min-h-[44px] min-w-[44px] rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]"
+            className="min-h-[44px] min-w-[44px] rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text)]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -191,14 +192,15 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
             {(['all', 'morning', 'afternoon', 'evening', 'anytime'] as const).map(tab => (
               <button
                 key={tab}
+                type="button"
                 onClick={() => {
                   soundManager.playChime('click');
                   setActiveTab(tab);
                 }}
-                className={`min-h-[44px] py-1.5 px-3 rounded-xl text-xs font-bold capitalize whitespace-nowrap transition-all ${
+                className={`min-h-[44px] py-1.5 px-3 rounded-[10px] text-xs font-medium capitalize whitespace-nowrap transition-colors ${
                   activeTab === tab
-                    ? 'bg-[var(--accent)] text-[var(--text-inverse)] shadow-xs'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                    : 'text-[var(--text-2)] hover:text-[var(--text)]'
                 }`}
               >
                 {tab}
@@ -208,10 +210,11 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
 
           {!isCreatingNew && !editingHabitId && (
             <button
+              type="button"
               onClick={handleStartCreate}
-              className="w-full sm:w-auto min-h-[44px] py-1.5 px-3.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-all"
+              className="w-full sm:w-auto min-h-[44px] py-2 px-3.5 rounded-[10px] bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs font-semibold flex items-center justify-center gap-1.5 transition-opacity"
             >
-              <Plus className="w-3.5 h-3.5 stroke-[3]" />
+              <Plus className="w-3.5 h-3.5" />
               <span>Add New Habit</span>
             </button>
           )}
@@ -221,9 +224,9 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
         <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
           {/* Create or Edit Habit Form Drawer */}
           {(isCreatingNew || editingHabitId) && (
-            <form onSubmit={handleSaveForm} className="p-4 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--accent)] flex flex-col gap-3.5 shadow-xs animate-in fade-in">
+            <form onSubmit={handleSaveForm} className="p-4 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line-strong)] flex flex-col gap-3.5">
               <div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
-                <span className="text-xs font-black text-[var(--accent)] uppercase tracking-wider flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-[var(--ember-text)] uppercase tracking-wider flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>{isCreatingNew ? 'Create New Daily Habit' : 'Edit Habit Properties'}</span>
                 </span>
@@ -233,7 +236,7 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
                     setIsCreatingNew(false);
                     setEditingHabitId(null);
                   }}
-                  className="min-h-[44px] px-2 text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)]"
+                  className="min-h-[44px] px-3 text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)]"
                 >
                   Cancel
                 </button>
@@ -241,7 +244,7 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
 
               {/* Emoji Picker & Custom Logo Upload */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                <label className="text-[11px] font-medium text-[var(--text-2)] uppercase tracking-wider">
                   Habit Icon / Custom Logo
                 </label>
                 <CustomMediaPicker
@@ -259,7 +262,7 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
               {/* Name & Pillar */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                  <label className="text-[11px] font-medium text-[var(--text-2)] uppercase tracking-wider">
                     Habit Name *
                   </label>
                   <input
@@ -268,22 +271,22 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
                     value={formName}
                     onChange={e => setFormName(e.target.value)}
                     placeholder="e.g. Drink 2L Fresh Water"
-                    className="min-h-[44px] p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-bold text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+                    className="min-h-[44px] p-2.5 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text)] focus:outline-none focus:border-[var(--line-strong)]"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                  <label className="text-[11px] font-medium text-[var(--text-2)] uppercase tracking-wider">
                     Parent Pillar
                   </label>
                   <select
                     value={formParent}
                     onChange={e => setFormParent(e.target.value)}
-                    className="min-h-[44px] p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-bold text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+                    className="min-h-[44px] p-2.5 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text)] focus:outline-none focus:border-[var(--line-strong)]"
                   >
                     {PILLAR_OPTIONS.map(p => (
                       <option key={p.id} value={p.id}>
-                        {p.icon} {p.label}
+                        {p.label}
                       </option>
                     ))}
                   </select>
@@ -293,13 +296,13 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
               {/* Kind (Check vs Count) */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                  <label className="text-[11px] font-medium text-[var(--text-2)] uppercase tracking-wider">
                     Tracking Mode
                   </label>
                   <select
                     value={formKind}
                     onChange={e => setFormKind(e.target.value as any)}
-                    className="min-h-[44px] p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-bold text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+                    className="min-h-[44px] p-2.5 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text)] focus:outline-none focus:border-[var(--line-strong)]"
                   >
                     <option value="check">Single 1-Tap Checkbox</option>
                     <option value="count">Count Stepper (e.g. 5x)</option>
@@ -309,7 +312,7 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
                 {formKind === 'count' && (
                   <>
                     <div className="flex flex-col gap-1">
-                      <label className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                      <label className="text-[11px] font-medium text-[var(--text-2)] uppercase tracking-wider">
                         Daily Target Count
                       </label>
                       <input
@@ -317,12 +320,12 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
                         min={1}
                         value={formGoal}
                         onChange={e => setFormGoal(Math.max(1, parseInt(e.target.value) || 1))}
-                        className="min-h-[44px] p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-bold text-[var(--text)] text-center font-mono tabular-nums focus:outline-none focus:border-[var(--accent)]"
+                        className="min-h-[44px] p-2.5 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text)] text-center font-mono tabular-nums focus:outline-none focus:border-[var(--line-strong)]"
                       />
                     </div>
 
                     <div className="flex flex-col gap-1">
-                      <label className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                      <label className="text-[11px] font-medium text-[var(--text-2)] uppercase tracking-wider">
                         Unit Label
                       </label>
                       <input
@@ -330,7 +333,7 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
                         value={formUnit}
                         onChange={e => setFormUnit(e.target.value)}
                         placeholder="e.g. times, glasses, reps"
-                        className="min-h-[44px] p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-bold text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+                        className="min-h-[44px] p-2.5 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text)] focus:outline-none focus:border-[var(--line-strong)]"
                       />
                     </div>
                   </>
@@ -340,50 +343,50 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
               {/* Routine Time & Importance */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                  <label className="text-[11px] font-medium text-[var(--text-2)] uppercase tracking-wider">
                     Routine Window
                   </label>
                   <select
                     value={formRoutineTime}
                     onChange={e => setFormRoutineTime(e.target.value as any)}
-                    className="min-h-[44px] p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-bold text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+                    className="min-h-[44px] p-2.5 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text)] focus:outline-none focus:border-[var(--line-strong)]"
                   >
-                    <option value="morning">🌅 Morning</option>
-                    <option value="afternoon">☀️ Afternoon</option>
-                    <option value="evening">🌙 Evening</option>
-                    <option value="anytime">⏰ Anytime</option>
+                    <option value="morning">Morning</option>
+                    <option value="afternoon">Afternoon</option>
+                    <option value="evening">Evening</option>
+                    <option value="anytime">Anytime</option>
                   </select>
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                  <label className="text-[11px] font-medium text-[var(--text-2)] uppercase tracking-wider">
                     Importance Tier
                   </label>
                   <select
                     value={formImportance}
                     onChange={e => setFormImportance(e.target.value as any)}
-                    className="min-h-[44px] p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-bold text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+                    className="min-h-[44px] p-2.5 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text)] focus:outline-none focus:border-[var(--line-strong)]"
                   >
-                    <option value="critical">🚨 Critical Keystone (Anchor)</option>
-                    <option value="high">⭐ High Priority</option>
-                    <option value="medium">🔹 Medium</option>
-                    <option value="low">▫️ Low / Optional</option>
+                    <option value="critical">Critical Keystone (Anchor)</option>
+                    <option value="high">High Priority</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low / Optional</option>
                   </select>
                 </div>
               </div>
 
               {/* If-Then Anchor Trigger Cue */}
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider flex items-center gap-1">
+                <label className="text-[11px] font-medium text-[var(--text-2)] uppercase tracking-wider flex items-center gap-1">
                   <Anchor className="w-3 h-3 text-[var(--warn)]" />
-                  <span>If-Then Anchor Cue (Behavioral Habit Stacking)</span>
+                  <span>If-Then Anchor Cue (Habit Stacking)</span>
                 </label>
                 <input
                   type="text"
                   value={formAnchor}
                   onChange={e => setFormAnchor(e.target.value)}
                   placeholder="e.g. After pouring my morning coffee, I will..."
-                  className="min-h-[44px] p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+                  className="min-h-[44px] p-2.5 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--line-strong)]"
                 />
               </div>
 
@@ -395,13 +398,13 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
                     setIsCreatingNew(false);
                     setEditingHabitId(null);
                   }}
-                  className="min-h-[44px] py-2 px-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)]"
+                  className="min-h-[44px] py-2 px-3.5 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[44px] py-2 px-5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-xs font-black shadow-xs flex items-center gap-1.5 active:scale-95 transition-all"
+                  className="min-h-[44px] py-2 px-5 rounded-[10px] bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs font-semibold flex items-center gap-1.5 transition-opacity"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>{isCreatingNew ? 'Save New Habit' : 'Apply Changes'}</span>
@@ -419,42 +422,42 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
               return (
                 <div
                   key={habit.id}
-                  className={`p-3 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+                  className={`p-3 rounded-xl border transition-colors flex items-center justify-between gap-3 ${
                     editingHabitId === habit.id
-                      ? 'border-[var(--accent)] bg-[var(--surface-sunken)]'
+                      ? 'border-[var(--ember)] bg-[var(--surface-sunken)]'
                       : 'bg-[var(--surface-sunken)] border-[var(--line)] hover:border-[var(--line-strong)]'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="shrink-0 p-1.5 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+                    <span className="shrink-0 p-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)]">
                       <EntityIcon icon={habit.e || '✨'} sizeClass="w-7 h-7" textClass="text-2xl" />
                     </span>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-black text-[var(--text)] truncate">
+                        <span className="text-xs font-semibold text-[var(--text)] truncate">
                           {habit.n}
                         </span>
                         {habit.importance === 'critical' && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[var(--danger)]/15 border border-[var(--danger)]/30 text-[var(--danger)] font-bold">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-lg bg-[var(--ember-soft)] border border-[var(--ember)] text-[var(--ember-text)] font-medium">
                             Critical
                           </span>
                         )}
-                        <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--line)] text-[var(--text-muted)] font-semibold capitalize">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[var(--text-2)] font-medium capitalize">
                           {habit.routineTime || 'anytime'}
                         </span>
                         {parentPillar && (
-                          <span className="text-[9px] text-[var(--text-muted)]">
-                            {parentPillar.icon} {parentPillar.label.split(' ')[0]}
+                          <span className="text-[10px] text-[var(--text-2)]">
+                            {parentPillar.label.split(' ')[0]}
                           </span>
                         )}
                       </div>
 
                       {habit.ifThenAnchor ? (
-                        <div className="text-[10px] text-[var(--warn)] mt-0.5 truncate">
-                          ⚓ {habit.ifThenAnchor}
+                        <div className="text-[11px] text-[var(--warn)] mt-0.5 truncate">
+                          Cue: {habit.ifThenAnchor}
                         </div>
                       ) : (
-                        <div className="text-[10px] text-[var(--text-muted)] font-mono tabular-nums mt-0.5">
+                        <div className="text-[11px] text-[var(--text-2)] font-mono tabular-nums mt-0.5">
                           {habit.k === 'count' ? `Target: ${habit.g} ${habit.u || 'times'}/day` : 'Daily 1-tap check'}
                         </div>
                       )}
@@ -462,43 +465,60 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
-                    {/* Low Energy Essential Toggle */}
                     <button
                       type="button"
                       onClick={() => toggleLowEnergyEssential(habit.id)}
                       aria-label={isEssential ? `Unmark ${habit.n} as low energy essential` : `Mark ${habit.n} as low energy essential`}
                       aria-pressed={isEssential}
-                      className={`min-h-[44px] min-w-[44px] rounded-xl border flex items-center justify-center transition-all ${
+                      className={`min-h-[44px] min-w-[44px] rounded-[10px] border flex items-center justify-center transition-colors ${
                         isEssential
-                          ? 'bg-[var(--warn)]/15 border-[var(--warn)] text-[var(--warn)] shadow-xs'
-                          : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-muted)] hover:text-[var(--warn)]'
+                          ? 'bg-[var(--ember-soft)] border-[var(--ember)] text-[var(--ember)]'
+                          : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--warn)]'
                       }`}
                       title={isEssential ? 'Essential Habit (Starred)' : 'Mark as Low Energy Essential'}
                     >
-                      <Star className={`w-3.5 h-3.5 ${isEssential ? 'fill-[var(--warn)]' : ''}`} />
+                      <Star className={`w-3.5 h-3.5 ${isEssential ? 'fill-[var(--ember)]' : ''}`} />
                     </button>
 
-                    {/* Edit button */}
                     <button
                       type="button"
                       onClick={() => handleStartEdit(habit)}
                       aria-label={`Edit habit ${habit.n}`}
-                      className="min-h-[44px] min-w-[44px] rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--text-muted)] hover:text-[var(--text)] flex items-center justify-center transition-all"
+                      className="min-h-[44px] min-w-[44px] rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center transition-colors"
                       title="Edit Habit"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
                     </button>
 
-                    {/* Delete button */}
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(habit.id, habit.n)}
-                      aria-label={`Delete habit ${habit.n}`}
-                      className="min-h-[44px] min-w-[44px] rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--text-muted)] hover:text-[var(--danger)] flex items-center justify-center transition-all"
-                      title="Delete Habit"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    {confirmDeleteId === habit.id ? (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleConfirmDelete(habit.id)}
+                          aria-label={`Confirm delete ${habit.n}`}
+                          className="min-h-[44px] px-2.5 rounded-[10px] bg-[var(--danger)] text-white text-xs font-medium"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="min-h-[44px] px-2.5 rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)]"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(habit.id)}
+                        aria-label={`Delete habit ${habit.n}`}
+                        className="min-h-[44px] min-w-[44px] rounded-[10px] bg-[var(--surface)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--danger)] flex items-center justify-center transition-colors"
+                        title="Delete Habit"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -507,18 +527,19 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
         </div>
 
         {/* Footer */}
-        <div className="p-3.5 border-t border-[var(--line)] flex items-center justify-between">
-          <span className="text-[11px] text-[var(--text-muted)] flex items-center gap-1">
-            <Star className="w-3.5 h-3.5 text-[var(--warn)] fill-[var(--warn)]" />
+        <div className="p-3.5 border-t border-[var(--line)] flex items-center justify-between gap-2">
+          <span className="text-xs text-[var(--text-2)] flex items-center gap-1.5">
+            <Star className="w-3.5 h-3.5 text-[var(--ember)] fill-[var(--ember)]" />
             <span>Starred habits remain visible in Low Energy mode</span>
           </span>
 
           <button
+            type="button"
             onClick={() => {
               soundManager.playChime('click');
               onClose();
             }}
-            className="min-h-[44px] py-2 px-5 rounded-xl bg-[var(--accent)] text-[var(--text-inverse)] text-xs font-black hover:bg-[var(--accent-hover)] shadow-xs"
+            className="min-h-[44px] py-2 px-5 rounded-[10px] bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90"
           >
             Done
           </button>

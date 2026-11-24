@@ -84,6 +84,13 @@
   - Evening reflection tool includes wind-down checklist and quiet-hour enforcement.
   - Sleep domain avoids pseudoscientific sleep phase scoring in favor of behavioral sleep routines and subjective wake energy tracking (1–5 scale).
 
+### Citation 4.2: Circadian Caffeine Pharmacokinetics, Cortisol Awakening Response & Blue-Spectrum Melatonin Suppression
+- **Source:** Drake, C., et al. (2013). *Caffeine effects on sleep taken 0, 3, or 6 hours before going to bed.* Journal of Clinical Sleep Medicine, 9(11), 1195–1200. / Chang, A.-M., et al. (2015). *Evening use of light-emitting eReaders negatively affects sleep, circadian timing, and next-morning alertness.* PNAS, 112(4), 1232–1237. / Fries, E., Dettenborn, L., & Kirschbaum, C. (2009). *The cortisol awakening response (CAR).* International Journal of Psychophysiology, 72(1), 67–73.
+- **Key Empirical Finding:**
+  - Caffeine clearance spans multiple half-lives before slow-wave sleep consolidation; afternoon caffeine cutoffs (~9.5h pre-sleep) safeguard restorative NREM architecture. Light within ~75–120 minutes of bedtime suppresses pineal melatonin onset. Executive alertness typically crests 45m–3.5h post-waking (CAR), while vigilance dips 6.5–8.5h post-waking.
+- **BloomQuest Implementation Rule:**
+  - `computeCircadianWindows()` and `evaluateCircadianStatus()` in `src/utils/circadianSleep.ts`, surfaced in `DigitalWellbeingHubView.tsx` and `BetaTimeBlockAgenda.tsx` using user-editable wake/bedtimes.
+
 ---
 
 ## 5. Emotional Resilience, Somatic Mindfulness & Craving Regulation (Domains 7, 8)
@@ -153,3 +160,70 @@
   - Resources: Self-awareness & self-efficacy, motivation & perseverance, financial & economic literacy, mobilizing resources.
 - **BloomQuest Implementation Rule:**
   - Career & Earning domain maps career roadmaps, portfolio actions, CV iterations, and networking habits directly into verifiable skills and weekly time-blocks.
+
+---
+
+## 9. Interleaved Practice, Metacognitive Calibration & Active Retrieval (Domain 9)
+
+### Citation 9.1: Interleaved Practice & Discriminative Retrieval
+- **Source:** Rohrer, D., & Taylor, K. (2007). *The shuffling of mathematics problems improves learning.* Instructional Science, 35, 481–498. / Kornell, N., & Bjork, R. A. (2008). *Learning concepts and categories: Is spacing the "enemy of induction"?* Psychological Science, 19(6), 585–592.
+- **Reference URL:** https://doi.org/10.1007/s11251-007-9015-8
+- **Key Empirical Finding:**
+  - Interleaving topics across distinct categories during review strengthens conceptual discrimination and long-term transfer compared to blocked topic repetition.
+- **BloomQuest Implementation Rule:**
+  - `interleaveTopicDeck()` in `src/utils/feynmanEngine.ts` interleaves topics by category inside due/upcoming tiers; surfaced via an Interleaved toggle in `BetaFeynmanLoop.tsx`.
+
+### Citation 9.2: Metacognitive Calibration & Judgment of Learning (JOL)
+- **Source:** Dunlosky, J., Rawson, K. A., Marsh, E. J., Nathan, M. J., & Willingham, D. T. (2013). *Improving students' learning with effective learning techniques.* Psychological Science in the Public Interest, 14(1), 4–58.
+- **Reference URL:** https://doi.org/10.1177/1529100612453266
+- **Key Empirical Finding:**
+  - Rating pre-reveal confidence before testing uncovers "illusions of competence" when high fluency masks weak retrieval.
+- **BloomQuest Implementation Rule:**
+  - `computeMetacognitiveCalibration()` in `src/utils/feynmanEngine.ts` compares pre-reveal confidence against post-retrieval effort across recent attempts without shaming scores.
+
+---
+
+## 10. Mental Contrasting with Implementation Intentions (WOOP)
+
+### Citation 10.1: WOOP (Wish, Outcome, Obstacle, Plan)
+- **Source:** Oettingen, G. (2014). *Rethinking Positive Thinking: Inside the New Science of Motivation.* Current / Penguin. / Oettingen, G., & Gollwitzer, P. M. (2010). *Strategies of setting and implementing goals: Mental contrasting and implementation intentions.* In Maddux & Tangney (Eds.), Social Psychological Foundations of Clinical Psychology (pp. 114–135).
+- **Key Empirical Finding:**
+  - Positive visualization alone lowers mobilization; pairing the desired outcome with the primary internal obstacle and an `If [obstacle] -> Then [plan]` contingency converts intentions into reliable action.
+- **BloomQuest Implementation Rule:**
+  - `buildWoopImplementationIntention()` in `src/utils/horizonPlanningEngine.ts` and collapsible optional WOOP inputs on `FutureHorizonPlanningModal.tsx`.
+
+---
+
+## 11. Psychological Flexibility & Cognitive Defusion (ACT)
+
+### Citation 11.1: Acceptance and Commitment Therapy (ACT) Cognitive Defusion
+- **Source:** Hayes, S. C., Strosahl, K. D., & Wilson, K. G. (2012). *Acceptance and Commitment Therapy: The Process and Practice of Mindful Change (2nd ed.).* Guilford Press.
+- **Key Clinical Standard:**
+  - Observing self-critical thoughts as passing mental events (`"I notice my mind having the thought that..."`) reduces cognitive fusion and supports values-aligned small steps during low mood.
+- **BloomQuest Implementation Rule:**
+  - Optional 1-tap `ACT Defusion` prompt starter in `ReflectScreen.tsx` Journal Editor alongside CBT thought distortion reframing.
+
+---
+
+## 12. Hypertrophy Volume Zones & RIR-Based RPE Autoregulation
+
+### Citation 12.1: Weekly Set Stimulus Dose-Response & RIR Autoregulation
+- **Source:** Schoenfeld, B. J., Ogborn, D., & Krieger, J. W. (2017). *Dose-response relationship between weekly resistance training volume and increases in muscle mass.* Journal of Sports Sciences, 35(11), 1073–1082. / Helms, E. R., Cronin, J., Storey, A., & Zourdos, M. C. (2016). *Application of the Repetitions in Reserve-Based Rating of Perceived Exertion Scale for Resistance Training.* Strength & Conditioning Journal, 38(4), 42–49.
+- **Reference URL:** https://doi.org/10.1080/02640414.2016.1210197
+- **Key Empirical Finding:**
+  - 10+ weekly sets per major muscle group produces higher muscular adaptation than low-volume (<5 sets), while leaving 1–4 Reps in Reserve (RPE 6–8.5) balances stimulus against systemic fatigue.
+- **BloomQuest Implementation Rule:**
+  - `evaluateWeeklyMuscleBalance()` and `getRpeAutoregulationGuidance()` in `src/utils/workoutScience.ts`, surfaced in `BodyMuscleHeatmap.tsx`, `WorkoutHubView.tsx`, and `WorkoutPlayerModal.tsx`.
+
+---
+
+## 13. Cyclic Sighing & Autonomic Down-Regulation
+
+### Citation 13.1: Stanford Cyclic Sighing Randomized Controlled Trial
+- **Source:** Balban, M. Y., Neri, E., Kogon, M. M., Weed, L., Nouriani, B., Jo, B., Holl, G., Zeitzer, J. M., Spiegel, D., & Huberman, A. D. (2023). *Brief structured respiration practices enhance mood and reduce physiological arousal.* Cell Reports Medicine, 4(1), 100895.
+- **Reference URL:** https://doi.org/10.1016/j.xcrm.2022.100895
+- **Key Empirical Finding:**
+  - Daily 5-minute cyclic sighing (double nasal inhalation to reinflate collapsed alveoli followed by an extended oral exhalation) yielded greater reductions in resting respiratory rate and greater gains in daily positive affect than box breathing, cyclic hyperventilation, or mindfulness meditation.
+- **BloomQuest Implementation Rule:**
+  - Decoupled state machine in `src/utils/breathProtocols.ts` (`sigh`, `resonance`, `box`, `478`), wired into `BreathPacerModal.tsx` and accessible directly from `ReflectScreen.tsx` and `UrgeSurfingScreen.tsx`.
+

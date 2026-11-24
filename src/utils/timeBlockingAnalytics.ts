@@ -17,8 +17,8 @@ import {
 import { DateUtils } from './dateUtils';
 
 const FALLBACK_HEX_BY_CATEGORY: Record<string, string> = {
-  'deep-work': '#3D7D62',
-  deep_work: '#3D7D62',
+  'deep-work': '#3D7A5A',
+  deep_work: '#3D7A5A',
   admin: '#64748B',
   recovery: '#8B5CF6',
   personal: '#D97706',
@@ -42,7 +42,7 @@ export function resolveCategoryMeta(
     id,
     name: found?.name || id.replace(/[-_]/g, ' '),
     icon: found?.icon || '📌',
-    hexColor: found?.hexColor || FALLBACK_HEX_BY_CATEGORY[id] || '#3D7D62',
+    hexColor: found?.hexColor || FALLBACK_HEX_BY_CATEGORY[id] || '#3D7A5A',
   };
 }
 

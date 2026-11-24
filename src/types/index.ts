@@ -1363,6 +1363,9 @@ export interface FutureHorizonPlan {
   checklistItems: { id: string; text: string; completed: boolean }[];
   location?: string;
   notes?: string;
+  woopOutcome?: string;
+  woopObstacle?: string;
+  woopPlan?: string;
   createdAt: number;
   updatedAt: number;
 }

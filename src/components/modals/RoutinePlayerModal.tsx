@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Play, Pause, SkipForward, CheckCircle2 } from 'lucide-react';
+import { X, Play, Pause, SkipForward, CheckCircle2, Clock } from 'lucide-react';
 import { RoutineFlow } from '../../types';
 import { soundManager } from '../../utils/soundHaptics';
 
@@ -71,24 +71,26 @@ export const RoutinePlayerModal: React.FC<RoutinePlayerModalProps> = ({
   if (!isOpen || !routine) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-lg rounded-2xl bg-[#1B211E] border border-[#384A41] p-6 shadow-2xl flex flex-col gap-5 light:bg-white light:border-[#E5E3DA]">
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+      <div className="w-full max-w-lg rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] p-6 flex flex-col gap-5 text-[var(--text)]">
         {/* Header */}
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-2xl">{routine.icon}</span>
+          <div className="flex items-center gap-2.5">
+            {routine.icon && <span className="text-xl">{routine.icon}</span>}
             <div>
-              <h3 className="text-base font-bold text-[#F4F7F4] light:text-[#1C221E]">
+              <h3 className="text-base font-medium text-[var(--text)]">
                 {routine.name}
               </h3>
-              <p className="text-xs text-[#859A90] light:text-[#5C655E]">
+              <p className="text-xs text-[var(--text-2)] tabular-nums">
                 Step {currentStepIdx + 1} of {routine.steps.length}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[#859A90] hover:text-[#F4F7F4] hover:bg-[#242D29] light:hover:bg-[#EFECE6]"
+            aria-label="Close routine player"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--surface-sunken)]"
           >
             <X className="w-5 h-5" />
           </button>
@@ -101,31 +103,31 @@ export const RoutinePlayerModal: React.FC<RoutinePlayerModalProps> = ({
               key={s.id}
               className={`flex-1 h-1.5 rounded-full transition-colors ${
                 completedSteps.has(idx)
-                  ? 'bg-[#3D7D62]'
+                  ? 'bg-[var(--ok)]'
                   : idx === currentStepIdx
-                  ? 'bg-[#E5A93C]'
-                  : 'bg-[#242D29] light:bg-[#E5E3DA]'
+                  ? 'bg-[var(--ember)]'
+                  : 'bg-[var(--surface-sunken)]'
               }`}
             />
           ))}
         </div>
 
         {/* Current Active Step Card */}
-        <div className="rounded-2xl bg-[#242D29] border border-[#384A41] p-6 flex flex-col items-center justify-center text-center gap-4 light:bg-[#EFECE6] light:border-[#E5E3DA]">
-          <div className="w-14 h-14 rounded-2xl bg-[#2A5643] border border-[#3D7D62] text-[#E8F3ED] flex items-center justify-center text-3xl shadow-sm light:bg-[#E8F3ED] light:text-[#1C3026]">
-            {currentStep?.icon || '⏱️'}
+        <div className="rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] p-6 flex flex-col items-center justify-center text-center gap-4">
+          <div className="w-12 h-12 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--ember)] flex items-center justify-center text-2xl">
+            {currentStep?.icon ? <span>{currentStep.icon}</span> : <Clock className="w-6 h-6" />}
           </div>
 
           <div>
-            <h4 className="text-lg font-bold text-[#F4F7F4] light:text-[#1C221E]">
+            <h4 className="text-lg font-medium text-[var(--text)]">
               {currentStep?.name}
             </h4>
-            <p className="text-xs text-[#859A90] light:text-[#5C655E] mt-1 max-w-sm">
+            <p className="text-xs text-[var(--text-2)] mt-1 max-w-sm">
               {currentStep?.guidanceNote}
             </p>
           </div>
 
-          <div className="text-4xl font-black font-mono tracking-wider text-[#E5A93C] light:text-[#D97706]">
+          <div className="text-4xl font-medium font-mono tabular-nums tracking-wider text-[var(--ember)]">
             {formatTime(secondsRemaining)}
           </div>
         </div>
@@ -137,17 +139,17 @@ export const RoutinePlayerModal: React.FC<RoutinePlayerModalProps> = ({
               key={step.id}
               className={`flex items-center justify-between p-2.5 rounded-xl text-xs border ${
                 idx === currentStepIdx
-                  ? 'bg-[#2A5643]/30 border-[#3D7D62] text-[#F4F7F4] light:bg-[#E8F3ED] light:text-[#1C3026]'
+                  ? 'bg-[var(--ember-soft)] border-[var(--ember)] text-[var(--text)]'
                   : completedSteps.has(idx)
-                  ? 'bg-[#1B211E]/40 border-transparent text-[#859A90] line-through'
-                  : 'bg-[#242D29]/50 border-transparent text-[#859A90]'
+                  ? 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)] line-through'
+                  : 'bg-[var(--surface-sunken)] border-transparent text-[var(--text-2)]'
               }`}
             >
               <div className="flex items-center gap-2">
-                <span>{step.icon}</span>
-                <span className="font-semibold">{step.name}</span>
+                {step.icon && <span>{step.icon}</span>}
+                <span className="font-medium">{step.name}</span>
               </div>
-              <span className="font-mono text-[11px] text-[#859A90]">
+              <span className="font-mono tabular-nums text-xs text-[var(--text-2)]">
                 {Math.floor(step.durationSeconds / 60)}m
               </span>
             </div>
@@ -157,18 +159,20 @@ export const RoutinePlayerModal: React.FC<RoutinePlayerModalProps> = ({
         {/* Controls */}
         <div className="flex items-center gap-3">
           <button
+            type="button"
             onClick={() => setIsPlaying(!isPlaying)}
-            className="flex-1 py-3 px-4 rounded-xl bg-[#242D29] border border-[#384A41] text-[#F4F7F4] font-bold text-sm flex items-center justify-center gap-2 hover:border-[#3D7D62] light:bg-[#EFECE6] light:border-[#E5E3DA] light:text-[#1C221E]"
+            className="min-h-[44px] flex-1 py-2.5 px-4 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] font-medium text-sm flex items-center justify-center gap-2 hover:border-[var(--line-strong)]"
           >
-            {isPlaying ? <Pause className="w-4 h-4 text-[#E5A93C]" /> : <Play className="w-4 h-4 text-[#3D7D62]" />}
+            {isPlaying ? <Pause className="w-4 h-4 text-[var(--ember)]" /> : <Play className="w-4 h-4 text-[var(--ok)]" />}
             <span>{isPlaying ? 'Pause' : 'Resume'}</span>
           </button>
           <button
+            type="button"
             onClick={handleNextStep}
-            className="py-3 px-5 rounded-xl bg-[#2D6A4F] text-white font-bold text-sm flex items-center justify-center gap-2 hover:bg-[#22533E] shadow-md"
+            className="min-h-[44px] py-2.5 px-5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] font-medium text-sm flex items-center justify-center gap-2 hover:opacity-90"
           >
             {isLastStep ? <CheckCircle2 className="w-4 h-4" /> : <SkipForward className="w-4 h-4" />}
-            <span>{isLastStep ? 'Complete (+30 XP)' : 'Next Step'}</span>
+            <span>{isLastStep ? 'Complete' : 'Next Step'}</span>
           </button>
         </div>
       </div>
