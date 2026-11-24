@@ -62,6 +62,10 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
   const [purpose, setPurpose] = useState('');
   const [whyItMatters, setWhyItMatters] = useState('');
   const [trigger, setTrigger] = useState('');
+  const [showGollwitzerBuilder, setShowGollwitzerBuilder] = useState(false);
+  const [cueEvent, setCueEvent] = useState('');
+  const [cueAction, setCueAction] = useState('');
+  const [cueLocation, setCueLocation] = useState('');
   const [recoveryAction, setRecoveryAction] = useState('');
 
   const [minTitle, setMinTitle] = useState('');
@@ -427,19 +431,73 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
           {/* Trigger & Recovery */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="sys-trigger" className="block text-[11px] font-semibold text-[var(--text-2)] mb-1">
-                Trigger / Anchor Cue
-              </label>
-              <input
-                id="sys-trigger"
-                type="text"
-                value={trigger}
-                onChange={e => setTrigger(e.target.value)}
-                placeholder="After [existing cue], I will..."
-                className="w-full h-11 px-3 rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder:text-[var(--text-2)] focus:border-[var(--primary)] focus:outline-none"
-              />
+              <div className="flex items-center justify-between mb-1">
+                <label htmlFor="sys-trigger" className="block text-[11px] font-semibold text-[var(--text-2)]">
+                  Trigger / Anchor Cue
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowGollwitzerBuilder(!showGollwitzerBuilder)}
+                  className="text-[10px] font-semibold text-[var(--primary)] hover:underline"
+                >
+                  {showGollwitzerBuilder ? 'Free Text' : 'Gollwitzer Syntax (If-Then)'}
+                </button>
+              </div>
+
+              {showGollwitzerBuilder ? (
+                <div className="p-2.5 rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] space-y-1.5 text-xs">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-bold text-[var(--text-2)] shrink-0 w-16">After I:</span>
+                    <input
+                      type="text"
+                      placeholder="e.g. pour morning coffee / wash face"
+                      value={cueEvent}
+                      onChange={e => {
+                        setCueEvent(e.target.value);
+                        setTrigger(`After I ${e.target.value || '[cue]'}, I will ${cueAction || '[action]'} in ${cueLocation || '[location]'}`);
+                      }}
+                      className="flex-1 h-8 px-2 rounded-[6px] bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--primary)] focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-bold text-[var(--text-2)] shrink-0 w-16">I will do:</span>
+                    <input
+                      type="text"
+                      placeholder="e.g. write 1 sentence / drink 1 glass water"
+                      value={cueAction}
+                      onChange={e => {
+                        setCueAction(e.target.value);
+                        setTrigger(`After I ${cueEvent || '[cue]'}, I will ${e.target.value || '[action]'} in ${cueLocation || '[location]'}`);
+                      }}
+                      className="flex-1 h-8 px-2 rounded-[6px] bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--primary)] focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-bold text-[var(--text-2)] shrink-0 w-16">In / At:</span>
+                    <input
+                      type="text"
+                      placeholder="e.g. kitchen table / desk"
+                      value={cueLocation}
+                      onChange={e => {
+                        setCueLocation(e.target.value);
+                        setTrigger(`After I ${cueEvent || '[cue]'}, I will ${cueAction || '[action]'} in ${e.target.value || '[location]'}`);
+                      }}
+                      className="flex-1 h-8 px-2 rounded-[6px] bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--primary)] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <input
+                  id="sys-trigger"
+                  type="text"
+                  value={trigger}
+                  onChange={e => setTrigger(e.target.value)}
+                  placeholder="After [existing cue], I will do [action] in [place/context]..."
+                  className="w-full h-11 px-3 rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder:text-[var(--text-2)] focus:border-[var(--primary)] focus:outline-none"
+                />
+              )}
               <p className="mt-1 text-[10px] text-[var(--text-2)]">
-                Format: After [existing cue], I will do [action] in [place/context].
+                Implementation intention: pairing an established anchor cue with an immediate micro-action doubles automaticity.
               </p>
             </div>
             <div>

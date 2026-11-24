@@ -710,3 +710,75 @@ export function formatMinutesReadable(totalMinutes: number): string {
   const rem = mins % 60;
   return rem === 0 ? `${h}h` : `${h}h ${rem}m`;
 }
+
+export interface CognitiveLoadEvaluation {
+  totalDeepWorkMinutes: number;
+  deliberatePracticeLimitMinutes: number; // 270 mins = 4.5h (Anders Ericsson ceiling)
+  exceedsDeliberatePracticeLimit: boolean;
+  longContinuousBlocks: Array<{ id: string; title: string; durationMinutes: number }>;
+  bufferRatio: number; // slack minutes / total waking day minutes
+  hasAdequateBuffer: boolean; // bufferRatio >= 0.20
+  scienceNote: string;
+}
+
+/**
+ * Evaluates cognitive load, deliberate practice limits, and ultradian rhythm alignment.
+ * Grounded in:
+ * 1. Anders Ericsson's Deliberate Practice: Peak intense cognitive work tops out at ~4 to 4.5 hours daily.
+ * 2. Nathaniel Kleitman's BRAC: 90-minute ultradian focus attention cycles before fatigue onset.
+ * 3. Schedule Slack Theory: Preserving >= 20% buffer prevents catastrophic cascade on unexpected friction.
+ */
+export function evaluateCognitiveLoad(
+  tasksForDay: TimeBlockTask[],
+  wakingDayMinutes: number = 960 // 16h waking day default
+): CognitiveLoadEvaluation {
+  const deepWorkCategories = new Set(['deep-work', 'deep_work', 'creative', 'fitness']);
+  let totalDeepWorkMinutes = 0;
+  let totalPlannedMinutes = 0;
+  const longContinuousBlocks: Array<{ id: string; title: string; durationMinutes: number }> = [];
+
+  for (const t of tasksForDay) {
+    if (t.inTimeline === false) continue;
+    const dur = Math.max(0, t.estimatedDurationMinutes || 30);
+    totalPlannedMinutes += dur;
+
+    const cat = (t.category || 'deep-work').toLowerCase();
+    if (deepWorkCategories.has(cat)) {
+      totalDeepWorkMinutes += dur;
+    }
+
+    if (dur > 90 && deepWorkCategories.has(cat)) {
+      longContinuousBlocks.push({
+        id: t.id,
+        title: t.title,
+        durationMinutes: dur,
+      });
+    }
+  }
+
+  const deliberatePracticeLimitMinutes = 270; // 4.5 hours
+  const exceedsDeliberatePracticeLimit = totalDeepWorkMinutes > deliberatePracticeLimitMinutes;
+
+  const slackMinutes = Math.max(0, wakingDayMinutes - totalPlannedMinutes);
+  const bufferRatio = wakingDayMinutes > 0 ? Number((slackMinutes / wakingDayMinutes).toFixed(2)) : 0;
+  const hasAdequateBuffer = bufferRatio >= 0.20;
+
+  let scienceNote = 'Balanced cognitive load aligned with ultradian rhythms.';
+  if (exceedsDeliberatePracticeLimit) {
+    scienceNote = 'Deliberate practice research (Anders Ericsson) shows 4-4.5h of deep focus is peak human capacity. Shift remaining hours to admin or recovery.';
+  } else if (longContinuousBlocks.length > 0) {
+    scienceNote = `Ultradian focus cycles peak at 90 minutes (Kleitman BRAC). Splitting "${longContinuousBlocks[0].title}" with a 15m recovery buffer preserves high vigilance.`;
+  } else if (!hasAdequateBuffer) {
+    scienceNote = 'Schedule is tightly packed (<20% slack). Preserving 20-25% open buffer prevents cascading friction when unexpected delays occur.';
+  }
+
+  return {
+    totalDeepWorkMinutes,
+    deliberatePracticeLimitMinutes,
+    exceedsDeliberatePracticeLimit,
+    longContinuousBlocks,
+    bufferRatio,
+    hasAdequateBuffer,
+    scienceNote,
+  };
+}

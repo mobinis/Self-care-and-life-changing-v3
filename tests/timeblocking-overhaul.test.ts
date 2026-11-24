@@ -5,7 +5,8 @@ import {
   buildDayAllocationSegments,
   computeWeeklyTimeOverview,
   collectCrossAppBlockIdeas,
-  formatMinutesReadable
+  formatMinutesReadable,
+  evaluateCognitiveLoad
 } from '../src/utils/timeBlockingAnalytics';
 import {
   DEFAULT_CATEGORY_REGISTRY,
@@ -212,4 +213,35 @@ describe('Time Blocking Overhaul: Analytics, Overlap Math & Settings Persistence
     assert.equal(reloaded.settings?.slotInterval, 30);
     assert.equal(formatMinutesReadable(135), '2h 15m');
   });
+
+  it('6. evaluateCognitiveLoad detects 90m+ ultradian blocks, 4.5h deliberate practice ceiling, and buffer ratio', () => {
+    const tasks: TimeBlockTask[] = [
+      {
+        id: 'tb_marathon',
+        title: 'Deep Architecture Writing',
+        category: 'deep-work',
+        estimatedDurationMinutes: 120, // 2 hours continuous > 90m
+        scheduledTime: '09:00',
+        date: dateStr,
+        inTimeline: true,
+      },
+      {
+        id: 'tb_deep_2',
+        title: 'Complex Refactoring',
+        category: 'deep-work',
+        estimatedDurationMinutes: 180, // 3 hours (total deep work = 300m > 270m)
+        scheduledTime: '13:00',
+        date: dateStr,
+        inTimeline: true,
+      },
+    ];
+
+    const result = evaluateCognitiveLoad(tasks, 960);
+    assert.equal(result.totalDeepWorkMinutes, 300);
+    assert.equal(result.exceedsDeliberatePracticeLimit, true, '300m deep work should exceed 270m (4.5h) deliberate practice ceiling');
+    assert.equal(result.longContinuousBlocks.length, 2, 'both blocks exceed 90m ultradian limit');
+    assert.equal(result.longContinuousBlocks[0].title, 'Deep Architecture Writing');
+    assert.ok(result.scienceNote.includes('Anders Ericsson'), 'science note should cite deliberate practice capacity limit');
+  });
 });
+

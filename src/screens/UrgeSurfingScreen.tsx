@@ -13,13 +13,13 @@ export const UrgeSurfingScreen: React.FC = () => {
   // Protocol parameters
   const [preIntensity, setPreIntensity] = useState<number>(7);
   const [postIntensity, setPostIntensity] = useState<number>(3);
-  const [trigger] = useState<string>('Late Evening Screen Trigger');
-  const [want, setWant] = useState<string>('Compulsive social media scrolling / snack');
+  const [trigger, setTrigger] = useState<string>('');
+  const [want, setWant] = useState<string>('');
   const [choice, setChoice] = useState<string>('Box Breathing & herbal tea');
-  const [note] = useState<string>('Noticed facial warmth crest at minute 4, then dissolve after breath pacing.');
+  const [note, setNote] = useState<string>('');
   const [selectedSensations, setSelectedSensations] = useState<string[]>([
     'Facial Heat / Flush',
-    'Restless Limbs'
+    'Chest Tightness'
   ]);
   const [selectedContextTags, setSelectedContextTags] = useState<string[]>([
     'Late Evening',
@@ -144,20 +144,49 @@ export const UrgeSurfingScreen: React.FC = () => {
     soundManager.toggleAmbient(next);
   };
 
+  const elapsedSec = 600 - secondsRemaining;
+  const currentPhase =
+    elapsedSec < 150
+      ? {
+          step: 1,
+          name: 'Phase 1: Interoception (0:00–2:30)',
+          guidance: 'Notice where the urge lives physically (chest, throat, solar plexus, skin heat). Observe without judging.',
+          badgeColor: 'bg-blue-500/15 text-blue-400 border-blue-500/30'
+        }
+      : elapsedSec < 360
+      ? {
+          step: 2,
+          name: 'Phase 2: Cresting (2:30–6:00)',
+          guidance: 'Dopamine and autonomic arousal peak here. Inhale 4s, exhale 4s. The wave naturally breaks and flattens.',
+          badgeColor: 'bg-[var(--ember)]/15 text-[var(--ember-text)] border-[var(--ember)]/30'
+        }
+      : {
+          step: 3,
+          name: 'Phase 3: Subsidence & Choice (6:00–10:00)',
+          guidance: 'Physiological arousal is draining. Reconnect with agency and execute your constructive alternative.',
+          badgeColor: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+        };
+
   const handleCompleteWave = (status: 'SURFED' | 'RESISTED') => {
+    const finalTrigger = trigger.trim() || 'Spontaneous urge wave';
+    const finalWant = want.trim() || 'Compulsive habit impulse';
+    const finalChoice = choice.trim() || 'Mindful breath & recovery pause';
+    const finalNote = note.trim() || `Observed wave crest across ${Math.round((600 - secondsRemaining) / 60)}m.`;
+
     logUrgeWave({
-      trigger,
+      trigger: finalTrigger,
       preIntensity,
       postIntensity,
-      want,
-      choice,
-      note,
+      want: finalWant,
+      choice: finalChoice,
+      note: finalNote,
       somaticSensations: selectedSensations,
       contextTags: selectedContextTags,
       outcomeStatus: status,
       durationSeconds: 600 - secondsRemaining || 600
     });
     soundManager.playChime('levelUp');
+    showToast(`Urge logged: ${status === 'SURFED' ? 'Surfed clean (+35 XP)' : 'Resisted (+25 XP)'}`);
     setSecondsRemaining(600);
     setIsRunning(false);
   };
@@ -178,7 +207,7 @@ export const UrgeSurfingScreen: React.FC = () => {
             <span>Urge Surfing Protocol</span>
           </h2>
           <p className="text-xs text-[var(--text-2)] mt-0.5">
-            Urges crest and subside within 10 minutes when observed without reacting
+            Marlatt MBRP: Autonomic craving waves crest and dissolve within 10 minutes when observed without reacting
           </p>
         </div>
 
@@ -209,8 +238,20 @@ export const UrgeSurfingScreen: React.FC = () => {
           {formatTimer(secondsRemaining)}
         </div>
 
+        {/* 3-Phase Biological Wave Guidance */}
+        <div className="w-full max-w-sm p-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-1.5 text-center">
+          <div className="flex items-center justify-center gap-2">
+            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${currentPhase.badgeColor}`}>
+              {currentPhase.name}
+            </span>
+          </div>
+          <p className="text-xs text-[var(--text-2)] font-medium leading-relaxed">
+            {currentPhase.guidance}
+          </p>
+        </div>
+
         <p className="text-xs text-[var(--text-2)] text-center max-w-xs font-medium leading-relaxed">
-          Box Breathing Guide: Inhale (4s) • Hold (4s) • Exhale (4s) • Hold (4s)
+          Paced Breath: Inhale 4s • Hold 4s • Exhale 4s • Hold 4s
         </p>
 
         {/* Timer Action Buttons */}
@@ -328,17 +369,31 @@ export const UrgeSurfingScreen: React.FC = () => {
         <div className="flex flex-col gap-2.5">
           <input
             type="text"
-            placeholder="Urge pull (e.g. snack, scrolling)..."
+            placeholder="What triggered this wave? (e.g. 11pm bedtime scrolling, stressful email)..."
+            value={trigger}
+            onChange={e => setTrigger(e.target.value)}
+            className="w-full min-h-[44px] p-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder:text-[var(--text-2)] focus:outline-none focus:border-[var(--primary)]"
+          />
+          <input
+            type="text"
+            placeholder="What was the craving pull? (e.g. sweet snack, YouTube rabbit hole, vape)..."
             value={want}
             onChange={e => setWant(e.target.value)}
             className="w-full min-h-[44px] p-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder:text-[var(--text-2)] focus:outline-none focus:border-[var(--primary)]"
           />
           <input
             type="text"
-            placeholder="Alternative choice taken (e.g. Box Breathing, cold water wash)..."
+            placeholder="Constructive alternative taken (e.g. Box Breathing, cold water wash, tea)..."
             value={choice}
             onChange={e => setChoice(e.target.value)}
             className="w-full min-h-[44px] p-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder:text-[var(--text-2)] focus:outline-none focus:border-[var(--primary)]"
+          />
+          <textarea
+            rows={2}
+            placeholder="Somatic observation / reflection (e.g. noticed knot in chest peaked at min 3, dissolved with exhale)..."
+            value={note}
+            onChange={e => setNote(e.target.value)}
+            className="w-full p-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder:text-[var(--text-2)] focus:outline-none focus:border-[var(--primary)] resize-none"
           />
         </div>
 

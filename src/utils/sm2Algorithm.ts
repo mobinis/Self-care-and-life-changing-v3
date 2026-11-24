@@ -52,8 +52,13 @@ export class SM2Algorithm {
         intervalDays = Math.round(intervalDays * easeFactor);
       }
       repetitions += 1;
+    } else if (clampedGrade === 2 && repetitions > 1) {
+      // Modern Cognitive Science (DSR/FSRS model): Hesitant recall on an established card
+      // Soft-lapse retains 25% stability (min 2 days) rather than resetting 180-day progress to Day 1
+      intervalDays = Math.max(2, Math.round(intervalDays * 0.25));
+      repetitions = 1;
     } else {
-      // Failed recall: reset repetitions back to beginning
+      // Complete blackout failure (Grade 0-1 or brand-new card): restart initial interval
       repetitions = 0;
       intervalDays = 1;
     }

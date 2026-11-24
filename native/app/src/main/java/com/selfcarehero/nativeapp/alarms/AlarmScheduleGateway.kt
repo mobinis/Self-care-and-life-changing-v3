@@ -105,7 +105,7 @@ class AndroidAlarmScheduleGateway(
     override fun scheduleAlarmClock(instance: ScheduledAlarmInstance) {
         val showIntent = PendingIntent.getActivity(
             appContext,
-            instance.requestCode + 10_000,
+            AlarmReceiver.offsetRequestCode(instance.requestCode, 10_000),
             Intent(appContext, MainActivity::class.java).apply {
                 addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or

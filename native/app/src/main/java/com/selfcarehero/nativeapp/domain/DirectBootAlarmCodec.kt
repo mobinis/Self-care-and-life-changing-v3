@@ -107,3 +107,17 @@ object DirectBootAlarmCodec {
         }
     }
 }
+
+object AlarmDeliveryRouter {
+    fun resolveEffectiveDeliveryMode(
+        requestedMode: String,
+        treatAsAlarm: Boolean?,
+        defaultDeliveryMode: String,
+        allowHardAlarms: Boolean
+    ): String {
+        if (!allowHardAlarms && (requestedMode == "hard" || requestedMode == "intrusive")) {
+            return "normal"
+        }
+        return if (requestedMode.isBlank()) defaultDeliveryMode else requestedMode
+    }
+}

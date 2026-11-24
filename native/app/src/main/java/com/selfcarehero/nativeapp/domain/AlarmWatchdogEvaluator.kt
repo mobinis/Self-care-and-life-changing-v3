@@ -42,7 +42,7 @@ object AlarmWatchdogEvaluator {
         val staleRinging = input.instances
             .filter { rec ->
                 rec.state == AlarmInstanceState.RINGING &&
-                    (rec.updatedAtMs + AlarmRingTimeoutPolicy.DEFAULT_RING_TIMEOUT_MS + grace < now)
+                    (rec.updatedAtMs + AlarmRingingPolicy.MAX_RING_DURATION_MS + grace < now)
             }
             .map { rec -> AlarmInstanceStateMachine.transitionToMissed(rec, now) }
 

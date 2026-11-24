@@ -19,6 +19,9 @@ enum class AlarmInstanceState {
 }
 
 data class AlarmInstanceRecord(
+    val instanceKey: String = "",
+    val plannedTimeMs: Long = 0L,
+    val triggerTimeMs: Long = 0L,
     val instanceId: String,
     val sourceId: String,
     val uniqueKey: String,
@@ -246,6 +249,66 @@ object AlarmInstanceStateMachine {
         )
     }
 
+    fun createSnoozed(
+        instance: ScheduledAlarmInstance,
+        snoozeMinutes: Int,
+        nowMs: Long
+    ): AlarmInstanceRecord {
+        return AlarmInstanceRecord(
+            instanceId = instance.uniqueKey,
+            sourceId = instance.sourceId,
+            uniqueKey = instance.uniqueKey,
+            sourceType = instance.sourceType,
+            title = instance.title,
+            message = instance.message,
+            state = AlarmInstanceState.SNOOZED,
+            deliveryMode = instance.deliveryMode,
+            plannedTriggerMs = instance.triggerAtEpochMs,
+            snoozeUntilMs = instance.triggerAtEpochMs,
+            snoozeMinutes = snoozeMinutes.coerceIn(1, 24 * 60),
+            soundPreset = instance.soundPreset,
+            customAudioUrl = instance.customAudioUrl,
+            vibrationPattern = instance.vibrationPattern,
+            createdAtMs = nowMs,
+            updatedAtMs = nowMs
+        )
+    }
+
+    /**
+     * Merges a newly computed schedule slot against an existing persisted record so that:
+     * - An actively RINGING occurrence is never overwritten mid-ring by background rescheduling.
+     * - An active future SNOOZED record retains its SNOOZED state and snoozeUntilMs.
+     */
+    fun createFromScheduledOrExisting(
+        instance: ScheduledAlarmInstance,
+        existing: AlarmInstanceRecord?,
+        nowMs: Long
+    ): AlarmInstanceRecord {
+        if (existing != null &&
+            existing.state == AlarmInstanceState.RINGING &&
+            (nowMs - existing.updatedAtMs) in 0L until DEFAULT_MISSED_GRACE_MS
+        ) {
+            return existing
+        }
+        if (existing != null &&
+            existing.state == AlarmInstanceState.SNOOZED &&
+            (existing.snoozeUntilMs ?: 0L) > nowMs &&
+            instance.uniqueKey.startsWith("snooze:")
+        ) {
+            return existing.copy(
+                deliveryMode = instance.deliveryMode,
+                snoozeUntilMs = instance.triggerAtEpochMs,
+                updatedAtMs = nowMs
+            )
+        }
+        val createdAt = existing?.createdAtMs ?: nowMs
+        return if (instance.uniqueKey.startsWith("snooze:")) {
+            createSnoozed(instance, instance.snoozeDurationMinutes, nowMs).copy(createdAtMs = createdAt)
+        } else {
+            createScheduled(instance, nowMs).copy(createdAtMs = createdAt)
+        }
+    }
+
     fun toScheduledAlarmInstance(
         record: AlarmInstanceRecord,
         allowHardAlarms: Boolean = true
@@ -273,3 +336,4 @@ object AlarmInstanceStateMachine {
         )
     }
 }
+

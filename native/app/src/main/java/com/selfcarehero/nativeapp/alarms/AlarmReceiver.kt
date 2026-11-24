@@ -386,6 +386,8 @@ class AlarmReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        fun offsetRequestCode(base: Int, offset: Int): Int = base + offset
+
         const val ACTION_TRIGGER_ALARM = "com.selfcarehero.nativeapp.ACTION_TRIGGER_ALARM"
         const val ACTION_MARK_DONE = "com.selfcarehero.nativeapp.ACTION_MARK_DONE"
         const val ACTION_SNOOZE = "com.selfcarehero.nativeapp.ACTION_SNOOZE"

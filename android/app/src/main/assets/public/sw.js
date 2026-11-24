@@ -95,8 +95,11 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "url": "pwa-192x192.png",
     "revision": "c734670df4fcce0d4e553bb7b44b60ac"
   }, {
+    "url": "life-systems-guide.html",
+    "revision": "82324c9fcbb0f18871409d77684eeaf2"
+  }, {
     "url": "index.html",
-    "revision": "651841153a304a7642c6e315351401e4"
+    "revision": "578ff77e01a2ad0e1acb4492365a44da"
   }, {
     "url": "icon.svg",
     "revision": "529c5dc956fd677f0bbb9d54102be793"
@@ -107,16 +110,16 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "url": "apple-touch-icon.png",
     "revision": "643329d661faf3c84accdb3a4b9c7674"
   }, {
-    "url": "assets/web-Clp49r9j.js",
+    "url": "assets/web-DV8AIsvA.js",
     "revision": null
   }, {
-    "url": "assets/web-BhyybCR4.js",
+    "url": "assets/web-BVZc0OsB.js",
     "revision": null
   }, {
-    "url": "assets/index-DiDH0Ukb.js",
+    "url": "assets/index-CGTABYnY.css",
     "revision": null
   }, {
-    "url": "assets/index-DbA-m3o7.css",
+    "url": "assets/index-Bs-Vuq21.js",
     "revision": null
   }, {
     "url": "apple-touch-icon.png",

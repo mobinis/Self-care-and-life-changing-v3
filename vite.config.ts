@@ -36,6 +36,7 @@ function resolveDeliverable(fileName: string): {
   const isApk = safeBase.endsWith('.apk');
   const candidates = isApk
     ? [
+        path.resolve(__dirname, 'android/app/build/outputs/apk/debug/app-debug.apk'),
         path.resolve(__dirname, 'public/downloads/BloomQuest-v5.apk'),
         path.resolve(__dirname, 'app/build/outputs/apk/release/app-release.apk'),
         path.resolve(__dirname, 'app/build/outputs/apk/debug/app-debug.apk'),
@@ -70,6 +71,8 @@ function resolveDeliverable(fileName: string): {
 }
 
 const ALLOWED_DOWNLOAD_FILES = new Set([
+  'BloomQuest-latest-debug.apk',
+  'SelfCareHero-v3.0.0-rebootfix-b4-tester-debug.apk',
   'BloomQuest-v5.apk',
   'BloomQuest-Restored-Checkpoint.apk',
   'BloomQuest-v2.5.0.apk',

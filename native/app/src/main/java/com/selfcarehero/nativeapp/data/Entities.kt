@@ -159,8 +159,7 @@ data class StateVaultEntity(
         Index(value = ["sourceId"]),
         Index(value = ["state"]),
         Index(value = ["plannedTriggerMs"])
-    ]
-)
+    ])
 data class AlarmInstanceEntity(
     @PrimaryKey val instanceId: String,
     val sourceId: String,
@@ -178,44 +177,6 @@ data class AlarmInstanceEntity(
     val vibrationPattern: String = "pulse",
     val createdAtMs: Long,
     val updatedAtMs: Long
-)
-
-fun AlarmInstanceEntity.toDomainRecord(): AlarmInstanceRecord = AlarmInstanceRecord(
-    instanceId = instanceId,
-    sourceId = sourceId,
-    uniqueKey = uniqueKey,
-    sourceType = sourceType,
-    title = title,
-    message = message,
-    state = AlarmInstanceState.fromRaw(state),
-    deliveryMode = deliveryMode,
-    plannedTriggerMs = plannedTriggerMs,
-    snoozeUntilMs = snoozeUntilMs,
-    snoozeMinutes = snoozeMinutes,
-    soundPreset = soundPreset,
-    customAudioUrl = customAudioUrl,
-    vibrationPattern = vibrationPattern,
-    createdAtMs = createdAtMs,
-    updatedAtMs = updatedAtMs
-)
-
-fun AlarmInstanceRecord.toEntity(): AlarmInstanceEntity = AlarmInstanceEntity(
-    instanceId = instanceId,
-    sourceId = sourceId,
-    uniqueKey = uniqueKey,
-    sourceType = sourceType,
-    title = title,
-    message = message,
-    state = state.name,
-    deliveryMode = deliveryMode,
-    plannedTriggerMs = plannedTriggerMs,
-    snoozeUntilMs = snoozeUntilMs,
-    snoozeMinutes = snoozeMinutes,
-    soundPreset = soundPreset,
-    customAudioUrl = customAudioUrl,
-    vibrationPattern = vibrationPattern,
-    createdAtMs = createdAtMs,
-    updatedAtMs = updatedAtMs
 )
 
 @Entity(

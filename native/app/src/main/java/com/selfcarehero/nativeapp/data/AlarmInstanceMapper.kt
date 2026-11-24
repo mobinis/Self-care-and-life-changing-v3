@@ -4,18 +4,22 @@ import com.selfcarehero.nativeapp.domain.AlarmInstanceRecord
 import com.selfcarehero.nativeapp.domain.AlarmInstanceState
 
 fun AlarmInstanceEntity.toRecord(): AlarmInstanceRecord {
-    val parsedState = runCatching { AlarmInstanceState.valueOf(state) }
-        .getOrDefault(AlarmInstanceState.SCHEDULED)
+    val parsedState = AlarmInstanceState.fromRaw(state)
     return AlarmInstanceRecord(
-        instanceKey = instanceKey,
+        instanceId = instanceId,
         sourceId = sourceId,
+        uniqueKey = uniqueKey,
         sourceType = sourceType,
         title = title,
-        deliveryMode = deliveryMode,
+        message = message,
         state = parsedState,
-        plannedTimeMs = plannedTimeMs,
-        triggerTimeMs = triggerTimeMs,
+        deliveryMode = deliveryMode,
+        plannedTriggerMs = plannedTriggerMs,
         snoozeUntilMs = snoozeUntilMs,
+        snoozeMinutes = snoozeMinutes,
+        soundPreset = soundPreset,
+        customAudioUrl = customAudioUrl,
+        vibrationPattern = vibrationPattern,
         createdAtMs = createdAtMs,
         updatedAtMs = updatedAtMs
     )
@@ -23,16 +27,23 @@ fun AlarmInstanceEntity.toRecord(): AlarmInstanceRecord {
 
 fun AlarmInstanceRecord.toEntity(): AlarmInstanceEntity {
     return AlarmInstanceEntity(
-        instanceKey = instanceKey,
+        instanceId = instanceId,
         sourceId = sourceId,
+        uniqueKey = uniqueKey,
         sourceType = sourceType,
         title = title,
-        deliveryMode = deliveryMode,
+        message = message,
         state = state.name,
-        plannedTimeMs = plannedTimeMs,
-        triggerTimeMs = triggerTimeMs,
+        deliveryMode = deliveryMode,
+        plannedTriggerMs = plannedTriggerMs,
         snoozeUntilMs = snoozeUntilMs,
+        snoozeMinutes = snoozeMinutes,
+        soundPreset = soundPreset,
+        customAudioUrl = customAudioUrl,
+        vibrationPattern = vibrationPattern,
         createdAtMs = createdAtMs,
         updatedAtMs = updatedAtMs
     )
 }
+
+fun AlarmInstanceEntity.toDomainRecord(): AlarmInstanceRecord = toRecord()

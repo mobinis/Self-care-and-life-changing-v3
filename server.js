@@ -59,6 +59,8 @@ export const FORBIDDEN_PREFIXES = [
 export const FORBIDDEN_EXTENSIONS = ['.keystore', '.jks', '.pem', '.p12', '.kt', '.java', '.kts'];
 
 export const ALLOWED_DOWNLOAD_FILES = new Set([
+  'BloomQuest-latest-debug.apk',
+  'SelfCareHero-v3.0.0-rebootfix-b4-tester-debug.apk',
   'BloomQuest-v5.apk',
   'BloomQuest-Restored-Checkpoint.apk',
   'BloomQuest-v2.5.0.apk',
@@ -172,6 +174,7 @@ function resolveApkDeliverable(fileName = 'BloomQuest-v5.apk', rootDir = __dirna
   const isApk = safeName.endsWith('.apk');
   const candidates = isApk
     ? [
+        path.join(rootDir, 'android/app/build/outputs/apk/debug/app-debug.apk'),
         path.join(rootDir, 'public/downloads/BloomQuest-v5.apk'),
         path.join(rootDir, 'app/build/outputs/apk/release/app-release.apk'),
         path.join(rootDir, 'app/build/outputs/apk/debug/app-debug.apk'),

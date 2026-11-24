@@ -1,0 +1,647 @@
+GOOGLE AI STUDIO MASTER PROMPT
+BloomQuest Beta Redesign — Time Blocking, Feynman Recall, Mind Map, Today, and Layouts
+
+STATUS: BETA DIRECTION SELECTED
+
+This is the approved product direction for the next redesign pass of Self-Care Hero / BloomQuest.
+
+Beta means:
+
+- Time Blocking: agenda first, optional visual timeline second.
+- Feynman Recall: guided explanation loop with simple prompt-deck entry.
+- Mind Map: outline first, auto-laid-out map view second.
+- Today: layered command center with one clear primary action.
+- Layout system: calm default with controlled density for advanced screens.
+
+Do not implement Alpha or Gamma unless the user explicitly changes the direction.
+
+This is an implementation task across the existing GitHub repository. Work safely across multiple Google AI Studio sessions and accounts. The repository is the source of truth. Preserve user data, existing features, native behavior, and alarm reliability.
+
+============================================================
+1. ABSOLUTE SAFETY RULES
+============================================================
+
+ALARMS AND REMINDERS ARE LOCKED.
+
+Do not change existing alarm behavior. Do not change scheduling, trigger times, repeat rules, delivery modes, hard-alarm behavior, snooze, escalation, dismissal, notification channels, notification importance, vibration, sound timing, permissions, boot handling, background execution, Android receivers, Android services, native alarm bridges, reminder bridge contracts, or reliability.
+
+Do not rename alarm fields. Do not change reminder IDs. Do not create a second alarm engine. Do not create a second reminder database. Do not move alarms into a new abstraction just to support the Beta redesign.
+
+Time Blocking, Feynman Recall, Mind Map, Today, and layout work may display or reference existing reminders. They must not retime, reschedule, duplicate, replace, escalate, or modify an existing reminder.
+
+Custom sounds and icons remain a separate media-reference layer only. A custom asset may be selected only through an existing supported media path. It must not change when or how an alarm fires.
+
+If any proposed implementation could affect alarm reliability, stop and report the risk. Do not “temporarily” change alarm code to make a feature easier.
+
+Before claiming success, prove:
+
+Alarm files changed: none, unless separately authorized.
+Alarm behavior changed: none.
+Reminder IDs preserved: yes.
+Scheduling changed: no.
+Native bridge changed: no, unless separately authorized.
+
+============================================================
+2. REPOSITORY-FIRST WORKFLOW
+============================================================
+
+Before editing, inspect the actual current branch. Do not rely only on this prompt.
+
+Run and record:
+
+git status
+git branch --show-current
+git log -5 --oneline
+git remote -v
+
+Read if present:
+
+AI_WORKFLOW.md
+HANDOFF.md
+SYSTEMS_PROGRESS.md
+SYSTEMS_DECISIONS.md
+SYSTEMS_AUDIT.md
+latest session journal
+
+Inspect the real implementation paths, including:
+
+src/types/index.ts
+src/context/AppContext.tsx
+src/services/storagePersistence.ts
+src/services/mediaStore.ts
+src/services/nativeReminderBridge.ts
+src/utils/dateUtils.ts
+src/screens/TodayScreen.tsx
+src/screens/GrowthScreen.tsx
+src/styles/designTokens.ts
+src/components/common/CustomMediaPicker.tsx
+src/components/common/EntityIcon.tsx
+current Time Blocking files
+current Feynman Recall files
+current Mind Map files
+current reminder/alarm editors
+current migration and backup tests
+
+Before writing code, produce a pre-edit report containing:
+
+1. Current commit and branch.
+2. Exact files found for each feature.
+3. Current source of truth for tasks, practices, completions, blocks, recall attempts, and map nodes.
+4. Existing persistence and migration version.
+5. Existing tests.
+6. Protected alarm/native files.
+7. Current performance risks.
+8. Beta implementation sequence.
+9. Data-loss and migration risks.
+10. Alarm impact: must be none.
+
+Do not start by deleting or rewriting the current features. First create an audit and a compatibility plan.
+
+============================================================
+3. BETA PRODUCT PRINCIPLE
+============================================================
+
+Beta is not “add every feature.” Beta is a calmer default with deeper tools available on demand.
+
+The app should help the user answer:
+
+What matters now?
+What is the smallest useful action?
+What is next?
+What happens if the plan breaks?
+Where do I understand or review this later?
+
+The app should not force users to maintain a complicated productivity system. Every new control must justify its cognitive and maintenance cost.
+
+Use progressive disclosure. Put advanced settings behind Edit, More, or Advanced. Keep common actions visible. Avoid decorative complexity, duplicate cards, fake progress, vague copy, fake AI insights, and non-functional controls.
+
+============================================================
+4. BETA TIME BLOCKING
+============================================================
+
+4.1 Primary experience
+
+The default Time Blocking screen is a comfortable Today agenda. It is not a dense spreadsheet, a tiny calendar grid, or an infinite drag canvas.
+
+The first screen must show:
+
+- Current local date.
+- Current or next block.
+- Chronological list of today’s blocks.
+- Duration and status.
+- One primary action on the relevant block.
+- Visible buffer or open time when useful.
+- A compact Add block action.
+
+A user should understand the day within a few seconds without opening a week grid.
+
+4.2 Optional visual timeline
+
+Provide a Day timeline as a secondary view. The timeline is useful when exact placement matters, but it is not required for routine planning.
+
+The timeline must:
+
+- Use a readable vertical time ruler.
+- Avoid tiny labels and overlapping text.
+- Show buffers without treating empty time as failure.
+- Highlight the current item with one restrained accent.
+- Keep completed items visually quiet.
+- Provide list and form alternatives to drag operations.
+- Work at small phone widths without pinch zoom.
+
+The Week overview is planning-focused. It should not force users to edit every block in a dense seven-day grid.
+
+4.3 Block model
+
+Audit existing types first. A representative target model is:
+
+```ts
+type TimeBlock = {
+  id: string;
+  localDate: string;
+  startMinute: number;
+  endMinute: number;
+  title: string;
+  kind: 'task' | 'practice' | 'routine' | 'break' | 'buffer' | 'review';
+  linkedEntityId?: string;
+  linkedReminderId?: string;
+  status: 'planned' | 'inProgress' | 'done' | 'moved' | 'skipped' | 'paused';
+  energy?: 'low' | 'medium' | 'high';
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+```
+
+Do not copy this blindly. Reuse the repository’s actual naming and serialization conventions. Existing records must continue to load. Optional fields must be backward compatible.
+
+A block should reference existing tasks, practices, Life Systems, or reminders instead of copying their completion history. `linkedReminderId` is a reference only and must never alter the reminder.
+
+4.4 Add and edit flow
+
+The primary Add block flow should ask only for:
+
+- Title or selected existing item.
+- Start time.
+- Duration.
+
+Optional fields:
+
+- Type.
+- Energy level.
+- Existing Life System or practice link.
+- Note.
+
+Do not require a large form before saving. Do not make the user understand internal IDs.
+
+Use duration presets such as 5, 15, 25, 45, and 60 minutes, plus custom. The start time must be editable without dragging.
+
+4.5 Actions
+
+Every block may support:
+
+- Start.
+- Complete.
+- Move later.
+- Move to tomorrow.
+- Recover.
+- Mark skipped.
+- Pause.
+- Edit.
+- Delete with undo.
+
+Do not silently shift every later block when one block is late. Do not create cascading changes. Do not create duplicate blocks when a user moves an item.
+
+If drag and drop is supported, it is optional. Every drag operation must have tap, keyboard, and form-based alternatives. Do not make precision dragging the only way to use the feature.
+
+4.6 Missed-plan behavior
+
+When a block is missed, show a small decision surface:
+
+- Do it later today.
+- Move to tomorrow.
+- Use the minimum/recovery version.
+- Skip and keep history.
+- Pause because of illness/emergency.
+
+Do not use shame copy. Do not delete the missed event to make the day look clean.
+
+4.7 Performance
+
+Keep draft edits local until save or explicit drop. Do not write to persistence on every pointer move. Memoize day selectors. Use local calendar dates from existing dateUtils. Do not recalculate the entire schedule on every keystroke. Do not render thousands of hidden time rows.
+
+4.8 Time Blocking acceptance
+
+A new user can create a block quickly. A user can see the next item without opening a calendar grid. A missed block can be handled without cascading the schedule. An existing practice or reminder can be referenced without duplicated history. The default view works at 320px width. All drag actions have alternatives. Alarm behavior is unchanged.
+
+============================================================
+5. BETA FEYNMAN RECALL
+============================================================
+
+5.1 Product definition
+
+Feynman Recall is a low-friction retrieval and explanation tool. It should help a user retrieve, explain, correct, compare, and apply knowledge. It is not a long summary form and not a decorative AI chat.
+
+The app should begin with one short prompt. A user should be able to complete a useful attempt in about 30 seconds, then choose a deeper mode if desired.
+
+5.2 Science-informed behavior
+
+Use retrieval practice rather than passive rereading. Use feedback after an attempt. Use self-explanation prompts that ask for causal or conceptual connections. Use spaced review across time. Do not claim that one fixed interval algorithm is perfect or that one prompt works for everyone.
+
+Use these sources in implementation notes:
+
+- https://www.annualreviews.org/content/journals/10.1146/annurev-psych-010419-051019
+- https://www.cmu.edu/teaching/resources/instructionalstrategies/activelearningstrategies/retrievalpractice/index.html
+- https://link.springer.com/article/10.1007/s10648-018-9434-x
+- https://link.springer.com/article/10.1007/s10648-020-09572-8
+
+5.3 Prompt categories
+
+Include these modes, but show a small recommended set first:
+
+- Definition: What is it?
+- Explain simply.
+- Why does it matter or work?
+- How does it work?
+- Give an example.
+- Give a non-example.
+- Compare with a related concept.
+- Explain cause and effect.
+- Identify a misconception.
+- Apply to a new situation.
+- Predict what changes when a condition changes.
+- Correct an incorrect explanation.
+- State the evidence or reason.
+- Teach it back without notes.
+- One-minute recall.
+- Free recall.
+- Short-answer question.
+- Transfer question.
+
+Use “More modes” for the full list. Do not make users configure categories before their first recall.
+
+5.4 Guided loop
+
+The default Beta loop is:
+
+1. Choose a topic or open the next due topic.
+2. Receive one short prompt.
+3. Answer by text, voice, drawing, or another supported input.
+4. Rate confidence separately from correctness.
+5. Reveal the reference explanation or saved source.
+6. Identify the missing part or revise the explanation.
+7. Choose a simple next review interval.
+8. Save the attempt without a shame score.
+
+5.5 Feedback
+
+Feedback must be specific and honest. Examples:
+
+- You gave the definition but not the mechanism.
+- Your example fits; add a non-example.
+- The important distinction is X versus Y.
+- Explain the cause before the result.
+- Your confidence was high, but the central condition was missing.
+
+If there is no trusted reference answer, label the response as a reflection prompt, not a verified correctness judgment. Do not let an LLM confidently invent feedback.
+
+5.6 Scheduling
+
+Use simple user-facing options:
+
+- Soon.
+- Tomorrow.
+- In a few days.
+- Next week.
+- Later.
+
+Track due state and review history. Do not create or modify alarm notifications as part of this feature. Do not generate false mastery percentages. Confidence is not correctness.
+
+5.7 Attempt model
+
+Audit existing types first. A representative model is:
+
+```ts
+type RecallAttempt = {
+  id: string;
+  topicId: string;
+  promptType: string;
+  answer?: string;
+  modality?: 'text' | 'voice' | 'drawing';
+  confidence?: 1 | 2 | 3 | 4 | 5;
+  difficulty?: 'easy' | 'okay' | 'hard';
+  feedbackViewed?: boolean;
+  nextReviewAt?: string;
+  frictionNote?: string;
+  createdAt: string;
+};
+```
+
+Do not add a mastery score unless it has a clear definition, user value, and tests against false precision.
+
+5.8 Feynman acceptance
+
+A user can begin from a topic in one tap. The first prompt is clear. The user can answer briefly. There are multiple prompt modes. Feedback appears after retrieval. Confidence is separate from correctness. Review timing is spaced but user-adjustable. The flow remains usable when tired. No alarm behavior changes.
+
+============================================================
+6. BETA MIND MAP
+============================================================
+
+6.1 Product definition
+
+This must become a real mind map, not a generic free-form whiteboard. The default structure is one central root with branches and child nodes.
+
+The source of truth is a hierarchical tree. The visual map is a view of that tree. The outline is the reliable editing mode, especially on mobile.
+
+6.2 Model
+
+Audit the current model before adding fields. A representative target is:
+
+```ts
+type MindMap = {
+  id: string;
+  title: string;
+  rootNodeId: string;
+  nodeIds: string[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+type MindMapNode = {
+  id: string;
+  mapId: string;
+  parentId: string | null;
+  label: string;
+  note?: string;
+  kind?: 'root' | 'branch' | 'leaf';
+  collapsed?: boolean;
+  order: number;
+  linkedEntityId?: string;
+  x?: number;
+  y?: number;
+};
+```
+
+Use stable IDs. Preserve old labels and links. Do not delete unknown fields during migration.
+
+6.3 Required actions
+
+- Create a root map.
+- Add a child to any node.
+- Rename inline.
+- Edit notes in a detail panel.
+- Reorder siblings.
+- Collapse and expand branches.
+- Delete with a subtree warning.
+- Undo and redo structural changes.
+- Search and focus a node.
+- Fit map to view.
+- Center on selected node.
+- Link to an existing Life System, practice, or Feynman topic without duplicating the linked record.
+
+Do not require dragging to create or edit a node. Auto-layout the tree before offering manual positioning.
+
+6.4 Outline mode
+
+On mobile, the outline is the default. It must be a readable expandable list with indentation, add-child controls, search, and a focused branch view. A tiny zoomed-out canvas is not an acceptable mobile experience.
+
+6.5 Map mode
+
+On tablet and desktop, provide the map view as a visual representation of the same tree. Use readable nodes, clear connector lines, restrained colors, and no default overlap.
+
+6.6 Performance rules
+
+Separate committed graph data from transient viewport state. Memoize nodes. Use stable callbacks and IDs. Do not recalculate layout on every keystroke. Do not attach global pointer handlers repeatedly. Clean them up on unmount. Throttle viewport updates. Commit positions intentionally.
+
+Do not add a large library without checking bundle size, touch behavior, accessibility, and maintenance. If the current renderer causes lag, simplify or replace it after measuring the problem.
+
+6.7 Mind Map acceptance
+
+A new map opens with one root. Add child is obvious. The outline works on mobile. Map mode is responsive with realistic data. Branches can collapse. Delete is safe. Undo/redo works. Search focuses a node. Backup/import preserves data. No alarm/native code changes.
+
+============================================================
+7. BETA TODAY SCREEN
+============================================================
+
+7.1 Product definition
+
+Today is a layered command center, not a dashboard of everything. It reduces decision load and gives one clear next action.
+
+7.2 Hierarchy
+
+Layer 1: primary Life System and next useful action.
+
+Layer 2: current or next Time Block, relevant recall item, recovery action, or existing reminder reference.
+
+Layer 3: secondary items and links to Systems, Time Blocking, Feynman Recall, and Mind Map.
+
+Do not show every feature at equal visual weight. Do not duplicate the same task in multiple cards. Label the source of linked items when useful.
+
+7.3 States
+
+Design explicit states for:
+
+- Calm start.
+- Active item.
+- Low energy.
+- Bad mood.
+- Time pressure.
+- Missed plan.
+- Illness/emergency.
+- Empty state.
+
+Low-energy mode should reduce visible choices, not delete data. Illness/emergency states should permit pause and care-first language. Do not show false urgency or use red for ordinary incompletion.
+
+7.4 Copy
+
+Prefer:
+
+Do minimum
+Start now
+Move later
+Recover
+Pause
+Review friction
+Open system
+
+Avoid:
+
+Optimize your life
+Unlock your potential
+Smart progress
+Stay on track
+Continue journey
+
+unless the text is connected to a concrete action.
+
+7.5 Today acceptance
+
+The user sees the next useful action quickly. The primary card is visually dominant. Secondary content does not compete. Low-energy and recovery states are humane. Empty state explains the next setup step. No duplicate completion records are created. No alarm behavior changes.
+
+============================================================
+8. BETA LAYOUT SYSTEM
+============================================================
+
+Use a calm editorial base with controlled density.
+
+Calm default:
+
+- Readable headings.
+- Generous spacing.
+- Restrained cards.
+- One primary action per screen.
+- Clear section boundaries.
+- Few semantic colors.
+- No decorative gradients or fake data.
+
+Controlled density:
+
+- Available for Time Blocking week overview and advanced management screens.
+- Must not shrink touch targets below 44px.
+- Must not reduce readability.
+- Must not become the default on Today or learning flows.
+
+Phone:
+
+- Single-column layout.
+- Thumb-friendly controls.
+- Agenda over calendar grid.
+- Outline over map canvas.
+- Bottom sheet or full-screen editor.
+- No horizontal overflow.
+
+Tablet:
+
+- Optional split view.
+- Stable detail panel.
+- Enough width for agenda plus context.
+
+Desktop:
+
+- Use space for breathing room and side-by-side context.
+- Do not fill space with extra widgets merely because it exists.
+
+Accessibility:
+
+- Semantic headings.
+- Predictable focus order.
+- Screen-reader labels.
+- Sufficient contrast.
+- Reduced-motion support.
+- Keyboard alternatives for drag actions.
+- Visible focus.
+- 44px touch targets.
+
+============================================================
+9. DATA, MIGRATION, AND BACKUP
+============================================================
+
+Before changing persistence, inspect storagePersistence.ts, the current storage version, migration sequence, backup export/import, mediaStore.ts, and Layer 2 data-URI stripping.
+
+Prefer compatibility adapters first. Translate old records into new view models before performing a risky full migration. Use optional fields. Make migrations sequential and idempotent.
+
+Test:
+
+- Old state without new fields.
+- New records.
+- Repeated migration.
+- Backup export/import.
+- Missing linked entity.
+- Deleted media reference.
+- Empty and large datasets.
+- Quota-sensitive persistence.
+- Preservation of existing completion events.
+
+Do not rewrite history because a block was missed. Do not duplicate an existing practice’s completion event because it appears in a new view.
+
+============================================================
+10. IMPLEMENTATION PHASES
+============================================================
+
+Phase 0: audit and measurement.
+
+Document current behavior, data models, files, tests, and performance hotspots. Capture baseline screenshots and interaction problems without changing alarm code.
+
+Phase 1: relief.
+
+Build the agenda-first Time Blocking view, the layered Today hierarchy, and the reliable Mind Map outline. Do not add advanced visual editing yet.
+
+Phase 2: learning loop.
+
+Add Feynman prompt categories, short answers, confidence, feedback, and simple spaced review choices.
+
+Phase 3: visual depth.
+
+Add the Time Blocking timeline and auto-laid-out Mind Map view after the underlying models are stable.
+
+Phase 4: hardening.
+
+Run migration, backup, performance, accessibility, responsive, and alarm regression checks. Fix confirmed issues only. Record limitations for the next session.
+
+Do not implement all advanced features simultaneously. Keep each phase reviewable and reversible.
+
+============================================================
+11. TESTS AND MANUAL QA
+============================================================
+
+Run the exact project commands:
+
+```bash
+npm test
+npx tsc --noEmit
+npm run build
+```
+
+Test Time Blocking creation, edit, move, start, complete, skip, recover, pause, delete, buffers, mobile layout, keyboard alternative, and linked reminder reference.
+
+Test Feynman Recall every prompt mode, short answer, feedback, confidence, skip, next review, missing reference answer, and low-energy use.
+
+Test Mind Map root creation, child creation, rename, reorder, collapse, search, focus, undo, redo, delete warning, mobile outline, large realistic map, and backup/import.
+
+Test Today calm, active, low-energy, bad-mood, time-pressure, missed-plan, illness/emergency, and empty states.
+
+Test phone width 320px, normal phone, tablet, desktop, light mode, dark mode, keyboard navigation, reduced motion, focus visibility, screen-reader labels, and no horizontal overflow.
+
+Compare protected alarm/native files before and after. Verify no unintended alarm changes.
+
+Do not build an APK unless separately requested.
+
+============================================================
+12. REQUIRED REPORTS
+============================================================
+
+Before editing, report the audit and plan.
+
+After editing, report:
+
+- Exact files changed.
+- Exact files not changed.
+- Existing features preserved.
+- Data models reused.
+- Migrations added.
+- Backup behavior.
+- Time Blocking interaction changes.
+- Feynman modes and review behavior.
+- Mind Map renderer and performance strategy.
+- Today hierarchy and layout changes.
+- Accessibility and responsive behavior.
+- Exact commands and test results.
+- Manual QA results.
+- Alarm/native safety proof.
+- Known limitations.
+- Exact next action for the next session.
+
+Do not claim complete if a core task still requires precision dragging, if the map still lags, if Today remains a feature dump, if recall requires long writing, or if alarm behavior is unverified.
+
+STOP AND ASK INSTEAD OF GUESSING when:
+
+- A change could affect alarms.
+- The native bridge contract is unclear.
+- Existing data has conflicting meanings.
+- A migration could lose data.
+- A custom media format is unsupported.
+- The correct GitHub branch is unclear.
+- Concurrent work is unmerged.
+- A test fails and the cause is not understood.
+
+The quality bar is a dependable Beta redesign: calm by default, deep when requested, responsive, accessible, data-safe, and completely conservative about alarms and existing history.
