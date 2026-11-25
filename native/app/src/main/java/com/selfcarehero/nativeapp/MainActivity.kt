@@ -15,10 +15,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -34,8 +37,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -48,6 +54,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.LocalCrashReporter
 import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
@@ -128,6 +135,8 @@ private fun SanctuaryAppRoot(
     val focusLinkedBlockId by viewModel.focusLinkedBlockId.collectAsState()
     val showCopilot by viewModel.showCopilot.collectAsState()
     val showBackupHub by viewModel.showBackupHub.collectAsState()
+    val screenTourTargetRoute by viewModel.screenTourTargetRoute.collectAsState()
+    val crashReport by viewModel.crashReport.collectAsState()
 
     val systemDark = isSystemInDarkTheme()
     val isDarkMode = prefs.isDarkMode ?: systemDark
@@ -222,6 +231,19 @@ private fun SanctuaryAppRoot(
                 viewModel.selectRemindersSubTab(if (alarmHealth.allCriticalReady) "multiday" else "health")
                 navigateTo(SanctuaryRoute.REMINDERS)
                 onConsumePendingRoute()
+            }
+        }
+
+        LaunchedEffect(screenTourTargetRoute, requiresAppLaunchPin) {
+            val targetRoute = screenTourTargetRoute
+            if (!requiresAppLaunchPin && !targetRoute.isNullOrBlank()) {
+                val routeEnum = SanctuaryRoute.entries.firstOrNull { it.route == targetRoute }
+                if (routeEnum != null) {
+                    navigateTo(routeEnum)
+                    withFrameNanos { }
+                    withFrameNanos { }
+                    viewModel.confirmScreenTourRouteRendered(targetRoute)
+                }
             }
         }
 
@@ -480,6 +502,73 @@ private fun SanctuaryAppRoot(
                         }
                         OutlinedButton(onClick = { viewModel.setBackupHubOpen(false) }, modifier = Modifier.fillMaxWidth()) {
                             Text("Close")
+                        }
+                    }
+                }
+            }
+        }
+
+        val activeCrash = crashReport
+        if (activeCrash != null && activeCrash.hasCrash) {
+            val crashClipboard = LocalClipboardManager.current
+            val formattedCrash = LocalCrashReporter.formatCrashSummary(activeCrash)
+            Dialog(onDismissRequest = { viewModel.dismissCrashReport() }) {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Crash Recovery Report",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        Text(
+                            text = "Last run stopped unexpectedly${activeCrash.activeScreenTourRoute?.let { " on screen '$it'" } ?: ""}. Copy this log to share.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 240.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(10.dp)
+                            ) {
+                                Text(
+                                    text = formattedCrash,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(
+                                onClick = {
+                                    crashClipboard.setText(AnnotatedString(formattedCrash))
+                                    viewModel.showToast("Crash log copied")
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Copy Crash Log")
+                            }
+                            Button(
+                                onClick = { viewModel.dismissCrashReport() },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Dismiss")
+                            }
                         }
                     }
                 }

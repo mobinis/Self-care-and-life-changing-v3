@@ -114,6 +114,7 @@ fun SettingsScreen(
     val selfTestInspector by viewModel.selfTestInspector.collectAsState()
     val lastProbeOutput by viewModel.lastProbeOutput.collectAsState()
     val alarmEvents by viewModel.alarmEvents.collectAsState()
+    val crashReport by viewModel.crashReport.collectAsState()
 
     var subTab by rememberSaveable { mutableStateOf("profile") } // profile | selftest | about | themes | security | rewards | backup
 
@@ -752,7 +753,9 @@ fun SettingsScreen(
                 countdownLabel = guidedCountdownLabel,
                 inspector = selfTestInspector,
                 lastProbeOutput = lastProbeOutput,
-                recentEvents = alarmEvents
+                recentEvents = alarmEvents,
+                crashReport = crashReport,
+                onDismissCrashReport = { viewModel.dismissCrashReport() }
             )
 
             "about" -> {

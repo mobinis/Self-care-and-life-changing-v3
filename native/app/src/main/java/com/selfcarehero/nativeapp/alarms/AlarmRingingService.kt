@@ -14,6 +14,7 @@ import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.os.UserManagerCompat
+import com.selfcarehero.nativeapp.MainActivity
 import com.selfcarehero.nativeapp.R
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.domain.AlarmInstanceState
@@ -73,6 +74,41 @@ class AlarmRingingService : Service() {
     private fun startRinging(intent: Intent?) {
         AlarmChannelManager.recreateDeletedChannelsIfNeeded(applicationContext)
         AlarmChannelManager.ensureChannels(applicationContext)
+
+        if (intent?.getBooleanExtra(EXTRA_SILENT_SELFTEST, false) == true) {
+            val silentNotifId = 79_999
+            val openIntent = Intent(applicationContext, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            val openPi = PendingIntent.getActivity(
+                applicationContext,
+                silentNotifId,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val silentNotification = NotificationCompat.Builder(applicationContext, AlarmChannelManager.CHANNEL_HARD_ALARMS)
+                .setSmallIcon(R.drawable.ic_stat_sanctuary)
+                .setContentTitle("AD14 Silent Service Probe")
+                .setContentText("Verifying Android foreground service & mediaPlayback type...")
+                .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setSilent(true)
+                .setOngoing(true)
+                .setContentIntent(openPi)
+                .build()
+            val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            } else 0
+            ServiceCompat.startForeground(this, silentNotifId, silentNotification, fgsType)
+            lastSilentSelfTestSucceededAtMs = System.currentTimeMillis()
+            autoSilenceHandler.removeCallbacksAndMessages(null)
+            autoSilenceHandler.postDelayed({
+                runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
+                stopSelf()
+            }, 1_000L)
+            return
+        }
+
         acquireRingingWakeLock()
 
         val sourceId = intent?.getStringExtra(AlarmReceiver.EXTRA_SOURCE_ID) ?: "hard_alarm"
@@ -394,6 +430,7 @@ class AlarmRingingService : Service() {
         const val ACTION_RESUME_RINGING = "com.selfcarehero.nativeapp.ACTION_RESUME_RINGING"
         const val ACTION_STOP_RINGING = "com.selfcarehero.nativeapp.ACTION_STOP_RINGING"
         const val ACTION_ALARM_RINGING_STOPPED = "com.selfcarehero.nativeapp.ACTION_ALARM_RINGING_STOPPED"
+        const val EXTRA_SILENT_SELFTEST = "com.selfcarehero.nativeapp.EXTRA_SILENT_SELFTEST"
 
         private const val DEFAULT_RINGING_NOTIF_ID = 7001
         private const val MAX_RING_DURATION_MS = AlarmRingingPolicy.MAX_RING_DURATION_MS
@@ -414,10 +451,21 @@ class AlarmRingingService : Service() {
         var activeUniqueKey: String? = null
             private set
 
+        @Volatile
+        var lastSilentSelfTestSucceededAtMs: Long = 0L
+            private set
+
         fun buildStartIntent(context: Context, sourceIntent: Intent): Intent {
             return Intent(context, AlarmRingingService::class.java).apply {
                 action = ACTION_START_RINGING
                 putExtras(sourceIntent)
+            }
+        }
+
+        fun buildSilentSelfTestIntent(context: Context): Intent {
+            return Intent(context, AlarmRingingService::class.java).apply {
+                action = ACTION_START_RINGING
+                putExtra(EXTRA_SILENT_SELFTEST, true)
             }
         }
 

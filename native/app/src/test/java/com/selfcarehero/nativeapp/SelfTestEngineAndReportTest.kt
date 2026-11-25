@@ -2,13 +2,16 @@ package com.selfcarehero.nativeapp
 
 import com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy
 import com.selfcarehero.nativeapp.domain.ChecklistStatus
+import com.selfcarehero.nativeapp.domain.FeatureTestRegistryEngine
 import com.selfcarehero.nativeapp.domain.GuidedAnswer
 import com.selfcarehero.nativeapp.domain.PersistedSelfTestState
+import com.selfcarehero.nativeapp.domain.SanctuaryJson
 import com.selfcarehero.nativeapp.domain.SelfTestDeviceInfoSnapshot
 import com.selfcarehero.nativeapp.domain.SelfTestEngine
 import com.selfcarehero.nativeapp.domain.SelfTestFixAction
 import com.selfcarehero.nativeapp.domain.SelfTestInspectorSnapshot
 import com.selfcarehero.nativeapp.domain.SelfTestStatus
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -27,22 +30,30 @@ class SelfTestEngineAndReportTest {
         manufacturer = "Google",
         model = "Pixel 9",
         timeZoneId = "UTC",
-        localeTag = "en-US"
+        localeTag = "en-US",
+        buildInfoLine = "Self-Care Hero Native | Native build | v3.0.0 (3) | 2026-11-25T12:00:00Z | test1234"
     )
 
     @Test
-    fun catalogsContainRequiredAutoGuidedAndChecklistCounts() {
+    fun catalogsContainAllRequiredAutoDeepFeatureTourGuidedAndChecklistCounts() {
         val state = PersistedSelfTestState()
         assertEquals(13, state.autoResults.size)
-        assertEquals(6, state.guidedTests.size)
-        assertEquals(4, state.guidedTests.first { it.id == SelfTestEngine.GUIDED_B1_SCREEN_ON }.questions.size)
-        assertEquals(12, state.checklist.size)
-        assertEquals(0, SelfTestEngine.computeSummary(state).passed)
-        assertEquals(31, SelfTestEngine.computeSummary(state).needMe)
+        assertEquals(20, state.deepAlarmResults.size)
+        assertEquals(32, state.featureCoverage.size)
+        assertEquals(8, state.screenTourResults.size)
+        assertEquals(20, state.guidedTests.size)
+        assertEquals(4, state.guidedTests.first { it.id == SelfTestEngine.GUIDED_GD01_SCREEN_ON }.questions.size)
+        assertEquals(18, state.checklist.size)
+
+        val summary = SelfTestEngine.computeSummary(state)
+        assertEquals(0, summary.passed)
+        assertEquals(0, summary.failed)
+        assertEquals(111, summary.needMe)
+        assertEquals("32 features: 0 covered, 32 NOT COVERED; 0 passed, 0 failed, 111 need me", summary.fullChecklistHeadline)
     }
 
     @Test
-    fun inMemoryCryptoPinAndAlarmMathSelfTestsPass() {
+    fun inMemoryCryptoPinAndExtendedAlarmMathSelfTestsPass() {
         val backupRes = SelfTestEngine.runEncryptedBackupMemoryTest(now, iterations = 10_000)
         assertEquals(SelfTestStatus.PASS, backupRes.status)
 
@@ -51,6 +62,65 @@ class SelfTestEngineAndReportTest {
 
         val mathRes = SelfTestEngine.runAlarmMathCasesOnDevice(now)
         assertEquals(SelfTestStatus.PASS, mathRes.status)
+
+        val extendedMathRes = SelfTestEngine.runExtendedAlarmMathCasesOnDevice(now)
+        assertEquals(SelfTestStatus.PASS, extendedMathRes.status)
+        assertTrue(extendedMathRes.reason.contains("9/9 cases exact"))
+    }
+
+    @Test
+    fun featureTestRegistryCoversAll32ParityFeaturesAndFlagsUncoveredHonest() = runBlocking {
+        val results = FeatureTestRegistryEngine.executeAllFeatureChecks(
+            nowMs = now,
+            cryptoIterations = 10_000
+        )
+        assertEquals(32, results.size)
+        val summary = FeatureTestRegistryEngine.summarize(results)
+        assertEquals(32, summary.totalCount)
+        assertEquals(32, summary.coveredCount)
+        assertEquals(32, summary.passedCount)
+        assertEquals(0, summary.failedCount)
+        assertTrue("Uncovered features found: ${summary.uncoveredIds}", summary.uncoveredIds.isEmpty())
+
+        // Simulate one feature uncovered -> verify meter and report explicitly flag NOT COVERED
+        val simulatedGap = results.mapIndexed { idx, item ->
+            if (idx == 5) item.copy(covered = false, status = SelfTestStatus.NOT_RUN, detail = "NOT COVERED") else item
+        }
+        val gapSummary = FeatureTestRegistryEngine.summarize(simulatedGap)
+        assertEquals(31, gapSummary.coveredCount)
+        assertEquals(listOf(results[5].id), gapSummary.uncoveredIds)
+        val gapReport = SelfTestEngine.formatCopyReport(
+            deviceInfo = sampleDeviceInfo(),
+            state = PersistedSelfTestState(featureCoverage = simulatedGap),
+            events = emptyList(),
+            nowMs = now,
+            zoneId = ZoneId.of("UTC")
+        )
+        assertTrue(gapReport.contains("32 features: 31 covered, 1 NOT COVERED"))
+        assertTrue(gapReport.contains("${results[5].id} (NOT COVERED)"))
+    }
+
+    @Test
+    fun legacySelfTestJsonWithoutNewSection2FieldsLoadsCleanlyViaMerge() {
+        val legacyJson = """
+            {
+              "lastAutoRunAtMs": $now,
+              "autoResults": [],
+              "guidedTests": [],
+              "checklist": [
+                {"id": "${SelfTestEngine.CHECKLIST_C01_REBOOT_BEFORE_UNLOCK}", "number": 1, "title": "Old", "howTo": "Old", "status": "PASS", "note": "", "updatedAtMs": $now}
+              ]
+            }
+        """.trimIndent()
+        val decoded = SanctuaryJson.decodeFromString(PersistedSelfTestState.serializer(), legacyJson)
+        val merged = SelfTestEngine.mergeWithCatalog(decoded)
+        assertEquals(13, merged.autoResults.size)
+        assertEquals(20, merged.deepAlarmResults.size)
+        assertEquals(32, merged.featureCoverage.size)
+        assertEquals(8, merged.screenTourResults.size)
+        assertEquals(20, merged.guidedTests.size)
+        assertEquals(18, merged.checklist.size)
+        assertEquals(ChecklistStatus.PASS, merged.checklist.first().status)
     }
 
     @Test
@@ -165,12 +235,17 @@ class SelfTestEngineAndReportTest {
             bootReceiverDirectBootAware = true,
             alarmReceiverDirectBootAware = true,
             ringingServiceDirectBootAware = true,
-            hardActivityDirectBootAware = true
+            hardActivityDirectBootAware = true,
+            hasExactAlarmStateChanged = true
         )
         assertEquals(SelfTestStatus.PASS, SelfTestEngine.evaluateReceiversAndDirectBoot(fullReceivers, null, now).status)
         assertEquals(
             SelfTestStatus.FAIL,
             SelfTestEngine.evaluateReceiversAndDirectBoot(fullReceivers.copy(hasLockedBootCompleted = false), null, now).status
+        )
+        assertEquals(
+            SelfTestStatus.FAIL,
+            SelfTestEngine.evaluateReceiversAndDirectBoot(fullReceivers.copy(hasExactAlarmStateChanged = false), null, now).status
         )
         assertEquals(
             SelfTestStatus.COULD_NOT_RUN,
@@ -214,7 +289,7 @@ class SelfTestEngineAndReportTest {
     }
 
     @Test
-    fun summaryAndCopyReportCapAt100EventsAndExcludePersonalNotes() {
+    fun summaryAndCopyReportCapAt100EventsIncludeCrashTailAndExcludePersonalNotes() {
         val autoUpdated = SelfTestEngine.defaultAutoCatalog().mapIndexed { idx, item ->
             when (idx) {
                 0, 1, 2 -> item.copy(status = SelfTestStatus.PASS, reason = "ok", checkedAtMs = now)
@@ -224,10 +299,10 @@ class SelfTestEngineAndReportTest {
         }
         val guidedUpdated = SelfTestEngine.defaultGuidedTests().map { g ->
             when (g.id) {
-                SelfTestEngine.GUIDED_B1_SCREEN_ON -> g.copy(
+                SelfTestEngine.GUIDED_GD01_SCREEN_ON -> g.copy(
                     questions = g.questions.map { it.copy(answer = GuidedAnswer.YES, answeredAtMs = now) }
                 )
-                SelfTestEngine.GUIDED_B4_VIBRATION -> g.copy(
+                SelfTestEngine.GUIDED_GD18_VIBRATION -> g.copy(
                     questions = g.questions.map { it.copy(answer = GuidedAnswer.NO, answeredAtMs = now) }
                 )
                 else -> g
@@ -243,13 +318,14 @@ class SelfTestEngineAndReportTest {
             lastAutoRunAtMs = now,
             autoResults = autoUpdated,
             guidedTests = guidedUpdated,
-            checklist = checklistUpdated
+            checklist = checklistUpdated,
+            lastCrashSummary = "Crashed on screen: insights"
         )
         val summary = SelfTestEngine.computeSummary(state)
         assertEquals(5, summary.passed) // 3 auto + 1 guided + 1 checklist
         assertEquals(2, summary.failed) // 1 auto + 1 guided
-        assertEquals(24, summary.needMe) // 9 auto + 4 guided + 11 checklist
-        assertEquals("5 passed, 2 failed, 24 need me", summary.headline)
+        assertEquals(104, summary.needMe) // 9 auto + 20 deep + 32 features + 8 tour + 18 guided + 17 checklist
+        assertEquals("5 passed, 2 failed, 104 need me", summary.headline)
 
         val events = (1..135).map { idx ->
             AlarmEventDiagnosticPolicy.DiagnosticEventRow(
@@ -267,8 +343,11 @@ class SelfTestEngineAndReportTest {
             zoneId = ZoneId.of("UTC"),
             maxEvents = 100
         )
-        assertTrue(report.contains("5 passed, 2 failed, 24 need me"))
+        assertTrue(report.startsWith(sampleDeviceInfo().resolvedBuildInfoLine()))
+        assertTrue(report.contains("5 passed, 2 failed, 104 need me"))
+        assertTrue(report.contains("Deep Alarm Tests AD1-AD20 (20)"))
         assertTrue(report.contains("Last 100 Alarm Events"))
+        assertTrue(report.contains("Crashed on screen: insights"))
         assertTrue(report.contains("mda_100"))
         assertFalse(report.contains("mda_101"))
         assertFalse(report.contains("SECRET_PERSONAL_JOURNAL_TEXT_123"))
@@ -325,6 +404,8 @@ class SelfTestEngineAndReportTest {
         )
         assertTrue(md.contains("# Self-Care Hero Native Diagnostics Report"))
         assertTrue(md.contains("Live Schedule Inspector"))
+        assertTrue(md.contains("1) Deep Alarm Tests AD1-AD20"))
+        assertTrue(md.contains("2) Feature Coverage Table"))
         assertTrue(md.contains("driftMs=42"))
         assertFalse(md.contains("PRIVATE_DIARY_SECRET_XYZ"))
 

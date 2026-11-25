@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -59,18 +60,23 @@ import com.selfcarehero.nativeapp.alarms.AlarmChannelManager
 import com.selfcarehero.nativeapp.alarms.NativeAlarmScheduler
 import com.selfcarehero.nativeapp.data.AlarmEventEntity
 import com.selfcarehero.nativeapp.domain.ChecklistStatus
+import com.selfcarehero.nativeapp.domain.CrashReportSnapshot
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.FeatureCoverageResult
 import com.selfcarehero.nativeapp.domain.GuidedAnswer
 import com.selfcarehero.nativeapp.domain.GuidedQuestion
 import com.selfcarehero.nativeapp.domain.GuidedTestItem
+import com.selfcarehero.nativeapp.domain.LocalCrashReporter
 import com.selfcarehero.nativeapp.domain.PersistedSelfTestState
 import com.selfcarehero.nativeapp.domain.PhoneChecklistItem
 import com.selfcarehero.nativeapp.domain.RebootProbeState
+import com.selfcarehero.nativeapp.domain.ScreenTourEntry
 import com.selfcarehero.nativeapp.domain.SelfTestAutoResult
 import com.selfcarehero.nativeapp.domain.SelfTestEngine
 import com.selfcarehero.nativeapp.domain.SelfTestFixAction
 import com.selfcarehero.nativeapp.domain.SelfTestInspectorSnapshot
 import com.selfcarehero.nativeapp.domain.SelfTestStatus
+import com.selfcarehero.nativeapp.domain.SelfTestSummary
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import java.time.Instant
 import java.time.ZoneId
@@ -85,7 +91,9 @@ fun LazyListScope.selfTestAndChecklistItems(
     countdownLabel: String,
     inspector: SelfTestInspectorSnapshot? = null,
     lastProbeOutput: String = "",
-    recentEvents: List<AlarmEventEntity> = emptyList()
+    recentEvents: List<AlarmEventEntity> = emptyList(),
+    crashReport: CrashReportSnapshot? = null,
+    onDismissCrashReport: () -> Unit = {}
 ) {
     val summary = SelfTestEngine.computeSummary(state)
 
@@ -93,14 +101,43 @@ fun LazyListScope.selfTestAndChecklistItems(
         SelfTestSummaryCard(
             viewModel = viewModel,
             state = state,
-            summaryHeadline = summary.headline,
-            summaryBreakdown = "Auto ${summary.autoPassed}/${summary.autoTotal} · Guided ${summary.guidedPassed}/${summary.guidedTotal} · Checklist ${summary.checklistPassed}/${summary.checklistTotal}",
+            summary = summary,
             isRunning = isRunning,
             countdownSeconds = countdownSeconds,
             countdownLabel = countdownLabel,
+            onRunEverything = { viewModel.runEverythingSelfTest() },
             onRunAllAuto = { viewModel.runAllAutomaticSelfTests() },
             onBuildCopyReport = { viewModel.buildFullSelfTestCopyReport() },
             onToast = { viewModel.showToast(it) }
+        )
+    }
+
+    val crashSummaryText = crashReport?.takeIf { it.hasCrash }?.let {
+        LocalCrashReporter.formatCrashSummary(it)
+    } ?: state.lastCrashSummary?.takeIf { it.isNotBlank() }
+
+    if (!crashSummaryText.isNullOrBlank()) {
+        item(key = "selftest_crash_recovery") {
+            CrashRecoveryCard(
+                crashSummaryText = crashSummaryText,
+                activeRoute = crashReport?.activeScreenTourRoute,
+                onClearCrash = onDismissCrashReport,
+                onToast = { viewModel.showToast(it) }
+            )
+        }
+    }
+
+    item(key = "selftest_feature_coverage") {
+        FeatureCoverageCard(
+            features = state.featureCoverage,
+            summary = summary
+        )
+    }
+
+    item(key = "selftest_screen_tour") {
+        ScreenTourCard(
+            entries = state.screenTourResults,
+            summary = summary
         )
     }
 
@@ -117,9 +154,9 @@ fun LazyListScope.selfTestAndChecklistItems(
         )
     }
 
-    item(key = "selftest_section_auto_title") {
+    item(key = "selftest_section_deep_title") {
         Text(
-            text = "A) AUTOMATIC DEVICE CHECKS (${summary.autoPassed}/${summary.autoTotal})",
+            text = "1) DEEP ALARM TESTS AD1-AD20 (${summary.deepPassed}/${summary.deepTotal})",
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Black,
             color = MaterialTheme.colorScheme.primary,
@@ -127,8 +164,30 @@ fun LazyListScope.selfTestAndChecklistItems(
         )
     }
 
+    items(state.deepAlarmResults, key = { it.id }) { deepItem ->
+        SelfTestAutoCheckCard(
+            prefix = "AD",
+            item = deepItem,
+            scheduler = viewModel.scheduler,
+            onEnsureWatchdog = { viewModel.ensureWatchdogAndRecheck() },
+            onRunAll = { viewModel.runEverythingSelfTest() },
+            onToast = { viewModel.showToast(it) }
+        )
+    }
+
+    item(key = "selftest_section_auto_title") {
+        Text(
+            text = "2) AUTOMATIC DEVICE CHECKS A1-A13 (${summary.autoPassed}/${summary.autoTotal})",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Black,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+    }
+
     items(state.autoResults, key = { it.id }) { autoItem ->
         SelfTestAutoCheckCard(
+            prefix = "A",
             item = autoItem,
             scheduler = viewModel.scheduler,
             onEnsureWatchdog = { viewModel.ensureWatchdogAndRecheck() },
@@ -139,7 +198,7 @@ fun LazyListScope.selfTestAndChecklistItems(
 
     item(key = "selftest_section_guided_title") {
         Text(
-            text = "B) GUIDED LIVE PHONE TESTS (${summary.guidedPassed}/${summary.guidedTotal})",
+            text = "3) GUIDED LIVE PHONE TESTS GD1-GD20 (${summary.guidedPassed}/${summary.guidedTotal})",
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Black,
             color = MaterialTheme.colorScheme.primary,
@@ -149,6 +208,7 @@ fun LazyListScope.selfTestAndChecklistItems(
 
     items(state.guidedTests, key = { it.id }) { guidedItem ->
         SelfTestGuidedCard(
+            prefix = "GD",
             item = guidedItem,
             onTrigger = { viewModel.triggerGuidedSelfTest(guidedItem.id) },
             onAnswer = { qId, ans -> viewModel.answerGuidedQuestion(guidedItem.id, qId, ans) }
@@ -157,7 +217,7 @@ fun LazyListScope.selfTestAndChecklistItems(
 
     item(key = "selftest_section_checklist_title") {
         Text(
-            text = "C) MY PHONE CHECKLIST (${summary.checklistPassed}/${summary.checklistTotal})",
+            text = "4) MY PHONE CHECKLIST C1-C18 (${summary.checklistPassed}/${summary.checklistTotal})",
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Black,
             color = MaterialTheme.colorScheme.primary,
@@ -182,15 +242,16 @@ fun LazyListScope.selfTestAndChecklistItems(
 private fun SelfTestSummaryCard(
     viewModel: SanctuaryViewModel,
     state: PersistedSelfTestState,
-    summaryHeadline: String,
-    summaryBreakdown: String,
+    summary: SelfTestSummary,
     isRunning: Boolean,
     countdownSeconds: Int,
     countdownLabel: String,
+    onRunEverything: () -> Unit,
     onRunAllAuto: () -> Unit,
     onBuildCopyReport: () -> String,
     onToast: (String) -> Unit
 ) {
+    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val exportJsonLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -222,18 +283,24 @@ private fun SelfTestSummaryCard(
                 color = MaterialTheme.colorScheme.primary
             )
             Text(
-                text = summaryHeadline,
+                text = summary.headline,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Black
             )
             Text(
-                text = summaryBreakdown,
+                text = summary.fullChecklistHeadline,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "Auto ${summary.autoPassed}/${summary.autoTotal} · Deep ${summary.deepPassed}/${summary.deepTotal} · Features ${summary.featureCovered}/${summary.featureTotal} · Tour ${summary.tourPassed}/${summary.tourTotal} · Guided ${summary.guidedPassed}/${summary.guidedTotal} · Checklist ${summary.checklistPassed}/${summary.checklistTotal}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (state.lastAutoRunAtMs > 0L) {
                 Text(
-                    text = "Last automatic run: ${formatSelfTestTimestamp(state.lastAutoRunAtMs)}",
+                    text = "Last run: ${formatSelfTestTimestamp(state.lastAutoRunAtMs)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -247,29 +314,36 @@ private fun SelfTestSummaryCard(
                     color = MaterialTheme.colorScheme.tertiaryContainer
                 ) {
                     Text(
-                        text = "⏳ $countdownLabel — ${countdownSeconds}s left",
+                        text = "$countdownLabel — ${countdownSeconds}s left",
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.fillMaxWidth().padding(10.dp)
                     )
                 }
             }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
+            Button(
+                onClick = onRunEverything,
+                enabled = !isRunning,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) {
-                Button(
+                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = if (isRunning) "Running full suite..." else "Run everything",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                OutlinedButton(
                     onClick = onRunAllAuto,
                     enabled = !isRunning,
-                    modifier = Modifier.weight(1.3f).heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = if (isRunning) "Running..." else "Run all automatic tests",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text("Run automatic only", fontSize = 12.sp)
                 }
                 OutlinedButton(
                     onClick = {
@@ -277,17 +351,32 @@ private fun SelfTestSummaryCard(
                         clipboard.setText(AnnotatedString(txt))
                         onToast("Full self-test report + last 100 events copied (zero PII)")
                     },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Copy report", fontSize = 12.sp)
                 }
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
+                OutlinedButton(
+                    onClick = {
+                        val txt = onBuildCopyReport()
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "Self-Care Hero Native Self-Test Report")
+                            putExtra(Intent.EXTRA_TEXT, txt)
+                        }
+                        runCatching {
+                            context.startActivity(Intent.createChooser(shareIntent, "Share Self-Test Report"))
+                        }.onFailure {
+                            onToast("No share target available — use Copy report")
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Share", fontSize = 12.sp)
+                }
                 OutlinedButton(
                     onClick = {
                         exportJsonLauncher.launch("selfcare-hero-selftest-${DateTimeUtils.todayStr()}.json")
@@ -303,6 +392,228 @@ private fun SelfTestSummaryCard(
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Export Markdown", fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CrashRecoveryCard(
+    crashSummaryText: String,
+    activeRoute: String?,
+    onClearCrash: () -> Unit,
+    onToast: (String) -> Unit
+) {
+    val clipboard = LocalClipboardManager.current
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "CRASH RECOVERY LOG${activeRoute?.let { " — Screen: $it" } ?: ""}",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Black,
+                color = MaterialTheme.colorScheme.error
+            )
+            Text(
+                text = crashSummaryText.take(1200),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(crashSummaryText))
+                        onToast("Crash log copied")
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) {
+                    Text("Copy Crash Log", fontSize = 12.sp)
+                }
+                Button(
+                    onClick = onClearCrash,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) {
+                    Text("Clear Crash Log", fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeatureCoverageCard(
+    features: List<FeatureCoverageResult>,
+    summary: SelfTestSummary
+) {
+    var showAll by remember { mutableStateOf(false) }
+    val uncoveredOrFailed = features.filter { !it.covered || it.status == SelfTestStatus.FAIL }
+    val visibleItems = if (showAll) features else uncoveredOrFailed
+    val progress = if (summary.featureTotal > 0) {
+        summary.featureCovered.toFloat() / summary.featureTotal.toFloat()
+    } else 0f
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            1.dp,
+            if (uncoveredOrFailed.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
+        )
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "FEATURE TEST REGISTRY (${summary.featureCovered} of ${summary.featureTotal} features covered)",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Black,
+                color = if (uncoveredOrFailed.isNotEmpty()) MaterialTheme.colorScheme.error else Color(0xFF1E7E4E)
+            )
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                text = "Passed: ${summary.featurePassed} · Failed: ${summary.featureFailed} · Uncovered: ${(summary.featureTotal - summary.featureCovered).coerceAtLeast(0)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            visibleItems.forEach { feat ->
+                val isUncovered = !feat.covered
+                val badgeColor = when {
+                    isUncovered || feat.status == SelfTestStatus.FAIL -> MaterialTheme.colorScheme.error
+                    feat.status == SelfTestStatus.PASS -> Color(0xFF1E7E4E)
+                    else -> Color(0xFFB76E00)
+                }
+                val badgeText = if (isUncovered) "NOT COVERED" else feat.status.name
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${feat.title} [${feat.paritySection}]",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = badgeColor.copy(alpha = 0.16f)
+                            ) {
+                                Text(
+                                    text = badgeText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Black,
+                                    color = badgeColor,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = feat.detail,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            OutlinedButton(
+                onClick = { showAll = !showAll },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) {
+                Text(
+                    text = if (showAll) {
+                        "Show uncovered / failed only (${uncoveredOrFailed.size})"
+                    } else {
+                        "Show all ${features.size} parity feature checks"
+                    },
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScreenTourCard(
+    entries: List<ScreenTourEntry>,
+    summary: SelfTestSummary
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "PROGRAMMATIC SCREEN TOUR (${summary.tourPassed}/${summary.tourTotal} routes verified)",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Black,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = "'Run everything' opens every screen in Navigation and confirms layout completion without uncaught crashes.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            entries.forEach { entry ->
+                val (badgeColor, badgeLabel) = statusColorAndLabel(entry.status)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${entry.title} (/${entry.route})",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = entry.detail,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = badgeColor.copy(alpha = 0.14f)
+                    ) {
+                        Text(
+                            text = badgeLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Black,
+                            color = badgeColor,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
                 }
             }
         }
@@ -458,6 +769,7 @@ private fun SelfTestDiagnosticsLabCard(
 
 @Composable
 private fun SelfTestAutoCheckCard(
+    prefix: String,
     item: SelfTestAutoResult,
     scheduler: NativeAlarmScheduler,
     onEnsureWatchdog: () -> Unit,
@@ -473,6 +785,12 @@ private fun SelfTestAutoCheckCard(
     }
 
     val (badgeColor, badgeLabel) = statusColorAndLabel(item.status)
+    val displayTitle = if (item.title.startsWith("$prefix${item.number}:")) {
+        item.title
+    } else {
+        "$prefix${item.number}. ${item.title}"
+    }
+
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -494,7 +812,7 @@ private fun SelfTestAutoCheckCard(
                 ) {
                     StatusIcon(item.status, badgeColor)
                     Text(
-                        text = "${item.number}. ${item.title}",
+                        text = displayTitle,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -552,11 +870,17 @@ private fun SelfTestAutoCheckCard(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SelfTestGuidedCard(
+    prefix: String,
     item: GuidedTestItem,
     onTrigger: () -> Unit,
     onAnswer: (questionId: String, answer: GuidedAnswer) -> Unit
 ) {
     val (badgeColor, badgeLabel) = statusColorAndLabel(item.overallStatus)
+    val displayTitle = if (item.title.startsWith("$prefix${item.number}:")) {
+        item.title
+    } else {
+        "$prefix${item.number}. ${item.title}"
+    }
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -572,7 +896,7 @@ private fun SelfTestGuidedCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "B${item.number}. ${item.title}",
+                    text = displayTitle,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)

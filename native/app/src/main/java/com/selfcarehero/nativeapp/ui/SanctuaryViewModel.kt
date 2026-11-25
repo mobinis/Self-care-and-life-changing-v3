@@ -65,14 +65,20 @@ import com.selfcarehero.nativeapp.domain.RoutineFlow
 import com.selfcarehero.nativeapp.domain.SM2ReviewInput
 import com.selfcarehero.nativeapp.domain.ScreenTimeAppUsage
 import com.selfcarehero.nativeapp.domain.ScreenTimeSessionRecord
+import android.provider.Settings
 import com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy
 import com.selfcarehero.nativeapp.domain.ChecklistStatus
+import com.selfcarehero.nativeapp.domain.CrashReportSnapshot
+import com.selfcarehero.nativeapp.domain.FeatureTestRegistryEngine
 import com.selfcarehero.nativeapp.domain.GuidedAnswer
+import com.selfcarehero.nativeapp.domain.LocalCrashReporter
 import com.selfcarehero.nativeapp.domain.PersistedSelfTestState
 import com.selfcarehero.nativeapp.domain.SanctuaryJson
+import com.selfcarehero.nativeapp.domain.ScreenTourEntry
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
 import com.selfcarehero.nativeapp.domain.SelfTestEngine
 import com.selfcarehero.nativeapp.domain.SelfTestInspectorSnapshot
+import com.selfcarehero.nativeapp.domain.SelfTestStatus
 import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
 import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
@@ -90,6 +96,7 @@ import com.selfcarehero.nativeapp.domain.WorkoutRoutineTemplate
 import com.selfcarehero.nativeapp.domain.WorkoutSessionRecord
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.importexport.BackupSafManager
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -101,6 +108,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import java.time.LocalDate
@@ -264,7 +272,14 @@ class SanctuaryViewModel(
     private val _lastProbeOutput = MutableStateFlow("")
     val lastProbeOutput: StateFlow<String> = _lastProbeOutput.asStateFlow()
 
+    private val _screenTourTargetRoute = MutableStateFlow<String?>(null)
+    val screenTourTargetRoute: StateFlow<String?> = _screenTourTargetRoute.asStateFlow()
+
+    private val _crashReport = MutableStateFlow<CrashReportSnapshot?>(null)
+    val crashReport: StateFlow<CrashReportSnapshot?> = _crashReport.asStateFlow()
+
     private var guidedCountdownJob: Job? = null
+    private var screenTourDeferred: CompletableDeferred<String>? = null
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -2158,6 +2173,30 @@ class SanctuaryViewModel(
             }.getOrNull()
         } else null
         var merged = SelfTestEngine.mergeWithCatalog(parsed ?: PersistedSelfTestState())
+
+        val loadedCrash = LocalCrashReporter.readLastCrashReport(getApplication())
+        if (loadedCrash != null && loadedCrash.hasCrash) {
+            _crashReport.value = loadedCrash
+            val formattedCrash = LocalCrashReporter.formatCrashSummary(loadedCrash)
+            val updatedTour = if (!loadedCrash.activeScreenTourRoute.isNullOrBlank()) {
+                merged.screenTourResults.map { entry ->
+                    if (entry.route == loadedCrash.activeScreenTourRoute) {
+                        entry.copy(
+                            status = SelfTestStatus.FAIL,
+                            detail = "Crashed on screen ${entry.route} in previous run"
+                        )
+                    } else entry
+                }
+            } else {
+                merged.screenTourResults
+            }
+            merged = merged.copy(
+                screenTourResults = updatedTour,
+                lastCrashSummary = formattedCrash
+            )
+            persistSelfTestState(merged)
+        }
+
         if (merged.rebootProbe.armedAtMs > 0L) {
             scheduler.flushDirectBootEventsToRoom()
             val events = repository.dao.getLatestAlarmEventsSync(limit = 150).map {
@@ -2183,6 +2222,108 @@ class SanctuaryViewModel(
             repository.settingsStore.saveSelfTestJson(
                 SanctuaryJson.encodeToString(PersistedSelfTestState.serializer(), state)
             )
+        }
+    }
+
+    fun dismissCrashReport() {
+        LocalCrashReporter.clearCrashLog(getApplication())
+        _crashReport.value = null
+        viewModelScope.launch(Dispatchers.IO) {
+            val next = _selfTestState.value.copy(lastCrashSummary = null)
+            persistSelfTestState(next)
+        }
+    }
+
+    fun confirmScreenTourRouteRendered(route: String) {
+        val currentDeferred = screenTourDeferred
+        if (currentDeferred != null && !currentDeferred.isCompleted) {
+            currentDeferred.complete(route)
+        }
+    }
+
+    fun runEverythingSelfTest() {
+        if (_isRunningSelfTest.value) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _isRunningSelfTest.value = true
+            val appCtx = getApplication<Application>()
+            try {
+                // 1. A1..A13 Automatic Checks
+                val autoResults = selfTestRunner.runAllAutomaticChecks { _, latest ->
+                    val current = _selfTestState.value
+                    _selfTestState.value = current.copy(
+                        autoResults = current.autoResults.map { if (it.id == latest.id) latest else it }
+                    )
+                }
+
+                // 2. AD1..AD20 Deep Alarm Tests
+                val deepResults = selfTestRunner.runAllDeepAlarmTests { _, latest ->
+                    val current = _selfTestState.value
+                    _selfTestState.value = current.copy(
+                        deepAlarmResults = current.deepAlarmResults.map { if (it.id == latest.id) latest else it }
+                    )
+                }
+
+                // 3. 32-Feature Registry in isolated Room namespace
+                val featureResults = runCatching {
+                    selfTestRunner.runFeatureRegistryChecks()
+                }.getOrElse { err ->
+                    FeatureTestRegistryEngine.defaultCatalog().map {
+                        it.copy(
+                            covered = false,
+                            status = SelfTestStatus.FAIL,
+                            detail = "NOT COVERED — registry runner error: ${err.message}"
+                        )
+                    }
+                }
+
+                // 4. Programmatic Screen Tour across all 8 routes
+                val tourResults = mutableListOf<ScreenTourEntry>()
+                for (entry in SelfTestEngine.defaultScreenTourCatalog()) {
+                    LocalCrashReporter.saveScreenTourRouteBeforeVisit(appCtx, entry.route)
+                    val deferred = CompletableDeferred<String>()
+                    screenTourDeferred = deferred
+                    _screenTourTargetRoute.value = entry.route
+                    val visitedRoute = withTimeoutOrNull(3_000L) { deferred.await() }
+                    val resEntry = if (visitedRoute == entry.route) {
+                        entry.copy(status = SelfTestStatus.PASS, detail = "Navigated & rendered cleanly")
+                    } else {
+                        entry.copy(status = SelfTestStatus.FAIL, detail = "Timed out rendering screen ${entry.route}")
+                    }
+                    tourResults.add(resEntry)
+                }
+                // Return to Settings cleanly and clear tour breadcrumb
+                val backDeferred = CompletableDeferred<String>()
+                screenTourDeferred = backDeferred
+                _screenTourTargetRoute.value = SanctuaryRoute.SETTINGS.route
+                withTimeoutOrNull(2_000L) { backDeferred.await() }
+                _screenTourTargetRoute.value = null
+                screenTourDeferred = null
+                LocalCrashReporter.clearScreenTourProgress(appCtx)
+
+                val crashSnap = LocalCrashReporter.readLastCrashReport(appCtx)
+                val crashText = crashSnap?.let { LocalCrashReporter.formatCrashSummary(it) }
+
+                val finalState = SelfTestEngine.mergeWithCatalog(
+                    _selfTestState.value.copy(
+                        lastAutoRunAtMs = System.currentTimeMillis(),
+                        autoResults = autoResults,
+                        deepAlarmResults = deepResults,
+                        featureCoverage = featureResults,
+                        screenTourResults = tourResults,
+                        lastCrashSummary = crashText
+                    )
+                )
+                persistSelfTestState(finalState)
+                refreshAlarmHealthInternal()
+                _selfTestInspector.value = selfTestRunner.inspectLiveScheduleState()
+                val summary = SelfTestEngine.computeSummary(finalState)
+                showToast("Run everything done: ${summary.fullChecklistHeadline}")
+            } finally {
+                _screenTourTargetRoute.value = null
+                screenTourDeferred = null
+                LocalCrashReporter.clearScreenTourProgress(appCtx)
+                _isRunningSelfTest.value = false
+            }
         }
     }
 
@@ -2225,59 +2366,162 @@ class SanctuaryViewModel(
     fun triggerGuidedSelfTest(testId: String) {
         viewModelScope.launch(Dispatchers.IO) {
             val now = System.currentTimeMillis()
+            val appCtx = getApplication<Application>()
+            fun launchExternal(intent: Intent) {
+                runCatching {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    appCtx.startActivity(intent)
+                }.onFailure {
+                    showToast("Unable to open system Settings automatically")
+                }
+            }
             when (testId) {
-                SelfTestEngine.GUIDED_B1_SCREEN_ON -> {
+                SelfTestEngine.GUIDED_GD01_SCREEN_ON -> {
                     scheduler.scheduleSelfTestAlarm(
-                        uniqueKey = "__selftest_b1_10s",
-                        title = "Self-Test B1: Screen-On Ring (10s)",
+                        uniqueKey = "__selftest_gd01_10s",
+                        title = "Self-Test GD1: Screen-On Ring (10s)",
                         message = "Verify loud ringing, alarm screen visibility, Snooze and Dismiss.",
                         triggerAtEpochMs = now + 10_000L,
                         hardMode = true
                     )
-                    startGuidedCountdown(10, "B1 Screen-On Ring Test")
-                    showToast("B1 armed for 10 seconds — stay on screen")
+                    startGuidedCountdown(10, "GD1 Screen-On Ring Test")
+                    showToast("GD1 armed for 10 seconds — stay on screen")
                 }
-                SelfTestEngine.GUIDED_B2_LOCKED -> {
+                SelfTestEngine.GUIDED_GD02_LOCKED -> {
                     scheduler.scheduleSelfTestAlarm(
-                        uniqueKey = "__selftest_b2_30s",
-                        title = "Self-Test B2: Lockscreen Wake (30s)",
+                        uniqueKey = "__selftest_gd02_30s",
+                        title = "Self-Test GD2: Lockscreen Wake (30s)",
                         message = "Did your screen turn on and show this alarm over the lockscreen?",
                         triggerAtEpochMs = now + 30_000L,
                         hardMode = true
                     )
-                    startGuidedCountdown(30, "B2 Locked-Screen Test (lock phone now)")
-                    showToast("B2 armed for 30s — press power button to lock screen now")
+                    startGuidedCountdown(30, "GD2 Locked-Screen Test (lock phone now)")
+                    showToast("GD2 armed for 30s — lock screen now")
                 }
-                SelfTestEngine.GUIDED_B3_SWIPED -> {
+                SelfTestEngine.GUIDED_GD03_SWIPED -> {
                     scheduler.scheduleSelfTestAlarm(
-                        uniqueKey = "__selftest_b3_60s",
-                        title = "Self-Test B3: Swiped-Away Test (60s)",
+                        uniqueKey = "__selftest_gd03_60s",
+                        title = "Self-Test GD3: Swiped-Away Test (60s)",
                         message = "App survived swipe from Recents and triggered on schedule.",
                         triggerAtEpochMs = now + 60_000L,
                         hardMode = true
                     )
-                    startGuidedCountdown(60, "B3 Swiped-Away Test (swipe app from Recents)")
-                    showToast("B3 armed for 60s — swipe Self-Care Hero from Recents now")
+                    startGuidedCountdown(60, "GD3 Swiped-Away Test (swipe app from Recents)")
+                    showToast("GD3 armed for 60s — swipe app away from Recents now")
                 }
-                SelfTestEngine.GUIDED_B4_VIBRATION -> {
+                SelfTestEngine.GUIDED_GD04_DND -> {
+                    scheduler.scheduleSelfTestAlarm(
+                        uniqueKey = "__selftest_gd04_dnd",
+                        title = "Self-Test GD4: DND Override (15s)",
+                        message = "Verifying hard alarm audio bypasses Do Not Disturb.",
+                        triggerAtEpochMs = now + 15_000L,
+                        hardMode = true
+                    )
+                    startGuidedCountdown(15, "GD4 DND Override Test")
+                    showToast("GD4 armed for 15s — ensure DND is ON")
+                }
+                SelfTestEngine.GUIDED_GD05_BATTERY_SAVER -> {
+                    scheduler.scheduleSelfTestAlarm(
+                        uniqueKey = "__selftest_gd05_saver",
+                        title = "Self-Test GD5: Battery Saver (30s)",
+                        message = "Hard alarm ringing under OS Battery Saver.",
+                        triggerAtEpochMs = now + 30_000L,
+                        hardMode = true
+                    )
+                    startGuidedCountdown(30, "GD5 Battery Saver Test (lock screen)")
+                    showToast("GD5 armed for 30s with Battery Saver")
+                }
+                SelfTestEngine.GUIDED_GD06_SCREEN_OFF_5M -> {
+                    scheduler.scheduleSelfTestAlarm(
+                        uniqueKey = "__selftest_gd06_5m",
+                        title = "Self-Test GD6: 5-Min Screen-Off Doze",
+                        message = "Triggered accurately after 5 minutes screen-off Doze.",
+                        triggerAtEpochMs = now + 300_000L,
+                        hardMode = true
+                    )
+                    startGuidedCountdown(300, "GD6 5-Minute Doze Test (turn screen off)")
+                    showToast("GD6 armed for 5 minutes — lock screen and unplug USB")
+                }
+                SelfTestEngine.GUIDED_GD07_REBOOT_BEFORE_UNLOCK,
+                SelfTestEngine.GUIDED_GD08_REBOOT_AFTER_UNLOCK -> {
+                    arm3MinRebootProbe()
+                }
+                SelfTestEngine.GUIDED_GD09_TIMEZONE,
+                SelfTestEngine.GUIDED_GD10_CLOCK_CHANGE -> {
+                    launchExternal(Intent(Settings.ACTION_DATE_SETTINGS))
+                    showToast("Change timezone/clock in Date & Time, then return and tap Refresh Inspector")
+                }
+                SelfTestEngine.GUIDED_GD11_AIRPLANE -> {
+                    scheduler.scheduleSelfTestAlarm(
+                        uniqueKey = "__selftest_gd11_airplane",
+                        title = "Self-Test GD11: Offline Airplane Mode",
+                        message = "Triggered cleanly with zero network connectivity.",
+                        triggerAtEpochMs = now + 15_000L,
+                        hardMode = true
+                    )
+                    startGuidedCountdown(15, "GD11 Airplane Mode Test")
+                    showToast("GD11 armed for 15s")
+                }
+                SelfTestEngine.GUIDED_GD12_PHONE_CALL -> {
+                    scheduler.scheduleSelfTestAlarm(
+                        uniqueKey = "__selftest_gd12_call",
+                        title = "Self-Test GD12: Call Audio-Focus Test",
+                        message = "Triggered during voice call audio-focus check.",
+                        triggerAtEpochMs = now + 15_000L,
+                        hardMode = true
+                    )
+                    startGuidedCountdown(15, "GD12 Call Concurrency Test (start a call)")
+                    showToast("GD12 armed for 15s")
+                }
+                SelfTestEngine.GUIDED_GD13_BLUETOOTH -> {
+                    scheduler.scheduleSelfTestAlarm(
+                        uniqueKey = "__selftest_gd13_bt",
+                        title = "Self-Test GD13: Bluetooth Audio Output",
+                        message = "Verify alarm audio behavior with Bluetooth headset connected.",
+                        triggerAtEpochMs = now + 15_000L,
+                        hardMode = true
+                    )
+                    startGuidedCountdown(15, "GD13 Bluetooth Output Test")
+                    showToast("GD13 armed for 15s — check AD11 for route warning")
+                }
+                SelfTestEngine.GUIDED_GD14_SAME_MINUTE -> {
+                    scheduler.scheduleSelfTestAlarm(
+                        uniqueKey = "__selftest_gd14_norm",
+                        title = "Self-Test GD14: Normal Candidate",
+                        message = "Same-minute Normal candidate.",
+                        triggerAtEpochMs = now + 10_000L,
+                        hardMode = false
+                    )
+                    scheduler.scheduleSelfTestAlarm(
+                        uniqueKey = "__selftest_gd14_hard",
+                        title = "Self-Test GD14: Hard Winner",
+                        message = "Same-minute Hard winner.",
+                        triggerAtEpochMs = now + 10_000L,
+                        hardMode = true
+                    )
+                    startGuidedCountdown(10, "GD14 Concurrent Same-Minute Test")
+                    showToast("GD14 armed concurrent Hard + Normal pair for 10s")
+                }
+                SelfTestEngine.GUIDED_GD15_NOTIFS_OFF -> {
+                    launchExternal(scheduler.buildNotificationSettingsIntent())
+                }
+                SelfTestEngine.GUIDED_GD16_EXACT_OFF -> {
+                    launchExternal(scheduler.buildExactAlarmSettingsIntent())
+                }
+                SelfTestEngine.GUIDED_GD17_VOL_ZERO -> {
+                    launchExternal(scheduler.buildSoundSettingsIntent())
+                }
+                SelfTestEngine.GUIDED_GD18_VIBRATION -> {
                     val (_, msg) = selfTestRunner.playSelfTestVibration()
                     showToast(msg)
                 }
-                SelfTestEngine.GUIDED_B5_NOTIFICATION -> {
-                    val (_, msg) = selfTestRunner.postSelfTestReminderNotification()
+                SelfTestEngine.GUIDED_GD19_REMINDER_ACTIONS -> {
+                    val (_, msg) = selfTestRunner.postSelfTestReminderNotificationWithActions()
                     showToast(msg)
                 }
-                SelfTestEngine.GUIDED_B6_MISSED -> {
-                    scheduler.scheduleSelfTestAlarm(
-                        uniqueKey = "__selftest_b6_missed",
-                        title = "Self-Test B6: Leave Unanswered (Missed Test)",
-                        message = "Do not dismiss! Will auto-silence in 12s and post Missed notification.",
-                        triggerAtEpochMs = now + 10_000L,
-                        hardMode = true,
-                        ringTimeoutMs = 12_000L
-                    )
-                    startGuidedCountdown(22, "B6 Missed-Alarm Test (triggers in 10s, times out at 22s)")
-                    showToast("B6 armed — leave alarm untouched for ~22s to verify Missed notification")
+                SelfTestEngine.GUIDED_GD20_UPGRADE_KEEP_DATA -> {
+                    val st = appState.value
+                    showToast("Snapshot: ${st.nodes.size} nodes, ${st.ev.size} events, ${st.multiDayAlarms.orEmpty().size} alarms ready to compare after upgrade")
                 }
             }
             val next = _selfTestState.value.copy(

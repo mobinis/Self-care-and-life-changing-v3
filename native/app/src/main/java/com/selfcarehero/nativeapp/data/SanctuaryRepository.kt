@@ -22,10 +22,11 @@ import kotlinx.serialization.encodeToString
 
 class SanctuaryRepository(
     context: Context,
-    private val atRestCipher: JournalTextCipher = AndroidKeystoreJournalCipher.default()
+    private val atRestCipher: JournalTextCipher = AndroidKeystoreJournalCipher.default(),
+    customDb: AppDatabase? = null
 ) {
     private val appContext = context.applicationContext
-    val db: AppDatabase = AppDatabase.getInstance(appContext)
+    val db: AppDatabase = customDb ?: AppDatabase.getInstance(appContext)
     val dao: SanctuaryDao = db.sanctuaryDao()
     val settingsStore: SettingsDataStore = SettingsDataStore(appContext)
 

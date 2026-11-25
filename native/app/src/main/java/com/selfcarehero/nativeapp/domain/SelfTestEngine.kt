@@ -53,7 +53,7 @@ data class SelfTestAutoResult(
     val number: Int,
     val title: String,
     val status: SelfTestStatus = SelfTestStatus.NOT_RUN,
-    val reason: String = "Not run yet — tap Run all automatic tests.",
+    val reason: String = "Not run yet — tap Run everything or Run automatic tests.",
     val checkedAtMs: Long = 0L,
     val fixActionName: String? = null,
     val fixLabel: String? = null
@@ -111,9 +111,13 @@ data class RebootProbeState(
 data class PersistedSelfTestState(
     val lastAutoRunAtMs: Long = 0L,
     val autoResults: List<SelfTestAutoResult> = SelfTestEngine.defaultAutoCatalog(),
+    val deepAlarmResults: List<SelfTestAutoResult> = SelfTestEngine.defaultDeepAlarmCatalog(),
+    val featureCoverage: List<FeatureCoverageResult> = FeatureTestRegistryEngine.defaultCatalog(),
+    val screenTourResults: List<ScreenTourEntry> = SelfTestEngine.defaultScreenTourCatalog(),
     val guidedTests: List<GuidedTestItem> = SelfTestEngine.defaultGuidedTests(),
     val checklist: List<PhoneChecklistItem> = SelfTestEngine.defaultPhoneChecklist(),
-    val rebootProbe: RebootProbeState = RebootProbeState()
+    val rebootProbe: RebootProbeState = RebootProbeState(),
+    val lastCrashSummary: String? = null
 )
 
 data class SelfTestSummary(
@@ -122,6 +126,14 @@ data class SelfTestSummary(
     val needMe: Int,
     val autoPassed: Int,
     val autoTotal: Int,
+    val deepPassed: Int,
+    val deepTotal: Int,
+    val featureCovered: Int,
+    val featureTotal: Int,
+    val featurePassed: Int,
+    val featureFailed: Int,
+    val tourPassed: Int,
+    val tourTotal: Int,
     val guidedPassed: Int,
     val guidedTotal: Int,
     val checklistPassed: Int,
@@ -129,6 +141,12 @@ data class SelfTestSummary(
 ) {
     val headline: String
         get() = "$passed passed, $failed failed, $needMe need me"
+
+    val fullChecklistHeadline: String
+        get() {
+            val notCovered = (featureTotal - featureCovered).coerceAtLeast(0)
+            return "$featureTotal features: $featureCovered covered, $notCovered NOT COVERED; $passed passed, $failed failed, $needMe need me"
+        }
 }
 
 data class SelfTestDeviceInfoSnapshot(
@@ -179,8 +197,16 @@ data class SelfTestJsonReport(
     val generatedAtIso: String,
     val zeroPii: Boolean = true,
     val headline: String,
+    val fullChecklistHeadline: String = "",
     val autoPassed: Int,
     val autoTotal: Int,
+    val deepPassed: Int = 0,
+    val deepTotal: Int = 20,
+    val featureCovered: Int = 0,
+    val featureTotal: Int = 32,
+    val featurePassed: Int = 0,
+    val tourPassed: Int = 0,
+    val tourTotal: Int = 8,
     val guidedPassed: Int,
     val guidedTotal: Int,
     val checklistPassed: Int,
@@ -194,11 +220,15 @@ data class SelfTestJsonReport(
     val timeZoneId: String,
     val localeTag: String,
     val autoResults: List<SelfTestAutoResult>,
+    val deepAlarmResults: List<SelfTestAutoResult> = emptyList(),
+    val featureCoverage: List<FeatureCoverageResult> = emptyList(),
+    val screenTourResults: List<ScreenTourEntry> = emptyList(),
     val guidedTests: List<GuidedTestItem>,
     val checklistStatuses: List<String>,
     val rebootProbe: RebootProbeState,
     val inspector: SelfTestInspectorSnapshot? = null,
-    val recentEvents: List<SelfTestJsonEventEntry>
+    val recentEvents: List<SelfTestJsonEventEntry>,
+    val lastCrashSummary: String? = null
 )
 
 object SelfTestEngine {
@@ -217,12 +247,49 @@ object SelfTestEngine {
     const val CHECK_A12_EVENT_LOG = "A12_EVENT_LOG"
     const val CHECK_A13_STORAGE = "A13_STORAGE"
 
-    const val GUIDED_B1_SCREEN_ON = "B1_RING_SCREEN_ON"
-    const val GUIDED_B2_LOCKED = "B2_RING_LOCKED"
-    const val GUIDED_B3_SWIPED = "B3_SWIPED_AWAY"
-    const val GUIDED_B4_VIBRATION = "B4_VIBRATION"
-    const val GUIDED_B5_NOTIFICATION = "B5_NOTIFICATION"
-    const val GUIDED_B6_MISSED = "B6_MISSED_ALARM"
+    // 20 Deep Alarm Tests (Checklist Section 2.1: AD1..AD20)
+    const val CHECK_AD01 = "AD01_REAL_ALARM_CLOCK_1H"
+    const val CHECK_AD02 = "AD02_INSTANCE_STATE_MACHINE"
+    const val CHECK_AD03 = "AD03_DIRECT_BOOT_STORE"
+    const val CHECK_AD04 = "AD04_PACKAGE_RECEIVERS_DIRECT_BOOT"
+    const val CHECK_AD05 = "AD05_BOOT_RESCHEDULE_SIM"
+    const val CHECK_AD06 = "AD06_WATCHDOG_REPAIR"
+    const val CHECK_AD07 = "AD07_TIME_MATH_COMPLETE"
+    const val CHECK_AD08 = "AD08_MISSED_DETECTION_NOTIF"
+    const val CHECK_AD09 = "AD09_CHANNEL_HEALTH_RECREATE"
+    const val CHECK_AD10 = "AD10_PERMISSION_POLICY_LIVE"
+    const val CHECK_AD11 = "AD11_AUDIO_FOCUS_ROUTE"
+    const val CHECK_AD12 = "AD12_VIBRATOR_PATTERN"
+    const val CHECK_AD13 = "AD13_FSI_KEYGUARD"
+    const val CHECK_AD14 = "AD14_SILENT_FGS_PROBE"
+    const val CHECK_AD15 = "AD15_WAKELOCK_TIMEOUT"
+    const val CHECK_AD16 = "AD16_SNOOZE_REPO_REOPEN"
+    const val CHECK_AD17 = "AD17_SAME_MINUTE_COLLISION"
+    const val CHECK_AD18 = "AD18_EVENT_LOG_RETENTION"
+    const val CHECK_AD19 = "AD19_BATTERY_STANDBY_DOZE"
+    const val CHECK_AD20 = "AD20_RESTORE_RESCHEDULE_SIM"
+
+    // 20 Guided Live Phone Tests (Checklist Section 2.4: GD1..GD20)
+    const val GUIDED_GD01_SCREEN_ON = "GD01_RING_SCREEN_ON"
+    const val GUIDED_GD02_LOCKED = "GD02_RING_LOCKED"
+    const val GUIDED_GD03_SWIPED = "GD03_SWIPED_AWAY"
+    const val GUIDED_GD04_DND = "GD04_DND_ON"
+    const val GUIDED_GD05_BATTERY_SAVER = "GD05_BATTERY_SAVER"
+    const val GUIDED_GD06_SCREEN_OFF_5M = "GD06_SCREEN_OFF_5M"
+    const val GUIDED_GD07_REBOOT_BEFORE_UNLOCK = "GD07_REBOOT_BEFORE_UNLOCK"
+    const val GUIDED_GD08_REBOOT_AFTER_UNLOCK = "GD08_REBOOT_AFTER_UNLOCK"
+    const val GUIDED_GD09_TIMEZONE = "GD09_CHANGE_TIMEZONE"
+    const val GUIDED_GD10_CLOCK_CHANGE = "GD10_CHANGE_CLOCK"
+    const val GUIDED_GD11_AIRPLANE = "GD11_AIRPLANE_MODE"
+    const val GUIDED_GD12_PHONE_CALL = "GD12_PHONE_CALL"
+    const val GUIDED_GD13_BLUETOOTH = "GD13_BLUETOOTH_AUDIO"
+    const val GUIDED_GD14_SAME_MINUTE = "GD14_TWO_SAME_MINUTE"
+    const val GUIDED_GD15_NOTIFS_OFF = "GD15_NOTIFICATIONS_OFF"
+    const val GUIDED_GD16_EXACT_OFF = "GD16_EXACT_ALARM_OFF"
+    const val GUIDED_GD17_VOL_ZERO = "GD17_ALARM_VOLUME_ZERO"
+    const val GUIDED_GD18_VIBRATION = "GD18_VIBRATION"
+    const val GUIDED_GD19_REMINDER_ACTIONS = "GD19_REMINDER_NOTIF_ACTIONS"
+    const val GUIDED_GD20_UPGRADE_KEEP_DATA = "GD20_INSTALL_OVER_BUILD"
 
     const val CHECKLIST_C01_REBOOT_BEFORE_UNLOCK = "C01_REBOOT_BEFORE_UNLOCK"
     const val CHECKLIST_C02_REBOOT_AFTER_UNLOCK = "C02_REBOOT_AFTER_UNLOCK"
@@ -243,75 +310,228 @@ object SelfTestEngine {
         SelfTestAutoResult(CHECK_A13_STORAGE, 13, "Free storage & file write test")
     )
 
+    fun defaultDeepAlarmCatalog(): List<SelfTestAutoResult> = listOf(
+        SelfTestAutoResult(CHECK_AD01, 1, "AD1: Real 1h AlarmClock schedule & cancel"),
+        SelfTestAutoResult(CHECK_AD02, 2, "AD2: Room alarm_instances state machine & invalid guard"),
+        SelfTestAutoResult(CHECK_AD03, 3, "AD3: Device-protected store round trip & corrupt JSON recovery"),
+        SelfTestAutoResult(CHECK_AD04, 4, "AD4: PackageManager receivers (6 actions) & Direct Boot flags"),
+        SelfTestAutoResult(CHECK_AD05, 5, "AD5: Boot reschedule simulation with fixed clock"),
+        SelfTestAutoResult(CHECK_AD06, 6, "AD6: Watchdog repair of missing AlarmManager trigger"),
+        SelfTestAutoResult(CHECK_AD07, 7, "AD7: Extended time math (DST, TZ, leap, month-end, interval, per-day)"),
+        SelfTestAutoResult(CHECK_AD08, 8, "AD8: Missed-alarm overdue detection & single tagged notice"),
+        SelfTestAutoResult(CHECK_AD09, 9, "AD9: Notification channels importance, sound & test channel recreate"),
+        SelfTestAutoResult(CHECK_AD10, 10, "AD10: Live permission policy & values snapshot"),
+        SelfTestAutoResult(CHECK_AD11, 11, "AD11: Audio focus, USAGE_ALARM stream, volume > 0 & BT/wired check"),
+        SelfTestAutoResult(CHECK_AD12, 12, "AD12: Vibrator hardware & waveform pattern check"),
+        SelfTestAutoResult(CHECK_AD13, 13, "AD13: Full-screen intent permission & KeyguardManager state"),
+        SelfTestAutoResult(CHECK_AD14, 14, "AD14: Silent foreground service test (mediaPlayback, 1s)"),
+        SelfTestAutoResult(CHECK_AD15, 15, "AD15: PARTIAL_WAKE_LOCK timed acquire & clean release"),
+        SelfTestAutoResult(CHECK_AD16, 16, "AD16: Snooze persistence survives repository re-open"),
+        SelfTestAutoResult(CHECK_AD17, 17, "AD17: Same-minute alarm collision deterministic priority"),
+        SelfTestAutoResult(CHECK_AD18, 18, "AD18: Alarm event log writes & 2000-row retention cap"),
+        SelfTestAutoResult(CHECK_AD19, 19, "AD19: Battery optimization, standby bucket & Doze state"),
+        SelfTestAutoResult(CHECK_AD20, 20, "AD20: Post-restore reschedule routine rebuilds empty schedule")
+    )
+
+    fun defaultScreenTourCatalog(): List<ScreenTourEntry> = listOf(
+        ScreenTourEntry("today", "Home (Today)"),
+        ScreenTourEntry("timeblocking", "Time Blocking"),
+        ScreenTourEntry("growth", "Growth Hub"),
+        ScreenTourEntry("insights", "Insights"),
+        ScreenTourEntry("reflect", "Reflect"),
+        ScreenTourEntry("urge", "Urge Surfing"),
+        ScreenTourEntry("reminders", "Alarms & Reminders"),
+        ScreenTourEntry("settings", "Settings")
+    )
+
     fun defaultGuidedTests(): List<GuidedTestItem> = listOf(
         GuidedTestItem(
-            id = GUIDED_B1_SCREEN_ON,
+            id = GUIDED_GD01_SCREEN_ON,
             number = 1,
-            title = "Ring test (screen on, 10s)",
-            instructions = "Keep phone unlocked and screen on. Wait 10s. Test Snooze, then wait/re-trigger Dismiss.",
+            title = "GD1: Ring with screen on (10s)",
+            instructions = "Keep phone unlocked and screen on. Wait 10s. Test Snooze and Dismiss.",
             actionLabel = "Start 10s Screen-On Alarm",
             delaySeconds = 10,
             questions = listOf(
-                GuidedQuestion("B1_Q1_LOUD", "Did it ring loudly?"),
-                GuidedQuestion("B1_Q2_SCREEN", "Did the alarm screen show?"),
-                GuidedQuestion("B1_Q3_DISMISS", "Does Dismiss work cleanly?"),
-                GuidedQuestion("B1_Q4_SNOOZE", "Does Snooze work cleanly?")
+                GuidedQuestion("GD1_Q1_LOUD", "Did it ring loudly?"),
+                GuidedQuestion("GD1_Q2_SCREEN", "Did the alarm screen show?"),
+                GuidedQuestion("GD1_Q3_DISMISS", "Does Dismiss work cleanly?"),
+                GuidedQuestion("GD1_Q4_SNOOZE", "Does Snooze work cleanly?")
             )
         ),
         GuidedTestItem(
-            id = GUIDED_B2_LOCKED,
+            id = GUIDED_GD02_LOCKED,
             number = 2,
-            title = "Ring test (locked screen, 30s)",
-            instructions = "Tap Start, immediately press power button to lock screen, and wait 30 seconds.",
+            title = "GD2: Ring with screen locked (30s)",
+            instructions = "Tap Start, immediately press power button to lock screen, wait 30s.",
             actionLabel = "Arm 30s Locked-Screen Alarm",
             delaySeconds = 30,
-            questions = listOf(
-                GuidedQuestion("B2_Q1_WOKE", "Did the screen turn on and show the alarm?")
-            )
+            questions = listOf(GuidedQuestion("GD2_Q1_WOKE", "Did the screen wake and show the full-screen alarm?"))
         ),
         GuidedTestItem(
-            id = GUIDED_B3_SWIPED,
+            id = GUIDED_GD03_SWIPED,
             number = 3,
-            title = "Swiped-away test (60s)",
-            instructions = "Tap Start, swipe Self-Care Hero away from Recents right away, and wait 60 seconds.",
+            title = "GD3: Ring after swiping app away (60s)",
+            instructions = "Tap Start, swipe Self-Care Hero away from Recents right away, and wait 60s.",
             actionLabel = "Arm 60s Swiped-Away Alarm",
             delaySeconds = 60,
-            questions = listOf(
-                GuidedQuestion("B3_Q1_RANG", "Did it ring after swiping app away?")
-            )
+            questions = listOf(GuidedQuestion("GD3_Q1_RANG", "Did it ring after swiping the app away?"))
         ),
         GuidedTestItem(
-            id = GUIDED_B4_VIBRATION,
+            id = GUIDED_GD04_DND,
             number = 4,
-            title = "Vibration test",
+            title = "GD4: Do Not Disturb on (15s)",
+            instructions = "Turn ON Android Do Not Disturb, tap Start, wait 15s.",
+            actionLabel = "Arm 15s DND Override Alarm",
+            delaySeconds = 15,
+            questions = listOf(GuidedQuestion("GD4_Q1_BYPASS", "Did the hard alarm ring loudly and bypass DND?"))
+        ),
+        GuidedTestItem(
+            id = GUIDED_GD05_BATTERY_SAVER,
+            number = 5,
+            title = "GD5: Battery saver on (30s)",
+            instructions = "Enable OS Battery Saver, tap Start, lock phone, wait 30s.",
+            actionLabel = "Arm 30s Battery-Saver Alarm",
+            delaySeconds = 30,
+            questions = listOf(GuidedQuestion("GD5_Q1_SAVER", "Did it still wake & ring with Battery Saver ON?"))
+        ),
+        GuidedTestItem(
+            id = GUIDED_GD06_SCREEN_OFF_5M,
+            number = 6,
+            title = "GD6: Screen off for 5 minutes (Doze)",
+            instructions = "Tap Start, unplug USB, lock phone, leave untouched for 5 minutes.",
+            actionLabel = "Arm 5-Minute Doze Alarm",
+            delaySeconds = 300,
+            questions = listOf(GuidedQuestion("GD6_Q1_DOZE", "Did it ring on time after 5 minutes screen-off?"))
+        ),
+        GuidedTestItem(
+            id = GUIDED_GD07_REBOOT_BEFORE_UNLOCK,
+            number = 7,
+            title = "GD7: Reboot BEFORE first unlock (Direct Boot)",
+            instructions = "Tap 'Arm 3m Probe', restart phone, stay on PIN lockscreen until trigger time. Unlock later and tap 'Check Reboot Log' to evaluate.",
+            actionLabel = "Arm 3-Min Pre-Unlock Reboot Alarm",
+            delaySeconds = 180,
+            questions = listOf(GuidedQuestion("GD7_Q1_LOCKED_BOOT", "Did it ring/notify before unlock & log LOCKED_BOOT_COMPLETED?"))
+        ),
+        GuidedTestItem(
+            id = GUIDED_GD08_REBOOT_AFTER_UNLOCK,
+            number = 8,
+            title = "GD8: Reboot AFTER unlock (3m)",
+            instructions = "Tap 'Arm 3m Probe', reboot phone, unlock PIN, wait ~3m, tap 'Check Reboot Log' for automatic evaluation.",
+            actionLabel = "Arm 3-Min Post-Unlock Reboot Alarm",
+            delaySeconds = 180,
+            questions = listOf(GuidedQuestion("GD8_Q1_BOOT", "Did it ring & log BOOT_COMPLETED after unlock?"))
+        ),
+        GuidedTestItem(
+            id = GUIDED_GD09_TIMEZONE,
+            number = 9,
+            title = "GD9: Change time zone",
+            instructions = "Ensure a recurring alarm is enabled, tap Open Date & Time to shift timezone +3h, then verify next trigger recomputed cleanly.",
+            actionLabel = "Open Date & Time Settings + Log Check",
+            delaySeconds = 0,
+            questions = listOf(GuidedQuestion("GD9_Q1_TZ", "Did alarms reschedule to the new timezone without duplicates?"))
+        ),
+        GuidedTestItem(
+            id = GUIDED_GD10_CLOCK_CHANGE,
+            number = 10,
+            title = "GD10: Change the clock",
+            instructions = "Open Date & Time, disable automatic time, shift clock 1h forward/back, confirm TIME_SET reschedules in event log.",
+            actionLabel = "Open Date & Time Settings",
+            delaySeconds = 0,
+            questions = listOf(GuidedQuestion("GD10_Q1_CLOCK", "Did shifting clock reschedule cleanly without false firing?"))
+        ),
+        GuidedTestItem(
+            id = GUIDED_GD11_AIRPLANE,
+            number = 11,
+            title = "GD11: Airplane mode",
+            instructions = "Turn ON Airplane Mode, tap Start, wait 15s.",
+            actionLabel = "Arm 15s Offline Alarm",
+            delaySeconds = 15,
+            questions = listOf(GuidedQuestion("GD11_Q1_AIRPLANE", "Did offline AlarmManager & local sound work with zero network?"))
+        ),
+        GuidedTestItem(
+            id = GUIDED_GD12_PHONE_CALL,
+            number = 12,
+            title = "GD12: Phone call during an alarm",
+            instructions = "Tap Start (15s), place or receive a call right before it rings.",
+            actionLabel = "Arm 15s Call-Concurrency Alarm",
+            delaySeconds = 15,
+            questions = listOf(GuidedQuestion("GD12_Q1_CALL", "Did the app stay crash-free and handle audio focus cleanly during the call?"))
+        ),
+        GuidedTestItem(
+            id = GUIDED_GD13_BLUETOOTH,
+            number = 13,
+            title = "GD13: Bluetooth headphones connected",
+            instructions = "Connect Bluetooth headphones, tap Start (15s), observe warning & playback.",
+            actionLabel = "Arm 15s Bluetooth Output Probe",
+            delaySeconds = 15,
+            questions = listOf(GuidedQuestion("GD13_Q1_BT", "Did AD11/banner warn about Bluetooth and did audio play reliably?"))
+        ),
+        GuidedTestItem(
+            id = GUIDED_GD14_SAME_MINUTE,
+            number = 14,
+            title = "GD14: Two alarms in the same minute",
+            instructions = "Tap Start to verify same-minute Hard vs Normal collision resolution (or trigger two alarms simultaneously).",
+            actionLabel = "Arm Concurrent 10s Hard + Normal Pair",
+            delaySeconds = 10,
+            questions = listOf(GuidedQuestion("GD14_Q1_COLLISION", "Did Hard alarm win without double-ringing audio overlap?"))
+        ),
+        GuidedTestItem(
+            id = GUIDED_GD15_NOTIFS_OFF,
+            number = 15,
+            title = "GD15: Notifications off detection & recovery",
+            instructions = "Tap Open App Notifications, toggle OFF, run Automatic Tests -> confirm fail & Fix button, then re-enable.",
+            actionLabel = "Open Notification Settings",
+            delaySeconds = 0,
+            questions = listOf(GuidedQuestion("GD15_Q1_NOTIF_OFF", "Did disabling notifications get detected and offer a working Fix?"))
+        ),
+        GuidedTestItem(
+            id = GUIDED_GD16_EXACT_OFF,
+            number = 16,
+            title = "GD16: Exact-alarm permission off detection",
+            instructions = "Tap Open Alarms & Reminders permission, turn OFF, re-run AD10/A8 to confirm warning, then restore.",
+            actionLabel = "Open Exact-Alarm Settings",
+            delaySeconds = 0,
+            questions = listOf(GuidedQuestion("GD16_Q1_EXACT_OFF", "Did revoking Exact Alarms trigger an honest warning + Fix button?"))
+        ),
+        GuidedTestItem(
+            id = GUIDED_GD17_VOL_ZERO,
+            number = 17,
+            title = "GD17: Alarm volume at zero warning",
+            instructions = "Open Sound Settings, slide Alarm volume to 0, re-run AD10/A8 to verify zero-volume warning, then raise volume.",
+            actionLabel = "Open Sound Settings",
+            delaySeconds = 0,
+            questions = listOf(GuidedQuestion("GD17_Q1_VOL", "Did alarm volume 0 show NEEDS ATTENTION / Fix action?"))
+        ),
+        GuidedTestItem(
+            id = GUIDED_GD18_VIBRATION,
+            number = 18,
+            title = "GD18: Vibration test",
             instructions = "Tap Start to play a 2-second alarm-usage vibration pulse.",
             actionLabel = "Play 2s Vibration",
             delaySeconds = 0,
-            questions = listOf(
-                GuidedQuestion("B4_Q1_VIBRATED", "Did you feel the vibration pattern?")
-            )
+            questions = listOf(GuidedQuestion("GD18_Q1_VIBRATED", "Did you feel the vibration pattern?"))
         ),
         GuidedTestItem(
-            id = GUIDED_B5_NOTIFICATION,
-            number = 5,
-            title = "Notification test (reminder channel)",
-            instructions = "Tap Start to post a standard high-priority reminder notification now.",
-            actionLabel = "Post Test Reminder Notification",
+            id = GUIDED_GD19_REMINDER_ACTIONS,
+            number = 19,
+            title = "GD19: Reminder notification & its actions",
+            instructions = "Tap Start to post a reminder notification with Complete (+20 XP) & Snooze buttons, then tap one from the shade.",
+            actionLabel = "Post Test Reminder With Actions",
             delaySeconds = 0,
             questions = listOf(
-                GuidedQuestion("B5_Q1_SHOWN", "Did the reminder notification appear?")
+                GuidedQuestion("GD19_Q1_SHOWN", "Did the reminder notification appear with action buttons?"),
+                GuidedQuestion("GD19_Q2_ACTION", "Did tapping Complete/Snooze act cleanly and log once?")
             )
         ),
         GuidedTestItem(
-            id = GUIDED_B6_MISSED,
-            number = 6,
-            title = "Missed-alarm test (10s trigger, 12s auto-timeout)",
-            instructions = "Tap Start and leave the ringing alarm untouched (~22s total). Verify it silences and posts a Missed Alarm notification.",
-            actionLabel = "Start Missed-Alarm Test",
-            delaySeconds = 22,
-            questions = listOf(
-                GuidedQuestion("B6_Q1_MISSED_NOTIF", "Did a 'Missed alarm' notification appear?")
-            )
+            id = GUIDED_GD20_UPGRADE_KEEP_DATA,
+            number = 20,
+            title = "GD20: Install over previous build keeps data & alarms",
+            instructions = "Add a sample note/alarm, install a newer APK signed with the same key over this build, verify all data & alarms persist.",
+            actionLabel = "Verify Current Data Snapshot Count",
+            delaySeconds = 0,
+            questions = listOf(GuidedQuestion("GD20_Q1_UPGRADE", "Did installing over the previous build keep habits, PIN & alarms intact?"))
         )
     )
 
@@ -319,74 +539,110 @@ object SelfTestEngine {
         PhoneChecklistItem(
             id = CHECKLIST_C01_REBOOT_BEFORE_UNLOCK,
             number = 1,
-            title = "Reboot before unlock",
-            howTo = "Enable an alarm 3-5 minutes ahead (or use 'Set 3-Min Reboot Alarm' below), restart your phone, and stay on the lockscreen WITHOUT unlocking PIN/biometrics until after trigger time."
+            title = "Reboot before unlock (Direct Boot)",
+            howTo = "Arm the 3-min Reboot Probe, restart phone, leave locked until after trigger time, then tap 'Check Reboot Log'."
         ),
         PhoneChecklistItem(
             id = CHECKLIST_C02_REBOOT_AFTER_UNLOCK,
             number = 2,
             title = "Reboot after unlock (3-min probe)",
-            howTo = "Tap 'Set 3-Min Reboot Alarm', immediately reboot your phone, unlock it once it boots, wait ~3 min to confirm it rings, then tap 'Check Reboot Log'."
+            howTo = "Arm the 3-min Reboot Probe, restart phone, unlock PIN, confirm ring & tap 'Check Reboot Log'."
         ),
         PhoneChecklistItem(
-            id = "C03_DND_ON",
+            id = "C03_CHANGE_TIMEZONE",
             number = 3,
-            title = "Do Not Disturb on",
-            howTo = "Turn on phone Do Not Disturb, run Guided B1 (+10s alarm), and verify the hard alarm rings loudly and shows full-screen."
-        ),
-        PhoneChecklistItem(
-            id = "C04_BATTERY_SAVER_ON",
-            number = 4,
-            title = "Battery saver on",
-            howTo = "Enable OS Battery Saver, run Guided B2 (+30s locked-screen alarm), lock the phone, and verify wake & ringtone."
-        ),
-        PhoneChecklistItem(
-            id = "C05_AIRPLANE_MODE",
-            number = 5,
-            title = "Airplane mode",
-            howTo = "Turn on Airplane Mode and run Guided B1. Confirm 100% offline AlarmManager scheduling and local audio playback work normally."
-        ),
-        PhoneChecklistItem(
-            id = "C06_CHANGE_TIMEZONE",
-            number = 6,
             title = "Change time zone",
-            howTo = "With a recurring alarm enabled, change phone time zone in Android Date & Time settings (e.g. +3h), return here, and check the next trigger / event log."
+            howTo = "Change Android time zone in Date & Time settings and verify enabled alarms update cleanly."
         ),
         PhoneChecklistItem(
-            id = "C07_CHANGE_CLOCK",
-            number = 7,
+            id = "C04_CHANGE_CLOCK",
+            number = 4,
             title = "Change the clock",
-            howTo = "Turn off Automatic Time, shift system clock forward/back by 1h, wait 5s, and check Health Check / event log to confirm TIME_SET rescheduled without double-firing."
+            howTo = "Shift system clock +/- 1h manually and verify TIME_SET reschedules without false firing."
+        ),
+        PhoneChecklistItem(
+            id = "C05_DND_ON",
+            number = 5,
+            title = "Do Not Disturb on",
+            howTo = "Enable OS DND and run GD4/GD1 to verify hard alarm rings through."
+        ),
+        PhoneChecklistItem(
+            id = "C06_BATTERY_SAVER_ON",
+            number = 6,
+            title = "Battery saver on",
+            howTo = "Enable OS Battery Saver and confirm GD5 alarm rings on locked screen."
+        ),
+        PhoneChecklistItem(
+            id = "C07_AIRPLANE_MODE",
+            number = 7,
+            title = "Airplane mode",
+            howTo = "Enable Airplane Mode and verify GD11 alarm fires 100% offline."
         ),
         PhoneChecklistItem(
             id = "C08_PHONE_CALL",
             number = 8,
             title = "Phone call during an alarm",
-            howTo = "Receive or place a voice call while a hard test alarm triggers. Confirm audio focus handles the call gracefully without crashing."
+            howTo = "Place/receive a voice call as an alarm triggers; confirm graceful audio focus handling."
         ),
         PhoneChecklistItem(
-            id = "C09_NOTIFICATIONS_OFF",
+            id = "C09_BLUETOOTH_HEADPHONES",
             number = 9,
-            title = "Notifications off",
-            howTo = "Disable Notifications in Android App Info, re-run automatic checks, confirm Check #8 fails with a Fix button, then re-enable."
+            title = "Bluetooth headphones connected",
+            howTo = "Connect Bluetooth audio and verify AD11 route warning & audible alarm behavior."
         ),
         PhoneChecklistItem(
-            id = "C10_EXACT_ALARM_OFF",
+            id = "C10_NOTIFICATIONS_OFF",
             number = 10,
-            title = "Exact alarm permission off",
-            howTo = "Revoke Alarms & reminders permission in Android Settings, re-run Check #7/#8 to confirm honest warning, test safe fallback, then re-allow."
+            title = "Notifications off detected & fixed",
+            howTo = "Toggle app Notifications off, verify A8/AD10 report FAIL + working Fix button, then re-enable."
         ),
         PhoneChecklistItem(
-            id = "C11_TWO_SAME_MINUTE",
+            id = "C11_EXACT_ALARM_OFF",
             number = 11,
-            title = "Two alarms in the same minute",
-            howTo = "Schedule two enabled hard alarms for the exact same HH:MM. Verify one rings and the superseded one posts a 'Missed alarm' notice."
+            title = "Exact alarm permission off",
+            howTo = "Revoke exact alarms in Settings, verify A7/A8/AD10 report honest warning + Fix button, then re-allow."
         ),
         PhoneChecklistItem(
-            id = "C12_UPGRADE_KEEPS_DATA",
+            id = "C12_VOLUME_ZERO",
             number = 12,
-            title = "Install over an older build keeps my data",
-            howTo = "Add a test habit or note, install a newer APK signed with the same key without uninstalling, and confirm all data & PIN remain intact."
+            title = "Alarm volume at zero detected",
+            howTo = "Set OS Alarm volume to 0, re-run automatic checks to confirm warning, then restore volume."
+        ),
+        PhoneChecklistItem(
+            id = "C13_UPGRADE_KEEPS_DATA",
+            number = 13,
+            title = "Install over previous build keeps data",
+            howTo = "Install a newer build with same key over an existing install; confirm habits, PIN & alarms survive."
+        ),
+        PhoneChecklistItem(
+            id = "C14_KILLED_FROM_RECENTS",
+            number = 14,
+            title = "App killed / swiped from Recents",
+            howTo = "Swipe Self-Care Hero out of Recents while GD3 60s test is armed and confirm alarm still fires."
+        ),
+        PhoneChecklistItem(
+            id = "C15_FORCE_STOP_OS_LIMIT",
+            number = 15,
+            title = "Force-stop OS limit verified",
+            howTo = "Android stops all alarms after manual Settings -> Force Stop until the app is opened again (OS limit). Confirm recovery when reopened."
+        ),
+        PhoneChecklistItem(
+            id = "C16_LOW_BATTERY_LOW_STORAGE",
+            number = 16,
+            title = "Low battery (<15%) & storage almost full",
+            howTo = "Verify A13 reports low free space cleanly without crashing and alarms work under low-battery throttling."
+        ),
+        PhoneChecklistItem(
+            id = "C17_ROTATE_DURING_ALARM",
+            number = 17,
+            title = "Rotate screen during active Hard Alarm",
+            howTo = "Trigger GD1 or Visual Preview, rotate portrait <-> landscape; confirm buttons stay reachable & no audio restart."
+        ),
+        PhoneChecklistItem(
+            id = "C18_FONT_SIZE_MAXIMUM",
+            number = 18,
+            title = "Font size at OS maximum (2.0x)",
+            howTo = "Set Android Display -> Font Size to max; check Settings, HardAlarmActivity & Self-Test cards for clipped text."
         )
     )
 
@@ -395,6 +651,24 @@ object SelfTestEngine {
         val mergedAuto = defaultAutoCatalog().map { def ->
             val old = loadedAutoById[def.id]
             if (old != null) old.copy(number = def.number, title = def.title) else def
+        }
+
+        val loadedDeepById = loaded.deepAlarmResults.associateBy { it.id }
+        val mergedDeep = defaultDeepAlarmCatalog().map { def ->
+            val old = loadedDeepById[def.id]
+            if (old != null) old.copy(number = def.number, title = def.title) else def
+        }
+
+        val loadedFeatById = loaded.featureCoverage.associateBy { it.id }
+        val mergedFeatures = FeatureTestRegistryEngine.defaultCatalog().map { def ->
+            val old = loadedFeatById[def.id]
+            if (old != null) old.copy(title = def.title, paritySection = def.paritySection) else def
+        }
+
+        val loadedTourByRoute = loaded.screenTourResults.associateBy { it.route }
+        val mergedTour = defaultScreenTourCatalog().map { def ->
+            val old = loadedTourByRoute[def.route]
+            if (old != null) old.copy(title = def.title) else def
         }
 
         val loadedGuidedById = loaded.guidedTests.associateBy { it.id }
@@ -426,6 +700,9 @@ object SelfTestEngine {
 
         return loaded.copy(
             autoResults = mergedAuto,
+            deepAlarmResults = mergedDeep,
+            featureCoverage = mergedFeatures,
+            screenTourResults = mergedTour,
             guidedTests = mergedGuided,
             checklist = mergedChecklist
         )
@@ -436,7 +713,6 @@ object SelfTestEngine {
         if (questions.any { it.answer == GuidedAnswer.NO }) return SelfTestStatus.FAIL
         if (questions.any { it.answer == GuidedAnswer.UNANSWERED }) return SelfTestStatus.NOT_RUN
         if (questions.all { it.answer == GuidedAnswer.YES }) return SelfTestStatus.PASS
-        // All answered, mix of YES and SKIP or all SKIP -> needs user attention
         return SelfTestStatus.NEEDS_ATTENTION
     }
 
@@ -599,8 +875,7 @@ object SelfTestEngine {
     fun runAlarmMathCasesOnDevice(nowMs: Long): SelfTestAutoResult {
         return try {
             val utc = ZoneId.of("UTC")
-            // 1. Weekday wrap: Fri 14:00 -> Mon/Wed/Fri (days 1,3,5 in JS Sun=0..Sat=6) must jump to Monday 09:00
-            val fridayNow = ZonedDateTime.of(2026, 11, 20, 14, 0, 0, 0, utc) // Friday
+            val fridayNow = ZonedDateTime.of(2026, 11, 20, 14, 0, 0, 0, utc)
             val weekdayAlarm = MultiDayAlarm(
                 id = "math_weekday",
                 label = "Weekday wrap",
@@ -617,7 +892,6 @@ object SelfTestEngine {
             )
             val expectedMonday = ZonedDateTime.of(2026, 11, 23, 9, 0, 0, 0, utc).toInstant().toEpochMilli()
 
-            // 2. Month end / leap day rollover: Feb 28 2024 10:00 -> Feb 29 2024 08:00
             val leapBefore = ZonedDateTime.of(2024, 2, 28, 10, 0, 0, 0, utc)
             val dailyLeapAlarm = MultiDayAlarm(
                 id = "math_leap",
@@ -634,7 +908,6 @@ object SelfTestEngine {
             )
             val expectedLeap = ZonedDateTime.of(2024, 2, 29, 8, 0, 0, 0, utc).toInstant().toEpochMilli()
 
-            // 3. DST spring-forward gap (America/New_York 2026-03-08 02:30 jumps to 03:30 EDT)
             val nyZone = ZoneId.of("America/New_York")
             val preDst = ZonedDateTime.of(2026, 3, 8, 1, 0, 0, 0, nyZone)
             val dstAlarm = MultiDayAlarm(
@@ -653,7 +926,6 @@ object SelfTestEngine {
             val dstZdt = nextDstMs?.let { Instant.ofEpochMilli(it).atZone(nyZone) }
             val dstValid = dstZdt != null && dstZdt.toLocalDate().toString() == "2026-03-08" && dstZdt.hour == 3
 
-            // 4. Timezone shift: 09:00 in Asia/Tokyo vs UTC
             val tokyo = ZoneId.of("Asia/Tokyo")
             val tzMoment = ZonedDateTime.of(2026, 11, 19, 8, 0, 0, 0, tokyo)
             val tzNext = AlarmNextTriggerCalculator.computeNextTriggerMs(
@@ -695,6 +967,103 @@ object SelfTestEngine {
                 SelfTestStatus.FAIL,
                 "Alarm math exception: ${err.message ?: err::class.java.simpleName}",
                 nowMs
+            )
+        }
+    }
+
+    /**
+     * AD7 extended device time-math suite covering DST spring-forward, DST fall-back, timezone shift,
+     * month-end rollover, leap day, weekday sets, intervalDays > 1, multiple daily times, and per-day times.
+     */
+    fun runExtendedAlarmMathCasesOnDevice(nowMs: Long): SelfTestAutoResult {
+        return try {
+            val base = runAlarmMathCasesOnDevice(nowMs)
+            val utc = ZoneId.of("UTC")
+            val nyZone = ZoneId.of("America/New_York")
+
+            // 5. DST fall-back (America/New_York 2026-11-01 clocks repeat 01:00..02:00)
+            val fallBackNow = ZonedDateTime.of(2026, 11, 1, 0, 30, 0, 0, nyZone)
+            val fallBackAlarm = MultiDayAlarm(
+                id = "math_dst_fall",
+                label = "DST fall",
+                times = listOf("01:30"),
+                intervalDays = 1,
+                startDate = "2026-10-30",
+                enabled = true
+            )
+            val fallBackNext = AlarmNextTriggerCalculator.computeNextTriggerMs(
+                fallBackAlarm,
+                fallBackNow.toInstant().toEpochMilli(),
+                zoneId = nyZone
+            )
+            val fallBackZdt = fallBackNext?.let { Instant.ofEpochMilli(it).atZone(nyZone) }
+            val fallBackOk = fallBackZdt != null && fallBackZdt.toLocalDate().toString() == "2026-11-01" && fallBackZdt.hour == 1
+
+            // 6. Month end rollover Jan 31 22:00 -> Feb 1 08:00
+            val janEnd = ZonedDateTime.of(2026, 1, 31, 22, 0, 0, 0, utc)
+            val monthEndNext = AlarmNextTriggerCalculator.computeNextTriggerMs(
+                MultiDayAlarm("math_mo", "Month end", times = listOf("08:00"), intervalDays = 1, startDate = "2026-01-01", enabled = true),
+                janEnd.toInstant().toEpochMilli(),
+                zoneId = utc
+            )
+            val monthEndOk = monthEndNext == ZonedDateTime.of(2026, 2, 1, 8, 0, 0, 0, utc).toInstant().toEpochMilli()
+
+            // 7. Interval days = 3 anchored 2026-11-01 -> next after Nov 1 10:00 is Nov 4 09:00
+            val intNow = ZonedDateTime.of(2026, 11, 1, 10, 0, 0, 0, utc)
+            val intNext = AlarmNextTriggerCalculator.computeNextTriggerMs(
+                MultiDayAlarm("math_int3", "Every 3d", times = listOf("09:00"), intervalDays = 3, startDate = "2026-11-01", enabled = true),
+                intNow.toInstant().toEpochMilli(),
+                zoneId = utc
+            )
+            val intOk = intNext == ZonedDateTime.of(2026, 11, 4, 9, 0, 0, 0, utc).toInstant().toEpochMilli()
+
+            // 8. Several times per day: 07:00, 14:30, 21:00 at 10:00 -> 14:30
+            val multiNow = ZonedDateTime.of(2026, 11, 19, 10, 0, 0, 0, utc)
+            val multiNext = AlarmNextTriggerCalculator.computeNextTriggerMs(
+                MultiDayAlarm("math_multi", "Multi times", times = listOf("07:00", "14:30", "21:00"), intervalDays = 1, startDate = "2026-11-01", enabled = true),
+                multiNow.toInstant().toEpochMilli(),
+                zoneId = utc
+            )
+            val multiOk = multiNext == ZonedDateTime.of(2026, 11, 19, 14, 30, 0, 0, utc).toInstant().toEpochMilli()
+
+            // 9. Per-day variation: Saturday (JS dow=6) overrides 09:00 -> 10:15
+            val satNow = ZonedDateTime.of(2026, 11, 21, 8, 0, 0, 0, utc)
+            val perDayNext = AlarmNextTriggerCalculator.computeNextTriggerMs(
+                MultiDayAlarm(
+                    id = "math_perday",
+                    label = "Per day",
+                    times = listOf("09:00"),
+                    perDayTimes = mapOf(6 to listOf("10:15")),
+                    intervalDays = 1,
+                    startDate = "2026-11-01",
+                    enabled = true
+                ),
+                satNow.toInstant().toEpochMilli(),
+                zoneId = utc
+            )
+            val perDayOk = perDayNext == ZonedDateTime.of(2026, 11, 21, 10, 15, 0, 0, utc).toInstant().toEpochMilli()
+
+            val allOk = base.status == SelfTestStatus.PASS && fallBackOk && monthEndOk && intOk && multiOk && perDayOk
+            SelfTestAutoResult(
+                id = CHECK_AD07,
+                number = 7,
+                title = "AD7: Extended time math (DST, TZ, leap, month-end, interval, per-day)",
+                status = if (allOk) SelfTestStatus.PASS else SelfTestStatus.FAIL,
+                reason = if (allOk) {
+                    "9/9 cases exact: weekday wrap, Feb 29, DST spring & fall, Tokyo TZ, Jan31->Feb1, interval=3d, multi-time & per-day."
+                } else {
+                    "Extended math failure (base=${base.status}, dstFall=$fallBackOk, monthEnd=$monthEndOk, int3=$intOk, multi=$multiOk, perDay=$perDayOk)."
+                },
+                checkedAtMs = nowMs
+            )
+        } catch (err: Throwable) {
+            SelfTestAutoResult(
+                id = CHECK_AD07,
+                number = 7,
+                title = "AD7: Extended time math (DST, TZ, leap, month-end, interval, per-day)",
+                status = SelfTestStatus.FAIL,
+                reason = "AD7 exception: ${err.message ?: err::class.java.simpleName}",
+                checkedAtMs = nowMs
             )
         }
     }
@@ -928,7 +1297,8 @@ object SelfTestEngine {
         val bootReceiverDirectBootAware: Boolean,
         val alarmReceiverDirectBootAware: Boolean,
         val ringingServiceDirectBootAware: Boolean,
-        val hardActivityDirectBootAware: Boolean
+        val hardActivityDirectBootAware: Boolean,
+        val hasExactAlarmStateChanged: Boolean = true
     )
 
     fun evaluateReceiversAndDirectBoot(
@@ -952,6 +1322,7 @@ object SelfTestEngine {
             if (!signals.hasTimeSet) add("TIME_SET")
             if (!signals.hasTimezoneChanged) add("TIMEZONE_CHANGED")
             if (!signals.hasPackageReplaced) add("MY_PACKAGE_REPLACED")
+            if (!signals.hasExactAlarmStateChanged) add("SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED")
             if (!signals.bootReceiverDirectBootAware) add("BootReceiver.directBootAware")
             if (!signals.alarmReceiverDirectBootAware) add("AlarmReceiver.directBootAware")
             if (!signals.ringingServiceDirectBootAware) add("RingingService.directBootAware")
@@ -963,7 +1334,7 @@ object SelfTestEngine {
                 10,
                 "Receivers & Direct Boot flags",
                 SelfTestStatus.PASS,
-                "All 5 system actions & 4 directBootAware flags confirmed via PackageManager.",
+                "All 6 system actions & 4 directBootAware flags confirmed via PackageManager.",
                 nowMs
             )
         } else {
@@ -1069,7 +1440,7 @@ object SelfTestEngine {
         }
         val lockedBoot = bootEvents.firstOrNull { it.detail.contains("LOCKED_BOOT_COMPLETED") }
         val unlockedBoot = bootEvents.firstOrNull {
-            it.detail.contains("BOOT_COMPLETED") && !it.detail.contains("LOCKED_BOOT_COMPLETED") ||
+            (it.detail.contains("BOOT_COMPLETED") && !it.detail.contains("LOCKED_BOOT_COMPLETED")) ||
                 it.detail.contains("QUICKBOOT_POWERON")
         }
         val rescheduled = unlockedBoot ?: lockedBoot ?: bootEvents.firstOrNull()
@@ -1098,31 +1469,52 @@ object SelfTestEngine {
     }
 
     fun computeSummary(state: PersistedSelfTestState): SelfTestSummary {
-        val autoPassed = state.autoResults.count { it.status == SelfTestStatus.PASS }
-        val autoFailed = state.autoResults.count { it.status == SelfTestStatus.FAIL }
-        val autoNeedMe = state.autoResults.count {
-            it.status == SelfTestStatus.NEEDS_ATTENTION ||
-                it.status == SelfTestStatus.COULD_NOT_RUN ||
-                it.status == SelfTestStatus.NOT_RUN
+        fun countResults(statuses: List<SelfTestStatus>): Triple<Int, Int, Int> {
+            val p = statuses.count { it == SelfTestStatus.PASS }
+            val f = statuses.count { it == SelfTestStatus.FAIL }
+            val n = statuses.count {
+                it == SelfTestStatus.NEEDS_ATTENTION ||
+                    it == SelfTestStatus.COULD_NOT_RUN ||
+                    it == SelfTestStatus.NOT_RUN
+            }
+            return Triple(p, f, n)
         }
 
+        val (autoPassed, autoFailed, autoNeedMe) = countResults(state.autoResults.map { it.status })
+        val (deepPassed, deepFailed, deepNeedMe) = countResults(state.deepAlarmResults.map { it.status })
+
+        val featSummary = FeatureTestRegistryEngine.summarize(state.featureCoverage)
+        val featNeedMe = state.featureCoverage.count {
+            it.covered && (it.status == SelfTestStatus.NEEDS_ATTENTION || it.status == SelfTestStatus.COULD_NOT_RUN || it.status == SelfTestStatus.NOT_RUN)
+        } + featSummary.uncoveredIds.size
+
+        val (tourPassed, tourFailed, tourNeedMe) = countResults(state.screenTourResults.map { it.status })
+
         val guidedStatuses = state.guidedTests.map { it.overallStatus }
-        val guidedPassed = guidedStatuses.count { it == SelfTestStatus.PASS }
-        val guidedFailed = guidedStatuses.count { it == SelfTestStatus.FAIL }
-        val guidedNeedMe = guidedStatuses.count {
-            it != SelfTestStatus.PASS && it != SelfTestStatus.FAIL
-        }
+        val (guidedPassed, guidedFailed, guidedNeedMe) = countResults(guidedStatuses)
 
         val checklistPassed = state.checklist.count { it.status == ChecklistStatus.PASS }
         val checklistFailed = state.checklist.count { it.status == ChecklistStatus.FAIL }
         val checklistNeedMe = state.checklist.count { it.status == ChecklistStatus.NOT_TRIED }
 
+        val totalPassed = autoPassed + deepPassed + featSummary.passedCount + tourPassed + guidedPassed + checklistPassed
+        val totalFailed = autoFailed + deepFailed + featSummary.failedCount + tourFailed + guidedFailed + checklistFailed
+        val totalNeedMe = autoNeedMe + deepNeedMe + featNeedMe + tourNeedMe + guidedNeedMe + checklistNeedMe
+
         return SelfTestSummary(
-            passed = autoPassed + guidedPassed + checklistPassed,
-            failed = autoFailed + guidedFailed + checklistFailed,
-            needMe = autoNeedMe + guidedNeedMe + checklistNeedMe,
+            passed = totalPassed,
+            failed = totalFailed,
+            needMe = totalNeedMe,
             autoPassed = autoPassed,
             autoTotal = state.autoResults.size,
+            deepPassed = deepPassed,
+            deepTotal = state.deepAlarmResults.size,
+            featureCovered = featSummary.coveredCount,
+            featureTotal = featSummary.totalCount,
+            featurePassed = featSummary.passedCount,
+            featureFailed = featSummary.failedCount,
+            tourPassed = tourPassed,
+            tourTotal = state.screenTourResults.size,
             guidedPassed = guidedPassed,
             guidedTotal = state.guidedTests.size,
             checklistPassed = checklistPassed,
@@ -1143,31 +1535,77 @@ object SelfTestEngine {
         sb.appendLine(deviceInfo.resolvedBuildInfoLine())
         sb.appendLine("=== Self-Care Hero Device Self-Test & Checklist Report (Zero Personal Text) ===")
         sb.appendLine("Generated: ${formatFullTime(nowMs, zoneId)}")
-        sb.appendLine("Summary: ${summary.headline} (Auto ${summary.autoPassed}/${summary.autoTotal}, Guided ${summary.guidedPassed}/${summary.guidedTotal}, Checklist ${summary.checklistPassed}/${summary.checklistTotal})")
+        sb.appendLine("Summary: ${summary.fullChecklistHeadline}")
+        sb.appendLine("Breakdown: Auto ${summary.autoPassed}/${summary.autoTotal} | DeepAlarm ${summary.deepPassed}/${summary.deepTotal} | Features ${summary.featurePassed}/${summary.featureTotal} (covered ${summary.featureCovered}/${summary.featureTotal}) | Tour ${summary.tourPassed}/${summary.tourTotal} | Guided ${summary.guidedPassed}/${summary.guidedTotal} | Checklist ${summary.checklistPassed}/${summary.checklistTotal}")
         sb.appendLine("App: v${deviceInfo.versionName} (build ${deviceInfo.versionCode})")
         sb.appendLine("Device: ${deviceInfo.manufacturer} ${deviceInfo.model} | Android ${deviceInfo.androidRelease} (API ${deviceInfo.sdkInt})")
         sb.appendLine("TimeZone: ${deviceInfo.timeZoneId} | Locale: ${deviceInfo.localeTag}")
+
+        val attentionLines = buildList {
+            state.deepAlarmResults.filter { it.status == SelfTestStatus.FAIL || it.status == SelfTestStatus.NEEDS_ATTENTION || it.status == SelfTestStatus.COULD_NOT_RUN }
+                .forEach { add("AD${it.number} (${it.status.name}): ${it.title} — ${it.reason}") }
+            state.autoResults.filter { it.status == SelfTestStatus.FAIL || it.status == SelfTestStatus.NEEDS_ATTENTION || it.status == SelfTestStatus.COULD_NOT_RUN }
+                .forEach { add("A${it.number} (${it.status.name}): ${it.title} — ${it.reason}") }
+            state.featureCoverage.filter { !it.covered || it.status == SelfTestStatus.FAIL || it.status == SelfTestStatus.NEEDS_ATTENTION }
+                .forEach {
+                    val tag = if (!it.covered) "NOT COVERED" else it.status.name
+                    add("${it.id} ($tag): ${it.title} — ${it.detail}")
+                }
+            state.screenTourResults.filter { it.status == SelfTestStatus.FAIL || it.status == SelfTestStatus.NEEDS_ATTENTION }
+                .forEach { add("TOUR:${it.route} (${it.status.name}): ${it.detail}") }
+        }
+        if (attentionLines.isNotEmpty()) {
+            sb.appendLine()
+            sb.appendLine("--- ATTENTION / FAILED / NOT COVERED ---")
+            attentionLines.forEach { sb.appendLine("  ! $it") }
+        }
+
         sb.appendLine()
-        sb.appendLine("--- A) Automatic Checks (${state.autoResults.size}) ---")
+        sb.appendLine("--- 1) Deep Alarm Tests AD1-AD20 (${state.deepAlarmResults.size}) ---")
+        state.deepAlarmResults.forEach { r ->
+            val ts = if (r.checkedAtMs > 0L) formatFullTime(r.checkedAtMs, zoneId) else "never"
+            sb.appendLine("AD${r.number}. ${r.title}: ${r.status.name} [$ts] — ${r.reason}")
+        }
+
+        sb.appendLine()
+        sb.appendLine("--- 2) Feature Coverage Matrix (${summary.featureCovered}/${summary.featureTotal} covered) ---")
+        state.featureCoverage.forEach { f ->
+            val tag = if (!f.covered) "NOT COVERED" else f.status.name
+            sb.appendLine("${f.id} [${f.paritySection}] ${f.title}: $tag — ${f.detail}")
+        }
+
+        sb.appendLine()
+        sb.appendLine("--- 3) Screen Tour (${state.screenTourResults.size} screens) ---")
+        state.screenTourResults.forEach { st ->
+            sb.appendLine("${st.route} (${st.title}): ${st.status.name} — ${st.detail}")
+        }
+
+        sb.appendLine()
+        sb.appendLine("--- 4) Automatic Checks A1-A13 (${state.autoResults.size}) ---")
         state.autoResults.forEach { r ->
             val ts = if (r.checkedAtMs > 0L) formatFullTime(r.checkedAtMs, zoneId) else "never"
             sb.appendLine("A${r.number}. ${r.title}: ${r.status.name} [$ts] — ${r.reason}")
         }
+
         sb.appendLine()
-        sb.appendLine("--- B) Guided Live Tests (${state.guidedTests.size}) ---")
+        sb.appendLine("--- 5) Guided Live Tests GD1-GD20 (${state.guidedTests.size}) ---")
         state.guidedTests.forEach { g ->
             val trigTs = if (g.lastTriggeredAtMs > 0L) formatFullTime(g.lastTriggeredAtMs, zoneId) else "not triggered"
-            sb.appendLine("B${g.number}. ${g.title}: ${g.overallStatus.name} [last=$trigTs]")
+            sb.appendLine("GD${g.number}. ${g.title}: ${g.overallStatus.name} [last=$trigTs]")
             g.questions.forEach { q ->
                 val ansTs = if (q.answeredAtMs > 0L) formatFullTime(q.answeredAtMs, zoneId) else "-"
                 sb.appendLine("   - ${q.prompt} -> ${q.answer.name} [$ansTs]")
             }
         }
+
         sb.appendLine()
-        sb.appendLine("--- C) My Phone Checklist (${state.checklist.size}) ---")
+        sb.appendLine("--- 6) My Phone Checklist (${state.checklist.size}) ---")
         state.checklist.forEach { item ->
             val ts = if (item.updatedAtMs > 0L) formatFullTime(item.updatedAtMs, zoneId) else "-"
-            val noteSuffix = if (item.id == CHECKLIST_C02_REBOOT_AFTER_UNLOCK && state.rebootProbe.armedAtMs > 0L) {
+            val noteSuffix = if (
+                (item.id == CHECKLIST_C02_REBOOT_AFTER_UNLOCK || item.id == CHECKLIST_C01_REBOOT_BEFORE_UNLOCK) &&
+                state.rebootProbe.armedAtMs > 0L
+            ) {
                 " | rebootProbe=${state.rebootProbe.summary}"
             } else {
                 ""
@@ -1175,9 +1613,10 @@ object SelfTestEngine {
             val safeNoteTag = if (item.note.isNotBlank()) " | hasNote=true(len=${item.note.trim().length})" else ""
             sb.appendLine("C${item.number}. ${item.title}: ${item.status.name} [$ts]$safeNoteTag$noteSuffix")
         }
+
         sb.appendLine()
         val cappedEvents = events.take(maxEvents.coerceIn(1, 100))
-        sb.appendLine("--- D) Last ${cappedEvents.size} Alarm Events (technical IDs only, zero PII) ---")
+        sb.appendLine("--- 7) Last ${cappedEvents.size} Alarm Events (technical IDs only, zero PII) ---")
         if (cappedEvents.isEmpty()) {
             sb.appendLine("  (none)")
         } else {
@@ -1190,6 +1629,11 @@ object SelfTestEngine {
                 sb.appendLine("  [$ts] $safeType ($safeId)$detSuffix")
             }
         }
+
+        sb.appendLine()
+        sb.appendLine("--- 8) Crash Log Tail ---")
+        val crash = state.lastCrashSummary?.takeIf { it.isNotBlank() } ?: "No uncaught crashes recorded."
+        sb.appendLine(crash)
         return sb.toString().trimEnd()
     }
 
@@ -1230,7 +1674,7 @@ object SelfTestEngine {
         sb.appendLine()
         sb.appendLine("- **Build Identity:** ${deviceInfo.resolvedBuildInfoLine()}")
         sb.appendLine("- **Generated:** ${formatFullTime(nowMs, zoneId)}")
-        sb.appendLine("- **Summary:** ${summary.headline} (Auto ${summary.autoPassed}/${summary.autoTotal}, Guided ${summary.guidedPassed}/${summary.guidedTotal}, Checklist ${summary.checklistPassed}/${summary.checklistTotal})")
+        sb.appendLine("- **Summary:** ${summary.fullChecklistHeadline}")
         sb.appendLine("- **App:** v${deviceInfo.versionName} (build ${deviceInfo.versionCode})")
         sb.appendLine("- **Device:** ${deviceInfo.manufacturer} ${deviceInfo.model} | Android ${deviceInfo.androidRelease} (API ${deviceInfo.sdkInt})")
         sb.appendLine("- **TimeZone / Locale:** ${deviceInfo.timeZoneId} | ${deviceInfo.localeTag}")
@@ -1245,7 +1689,27 @@ object SelfTestEngine {
             sb.appendLine("- **Trigger Drift:** ${inspector.recentDriftSummary}")
             sb.appendLine()
         }
-        sb.appendLine("## A) Automatic Device Checks (${state.autoResults.size})")
+        sb.appendLine("## 1) Deep Alarm Tests AD1-AD20 (${summary.deepPassed}/${summary.deepTotal})")
+        sb.appendLine("| # | Test | Status | Detail |")
+        sb.appendLine("|---|---|---|---|")
+        state.deepAlarmResults.forEach { r ->
+            sb.appendLine("| AD${r.number} | ${r.title.replace("|", "/")} | ${r.status.name} | ${r.reason.replace("|", "/")} |")
+        }
+        sb.appendLine()
+        sb.appendLine("## 2) Feature Coverage Table (${summary.featureCovered}/${summary.featureTotal})")
+        sb.appendLine("| Feature | Section | Coverage | Status | Detail |")
+        sb.appendLine("|---|---|---|---|---|")
+        state.featureCoverage.forEach { f ->
+            val cov = if (f.covered) "COVERED" else "**NOT COVERED**"
+            sb.appendLine("| ${f.id} | ${f.paritySection} | $cov | ${f.status.name} | ${f.detail.replace("|", "/")} |")
+        }
+        sb.appendLine()
+        sb.appendLine("## 3) Screen Tour (${summary.tourPassed}/${summary.tourTotal})")
+        state.screenTourResults.forEach { st ->
+            sb.appendLine("- **${st.route}** (${st.title}): `${st.status.name}` — ${st.detail}")
+        }
+        sb.appendLine()
+        sb.appendLine("## 4) Automatic Device Checks (${state.autoResults.size})")
         sb.appendLine("| # | Check | Status | Checked | Detail |")
         sb.appendLine("|---|---|---|---|---|")
         state.autoResults.forEach { r ->
@@ -1253,16 +1717,16 @@ object SelfTestEngine {
             sb.appendLine("| A${r.number} | ${r.title.replace("|", "/")} | ${r.status.name} | $ts | ${r.reason.replace("|", "/")} |")
         }
         sb.appendLine()
-        sb.appendLine("## B) Guided Live Phone Tests (${state.guidedTests.size})")
+        sb.appendLine("## 5) Guided Live Phone Tests GD1-GD20 (${state.guidedTests.size})")
         state.guidedTests.forEach { g ->
             val trigTs = if (g.lastTriggeredAtMs > 0L) formatFullTime(g.lastTriggeredAtMs, zoneId) else "not triggered"
-            sb.appendLine("- **B${g.number}. ${g.title}**: `${g.overallStatus.name}` (last: $trigTs)")
+            sb.appendLine("- **GD${g.number}. ${g.title}**: `${g.overallStatus.name}` (last: $trigTs)")
             g.questions.forEach { q ->
                 sb.appendLine("  - ${q.prompt} -> `${q.answer.name}`")
             }
         }
         sb.appendLine()
-        sb.appendLine("## C) My Phone Checklist (${state.checklist.size})")
+        sb.appendLine("## 6) My Phone Checklist (${state.checklist.size})")
         state.checklist.forEach { item ->
             val ts = if (item.updatedAtMs > 0L) formatFullTime(item.updatedAtMs, zoneId) else "-"
             val safeNoteTag = if (item.note.isNotBlank()) " | hasNote=true(len=${item.note.trim().length})" else ""
@@ -1270,7 +1734,7 @@ object SelfTestEngine {
         }
         sb.appendLine()
         val cappedEvents = events.take(maxEvents.coerceIn(1, 100))
-        sb.appendLine("## D) Last ${cappedEvents.size} Alarm Events (Technical Only, Zero PII)")
+        sb.appendLine("## 7) Last ${cappedEvents.size} Alarm Events (Technical Only, Zero PII)")
         if (cappedEvents.isEmpty()) {
             sb.appendLine("_None_")
         } else {
@@ -1283,6 +1747,11 @@ object SelfTestEngine {
                 sb.appendLine("- `$ts` **$safeType** (`$safeId`)$detSuffix")
             }
         }
+        sb.appendLine()
+        sb.appendLine("## 8) Crash Log Tail")
+        sb.appendLine("```")
+        sb.appendLine(state.lastCrashSummary?.takeIf { it.isNotBlank() } ?: "No uncaught crashes recorded.")
+        sb.appendLine("```")
         return sb.toString().trimEnd()
     }
 
@@ -1309,7 +1778,6 @@ object SelfTestEngine {
                 detail = AlarmEventDiagnosticPolicy.sanitizeTechnicalDetail(ev.detail)
             )
         }
-        // Never export free-form checklist personal notes in shareable JSON
         val sanitizedChecklist = state.checklist.map { item ->
             val noteFlag = if (item.note.isNotBlank()) ";hasNote=true(len=${item.note.trim().length})" else ""
             "C${item.number}:${item.id}:${item.status.name}$noteFlag"
@@ -1319,8 +1787,16 @@ object SelfTestEngine {
             generatedAtMs = nowMs,
             generatedAtIso = Instant.ofEpochMilli(nowMs).toString(),
             headline = summary.headline,
+            fullChecklistHeadline = summary.fullChecklistHeadline,
             autoPassed = summary.autoPassed,
             autoTotal = summary.autoTotal,
+            deepPassed = summary.deepPassed,
+            deepTotal = summary.deepTotal,
+            featureCovered = summary.featureCovered,
+            featureTotal = summary.featureTotal,
+            featurePassed = summary.featurePassed,
+            tourPassed = summary.tourPassed,
+            tourTotal = summary.tourTotal,
             guidedPassed = summary.guidedPassed,
             guidedTotal = summary.guidedTotal,
             checklistPassed = summary.checklistPassed,
@@ -1334,11 +1810,15 @@ object SelfTestEngine {
             timeZoneId = deviceInfo.timeZoneId,
             localeTag = deviceInfo.localeTag,
             autoResults = state.autoResults,
+            deepAlarmResults = state.deepAlarmResults,
+            featureCoverage = state.featureCoverage,
+            screenTourResults = state.screenTourResults,
             guidedTests = state.guidedTests,
             checklistStatuses = sanitizedChecklist,
             rebootProbe = state.rebootProbe,
             inspector = inspector,
-            recentEvents = cappedEvents
+            recentEvents = cappedEvents,
+            lastCrashSummary = state.lastCrashSummary
         )
         return prettyExportJson.encodeToString(payload)
     }

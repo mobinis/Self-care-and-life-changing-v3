@@ -128,4 +128,21 @@ class NativeIdentityContractTest {
         assertTrue(mdReport.startsWith(buildLine))
         assertTrue(jsonReport.contains("\"buildInfoLine\": \"$buildLine\""))
     }
+
+    @Test
+    fun selfTestSectionAndMainActivityExposeFullSection2Controls() {
+        val appDir = resolveNativeAppDir()
+        val selfTestSection = File(appDir, "src/main/java/com/selfcarehero/nativeapp/ui/screens/SelfTestSection.kt").readText()
+        assertTrue(selfTestSection.contains("Run everything"))
+        assertTrue(selfTestSection.contains("NOT COVERED"))
+        assertTrue(selfTestSection.contains("PROGRAMMATIC SCREEN TOUR"))
+        assertTrue(selfTestSection.contains("DEEP ALARM TESTS AD1-AD20"))
+        assertTrue(selfTestSection.contains("GUIDED LIVE PHONE TESTS GD1-GD20"))
+        assertTrue(selfTestSection.contains("MY PHONE CHECKLIST C1-C18"))
+        assertTrue(selfTestSection.contains("Intent.ACTION_SEND"))
+
+        val mainActivity = File(appDir, "src/main/java/com/selfcarehero/nativeapp/MainActivity.kt").readText()
+        assertTrue(mainActivity.contains("confirmScreenTourRouteRendered"))
+        assertTrue(mainActivity.contains("Crash Recovery Report"))
+    }
 }
