@@ -119,7 +119,7 @@ object AlarmEventDiagnosticPolicy {
         maxEventsInReport: Int = 60
     ): String {
         val sb = StringBuilder()
-        sb.appendLine("=== Self-Care Hero Alarm Diagnostic Log (Zero Personal Data) ===")
+        sb.appendLine("=== Cairn Native Alarm Diagnostic Log (Zero Personal Data) ===")
         sb.appendLine("Device: ${summary.manufacturer} ${summary.model} | Android API ${summary.sdkInt} | App ${summary.appVersion}")
         sb.appendLine("Health Checks:")
         sb.appendLine("  notificationsPermission=${summary.notificationsGranted}, osNotifications=${summary.notificationsEnabledInSystem}")

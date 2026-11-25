@@ -1,4 +1,4 @@
-# Self-Care Hero / BloomQuest — Ink & Ember Design Tokens
+# Cairn — Ink & Ember Design Tokens
 
 **Status:** Canonical UI Token Specification  
 **Applies To:** All unlocked web screens, components, sheets, modals, and charts (`src/`).  

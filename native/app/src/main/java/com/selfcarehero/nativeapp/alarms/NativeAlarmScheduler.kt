@@ -713,11 +713,12 @@ class NativeAlarmScheduler(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notifId = (AlarmNextTriggerCalculator.stableRequestCode("missed:$uniqueKey") % 800_000) + 100_000
+        val fallbackText = detailText.ifBlank { "Missed: $title. Pick it up whenever you are ready." }
         val notif = NotificationCompat.Builder(appContext, AlarmChannelManager.CHANNEL_MISSED_ALARMS)
-            .setSmallIcon(R.drawable.ic_stat_sanctuary)
-            .setContentTitle("Missed alarm: $title")
-            .setContentText(detailText.ifBlank { "Scheduled alarm did not ring on time." })
-            .setStyle(NotificationCompat.BigTextStyle().bigText(detailText.ifBlank { "Scheduled alarm did not ring on time." }))
+            .setSmallIcon(R.drawable.ic_stat_cairn)
+            .setContentTitle("Cairn · Missed: $title")
+            .setContentText(fallbackText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(fallbackText))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)

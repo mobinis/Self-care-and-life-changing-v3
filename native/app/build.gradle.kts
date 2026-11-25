@@ -36,14 +36,14 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.aistudio.selfcarehero.kzpvqw.native"
+        applicationId = "io.github.mobinis.cairn"
         minSdk = 26
         targetSdk = 36
         versionCode = 4
         versionName = "3.0.0-rebootfix"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "APP_DISPLAY_NAME", "\"Self-Care Hero Native\"")
+        buildConfigField("String", "APP_DISPLAY_NAME", "\"Cairn\"")
         buildConfigField("String", "BUILD_TYPE_LABEL", "\"Native build\"")
         buildConfigField("String", "BUILD_TIME_UTC", "\"$nativeBuildTimeUtc\"")
         buildConfigField("String", "SOURCE_HASH", "\"$nativeSourceHash\"")
@@ -121,6 +121,7 @@ ksp {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)

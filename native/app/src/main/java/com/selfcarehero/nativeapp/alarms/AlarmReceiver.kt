@@ -43,7 +43,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 val uniqueKey = intent.getStringExtra(EXTRA_UNIQUE_KEY) ?: ""
                 val sourceId = intent.getStringExtra(EXTRA_SOURCE_ID) ?: "alarm"
                 val sourceType = intent.getStringExtra(EXTRA_SOURCE_TYPE) ?: "multi_day_alarm"
-                val title = intent.getStringExtra(EXTRA_TITLE) ?: "Self-Care Reminder"
+                val title = intent.getStringExtra(EXTRA_TITLE) ?: "Cairn"
                 val message = intent.getStringExtra(EXTRA_MESSAGE) ?: "Time for your scheduled check-in."
                 val deliveryMode = intent.getStringExtra(EXTRA_DELIVERY_MODE) ?: "normal"
                 val snoozeMins = intent.getIntExtra(EXTRA_SNOOZE_MINUTES, 10)
@@ -284,8 +284,8 @@ class AlarmReceiver : BroadcastReceiver() {
         val dismissPi = buildActionPi(context, ACTION_DISMISS, requestCode + 60_000, uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
 
         val notification = NotificationCompat.Builder(context, AlarmChannelManager.CHANNEL_HARD_ALARMS)
-            .setSmallIcon(R.drawable.ic_stat_sanctuary)
-            .setContentTitle("🚨 $title")
+            .setSmallIcon(R.drawable.ic_stat_cairn)
+            .setContentTitle(title)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -334,7 +334,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val snoozePi = buildActionPi(context, ACTION_SNOOZE, requestCode + 50_000, uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
 
         val notification = NotificationCompat.Builder(context, AlarmChannelManager.CHANNEL_NORMAL_REMINDERS)
-            .setSmallIcon(R.drawable.ic_stat_sanctuary)
+            .setSmallIcon(R.drawable.ic_stat_cairn)
             .setContentTitle(title)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))

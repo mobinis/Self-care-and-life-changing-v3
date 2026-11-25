@@ -58,7 +58,7 @@ class SelfCareHeroWidgetProvider : AppWidgetProvider() {
                     val views = RemoteViews(appContext.packageName, R.layout.widget_self_care_hero)
                     views.setTextViewText(
                         R.id.widget_title,
-                        "🌿 Self-Care Hero • Lvl ${prog.level}"
+                        "Cairn • Lvl ${prog.level}"
                     )
                     views.setTextViewText(
                         R.id.widget_stats,

@@ -35,7 +35,7 @@ class AlarmRingingService : Service() {
     private val autoSilenceHandler = Handler(Looper.getMainLooper())
     private var currentNotifId: Int = DEFAULT_RINGING_NOTIF_ID
     private var currentUniqueKey: String = ""
-    private var currentTitle: String = "Self-Care Hard Alarm"
+    private var currentTitle: String = "Cairn"
     private var currentMessage: String = "Tap to complete or log friction reason."
     private var currentSourceId: String = ""
     private var currentCustomAudioUrl: String? = null
@@ -87,8 +87,8 @@ class AlarmRingingService : Service() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             val silentNotification = NotificationCompat.Builder(applicationContext, AlarmChannelManager.CHANNEL_HARD_ALARMS)
-                .setSmallIcon(R.drawable.ic_stat_sanctuary)
-                .setContentTitle("AD14 Silent Service Probe")
+                .setSmallIcon(R.drawable.ic_stat_cairn)
+                .setContentTitle("Cairn · AD14 Silent Service Probe")
                 .setContentText("Verifying Android foreground service & mediaPlayback type...")
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -114,7 +114,7 @@ class AlarmRingingService : Service() {
         val sourceId = intent?.getStringExtra(AlarmReceiver.EXTRA_SOURCE_ID) ?: "hard_alarm"
         val uniqueKey = intent?.getStringExtra(AlarmReceiver.EXTRA_UNIQUE_KEY) ?: "active:$sourceId"
         val sourceType = intent?.getStringExtra(AlarmReceiver.EXTRA_SOURCE_TYPE) ?: "multi_day_alarm"
-        val title = intent?.getStringExtra(AlarmReceiver.EXTRA_TITLE) ?: "Self-Care Hard Alarm"
+        val title = intent?.getStringExtra(AlarmReceiver.EXTRA_TITLE) ?: "Cairn"
         val message = intent?.getStringExtra(AlarmReceiver.EXTRA_MESSAGE)
             ?: "Full-Screen Intent alarm active. Complete or log friction to dismiss."
         val deliveryMode = intent?.getStringExtra(AlarmReceiver.EXTRA_DELIVERY_MODE) ?: "hard"
@@ -250,8 +250,8 @@ class AlarmRingingService : Service() {
         )
 
         val notification = NotificationCompat.Builder(applicationContext, AlarmChannelManager.CHANNEL_HARD_ALARMS)
-            .setSmallIcon(R.drawable.ic_stat_sanctuary)
-            .setContentTitle("🚨 $title")
+            .setSmallIcon(R.drawable.ic_stat_cairn)
+            .setContentTitle(title)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -357,11 +357,12 @@ class AlarmRingingService : Service() {
 
     private fun postMissedAlarmNotification(missedNotifId: Int, title: String, detailText: String) {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val bodyText = detailText.ifBlank { "Missed: $title. Pick it up whenever you are ready." }
         val missedNotif = NotificationCompat.Builder(applicationContext, AlarmChannelManager.CHANNEL_MISSED_ALARMS)
-            .setSmallIcon(R.drawable.ic_stat_sanctuary)
-            .setContentTitle("Missed alarm: $title")
-            .setContentText(detailText)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(detailText))
+            .setSmallIcon(R.drawable.ic_stat_cairn)
+            .setContentTitle("Cairn · Missed: $title")
+            .setContentText("Missed: $title. Pick it up whenever you are ready.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText(bodyText))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)

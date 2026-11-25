@@ -31,7 +31,7 @@ class SelfTestEngineAndReportTest {
         model = "Pixel 9",
         timeZoneId = "UTC",
         localeTag = "en-US",
-        buildInfoLine = "Self-Care Hero Native | Native build | v3.0.0 (3) | 2026-11-25T12:00:00Z | test1234"
+        buildInfoLine = "Cairn Native · v3.0.0 (3) · 2026-11-25T12:00:00Z · test1234"
     )
 
     @Test
@@ -402,7 +402,7 @@ class SelfTestEngineAndReportTest {
             nowMs = now,
             zoneId = ZoneId.of("UTC")
         )
-        assertTrue(md.contains("# Self-Care Hero Native Diagnostics Report"))
+        assertTrue(md.contains("# Cairn Native Diagnostics Report"))
         assertTrue(md.contains("Live Schedule Inspector"))
         assertTrue(md.contains("1) Deep Alarm Tests AD1-AD20"))
         assertTrue(md.contains("2) Feature Coverage Table"))

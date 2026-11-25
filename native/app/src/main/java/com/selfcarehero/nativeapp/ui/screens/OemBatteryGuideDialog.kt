@@ -64,8 +64,8 @@ private val OEM_GUIDE_ENTRIES = listOf(
         summary = "One UI moves unused or battery-optimized apps into Sleeping / Deep Sleeping Apps, stopping alarms and background services.",
         steps = listOf(
             "App Info -> Battery -> select Unrestricted.",
-            "Settings -> Battery -> Background usage limits -> turn OFF 'Put unused apps to sleep' or add Self-Care Hero to 'Never auto sleeping apps'.",
-            "Settings -> Battery -> Adaptive battery / Sleeping apps -> ensure Self-Care Hero is NOT listed under Sleeping or Deep sleeping apps."
+            "Settings -> Battery -> Background usage limits -> turn OFF 'Put unused apps to sleep' or add Cairn to 'Never auto sleeping apps'.",
+            "Settings -> Battery -> Adaptive battery / Sleeping apps -> ensure Cairn is NOT listed under Sleeping or Deep sleeping apps."
         )
     ),
     OemGuideEntry(
@@ -85,7 +85,7 @@ private val OEM_GUIDE_ENTRIES = listOf(
         steps = listOf(
             "App Info -> Battery usage -> turn ON 'Allow foreground activity' and 'Allow background activity'.",
             "App Info -> Battery usage -> enable 'Allow auto launch' (Auto-launch apps).",
-            "Recent Apps -> swipe down or tap menu on Self-Care Hero -> Lock card if available."
+            "Recent Apps -> swipe down or tap menu on Cairn -> Lock card if available."
         )
     ),
     OemGuideEntry(
@@ -93,8 +93,8 @@ private val OEM_GUIDE_ENTRIES = listOf(
         brandLabel = "Vivo / iQOO",
         summary = "FuntouchOS / OriginOS stops alarms if High Background Power Consumption is blocked.",
         steps = listOf(
-            "App Info -> Battery -> select 'Unrestricted' (or Settings -> Battery -> High background power consumption -> turn ON Self-Care Hero).",
-            "iManager -> App management -> Autostart -> enable Self-Care Hero.",
+            "App Info -> Battery -> select 'Unrestricted' (or Settings -> Battery -> High background power consumption -> turn ON Cairn).",
+            "iManager -> App management -> Autostart -> enable Cairn.",
             "App Info -> Permissions -> allow floating/lockscreen notifications if shown."
         )
     ),
@@ -103,7 +103,7 @@ private val OEM_GUIDE_ENTRIES = listOf(
         brandLabel = "Huawei / Honor",
         summary = "EMUI / MagicOS PowerGenie aggressively kills background alarms under automatic App Launch management.",
         steps = listOf(
-            "Settings -> Battery -> App launch -> find Self-Care Hero -> switch from 'Manage automatically' to 'Manage manually'.",
+            "Settings -> Battery -> App launch -> find Cairn -> switch from 'Manage automatically' to 'Manage manually'.",
             "Enable all three manual toggles: Auto-launch, Secondary launch, and Run in background.",
             "Settings -> Apps -> App info -> Battery -> ensure Power usage alerts / launch stays unrestricted."
         )
@@ -114,7 +114,7 @@ private val OEM_GUIDE_ENTRIES = listOf(
         summary = "OxygenOS aggressive battery optimization & Sleep Standby Optimization can hold alarms until the screen turns on.",
         steps = listOf(
             "App Info -> Battery usage -> allow Background activity and Auto-launch.",
-            "Settings -> Battery -> More battery settings -> Optimize battery use -> set Self-Care Hero to 'Don't optimize'.",
+            "Settings -> Battery -> More battery settings -> Optimize battery use -> set Cairn to 'Don't optimize'.",
             "Turn OFF 'Sleep standby optimization' under Advanced battery settings if morning alarms arrive late."
         )
     ),

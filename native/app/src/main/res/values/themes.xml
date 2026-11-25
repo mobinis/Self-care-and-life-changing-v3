@@ -3,4 +3,10 @@
     <style name="Theme.SelfCareHeroNative" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/sage_canvas_light</item>
     </style>
+
+    <style name="Theme.Cairn.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.SelfCareHeroNative</item>
+    </style>
 </resources>

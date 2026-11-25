@@ -7,7 +7,7 @@ import org.junit.Test
 class SkeletonSanityTest {
     @Test
     fun buildConfigUsesCleanNativePackageSuffix() {
-        assertEquals("com.aistudio.selfcarehero.kzpvqw.native", BuildConfig.APPLICATION_ID)
+        assertEquals("io.github.mobinis.cairn", BuildConfig.APPLICATION_ID)
         assertTrue(BuildConfig.VERSION_NAME.startsWith("3.0.0"))
         assertTrue(BuildConfig.VERSION_CODE >= 1)
     }

@@ -62,8 +62,8 @@ import kotlinx.coroutines.withContext
 @Composable
 fun PinLockGateScreen(
     modifier: Modifier = Modifier,
-    title: String = "Self-Care Hero",
-    subtitle: String = "Enter your 4-digit PIN to access your sanctuary",
+    title: String = "Cairn",
+    subtitle: String = "Enter your 4-digit PIN to unlock",
     storedHash: String,
     lockoutState: PinLockoutState = PinLockoutState(),
     biometricEnabled: Boolean = false,

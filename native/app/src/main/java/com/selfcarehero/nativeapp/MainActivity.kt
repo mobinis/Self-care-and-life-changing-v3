@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -80,7 +81,7 @@ import com.selfcarehero.nativeapp.ui.screens.UrgeSurfingScreen
 import com.selfcarehero.nativeapp.ui.theme.SelfCareHeroNativeTheme
 
 object NativeCoreMetadata {
-    const val CHUNK_LABEL = "Chunk 2/3/4 — Native Core, Full Compose Sanctuary & Signed Release (v3.0.0)"
+    const val CHUNK_LABEL = "Chunk 2/3/4 — Native Core, Full Compose Cairn & Signed Release (v3.0.0)"
     const val PERMISSION_PROFILE = "Alarms + Notifications + Full-Screen Intent (zero SYSTEM_ALERT_WINDOW)"
 }
 
@@ -88,6 +89,7 @@ class MainActivity : FragmentActivity() {
     private val pendingOpenRoute = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         pendingOpenRoute.value = intent?.getStringExtra(EXTRA_OPEN_ROUTE)
@@ -193,7 +195,7 @@ private fun SanctuaryAppRoot(
 
         if (requiresAppLaunchPin) {
             PinLockGateScreen(
-                title = "Self-Care Hero Sanctuary",
+                title = "Cairn",
                 subtitle = "Enter your 4-digit PIN to unlock",
                 storedHash = appState.pinHash,
                 lockoutState = PinLockoutState(
@@ -444,7 +446,7 @@ private fun SanctuaryAppRoot(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             Button(
                                 onClick = {
-                                    createEncryptedBackupLauncher.launch("selfcare-hero-backup-${DateTimeUtils.todayStr()}.scb")
+                                    createEncryptedBackupLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.scb")
                                 },
                                 enabled = hubPassphrase.length >= 6,
                                 modifier = Modifier.weight(1f)
@@ -461,7 +463,7 @@ private fun SanctuaryAppRoot(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             OutlinedButton(
                                 onClick = {
-                                    createBackupLauncher.launch("selfcare-hero-native-${DateTimeUtils.todayStr()}.json")
+                                    createBackupLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.json")
                                 },
                                 modifier = Modifier.weight(1f)
                             ) { Text("Export JSON") }

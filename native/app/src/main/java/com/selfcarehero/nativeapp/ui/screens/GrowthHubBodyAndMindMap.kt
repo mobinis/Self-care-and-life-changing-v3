@@ -79,6 +79,12 @@ import com.selfcarehero.nativeapp.domain.WorkoutRoutineExercise
 import com.selfcarehero.nativeapp.domain.WorkoutRoutineTemplate
 import com.selfcarehero.nativeapp.domain.WorkoutSet
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.theme.CairnPillarBody
+import com.selfcarehero.nativeapp.ui.theme.CairnPillarBuild
+import com.selfcarehero.nativeapp.ui.theme.CairnPillarCare
+import com.selfcarehero.nativeapp.ui.theme.CairnPillarFaith
+import com.selfcarehero.nativeapp.ui.theme.CairnPillarLearn
+import com.selfcarehero.nativeapp.ui.theme.CairnPillarMind
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
@@ -124,12 +130,12 @@ fun MindMapOrbitalCanvasSection(
 
     val pillarColors = remember {
         mapOf(
-            "learn" to Color(0xFF3B82F6),
-            "build" to Color(0xFFE5A93C),
-            "body" to Color(0xFF3D7D62),
-            "mind" to Color(0xFF8B5CF6),
-            "care" to Color(0xFF14B8A6),
-            "faith" to Color(0xFFF59E0B)
+            "learn" to CairnPillarLearn,
+            "build" to CairnPillarBuild,
+            "body" to CairnPillarBody,
+            "mind" to CairnPillarMind,
+            "care" to CairnPillarCare,
+            "faith" to CairnPillarFaith
         )
     }
 
@@ -139,7 +145,7 @@ fun MindMapOrbitalCanvasSection(
 
         if (pillarFilter != "all" && visiblePillars.size == 1) {
             val focused = visiblePillars.first()
-            val cColor = pillarColors[focused.id] ?: Color(0xFF3D7D62)
+            val cColor = pillarColors[focused.id] ?: CairnPillarBody
             list.add(
                 OrbitalLayoutNode(
                     id = focused.id,
@@ -179,13 +185,13 @@ fun MindMapOrbitalCanvasSection(
             list.add(
                 OrbitalLayoutNode(
                     id = "sanctuary_core",
-                    label = "Sanctuary",
+                    label = "Cairn",
                     emoji = "🌟",
                     kind = "center",
                     x = 0f,
                     y = 0f,
                     radius = 34f,
-                    color = Color(0xFF3D7D62)
+                    color = CairnPillarBody
                 )
             )
             val pCount = max(1, visiblePillars.size)
@@ -194,7 +200,7 @@ fun MindMapOrbitalCanvasSection(
                 val pAngle = (pIdx * (2.0 * PI) / pCount) - PI / 2.0
                 val px = (pillarRingRadius * cos(pAngle)).toFloat()
                 val py = (pillarRingRadius * sin(pAngle)).toFloat()
-                val pColor = pillarColors[pillar.id] ?: Color(0xFF3D7D62)
+                val pColor = pillarColors[pillar.id] ?: CairnPillarBody
                 list.add(
                     OrbitalLayoutNode(
                         id = pillar.id,

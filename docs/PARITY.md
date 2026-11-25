@@ -1,4 +1,4 @@
-# Self-Care Hero (BloomQuest) — Native Rewrite Parity Checklist
+# Cairn (Self-Care Hero Project) — Native Rewrite Parity Checklist
 
 **Source of Truth Audited:** `src/` (TypeScript/React v1.9.0 / Schema v23, 201 tests across 29 suites)  
 **Target Stack:** Kotlin + Jetpack Compose (Material 3) + Room + DataStore + AlarmManager + Storage Access Framework in `native/`  

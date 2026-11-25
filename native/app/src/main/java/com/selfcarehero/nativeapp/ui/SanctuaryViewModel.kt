@@ -507,14 +507,14 @@ class SanctuaryViewModel(
     fun toggleMvdMode() {
         val currentMvd = appState.value.mvdModeEnabled == true
         val next = !currentMvd
-        updateState(toast = if (next) "🛡️ MVD Essentials Mode ON" else "✨ Full Sanctuary Mode Restored") { s ->
+        updateState(toast = if (next) "🛡️ MVD Essentials Mode ON" else "✨ Standard View Restored") { s ->
             s.copy(mvdModeEnabled = next, lowEnergyMode = next)
         }
     }
 
     fun toggleLowEnergy() {
         val next = !appState.value.lowEnergyMode
-        updateState(toast = if (next) "🔋 Low-Energy Sanctuary Active" else "⚡ Standard Energy Mode") { s ->
+        updateState(toast = if (next) "🔋 Low-Energy Mode Active" else "⚡ Standard Energy Mode") { s ->
             s.copy(lowEnergyMode = next)
         }
     }
@@ -1932,7 +1932,7 @@ class SanctuaryViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             repository.settingsStore.setProfileAndTheme(prefs.value.userName, presetName)
         }
-        updateState(toast = "Updated sanctuary theme ($presetName)") { s ->
+        updateState(toast = "Updated theme ($presetName)") { s ->
             s.copy(themePersonalization = nextTheme)
         }
     }
@@ -1994,7 +1994,7 @@ class SanctuaryViewModel(
             repository.persistFullState(fresh)
             scheduler.scheduleAllFromRoom()
             refreshAlarmHealthInternal()
-            showToast("🔄 Sanctuary reset to clean v24 starter state")
+            showToast("🔄 Reset to clean v24 starter state")
         }
     }
 
@@ -2014,7 +2014,7 @@ class SanctuaryViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val json = repository.buildNativeExportJson()
             safManager.writeUtf8ToUri(uri, json).onSuccess { bytes ->
-                showToast("📥 Exported native JSON ($bytes bytes)")
+                showToast("📥 Backup saved ($bytes bytes). Keep the file somewhere safe.")
             }.onFailure { err ->
                 showToast("Export failed: ${err.message}")
             }
@@ -2027,7 +2027,7 @@ class SanctuaryViewModel(
                 val archiveBytes = repository.buildEncryptedArchiveBytes(passphrase)
                 safManager.writeBytesToUri(uri, archiveBytes).getOrThrow()
             }.onSuccess { bytes ->
-                showToast("🔐 Exported AES-256 encrypted .scb archive ($bytes bytes)")
+                showToast("🔐 Encrypted backup saved ($bytes bytes). Keep the file somewhere safe.")
             }.onFailure { err ->
                 showToast("Encrypted export failed: ${err.message}")
             }
@@ -2122,7 +2122,7 @@ class SanctuaryViewModel(
                 repository.persistFullState(restored, importSource = "encrypted_sync_token")
                 scheduler.scheduleAllFromRoom()
                 refreshAlarmHealth()
-                showToast("🔓 Decrypted & restored sanctuary! (Restore point saved)")
+                showToast("🔓 Decrypted & restored! (Restore point saved)")
                 sendWidgetUpdateBroadcast()
             }.onFailure { err ->
                 showToast("Decrypt failed: ${err.message}")

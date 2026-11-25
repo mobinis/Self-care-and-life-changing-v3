@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
+import com.selfcarehero.nativeapp.ui.theme.CairnFocusOrange
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.performIfEnabled
 
@@ -124,11 +125,16 @@ fun SanctuaryHeaderBar(
                         Surface(
                             modifier = Modifier.size(40.dp),
                             shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f))
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text("🪷", fontSize = 20.sp)
+                                CairnMark(
+                                    size = 28.dp,
+                                    emberTopStone = false,
+                                    isDark = isDarkMode,
+                                    description = "Cairn"
+                                )
                             }
                         }
                         Column(modifier = Modifier.weight(1f)) {
@@ -137,7 +143,7 @@ fun SanctuaryHeaderBar(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = "Self-Care Hero",
+                                    text = "Cairn",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Black,
                                     maxLines = 1,
@@ -340,7 +346,7 @@ fun SanctuaryHeaderBar(
                             )
                             if (appState.pinLockEnabled) {
                                 DropdownMenuItem(
-                                    text = { Text("Lock Sanctuary Now") },
+                                    text = { Text("Lock App Now") },
                                     onClick = { moreExpanded = false; onLockApp() }
                                 )
                             }
@@ -432,7 +438,7 @@ fun SanctuaryBottomBar(
                         onOpenSpeedDial()
                     },
                     shape = CircleShape,
-                    containerColor = Color(0xFFF97316),
+                    containerColor = CairnFocusOrange,
                     contentColor = Color.White,
                     elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
                     modifier = Modifier

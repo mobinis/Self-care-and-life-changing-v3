@@ -78,6 +78,8 @@ import com.selfcarehero.nativeapp.domain.SelfTestInspectorSnapshot
 import com.selfcarehero.nativeapp.domain.SelfTestStatus
 import com.selfcarehero.nativeapp.domain.SelfTestSummary
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.theme.CairnStatusPass
+import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -362,7 +364,7 @@ private fun SelfTestSummaryCard(
                         val txt = onBuildCopyReport()
                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "Self-Care Hero Native Self-Test Report")
+                            putExtra(Intent.EXTRA_SUBJECT, "Cairn Native Self-Test Report")
                             putExtra(Intent.EXTRA_TEXT, txt)
                         }
                         runCatching {
@@ -379,7 +381,7 @@ private fun SelfTestSummaryCard(
                 }
                 OutlinedButton(
                     onClick = {
-                        exportJsonLauncher.launch("selfcare-hero-selftest-${DateTimeUtils.todayStr()}.json")
+                        exportJsonLauncher.launch("cairn-selftest-${DateTimeUtils.todayStr()}.json")
                     },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
@@ -387,7 +389,7 @@ private fun SelfTestSummaryCard(
                 }
                 OutlinedButton(
                     onClick = {
-                        exportMdLauncher.launch("selfcare-hero-selftest-${DateTimeUtils.todayStr()}.md")
+                        exportMdLauncher.launch("cairn-selftest-${DateTimeUtils.todayStr()}.md")
                     },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
@@ -479,7 +481,7 @@ private fun FeatureCoverageCard(
                 text = "FEATURE TEST REGISTRY (${summary.featureCovered} of ${summary.featureTotal} features covered)",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Black,
-                color = if (uncoveredOrFailed.isNotEmpty()) MaterialTheme.colorScheme.error else Color(0xFF1E7E4E)
+                color = if (uncoveredOrFailed.isNotEmpty()) MaterialTheme.colorScheme.error else CairnStatusPass
             )
             LinearProgressIndicator(
                 progress = { progress },
@@ -495,8 +497,8 @@ private fun FeatureCoverageCard(
                 val isUncovered = !feat.covered
                 val badgeColor = when {
                     isUncovered || feat.status == SelfTestStatus.FAIL -> MaterialTheme.colorScheme.error
-                    feat.status == SelfTestStatus.PASS -> Color(0xFF1E7E4E)
-                    else -> Color(0xFFB76E00)
+                    feat.status == SelfTestStatus.PASS -> CairnStatusPass
+                    else -> CairnStatusWarn
                 }
                 val badgeText = if (isUncovered) "NOT COVERED" else feat.status.name
                 Surface(
@@ -968,7 +970,7 @@ private fun SelfTestChecklistCard(
 ) {
     var noteDraft by remember(item.id) { mutableStateOf(item.note) }
     val statusColor = when (item.status) {
-        ChecklistStatus.PASS -> Color(0xFF1E7E4E)
+        ChecklistStatus.PASS -> CairnStatusPass
         ChecklistStatus.FAIL -> MaterialTheme.colorScheme.error
         ChecklistStatus.NOT_TRIED -> MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -1098,9 +1100,9 @@ private fun StatusIcon(status: SelfTestStatus, tint: Color) {
 
 @Composable
 private fun statusColorAndLabel(status: SelfTestStatus): Pair<Color, String> = when (status) {
-    SelfTestStatus.PASS -> Color(0xFF1E7E4E) to "PASS"
+    SelfTestStatus.PASS -> CairnStatusPass to "PASS"
     SelfTestStatus.FAIL -> MaterialTheme.colorScheme.error to "FAIL"
-    SelfTestStatus.NEEDS_ATTENTION -> Color(0xFFB76E00) to "NEEDS ATTENTION"
+    SelfTestStatus.NEEDS_ATTENTION -> CairnStatusWarn to "NEEDS ATTENTION"
     SelfTestStatus.COULD_NOT_RUN -> MaterialTheme.colorScheme.error to "COULD NOT RUN"
     SelfTestStatus.NOT_RUN -> MaterialTheme.colorScheme.onSurfaceVariant to "NOT RUN"
 }

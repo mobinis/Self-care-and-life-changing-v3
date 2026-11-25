@@ -1,6 +1,6 @@
 # ANDROID_COMPLETENESS_CHECKLIST.md: what a real Android app must have
 
-Save as `docs/ANDROID_COMPLETENESS_CHECKLIST.md`. This is the full scope of the recovery and completion work for the native Self-Care Hero app (`native/`). It replaces "fix what the user mentioned" with "audit and fix everything".
+Save as `docs/ANDROID_COMPLETENESS_CHECKLIST.md`. This is the full scope of the recovery and completion work for the native Cairn app (Self-Care Hero project, `native/`). It replaces "fix what the user mentioned" with "audit and fix everything".
 
 The user's examples (wrong APK, missing alarm tests) are examples only. Every item below is in scope.
 

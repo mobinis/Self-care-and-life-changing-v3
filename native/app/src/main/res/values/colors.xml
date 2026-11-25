@@ -3,4 +3,9 @@
     <color name="sage_canvas_light">#F7F6F2</color>
     <color name="sage_canvas_dark">#121413</color>
     <color name="sage_primary">#2D6A4F</color>
+    <color name="cairn_paper_dark">#0C0C0C</color>
+    <color name="cairn_widget_bg">#161616</color>
+    <color name="cairn_widget_title">#F1F0EC</color>
+    <color name="cairn_widget_stats">#9A9893</color>
+    <color name="cairn_widget_xp">#FF7A45</color>
 </resources>

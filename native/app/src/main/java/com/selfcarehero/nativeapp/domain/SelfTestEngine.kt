@@ -372,7 +372,7 @@ object SelfTestEngine {
             id = GUIDED_GD03_SWIPED,
             number = 3,
             title = "GD3: Ring after swiping app away (60s)",
-            instructions = "Tap Start, swipe Self-Care Hero away from Recents right away, and wait 60s.",
+            instructions = "Tap Start, swipe Cairn away from Recents right away, and wait 60s.",
             actionLabel = "Arm 60s Swiped-Away Alarm",
             delaySeconds = 60,
             questions = listOf(GuidedQuestion("GD3_Q1_RANG", "Did it ring after swiping the app away?"))
@@ -618,7 +618,7 @@ object SelfTestEngine {
             id = "C14_KILLED_FROM_RECENTS",
             number = 14,
             title = "App killed / swiped from Recents",
-            howTo = "Swipe Self-Care Hero out of Recents while GD3 60s test is armed and confirm alarm still fires."
+            howTo = "Swipe Cairn out of Recents while GD3 60s test is armed and confirm alarm still fires."
         ),
         PhoneChecklistItem(
             id = "C15_FORCE_STOP_OS_LIMIT",
@@ -1533,7 +1533,7 @@ object SelfTestEngine {
         val summary = computeSummary(state)
         val sb = StringBuilder()
         sb.appendLine(deviceInfo.resolvedBuildInfoLine())
-        sb.appendLine("=== Self-Care Hero Device Self-Test & Checklist Report (Zero Personal Text) ===")
+        sb.appendLine("=== Cairn Native Device Self-Test & Checklist Report (Zero Personal Text) ===")
         sb.appendLine("Generated: ${formatFullTime(nowMs, zoneId)}")
         sb.appendLine("Summary: ${summary.fullChecklistHeadline}")
         sb.appendLine("Breakdown: Auto ${summary.autoPassed}/${summary.autoTotal} | DeepAlarm ${summary.deepPassed}/${summary.deepTotal} | Features ${summary.featurePassed}/${summary.featureTotal} (covered ${summary.featureCovered}/${summary.featureTotal}) | Tour ${summary.tourPassed}/${summary.tourTotal} | Guided ${summary.guidedPassed}/${summary.guidedTotal} | Checklist ${summary.checklistPassed}/${summary.checklistTotal}")
@@ -1670,7 +1670,7 @@ object SelfTestEngine {
         val summary = computeSummary(state)
         val sb = StringBuilder()
         sb.appendLine(deviceInfo.resolvedBuildInfoLine())
-        sb.appendLine("# Self-Care Hero Native Diagnostics Report (Zero PII)")
+        sb.appendLine("# Cairn Native Diagnostics Report (Zero PII)")
         sb.appendLine()
         sb.appendLine("- **Build Identity:** ${deviceInfo.resolvedBuildInfoLine()}")
         sb.appendLine("- **Generated:** ${formatFullTime(nowMs, zoneId)}")

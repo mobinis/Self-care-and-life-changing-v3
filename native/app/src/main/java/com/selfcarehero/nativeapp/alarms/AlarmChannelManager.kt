@@ -22,7 +22,7 @@ object AlarmChannelManager {
 
         val normalChannel = NotificationChannel(
             CHANNEL_NORMAL_REMINDERS,
-            "Daily Habit & Horizon Reminders",
+            "Reminders",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
             description = "Exact-time reminders for daily habits, hydration, meds, and upcoming plans."
@@ -33,7 +33,7 @@ object AlarmChannelManager {
 
         val hardChannel = NotificationChannel(
             CHANNEL_HARD_ALARMS,
-            "Hard Lock-Screen Alarms",
+            "Alarms",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
             description = "Full-screen alarms managed by AlarmRingingService. Keep enabled at High importance."
@@ -47,7 +47,7 @@ object AlarmChannelManager {
 
         val missedChannel = NotificationChannel(
             CHANNEL_MISSED_ALARMS,
-            "Missed Alarms",
+            "Missed",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
             description = "Shown when a hard alarm timed out after ringing unattended."

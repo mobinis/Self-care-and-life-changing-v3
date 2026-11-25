@@ -76,6 +76,7 @@ import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.theme.CairnTimeAlertRed
 import com.selfcarehero.nativeapp.ui.theme.parseHexColorOrNull
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -845,10 +846,10 @@ private fun GoogleCalendarGridCompose(
                             modifier = Modifier.fillMaxWidth().offset(y = nowY),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(color = Color(0xFFEF4444), shape = RoundedCornerShape(4.dp)) {
+                            Surface(color = CairnTimeAlertRed, shape = RoundedCornerShape(4.dp)) {
                                 Text("NOW", fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color.White, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
                             }
-                            Box(modifier = Modifier.weight(1f).height(2.dp).background(Color(0xFFEF4444)))
+                            Box(modifier = Modifier.weight(1f).height(2.dp).background(CairnTimeAlertRed))
                         }
                     }
                 }
@@ -888,7 +889,7 @@ private fun TimeBlockRowCard(
                     Text("Planned ${pva.plannedDurationMinutes}m • Actual ${pva.actualDurationMinutes}m (${pva.differenceLabel})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (block.hardAlarmEnabled == true) {
-                    Icon(Icons.Default.Alarm, contentDescription = "Hard Alarm", tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Alarm, contentDescription = "Hard Alarm", tint = CairnTimeAlertRed, modifier = Modifier.size(18.dp))
                 }
             }
             FlowRow(

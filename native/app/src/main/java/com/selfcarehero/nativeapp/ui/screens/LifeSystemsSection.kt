@@ -60,7 +60,9 @@ import com.selfcarehero.nativeapp.domain.SystemActionLevel
 import com.selfcarehero.nativeapp.domain.SystemAdjustment
 import com.selfcarehero.nativeapp.domain.SystemComputedStatus
 import com.selfcarehero.nativeapp.domain.SystemConditionMode
+import androidx.compose.ui.graphics.luminance
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.components.CairnMark
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -103,11 +105,30 @@ fun TodaysPrimaryLifeSystemCard(
         }
     ) {
         if (primary == null) {
-            Text(
-                text = "Start with one repeatable Life System so useful action stays simple on busy or low-energy days.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                CairnMark(
+                    size = 44.dp,
+                    emberTopStone = true,
+                    isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f,
+                    description = "Cairn"
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "Nothing stacked yet. Add one small stone.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Start with one repeatable Life System so useful action stays simple on busy or low-energy days.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             Button(
                 onClick = {
                     editingSystem = null
@@ -228,7 +249,7 @@ fun TodaysPrimaryLifeSystemCard(
             val boxGuidance = when {
                 summary.status == SystemComputedStatus.PAUSED -> "Tap Resume whenever capacity returns."
                 condition != SystemConditionMode.NORMAL -> conditionPlan.guidance
-                summary.status == SystemComputedStatus.RECOVERY_AVAILABLE -> "Use recovery after a missed cue without catch-up guilt."
+                summary.status == SystemComputedStatus.RECOVERY_AVAILABLE -> "Rough day? Do the smallest version and keep the trail."
                 else -> primary.trigger?.let { "After $it, I will do: $boxTitle" } ?: "Smallest useful step: $boxTitle"
             }
 

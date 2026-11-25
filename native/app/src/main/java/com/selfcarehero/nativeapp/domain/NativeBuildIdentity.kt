@@ -1,7 +1,7 @@
 package com.selfcarehero.nativeapp.domain
 
 object NativeBuildIdentity {
-    const val DEFAULT_APP_NAME = "Self-Care Hero Native"
+    const val DEFAULT_APP_NAME = "Cairn Native"
     const val DEFAULT_BUILD_KIND = "Native build"
 
     fun formatBuildInfoLine(
@@ -17,6 +17,11 @@ object NativeBuildIdentity {
         val safeVer = versionName.trim().ifEmpty { "unknown" }
         val safeTime = buildTimeUtc.trim().ifEmpty { "unknown" }
         val safeHash = sourceHash.trim().ifEmpty { "unknown" }
-        return "$safeApp | $safeKind | v$safeVer ($versionCode) | built $safeTime | src $safeHash"
+        val headerName = if (safeApp.equals("Cairn", ignoreCase = true) && safeKind.startsWith("Native", ignoreCase = true)) {
+            DEFAULT_APP_NAME
+        } else {
+            safeApp
+        }
+        return "$headerName · v$safeVer ($versionCode) · $safeTime · $safeHash"
     }
 }

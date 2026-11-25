@@ -3,7 +3,7 @@
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FF1A241E"
+    android:background="@color/cairn_widget_bg"
     android:gravity="center_vertical"
     android:orientation="vertical"
     android:padding="14dp">
@@ -12,8 +12,8 @@
         android:id="@+id/widget_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="🌿 Self-Care Hero"
-        android:textColor="#FFF4F7F4"
+        android:text="@string/app_name"
+        android:textColor="@color/cairn_widget_title"
         android:textSize="15sp"
         android:textStyle="bold" />
 
@@ -22,8 +22,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:text="Habits: 0/0 • Streak: 0d"
-        android:textColor="#FFA8C5B5"
+        android:text="Practices: 0/0 • Active: 0d"
+        android:textColor="@color/cairn_widget_stats"
         android:textSize="13sp" />
 
     <TextView
@@ -32,7 +32,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:text="0/100 XP"
-        android:textColor="#FFE5A93C"
+        android:textColor="@color/cairn_widget_xp"
         android:textSize="12sp"
         android:textStyle="bold" />
 </LinearLayout>

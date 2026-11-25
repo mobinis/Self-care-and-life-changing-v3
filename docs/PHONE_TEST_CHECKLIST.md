@@ -3,7 +3,7 @@
 Created: 2026-11-19  
 In-App Mirror: **Settings → Self-Test → My Phone Checklist** (interactive saved status + notes + 3-minute reboot probe log reader)
 
-> **Install Rule:** Before testing, uninstall any old v2.5.0 WebView APK or Chunk 1/Chunk 2 skeleton APKs. Use the signed v3.0.0 Tester APK (`com.aistudio.selfcarehero.kzpvqw.native`).
+> **Install Rule:** Before testing, uninstall any old v2.5.0 WebView APK or Chunk 1/Chunk 2 skeleton APKs. Use the signed Cairn v3.0.0 Tester APK (`io.github.mobinis.cairn`).
 
 | # | Scenario | How-To Steps | Status (`Not tried` / `Pass` / `Fail`) | Notes |
 |---|---|---|---|---|

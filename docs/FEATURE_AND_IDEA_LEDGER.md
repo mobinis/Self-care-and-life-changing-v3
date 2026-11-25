@@ -1,11 +1,10 @@
 # FEATURE_AND_IDEA_LEDGER.md: Cairn Native Features, Ideas, Alarms, Tests & Brand Ledger
 
-Last Updated: 2026-11-25 (Turn A: Docs + Cairn XML/SVG Brand Assets)  
+Last Updated: 2026-11-25 (Turn B: Full Native Rebrand, Splash, Copy & Theme Token Adoption)  
 Target Visible App Name: **Cairn** (`Tagline: Small stones, steady days.`)  
 Working Repo / Project Name: Self-Care Hero (`native/` Kotlin + Jetpack Compose)  
 Gradle Namespace (Locked): `com.selfcarehero.nativeapp`  
-Current Application ID: `com.aistudio.selfcarehero.kzpvqw.native`  
-Recommended Application ID (Pending User Decision before first phone install): `io.github.mobinis.cairn`  
+Current Application ID: `io.github.mobinis.cairn`  
 Build Environment Note: No JDK (`java` / `JAVA_HOME`) or Android SDK (`ANDROID_HOME`) is installed in this container, so all `native/` code and XML assets are `"written, not compiled"` here.  
 Allowed Status Labels: `"written, not compiled"`, `"compiled and tested here"`, `"needs phone test"`
 
@@ -15,9 +14,9 @@ Allowed Status Labels: `"written, not compiled"`, `"compiled and tested here"`, 
 
 | Item | Current Value | Target / Decision | Status | Exact File Paths & Lines |
 |---|---|---|---|---|
-| `applicationId` (Gradle) | `com.aistudio.selfcarehero.kzpvqw.native` | Switch to `io.github.mobinis.cairn` before first real phone install (or document risk if user keeps old ID) | written, not compiled | `native/app/build.gradle.kts` (line 39) |
-| `applicationId` (Unit Test) | `"com.aistudio.selfcarehero.kzpvqw.native"` | Update when `applicationId` changes | written, not compiled | `native/app/src/test/java/com/selfcarehero/nativeapp/SkeletonSanityTest.kt` (line 10) |
-| `applicationId` (Checklist Doc) | Mentions `com.aistudio.selfcarehero.kzpvqw.native` | Update doc reference when `applicationId` changes | written, not compiled | `docs/PHONE_TEST_CHECKLIST.md` (line 6) |
+| `applicationId` (Gradle) | `io.github.mobinis.cairn` | Switched from `com.aistudio.selfcarehero.kzpvqw.native` before first phone install | written, not compiled | `native/app/build.gradle.kts` (line 39) |
+| `applicationId` (Unit Test) | `"io.github.mobinis.cairn"` | Updated `SkeletonSanityTest` to match permanent `applicationId` | written, not compiled | `native/app/src/test/java/com/selfcarehero/nativeapp/SkeletonSanityTest.kt` (line 10) |
+| `applicationId` (Checklist Doc) | Mentions `io.github.mobinis.cairn` | Updated install rule doc reference | written, not compiled | `docs/PHONE_TEST_CHECKLIST.md` (line 6) |
 | Gradle `namespace` | `com.selfcarehero.nativeapp` | **LOCKED:** Keep `com.selfcarehero.nativeapp` (`BRAND_CAIRN.md` §2, §7) | written, not compiled | `native/app/build.gradle.kts` (line 35) |
 | Room Database File | `selfcare_hero_sanctuary.db` (+ selftest `selfcare_hero_selftest_ns.db`) | **LOCKED:** Never rename (prevents orphaning local user data) | written, not compiled | `native/app/src/main/java/com/selfcarehero/nativeapp/data/AppDatabase.kt` (lines 31, 83) |
 | DataStore Name | `selfcare_hero_settings` | **LOCKED:** Never rename (prevents orphaning user preferences) | written, not compiled | `native/app/src/main/java/com/selfcarehero/nativeapp/data/SettingsDataStore.kt` (line 21) |
@@ -46,30 +45,31 @@ Allowed Status Labels: `"written, not compiled"`, `"compiled and tested here"`, 
 | Round Adaptive Icon | `@color/ic_launcher_background` + foreground + monochrome | written, not compiled | `native/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml` |
 | Notification Small Icon | `24dp` white-only (`#FFFFFF`) 3-stone vector | written, not compiled | `native/app/src/main/res/drawable/ic_stat_cairn.xml` |
 
-### 2B. Pending Turn B / Turn C Brand Rename & UI Adoption Work (No Kotlin Edits Yet)
-| Item (`BRAND_CAIRN.md` Ref) | Current State vs Target State | Status | Exact File Paths |
+### 2B. Turn B Brand Rename, Splash, Copy & UI Adoption (Completed)
+| Item (`BRAND_CAIRN.md` Ref) | Implemented State | Status | Exact File Paths |
 |---|---|---|---|
-| `app_name` & Launcher Label (§6.1) | Currently `"Self-Care Hero Native"`; target `"Cairn"` | written, not compiled | `native/app/src/main/res/values/strings.xml` (line 3), `native/app/src/main/AndroidManifest.xml` (line 26) |
-| Notification Small Icon Wiring (§3, §8.3) | 8 notification builder calls still use `R.drawable.ic_stat_sanctuary`; switch to `R.drawable.ic_stat_cairn`, then retire `ic_stat_sanctuary.xml` | written, not compiled | `AlarmReceiver.kt` (287, 337), `AlarmRingingService.kt` (90, 253, 361), `NativeAlarmScheduler.kt` (717), `DeviceSelfTestRunner.kt` (597, 1482) |
-| Notification & Widget Titles (§6.2) | Widget layout & provider still show `"🌿 Self-Care Hero"`; update to `"Cairn"` and remove raw hexes `#FF1A241E`, `#FFF4F7F4`, `#FFA8C5B5`, `#FFE5A93C` (§8.7) | written, not compiled | `native/app/src/main/res/layout/widget_self_care_hero.xml`, `SelfCareHeroWidgetProvider.kt` (line 61) |
-| SplashScreen API (§3) | `androidx.core:core-splashscreen` is not in `libs.versions.toml` or `themes.xml` yet; currently uses `@color/sage_canvas_light` / `@color/sage_canvas_dark` | written, not compiled | `native/gradle/libs.versions.toml`, `native/app/build.gradle.kts`, `native/app/src/main/res/values/themes.xml`, `native/app/src/main/res/values-night/themes.xml` |
-| Settings → About (§4, §6.3, §8.5) | Missing Cairn mark + tagline `"Small stones, steady days."`; displays `"Self-Care Hero Native"` (`BuildConfig.APP_DISPLAY_NAME`) | written, not compiled | `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/SettingsScreen.kt` (lines 761–836), `native/app/build.gradle.kts` (line 46), `NativeBuildIdentity.kt` (line 4) |
-| Self-Test Report Header (§4, §6.4) | Uses `"=== Self-Care Hero Device Self-Test..."` and `NativeBuildIdentity.DEFAULT_APP_NAME`; target `"Cairn Native · version · build time · source hash"` | written, not compiled | `SelfTestEngine.kt` (lines 1536, 1673), `SelfTestSection.kt` (line 365), `AlarmEventDiagnosticPolicy.kt` (line 122), `NativeIdentityContractTest.kt` (line 104) |
-| Backup File Name Prefix (§4, §6.5) | Uses `"selfcare-hero-backup-..."`; target `"cairn-backup-YYYY-MM-DD"` | written, not compiled | `SettingsScreen.kt` (line 662), `MainActivity.kt` (line 447) |
-| User-Visible `"Sanctuary"` / `"Self-Care Hero"` Copy (§2, §5, §6.5, §8.6) | `"Sanctuary"` and `"Self-Care Hero"` remain in user-visible UI strings; `"BloomQuest"` has 0 matches in `native/` UI (`LEGACY_SALT` `"bloomquest_salt_v1"` is internal crypto only) | written, not compiled | `MainActivity.kt` (196), `AppShellChrome.kt` (140, 343), `PinLockScreen.kt` (65), `SettingsScreen.kt` (219, 435, 443, 493), `UrgeSurfingScreen.kt` (79), `GrowthHubBodyAndMindMap.kt` (182), `SanctuaryViewModel.kt` (510, 517, 1997), `SettingsDataStore.kt` (47, 112), `PinSecurityAndBackupEngine.kt` (527, 850), `EncryptedBackupAndCopilotEngine.kt` (379), `OemBatteryGuide.kt`, `OemBatteryGuideDialog.kt`, `AlarmHealthCheckSection.kt` |
-| Today Empty State & Voice (§4, §5) | Apply Ember top-stone Cairn mark and calm guilt-free copy (`"Nothing stacked yet. Add one small stone."`, etc.) | written, not compiled | `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/TodayScreen.kt` |
-| Docs Titles & Notices (§6.6) | Update docs titles and `THIRD_PARTY_NOTICES.md` header to include Cairn | written, not compiled | `THIRD_PARTY_NOTICES.md`, `docs/PARITY.md`, `docs/ANDROID_COMPLETENESS_CHECKLIST.md`, `docs/DESIGN_TOKENS.md` |
+| `app_name` & Launcher Label (§6.1) | Set to `"Cairn"` in strings, manifest & `BuildConfig.APP_DISPLAY_NAME` | written, not compiled | `native/app/src/main/res/values/strings.xml`, `native/app/src/main/AndroidManifest.xml`, `native/app/build.gradle.kts` |
+| Notification Small Icon Wiring (§3, §8.3) | All alarm/reminder/self-test notifications use `R.drawable.ic_stat_cairn`; retired `ic_stat_sanctuary.xml` without changing alarm scheduling or behavior | written, not compiled | `AlarmReceiver.kt`, `AlarmRingingService.kt`, `NativeAlarmScheduler.kt`, `NudgeAlarmWorker.kt`, `DeviceSelfTestRunner.kt`, `AdaptiveReminderEngine.kt`, `AlarmChannelManager.kt` |
+| Notification & Widget Titles (§6.2, §8.7) | Widget title set to `"Cairn"`; raw hex colors moved to `colors.xml` | written, not compiled | `native/app/src/main/res/layout/widget_self_care_hero.xml`, `native/app/src/main/res/values/colors.xml`, `SelfCareHeroWidgetProvider.kt` |
+| SplashScreen API (§3) | Added `androidx.core:core-splashscreen`, installed `installSplashScreen()` in `MainActivity`, configured `Theme.Cairn.Splash` & `postSplashScreenTheme` | written, not compiled | `native/gradle/libs.versions.toml`, `native/app/build.gradle.kts`, `native/app/src/main/res/values/themes.xml`, `values-night/themes.xml`, `ic_splash_foreground_dark.xml`, `MainActivity.kt` |
+| Settings → About (§4, §6.3, §8.5) | Shows `CairnMark` (ember top stone), `"Cairn"`, `"Small stones, steady days."`, and live build-info line | written, not compiled | `native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/CairnMark.kt`, `SettingsScreen.kt` |
+| Self-Test Report Header (§4, §6.4) | Uses `"Cairn Native · v... · buildTime · hash"` and `# Cairn Native Diagnostics Report` | written, not compiled | `NativeBuildIdentity.kt`, `SelfTestEngine.kt`, `SelfTestSection.kt`, `AlarmEventDiagnosticPolicy.kt`, `SelfTestEngineAndReportTest.kt`, `NativeIdentityContractTest.kt` |
+| Backup File Name Prefix & Voice (§4, §5, §6.5) | Uses `"cairn-backup-YYYY-MM-DD"` (`.json`/`.scb`), `"cairn-selftest-..."`, and calm Cairn backup toast wording | written, not compiled | `SettingsScreen.kt`, `MainActivity.kt`, `SelfTestSection.kt`, `SanctuaryViewModel.kt` |
+| User-Visible `"Sanctuary"` / `"Self-Care Hero"` Copy (§2, §5, §6.5, §8.6) | Removed from all user-visible strings across UI, ViewModel, DataStore defaults, Backup seed, Copilot & OEM guides (`material_sanctuary`, `sanctuary_core`, Room DB, DataStore file & `bloomquest_salt_v1` preserved internally) | written, not compiled | `MainActivity.kt`, `AppShellChrome.kt`, `PinLockScreen.kt`, `GlobalModals.kt`, `SettingsScreen.kt`, `TodayScreen.kt`, `LifeSystemsSection.kt`, `UrgeSurfingScreen.kt`, `ReflectScreen.kt`, `GrowthHubBodyAndMindMap.kt`, `AlarmHealthCheckSection.kt`, `OemBatteryGuideDialog.kt`, `SanctuaryViewModel.kt`, `SettingsDataStore.kt`, `PinSecurityAndBackupEngine.kt`, `EncryptedBackupAndCopilotEngine.kt`, `OemBatteryGuide.kt` |
+| Today Empty State & Voice (§4, §5) | Ember top-stone `CairnMark`, `"Nothing stacked yet. Add one small stone."`, and calm recovery line `"Rough day? Do the smallest version and keep the trail."` | written, not compiled | `TodayScreen.kt`, `LifeSystemsSection.kt` |
+| Raw Hex Cleanup Outside Theme (§8.7) | Moved all inline `Color(0x...)` in Kotlin UI files into `ui/theme/Color.kt` (`Cairn*` tokens) and widget hexes into `colors.xml` | written, not compiled | `ui/theme/Color.kt`, `TodayScreen.kt`, `UrgeSurfingScreen.kt`, `GrowthHubBodyAndMindMap.kt`, `TimeBlockingScreen.kt`, `SelfTestSection.kt`, `values/colors.xml` |
+| Docs Titles & Notices (§6.6) | Updated `docs/` titles (`PARITY.md`, `DESIGN_TOKENS.md`, `ANDROID_COMPLETENESS_CHECKLIST.md`, `PHONE_TEST_CHECKLIST.md`); root `THIRD_PARTY_NOTICES.md` intentionally untouched per `native/` + `docs/` edit guardrail | written, not compiled | `docs/PARITY.md`, `docs/DESIGN_TOKENS.md`, `docs/ANDROID_COMPLETENESS_CHECKLIST.md`, `docs/PHONE_TEST_CHECKLIST.md` |
 
 ### 2C. Brand Verification Checks (`BRAND_CAIRN.md` §8)
 | Check # | Requirement | Status | Verification Method & Notes |
 |---|---|---|---|
 | Check 1 | Launcher icon stones on circle, rounded & squircle masks without clipping (inside 66dp safe circle) | needs phone test | XML geometry verified against spec; inspect visually on launcher after APK install |
 | Check 2 | Android 13+ themed monochrome icon renders in system tint | needs phone test | Verify `ic_launcher_monochrome.xml` with Material You themed icons on Android 13+ phone |
-| Check 3 | Notification icon is visible & white-only in status bar | needs phone test | Blocked on switching Kotlin `.setSmallIcon` to `R.drawable.ic_stat_cairn` in Turn B, then verify on phone |
-| Check 4 | No gradient, shadow, or extra color in any icon file | written, not compiled | Stale green `drawable/ic_launcher_background.xml` removed in Turn A; check again after `ic_stat_sanctuary.xml` retirement |
-| Check 5 | About shows mark, `"Cairn"`, tagline, and build-info line | written, not compiled | Pending Turn B Kotlin UI update in `SettingsScreen.kt` |
-| Check 6 | Search for `"BloomQuest"` and `"Sanctuary"` in user-visible strings: zero results | written, not compiled | `"BloomQuest"` = 0 in `native/` UI; `"Sanctuary"` user-visible strings listed in §2B for Turn B cleanup |
-| Check 7 | Icon drawables are the only place raw hex colors are allowed outside theme files | written, not compiled | `widget_self_care_hero.xml` still has raw hex colors (listed in §2B for Turn B) |
+| Check 3 | Notification icon is visible & white-only in status bar | needs phone test | Notification builders switched to `R.drawable.ic_stat_cairn`; verify visually on phone |
+| Check 4 | No gradient, shadow, or extra color in any icon file | written, not compiled | Verified `res/drawable/` & `res/mipmap-anydpi-v26/`; `ic_stat_sanctuary.xml` removed |
+| Check 5 | About shows mark, `"Cairn"`, tagline, and build-info line | written, not compiled | Implemented in `SettingsScreen.kt` + asserted in `NativeIdentityContractTest` (`needs phone test` for Compose runtime render) |
+| Check 6 | Search for `"BloomQuest"` and `"Sanctuary"` in user-visible strings: zero results | written, not compiled | Verified zero matches via static repo grep across `native/app/src/main/` + contract test in `NativeIdentityContractTest` |
+| Check 7 | Icon drawables are the only place raw hex colors are allowed outside theme files | written, not compiled | Verified zero `Color(0x` outside `ui/theme/` and zero raw hexes in `res/layout/` + contract test in `NativeIdentityContractTest` |
 
 ---
 

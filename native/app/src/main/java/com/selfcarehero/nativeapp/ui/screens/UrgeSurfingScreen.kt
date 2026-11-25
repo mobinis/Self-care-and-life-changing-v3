@@ -55,6 +55,8 @@ import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.components.PinLockGateScreen
+import com.selfcarehero.nativeapp.ui.theme.CairnWaveAmber
+import com.selfcarehero.nativeapp.ui.theme.CairnWaveSage
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
@@ -76,7 +78,7 @@ fun UrgeSurfingScreen(
     if (appState.pinLockEnabled && appState.lockUrges && !isUnlocked && appState.pinHash.isNotBlank()) {
         PinLockGateScreen(
             modifier = modifier,
-            title = "Urge Surfing Sanctuary",
+            title = "Urge Surfing",
             subtitle = "Enter your 4-digit PIN to open protected recovery logs",
             storedHash = appState.pinHash,
             lockoutState = com.selfcarehero.nativeapp.domain.PinLockoutState(
@@ -157,7 +159,7 @@ fun UrgeSurfingScreen(
                         }
                         drawPath(
                             path = path,
-                            brush = Brush.horizontalGradient(listOf(Color(0xFF3D7D62), Color(0xFFD9822B), Color(0xFF3D7D62))),
+                            brush = Brush.horizontalGradient(listOf(CairnWaveSage, CairnWaveAmber, CairnWaveSage)),
                             style = Stroke(width = 6f, cap = StrokeCap.Round)
                         )
                     }

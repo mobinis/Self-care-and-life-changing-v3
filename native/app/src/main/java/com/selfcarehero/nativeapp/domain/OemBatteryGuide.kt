@@ -41,8 +41,8 @@ object OemBatteryGuideCatalog {
             summary = "One UI moves quiet apps into Sleeping or Deep Sleeping lists, which blocks alarms and receivers.",
             steps = listOf(
                 "Open App Info -> Battery -> select Unrestricted.",
-                "Open Phone Settings -> Battery -> Background usage limits -> Never auto sleeping apps -> add Self-Care Hero.",
-                "Make sure Self-Care Hero is NOT inside Deep sleeping apps or Sleeping apps.",
+                "Open Phone Settings -> Battery -> Background usage limits -> Never auto sleeping apps -> add Cairn.",
+                "Make sure Cairn is NOT inside Deep sleeping apps or Sleeping apps.",
                 "If alarms still miss overnight, turn off Adaptive Battery under Battery -> More battery settings."
             )
         ),
@@ -55,7 +55,7 @@ object OemBatteryGuideCatalog {
                 "Open App Info -> enable Autostart (Background autostart).",
                 "Open App Info -> Battery saver -> select No restrictions.",
                 "Open App Info -> Other permissions -> turn ON Show on Lock screen and Display pop-up windows while running in the background.",
-                "Open Recent Apps, long-press Self-Care Hero, and tap the Lock icon so system cleanups keep it alive."
+                "Open Recent Apps, long-press Cairn, and tap the Lock icon so system cleanups keep it alive."
             )
         ),
         OemBatteryGuideEntry(
@@ -65,8 +65,8 @@ object OemBatteryGuideCatalog {
             summary = "ColorOS kills background wake-ups aggressively unless Auto-launch and Background activity are both allowed.",
             steps = listOf(
                 "Open App Info -> Battery usage -> enable Allow background activity and Allow foreground activity.",
-                "Open Phone Manager / Settings -> App management -> Auto-launch -> allow Self-Care Hero.",
-                "Open Recent Apps -> tap the menu on Self-Care Hero -> tap Lock to protect it from RAM cleanup."
+                "Open Phone Manager / Settings -> App management -> Auto-launch -> allow Cairn.",
+                "Open Recent Apps -> tap the menu on Cairn -> tap Lock to protect it from RAM cleanup."
             )
         ),
         OemBatteryGuideEntry(
@@ -76,7 +76,7 @@ object OemBatteryGuideCatalog {
             summary = "FuntouchOS & OriginOS restrict background alarms unless High background power usage and Autostart are enabled.",
             steps = listOf(
                 "Open App Info -> Battery -> select Unrestricted or Allow high background power usage.",
-                "Open iManager -> App manager -> Autostart -> enable Self-Care Hero.",
+                "Open iManager -> App manager -> Autostart -> enable Cairn.",
                 "Open App Info -> Permissions -> turn ON Floating window / Lock screen display if listed."
             )
         ),
@@ -86,7 +86,7 @@ object OemBatteryGuideCatalog {
             aliases = listOf("huawei", "honor"),
             summary = "EMUI PowerGenie stops background receivers unless App launch is switched from Automatic to Manual.",
             steps = listOf(
-                "Open Phone Settings -> Battery -> App launch -> find Self-Care Hero.",
+                "Open Phone Settings -> Battery -> App launch -> find Cairn.",
                 "Switch Manage automatically OFF so Manage manually opens.",
                 "Turn ON all three toggles: Auto-launch, Secondary launch, and Run in background."
             )
@@ -98,7 +98,7 @@ object OemBatteryGuideCatalog {
             summary = "OxygenOS Battery optimization and Sleep standby optimization can delay or silence early-morning alarms.",
             steps = listOf(
                 "Open App Info -> Battery usage -> turn ON Allow background activity (or select Don't optimize).",
-                "Open Recent Apps -> tap the three-dot menu on Self-Care Hero -> tap Lock.",
+                "Open Recent Apps -> tap the three-dot menu on Cairn -> tap Lock.",
                 "In Phone Settings -> Battery -> More settings, disable Sleep standby optimization if alarms delay overnight."
             )
         ),
@@ -132,7 +132,7 @@ object OemBatteryGuideCatalog {
             id = "force_stop_limit",
             title = "Force-Stop Android Limit",
             summary = "Swiping the app away from Recent Apps keeps your alarms active. Tapping 'Force stop' in App Info tells Android to cancel all alarms and boot receivers until you manually open the app again.",
-            actionHint = "Avoid tapping 'Force stop' in App Info; reopen Self-Care Hero afterward if you ever do."
+            actionHint = "Avoid tapping 'Force stop' in App Info; reopen Cairn afterward if you ever do."
         )
     )
 

@@ -524,7 +524,7 @@ object BackupEngine {
             frictionLogs = s21.frictionLogs ?: emptyList(),
             mvdModeEnabled = s21.mvdModeEnabled ?: s21.lowEnergyMode,
             mvdEssentialTaskIds = essentials,
-            userSettings = s21.userSettings ?: buildJsonObject { put("name", JsonPrimitive("Sanctuary Explorer")) },
+            userSettings = s21.userSettings ?: buildJsonObject { put("name", JsonPrimitive("Cairn Explorer")) },
             identityCompass = s21.identityCompass ?: buildJsonObject {
                 put("coreStatement", JsonPrimitive("I build disciplined, mindful momentum one small win at a time."))
             },
@@ -847,7 +847,7 @@ object SeedDataFactory {
             ),
             mvdModeEnabled = false,
             mvdEssentialTaskIds = listOf("w", "m1", "j"),
-            userSettings = buildJsonObject { put("name", JsonPrimitive("Sanctuary Explorer")) },
+            userSettings = buildJsonObject { put("name", JsonPrimitive("Cairn Explorer")) },
             identityCompass = buildJsonObject {
                 put("coreStatement", JsonPrimitive("I build disciplined, mindful momentum one small win at a time."))
             },

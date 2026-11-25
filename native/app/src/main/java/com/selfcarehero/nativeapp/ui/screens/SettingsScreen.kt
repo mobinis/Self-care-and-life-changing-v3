@@ -81,6 +81,7 @@ import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.components.BiometricAuthHelper
+import com.selfcarehero.nativeapp.ui.components.CairnMark
 import com.selfcarehero.nativeapp.ui.components.ScreenSecurityEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -216,7 +217,7 @@ fun SettingsScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("⚙️ Sanctuary Settings, Themes & Vault", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                    Text("⚙️ Settings, Themes & Vault", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(
                             "profile" to "Profile & MVD",
@@ -350,7 +351,7 @@ fun SettingsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = when {
-                                        customAvatarPath.isBlank() -> "Default sanctuary icon"
+                                        customAvatarPath.isBlank() -> "Default icon"
                                         avatarReadable -> "Preview icon active"
                                         else -> "Custom icon missing or unreadable"
                                     },
@@ -432,7 +433,7 @@ fun SettingsScreen(
             "themes" -> item {
                 SanctuarySectionCard(title = "STYLE PRESETS & TACTILE FEEL") {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Dark Sanctuary Mode", fontWeight = FontWeight.Bold)
+                        Text("Dark Mode", fontWeight = FontWeight.Bold)
                         Switch(checked = isDarkMode, onCheckedChange = { viewModel.toggleDarkMode() })
                     }
                     Text("5 Curated Theme Presets", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
@@ -440,7 +441,7 @@ fun SettingsScreen(
                         listOf(
                             "modern_glass" to "Modern Glass",
                             "clean_minimal" to "Clean Minimal",
-                            "material_sanctuary" to "Material Sanctuary",
+                            "material_sanctuary" to "Ink & Stone",
                             "deep_editorial" to "Deep Editorial",
                             "compact_productivity" to "Compact Focus"
                         ).forEach { (id, label) ->
@@ -490,7 +491,7 @@ fun SettingsScreen(
                             )
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Apply Sanctuary Theme") }
+                    ) { Text("Apply Theme") }
                 }
             }
 
@@ -601,7 +602,7 @@ fun SettingsScreen(
                     SanctuarySectionCard(title = "PORTABLE JSON BACKUP & RESTORE (v20–v24)") {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             Button(
-                                onClick = { exportJsonLauncher.launch("selfcare-hero-native-${DateTimeUtils.todayStr()}.json") },
+                                onClick = { exportJsonLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.json") },
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -659,7 +660,7 @@ fun SettingsScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             Button(
                                 onClick = {
-                                    exportEncryptedArchiveLauncher.launch("selfcare-hero-backup-${DateTimeUtils.todayStr()}.scb")
+                                    exportEncryptedArchiveLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.scb")
                                 },
                                 enabled = encPassphrase.length >= 6,
                                 modifier = Modifier.weight(1f)
@@ -768,18 +769,36 @@ fun SettingsScreen(
                         buildTimeUtc = BuildConfig.BUILD_TIME_UTC,
                         sourceHash = BuildConfig.SOURCE_HASH
                     )
-                    SanctuarySectionCard(title = "ABOUT — NATIVE BUILD IDENTITY") {
-                        Text(
-                            text = BuildConfig.APP_DISPLAY_NAME,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Black
-                        )
-                        Text(
-                            text = "Build Type: ${BuildConfig.BUILD_TYPE_LABEL}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                    SanctuarySectionCard(title = "ABOUT") {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CairnMark(
+                                size = 48.dp,
+                                emberTopStone = true,
+                                isDark = isDarkMode,
+                                description = "Cairn"
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = BuildConfig.APP_DISPLAY_NAME,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Black
+                                )
+                                Text(
+                                    text = "Small stones, steady days.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "Build Type: ${BuildConfig.BUILD_TYPE_LABEL}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                         Text(
                             text = "Version: v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE})",
                             style = MaterialTheme.typography.bodySmall

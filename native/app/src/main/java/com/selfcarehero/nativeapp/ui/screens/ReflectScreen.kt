@@ -92,7 +92,7 @@ fun ReflectScreen(
     if (appState.pinLockEnabled && appState.lockJournal && !isUnlocked && appState.pinHash.isNotBlank()) {
         PinLockGateScreen(
             modifier = modifier,
-            title = "Confidential Reflection Sanctuary",
+            title = "Private Reflection",
             subtitle = "Enter your 4-digit PIN to read or write journal entries",
             storedHash = appState.pinHash,
             lockoutState = lockoutState,

@@ -376,7 +376,7 @@ object OfflineCopilotEngine {
                 suggestedEndTime = freeSlot.second
             )
             else -> CopilotRecommendation(
-                headline = "Sanctuary Balanced",
+                headline = "Steady Balance",
                 summary = "Level ${XpAndStreakEngine.computeProgression(state.ev).level} • Streak ${state.dailyThreeStreak.cur}d. Reflect or review today's wins.",
                 suggestedActionLabel = "Plan Tomorrow",
                 suggestedActionType = "create_time_block"

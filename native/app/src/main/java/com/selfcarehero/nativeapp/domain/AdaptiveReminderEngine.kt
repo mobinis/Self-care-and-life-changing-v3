@@ -594,7 +594,7 @@ object AlarmNextTriggerCalculator {
                     sourceId = alarm.id,
                     sourceType = "multi_day_alarm",
                     requestCode = stableRequestCode(key),
-                    title = alarm.label.ifBlank { "Self-Care Reminder" },
+                    title = alarm.label.ifBlank { "Cairn" },
                     message = alarm.customMessage?.takeIf { it.isNotBlank() } ?: "Scheduled check-in (${alarm.category ?: "general"})",
                     triggerAtEpochMs = nextMs,
                     deliveryMode = mode,

@@ -489,11 +489,11 @@ fun AlarmHealthCheckSection(
                     )
 
                     listOf(
-                        "Samsung (One UI)" to "App Info > Battery > Unrestricted. Also open Settings > Battery > Background usage limits > Never auto sleeping apps and add Self-Care Hero. Turn OFF Put unused apps to sleep.",
+                        "Samsung (One UI)" to "App Info > Battery > Unrestricted. Also open Settings > Battery > Background usage limits > Never auto sleeping apps and add Cairn. Turn OFF Put unused apps to sleep.",
                         "Xiaomi / MIUI / HyperOS / POCO" to "App Info > Autostart ON, Battery saver > No restrictions. Also App Info > Other permissions > Show on Lock screen + Display pop-up windows while running in background. Lock app card in Recents.",
                         "Oppo / Realme (ColorOS)" to "App Info > Battery usage > Allow foreground & background activity + Allow auto-launch. Turn OFF Sleep standby optimization in Battery > More settings, and lock app in Recents.",
-                        "Vivo / iQOO (FuntouchOS / OriginOS)" to "iManager / Settings > Battery > Background power consumption management > set Self-Care Hero to High background power usage. Enable Autostart in Permissions.",
-                        "Huawei / Honor (EMUI / MagicOS)" to "Settings > Apps > App launch > switch Self-Care Hero to Manage manually, and enable Auto-launch, Secondary launch, and Run in background.",
+                        "Vivo / iQOO (FuntouchOS / OriginOS)" to "iManager / Settings > Battery > Background power consumption management > set Cairn to High background power usage. Enable Autostart in Permissions.",
+                        "Huawei / Honor (EMUI / MagicOS)" to "Settings > Apps > App launch > switch Cairn to Manage manually, and enable Auto-launch, Secondary launch, and Run in background.",
                         "OnePlus (OxygenOS)" to "App Info > Battery usage > Allow background activity + Allow auto-launch. In Settings > Battery > More settings, disable Sleep standby optimization.",
                         "Google Pixel / Stock Android" to "App Info > App battery usage > Allow background usage > tap text and select Unrestricted (not Optimized). Keep Hard Alarms channel enabled to bypass Do Not Disturb.",
                         "Unused-App Hibernation (Android 11+)" to "In App Info > turn OFF 'Pause app activity if unused'. Android can revoke alarm & notification permissions after months of inactivity if enabled.",

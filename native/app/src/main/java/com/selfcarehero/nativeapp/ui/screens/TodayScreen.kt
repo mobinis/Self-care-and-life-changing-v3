@@ -79,9 +79,21 @@ import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
+import androidx.compose.ui.graphics.luminance
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.components.CairnMark
+import com.selfcarehero.nativeapp.ui.theme.CairnFocusAmber
+import com.selfcarehero.nativeapp.ui.theme.CairnFocusHighlightLight
+import com.selfcarehero.nativeapp.ui.theme.CairnFocusHighlightWarm
+import com.selfcarehero.nativeapp.ui.theme.CairnFocusOrange
+import com.selfcarehero.nativeapp.ui.theme.CairnFocusOrangeDeep
+import com.selfcarehero.nativeapp.ui.theme.CairnShortcutAmber
+import com.selfcarehero.nativeapp.ui.theme.CairnShortcutEmerald
+import com.selfcarehero.nativeapp.ui.theme.CairnShortcutGold
+import com.selfcarehero.nativeapp.ui.theme.CairnShortcutIris
+import com.selfcarehero.nativeapp.ui.theme.CairnSuccessEmerald
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.parseHexColorOrNull
 import com.selfcarehero.nativeapp.ui.theme.performIfEnabled
@@ -235,7 +247,7 @@ fun TodayScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("🛡️ Minimum Viable Day / Low-Energy Active", fontWeight = FontWeight.Black, style = MaterialTheme.typography.bodyMedium)
-                            Text("Showing only your essential micro-wins with zero guilt.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Rough day? Do the smallest version and keep the trail.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         OutlinedButton(onClick = { viewModel.toggleMvdMode() }) { Text("Exit MVD") }
                     }
@@ -313,7 +325,7 @@ fun TodayScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(18.dp))
-                            .background(Brush.horizontalGradient(listOf(Color(0xFFEA580C), Color(0xFFF97316), Color(0xFFF59E0B))))
+                            .background(Brush.horizontalGradient(listOf(CairnFocusOrangeDeep, CairnFocusOrange, CairnFocusAmber)))
                             .padding(14.dp)
                     ) {
                         Row(
@@ -322,7 +334,7 @@ fun TodayScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                                Text("DAILY FOCUS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = Color(0xFFFFEDD5))
+                                Text("DAILY FOCUS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = CairnFocusHighlightLight)
                                 Text(
                                     text = focusHabit?.n ?: "Complete 3 key pillars & stay consistent",
                                     style = MaterialTheme.typography.titleMedium,
@@ -332,7 +344,7 @@ fun TodayScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 if (!focusHabit?.ifThenAnchor.isNullOrBlank()) {
-                                    Text("⚓ ${focusHabit?.ifThenAnchor}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFF7ED))
+                                    Text("⚓ ${focusHabit?.ifThenAnchor}", style = MaterialTheme.typography.bodySmall, color = CairnFocusHighlightWarm)
                                 }
                             }
                             val focusDone = focusHabit != null && isDoneToday(focusHabit.id)
@@ -353,7 +365,7 @@ fun TodayScreen(
                                     Icon(
                                         imageVector = if (focusDone) Icons.Default.Check else Icons.AutoMirrored.Filled.ArrowForward,
                                         contentDescription = "Complete Daily Focus",
-                                        tint = if (focusDone) Color(0xFF047857) else Color.White
+                                        tint = if (focusDone) CairnSuccessEmerald else Color.White
                                     )
                                 }
                             }
@@ -390,11 +402,11 @@ fun TodayScreen(
         // 4. 5 Quick Access Shortcuts
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickShortcutItem("Tasks", Icons.Default.Check, Color(0xFFD97706), Modifier.weight(1f)) { viewModel.setQuickAddOpen(true) }
-                QuickShortcutItem("Schedule", Icons.Default.Schedule, Color(0xFFEA580C), Modifier.weight(1f)) { onNavigate(SanctuaryRoute.TIME_BLOCK) }
-                QuickShortcutItem("Goals", Icons.Default.Flag, Color(0xFFCA8A04), Modifier.weight(1f)) { onNavigate(SanctuaryRoute.GROWTH) }
-                QuickShortcutItem("Learn", Icons.Default.Book, Color(0xFF7C3AED), Modifier.weight(1f)) { onNavigateGrowth(GrowthHub.RECALL) }
-                QuickShortcutItem("Alerts", Icons.Default.Notifications, Color(0xFF059669), Modifier.weight(1f)) { onNavigate(SanctuaryRoute.REMINDERS) }
+                QuickShortcutItem("Tasks", Icons.Default.Check, CairnShortcutAmber, Modifier.weight(1f)) { viewModel.setQuickAddOpen(true) }
+                QuickShortcutItem("Schedule", Icons.Default.Schedule, CairnFocusOrangeDeep, Modifier.weight(1f)) { onNavigate(SanctuaryRoute.TIME_BLOCK) }
+                QuickShortcutItem("Goals", Icons.Default.Flag, CairnShortcutGold, Modifier.weight(1f)) { onNavigate(SanctuaryRoute.GROWTH) }
+                QuickShortcutItem("Learn", Icons.Default.Book, CairnShortcutIris, Modifier.weight(1f)) { onNavigateGrowth(GrowthHub.RECALL) }
+                QuickShortcutItem("Alerts", Icons.Default.Notifications, CairnShortcutEmerald, Modifier.weight(1f)) { onNavigate(SanctuaryRoute.REMINDERS) }
             }
         }
 
@@ -501,6 +513,25 @@ fun TodayScreen(
                     }
                 }
                 val displayed = if (expandHabits) visibleHabits else visibleHabits.take(6)
+                if (displayed.isEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CairnMark(
+                            size = 44.dp,
+                            emberTopStone = true,
+                            isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f,
+                            description = "Cairn"
+                        )
+                        Text(
+                            text = "Nothing stacked yet. Add one small stone.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
                 displayed.forEach { habit ->
                     val checked = isDoneToday(habit.id)
                     val count = habitCountToday(habit.id)

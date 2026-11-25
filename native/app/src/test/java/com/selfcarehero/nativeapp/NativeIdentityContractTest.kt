@@ -101,7 +101,7 @@ class NativeIdentityContractTest {
     @Test
     fun selfTestReportsStartWithExactNativeBuildIdentityLine() {
         val buildLine = NativeBuildIdentity.formatBuildInfoLine(
-            appName = "Self-Care Hero Native",
+            appName = "Cairn",
             buildKind = "Native build",
             versionName = "3.0.0-rebootfix",
             versionCode = 4L,
@@ -144,5 +144,79 @@ class NativeIdentityContractTest {
         val mainActivity = File(appDir, "src/main/java/com/selfcarehero/nativeapp/MainActivity.kt").readText()
         assertTrue(mainActivity.contains("confirmScreenTourRouteRendered"))
         assertTrue(mainActivity.contains("Crash Recovery Report"))
+    }
+
+    @Test
+    fun cairnBrandCopyContainsZeroLegacyNames() {
+        val mainDir = File(resolveNativeAppDir(), "src/main")
+        val stringsXml = File(mainDir, "res/values/strings.xml").readText()
+        assertTrue(stringsXml.contains("<string name=\"app_name\">Cairn</string>"))
+
+        val settingsText = File(mainDir, "java/com/selfcarehero/nativeapp/ui/screens/SettingsScreen.kt").readText()
+        assertTrue(settingsText.contains("CairnMark("))
+        assertTrue(settingsText.contains("\"Small stones, steady days.\""))
+        assertTrue(settingsText.contains("BuildConfig.APP_DISPLAY_NAME"))
+
+        val allowedInternalIds = setOf(
+            "material_sanctuary",
+            "sanctuary_core",
+            "selfcare_hero_sanctuary.db",
+            "bloomquest_salt_v1"
+        )
+        val quotedRegex = Regex("\"([^\"\\\\]|\\\\.)*\"")
+        val legacyBrandRegex = Regex("bloomquest|self-care hero|sanctuary", RegexOption.IGNORE_CASE)
+        val offending = mutableListOf<String>()
+
+        mainDir.walkTopDown()
+            .filter { it.isFile && it.extension in setOf("kt", "java", "xml") }
+            .forEach { file ->
+                val rel = file.relativeTo(mainDir).invariantSeparatorsPath
+                val text = file.readText()
+                if (text.contains("ic_stat_sanctuary") || text.contains("com.aistudio.selfcarehero")) {
+                    offending += "$rel:legacy_id_or_icon"
+                }
+                if (file.extension == "xml") {
+                    if (legacyBrandRegex.containsMatchIn(text)) {
+                        offending += "$rel:legacy_xml_brand"
+                    }
+                } else {
+                    quotedRegex.findAll(text).forEach { match ->
+                        val literal = match.value.removeSurrounding("\"")
+                        if (literal !in allowedInternalIds && legacyBrandRegex.containsMatchIn(literal)) {
+                            offending += "$rel:$literal"
+                        }
+                    }
+                }
+            }
+
+        assertTrue("Legacy brand names found in user-visible strings: $offending", offending.isEmpty())
+    }
+
+    @Test
+    fun cairnRawHexColorsStayInsideThemeAndIconDrawablesOnly() {
+        val mainDir = File(resolveNativeAppDir(), "src/main")
+        val ktRoot = File(mainDir, "java/com/selfcarehero/nativeapp")
+        val offending = mutableListOf<String>()
+
+        ktRoot.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .filterNot { it.relativeTo(ktRoot).invariantSeparatorsPath.startsWith("ui/theme/") }
+            .forEach { file ->
+                if (file.readText().contains("Color(0x")) {
+                    offending += "kt:${file.relativeTo(ktRoot).invariantSeparatorsPath}"
+                }
+            }
+
+        val layoutDir = File(mainDir, "res/layout")
+        val hexRegex = Regex("#[0-9a-fA-F]{3,8}")
+        layoutDir.walkTopDown()
+            .filter { it.isFile && it.extension == "xml" }
+            .forEach { file ->
+                if (hexRegex.containsMatchIn(file.readText())) {
+                    offending += "layout:${file.name}"
+                }
+            }
+
+        assertTrue("Raw hex colors found outside theme/icon files: $offending", offending.isEmpty())
     }
 }
