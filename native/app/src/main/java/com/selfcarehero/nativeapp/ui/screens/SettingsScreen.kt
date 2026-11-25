@@ -73,7 +73,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.selfcarehero.nativeapp.BuildConfig
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.NativeBuildIdentity
 import com.selfcarehero.nativeapp.domain.PinAttemptLimiter
 import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
@@ -113,7 +115,7 @@ fun SettingsScreen(
     val lastProbeOutput by viewModel.lastProbeOutput.collectAsState()
     val alarmEvents by viewModel.alarmEvents.collectAsState()
 
-    var subTab by rememberSaveable { mutableStateOf("profile") } // profile | themes | security | rewards | backup | selftest
+    var subTab by rememberSaveable { mutableStateOf("profile") } // profile | selftest | about | themes | security | rewards | backup
 
     // Profile drafts
     val savedName = remember(appState.userSettings, prefs.userName) {
@@ -218,6 +220,7 @@ fun SettingsScreen(
                         listOf(
                             "profile" to "Profile & MVD",
                             "selftest" to "Device self-test & checklist",
+                            "about" to "About",
                             "themes" to "Themes & Feel",
                             "security" to "PIN Security",
                             "rewards" to "Reward Shop",
@@ -751,6 +754,83 @@ fun SettingsScreen(
                 lastProbeOutput = lastProbeOutput,
                 recentEvents = alarmEvents
             )
+
+            "about" -> {
+                item(key = "settings_about_identity") {
+                    val buildInfoLine = NativeBuildIdentity.formatBuildInfoLine(
+                        appName = BuildConfig.APP_DISPLAY_NAME,
+                        buildKind = BuildConfig.BUILD_TYPE_LABEL,
+                        versionName = BuildConfig.VERSION_NAME,
+                        versionCode = BuildConfig.VERSION_CODE.toLong(),
+                        buildTimeUtc = BuildConfig.BUILD_TIME_UTC,
+                        sourceHash = BuildConfig.SOURCE_HASH
+                    )
+                    SanctuarySectionCard(title = "ABOUT — NATIVE BUILD IDENTITY") {
+                        Text(
+                            text = BuildConfig.APP_DISPLAY_NAME,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Black
+                        )
+                        Text(
+                            text = "Build Type: ${BuildConfig.BUILD_TYPE_LABEL}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "Version: v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE})",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = "Package ID: ${BuildConfig.APPLICATION_ID}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = "Build Time (UTC): ${BuildConfig.BUILD_TIME_UTC}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = "Source Hash: ${BuildConfig.SOURCE_HASH}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        ) {
+                            Text(
+                                text = buildInfoLine,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.fillMaxWidth().padding(10.dp)
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                clipboard.setText(AnnotatedString(buildInfoLine))
+                                viewModel.showToast("Build identity line copied")
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Copy Build Info Line")
+                        }
+                        Button(
+                            onClick = { subTab = "selftest" },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) {
+                            Text("Open Device self-test & checklist")
+                        }
+                        HorizontalDivider()
+                        Text(
+                            text = "Privacy & Architecture: 100% offline-first native Kotlin + Jetpack Compose app. Zero WebView, zero web asset bundle, zero network trackers or ads.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
         }
     }
 

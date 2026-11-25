@@ -1,3 +1,7 @@
+import java.security.MessageDigest
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,6 +9,27 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
 }
+
+fun computeNativeSourceHash(projectRoot: File): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    val allowedExtensions = setOf("kt", "java", "xml", "pro", "kts", "toml")
+    val files = projectRoot.walkTopDown()
+        .onEnter { dir -> dir.name != "build" && dir.name != ".gradle" && dir.name != "dist" }
+        .filter { f -> f.isFile && f.extension.lowercase() in allowedExtensions }
+        .sortedBy { f -> f.relativeTo(projectRoot).invariantSeparatorsPath }
+        .toList()
+    for (file in files) {
+        val rel = file.relativeTo(projectRoot).invariantSeparatorsPath
+        digest.update(rel.toByteArray(Charsets.UTF_8))
+        digest.update(0)
+        digest.update(file.readBytes())
+        digest.update(0)
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }.take(12)
+}
+
+val nativeBuildTimeUtc: String = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString()
+val nativeSourceHash: String = computeNativeSourceHash(rootDir)
 
 android {
     namespace = "com.selfcarehero.nativeapp"
@@ -18,6 +43,10 @@ android {
         versionName = "3.0.0-rebootfix"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "APP_DISPLAY_NAME", "\"Self-Care Hero Native\"")
+        buildConfigField("String", "BUILD_TYPE_LABEL", "\"Native build\"")
+        buildConfigField("String", "BUILD_TIME_UTC", "\"$nativeBuildTimeUtc\"")
+        buildConfigField("String", "SOURCE_HASH", "\"$nativeSourceHash\"")
     }
 
     val releaseStorePath = System.getenv("RELEASE_KEYSTORE_PATH")

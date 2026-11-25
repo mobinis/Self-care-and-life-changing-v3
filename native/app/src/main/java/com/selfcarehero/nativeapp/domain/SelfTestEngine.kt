@@ -139,8 +139,17 @@ data class SelfTestDeviceInfoSnapshot(
     val manufacturer: String,
     val model: String,
     val timeZoneId: String,
-    val localeTag: String
-)
+    val localeTag: String,
+    val buildInfoLine: String = ""
+) {
+    fun resolvedBuildInfoLine(): String = buildInfoLine.takeIf { it.isNotBlank() }
+        ?: NativeBuildIdentity.formatBuildInfoLine(
+            versionName = versionName,
+            versionCode = versionCode,
+            buildTimeUtc = "runtime",
+            sourceHash = "runtime"
+        )
+}
 
 @Serializable
 data class SelfTestInspectorSnapshot(
@@ -165,6 +174,7 @@ data class SelfTestJsonEventEntry(
 
 @Serializable
 data class SelfTestJsonReport(
+    val buildInfoLine: String = "",
     val generatedAtMs: Long,
     val generatedAtIso: String,
     val zeroPii: Boolean = true,
@@ -435,7 +445,7 @@ object SelfTestEngine {
         nowMs: Long
     ): SelfTestAutoResult {
         val hasCore = info.versionName.isNotBlank() && info.sdkInt >= 26 && info.model.isNotBlank() && info.timeZoneId.isNotBlank()
-        val detail = "v${info.versionName} (${info.versionCode}) | Android ${info.androidRelease} (API ${info.sdkInt}) | ${info.manufacturer} ${info.model} | TZ=${info.timeZoneId} | Locale=${info.localeTag}"
+        val detail = "${info.resolvedBuildInfoLine()} | Android ${info.androidRelease} (API ${info.sdkInt}) | ${info.manufacturer} ${info.model} | TZ=${info.timeZoneId} | Locale=${info.localeTag}"
         return SelfTestAutoResult(
             id = CHECK_A01_INFO,
             number = 1,
@@ -1130,6 +1140,7 @@ object SelfTestEngine {
     ): String {
         val summary = computeSummary(state)
         val sb = StringBuilder()
+        sb.appendLine(deviceInfo.resolvedBuildInfoLine())
         sb.appendLine("=== Self-Care Hero Device Self-Test & Checklist Report (Zero Personal Text) ===")
         sb.appendLine("Generated: ${formatFullTime(nowMs, zoneId)}")
         sb.appendLine("Summary: ${summary.headline} (Auto ${summary.autoPassed}/${summary.autoTotal}, Guided ${summary.guidedPassed}/${summary.guidedTotal}, Checklist ${summary.checklistPassed}/${summary.checklistTotal})")
@@ -1214,8 +1225,10 @@ object SelfTestEngine {
     ): String {
         val summary = computeSummary(state)
         val sb = StringBuilder()
+        sb.appendLine(deviceInfo.resolvedBuildInfoLine())
         sb.appendLine("# Self-Care Hero Native Diagnostics Report (Zero PII)")
         sb.appendLine()
+        sb.appendLine("- **Build Identity:** ${deviceInfo.resolvedBuildInfoLine()}")
         sb.appendLine("- **Generated:** ${formatFullTime(nowMs, zoneId)}")
         sb.appendLine("- **Summary:** ${summary.headline} (Auto ${summary.autoPassed}/${summary.autoTotal}, Guided ${summary.guidedPassed}/${summary.guidedTotal}, Checklist ${summary.checklistPassed}/${summary.checklistTotal})")
         sb.appendLine("- **App:** v${deviceInfo.versionName} (build ${deviceInfo.versionCode})")
@@ -1302,6 +1315,7 @@ object SelfTestEngine {
             "C${item.number}:${item.id}:${item.status.name}$noteFlag"
         }
         val payload = SelfTestJsonReport(
+            buildInfoLine = deviceInfo.resolvedBuildInfoLine(),
             generatedAtMs = nowMs,
             generatedAtIso = Instant.ofEpochMilli(nowMs).toString(),
             headline = summary.headline,

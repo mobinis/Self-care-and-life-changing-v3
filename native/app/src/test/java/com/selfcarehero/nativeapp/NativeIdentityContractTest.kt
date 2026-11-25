@@ -1,0 +1,131 @@
+package com.selfcarehero.nativeapp
+
+import com.selfcarehero.nativeapp.domain.NativeBuildIdentity
+import com.selfcarehero.nativeapp.domain.PersistedSelfTestState
+import com.selfcarehero.nativeapp.domain.SelfTestDeviceInfoSnapshot
+import com.selfcarehero.nativeapp.domain.SelfTestEngine
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class NativeIdentityContractTest {
+
+    private fun resolveNativeAppDir(): File {
+        val candidates = listOf(
+            File("app"),
+            File("native/app"),
+            File("../app")
+        )
+        return candidates.firstOrNull {
+            File(it, "src/main/AndroidManifest.xml").exists()
+        } ?: error("Unable to locate native/app directory from working dir=${File("").absolutePath}")
+    }
+
+    @Test
+    fun nativeAppContainsZeroWebViewReferences() {
+        val mainDir = File(resolveNativeAppDir(), "src/main")
+        val offending = mutableListOf<String>()
+        val forbiddenTokens = listOf(
+            "android.webkit.WebView",
+            "WebView(",
+            "addJavascriptInterface",
+            "loadDataWithBaseURL"
+        )
+        mainDir.walkTopDown()
+            .filter { it.isFile && it.extension in setOf("kt", "java", "xml") }
+            .forEach { file ->
+                val text = file.readText()
+                forbiddenTokens.forEach { token ->
+                    if (text.contains(token)) {
+                        offending += "${file.relativeTo(mainDir).invariantSeparatorsPath}:$token"
+                    }
+                }
+            }
+        assertTrue("WebView usage is forbidden in native/: $offending", offending.isEmpty())
+    }
+
+    @Test
+    fun nativeAppContainsZeroBundledWebAssets() {
+        val mainDir = File(resolveNativeAppDir(), "src/main")
+        val forbiddenNames = setOf(
+            "index.html",
+            "sw.js",
+            "manifest.webmanifest",
+            "cordova.js",
+            "cordova_plugins.js",
+            "capacitor.config.json",
+            "registerSW.js"
+        )
+        val forbiddenFiles = mainDir.walkTopDown()
+            .filter { it.isFile }
+            .filter { file ->
+                val rel = file.relativeTo(mainDir).invariantSeparatorsPath.lowercase()
+                file.name in forbiddenNames ||
+                    (file.name.startsWith("workbox-") && file.extension == "js") ||
+                    rel.startsWith("assets/web/") ||
+                    rel.startsWith("assets/public/")
+            }
+            .map { it.relativeTo(mainDir).invariantSeparatorsPath }
+            .toList()
+        assertTrue("Bundled web assets are forbidden in native/: $forbiddenFiles", forbiddenFiles.isEmpty())
+    }
+
+    @Test
+    fun settingsScreenExposesSelfTestEntryAndNativeBuildAboutSection() {
+        val appDir = resolveNativeAppDir()
+        val settingsFile = File(appDir, "src/main/java/com/selfcarehero/nativeapp/ui/screens/SettingsScreen.kt")
+        val content = settingsFile.readText()
+        assertTrue(content.contains("\"selftest\" to \"Device self-test & checklist\""))
+        assertTrue(content.contains("\"about\" to \"About\""))
+        assertTrue(content.contains("BuildConfig.BUILD_TYPE_LABEL"))
+        assertTrue(content.contains("BuildConfig.BUILD_TIME_UTC"))
+        assertTrue(content.contains("BuildConfig.SOURCE_HASH"))
+    }
+
+    @Test
+    fun buildGradleComputesBuildTimeAndSourceHashIntoBuildConfig() {
+        val gradleFile = File(resolveNativeAppDir(), "build.gradle.kts")
+        val gradleText = gradleFile.readText()
+        assertTrue(gradleText.contains("\"APP_DISPLAY_NAME\""))
+        assertTrue(gradleText.contains("\"BUILD_TYPE_LABEL\""))
+        assertTrue(gradleText.contains("\"Native build\""))
+        assertTrue(gradleText.contains("\"BUILD_TIME_UTC\""))
+        assertTrue(gradleText.contains("\"SOURCE_HASH\""))
+        assertFalse(BuildConfig.SOURCE_HASH.isBlank())
+        assertFalse(BuildConfig.BUILD_TIME_UTC.isBlank())
+        assertEquals("Native build", BuildConfig.BUILD_TYPE_LABEL)
+    }
+
+    @Test
+    fun selfTestReportsStartWithExactNativeBuildIdentityLine() {
+        val buildLine = NativeBuildIdentity.formatBuildInfoLine(
+            appName = "Self-Care Hero Native",
+            buildKind = "Native build",
+            versionName = "3.0.0-rebootfix",
+            versionCode = 4L,
+            buildTimeUtc = "2026-11-25T12:00:00Z",
+            sourceHash = "abc123def456"
+        )
+        val info = SelfTestDeviceInfoSnapshot(
+            versionName = "3.0.0-rebootfix",
+            versionCode = 4L,
+            androidRelease = "15",
+            sdkInt = 35,
+            manufacturer = "Google",
+            model = "Pixel",
+            timeZoneId = "UTC",
+            localeTag = "en-US",
+            buildInfoLine = buildLine
+        )
+        val state = PersistedSelfTestState()
+        val copyReport = SelfTestEngine.formatCopyReport(info, state, emptyList(), nowMs = 1_700_000_000_000L)
+        val mdReport = SelfTestEngine.formatMarkdownReport(info, state, emptyList(), nowMs = 1_700_000_000_000L)
+        val jsonReport = SelfTestEngine.formatJsonReport(info, state, emptyList(), nowMs = 1_700_000_000_000L)
+
+        assertTrue(copyReport.startsWith(buildLine))
+        assertTrue(mdReport.startsWith(buildLine))
+        assertTrue(jsonReport.contains("\"buildInfoLine\": \"$buildLine\""))
+    }
+}

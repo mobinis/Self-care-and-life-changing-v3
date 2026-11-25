@@ -20,6 +20,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.work.WorkManager
+import com.selfcarehero.nativeapp.BuildConfig
 import com.selfcarehero.nativeapp.MainActivity
 import com.selfcarehero.nativeapp.R
 import com.selfcarehero.nativeapp.data.AlarmInstanceEntity
@@ -32,6 +33,7 @@ import com.selfcarehero.nativeapp.domain.AlarmPresetWavSynthesizer
 import com.selfcarehero.nativeapp.domain.BuiltInSoundPreset
 import com.selfcarehero.nativeapp.domain.MediaValidationPolicy
 import com.selfcarehero.nativeapp.domain.MediaValidationResult
+import com.selfcarehero.nativeapp.domain.NativeBuildIdentity
 import com.selfcarehero.nativeapp.domain.SelfTestAutoResult
 import com.selfcarehero.nativeapp.domain.SelfTestDeviceInfoSnapshot
 import com.selfcarehero.nativeapp.domain.SelfTestEngine
@@ -65,15 +67,27 @@ class DeviceSelfTestRunner(
             }
         }.getOrNull()
 
+        val resolvedVerName = pkgInfo?.versionName ?: BuildConfig.VERSION_NAME
+        val resolvedVerCode = pkgInfo?.let { PackageInfoCompat.getLongVersionCode(it) } ?: BuildConfig.VERSION_CODE.toLong()
+        val buildLine = NativeBuildIdentity.formatBuildInfoLine(
+            appName = BuildConfig.APP_DISPLAY_NAME,
+            buildKind = BuildConfig.BUILD_TYPE_LABEL,
+            versionName = resolvedVerName,
+            versionCode = resolvedVerCode,
+            buildTimeUtc = BuildConfig.BUILD_TIME_UTC,
+            sourceHash = BuildConfig.SOURCE_HASH
+        )
+
         return SelfTestDeviceInfoSnapshot(
-            versionName = pkgInfo?.versionName ?: "unknown",
-            versionCode = pkgInfo?.let { PackageInfoCompat.getLongVersionCode(it) } ?: 0L,
+            versionName = resolvedVerName,
+            versionCode = resolvedVerCode,
             androidRelease = Build.VERSION.RELEASE ?: Build.VERSION.SDK_INT.toString(),
             sdkInt = Build.VERSION.SDK_INT,
             manufacturer = Build.MANUFACTURER ?: "unknown",
             model = Build.MODEL ?: "unknown",
             timeZoneId = TimeZone.getDefault().id ?: "unknown",
-            localeTag = Locale.getDefault().toLanguageTag()
+            localeTag = Locale.getDefault().toLanguageTag(),
+            buildInfoLine = buildLine
         )
     }
 
