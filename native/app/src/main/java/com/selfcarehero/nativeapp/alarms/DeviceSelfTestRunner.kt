@@ -25,10 +25,18 @@ import com.selfcarehero.nativeapp.R
 import com.selfcarehero.nativeapp.data.AlarmInstanceEntity
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy
+import com.selfcarehero.nativeapp.domain.AlarmInstanceRecord
 import com.selfcarehero.nativeapp.domain.AlarmInstanceState
+import com.selfcarehero.nativeapp.domain.AlarmInstanceStateMachine
+import com.selfcarehero.nativeapp.domain.AlarmPresetWavSynthesizer
+import com.selfcarehero.nativeapp.domain.BuiltInSoundPreset
+import com.selfcarehero.nativeapp.domain.MediaValidationPolicy
+import com.selfcarehero.nativeapp.domain.MediaValidationResult
 import com.selfcarehero.nativeapp.domain.SelfTestAutoResult
 import com.selfcarehero.nativeapp.domain.SelfTestDeviceInfoSnapshot
 import com.selfcarehero.nativeapp.domain.SelfTestEngine
+import com.selfcarehero.nativeapp.domain.SelfTestInspectorSnapshot
+import com.selfcarehero.nativeapp.importexport.BackupSafManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -525,7 +533,7 @@ class DeviceSelfTestRunner(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notif = NotificationCompat.Builder(appContext, AlarmChannelManager.CHANNEL_NORMAL_REMINDERS)
-            .setSmallIcon(R.mipmap.ic_launcher_round)
+            .setSmallIcon(R.drawable.ic_stat_sanctuary)
             .setContentTitle("Self-Test Reminder Notification")
             .setContentText("Reminder notification channel works cleanly.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -540,6 +548,163 @@ class DeviceSelfTestRunner(
             true to "Reminder notification posted on Normal Reminders channel."
         }.getOrElse { err ->
             false to "Notification notify failed: ${err.message ?: err::class.java.simpleName}"
+        }
+    }
+
+    suspend fun inspectLiveScheduleState(): SelfTestInspectorSnapshot = withContext(Dispatchers.IO) {
+        val nowMs = System.currentTimeMillis()
+        val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val nextClockMs = runCatching { alarmManager.nextAlarmClock?.triggerTime }.getOrNull()
+        val watchdogStates = runCatching {
+            WorkManager.getInstance(appContext)
+                .getWorkInfosForUniqueWork(AlarmWatchdogWorker.UNIQUE_WORK_NAME)
+                .get(3, TimeUnit.SECONDS)
+                .map { it.state.name }
+        }.getOrElse { listOf("ERR:${it::class.java.simpleName}") }
+
+        val activeInstances = runCatching {
+            repository.dao.getActiveAlarmInstancesSync().map { row ->
+                val safeKey = AlarmEventDiagnosticPolicy.sanitizeAlarmId(row.uniqueKey)
+                val targetMs = row.snoozeUntilMs ?: row.plannedTriggerMs
+                "$safeKey [${row.state} / ${row.deliveryMode}] @ $targetMs"
+            }
+        }.getOrDefault(emptyList())
+
+        val directBootSnap = runCatching { directBootStore.loadSnapshot() }.getOrNull()
+        val directBootKeys = directBootSnap?.instances?.map {
+            AlarmEventDiagnosticPolicy.sanitizeAlarmId(it.uniqueKey)
+        }.orEmpty()
+        val pendingSnoozeCount = runCatching { scheduler.getPendingSnoozes(nowMs).size }.getOrDefault(0)
+        val recentEvents = runCatching {
+            repository.dao.getLatestAlarmEventsSync(limit = 100).map {
+                AlarmEventDiagnosticPolicy.DiagnosticEventRow(it.timestampMs, it.alarmId, it.eventType, it.detail)
+            }
+        }.getOrDefault(emptyList())
+
+        SelfTestInspectorSnapshot(
+            capturedAtMs = nowMs,
+            nextSystemAlarmClockMs = nextClockMs,
+            watchdogStates = watchdogStates,
+            activeRoomInstances = activeInstances,
+            directBootInstanceCount = directBootKeys.size,
+            directBootKeys = directBootKeys,
+            pendingSnoozeCount = pendingSnoozeCount,
+            recentDriftSummary = SelfTestEngine.summarizeRecentTriggerDrift(recentEvents)
+        )
+    }
+
+    fun probeSoundPresetAndMissingFallback(): Pair<Boolean, String> {
+        return try {
+            val testedPresets = BuiltInSoundPreset.entries.filter { it != BuiltInSoundPreset.SYSTEM_DEFAULT }
+            var wavOkCount = 0
+            testedPresets.forEach { preset ->
+                val wavBytes = AlarmPresetWavSynthesizer.synthesizeWav(preset)
+                val tmp = File(appContext.cacheDir, "__selftest_preset_${preset.key}.wav")
+                try {
+                    tmp.writeBytes(wavBytes)
+                    val mp = MediaPlayer()
+                    try {
+                        mp.setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ALARM)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .build()
+                        )
+                        mp.setDataSource(tmp.absolutePath)
+                        mp.prepare()
+                        if (mp.duration > 0) wavOkCount++
+                    } finally {
+                        runCatching { mp.release() }
+                    }
+                } finally {
+                    runCatching { tmp.delete() }
+                }
+            }
+
+            val missingReadable = BackupSafManager.isMediaFileReadable("/nonexistent/__selftest_missing_audio.mp3")
+            val invalidMime = MediaValidationPolicy.validateAudioDescriptor("text/plain", "corrupt.txt", 128L)
+            val fallbackGuarded = !missingReadable && invalidMime is MediaValidationResult.Invalid
+
+            val ok = wavOkCount == testedPresets.size && fallbackGuarded
+            val summary = if (ok) {
+                "PASS: $wavOkCount/${testedPresets.size} WAV presets prepared on USAGE_ALARM; missing file & invalid MIME cleanly rejected."
+            } else {
+                "FAIL: presetsPrepared=$wavOkCount/${testedPresets.size}, fallbackGuarded=$fallbackGuarded."
+            }
+            ok to summary
+        } catch (err: Throwable) {
+            false to "Sound & fallback probe failed: ${err.message ?: err::class.java.simpleName}"
+        }
+    }
+
+    fun probeSameMinuteCollision(): Pair<Boolean, String> {
+        return try {
+            val nowMs = System.currentTimeMillis()
+            val candidateA = AlarmInstanceRecord(
+                instanceId = "__selftest_coll_normal",
+                sourceId = "__selftest_coll_normal",
+                uniqueKey = "__selftest_coll_normal",
+                sourceType = "test",
+                title = "Normal Candidate",
+                message = "Lower priority",
+                state = AlarmInstanceState.SCHEDULED,
+                deliveryMode = "normal",
+                plannedTriggerMs = nowMs,
+                snoozeUntilMs = null,
+                snoozeMinutes = 5,
+                soundPreset = "chime",
+                customAudioUrl = null,
+                vibrationPattern = "pulse",
+                createdAtMs = nowMs - 2_000L,
+                updatedAtMs = nowMs
+            )
+            val candidateB = candidateA.copy(
+                instanceId = "__selftest_coll_hard",
+                sourceId = "__selftest_coll_hard",
+                uniqueKey = "__selftest_coll_hard",
+                title = "Hard Candidate",
+                deliveryMode = "hard",
+                createdAtMs = nowMs - 1_000L
+            )
+            val resolution = AlarmInstanceStateMachine.resolveSameMinuteCollision(
+                candidates = listOf(candidateA, candidateB),
+                activeRinging = emptyList(),
+                nowMs = nowMs
+            )
+            val ok = resolution != null &&
+                resolution.winner.uniqueKey == "__selftest_coll_hard" &&
+                resolution.winner.state == AlarmInstanceState.RINGING &&
+                resolution.superseded.size == 1 &&
+                resolution.superseded.first().uniqueKey == "__selftest_coll_normal" &&
+                resolution.superseded.first().state == AlarmInstanceState.MISSED
+            val msg = if (ok) {
+                "PASS: Same-minute collision deterministically picked Hard winner (${resolution?.winner?.uniqueKey}) and marked Normal superseded as MISSED."
+            } else {
+                "FAIL: Collision resolution mismatch (winner=${resolution?.winner?.uniqueKey}, superseded=${resolution?.superseded?.size})."
+            }
+            ok to msg
+        } catch (err: Throwable) {
+            false to "Collision probe error: ${err.message ?: err::class.java.simpleName}"
+        }
+    }
+
+    fun launchLockscreenVisualPreview(): Pair<Boolean, String> {
+        return runCatching {
+            val intent = Intent(appContext, HardAlarmActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                putExtra(AlarmReceiver.EXTRA_UNIQUE_KEY, "__selftest_fsi_preview")
+                putExtra(AlarmReceiver.EXTRA_SOURCE_ID, "__selftest_fsi_preview")
+                putExtra(AlarmReceiver.EXTRA_SOURCE_TYPE, "test")
+                putExtra(AlarmReceiver.EXTRA_TITLE, "Lockscreen Alarm Visual Preview")
+                putExtra(AlarmReceiver.EXTRA_MESSAGE, "Verifies full-screen layout, contrast, and friction controls with audio safely muted.")
+                putExtra(AlarmReceiver.EXTRA_DELIVERY_MODE, "hard")
+                putExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, 5)
+                putExtra(AlarmReceiver.EXTRA_PREVIEW_ONLY, true)
+            }
+            appContext.startActivity(intent)
+            true to "Muted lockscreen visual preview launched."
+        }.getOrElse { err ->
+            false to "Unable to launch preview: ${err.message ?: err::class.java.simpleName}"
         }
     }
 }

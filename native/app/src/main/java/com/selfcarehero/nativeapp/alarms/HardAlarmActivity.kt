@@ -85,7 +85,8 @@ class HardAlarmActivity : ComponentActivity() {
         val notifId: Int = -1,
         val soundPreset: String = "chime",
         val customAudioUrl: String? = null,
-        val vibrationPattern: String = "continuous"
+        val vibrationPattern: String = "continuous",
+        val previewOnly: Boolean = false
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,10 +103,10 @@ class HardAlarmActivity : ComponentActivity() {
         })
 
         payloadState.value = extractPayload(intent)
-        silencedState.value = AlarmRingingService.isSilenced
+        silencedState.value = if (payloadState.value.previewOnly) true else AlarmRingingService.isSilenced
 
-        // Ensure service is running if activity was launched standalone
-        if (!AlarmRingingService.isRinging) {
+        // Ensure service is running if activity was launched standalone (unless safe visual preview mode)
+        if (!payloadState.value.previewOnly && !AlarmRingingService.isRinging) {
             runCatching {
                 ContextCompat.startForegroundService(
                     applicationContext,
@@ -127,7 +128,9 @@ class HardAlarmActivity : ComponentActivity() {
                         message = p.message,
                         snoozeMinutes = p.snoozeMins,
                         isMuted = isMuted,
+                        previewOnly = p.previewOnly,
                         onToggleMute = {
+                            if (p.previewOnly) return@HardAlarmScreen
                             if (!isMuted) {
                                 AlarmRingingService.silenceOnly(applicationContext)
                                 silencedState.value = true
@@ -137,6 +140,7 @@ class HardAlarmActivity : ComponentActivity() {
                                 } else {
                                     AlarmKlaxonPlayer.start(
                                         context = applicationContext,
+                                        soundPreset = p.soundPreset,
                                         customAudioUrl = p.customAudioUrl,
                                         vibrationKey = p.vibrationPattern
                                     )
@@ -146,6 +150,10 @@ class HardAlarmActivity : ComponentActivity() {
                         },
                         onCompleteAndLog = {
                             val current = payloadState.value
+                            if (current.previewOnly) {
+                                finish()
+                                return@HardAlarmScreen
+                            }
                             AlarmRingingService.stopRinging(applicationContext)
                             scheduler.clearPendingSnooze(current.sourceId)
                             scheduler.markInstanceDismissed(current.uniqueKey.ifBlank { null }, current.sourceId)
@@ -172,6 +180,10 @@ class HardAlarmActivity : ComponentActivity() {
                         },
                         onSnoozeWithFriction = { minutes, reasonKey, customNote ->
                             val current = payloadState.value
+                            if (current.previewOnly) {
+                                finish()
+                                return@HardAlarmScreen
+                            }
                             AlarmRingingService.stopRinging(applicationContext)
                             clearNotification(current.notifId)
                             scope.launch(Dispatchers.IO) {
@@ -209,6 +221,10 @@ class HardAlarmActivity : ComponentActivity() {
                         },
                         onDismissWithFriction = { reasonKey, customNote ->
                             val current = payloadState.value
+                            if (current.previewOnly) {
+                                finish()
+                                return@HardAlarmScreen
+                            }
                             AlarmRingingService.stopRinging(applicationContext)
                             scheduler.clearPendingSnooze(current.sourceId)
                             scheduler.markInstanceDismissed(current.uniqueKey.ifBlank { null }, current.sourceId)
@@ -284,7 +300,8 @@ class HardAlarmActivity : ComponentActivity() {
             notifId = src.getIntExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID, -1),
             soundPreset = src.getStringExtra(AlarmReceiver.EXTRA_SOUND_PRESET) ?: "chime",
             customAudioUrl = src.getStringExtra(AlarmReceiver.EXTRA_CUSTOM_AUDIO_URL),
-            vibrationPattern = src.getStringExtra(AlarmReceiver.EXTRA_VIBRATION_PATTERN) ?: "continuous"
+            vibrationPattern = src.getStringExtra(AlarmReceiver.EXTRA_VIBRATION_PATTERN) ?: "continuous",
+            previewOnly = src.getBooleanExtra(AlarmReceiver.EXTRA_PREVIEW_ONLY, false)
         )
     }
 
@@ -331,6 +348,7 @@ private fun HardAlarmScreen(
     message: String,
     snoozeMinutes: Int,
     isMuted: Boolean,
+    previewOnly: Boolean,
     onToggleMute: () -> Unit,
     onCompleteAndLog: () -> Unit,
     onSnoozeWithFriction: (Int, String, String) -> Unit,
@@ -364,9 +382,9 @@ private fun HardAlarmScreen(
         ) {
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "ACTIVE HARD ALARM",
+                text = if (previewOnly) "VISUAL LOCKSCREEN PREVIEW (AUDIO MUTED)" else "ACTIVE HARD ALARM",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.error,
+                color = if (previewOnly) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                 fontWeight = FontWeight.Bold
             )
             Text(
@@ -389,15 +407,20 @@ private fun HardAlarmScreen(
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
-                Text("Complete & Log (+20 XP)", fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (previewOnly) "Close Visual Preview" else "Complete & Log (+20 XP)",
+                    fontWeight = FontWeight.SemiBold
+                )
             }
 
-            OutlinedButton(
-                onClick = onToggleMute,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text(if (isMuted) "Resume Alarm Sound" else "Silence Ringtone While Choosing")
+            if (!previewOnly) {
+                OutlinedButton(
+                    onClick = onToggleMute,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(if (isMuted) "Resume Alarm Sound" else "Silence Ringtone While Choosing")
+                }
             }
 
             Card(

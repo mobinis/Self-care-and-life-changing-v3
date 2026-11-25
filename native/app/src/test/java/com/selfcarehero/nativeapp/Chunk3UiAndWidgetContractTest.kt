@@ -23,7 +23,8 @@ class Chunk3UiAndWidgetContractTest {
         assertTrue(routes.containsAll(listOf("today", "timeblocking", "growth", "insights", "reflect", "urge", "settings", "reminders")))
 
         val hubs = GrowthHub.entries
-        assertEquals(11, hubs.size)
+        assertEquals(12, hubs.size)
+        assertTrue(hubs.any { it == GrowthHub.SYSTEMS })
         assertTrue(hubs.any { it == GrowthHub.BODY })
         assertTrue(hubs.any { it == GrowthHub.STUDIO })
         assertTrue(hubs.any { it == GrowthHub.COMPOUNDING })

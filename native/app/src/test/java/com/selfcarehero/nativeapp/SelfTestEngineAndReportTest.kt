@@ -7,6 +7,7 @@ import com.selfcarehero.nativeapp.domain.PersistedSelfTestState
 import com.selfcarehero.nativeapp.domain.SelfTestDeviceInfoSnapshot
 import com.selfcarehero.nativeapp.domain.SelfTestEngine
 import com.selfcarehero.nativeapp.domain.SelfTestFixAction
+import com.selfcarehero.nativeapp.domain.SelfTestInspectorSnapshot
 import com.selfcarehero.nativeapp.domain.SelfTestStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -272,5 +273,72 @@ class SelfTestEngineAndReportTest {
         assertFalse(report.contains("mda_101"))
         assertFalse(report.contains("SECRET_PERSONAL_JOURNAL_TEXT_123"))
         assertTrue(report.contains("hasNote=true"))
+    }
+
+    @Test
+    fun driftSummaryMarkdownAndJsonReportsIncludeInspectorAndExcludePii() {
+        val checklistUpdated = SelfTestEngine.defaultPhoneChecklist().mapIndexed { idx, item ->
+            if (idx == 0) item.copy(status = ChecklistStatus.PASS, note = "PRIVATE_DIARY_SECRET_XYZ", updatedAtMs = now)
+            else item
+        }
+        val state = PersistedSelfTestState(
+            lastAutoRunAtMs = now,
+            checklist = checklistUpdated
+        )
+        val inspector = SelfTestInspectorSnapshot(
+            capturedAtMs = now,
+            nextSystemAlarmClockMs = now + 60_000L,
+            watchdogStates = listOf("ENQUEUED"),
+            activeRoomInstances = listOf("mda_1 [SCHEDULED / hard] @ ${now + 60_000L}"),
+            directBootInstanceCount = 1,
+            directBootKeys = listOf("mda_1"),
+            pendingSnoozeCount = 0,
+            recentDriftSummary = "2 sample(s): latest=42ms, avg=30ms, range=18..42ms"
+        )
+        val events = listOf(
+            AlarmEventDiagnosticPolicy.DiagnosticEventRow(
+                timestampMs = now - 5_000L,
+                alarmId = "__selftest_matrix_hard_5s",
+                eventType = AlarmEventDiagnosticPolicy.EVENT_FIRED,
+                detail = "mode=hard;sourceType=test;plannedMs=${now - 5_042L};driftMs=42"
+            ),
+            AlarmEventDiagnosticPolicy.DiagnosticEventRow(
+                timestampMs = now - 20_000L,
+                alarmId = "mda_1",
+                eventType = AlarmEventDiagnosticPolicy.EVENT_FIRED,
+                detail = "mode=hard;sourceType=multi_day_alarm;plannedMs=${now - 20_018L};driftMs=18"
+            )
+        )
+
+        val driftSummary = SelfTestEngine.summarizeRecentTriggerDrift(events)
+        assertTrue(driftSummary.contains("2 sample(s)"))
+        assertTrue(driftSummary.contains("latest=42ms"))
+        assertTrue(driftSummary.contains("avg=30ms"))
+
+        val md = SelfTestEngine.formatMarkdownReport(
+            deviceInfo = sampleDeviceInfo(),
+            state = state,
+            events = events,
+            inspector = inspector,
+            nowMs = now,
+            zoneId = ZoneId.of("UTC")
+        )
+        assertTrue(md.contains("# Self-Care Hero Native Diagnostics Report"))
+        assertTrue(md.contains("Live Schedule Inspector"))
+        assertTrue(md.contains("driftMs=42"))
+        assertFalse(md.contains("PRIVATE_DIARY_SECRET_XYZ"))
+
+        val json = SelfTestEngine.formatJsonReport(
+            deviceInfo = sampleDeviceInfo(),
+            state = state,
+            events = events,
+            inspector = inspector,
+            nowMs = now,
+            zoneId = ZoneId.of("UTC")
+        )
+        assertTrue(json.contains("\"zeroPii\": true"))
+        assertTrue(json.contains("\"directBootInstanceCount\": 1"))
+        assertTrue(json.contains("\"driftMs=42\""))
+        assertFalse(json.contains("PRIVATE_DIARY_SECRET_XYZ"))
     }
 }

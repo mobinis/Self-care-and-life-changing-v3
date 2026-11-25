@@ -1,6 +1,8 @@
 package com.selfcarehero.nativeapp.domain
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -138,6 +140,55 @@ data class SelfTestDeviceInfoSnapshot(
     val model: String,
     val timeZoneId: String,
     val localeTag: String
+)
+
+@Serializable
+data class SelfTestInspectorSnapshot(
+    val capturedAtMs: Long = 0L,
+    val nextSystemAlarmClockMs: Long? = null,
+    val watchdogStates: List<String> = emptyList(),
+    val activeRoomInstances: List<String> = emptyList(),
+    val directBootInstanceCount: Int = 0,
+    val directBootKeys: List<String> = emptyList(),
+    val pendingSnoozeCount: Int = 0,
+    val recentDriftSummary: String = "No timed trigger drift samples logged yet."
+)
+
+@Serializable
+data class SelfTestJsonEventEntry(
+    val timestampMs: Long,
+    val timestampIso: String,
+    val alarmId: String,
+    val eventType: String,
+    val detail: String
+)
+
+@Serializable
+data class SelfTestJsonReport(
+    val generatedAtMs: Long,
+    val generatedAtIso: String,
+    val zeroPii: Boolean = true,
+    val headline: String,
+    val autoPassed: Int,
+    val autoTotal: Int,
+    val guidedPassed: Int,
+    val guidedTotal: Int,
+    val checklistPassed: Int,
+    val checklistTotal: Int,
+    val versionName: String,
+    val versionCode: Long,
+    val androidRelease: String,
+    val sdkInt: Int,
+    val manufacturer: String,
+    val model: String,
+    val timeZoneId: String,
+    val localeTag: String,
+    val autoResults: List<SelfTestAutoResult>,
+    val guidedTests: List<GuidedTestItem>,
+    val checklistStatuses: List<String>,
+    val rebootProbe: RebootProbeState,
+    val inspector: SelfTestInspectorSnapshot? = null,
+    val recentEvents: List<SelfTestJsonEventEntry>
 )
 
 object SelfTestEngine {
@@ -1129,6 +1180,153 @@ object SelfTestEngine {
             }
         }
         return sb.toString().trimEnd()
+    }
+
+    fun summarizeRecentTriggerDrift(
+        events: List<AlarmEventDiagnosticPolicy.DiagnosticEventRow>
+    ): String {
+        val driftRegex = Regex("""driftMs=(-?\d+)""")
+        val samples = events.mapNotNull { row ->
+            if (AlarmEventDiagnosticPolicy.normalizeEventType(row.eventType) != AlarmEventDiagnosticPolicy.EVENT_FIRED) {
+                null
+            } else {
+                driftRegex.find(row.detail)?.groupValues?.getOrNull(1)?.toLongOrNull()
+            }
+        }
+        if (samples.isEmpty()) {
+            return "No timed trigger drift samples logged yet (run 5s/15s/60s firing test)."
+        }
+        val latest = samples.first()
+        val avg = samples.sum() / samples.size
+        val minVal = samples.minOrNull() ?: latest
+        val maxVal = samples.maxOrNull() ?: latest
+        return "${samples.size} sample(s): latest=${latest}ms, avg=${avg}ms, range=${minVal}..${maxVal}ms"
+    }
+
+    fun formatMarkdownReport(
+        deviceInfo: SelfTestDeviceInfoSnapshot,
+        state: PersistedSelfTestState,
+        events: List<AlarmEventDiagnosticPolicy.DiagnosticEventRow>,
+        inspector: SelfTestInspectorSnapshot? = null,
+        nowMs: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        maxEvents: Int = 100
+    ): String {
+        val summary = computeSummary(state)
+        val sb = StringBuilder()
+        sb.appendLine("# Self-Care Hero Native Diagnostics Report (Zero PII)")
+        sb.appendLine()
+        sb.appendLine("- **Generated:** ${formatFullTime(nowMs, zoneId)}")
+        sb.appendLine("- **Summary:** ${summary.headline} (Auto ${summary.autoPassed}/${summary.autoTotal}, Guided ${summary.guidedPassed}/${summary.guidedTotal}, Checklist ${summary.checklistPassed}/${summary.checklistTotal})")
+        sb.appendLine("- **App:** v${deviceInfo.versionName} (build ${deviceInfo.versionCode})")
+        sb.appendLine("- **Device:** ${deviceInfo.manufacturer} ${deviceInfo.model} | Android ${deviceInfo.androidRelease} (API ${deviceInfo.sdkInt})")
+        sb.appendLine("- **TimeZone / Locale:** ${deviceInfo.timeZoneId} | ${deviceInfo.localeTag}")
+        sb.appendLine()
+        if (inspector != null) {
+            sb.appendLine("## Live Schedule Inspector")
+            sb.appendLine("- **Next AlarmClock:** ${inspector.nextSystemAlarmClockMs?.let { formatFullTime(it, zoneId) } ?: "none"}")
+            sb.appendLine("- **Watchdog States:** ${inspector.watchdogStates.ifEmpty { listOf("NONE") }.joinToString(", ")}")
+            sb.appendLine("- **Active Room Instances:** ${inspector.activeRoomInstances.size}")
+            sb.appendLine("- **Direct Boot Snapshot:** ${inspector.directBootInstanceCount} instance(s)")
+            sb.appendLine("- **Pending Snoozes:** ${inspector.pendingSnoozeCount}")
+            sb.appendLine("- **Trigger Drift:** ${inspector.recentDriftSummary}")
+            sb.appendLine()
+        }
+        sb.appendLine("## A) Automatic Device Checks (${state.autoResults.size})")
+        sb.appendLine("| # | Check | Status | Checked | Detail |")
+        sb.appendLine("|---|---|---|---|---|")
+        state.autoResults.forEach { r ->
+            val ts = if (r.checkedAtMs > 0L) formatFullTime(r.checkedAtMs, zoneId) else "never"
+            sb.appendLine("| A${r.number} | ${r.title.replace("|", "/")} | ${r.status.name} | $ts | ${r.reason.replace("|", "/")} |")
+        }
+        sb.appendLine()
+        sb.appendLine("## B) Guided Live Phone Tests (${state.guidedTests.size})")
+        state.guidedTests.forEach { g ->
+            val trigTs = if (g.lastTriggeredAtMs > 0L) formatFullTime(g.lastTriggeredAtMs, zoneId) else "not triggered"
+            sb.appendLine("- **B${g.number}. ${g.title}**: `${g.overallStatus.name}` (last: $trigTs)")
+            g.questions.forEach { q ->
+                sb.appendLine("  - ${q.prompt} -> `${q.answer.name}`")
+            }
+        }
+        sb.appendLine()
+        sb.appendLine("## C) My Phone Checklist (${state.checklist.size})")
+        state.checklist.forEach { item ->
+            val ts = if (item.updatedAtMs > 0L) formatFullTime(item.updatedAtMs, zoneId) else "-"
+            val safeNoteTag = if (item.note.isNotBlank()) " | hasNote=true(len=${item.note.trim().length})" else ""
+            sb.appendLine("- **C${item.number}. ${item.title}**: `${item.status.name}` ($ts)$safeNoteTag")
+        }
+        sb.appendLine()
+        val cappedEvents = events.take(maxEvents.coerceIn(1, 100))
+        sb.appendLine("## D) Last ${cappedEvents.size} Alarm Events (Technical Only, Zero PII)")
+        if (cappedEvents.isEmpty()) {
+            sb.appendLine("_None_")
+        } else {
+            cappedEvents.forEach { ev ->
+                val ts = formatFullTime(ev.timestampMs, zoneId)
+                val safeId = AlarmEventDiagnosticPolicy.sanitizeAlarmId(ev.alarmId)
+                val safeType = AlarmEventDiagnosticPolicy.normalizeEventType(ev.eventType)
+                val safeDetail = AlarmEventDiagnosticPolicy.sanitizeTechnicalDetail(ev.detail)
+                val detSuffix = if (safeDetail.isNotBlank()) " — $safeDetail" else ""
+                sb.appendLine("- `$ts` **$safeType** (`$safeId`)$detSuffix")
+            }
+        }
+        return sb.toString().trimEnd()
+    }
+
+    private val prettyExportJson: Json = Json(SanctuaryJson) {
+        prettyPrint = true
+    }
+
+    fun formatJsonReport(
+        deviceInfo: SelfTestDeviceInfoSnapshot,
+        state: PersistedSelfTestState,
+        events: List<AlarmEventDiagnosticPolicy.DiagnosticEventRow>,
+        inspector: SelfTestInspectorSnapshot? = null,
+        nowMs: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        maxEvents: Int = 100
+    ): String {
+        val summary = computeSummary(state)
+        val cappedEvents = events.take(maxEvents.coerceIn(1, 100)).map { ev ->
+            SelfTestJsonEventEntry(
+                timestampMs = ev.timestampMs,
+                timestampIso = Instant.ofEpochMilli(ev.timestampMs).toString(),
+                alarmId = AlarmEventDiagnosticPolicy.sanitizeAlarmId(ev.alarmId),
+                eventType = AlarmEventDiagnosticPolicy.normalizeEventType(ev.eventType),
+                detail = AlarmEventDiagnosticPolicy.sanitizeTechnicalDetail(ev.detail)
+            )
+        }
+        // Never export free-form checklist personal notes in shareable JSON
+        val sanitizedChecklist = state.checklist.map { item ->
+            val noteFlag = if (item.note.isNotBlank()) ";hasNote=true(len=${item.note.trim().length})" else ""
+            "C${item.number}:${item.id}:${item.status.name}$noteFlag"
+        }
+        val payload = SelfTestJsonReport(
+            generatedAtMs = nowMs,
+            generatedAtIso = Instant.ofEpochMilli(nowMs).toString(),
+            headline = summary.headline,
+            autoPassed = summary.autoPassed,
+            autoTotal = summary.autoTotal,
+            guidedPassed = summary.guidedPassed,
+            guidedTotal = summary.guidedTotal,
+            checklistPassed = summary.checklistPassed,
+            checklistTotal = summary.checklistTotal,
+            versionName = deviceInfo.versionName,
+            versionCode = deviceInfo.versionCode,
+            androidRelease = deviceInfo.androidRelease,
+            sdkInt = deviceInfo.sdkInt,
+            manufacturer = deviceInfo.manufacturer,
+            model = deviceInfo.model,
+            timeZoneId = deviceInfo.timeZoneId,
+            localeTag = deviceInfo.localeTag,
+            autoResults = state.autoResults,
+            guidedTests = state.guidedTests,
+            checklistStatuses = sanitizedChecklist,
+            rebootProbe = state.rebootProbe,
+            inspector = inspector,
+            recentEvents = cappedEvents
+        )
+        return prettyExportJson.encodeToString(payload)
     }
 
     private fun formatFullTime(epochMs: Long, zoneId: ZoneId): String = runCatching {

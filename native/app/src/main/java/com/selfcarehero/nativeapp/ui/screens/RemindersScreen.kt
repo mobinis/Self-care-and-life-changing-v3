@@ -24,6 +24,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -37,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +56,7 @@ import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderEngine
 import com.selfcarehero.nativeapp.domain.AdvanceReminderOffset
 import com.selfcarehero.nativeapp.domain.AlertItem
+import com.selfcarehero.nativeapp.domain.BuiltInSoundPreset
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.FutureChecklistItem
 import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
@@ -187,11 +192,19 @@ fun RemindersScreen(
                             Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                                 Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Column(modifier = Modifier.weight(1f).clickable { editingAlarm = al; showCreateAlarm = true }) {
+                                        val presetLabel = BuiltInSoundPreset.fromKey(al.soundPreset).label
+                                        val customAudioPresent = !al.customAudioUrl.isNullOrBlank()
+                                        val customAudioOk = !customAudioPresent || viewModel.isMediaReadable(al.customAudioUrl)
+                                        val soundSummary = when {
+                                            customAudioPresent && customAudioOk -> "Custom sound"
+                                            customAudioPresent -> "Custom sound missing ($presetLabel fallback)"
+                                            else -> presetLabel
+                                        }
                                         Text("${if (al.deliveryMode == "hard") "🚨" else "⏰"} ${al.label}", fontWeight = FontWeight.Bold)
                                         Text(
-                                            "${al.times.joinToString(", ")} • every ${al.intervalDays}d • ${al.deliveryMode?.uppercase() ?: "NORMAL"}${if (!al.customAudioUrl.isNullOrBlank()) " • 🎵 Custom Ringtone" else ""}",
+                                            "${al.times.joinToString(", ")} • every ${al.intervalDays}d • ${al.deliveryMode?.uppercase() ?: "NORMAL"} • $soundSummary",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = if (customAudioPresent && !customAudioOk) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                     Switch(
@@ -324,18 +337,25 @@ fun RemindersScreen(
     if (showCreateAlarm) {
         MultiDayAlarmDialog(
             initial = editingAlarm,
-            onDismiss = { showCreateAlarm = false },
+            isMediaReadable = { path -> viewModel.isMediaReadable(path) },
+            onPreviewSound = { presetKey, customPath -> viewModel.previewAlarmSound(presetKey, customPath) },
+            onStopPreview = { viewModel.stopAlarmSoundPreview() },
+            onDismiss = {
+                viewModel.stopAlarmSoundPreview()
+                showCreateAlarm = false
+            },
             onPickRingtone = { uri, onPicked ->
                 scope.launch {
                     viewModel.copyMediaToAppStorage(uri, subdir = "ringtones", prefix = "alarm").onSuccess { path ->
                         onPicked(path)
-                        viewModel.showToast("🎵 Ringtone copied to app storage")
+                        viewModel.showToast("Custom alarm sound validated and saved")
                     }.onFailure { err ->
-                        viewModel.showToast("Audio pick failed: ${err.message}")
+                        viewModel.showToast("Audio rejected: ${err.message}")
                     }
                 }
             },
             onSave = { alarm ->
+                viewModel.stopAlarmSoundPreview()
                 viewModel.upsertMultiDayAlarm(alarm)
                 showCreateAlarm = false
             }
@@ -468,6 +488,9 @@ fun RemindersScreen(
 @Composable
 private fun MultiDayAlarmDialog(
     initial: MultiDayAlarm?,
+    isMediaReadable: (String?) -> Boolean,
+    onPreviewSound: (String, String?) -> Unit,
+    onStopPreview: () -> Unit,
     onDismiss: () -> Unit,
     onPickRingtone: (android.net.Uri, (String) -> Unit) -> Unit,
     onSave: (MultiDayAlarm) -> Unit
@@ -478,8 +501,14 @@ private fun MultiDayAlarmDialog(
     var intervalStr by remember { mutableStateOf((initial?.intervalDays ?: 1).toString()) }
     var deliveryMode by remember { mutableStateOf(initial?.deliveryMode ?: "hard") }
     var vibration by remember { mutableStateOf(initial?.vibrationPattern ?: "pulse") }
+    var soundPreset by remember { mutableStateOf(BuiltInSoundPreset.fromKey(initial?.soundPreset).key) }
     var customAudioUrl by remember { mutableStateOf(initial?.customAudioUrl ?: "") }
+    var isPreviewing by remember { mutableStateOf(false) }
     var selectedDays by remember { mutableStateOf(initial?.daysOfWeek?.toSet() ?: setOf(0, 1, 2, 3, 4, 5, 6)) }
+
+    DisposableEffect(Unit) {
+        onDispose { onStopPreview() }
+    }
 
     val audioLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -487,8 +516,17 @@ private fun MultiDayAlarmDialog(
         if (uri != null) {
             onPickRingtone(uri) { copiedPath ->
                 customAudioUrl = copiedPath
+                if (isPreviewing) {
+                    isPreviewing = false
+                    onStopPreview()
+                }
             }
         }
+    }
+
+    val hasCustomAudio = customAudioUrl.isNotBlank()
+    val customAudioReadable = remember(customAudioUrl) {
+        !hasCustomAudio || isMediaReadable(customAudioUrl)
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -524,13 +562,86 @@ private fun MultiDayAlarmDialog(
                     }
                 }
 
+                Text("Select sound", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    BuiltInSoundPreset.entries.forEach { preset ->
+                        FilterChip(
+                            selected = soundPreset == preset.key,
+                            onClick = {
+                                soundPreset = preset.key
+                                if (isPreviewing) {
+                                    isPreviewing = false
+                                    onStopPreview()
+                                }
+                            },
+                            label = { Text(preset.label, fontSize = 10.sp) }
+                        )
+                    }
+                }
+
+                if (hasCustomAudio && !customAudioReadable) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.errorContainer
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                            Text(
+                                "Custom sound file is missing or unreadable. Fallback (${BuiltInSoundPreset.fromKey(soundPreset).label}) will play until replaced or removed.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
+                    }
+                }
+
                 OutlinedButton(
                     onClick = { audioLauncher.launch(arrayOf("audio/*")) },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Default.LibraryMusic, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (customAudioUrl.isBlank()) "Pick Custom Ringtone (SAF)" else "🎵 Ringtone Selected")
+                    Text(if (!hasCustomAudio) "Choose audio file" else "Replace custom audio file")
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = {
+                            if (isPreviewing) {
+                                isPreviewing = false
+                                onStopPreview()
+                            } else {
+                                isPreviewing = true
+                                val effectiveCustom = customAudioUrl.takeIf { it.isNotBlank() && customAudioReadable }
+                                onPreviewSound(soundPreset, effectiveCustom)
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(if (isPreviewing) Icons.Default.Stop else Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (isPreviewing) "Stop preview" else "Preview sound", fontSize = 11.sp)
+                    }
+                    if (hasCustomAudio) {
+                        OutlinedButton(
+                            onClick = {
+                                customAudioUrl = ""
+                                if (isPreviewing) {
+                                    isPreviewing = false
+                                    onStopPreview()
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Remove custom sound", fontSize = 11.sp)
+                        }
+                    }
                 }
 
                 OutlinedTextField(value = message, onValueChange = { message = it }, label = { Text("Reminder Message (optional)") }, modifier = Modifier.fillMaxWidth())
@@ -553,6 +664,7 @@ private fun MultiDayAlarmDialog(
                                         daysOfWeek = selectedDays.sorted(),
                                         deliveryMode = deliveryMode,
                                         vibrationPattern = vibration,
+                                        soundPreset = soundPreset,
                                         customAudioUrl = customAudioUrl.takeIf { it.isNotBlank() },
                                         customMessage = message.trim().takeIf { it.isNotBlank() },
                                         enabled = true

@@ -16,7 +16,11 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import androidx.core.os.UserManagerCompat
+import com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy
+import com.selfcarehero.nativeapp.domain.AlarmPresetWavSynthesizer
 import com.selfcarehero.nativeapp.domain.AlarmRingingPolicy
+import com.selfcarehero.nativeapp.domain.BuiltInSoundPreset
 import java.io.File
 
 /**
@@ -31,12 +35,15 @@ object AlarmKlaxonPlayer {
     private const val MSG_PAUSE_FOR_FOCUS = 4
     private const val MSG_DUCK_FOR_FOCUS = 5
     private const val MSG_RESUME_FROM_FOCUS = 6
+    private const val MSG_PREVIEW = 7
+    private const val MSG_STOP_PREVIEW = 8
     private const val VOLUME_STEP_INTERVAL_MS = 100L
     private const val DEFAULT_CRESCENDO_MS = AlarmRingingPolicy.DEFAULT_CRESCENDO_MS
 
     private val lock = Any()
     private var handler: Handler? = null
     private var mediaPlayer: MediaPlayer? = null
+    private var previewPlayer: MediaPlayer? = null
     private var toneGenerator: ToneGenerator? = null
     private var vibrator: Vibrator? = null
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -49,28 +56,75 @@ object AlarmKlaxonPlayer {
     var isPlaying: Boolean = false
         private set
 
+    @Volatile
+    var isPreviewing: Boolean = false
+        private set
+
     private data class PlayConfig(
+        val soundPreset: String,
         val customAudioUrl: String?,
         val vibrationKey: String,
         val crescendoMs: Long
+    )
+
+    private data class PreviewConfig(
+        val soundPreset: String,
+        val customAudioUrl: String?,
+        val durationMs: Long
     )
 
     fun start(
         context: Context,
         customAudioUrl: String?,
         vibrationKey: String,
-        crescendoMs: Long = DEFAULT_CRESCENDO_MS
+        crescendoMs: Long = DEFAULT_CRESCENDO_MS,
+        soundPreset: String = "chime"
     ) {
         val appContext = context.applicationContext
-        val cfg = PlayConfig(customAudioUrl, vibrationKey, crescendoMs)
+        val cfg = PlayConfig(soundPreset, customAudioUrl, vibrationKey, crescendoMs)
         synchronized(lock) {
             currentConfig = cfg
             focusState = AlarmRingingPolicy.AudioFocusState(isRinging = true, userSilenced = false)
             val h = getOrCreateHandler(appContext)
+            h.removeMessages(MSG_PREVIEW)
+            h.removeMessages(MSG_STOP_PREVIEW)
             h.removeMessages(MSG_START)
             h.removeMessages(MSG_RAMP_VOLUME)
             h.sendMessage(h.obtainMessage(MSG_START, cfg))
         }
+    }
+
+    fun preview(
+        context: Context,
+        soundPreset: String,
+        customAudioUrl: String?,
+        durationMs: Long = 4_500L
+    ) {
+        val appContext = context.applicationContext
+        val cfg = PreviewConfig(soundPreset, customAudioUrl, durationMs.coerceIn(1_500L, 10_000L))
+        synchronized(lock) {
+            if (isPlaying) return
+            val h = getOrCreateHandler(appContext)
+            h.removeMessages(MSG_PREVIEW)
+            h.removeMessages(MSG_STOP_PREVIEW)
+            h.sendMessage(h.obtainMessage(MSG_PREVIEW, cfg))
+        }
+    }
+
+    fun stopPreview(context: Context) {
+        val appContext = context.applicationContext
+        synchronized(lock) {
+            val h = handler
+            if (h != null) {
+                h.removeMessages(MSG_PREVIEW)
+                h.removeMessages(MSG_STOP_PREVIEW)
+                h.sendEmptyMessage(MSG_STOP_PREVIEW)
+            } else {
+                stopPreviewOnWorkerThread()
+            }
+        }
+        // Keep appContext referenced cleanly if needed
+        appContext.packageName
     }
 
     fun setUserSilenced(silenced: Boolean) {
@@ -91,6 +145,8 @@ object AlarmKlaxonPlayer {
                 h.removeMessages(MSG_PAUSE_FOR_FOCUS)
                 h.removeMessages(MSG_DUCK_FOR_FOCUS)
                 h.removeMessages(MSG_RESUME_FROM_FOCUS)
+                h.removeMessages(MSG_PREVIEW)
+                h.removeMessages(MSG_STOP_PREVIEW)
                 h.sendEmptyMessage(MSG_STOP)
             } else {
                 stopOnWorkerThread(appContext)
@@ -105,6 +161,7 @@ object AlarmKlaxonPlayer {
             override fun handleMessage(msg: Message) {
                 when (msg.what) {
                     MSG_START -> {
+                        stopPreviewOnWorkerThread()
                         val cfg = msg.obj as PlayConfig
                         stopPlaybackOnlyOnWorkerThread()
                         startOnWorkerThread(appContext, cfg)
@@ -118,6 +175,11 @@ object AlarmKlaxonPlayer {
                     MSG_DUCK_FOR_FOCUS -> runCatching { mediaPlayer?.setVolume(0.25f, 0.25f) }
                     MSG_RESUME_FROM_FOCUS -> resumeAfterFocusGainOnWorkerThread(appContext)
                     MSG_STOP -> stopOnWorkerThread(appContext)
+                    MSG_PREVIEW -> {
+                        val cfg = msg.obj as PreviewConfig
+                        startPreviewOnWorkerThread(appContext, cfg)
+                    }
+                    MSG_STOP_PREVIEW -> stopPreviewOnWorkerThread()
                 }
             }
         }.also { handler = it }
@@ -130,7 +192,7 @@ object AlarmKlaxonPlayer {
 
         requestAlarmAudioFocus(context)
 
-        val candidateUris = buildCandidateUris(cfg.customAudioUrl)
+        val candidateUris = buildCandidateUris(context, cfg.soundPreset, cfg.customAudioUrl, logFallback = true)
         var startedPlayer = false
         val alarmAttrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
@@ -168,6 +230,54 @@ object AlarmKlaxonPlayer {
         }
 
         startVibration(context, cfg.vibrationKey)
+    }
+
+    private fun startPreviewOnWorkerThread(context: Context, cfg: PreviewConfig) {
+        stopPreviewOnWorkerThread()
+        if (isPlaying) return
+        isPreviewing = true
+        val alarmAttrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val uris = buildCandidateUris(context, cfg.soundPreset, cfg.customAudioUrl, logFallback = false)
+        var started = false
+        for (uri in uris) {
+            var candidate: MediaPlayer? = null
+            try {
+                candidate = MediaPlayer().apply {
+                    setAudioAttributes(alarmAttrs)
+                    setDataSource(context, uri)
+                    isLooping = true
+                    prepare()
+                    setVolume(0.75f, 0.75f)
+                    start()
+                }
+                previewPlayer = candidate
+                started = true
+                break
+            } catch (_: Exception) {
+                runCatching { candidate?.release() }
+            }
+        }
+        if (!started) {
+            isPreviewing = false
+        } else {
+            handler?.sendEmptyMessageDelayed(MSG_STOP_PREVIEW, cfg.durationMs)
+        }
+    }
+
+    private fun stopPreviewOnWorkerThread() {
+        isPreviewing = false
+        try {
+            previewPlayer?.let {
+                if (it.isPlaying) it.stop()
+                it.release()
+            }
+        } catch (_: Exception) {
+        } finally {
+            previewPlayer = null
+        }
     }
 
     private fun pauseForTransientFocusOnWorkerThread() {
@@ -213,23 +323,76 @@ object AlarmKlaxonPlayer {
         return gain < 1.0f
     }
 
-    private fun buildCandidateUris(customAudioUrl: String?): List<Uri> {
+    private fun buildCandidateUris(
+        context: Context,
+        soundPreset: String,
+        customAudioUrl: String?,
+        logFallback: Boolean
+    ): List<Uri> {
         val list = mutableListOf<Uri>()
+        var customFailed = false
         if (!customAudioUrl.isNullOrBlank()) {
-            runCatching {
+            val resolved = runCatching {
                 val raw = customAudioUrl.trim()
                 if (raw.startsWith("/")) {
                     val file = File(raw)
-                    if (file.exists() && file.canRead()) Uri.fromFile(file) else null
+                    if (file.exists() && file.canRead() && file.length() > 0L) {
+                        Uri.fromFile(file)
+                    } else {
+                        null
+                    }
                 } else {
                     Uri.parse(raw)
                 }
-            }.getOrNull()?.let { list.add(it) }
+            }.getOrNull()
+            if (resolved != null) {
+                list.add(resolved)
+            } else {
+                customFailed = true
+            }
         }
+
+        if (customFailed && logFallback) {
+            runCatching {
+                DeviceProtectedAlarmStore(context).appendEvent(
+                    alarmId = "klaxon_audio",
+                    eventType = AlarmEventDiagnosticPolicy.EVENT_ERROR,
+                    detail = "custom_audio_missing_fallback_to_preset"
+                )
+            }
+        }
+
+        val normalizedPreset = BuiltInSoundPreset.fromKey(soundPreset)
+        if (normalizedPreset != BuiltInSoundPreset.SYSTEM_DEFAULT) {
+            resolveOrCreatePresetWavUri(context, normalizedPreset)?.let { list.add(it) }
+        }
+
         runCatching { RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) }.getOrNull()?.let { list.add(it) }
         runCatching { RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE) }.getOrNull()?.let { list.add(it) }
         runCatching { RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) }.getOrNull()?.let { list.add(it) }
         return list.distinct()
+    }
+
+    private fun resolveOrCreatePresetWavUri(context: Context, preset: BuiltInSoundPreset): Uri? {
+        return runCatching {
+            val baseDir = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                context.createDeviceProtectedStorageContext().noBackupFilesDir
+            } else {
+                context.noBackupFilesDir
+            }
+            val presetDir = File(baseDir, "preset_sounds").apply { mkdirs() }
+            val wavFile = File(presetDir, "${preset.key}_v1.wav")
+            if (!wavFile.exists() || wavFile.length() < 44L) {
+                val bytes = AlarmPresetWavSynthesizer.synthesizeWav(preset)
+                val tmp = File(presetDir, "${preset.key}_v1.wav.tmp")
+                tmp.writeBytes(bytes)
+                if (!tmp.renameTo(wavFile)) {
+                    wavFile.writeBytes(bytes)
+                    tmp.delete()
+                }
+            }
+            if (wavFile.exists() && wavFile.canRead()) Uri.fromFile(wavFile) else null
+        }.getOrNull()
     }
 
     private fun startEmergencyToneFallback() {
@@ -357,6 +520,7 @@ object AlarmKlaxonPlayer {
 
     private fun stopOnWorkerThread(context: Context) {
         isPlaying = false
+        stopPreviewOnWorkerThread()
         stopPlaybackOnlyOnWorkerThread()
         abandonAlarmAudioFocus(context)
     }

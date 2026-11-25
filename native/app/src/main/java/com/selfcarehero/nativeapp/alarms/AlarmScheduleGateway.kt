@@ -144,6 +144,7 @@ class AndroidAlarmScheduleGateway(
             .putString(AlarmReceiver.EXTRA_CUSTOM_AUDIO_URL, instance.customAudioUrl)
             .putString(AlarmReceiver.EXTRA_VIBRATION_PATTERN, instance.vibrationPattern)
             .putInt(AlarmReceiver.EXTRA_REQUEST_CODE, instance.requestCode)
+            .putLong(AlarmReceiver.EXTRA_PLANNED_TRIGGER_MS, instance.triggerAtEpochMs)
             .build()
 
         val request = OneTimeWorkRequestBuilder<NudgeAlarmWorker>()
@@ -205,6 +206,7 @@ class AndroidAlarmScheduleGateway(
             putExtra(AlarmReceiver.EXTRA_CUSTOM_AUDIO_URL, instance.customAudioUrl)
             putExtra(AlarmReceiver.EXTRA_VIBRATION_PATTERN, instance.vibrationPattern)
             putExtra(AlarmReceiver.EXTRA_REQUEST_CODE, instance.requestCode)
+            putExtra(AlarmReceiver.EXTRA_PLANNED_TRIGGER_MS, instance.triggerAtEpochMs)
             if (instance.ringTimeoutMs != null && instance.ringTimeoutMs > 0L) {
                 putExtra(AlarmReceiver.EXTRA_RING_TIMEOUT_MS, instance.ringTimeoutMs)
             }

@@ -1,20 +1,26 @@
 package com.selfcarehero.nativeapp.importexport
 
 import android.content.Context
+import android.graphics.BitmapFactory
+import android.media.AudioAttributes
+import android.media.MediaMetadataRetriever
+import android.media.MediaPlayer
 import android.net.Uri
+import android.os.Build
+import android.provider.OpenableColumns
 import com.selfcarehero.nativeapp.data.AndroidKeystoreJournalCipher
 import com.selfcarehero.nativeapp.domain.BackupEngine
 import com.selfcarehero.nativeapp.domain.EncryptedBackupCodec
 import com.selfcarehero.nativeapp.domain.EventRecord
 import com.selfcarehero.nativeapp.domain.JournalTextCipher
+import com.selfcarehero.nativeapp.domain.MediaValidationPolicy
+import com.selfcarehero.nativeapp.domain.MediaValidationResult
 import com.selfcarehero.nativeapp.domain.MultiDayAlarm
 import com.selfcarehero.nativeapp.domain.SanctuaryJson
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
 import kotlinx.serialization.encodeToString
-import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.nio.charset.StandardCharsets
 
@@ -163,63 +169,223 @@ class BackupSafManager(
     }
 
     /**
-     * Copies a Storage Access Framework (ACTION_OPEN_DOCUMENT) URI (ringtone/audio or 80x80 icon)
-     * into private app storage so permissions remain valid across reboots without needing persistent URI grants.
+     * Validates and copies a Storage Access Framework (ACTION_OPEN_DOCUMENT) URI into app storage.
+     * - Ringtone audio is validated via MIME allowlist, size limit, and MediaMetadataRetriever/MediaPlayer
+     *   decode check, and written to Device-Protected Storage (`noBackupFilesDir/ringtones`) so Direct Boot
+     *   alarms can play custom ringtones before first unlock.
+     * - Custom icons are validated via MIME allowlist, 5 MiB limit, and BitmapFactory bounds check (16..4096px).
      */
     fun copyUriToAppStorage(
         uri: Uri,
         subdir: String = "imported_media",
         filePrefix: String = "asset"
     ): Result<String> {
-        var dest: File? = null
+        val safeSubdir = sanitizeStorageSegment(subdir, fallback = "imported_media")
+        return when (safeSubdir) {
+            "ringtones" -> validateAndCopyCustomAudio(uri, filePrefix = filePrefix)
+            "icons" -> validateAndCopyCustomIcon(uri, filePrefix = filePrefix)
+            else -> validateAndCopyCustomIcon(uri, filePrefix = filePrefix)
+        }
+    }
+
+    fun validateAndCopyCustomAudio(
+        uri: Uri,
+        filePrefix: String = "alarm"
+    ): Result<String> {
+        var tmpFile: File? = null
         return try {
-            val mime = context.contentResolver.getType(uri).orEmpty()
-            val ext = when {
-                mime.contains("png") -> "png"
-                mime.contains("jpeg") || mime.contains("jpg") -> "jpg"
-                mime.contains("webp") -> "webp"
-                mime.contains("ogg") -> "ogg"
-                mime.contains("wav") -> "wav"
-                mime.contains("mpeg") || mime.contains("mp3") -> "mp3"
-                mime.contains("mp4") || mime.contains("m4a") -> "m4a"
-                else -> "bin"
+            val (displayName, reportedSize) = queryUriMetadata(uri)
+            val mime = context.contentResolver.getType(uri)
+            val input = context.contentResolver.openInputStream(uri)
+                ?: return Result.failure(IllegalStateException("Could not open selected audio file."))
+
+            val rawBytes = readStreamCapped(input, MediaValidationPolicy.MAX_AUDIO_BYTES)
+                .getOrElse { return Result.failure(it) }
+            val effectiveSize = if (reportedSize > 0L) minOf(reportedSize, rawBytes.size.toLong()) else rawBytes.size.toLong()
+            val descriptorResult = MediaValidationPolicy.validateAudioDescriptor(
+                mimeType = mime,
+                displayName = displayName,
+                sizeBytes = effectiveSize
+            )
+            val ext = when (descriptorResult) {
+                is MediaValidationResult.Valid -> descriptorResult.resolvedExtension
+                is MediaValidationResult.Invalid -> return Result.failure(IllegalArgumentException(descriptorResult.reason))
             }
-            val safeSubdir = sanitizeStorageSegment(subdir, fallback = "imported_media")
-            val safePrefix = sanitizeStorageSegment(filePrefix, fallback = "asset")
-            val dir = File(context.filesDir, safeSubdir).apply { mkdirs() }
-            val target = File(dir, "${safePrefix}_${System.currentTimeMillis()}.$ext")
-            if (target.canonicalFile.parentFile != dir.canonicalFile) {
+
+            val baseDir = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                context.createDeviceProtectedStorageContext().noBackupFilesDir
+            } else {
+                context.noBackupFilesDir
+            }
+            val dir = File(baseDir, "ringtones").apply { mkdirs() }
+            val safePrefix = sanitizeStorageSegment(filePrefix, fallback = "alarm")
+            val finalFile = File(dir, "${safePrefix}_${System.currentTimeMillis()}.$ext")
+            val candidateTmp = File(dir, ".tmp_${safePrefix}_${System.currentTimeMillis()}.$ext")
+            if (finalFile.canonicalFile.parentFile != dir.canonicalFile) {
                 return Result.failure(SecurityException("Resolved destination outside app storage directory."))
             }
-            dest = target
+            tmpFile = candidateTmp
+            candidateTmp.writeBytes(rawBytes)
+
+            val durationMs = extractAudioDurationMs(candidateTmp)
+            val playbackOk = verifyAudioPlaybackCompatible(candidateTmp)
+            if (!playbackOk) {
+                val err = MediaValidationPolicy.validateAudioDurationMs(durationMs)
+                    ?: "Selected audio file is unsupported or unreadable on this device."
+                candidateTmp.delete()
+                return Result.failure(IllegalArgumentException(err))
+            }
+
+            if (!candidateTmp.renameTo(finalFile)) {
+                finalFile.writeBytes(rawBytes)
+                candidateTmp.delete()
+            }
+            Result.success(finalFile.absolutePath)
+        } catch (err: Exception) {
+            runCatching { tmpFile?.delete() }
+            Result.failure(err)
+        }
+    }
+
+    fun validateAndCopyCustomIcon(
+        uri: Uri,
+        filePrefix: String = "avatar"
+    ): Result<String> {
+        var tmpFile: File? = null
+        return try {
+            val (displayName, reportedSize) = queryUriMetadata(uri)
+            val mime = context.contentResolver.getType(uri)
             val input = context.contentResolver.openInputStream(uri)
-                ?: return Result.failure(IllegalStateException("Could not open selected media file."))
+                ?: return Result.failure(IllegalStateException("Could not open selected image file."))
+
+            val rawBytes = readStreamCapped(input, MediaValidationPolicy.MAX_ICON_BYTES)
+                .getOrElse { return Result.failure(it) }
+            val effectiveSize = if (reportedSize > 0L) minOf(reportedSize, rawBytes.size.toLong()) else rawBytes.size.toLong()
+            val descriptorResult = MediaValidationPolicy.validateIconDescriptor(
+                mimeType = mime,
+                displayName = displayName,
+                sizeBytes = effectiveSize
+            )
+            val ext = when (descriptorResult) {
+                is MediaValidationResult.Valid -> descriptorResult.resolvedExtension
+                is MediaValidationResult.Invalid -> return Result.failure(IllegalArgumentException(descriptorResult.reason))
+            }
+
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, bounds)
+            val dimensionError = MediaValidationPolicy.validateIconDimensions(bounds.outWidth, bounds.outHeight)
+            if (dimensionError != null) {
+                return Result.failure(IllegalArgumentException(dimensionError))
+            }
+
+            val dir = File(context.filesDir, "icons").apply { mkdirs() }
+            val safePrefix = sanitizeStorageSegment(filePrefix, fallback = "avatar")
+            val finalFile = File(dir, "${safePrefix}_${System.currentTimeMillis()}.$ext")
+            val candidateTmp = File(dir, ".tmp_${safePrefix}_${System.currentTimeMillis()}.$ext")
+            if (finalFile.canonicalFile.parentFile != dir.canonicalFile) {
+                return Result.failure(SecurityException("Resolved destination outside app storage directory."))
+            }
+            tmpFile = candidateTmp
+            candidateTmp.writeBytes(rawBytes)
+            if (!candidateTmp.renameTo(finalFile)) {
+                finalFile.writeBytes(rawBytes)
+                candidateTmp.delete()
+            }
+            Result.success(finalFile.absolutePath)
+        } catch (err: Exception) {
+            runCatching { tmpFile?.delete() }
+            Result.failure(err)
+        }
+    }
+
+    private fun readStreamCapped(input: java.io.InputStream, maxBytes: Long): Result<ByteArray> {
+        return try {
+            val out = ByteArrayOutputStream()
             input.use { src ->
-                target.outputStream().use { out ->
-                    val buf = ByteArray(8192)
-                    var total = 0L
-                    while (true) {
-                        val read = src.read(buf)
-                        if (read <= 0) break
-                        total += read
-                        if (total > MAX_MEDIA_COPY_BYTES) {
-                            throw IllegalArgumentException("Selected media exceeds 15 MiB limit.")
-                        }
-                        out.write(buf, 0, read)
+                val buf = ByteArray(8192)
+                var total = 0L
+                while (true) {
+                    val read = src.read(buf)
+                    if (read <= 0) break
+                    total += read
+                    if (total > maxBytes) {
+                        return Result.failure(
+                            IllegalArgumentException("Selected file exceeds ${maxBytes / (1024 * 1024)} MiB limit.")
+                        )
                     }
+                    out.write(buf, 0, read)
                 }
             }
-            Result.success(target.absolutePath)
+            Result.success(out.toByteArray())
         } catch (err: Exception) {
-            runCatching { dest?.delete() }
             Result.failure(err)
+        }
+    }
+
+    private fun queryUriMetadata(uri: Uri): Pair<String?, Long> {
+        var name: String? = uri.lastPathSegment
+        var size = -1L
+        runCatching {
+            context.contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (nameIdx >= 0 && !cursor.isNull(nameIdx)) name = cursor.getString(nameIdx)
+                    if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) size = cursor.getLong(sizeIdx)
+                }
+            }
+        }
+        return name to size
+    }
+
+    private fun extractAudioDurationMs(file: File): Long? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.absolutePath)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+        } catch (_: Exception) {
+            null
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
+    private fun verifyAudioPlaybackCompatible(file: File): Boolean {
+        var player: MediaPlayer? = null
+        return try {
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            player = MediaPlayer().apply {
+                setAudioAttributes(attrs)
+                setDataSource(file.absolutePath)
+                prepare()
+            }
+            true
+        } catch (_: Exception) {
+            false
+        } finally {
+            runCatching { player?.release() }
         }
     }
 
     companion object {
         private const val RESTORE_POINTS_DIR = "restore_points"
         private const val PRE_IMPORT_FILENAME = "pre_import_latest.json"
-        const val MAX_MEDIA_COPY_BYTES = 15L * 1024L * 1024L
+        const val MAX_MEDIA_COPY_BYTES = MediaValidationPolicy.MAX_AUDIO_BYTES
+
+        fun isMediaFileReadable(path: String?): Boolean {
+            if (path.isNullOrBlank()) return false
+            val f = File(path.trim())
+            return f.exists() && f.canRead() && f.length() > 0L
+        }
 
         fun sanitizeStorageSegment(raw: String, fallback: String): String {
             val cleaned = raw

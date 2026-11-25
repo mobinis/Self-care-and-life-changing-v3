@@ -35,6 +35,7 @@ data class ExportInventorySummary(
     val horizonPlansCount: Int = 0,
     val explorationsCount: Int = 0,
     val compoundingCount: Int = 0,
+    val systemsCount: Int = 0,
     val level: Int = 1,
     val xp: Int = 0,
     val coins: Int = 0,
@@ -229,6 +230,7 @@ object BackupEngine {
         val horizonPlansCount = state.futureHorizonPlans.orEmpty().size
         val explorationsCount = (state.explorationItems ?: state.explorations).orEmpty().size
         val compoundingCount = state.compoundingMetrics.orEmpty().size
+        val systemsCount = state.systems.orEmpty().size
 
         val rawString = SanctuaryJson.encodeToString(state)
         val estimatedSizeBytes = rawString.toByteArray(StandardCharsets.UTF_8).size.toLong()
@@ -248,6 +250,7 @@ object BackupEngine {
             horizonPlansCount = horizonPlansCount,
             explorationsCount = explorationsCount,
             compoundingCount = compoundingCount,
+            systemsCount = systemsCount,
             level = max(1, floor(sqrt(totalXp / 50.0)).toInt()),
             xp = totalXp,
             coins = state.coins,
@@ -375,6 +378,7 @@ object BackupEngine {
                 InventoryDiffItem("workouts", "Workouts", curInv.workoutsCount, incomingInv.workoutsCount),
                 InventoryDiffItem("learnedItems", "Knowledge Cards", curInv.learnedItemsCount, incomingInv.learnedItemsCount),
                 InventoryDiffItem("horizonPlans", "Future Horizon Plans", curInv.horizonPlansCount, incomingInv.horizonPlansCount),
+                InventoryDiffItem("systems", "Life Systems", curInv.systemsCount, incomingInv.systemsCount),
                 InventoryDiffItem("reviews", "Period Reviews", curInv.reviewsCount, incomingInv.reviewsCount)
             )
         } else {
@@ -554,7 +558,8 @@ object BackupEngine {
             futureHorizonPlans = s23.futureHorizonPlans ?: emptyList(),
             learnedItems = s23.learnedItems?.takeIf { it.isNotEmpty() } ?: SeedDataFactory.initialLearnedItems(clock),
             connectedDomains = s23.connectedDomains?.takeIf { it.isNotEmpty() }
-                ?: RelationshipEngine.createInitialTransformationDomains(nowMs)
+                ?: RelationshipEngine.createInitialTransformationDomains(nowMs),
+            systems = s23.systems?.map { LifeSystemEngine.normalizeLifeSystem(it, nowMs) } ?: emptyList()
         )
     }
 }
@@ -684,6 +689,120 @@ object SeedDataFactory {
         )
     }
 
+    fun initialLifeSystems(clock: Clock = Clock.systemDefaultZone()): List<LifeSystem> {
+        val now = clock.millis()
+        return listOf(
+            LifeSystem(
+                id = "sys_seed_movement",
+                name = "Daily Movement & Vitality",
+                icon = "🏃",
+                purpose = "Build a healthier, resilient, and energized body through consistent daily motion.",
+                whyItMatters = "Physical vitality directly fuels mental clarity and emotional stamina.",
+                domainId = "domain_health_vitality",
+                pillarId = "body",
+                practiceIds = listOf("m1"),
+                linkedRoutineIds = listOf("routine_morning"),
+                minimum = SystemActionLevel(
+                    level = "minimum",
+                    title = "2 minutes of gentle mobility",
+                    description = "A few dynamic stretches or shoulder rolls before morning routine.",
+                    kind = "check",
+                    linkedPracticeIds = listOf("m1")
+                ),
+                standard = SystemActionLevel(
+                    level = "standard",
+                    title = "15-minute focused movement",
+                    description = "Brisk walk, bodyweight circuit, or yoga flow.",
+                    kind = "check",
+                    linkedPracticeIds = listOf("m1")
+                ),
+                stretch = SystemActionLevel(
+                    level = "stretch",
+                    title = "30-minute workout or outdoor run",
+                    description = "Sustained aerobic conditioning or resistance training.",
+                    kind = "check",
+                    linkedPracticeIds = listOf("m2")
+                ),
+                trigger = "Right after morning tea or coffee",
+                preferredTime = "morning",
+                activeWeekdays = listOf(0, 1, 2, 3, 4, 5, 6),
+                recoveryAction = "Do 10 deep belly breaths and 1-minute ankle & neck mobility before bed.",
+                recoveryWindowMinutes = 15,
+                lowEnergyPlan = "2 minutes of gentle shoulder rolls and calf stretches beside your bed.",
+                badMoodPlan = "Slow 3-minute walk with no fitness tracking or performance target.",
+                timePressurePlan = "60 seconds of standing chest opener and neck release at your desk.",
+                travelFallback = "Hotel-room or hallway 3-minute bodyweight mobility without equipment.",
+                interruptionPlan = "Resume with 5 squats or 1-minute posture reset after the next transition.",
+                emergencyPlan = "Pause system immediately; urgent real-world safety and care take full priority.",
+                illnessOrPainPause = "Pause completely for fever, acute pain, or exhaustion — rest is active recovery.",
+                weeklyReviewPrompt = "Was my 2-minute minimum actually effortless on my lowest-energy day?",
+                reviewCadence = "weekly",
+                priority = "essential",
+                status = "active",
+                isVisibleToday = true,
+                createdAt = now,
+                updatedAt = now
+            ),
+            LifeSystem(
+                id = "sys_seed_learning",
+                name = "Daily Deep Reading & Reflection",
+                icon = "📖",
+                purpose = "Cultivate compounding knowledge and focus in an age of fragmented attention.",
+                whyItMatters = "Continuous reading broadens perspective and sharpens strategic decision-making.",
+                domainId = "domain_deep_learning",
+                pillarId = "learn",
+                practiceIds = listOf("l2"),
+                linkedReminderIds = listOf("r_daily_learn"),
+                minimum = SystemActionLevel(
+                    level = "minimum",
+                    title = "Read 2 pages of a non-fiction book",
+                    description = "Just two pages to keep the thread alive without friction.",
+                    kind = "count",
+                    targetValue = 2,
+                    unit = "pages",
+                    linkedPracticeIds = listOf("l2")
+                ),
+                standard = SystemActionLevel(
+                    level = "standard",
+                    title = "Read 10 pages and highlight one insight",
+                    description = "Dedicated quiet reading session.",
+                    kind = "count",
+                    targetValue = 10,
+                    unit = "pages",
+                    linkedPracticeIds = listOf("l2")
+                ),
+                stretch = SystemActionLevel(
+                    level = "stretch",
+                    title = "Read 25 pages and write a teach-back summary",
+                    description = "Deep immersion and synthesizing concepts.",
+                    kind = "count",
+                    targetValue = 25,
+                    unit = "pages",
+                    linkedPracticeIds = listOf("l2")
+                ),
+                trigger = "After dinner or before evening wind-down",
+                preferredTime = "evening",
+                activeWeekdays = listOf(0, 1, 2, 3, 4, 5, 6),
+                recoveryAction = "Skim a single book summary or review a past highlight for 60 seconds.",
+                recoveryWindowMinutes = 10,
+                lowEnergyPlan = "Read just 1 paragraph or re-read one favorite highlight with zero note-taking.",
+                badMoodPlan = "Switch to calm, uplifting reading or audio notes without forcing deep analysis.",
+                timePressurePlan = "Read 1 single page while waiting or right before brushing teeth.",
+                travelFallback = "Read offline ebook highlights or stored notes on your phone for 2 minutes.",
+                interruptionPlan = "Place a bookmark and pick up for 2 minutes before sleep.",
+                emergencyPlan = "Pause reading without catch-up guilt until the urgent situation settles.",
+                illnessOrPainPause = "Pause during migraines, eye strain, or fatigue — rest first.",
+                weeklyReviewPrompt = "Did evening reading feel restorative rather than like a chore?",
+                reviewCadence = "weekly",
+                priority = "high",
+                status = "active",
+                isVisibleToday = true,
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+    }
+
     fun createInitialState(clock: Clock = Clock.systemDefaultZone()): AppState {
         val today = DateTimeUtils.todayStr(clock)
         val yesterday = DateTimeUtils.daysAgoStr(1, clock)
@@ -734,7 +853,8 @@ object SeedDataFactory {
             },
             sprintGoal = buildJsonObject { put("title", JsonPrimitive("90-Day Mindful Health & Consistency Sprint")) },
             learnedItems = initialLearnedItems(clock),
-            futureHorizonPlans = emptyList()
+            futureHorizonPlans = emptyList(),
+            systems = initialLifeSystems(clock)
         )
     }
 }

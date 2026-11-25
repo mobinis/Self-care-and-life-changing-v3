@@ -9,6 +9,10 @@ on:
     paths:
       - "native/**"
       - ".github/workflows/native.yml"
+  pull_request:
+    paths:
+      - "native/**"
+      - ".github/workflows/native.yml"
 
 jobs:
   build-native-apk:
@@ -27,6 +31,21 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Ensure Android SDK 36 platform & build-tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Verify no machine-specific local.properties committed
+        run: |
+          if [ -f local.properties ]; then
+            echo "ERROR: native/local.properties must not be committed"
+            exit 1
+          fi
+
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
@@ -36,7 +55,10 @@ jobs:
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --no-daemon
 
-      - name: Build Chunk 1 debug APK
+      - name: Run Android lint
+        run: ./gradlew lintDebug --no-daemon
+
+      - name: Build native debug APK
         run: ./gradlew assembleDebug --no-daemon
 
       - name: Package, hash, and verify APK
@@ -50,11 +72,11 @@ jobs:
             exit 1
           fi
           mkdir -p dist
-          APK_OUT="dist/SelfCareHero-Native-Chunk1-debug.apk"
+          APK_OUT="dist/SelfCareHero-Native-debug.apk"
           cp "$APK_SRC" "$APK_OUT"
-          sha256sum "$APK_OUT" | tee "dist/SelfCareHero-Native-Chunk1-debug.apk.sha256"
+          sha256sum "$APK_OUT" | tee "dist/SelfCareHero-Native-debug.apk.sha256"
 
-          APKSIGNER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+          APKSIGNER=$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -n "$APKSIGNER" ]; then
             echo "Using apksigner: $APKSIGNER"
             "$APKSIGNER" verify --print-certs "$APK_OUT"
@@ -65,9 +87,9 @@ jobs:
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SelfCareHero-Native-Chunk1-debug-apk
+          name: SelfCareHero-Native-debug-apk
           path: |
-            native/dist/SelfCareHero-Native-Chunk1-debug.apk
-            native/dist/SelfCareHero-Native-Chunk1-debug.apk.sha256
+            native/dist/SelfCareHero-Native-debug.apk
+            native/dist/SelfCareHero-Native-debug.apk.sha256
           if-no-files-found: error
           retention-days: 30

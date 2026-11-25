@@ -27,6 +27,10 @@ class NudgeAlarmWorker(
             putExtra(AlarmReceiver.EXTRA_CUSTOM_AUDIO_URL, d.getString(AlarmReceiver.EXTRA_CUSTOM_AUDIO_URL))
             putExtra(AlarmReceiver.EXTRA_VIBRATION_PATTERN, d.getString(AlarmReceiver.EXTRA_VIBRATION_PATTERN) ?: "subtle")
             putExtra(AlarmReceiver.EXTRA_REQUEST_CODE, d.getInt(AlarmReceiver.EXTRA_REQUEST_CODE, sourceId.hashCode() and 0x7FFFFFFF))
+            val plannedMs = d.getLong(AlarmReceiver.EXTRA_PLANNED_TRIGGER_MS, 0L)
+            if (plannedMs > 0L) {
+                putExtra(AlarmReceiver.EXTRA_PLANNED_TRIGGER_MS, plannedMs)
+            }
         }
         applicationContext.sendBroadcast(intent)
         return Result.success()

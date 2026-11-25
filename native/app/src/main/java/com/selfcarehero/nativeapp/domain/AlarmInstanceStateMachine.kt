@@ -19,9 +19,6 @@ enum class AlarmInstanceState {
 }
 
 data class AlarmInstanceRecord(
-    val instanceKey: String = "",
-    val plannedTimeMs: Long = 0L,
-    val triggerTimeMs: Long = 0L,
     val instanceId: String,
     val sourceId: String,
     val uniqueKey: String,
@@ -52,8 +49,48 @@ data class RebootRecoveryPlan(
     val transitionedToMissed: List<AlarmInstanceRecord>
 )
 
+data class SameMinuteCollisionResolution(
+    val winner: AlarmInstanceRecord,
+    val superseded: List<AlarmInstanceRecord>
+)
+
 object AlarmInstanceStateMachine {
     const val DEFAULT_MISSED_GRACE_MS = 15 * 60_000L
+
+    fun isValidTransition(from: AlarmInstanceState, to: AlarmInstanceState): Boolean {
+        return when (from) {
+            AlarmInstanceState.SCHEDULED -> to in setOf(
+                AlarmInstanceState.SCHEDULED,
+                AlarmInstanceState.RINGING,
+                AlarmInstanceState.DISMISSED,
+                AlarmInstanceState.MISSED
+            )
+            AlarmInstanceState.RINGING -> to in setOf(
+                AlarmInstanceState.SNOOZED,
+                AlarmInstanceState.DISMISSED,
+                AlarmInstanceState.MISSED,
+                AlarmInstanceState.SCHEDULED
+            )
+            AlarmInstanceState.SNOOZED -> to in setOf(
+                AlarmInstanceState.RINGING,
+                AlarmInstanceState.SNOOZED,
+                AlarmInstanceState.DISMISSED,
+                AlarmInstanceState.MISSED,
+                AlarmInstanceState.SCHEDULED
+            )
+            AlarmInstanceState.DISMISSED -> to in setOf(
+                AlarmInstanceState.SCHEDULED,
+                AlarmInstanceState.RINGING,
+                AlarmInstanceState.DISMISSED
+            )
+            AlarmInstanceState.MISSED -> to in setOf(
+                AlarmInstanceState.SCHEDULED,
+                AlarmInstanceState.RINGING,
+                AlarmInstanceState.DISMISSED,
+                AlarmInstanceState.MISSED
+            )
+        }
+    }
 
     fun createScheduled(
         instance: ScheduledAlarmInstance,
@@ -165,6 +202,59 @@ object AlarmInstanceStateMachine {
         }
         val nextOutcome = transitionToRinging(incoming, nowMs)
         return prevOutcome to nextOutcome
+    }
+
+    private fun deliveryModeRank(mode: String): Int {
+        return when (mode.trim().lowercase()) {
+            "hard", "intrusive" -> 0
+            "normal" -> 1
+            else -> 2
+        }
+    }
+
+    /**
+     * Resolves multiple alarms firing in the same minute or replacing an already-ringing alarm.
+     * Priority order: hard/intrusive > normal > nudge, snoozed > fresh, earlier trigger, earlier creation.
+     */
+    fun resolveSameMinuteCollision(
+        candidates: List<AlarmInstanceRecord>,
+        activeRinging: List<AlarmInstanceRecord> = emptyList(),
+        nowMs: Long
+    ): SameMinuteCollisionResolution? {
+        if (candidates.isEmpty()) return null
+        val targetMinute = candidates.minOf { it.effectiveTriggerMs / 60_000L }
+        val activeOnly = activeRinging.filter { it.state == AlarmInstanceState.RINGING }
+        val sameMinuteActive = activeOnly.filter {
+            kotlin.math.abs((it.effectiveTriggerMs / 60_000L) - targetMinute) <= 1L
+        }
+        val staleActive = activeOnly.filter { existing ->
+            sameMinuteActive.none { it.uniqueKey == existing.uniqueKey }
+        }
+        val pool = (candidates + sameMinuteActive).distinctBy { it.uniqueKey }
+        val sorted = pool.sortedWith(
+            compareBy<AlarmInstanceRecord>(
+                { deliveryModeRank(it.deliveryMode) },
+                { if (it.state == AlarmInstanceState.SNOOZED || it.uniqueKey.startsWith("snooze:")) 0 else 1 },
+                { it.effectiveTriggerMs },
+                { it.createdAtMs },
+                { it.uniqueKey }
+            )
+        )
+        val primary = sorted.first().copy(
+            state = AlarmInstanceState.RINGING,
+            snoozeUntilMs = null,
+            updatedAtMs = nowMs
+        )
+        val supersededFromPool = sorted.drop(1)
+            .filter { it.uniqueKey != primary.uniqueKey }
+            .map { transitionToMissed(it, nowMs) }
+        val supersededStale = staleActive
+            .filter { it.uniqueKey != primary.uniqueKey }
+            .map { transitionToMissed(it, nowMs) }
+        return SameMinuteCollisionResolution(
+            winner = primary,
+            superseded = supersededStale + supersededFromPool
+        )
     }
 
     fun mergeActiveSnoozes(

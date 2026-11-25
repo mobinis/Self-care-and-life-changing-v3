@@ -621,12 +621,14 @@ class NativeAlarmScheduler(
             nowMs = nowMs
         )
 
-        if (decision.overdueMissedRecords.isNotEmpty()) {
-            val missedUpdates = decision.overdueMissedRecords.map {
+        val staleOrOverdue = (decision.overdueMissedRecords + decision.staleRingingRecords)
+            .distinctBy { it.uniqueKey }
+        if (staleOrOverdue.isNotEmpty()) {
+            val missedUpdates = staleOrOverdue.map {
                 AlarmInstanceStateMachine.transitionToMissed(it, nowMs).toEntity()
             }
             repo.dao.upsertAlarmInstances(missedUpdates)
-            decision.overdueMissedRecords
+            staleOrOverdue
                 .filter { it.sourceType != "test" }
                 .forEach { missed ->
                     postMissedAlarmNotification(
@@ -712,7 +714,7 @@ class NativeAlarmScheduler(
         )
         val notifId = (AlarmNextTriggerCalculator.stableRequestCode("missed:$uniqueKey") % 800_000) + 100_000
         val notif = NotificationCompat.Builder(appContext, AlarmChannelManager.CHANNEL_MISSED_ALARMS)
-            .setSmallIcon(R.mipmap.ic_launcher_round)
+            .setSmallIcon(R.drawable.ic_stat_sanctuary)
             .setContentTitle("Missed alarm: $title")
             .setContentText(detailText.ifBlank { "Scheduled alarm did not ring on time." })
             .setStyle(NotificationCompat.BigTextStyle().bigText(detailText.ifBlank { "Scheduled alarm did not ring on time." }))

@@ -1450,5 +1450,72 @@ data class AppState(
     // Schema v23 extensions
     val learnedItems: List<LearnedItem>? = null,
     // Schema v24 extensions
-    val futureHorizonPlans: List<FutureHorizonPlan>? = null
+    val futureHorizonPlans: List<FutureHorizonPlan>? = null,
+    // Life Systems extensions (backward-compatible optional field)
+    val systems: List<LifeSystem>? = null
 )
+
+@Serializable
+data class SystemActionLevel(
+    val level: String = "minimum", // 'minimum' | 'standard' | 'stretch'
+    val title: String = "Smallest useful action",
+    val description: String = "",
+    val kind: String = "check", // 'check' | 'count' | 'duration' | 'step' | 'existing_practice'
+    val targetValue: Int? = null,
+    val unit: String? = null,
+    val linkedPracticeIds: List<String>? = null
+)
+
+@Serializable
+data class LifeSystem(
+    val id: String = "",
+    val name: String = "Untitled system",
+    val icon: String = "⚙️",
+    val purpose: String = "",
+    val whyItMatters: String? = null,
+    val domainId: String? = null,
+    val pillarId: String? = null,
+    val practiceIds: List<String> = emptyList(),
+    val linkedGoalIds: List<String> = emptyList(),
+    val linkedTargetIds: List<String> = emptyList(),
+    val linkedRoutineIds: List<String> = emptyList(),
+    val linkedReminderIds: List<String> = emptyList(),
+    val linkedTimeBlockIds: List<String> = emptyList(),
+    val minimum: SystemActionLevel = SystemActionLevel(
+        level = "minimum",
+        title = "Smallest useful action",
+        description = "",
+        kind = "check"
+    ),
+    val standard: SystemActionLevel = SystemActionLevel(
+        level = "standard",
+        title = "Normal practice",
+        description = "",
+        kind = "check"
+    ),
+    val stretch: SystemActionLevel? = null,
+    val trigger: String? = null,
+    val preferredTime: String = "anytime", // 'morning' | 'afternoon' | 'evening' | 'anytime'
+    val activeWeekdays: List<Int>? = null,
+    val recoveryAction: String? = null,
+    val recoveryWindowMinutes: Int? = null,
+    val lowEnergyPlan: String? = null,
+    val badMoodPlan: String? = null,
+    val timePressurePlan: String? = null,
+    val travelFallback: String? = null,
+    val interruptionPlan: String? = null,
+    val emergencyPlan: String? = null,
+    val illnessOrPainPause: String? = null,
+    val pausedReason: String? = null, // 'illness' | 'emergency' | 'travel' | 'rest' | 'custom'
+    val pausedNote: String? = null,
+    val weeklyReviewPrompt: String? = null,
+    val reviewCadence: String = "weekly", // 'weekly' | 'monthly'
+    val lastReviewedAt: Long? = null,
+    val nextReviewDate: String? = null,
+    val priority: String = "normal", // 'essential' | 'high' | 'normal' | 'low'
+    val status: String = "active", // 'active' | 'paused' | 'archived'
+    val isVisibleToday: Boolean = true,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L
+)
+

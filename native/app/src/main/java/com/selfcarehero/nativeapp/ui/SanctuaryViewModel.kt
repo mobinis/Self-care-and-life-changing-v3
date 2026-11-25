@@ -47,6 +47,8 @@ import com.selfcarehero.nativeapp.domain.ImpactDeedRecord
 import com.selfcarehero.nativeapp.domain.JournalEntry
 import com.selfcarehero.nativeapp.domain.LearnItem
 import com.selfcarehero.nativeapp.domain.LearnedItem
+import com.selfcarehero.nativeapp.domain.LifeSystem
+import com.selfcarehero.nativeapp.domain.LifeSystemEngine
 import com.selfcarehero.nativeapp.domain.MeasurableTarget
 import com.selfcarehero.nativeapp.domain.MultiDayAlarm
 import com.selfcarehero.nativeapp.domain.NodeItem
@@ -70,6 +72,7 @@ import com.selfcarehero.nativeapp.domain.PersistedSelfTestState
 import com.selfcarehero.nativeapp.domain.SanctuaryJson
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
 import com.selfcarehero.nativeapp.domain.SelfTestEngine
+import com.selfcarehero.nativeapp.domain.SelfTestInspectorSnapshot
 import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
 import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
@@ -117,8 +120,9 @@ enum class SanctuaryRoute(val route: String, val label: String) {
 
 enum class GrowthHub(val id: String, val label: String, val emoji: String) {
     DOMAINS("domains", "Domains", "🌐"),
+    SYSTEMS("systems", "Life Systems", "🧭"),
     THINGS_LEARNED("things_learned", "Things I Learned", "💎"),
-    ROADMAP("roadmap", "Roadmap", "🧭"),
+    ROADMAP("roadmap", "Roadmap", "🗺️"),
     MINDMAP("mindmap", "Mind Map", "🌿"),
     BODY("body", "Calisthenics", "💪"),
     STUDIO("studio", "Transformation", "✨"),
@@ -254,6 +258,12 @@ class SanctuaryViewModel(
     private val _guidedCountdownLabel = MutableStateFlow("")
     val guidedCountdownLabel: StateFlow<String> = _guidedCountdownLabel.asStateFlow()
 
+    private val _selfTestInspector = MutableStateFlow<SelfTestInspectorSnapshot?>(null)
+    val selfTestInspector: StateFlow<SelfTestInspectorSnapshot?> = _selfTestInspector.asStateFlow()
+
+    private val _lastProbeOutput = MutableStateFlow("")
+    val lastProbeOutput: StateFlow<String> = _lastProbeOutput.asStateFlow()
+
     private var guidedCountdownJob: Job? = null
 
     init {
@@ -267,6 +277,7 @@ class SanctuaryViewModel(
             scheduler.scheduleAllFromRoom()
             refreshAlarmHealthInternal()
             loadSelfTestStateAndRefreshRebootLog()
+            _selfTestInspector.value = selfTestRunner.inspectLiveScheduleState()
             // Update comeback bonus check
             val today = DateTimeUtils.todayStr()
             if (loaded.lastVisitDate.isNotBlank() && loaded.lastVisitDate != today) {
@@ -1656,6 +1667,116 @@ class SanctuaryViewModel(
         }
     }
 
+    // === LIFE SYSTEMS (ZERO ALARM MUTATION; DELEGATES PRACTICE COMPLETION) ===
+    fun upsertLifeSystem(system: LifeSystem) {
+        val now = System.currentTimeMillis()
+        val normalized = LifeSystemEngine.normalizeLifeSystem(
+            system.copy(updatedAt = now, createdAt = if (system.createdAt > 0L) system.createdAt else now),
+            nowMs = now
+        )
+        updateState(toast = "Saved system '${normalized.name}'") { s ->
+            val curr = s.systems.orEmpty()
+            val exists = curr.any { it.id == normalized.id }
+            val next = if (exists) curr.map { if (it.id == normalized.id) normalized else it } else listOf(normalized) + curr
+            s.copy(systems = next)
+        }
+    }
+
+    fun pauseLifeSystem(systemId: String, reason: String? = "rest", note: String? = null) {
+        val now = System.currentTimeMillis()
+        updateState(toast = "System paused safely without penalty") { s ->
+            s.copy(
+                systems = s.systems.orEmpty().map { sys ->
+                    if (sys.id == systemId) {
+                        sys.copy(
+                            status = "paused",
+                            pausedReason = reason ?: "rest",
+                            pausedNote = note?.trim()?.takeIf { it.isNotEmpty() },
+                            updatedAt = now
+                        )
+                    } else sys
+                }
+            )
+        }
+    }
+
+    fun resumeLifeSystem(systemId: String) {
+        val now = System.currentTimeMillis()
+        updateState(toast = "System resumed") { s ->
+            s.copy(
+                systems = s.systems.orEmpty().map { sys ->
+                    if (sys.id == systemId) {
+                        sys.copy(
+                            status = "active",
+                            pausedReason = null,
+                            pausedNote = null,
+                            updatedAt = now
+                        )
+                    } else sys
+                }
+            )
+        }
+    }
+
+    fun archiveLifeSystem(systemId: String) {
+        val now = System.currentTimeMillis()
+        updateState(toast = "System archived") { s ->
+            s.copy(
+                systems = s.systems.orEmpty().map { sys ->
+                    if (sys.id == systemId) {
+                        sys.copy(status = "archived", isVisibleToday = false, updatedAt = now)
+                    } else sys
+                }
+            )
+        }
+    }
+
+    fun deleteLifeSystem(systemId: String) {
+        updateState(toast = "System removed") { s ->
+            s.copy(systems = s.systems.orEmpty().filterNot { it.id == systemId })
+        }
+    }
+
+    fun executeLifeSystemAction(systemId: String, level: String) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        updateState { s ->
+            val system = s.systems.orEmpty().firstOrNull { it.id == systemId } ?: return@updateState s
+            val practice = LifeSystemEngine.getEffectivePracticeForAction(system, level, s.nodes)
+            if (practice == null) {
+                showToast("Link an existing practice in Edit system to record completion.")
+                return@updateState s
+            }
+            val action = when (level) {
+                "minimum" -> system.minimum
+                "stretch" -> system.stretch
+                else -> system.standard
+            }
+            if (practice.k == "count") {
+                val target = (action?.targetValue ?: 1).coerceAtLeast(1)
+                val currentCount = LifeSystemEngine.getEventValueForPractice(s.ev, practice.id, today)
+                val needed = if (currentCount < target) target - currentCount else 1
+                showToast("Logged +$needed ${practice.u ?: "units"} on '${practice.n}'")
+                s.copy(
+                    ev = s.ev + EventRecord(t = now, d = today, n = practice.id, c = needed, x = 15),
+                    coins = s.coins + 2
+                )
+            } else {
+                val alreadyDoneToday = s.ev.any { it.n == practice.id && it.d == today }
+                if (alreadyDoneToday && level != "minimum") {
+                    showToast("'${practice.n}' already recorded today — ${action?.title ?: "done"}")
+                    s
+                } else {
+                    showToast(
+                        if (alreadyDoneToday) "Unchecked '${practice.n}' for today"
+                        else "Recorded '${practice.n}' (${action?.level ?: level})"
+                    )
+                    XpAndStreakEngine.toggleHabit(s, practice.id, customXp = 15, todayStr = today, nowMs = now)
+                }
+            }
+        }
+    }
+
     // === UNIVERSAL QUICK ADD ===
     fun submitQuickAdd(
         kind: String, // 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'exploration'
@@ -1769,11 +1890,15 @@ class SanctuaryViewModel(
 
     fun saveProfile(name: String, coreStatement: String, sprintTitle: String, avatarPath: String? = null) {
         val currentPreset = prefs.value.stylePreset
-        val resolvedAvatar = avatarPath?.takeIf { it.isNotBlank() } ?: prefs.value.userAvatarPath
+        val previousAvatar = prefs.value.userAvatarPath
+        val resolvedAvatar = avatarPath?.trim() ?: previousAvatar
         viewModelScope.launch(Dispatchers.IO) {
+            if (previousAvatar.isNotBlank() && previousAvatar != resolvedAvatar) {
+                runCatching { java.io.File(previousAvatar).takeIf { it.exists() }?.delete() }
+            }
             repository.settingsStore.setProfileAndTheme(name, currentPreset, resolvedAvatar)
         }
-        updateState(toast = "Profile & Identity Compass saved") { s ->
+        updateState(toast = if (resolvedAvatar.isBlank() && previousAvatar.isNotBlank()) "Custom icon removed & profile saved" else "Profile & Identity Compass saved") { s ->
             s.copy(
                 userSettings = buildJsonObject {
                     put("name", JsonPrimitive(name.trim()))
@@ -1995,6 +2120,20 @@ class SanctuaryViewModel(
             safManager.copyUriToAppStorage(uri, subdir = subdir, filePrefix = prefix)
         }
     }
+
+    fun previewAlarmSound(soundPreset: String, customAudioUrl: String?) {
+        com.selfcarehero.nativeapp.alarms.AlarmKlaxonPlayer.preview(
+            context = getApplication(),
+            soundPreset = soundPreset,
+            customAudioUrl = customAudioUrl
+        )
+    }
+
+    fun stopAlarmSoundPreview() {
+        com.selfcarehero.nativeapp.alarms.AlarmKlaxonPlayer.stopPreview(getApplication())
+    }
+
+    fun isMediaReadable(path: String?): Boolean = BackupSafManager.isMediaFileReadable(path)
 
     fun appendCopilotChat(prompt: String) {
         val trimmed = prompt.trim()
@@ -2274,5 +2413,106 @@ class SanctuaryViewModel(
             events = rows,
             nowMs = System.currentTimeMillis()
         )
+    }
+
+    fun buildSelfTestMarkdownReport(): String {
+        val deviceInfo = selfTestRunner.captureDeviceInfo()
+        val rows = alarmEvents.value.take(100).map {
+            AlarmEventDiagnosticPolicy.DiagnosticEventRow(
+                timestampMs = it.timestampMs,
+                alarmId = it.alarmId,
+                eventType = it.eventType,
+                detail = it.detail
+            )
+        }
+        return SelfTestEngine.formatMarkdownReport(
+            deviceInfo = deviceInfo,
+            state = _selfTestState.value,
+            events = rows,
+            inspector = _selfTestInspector.value,
+            nowMs = System.currentTimeMillis()
+        )
+    }
+
+    fun buildSelfTestJsonReport(): String {
+        val deviceInfo = selfTestRunner.captureDeviceInfo()
+        val rows = alarmEvents.value.take(100).map {
+            AlarmEventDiagnosticPolicy.DiagnosticEventRow(
+                timestampMs = it.timestampMs,
+                alarmId = it.alarmId,
+                eventType = it.eventType,
+                detail = it.detail
+            )
+        }
+        return SelfTestEngine.formatJsonReport(
+            deviceInfo = deviceInfo,
+            state = _selfTestState.value,
+            events = rows,
+            inspector = _selfTestInspector.value,
+            nowMs = System.currentTimeMillis()
+        )
+    }
+
+    fun exportDiagnosticReportToUri(uri: android.net.Uri, asJson: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val content = if (asJson) buildSelfTestJsonReport() else buildSelfTestMarkdownReport()
+            val result = safManager.writeUtf8ToUri(uri, content)
+            result.onSuccess { bytes ->
+                showToast("Exported ${if (asJson) "JSON" else "Markdown"} report ($bytes bytes)")
+            }.onFailure { err ->
+                showToast("Export failed: ${err.message ?: "unable to write"}")
+            }
+        }
+    }
+
+    fun refreshSelfTestInspector() {
+        viewModelScope.launch(Dispatchers.IO) {
+            scheduler.flushDirectBootEventsToRoom()
+            _selfTestInspector.value = selfTestRunner.inspectLiveScheduleState()
+            refreshAlarmHealthInternal()
+            showToast("Live OS & Room alarm inspector refreshed")
+        }
+    }
+
+    fun triggerFiringMatrixTest(delaySec: Int, hardMode: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val safeDelay = delaySec.coerceIn(5, 120)
+            val now = System.currentTimeMillis()
+            val modeLabel = if (hardMode) "Hard" else "Normal"
+            val key = "__selftest_matrix_${if (hardMode) "hard" else "norm"}_${safeDelay}s_$now"
+            scheduler.scheduleSelfTestAlarm(
+                uniqueKey = key,
+                title = "Firing Matrix (${safeDelay}s $modeLabel)",
+                message = "Measuring real OS wakeup trigger drift for ${safeDelay}s $modeLabel probe.",
+                triggerAtEpochMs = now + safeDelay * 1000L,
+                hardMode = hardMode
+            )
+            startGuidedCountdown(safeDelay, "${safeDelay}s $modeLabel Drift Probe")
+            _lastProbeOutput.value = "Armed ${safeDelay}s $modeLabel probe ($key). Drift (ms) will appear in Alarm Events below after it fires."
+            _selfTestInspector.value = selfTestRunner.inspectLiveScheduleState()
+            showToast("Armed ${safeDelay}s $modeLabel test alarm")
+        }
+    }
+
+    fun runSoundAndFallbackProbe() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val (_, msg) = selfTestRunner.probeSoundPresetAndMissingFallback()
+            _lastProbeOutput.value = msg
+            showToast(msg)
+        }
+    }
+
+    fun runSameMinuteCollisionProbe() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val (_, msg) = selfTestRunner.probeSameMinuteCollision()
+            _lastProbeOutput.value = msg
+            showToast(msg)
+        }
+    }
+
+    fun launchLockscreenFsiVisualPreview() {
+        val (_, msg) = selfTestRunner.launchLockscreenVisualPreview()
+        _lastProbeOutput.value = msg
+        showToast(msg)
     }
 }

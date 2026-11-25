@@ -175,7 +175,7 @@ fun GrowthScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("GROWTH LAB HUBS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
-                        Text("11 Hubs Direct", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${GrowthHub.entries.size} Hubs Direct", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
@@ -223,6 +223,11 @@ fun GrowthScreen(
                     today = today,
                     viewModel = viewModel,
                     onEditNode = { node, parentId -> skillEditorTarget = node to parentId }
+                )
+                GrowthHub.SYSTEMS -> LifeSystemsHubSection(
+                    appState = appState,
+                    today = today,
+                    viewModel = viewModel
                 )
                 GrowthHub.THINGS_LEARNED -> ThingsLearnedSm2HubSection(appState = appState, today = today, viewModel = viewModel)
                 GrowthHub.ROADMAP -> RoadmapHubSection(appState = appState, viewModel = viewModel)

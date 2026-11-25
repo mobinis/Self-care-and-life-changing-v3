@@ -80,6 +80,10 @@ class AlarmRingingPolicyTest {
         )
         assertEquals(AlarmRingingPolicy.PlaybackAction.STOP_PLAYBACK, stopAction)
 
+        val (_, ignoreAction) = AlarmRingingPolicy.onAudioFocusChange(ringing, 0)
+        assertEquals(AlarmRingingPolicy.PlaybackAction.NONE, ignoreAction)
+
+        assertEquals(0.15f, AlarmRingingPolicy.crescendoGain(-500L), 0.001f)
         assertEquals(0.15f, AlarmRingingPolicy.crescendoGain(0L), 0.001f)
         assertEquals(0.5f, AlarmRingingPolicy.crescendoGain(4_000L, 8_000L), 0.001f)
         assertEquals(1.0f, AlarmRingingPolicy.crescendoGain(12_000L, 8_000L), 0.001f)

@@ -57,7 +57,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.selfcarehero.nativeapp.alarms.AlarmChannelManager
 import com.selfcarehero.nativeapp.alarms.NativeAlarmScheduler
+import com.selfcarehero.nativeapp.data.AlarmEventEntity
 import com.selfcarehero.nativeapp.domain.ChecklistStatus
+import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.GuidedAnswer
 import com.selfcarehero.nativeapp.domain.GuidedQuestion
 import com.selfcarehero.nativeapp.domain.GuidedTestItem
@@ -67,6 +69,7 @@ import com.selfcarehero.nativeapp.domain.RebootProbeState
 import com.selfcarehero.nativeapp.domain.SelfTestAutoResult
 import com.selfcarehero.nativeapp.domain.SelfTestEngine
 import com.selfcarehero.nativeapp.domain.SelfTestFixAction
+import com.selfcarehero.nativeapp.domain.SelfTestInspectorSnapshot
 import com.selfcarehero.nativeapp.domain.SelfTestStatus
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import java.time.Instant
@@ -79,12 +82,16 @@ fun LazyListScope.selfTestAndChecklistItems(
     state: PersistedSelfTestState,
     isRunning: Boolean,
     countdownSeconds: Int,
-    countdownLabel: String
+    countdownLabel: String,
+    inspector: SelfTestInspectorSnapshot? = null,
+    lastProbeOutput: String = "",
+    recentEvents: List<AlarmEventEntity> = emptyList()
 ) {
     val summary = SelfTestEngine.computeSummary(state)
 
     item(key = "selftest_summary_header") {
         SelfTestSummaryCard(
+            viewModel = viewModel,
             state = state,
             summaryHeadline = summary.headline,
             summaryBreakdown = "Auto ${summary.autoPassed}/${summary.autoTotal} · Guided ${summary.guidedPassed}/${summary.guidedTotal} · Checklist ${summary.checklistPassed}/${summary.checklistTotal}",
@@ -94,6 +101,19 @@ fun LazyListScope.selfTestAndChecklistItems(
             onRunAllAuto = { viewModel.runAllAutomaticSelfTests() },
             onBuildCopyReport = { viewModel.buildFullSelfTestCopyReport() },
             onToast = { viewModel.showToast(it) }
+        )
+    }
+
+    item(key = "selftest_diagnostics_lab") {
+        SelfTestDiagnosticsLabCard(
+            inspector = inspector,
+            lastProbeOutput = lastProbeOutput,
+            recentEvents = recentEvents,
+            onRefreshInspector = { viewModel.refreshSelfTestInspector() },
+            onFireMatrix = { delaySec, hardMode -> viewModel.triggerFiringMatrixTest(delaySec, hardMode) },
+            onProbeSoundFallback = { viewModel.runSoundAndFallbackProbe() },
+            onProbeCollision = { viewModel.runSameMinuteCollisionProbe() },
+            onVisualPreview = { viewModel.launchLockscreenFsiVisualPreview() }
         )
     }
 
@@ -157,8 +177,10 @@ fun LazyListScope.selfTestAndChecklistItems(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SelfTestSummaryCard(
+    viewModel: SanctuaryViewModel,
     state: PersistedSelfTestState,
     summaryHeadline: String,
     summaryBreakdown: String,
@@ -170,6 +192,20 @@ private fun SelfTestSummaryCard(
     onToast: (String) -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
+    val exportJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportDiagnosticReportToUri(uri, asJson = true)
+        }
+    }
+    val exportMdLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/markdown")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportDiagnosticReportToUri(uri, asJson = false)
+        }
+    }
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
@@ -246,6 +282,174 @@ private fun SelfTestSummaryCard(
                     Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Copy report", fontSize = 12.sp)
+                }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        exportJsonLauncher.launch("selfcare-hero-selftest-${DateTimeUtils.todayStr()}.json")
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Export JSON", fontSize = 12.sp)
+                }
+                OutlinedButton(
+                    onClick = {
+                        exportMdLauncher.launch("selfcare-hero-selftest-${DateTimeUtils.todayStr()}.md")
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Export Markdown", fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SelfTestDiagnosticsLabCard(
+    inspector: SelfTestInspectorSnapshot?,
+    lastProbeOutput: String,
+    recentEvents: List<AlarmEventEntity>,
+    onRefreshInspector: () -> Unit,
+    onFireMatrix: (delaySec: Int, hardMode: Boolean) -> Unit,
+    onProbeSoundFallback: () -> Unit,
+    onProbeCollision: () -> Unit,
+    onVisualPreview: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "DIAGNOSTICS LAB & LIVE INSPECTOR",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                OutlinedButton(
+                    onClick = onRefreshInspector,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Refresh", fontSize = 12.sp)
+                }
+            }
+
+            if (inspector != null) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val nextStr = inspector.nextSystemAlarmClockMs?.let { formatSelfTestTimestamp(it) } ?: "none"
+                        Text("Next OS AlarmClock: $nextStr", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Watchdog: ${inspector.watchdogStates.ifEmpty { listOf("NONE") }.joinToString(", ")} | Pending Snoozes: ${inspector.pendingSnoozeCount}",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        Text(
+                            "Room active instances: ${inspector.activeRoomInstances.size} | Direct Boot snapshot: ${inspector.directBootInstanceCount}",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        Text(
+                            "Trigger drift: ${inspector.recentDriftSummary}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = "Firing Matrix & Wakeup Drift Probes",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                OutlinedButton(onClick = { onFireMatrix(5, false) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("5s Normal", fontSize = 12.sp)
+                }
+                OutlinedButton(onClick = { onFireMatrix(5, true) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("5s Hard", fontSize = 12.sp)
+                }
+                OutlinedButton(onClick = { onFireMatrix(15, true) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("15s Hard", fontSize = 12.sp)
+                }
+                OutlinedButton(onClick = { onFireMatrix(60, true) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("60s Hard", fontSize = 12.sp)
+                }
+            }
+
+            Text(
+                text = "Subsystem Verification Probes",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                OutlinedButton(onClick = onProbeSoundFallback, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Test Presets & Missing Fallback", fontSize = 12.sp)
+                }
+                OutlinedButton(onClick = onProbeCollision, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Test Same-Minute Collision", fontSize = 12.sp)
+                }
+                OutlinedButton(onClick = onVisualPreview, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Visual FSI Preview (Muted)", fontSize = 12.sp)
+                }
+            }
+
+            if (lastProbeOutput.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                ) {
+                    Text(
+                        text = lastProbeOutput,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.fillMaxWidth().padding(10.dp)
+                    )
+                }
+            }
+
+            if (recentEvents.isNotEmpty()) {
+                HorizontalDivider()
+                Text(
+                    text = "Recent Technical Events & Trigger Drift (last ${recentEvents.take(8).size})",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                recentEvents.take(8).forEach { ev ->
+                    Text(
+                        text = "[${formatSelfTestTimestamp(ev.timestampMs)}] ${ev.eventType} (${ev.alarmId}) ${ev.detail}".trim(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

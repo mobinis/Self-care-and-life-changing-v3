@@ -117,6 +117,10 @@ class AlarmReceiver : BroadcastReceiver() {
                     ACTION_TRIGGER_ALARM -> {
                         val isHard = deliveryMode == "hard" || deliveryMode == "intrusive"
                         val nowMs = System.currentTimeMillis()
+                        val plannedMs = intent.getLongExtra(EXTRA_PLANNED_TRIGGER_MS, 0L)
+                        val driftSuffix = if (plannedMs > 0L) {
+                            ";plannedMs=$plannedMs;driftMs=${nowMs - plannedMs}"
+                        } else ""
                         if (uniqueKey.startsWith("snooze:")) {
                             scheduler.clearPendingSnooze(sourceId)
                         }
@@ -127,7 +131,7 @@ class AlarmReceiver : BroadcastReceiver() {
                         scheduler.recordEventSync(
                             alarmId = uniqueKey.ifBlank { sourceId },
                             eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_FIRED,
-                            detail = "mode=$deliveryMode;sourceType=$sourceType",
+                            detail = "mode=$deliveryMode;sourceType=$sourceType$driftSuffix",
                             timestampMs = nowMs
                         )
 
@@ -186,6 +190,7 @@ class AlarmReceiver : BroadcastReceiver() {
                                 )
                                 AlarmKlaxonPlayer.start(
                                     context = appContext,
+                                    soundPreset = soundPreset,
                                     customAudioUrl = customAudioUrl,
                                     vibrationKey = vibrationPattern,
                                     crescendoMs = 6_000L
@@ -279,7 +284,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val dismissPi = buildActionPi(context, ACTION_DISMISS, requestCode + 60_000, uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
 
         val notification = NotificationCompat.Builder(context, AlarmChannelManager.CHANNEL_HARD_ALARMS)
-            .setSmallIcon(R.mipmap.ic_launcher_round)
+            .setSmallIcon(R.drawable.ic_stat_sanctuary)
             .setContentTitle("🚨 $title")
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
@@ -329,7 +334,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val snoozePi = buildActionPi(context, ACTION_SNOOZE, requestCode + 50_000, uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
 
         val notification = NotificationCompat.Builder(context, AlarmChannelManager.CHANNEL_NORMAL_REMINDERS)
-            .setSmallIcon(R.mipmap.ic_launcher_round)
+            .setSmallIcon(R.drawable.ic_stat_sanctuary)
             .setContentTitle(title)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
@@ -407,6 +412,8 @@ class AlarmReceiver : BroadcastReceiver() {
         const val EXTRA_REQUEST_CODE = "extra_request_code"
         const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
         const val EXTRA_RING_TIMEOUT_MS = "extra_ring_timeout_ms"
+        const val EXTRA_PLANNED_TRIGGER_MS = "extra_planned_trigger_ms"
+        const val EXTRA_PREVIEW_ONLY = "extra_preview_only"
 
         private val SUPPORTED_ACTIONS = setOf(
             ACTION_TRIGGER_ALARM,

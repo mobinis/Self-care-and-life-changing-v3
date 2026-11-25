@@ -1,174 +1,318 @@
 package com.bloomquest.app;
 
+import android.Manifest;
 import android.app.AlarmManager;
-import android.app.NotificationChannel;
+import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.PowerManager;
 import android.util.Log;
-import androidx.core.app.NotificationCompat;
-import org.json.JSONObject;
-import java.util.Map;
 
+import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
+
+/**
+ * Direct-Boot-aware BroadcastReceiver handling:
+ * - System events: BOOT_COMPLETED, LOCKED_BOOT_COMPLETED, QUICKBOOT_POWERON, MY_PACKAGE_REPLACED,
+ *   TIME_SET, TIMEZONE_CHANGED, ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
+ * - Alarm firing (hard -> AlarmRingingService w/ FSI fallback; normal -> high-priority notification)
+ * - Notification action buttons: Done, Snooze, Dismiss
+ */
 public class AlarmReceiver extends BroadcastReceiver {
-    private static final String TAG = "BloomQuestAlarm";
-    private static final String CHANNEL_ID = "BLOOMQUEST_HARD_ALARM";
-    private static final String CHANNEL_NAME = "Hard Alarms";
-    private static final String PREFS_NAME = "bloomquest_scheduled_alarms";
+    private static final String TAG = "BloomQuestAlarmReceiver";
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        String action = intent != null ? intent.getAction() : null;
-        Log.d(TAG, "AlarmReceiver triggered with action: " + action);
+        if (context == null || intent == null) return;
+        String action = intent.getAction();
+        Log.d(TAG, "onReceive action=" + action);
 
-        // Appendix A Resolution: Check if this broadcast is BOOT_COMPLETED
-        if (Intent.ACTION_BOOT_COMPLETED.equals(action)) {
-            Log.d(TAG, "Device reboot detected: Rescheduling pending alarms from SharedPreferences...");
-            rescheduleAlarmsOnBoot(context);
+        Context appContext = context.getApplicationContext();
+        AlarmRingingService.ensureChannels(appContext);
+
+        if (isRescheduleBroadcast(action)) {
+            AlarmStorage.rescheduleAll(appContext, 0L);
             return;
         }
 
-        // 1. Acquire WakeLock to ensure CPU is awake and display turns on
-        PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+        PowerManager pm = (PowerManager) appContext.getSystemService(Context.POWER_SERVICE);
         PowerManager.WakeLock wakeLock = null;
         if (pm != null) {
-            wakeLock = pm.newWakeLock(
-                PowerManager.PARTIAL_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
-                "BloomQuest::AlarmWakeLock"
-            );
-            wakeLock.acquire(10000); // 10 seconds max (prevent battery drain)
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BloomQuest::AlarmReceiverWakeLock");
+            wakeLock.setReferenceCounted(false);
+            wakeLock.acquire(15_000L);
         }
 
         try {
-            // 2. Extract data from intent
-            String title = intent != null ? intent.getStringExtra("title") : null;
-            String blockId = intent != null ? intent.getStringExtra("blockId") : null;
+            String rawId = intent.getStringExtra("id");
+            if (rawId == null || rawId.trim().isEmpty()) {
+                rawId = intent.getStringExtra("blockId");
+            }
+            if (rawId == null || rawId.trim().isEmpty()) {
+                rawId = "alarm";
+            }
+            final String id = rawId.trim();
 
-            if (title == null || title.trim().isEmpty()) title = "Time Block Alert";
-            if (blockId == null || blockId.trim().isEmpty()) blockId = "0";
+            String title = intent.getStringExtra("title");
+            if (title == null || title.trim().isEmpty()) title = "BloomQuest Reminder";
+            String note = intent.getStringExtra("note");
+            if (note == null) note = "";
+            String mode = intent.getStringExtra("deliveryMode");
+            if (mode == null || mode.trim().isEmpty()) {
+                // Legacy AlarmSchedulerPlugin triggers default to hard alarm
+                mode = intent.hasExtra("blockId") && !intent.hasExtra("id") ? "hard" : "normal";
+            }
+            mode = AlarmStorage.normalizeMode(mode);
+            int snoozeMins = Math.max(1, Math.min(180, intent.getIntExtra("snoozeDurationMinutes", 10)));
+            String customSoundUri = intent.getStringExtra("customSoundUri");
+            String soundPreset = intent.getStringExtra("soundPreset");
+            String vibrationPattern = intent.getStringExtra("vibrationPattern");
+            boolean isSnooze = intent.getBooleanExtra("isSnooze", false);
+            int notifId = intent.getIntExtra("notifId", AlarmStorage.notificationIdFor(id, isSnooze));
 
-            Log.d(TAG, "Alarm firing for block: " + blockId + ", title: " + title);
-
-            // Clean up SharedPreferences entry since this alarm is now firing
-            try {
-                SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-                prefs.edit().remove(blockId).apply();
-            } catch (Exception e) {
-                Log.w(TAG, "Failed to remove alarm record from SharedPreferences: " + e.getMessage());
+            if (AlarmStorage.ACTION_MARK_DONE.equals(action)) {
+                AlarmRingingService.stopRinging(appContext);
+                AlarmStorage.clearSnooze(appContext, id);
+                cancelNotification(appContext, notifId);
+                AlarmStorage.enqueueActionEvent(appContext, "complete", id, 0, null);
+                return;
             }
 
-            // 3. Create Full Screen Intent (launches AlarmActivity over lock screen)
-            Intent fullScreenIntent = new Intent(context, AlarmActivity.class);
-            fullScreenIntent.putExtra("title", title);
-            fullScreenIntent.putExtra("blockId", blockId);
-            fullScreenIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-
-            PendingIntent fullScreenPendingIntent = PendingIntent.getActivity(
-                context,
-                blockId.hashCode() & 0x7fffffff,
-                fullScreenIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-            );
-
-            // 4. Create notification channel (required for API 26+)
-            NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager != null) {
-                NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID,
-                    CHANNEL_NAME,
-                    NotificationManager.IMPORTANCE_HIGH
+            if (AlarmStorage.ACTION_SNOOZE.equals(action)) {
+                AlarmRingingService.stopRinging(appContext);
+                cancelNotification(appContext, notifId);
+                AlarmStorage.scheduleSnooze(
+                    appContext,
+                    id,
+                    title,
+                    snoozeMins,
+                    mode,
+                    customSoundUri,
+                    soundPreset,
+                    vibrationPattern,
+                    note
                 );
-                channel.setDescription("Critical time block alarms that wake the device");
-                channel.enableVibration(true);
-                channel.setVibrationPattern(new long[]{0, 500, 200, 500, 200, 500});
-                channel.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
-                manager.createNotificationChannel(channel);
+                AlarmStorage.enqueueActionEvent(appContext, "snooze", id, snoozeMins, "notification_snooze");
+                return;
             }
 
-            // 5. Build High-Priority Notification with FullScreenIntent
-            NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_dialog_alert)
-                .setContentTitle("🚨 BloomQuest Hard Alarm")
-                .setContentText(title)
-                .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setCategory(NotificationCompat.CATEGORY_ALARM)
-                .setContentIntent(fullScreenPendingIntent)
-                .setFullScreenIntent(fullScreenPendingIntent, true)
-                .setAutoCancel(false)
-                .setOngoing(true)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
-
-            // 6. Post notification
-            if (manager != null) {
-                int notificationId = blockId.hashCode() & 0x7fffffff;
-                manager.notify(notificationId, builder.build());
-                Log.d(TAG, "Notification posted with ID: " + notificationId);
+            if (AlarmStorage.ACTION_DISMISS.equals(action)) {
+                AlarmRingingService.stopRinging(appContext);
+                AlarmStorage.clearSnooze(appContext, id);
+                cancelNotification(appContext, notifId);
+                AlarmStorage.enqueueActionEvent(appContext, "dismiss", id, 0, "notification_dismiss");
+                return;
             }
 
+            // Default or explicit ACTION_TRIGGER_ALARM
+            if (isSnooze) {
+                AlarmStorage.clearSnooze(appContext, id);
+            } else {
+                String type = intent.getStringExtra("type");
+                if (!"test".equals(type)) {
+                    // Advance repeating occurrence with a 65s minimum lead so exact-minute wakeups never double-fire
+                    AlarmStorage.rescheduleSingleIfRecurring(appContext, id, 65_000L);
+                }
+            }
+
+            if ("hard".equals(mode)) {
+                boolean startedService = false;
+                try {
+                    Intent svcIntent = AlarmRingingService.buildStartIntent(appContext, intent);
+                    svcIntent.putExtra("id", id);
+                    svcIntent.putExtra("deliveryMode", mode);
+                    ContextCompat.startForegroundService(appContext, svcIntent);
+                    startedService = true;
+                } catch (Exception e) {
+                    Log.w(TAG, "Foreground service rejected, posting FSI fallback notification: " + e.getMessage());
+                }
+
+                if (!startedService) {
+                    postHardFallbackNotification(appContext, id, title, note, snoozeMins, customSoundUri, soundPreset, vibrationPattern, notifId, isSnooze);
+                }
+            } else {
+                postNormalNotification(appContext, id, title, note, snoozeMins, customSoundUri, soundPreset, vibrationPattern, notifId, isSnooze);
+            }
         } catch (Exception e) {
-            Log.e(TAG, "Error in AlarmReceiver: " + e.getMessage(), e);
+            Log.e(TAG, "Error handling alarm broadcast: " + e.getMessage(), e);
         } finally {
-            // 7. Release WakeLock
             if (wakeLock != null && wakeLock.isHeld()) {
-                wakeLock.release();
+                try { wakeLock.release(); } catch (Exception ignored) {}
             }
         }
     }
 
-    /**
-     * Reschedules future alarms after device reboot using the native SharedPreferences store.
-     */
-    private void rescheduleAlarmsOnBoot(Context context) {
-        try {
-            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-            Map<String, ?> allEntries = prefs.getAll();
-            AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-            if (alarmManager == null || allEntries == null) return;
+    private boolean isRescheduleBroadcast(String action) {
+        if (action == null) return false;
+        return Intent.ACTION_BOOT_COMPLETED.equals(action)
+            || Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(action)
+            || "android.intent.action.QUICKBOOT_POWERON".equals(action)
+            || "com.htc.intent.action.QUICKBOOT_POWERON".equals(action)
+            || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
+            || Intent.ACTION_TIME_CHANGED.equals(action)
+            || Intent.ACTION_TIMEZONE_CHANGED.equals(action)
+            || AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED.equals(action);
+    }
 
-            long now = System.currentTimeMillis();
-            SharedPreferences.Editor editor = prefs.edit();
-
-            for (Map.Entry<String, ?> entry : allEntries.entrySet()) {
-                String blockId = entry.getKey();
-                Object val = entry.getValue();
-                if (val instanceof String) {
-                    JSONObject json = new JSONObject((String) val);
-                    long triggerTime = json.optLong("triggerTime", 0);
-                    String title = json.optString("title", "Time Block Alert");
-
-                    if (triggerTime > now) {
-                        Intent intent = new Intent(context, AlarmReceiver.class);
-                        intent.putExtra("blockId", blockId);
-                        intent.putExtra("title", title);
-
-                        PendingIntent pendingIntent = PendingIntent.getBroadcast(
-                            context,
-                            blockId.hashCode() & 0x7fffffff,
-                            intent,
-                            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                        );
-
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent);
-                        } else {
-                            alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent);
-                        }
-                        Log.d(TAG, "Rescheduled boot alarm for block: " + blockId + " at " + triggerTime);
-                    } else {
-                        // Past alarm expired while off
-                        editor.remove(blockId);
-                    }
-                }
-            }
-            editor.apply();
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to reschedule alarms on boot: " + e.getMessage(), e);
+    private boolean canPostNotifications(Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
         }
+        return true;
+    }
+
+    private void cancelNotification(Context context, int notifId) {
+        try {
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(notifId);
+        } catch (Exception ignored) {}
+    }
+
+    private void postHardFallbackNotification(
+        Context context,
+        String id,
+        String title,
+        String note,
+        int snoozeMins,
+        String customSoundUri,
+        String soundPreset,
+        String vibrationPattern,
+        int notifId,
+        boolean isSnooze
+    ) {
+        if (!canPostNotifications(context)) return;
+
+        Intent activityIntent = new Intent(context, AlarmActivity.class);
+        activityIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        activityIntent.putExtra("id", id);
+        activityIntent.putExtra("blockId", id);
+        activityIntent.putExtra("title", title);
+        activityIntent.putExtra("note", note);
+        activityIntent.putExtra("deliveryMode", "hard");
+        activityIntent.putExtra("snoozeDurationMinutes", snoozeMins);
+        activityIntent.putExtra("customSoundUri", customSoundUri);
+        activityIntent.putExtra("soundPreset", soundPreset);
+        activityIntent.putExtra("vibrationPattern", vibrationPattern);
+        activityIntent.putExtra("notifId", notifId);
+
+        PendingIntent fsiPi = PendingIntent.getActivity(
+            context,
+            (notifId + 20_000) & 0x7fffffff,
+            activityIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        PendingIntent donePi = buildActionPi(context, AlarmStorage.ACTION_MARK_DONE, notifId + 30_000, id, title, note, "hard", snoozeMins, customSoundUri, soundPreset, vibrationPattern, notifId, isSnooze);
+        PendingIntent snoozePi = buildActionPi(context, AlarmStorage.ACTION_SNOOZE, notifId + 40_000, id, title, note, "hard", snoozeMins, customSoundUri, soundPreset, vibrationPattern, notifId, isSnooze);
+        PendingIntent dismissPi = buildActionPi(context, AlarmStorage.ACTION_DISMISS, notifId + 50_000, id, title, note, "hard", snoozeMins, customSoundUri, soundPreset, vibrationPattern, notifId, isSnooze);
+
+        String body = (note != null && !note.trim().isEmpty()) ? note.trim() : "Hard alarm active. Tap to complete or respond.";
+        Notification notif = new NotificationCompat.Builder(context, AlarmStorage.CHANNEL_HARD_ALARMS)
+            .setSmallIcon(R.drawable.ic_stat_bloomquest)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setContentIntent(fsiPi)
+            .setFullScreenIntent(fsiPi, true)
+            .addAction(0, "Done (+20 XP)", donePi)
+            .addAction(0, "Snooze " + snoozeMins + "m", snoozePi)
+            .addAction(0, "Dismiss", dismissPi)
+            .build();
+
+        NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.notify(notifId, notif);
+    }
+
+    private void postNormalNotification(
+        Context context,
+        String id,
+        String title,
+        String note,
+        int snoozeMins,
+        String customSoundUri,
+        String soundPreset,
+        String vibrationPattern,
+        int notifId,
+        boolean isSnooze
+    ) {
+        if (!canPostNotifications(context)) return;
+
+        Intent openIntent = new Intent(context, MainActivity.class);
+        openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        openIntent.putExtra("alertId", id);
+
+        PendingIntent openPi = PendingIntent.getActivity(
+            context,
+            (notifId + 15_000) & 0x7fffffff,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        PendingIntent donePi = buildActionPi(context, AlarmStorage.ACTION_MARK_DONE, notifId + 30_000, id, title, note, "normal", snoozeMins, customSoundUri, soundPreset, vibrationPattern, notifId, isSnooze);
+        PendingIntent snoozePi = buildActionPi(context, AlarmStorage.ACTION_SNOOZE, notifId + 40_000, id, title, note, "normal", snoozeMins, customSoundUri, soundPreset, vibrationPattern, notifId, isSnooze);
+
+        String body = (note != null && !note.trim().isEmpty()) ? note.trim() : "Scheduled practice reminder.";
+        Notification notif = new NotificationCompat.Builder(context, AlarmStorage.CHANNEL_NORMAL_REMINDERS)
+            .setSmallIcon(R.drawable.ic_stat_bloomquest)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setContentIntent(openPi)
+            .addAction(0, "Complete (+20 XP)", donePi)
+            .addAction(0, "Snooze " + snoozeMins + "m", snoozePi)
+            .build();
+
+        NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.notify(notifId, notif);
+    }
+
+    private PendingIntent buildActionPi(
+        Context context,
+        String actionName,
+        int reqCode,
+        String id,
+        String title,
+        String note,
+        String mode,
+        int snoozeMins,
+        String customSoundUri,
+        String soundPreset,
+        String vibrationPattern,
+        int notifId,
+        boolean isSnooze
+    ) {
+        Intent act = new Intent(context, AlarmReceiver.class);
+        act.setAction(actionName);
+        act.putExtra("id", id);
+        act.putExtra("blockId", id);
+        act.putExtra("title", title);
+        act.putExtra("note", note);
+        act.putExtra("deliveryMode", mode);
+        act.putExtra("snoozeDurationMinutes", snoozeMins);
+        act.putExtra("customSoundUri", customSoundUri);
+        act.putExtra("soundPreset", soundPreset);
+        act.putExtra("vibrationPattern", vibrationPattern);
+        act.putExtra("notifId", notifId);
+        act.putExtra("isSnooze", isSnooze);
+        return PendingIntent.getBroadcast(
+            context,
+            reqCode & 0x7fffffff,
+            act,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
     }
 }

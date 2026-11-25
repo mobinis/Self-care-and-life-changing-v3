@@ -398,6 +398,17 @@ fun TodayScreen(
             }
         }
 
+        // 4b. Primary Life System Command Card
+        item {
+            TodaysPrimaryLifeSystemCard(
+                appState = appState,
+                today = today,
+                viewModel = viewModel,
+                onOpenSystemsHub = { onNavigateGrowth(GrowthHub.SYSTEMS) },
+                onLogFriction = { id, name -> frictionTarget = Triple(id, name, null) }
+            )
+        }
+
         // 5. Pillar Progress Rings
         item {
             SanctuarySectionCard(

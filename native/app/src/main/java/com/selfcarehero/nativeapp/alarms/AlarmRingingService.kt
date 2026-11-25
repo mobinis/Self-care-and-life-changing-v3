@@ -38,6 +38,7 @@ class AlarmRingingService : Service() {
     private var currentMessage: String = "Tap to complete or log friction reason."
     private var currentSourceId: String = ""
     private var currentCustomAudioUrl: String? = null
+    private var currentSoundPreset: String = "chime"
     private var currentVibrationPattern: String = "continuous"
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -57,6 +58,7 @@ class AlarmRingingService : Service() {
                     AlarmKlaxonPlayer.setUserSilenced(false)
                     AlarmKlaxonPlayer.start(
                         context = applicationContext,
+                        soundPreset = currentSoundPreset,
                         customAudioUrl = currentCustomAudioUrl,
                         vibrationKey = currentVibrationPattern,
                         crescendoMs = AlarmRingingPolicy.DEFAULT_CRESCENDO_MS
@@ -117,6 +119,7 @@ class AlarmRingingService : Service() {
         currentTitle = title
         currentMessage = message
         currentSourceId = sourceId
+        currentSoundPreset = soundPreset
         currentCustomAudioUrl = customAudioUrl
         currentVibrationPattern = vibrationPattern
         activeSourceId = sourceId
@@ -211,7 +214,7 @@ class AlarmRingingService : Service() {
         )
 
         val notification = NotificationCompat.Builder(applicationContext, AlarmChannelManager.CHANNEL_HARD_ALARMS)
-            .setSmallIcon(R.mipmap.ic_launcher_round)
+            .setSmallIcon(R.drawable.ic_stat_sanctuary)
             .setContentTitle("🚨 $title")
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
@@ -235,6 +238,7 @@ class AlarmRingingService : Service() {
 
         AlarmKlaxonPlayer.start(
             context = applicationContext,
+            soundPreset = soundPreset,
             customAudioUrl = customAudioUrl,
             vibrationKey = vibrationPattern,
             crescendoMs = AlarmRingingPolicy.DEFAULT_CRESCENDO_MS
@@ -318,7 +322,7 @@ class AlarmRingingService : Service() {
     private fun postMissedAlarmNotification(missedNotifId: Int, title: String, detailText: String) {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val missedNotif = NotificationCompat.Builder(applicationContext, AlarmChannelManager.CHANNEL_MISSED_ALARMS)
-            .setSmallIcon(R.mipmap.ic_launcher_round)
+            .setSmallIcon(R.drawable.ic_stat_sanctuary)
             .setContentTitle("Missed alarm: $title")
             .setContentText(detailText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(detailText))

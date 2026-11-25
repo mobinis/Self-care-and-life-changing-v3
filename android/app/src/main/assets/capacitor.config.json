@@ -1,6 +1,6 @@
 {
-	"appId": "com.selfcare.hero.core",
-	"appName": "SelfCare Hero - Core",
+	"appId": "com.bloomquest.app",
+	"appName": "BloomQuest",
 	"webDir": "dist",
 	"bundledWebRuntime": false,
 	"server": {

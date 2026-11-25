@@ -35,10 +35,24 @@ object DirectBootAlarmCodec {
         maxItems: Int = DEFAULT_MAX_CACHED_ALARMS
     ): DirectBootAlarmSnapshot {
         val futureInstances = instances
-            .filter { it.triggerAtEpochMs >= nowMs - 60_000L }
+            .filter { it.triggerAtEpochMs >= nowMs - 60_000L && it.uniqueKey.isNotBlank() }
             .sortedBy { it.triggerAtEpochMs }
             .distinctBy { it.uniqueKey }
             .take(maxItems.coerceAtLeast(1))
+            .map { inst ->
+                val deAudioUrl = inst.customAudioUrl?.takeIf {
+                    it.contains("no_backup", ignoreCase = true) || it.startsWith("de://")
+                }
+                inst.copy(
+                    title = inst.title.take(64).ifBlank { "Scheduled Alarm" },
+                    message = if (inst.deliveryMode == "hard" || inst.deliveryMode == "intrusive") {
+                        "Scheduled lock-screen alarm"
+                    } else {
+                        "Scheduled reminder"
+                    },
+                    customAudioUrl = deAudioUrl
+                )
+            }
         return DirectBootAlarmSnapshot(
             version = 1,
             updatedAtMs = nowMs,

@@ -5,7 +5,7 @@ import hashlib
 
 def create_android_source_zip(output_zip_path, base_dir):
     print(f"Creating real Android (:app) Gradle project ZIP: {output_zip_path}...")
-    include_dirs = ["app", "gradle", ".github"]
+    include_dirs = ["app", "native", "gradle", ".github"]
     include_files = [
         "build.gradle.kts",
         "settings.gradle.kts",

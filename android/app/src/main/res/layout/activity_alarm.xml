@@ -1,42 +1,171 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="48dp"
-    android:gravity="center"
-    android:background="#1C2419">
+    android:fillViewport="true"
+    android:background="#151C14">
 
-    <!-- Alarm Icon -->
-    <ImageView
-        android:layout_width="80dp"
-        android:layout_height="80dp"
-        android:src="@android:drawable/ic_dialog_alert"
-        android:tint="#87A96B"
-        android:contentDescription="Alarm Alert Icon"
-        android:layout_marginBottom="24dp" />
-
-    <!-- Alarm Title -->
-    <TextView
-        android:id="@+id/alarmTitle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Time Block Alert"
-        android:textSize="28sp"
-        android:textStyle="bold"
-        android:textColor="#F4F7F2"
-        android:gravity="center"
-        android:layout_marginBottom="48dp" />
-
-    <!-- Dismiss Button -->
-    <Button
-        android:id="@+id/dismissBtn"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="64dp"
-        android:text="Dismiss"
-        android:textSize="18sp"
-        android:textStyle="bold"
-        android:textColor="#141A13"
-        android:backgroundTint="#87A96B" />
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp"
+        android:gravity="center_horizontal">
 
-</LinearLayout>
+        <ImageView
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:src="@drawable/ic_stat_bloomquest"
+            android:tint="#98C379"
+            android:contentDescription="BloomQuest Alarm Icon"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="12dp" />
+
+        <TextView
+            android:id="@+id/alarmModeBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="ACTIVE HARD ALARM"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.08"
+            android:textColor="#E06C75"
+            android:layout_marginBottom="8dp" />
+
+        <TextView
+            android:id="@+id/alarmTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Time Block Alert"
+            android:textSize="26sp"
+            android:textStyle="bold"
+            android:textColor="#F4F7F2"
+            android:gravity="center"
+            android:layout_marginBottom="8dp" />
+
+        <TextView
+            android:id="@+id/alarmMessage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Complete your scheduled action, or log friction before snoozing/dismissing."
+            android:textSize="15sp"
+            android:textColor="#C2CEC0"
+            android:gravity="center"
+            android:layout_marginBottom="20dp" />
+
+        <Button
+            android:id="@+id/completeBtn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="52dp"
+            android:text="Complete &amp; Log (+20 XP)"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="#10170F"
+            android:backgroundTint="#98C379"
+            android:layout_marginBottom="10dp" />
+
+        <Button
+            android:id="@+id/muteToggleBtn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="Silence Sound While Choosing"
+            android:textSize="14sp"
+            android:textColor="#F4F7F2"
+            android:backgroundTint="#2B3629"
+            android:layout_marginBottom="20dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:background="#202A1F">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Optional Friction Check-In (for Snooze or Dismiss)"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="#F4F7F2"
+                android:layout_marginBottom="8dp" />
+
+            <RadioGroup
+                android:id="@+id/frictionRadioGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:layout_marginBottom="8dp">
+
+                <RadioButton
+                    android:id="@+id/frictionLowEnergy"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Low energy"
+                    android:textColor="#E2EAE0"
+                    android:checked="true" />
+
+                <RadioButton
+                    android:id="@+id/frictionNeedMoreTime"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Need more time"
+                    android:textColor="#E2EAE0" />
+
+                <RadioButton
+                    android:id="@+id/frictionDistraction"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Environment distraction"
+                    android:textColor="#E2EAE0" />
+
+                <RadioButton
+                    android:id="@+id/frictionUrgentPriority"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Urgent priority / recovery needed"
+                    android:textColor="#E2EAE0" />
+            </RadioGroup>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="8dp">
+
+                <Button
+                    android:id="@+id/snoozeBtn"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="48dp"
+                    android:text="Snooze 10m"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:textColor="#F4F7F2"
+                    android:backgroundTint="#354633"
+                    android:layout_marginEnd="6dp" />
+
+                <Button
+                    android:id="@+id/dismissBtn"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="48dp"
+                    android:text="Dismiss"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:textColor="#F4F7F2"
+                    android:backgroundTint="#5B3135"
+                    android:layout_marginStart="6dp" />
+            </LinearLayout>
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>

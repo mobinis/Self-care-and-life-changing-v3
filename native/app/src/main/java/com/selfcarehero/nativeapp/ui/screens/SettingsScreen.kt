@@ -1,10 +1,13 @@
 package com.selfcarehero.nativeapp.ui.screens
 
+import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -25,10 +28,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -56,6 +61,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -72,8 +80,10 @@ import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.components.BiometricAuthHelper
 import com.selfcarehero.nativeapp.ui.components.ScreenSecurityEffect
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.math.roundToInt
@@ -99,6 +109,9 @@ fun SettingsScreen(
     val isRunningSelfTest by viewModel.isRunningSelfTest.collectAsState()
     val guidedCountdownSec by viewModel.guidedCountdownSeconds.collectAsState()
     val guidedCountdownLabel by viewModel.guidedCountdownLabel.collectAsState()
+    val selfTestInspector by viewModel.selfTestInspector.collectAsState()
+    val lastProbeOutput by viewModel.lastProbeOutput.collectAsState()
+    val alarmEvents by viewModel.alarmEvents.collectAsState()
 
     var subTab by rememberSaveable { mutableStateOf("profile") } // profile | themes | security | rewards | backup | selftest
 
@@ -156,9 +169,9 @@ fun SettingsScreen(
                 viewModel.copyMediaToAppStorage(uri, subdir = "icons", prefix = "avatar").onSuccess { path ->
                     customAvatarPath = path
                     viewModel.saveProfile(userName, coreStatement, sprintTitle, path)
-                    viewModel.showToast("🖼️ Custom sanctuary icon saved locally")
+                    viewModel.showToast("Custom icon validated and saved")
                 }.onFailure { err ->
-                    viewModel.showToast("Icon error: ${err.message}")
+                    viewModel.showToast("Icon rejected: ${err.message}")
                 }
             }
         }
@@ -255,19 +268,133 @@ fun SettingsScreen(
                     }
                 }
                 item {
+                    var avatarBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+                    var avatarReadable by remember { mutableStateOf(true) }
+                    LaunchedEffect(customAvatarPath) {
+                        if (customAvatarPath.isBlank()) {
+                            avatarBitmap = null
+                            avatarReadable = true
+                        } else {
+                            val result = withContext(Dispatchers.IO) {
+                                if (!viewModel.isMediaReadable(customAvatarPath)) {
+                                    null to false
+                                } else {
+                                    val bmp = runCatching {
+                                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                        BitmapFactory.decodeFile(customAvatarPath, bounds)
+                                        var sample = 1
+                                        val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+                                        while (maxDim / sample > 256) {
+                                            sample *= 2
+                                        }
+                                        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
+                                        BitmapFactory.decodeFile(customAvatarPath, decodeOpts)?.asImageBitmap()
+                                    }.getOrNull()
+                                    bmp to (bmp != null)
+                                }
+                            }
+                            avatarBitmap = result.first
+                            avatarReadable = result.second
+                        }
+                    }
+
                     SanctuarySectionCard(title = "PROFILE & IDENTITY COMPASS") {
                         OutlinedTextField(value = userName, onValueChange = { userName = it }, label = { Text("Display Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = coreStatement, onValueChange = { coreStatement = it }, label = { Text("Identity Statement") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = sprintTitle, onValueChange = { sprintTitle = it }, label = { Text("90-Day Sprint Focus") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+
+                        Text("Custom icon", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                modifier = Modifier.size(48.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (customAvatarPath.isNotBlank() && !avatarReadable) MaterialTheme.colorScheme.error
+                                    else MaterialTheme.colorScheme.outline
+                                )
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                    val bmp = avatarBitmap
+                                    when {
+                                        bmp != null -> Image(
+                                            bitmap = bmp,
+                                            contentDescription = "Preview icon",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                        customAvatarPath.isNotBlank() && !avatarReadable -> Icon(
+                                            Icons.Default.WarningAmber,
+                                            contentDescription = "Missing custom icon",
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        else -> Icon(
+                                            Icons.Default.Image,
+                                            contentDescription = "Default icon",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = when {
+                                        customAvatarPath.isBlank() -> "Default sanctuary icon"
+                                        avatarReadable -> "Preview icon active"
+                                        else -> "Custom icon missing or unreadable"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (customAvatarPath.isNotBlank() && !avatarReadable) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = if (customAvatarPath.isNotBlank() && !avatarReadable) {
+                                        "Default icon fallback is active until you choose a new image or remove it."
+                                    } else {
+                                        "PNG, JPG, or WebP up to 5 MiB stored privately on device."
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedButton(onClick = { imagePicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f)) {
+                            OutlinedButton(
+                                onClick = { imagePicker.launch(arrayOf("image/*")) },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) {
                                 Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(if (customAvatarPath.isBlank()) "Custom Icon" else "Icon Saved")
+                                Text("Choose image")
                             }
-                            Button(onClick = { viewModel.saveProfile(userName, coreStatement, sprintTitle, customAvatarPath) }, modifier = Modifier.weight(1f)) {
-                                Text("Save Profile")
+                            if (customAvatarPath.isNotBlank()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        customAvatarPath = ""
+                                        viewModel.saveProfile(userName, coreStatement, sprintTitle, "")
+                                        viewModel.showToast("Custom icon removed")
+                                    },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) {
+                                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Remove custom icon")
+                                }
                             }
+                        }
+                        Button(
+                            onClick = { viewModel.saveProfile(userName, coreStatement, sprintTitle, customAvatarPath) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) {
+                            Text("Save Profile")
                         }
                     }
                 }
@@ -619,7 +746,10 @@ fun SettingsScreen(
                 state = selfTestState,
                 isRunning = isRunningSelfTest,
                 countdownSeconds = guidedCountdownSec,
-                countdownLabel = guidedCountdownLabel
+                countdownLabel = guidedCountdownLabel,
+                inspector = selfTestInspector,
+                lastProbeOutput = lastProbeOutput,
+                recentEvents = alarmEvents
             )
         }
     }

@@ -235,6 +235,78 @@ class AlarmInstanceStateMachineTest {
     }
 
     @Test
+    fun sameMinuteCollisionRespectsDeliveryPriorityAndValidTransitions() {
+        assertTrue(AlarmInstanceStateMachine.isValidTransition(AlarmInstanceState.SCHEDULED, AlarmInstanceState.RINGING))
+        assertTrue(AlarmInstanceStateMachine.isValidTransition(AlarmInstanceState.RINGING, AlarmInstanceState.SNOOZED))
+        assertFalse(AlarmInstanceStateMachine.isValidTransition(AlarmInstanceState.DISMISSED, AlarmInstanceState.SNOOZED))
+
+        val minuteBase = 1_700_040_000_000L
+        val normalFresh = AlarmInstanceRecord(
+            instanceId = "rm:water",
+            sourceId = "water",
+            uniqueKey = "rm:water",
+            sourceType = "alert_item",
+            title = "Drink Water",
+            message = "Hydrate",
+            state = AlarmInstanceState.SCHEDULED,
+            deliveryMode = "normal",
+            plannedTriggerMs = minuteBase,
+            createdAtMs = minuteBase - 60_000L,
+            updatedAtMs = minuteBase - 60_000L
+        )
+        val hardAlarm = normalFresh.copy(
+            instanceId = "mda:meds",
+            uniqueKey = "mda:meds",
+            sourceId = "meds",
+            sourceType = "multi_day_alarm",
+            title = "Take Meds",
+            deliveryMode = "hard",
+            createdAtMs = minuteBase - 30_000L
+        )
+        val hardSnoozed = hardAlarm.copy(
+            instanceId = "snooze:workout",
+            uniqueKey = "snooze:workout",
+            sourceId = "workout",
+            title = "Workout (Snoozed 5m)",
+            state = AlarmInstanceState.SNOOZED,
+            snoozeUntilMs = minuteBase,
+            createdAtMs = minuteBase - 10_000L
+        )
+
+        val res1 = AlarmInstanceStateMachine.resolveSameMinuteCollision(
+            candidates = listOf(normalFresh, hardAlarm, hardSnoozed),
+            activeRinging = emptyList(),
+            nowMs = minuteBase + 2_000L
+        )!!
+        assertEquals("snooze:workout", res1.winner.uniqueKey)
+        assertEquals(AlarmInstanceState.RINGING, res1.winner.state)
+        assertEquals(2, res1.superseded.size)
+        assertTrue(res1.superseded.all { it.state == AlarmInstanceState.MISSED })
+
+        val activeHard = hardAlarm.copy(state = AlarmInstanceState.RINGING)
+        val res2 = AlarmInstanceStateMachine.resolveSameMinuteCollision(
+            candidates = listOf(normalFresh),
+            activeRinging = listOf(activeHard),
+            nowMs = minuteBase + 5_000L
+        )!!
+        assertEquals("mda:meds", res2.winner.uniqueKey)
+        assertEquals(listOf("rm:water"), res2.superseded.map { it.uniqueKey })
+
+        val laterAlarm = normalFresh.copy(
+            instanceId = "rm:later",
+            uniqueKey = "rm:later",
+            plannedTriggerMs = minuteBase + 5 * 60_000L
+        )
+        val res3 = AlarmInstanceStateMachine.resolveSameMinuteCollision(
+            candidates = listOf(laterAlarm),
+            activeRinging = listOf(activeHard),
+            nowMs = minuteBase + 5 * 60_000L
+        )!!
+        assertEquals("rm:later", res3.winner.uniqueKey)
+        assertEquals("mda:meds", res3.superseded.single().uniqueKey)
+    }
+
+    @Test
     fun migration2To3SqlMatchesExportedRoomSchemaV3() {
         val executedSql = mutableListOf<String>()
         val recordingDb = Proxy.newProxyInstance(

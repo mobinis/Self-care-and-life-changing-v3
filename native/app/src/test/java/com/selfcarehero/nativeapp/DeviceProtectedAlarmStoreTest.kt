@@ -55,6 +55,15 @@ class DeviceProtectedAlarmStoreTest {
 
             store.removeByKey("snooze:first", nowMs)
             assertEquals(2, store.loadSnapshot().instances.size)
+
+            val privateInst = sampleInstance("privacy", nowMs + 120_000L).copy(
+                message = "PRIVATE_JOURNAL_NOTE_DO_NOT_LEAK",
+                customAudioUrl = "/data/user/0/private/ringtone.mp3"
+            )
+            val savedPrivacy = store.savePlan(listOf(privateInst), nowMs = nowMs)
+            val snap = savedPrivacy.instances.single()
+            assertTrue(!snap.message.contains("PRIVATE_JOURNAL_NOTE_DO_NOT_LEAK"))
+            assertEquals(null, snap.customAudioUrl)
         } finally {
             tempDir.deleteRecursively()
         }

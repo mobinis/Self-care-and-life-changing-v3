@@ -35,6 +35,13 @@ jobs:
         run: |
           rm -rf android/app/src/main/assets/public
           npm run cap:sync
+          rm -rf android/app/src/main/assets/public/downloads
+          rm -rf android/app/src/main/assets/public/assets/aistudio
+          rm -f android/app/src/main/assets/public/*.zip android/app/src/main/assets/public/*.apk
+          if [ -f android/local.properties ]; then
+            echo "ERROR: android/local.properties must not be committed"
+            exit 1
+          fi
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4

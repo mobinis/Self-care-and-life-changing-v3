@@ -96,7 +96,30 @@ class AlarmWatchdogPolicyTest {
         )
         assertFalse(healthy.hardClockDesynced)
         assertTrue(healthy.overdueMissedRecords.isEmpty())
+        assertTrue(healthy.staleRingingRecords.isEmpty())
         assertTrue(healthy.missingPlanKeys.isEmpty())
         assertFalse(healthy.needsReschedule)
+    }
+
+    @Test
+    fun detectsStaleRingingPastTimeoutWhileIgnoringFreshDueAlarm() {
+        val now = 1_700_000_000_000L
+        val justDue = record("mda:justdue", triggerMs = now - 30_000L, state = AlarmInstanceState.SCHEDULED)
+        val strandedRinging = record(
+            key = "mda:stuck",
+            triggerMs = now - AlarmWatchdogPolicy.STALE_RINGING_GRACE_MS - 60_000L,
+            state = AlarmInstanceState.RINGING
+        ).copy(updatedAtMs = now - AlarmWatchdogPolicy.STALE_RINGING_GRACE_MS - 1_000L)
+
+        val decision = AlarmWatchdogPolicy.evaluateWatchdog(
+            persistedRecords = listOf(justDue, strandedRinging),
+            expectedPlan = emptyList(),
+            nextSystemAlarmClockMs = null,
+            nowMs = now
+        )
+
+        assertTrue(decision.overdueMissedRecords.isEmpty())
+        assertEquals(listOf("mda:stuck"), decision.staleRingingRecords.map { it.uniqueKey })
+        assertTrue(decision.needsReschedule)
     }
 }
