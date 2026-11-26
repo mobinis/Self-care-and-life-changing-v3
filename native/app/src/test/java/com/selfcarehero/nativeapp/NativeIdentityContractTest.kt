@@ -8,7 +8,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.w3c.dom.Element
 import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 
 class NativeIdentityContractTest {
 
@@ -90,7 +92,7 @@ class NativeIdentityContractTest {
         val gradleText = gradleFile.readText()
         assertTrue(gradleText.contains("\"APP_DISPLAY_NAME\""))
         assertTrue(gradleText.contains("\"BUILD_TYPE_LABEL\""))
-        assertTrue(gradleText.contains("\"Native build\""))
+        assertTrue(gradleText.contains("\\\"Native build\\\""))
         assertTrue(gradleText.contains("\"BUILD_TIME_UTC\""))
         assertTrue(gradleText.contains("\"SOURCE_HASH\""))
         assertFalse(BuildConfig.SOURCE_HASH.isBlank())
@@ -218,5 +220,111 @@ class NativeIdentityContractTest {
             }
 
         assertTrue("Raw hex colors found outside theme/icon files: $offending", offending.isEmpty())
+    }
+
+    @Test
+    fun manifestDeclaresExplicitExportFlagsPermissionsAndDirectBoot() {
+        val manifestFile = File(resolveNativeAppDir(), "src/main/AndroidManifest.xml")
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(manifestFile)
+
+        val permissions = mutableListOf<String>()
+        val permNodes = doc.getElementsByTagName("uses-permission")
+        for (i in 0 until permNodes.length) {
+            val el = permNodes.item(i) as Element
+            permissions += el.getAttribute("android:name")
+        }
+        assertFalse("SYSTEM_ALERT_WINDOW must never be declared", permissions.contains("android.permission.SYSTEM_ALERT_WINDOW"))
+        assertFalse("INTERNET must not be declared for offline-first app", permissions.contains("android.permission.INTERNET"))
+        assertTrue(permissions.contains("android.permission.POST_NOTIFICATIONS"))
+        assertTrue(permissions.contains("android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"))
+        assertTrue(permissions.contains("android.permission.RECEIVE_BOOT_COMPLETED"))
+
+        val appEl = doc.getElementsByTagName("application").item(0) as Element
+        assertEquals("false", appEl.getAttribute("android:allowBackup"))
+        assertEquals("false", appEl.getAttribute("android:usesCleartextTraffic"))
+        assertEquals("true", appEl.getAttribute("android:enableOnBackInvokedCallback"))
+        assertEquals("@string/app_name", appEl.getAttribute("android:label"))
+
+        val componentExports = mutableMapOf<String, Boolean>()
+        var hardAlarmEl: Element? = null
+        var serviceEl: Element? = null
+        var bootReceiverEl: Element? = null
+
+        listOf("activity", "service", "receiver").forEach { tag ->
+            val nodes = doc.getElementsByTagName(tag)
+            for (i in 0 until nodes.length) {
+                val el = nodes.item(i) as Element
+                val name = el.getAttribute("android:name")
+                assertTrue("Component $name must explicitly declare android:exported", el.hasAttribute("android:exported"))
+                val exported = el.getAttribute("android:exported")
+                assertTrue("Component $name android:exported must be true or false", exported == "true" || exported == "false")
+                componentExports[name] = exported == "true"
+                when (name) {
+                    ".alarms.HardAlarmActivity" -> hardAlarmEl = el
+                    ".alarms.AlarmRingingService" -> serviceEl = el
+                    ".alarms.BootReceiver" -> bootReceiverEl = el
+                }
+            }
+        }
+
+        assertEquals(true, componentExports[".MainActivity"])
+        assertEquals(true, componentExports[".alarms.BootReceiver"])
+        assertEquals(true, componentExports[".widget.SelfCareHeroWidgetProvider"])
+        assertEquals(false, componentExports[".alarms.HardAlarmActivity"])
+        assertEquals(false, componentExports[".alarms.AlarmRingingService"])
+        assertEquals(false, componentExports[".alarms.AlarmReceiver"])
+
+        val alarmActivity = requireNotNull(hardAlarmEl)
+        assertEquals("true", alarmActivity.getAttribute("android:directBootAware"))
+        assertEquals("true", alarmActivity.getAttribute("android:showWhenLocked"))
+        assertEquals("true", alarmActivity.getAttribute("android:turnScreenOn"))
+        assertEquals("true", alarmActivity.getAttribute("android:excludeFromRecents"))
+
+        val ringingService = requireNotNull(serviceEl)
+        assertEquals("true", ringingService.getAttribute("android:directBootAware"))
+        assertEquals("mediaPlayback", ringingService.getAttribute("android:foregroundServiceType"))
+
+        val bootReceiver = requireNotNull(bootReceiverEl)
+        assertEquals("true", bootReceiver.getAttribute("android:directBootAware"))
+        val actionNodes = bootReceiver.getElementsByTagName("action")
+        val bootActions = (0 until actionNodes.length).map { (actionNodes.item(it) as Element).getAttribute("android:name") }.toSet()
+        assertTrue(
+            bootActions.containsAll(
+                listOf(
+                    "android.intent.action.LOCKED_BOOT_COMPLETED",
+                    "android.intent.action.BOOT_COMPLETED",
+                    "android.intent.action.MY_PACKAGE_REPLACED",
+                    "android.intent.action.TIME_SET",
+                    "android.intent.action.TIMEZONE_CHANGED",
+                    "android.intent.action.LOCALE_CHANGED",
+                    "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"
+                )
+            )
+        )
+    }
+
+    @Test
+    fun cairnIconDrawablesContainZeroGradientsOrShadows() {
+        val resDir = File(resolveNativeAppDir(), "src/main/res")
+        val drawableDir = File(resDir, "drawable")
+        val mipmapDir = File(resDir, "mipmap-anydpi-v26")
+
+        assertTrue(File(drawableDir, "ic_launcher_foreground.xml").exists())
+        assertTrue(File(drawableDir, "ic_launcher_monochrome.xml").exists())
+        assertTrue(File(drawableDir, "ic_stat_cairn.xml").exists())
+        assertTrue(File(mipmapDir, "ic_launcher.xml").exists())
+        assertTrue(File(mipmapDir, "ic_launcher_round.xml").exists())
+        assertFalse("Old ic_stat_sanctuary.xml must stay removed", File(drawableDir, "ic_stat_sanctuary.xml").exists())
+
+        val offending = mutableListOf<String>()
+        listOf(drawableDir, mipmapDir).forEach { dir ->
+            dir.listFiles()?.filter { it.isFile && it.extension == "xml" }?.forEach { file ->
+                val text = file.readText().lowercase()
+                if (text.contains("<gradient") || text.contains("shadow")) {
+                    offending += file.name
+                }
+            }
+        }
+        assertTrue("Icon drawables must be solid flat shapes only: $offending", offending.isEmpty())
     }
 }

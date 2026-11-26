@@ -83,12 +83,11 @@ object DirectBootAlarmCodec {
         allowHardAlarms: Boolean = true
     ): List<ScheduledAlarmInstance> {
         return deserializeSnapshots(rawJson, nowMs).map { snap ->
-            val effectiveMode = AlarmDeliveryRouter.resolveEffectiveDeliveryMode(
-                requestedMode = snap.deliveryMode,
-                treatAsAlarm = null,
-                defaultDeliveryMode = "normal",
-                allowHardAlarms = allowHardAlarms
-            )
+            val effectiveMode = if (!allowHardAlarms && (snap.deliveryMode == "hard" || snap.deliveryMode == "intrusive")) {
+                "normal"
+            } else {
+                snap.deliveryMode
+            }
             ScheduledAlarmInstance(
                 uniqueKey = snap.uniqueKey,
                 sourceId = snap.sourceId,

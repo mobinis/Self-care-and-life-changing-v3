@@ -39,11 +39,11 @@ data class ScheduledAlarmInstance(
     val message: String,
     val triggerAtEpochMs: Long,
     val deliveryMode: String, // 'normal' | 'hard' | 'intrusive'
-    val snoozeDurationMinutes: Int,
-    val category: String,
-    val soundPreset: String,
-    val customAudioUrl: String?,
-    val vibrationPattern: String,
+    val snoozeDurationMinutes: Int = 10,
+    val category: String = "routine",
+    val soundPreset: String = "chime",
+    val customAudioUrl: String? = null,
+    val vibrationPattern: String = "pulse",
     val ringTimeoutMs: Long? = null
 )
 

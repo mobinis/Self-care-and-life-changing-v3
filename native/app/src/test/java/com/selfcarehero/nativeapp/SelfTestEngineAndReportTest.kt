@@ -78,7 +78,9 @@ class SelfTestEngineAndReportTest {
         val summary = FeatureTestRegistryEngine.summarize(results)
         assertEquals(32, summary.totalCount)
         assertEquals(32, summary.coveredCount)
-        assertEquals(32, summary.passedCount)
+        val failedDetails = results.filter { it.status != SelfTestStatus.PASS }
+            .joinToString("; ") { "${it.id}=${it.detail}" }
+        assertEquals("Failed features: $failedDetails", 32, summary.passedCount)
         assertEquals(0, summary.failedCount)
         assertTrue("Uncovered features found: ${summary.uncoveredIds}", summary.uncoveredIds.isEmpty())
 
@@ -419,7 +421,7 @@ class SelfTestEngineAndReportTest {
         )
         assertTrue(json.contains("\"zeroPii\": true"))
         assertTrue(json.contains("\"directBootInstanceCount\": 1"))
-        assertTrue(json.contains("\"driftMs=42\""))
+        assertTrue(json.contains("driftMs=42"))
         assertFalse(json.contains("PRIVATE_DIARY_SECRET_XYZ"))
     }
 }

@@ -170,8 +170,8 @@ object FeatureTestRegistryEngine {
                 "210k PBKDF2 hash/verify + lockout + backup verified"
             },
             "FEAT_SHELL_MVD" to {
-                val n1 = NodeItem(id = "__selftest_mvd_1", n = "Water", k = "check")
-                val n2 = NodeItem(id = "__selftest_mvd_2", n = "Optional", k = "check")
+                val n1 = NodeItem(id = "__selftest_mvd_1", p = "body", n = "Water", k = "check")
+                val n2 = NodeItem(id = "__selftest_mvd_2", p = "body", n = "Optional", k = "check")
                 val state = AppState(
                     nodes = listOf(n1, n2),
                     mvdModeEnabled = true,
@@ -202,7 +202,7 @@ object FeatureTestRegistryEngine {
             },
             "FEAT_LOW_ENERGY_REST" to {
                 val state = AppState(restDayTokens = 2, lowEnergyMode = true, lowEnergyEssentialIds = listOf("w"))
-                val shieldUsed = XpAndStreakEngine.useRestDayToken(state, todayStr = today)
+                val shieldUsed = XpAndStreakEngine.useRestDayToken(state, dateStr = today)!!
                 val restored = roundTripHook(shieldUsed)
                 require(restored.restDayTokens == 1 && today in restored.usedRestDays && restored.lowEnergyMode) {
                     "Rest-day shield deduction or low-energy flag failed"
@@ -305,12 +305,12 @@ object FeatureTestRegistryEngine {
             },
             "FEAT_CALENDAR_VIEWS" to {
                 val blocks = listOf(
-                    ConnectedTimeBlock(id = "__selftest_g1", date = today, startTime = "09:00", endTime = "10:00", estimatedDurationMinutes = 60, title = "A"),
-                    ConnectedTimeBlock(id = "__selftest_g2", date = today, startTime = "09:30", endTime = "10:30", estimatedDurationMinutes = 60, title = "B")
+                    TimeBlockTask(id = "__selftest_g1", date = today, scheduledTime = "09:00", plannedEndTime = "10:00", estimatedDurationMinutes = 60, title = "A", inTimeline = true),
+                    TimeBlockTask(id = "__selftest_g2", date = today, scheduledTime = "09:30", plannedEndTime = "10:30", estimatedDurationMinutes = 60, title = "B", inTimeline = true)
                 )
                 val grid = TimeBlockingEngine.computeGoogleCalendarGridBlocks(blocks, today)
                 val week = TimeBlockingEngine.computeWeekWorkload(
-                    listOf(TimeBlockTask(id = "__selftest_wk", date = today, scheduledTime = "09:00", estimatedDurationMinutes = 60)),
+                    listOf(TimeBlockTask(id = "__selftest_wk", date = today, scheduledTime = "09:00", estimatedDurationMinutes = 60, actualDurationMinutes = 60, inTimeline = true)),
                     listOf(LocalDate.parse(today))
                 )
                 require(grid.any { it.totalColumns >= 2 } && week.totalWeekMinutes == 60) {
@@ -353,10 +353,10 @@ object FeatureTestRegistryEngine {
             },
             "FEAT_SHUTDOWN_SYNC" to {
                 val existing = JournalEntry(id = "__selftest_j_tb", d = today, m = 3, t = "Old", timeBlockingSessionDate = today)
-                val synced = TimeBlockingEngine.syncDayNoteToJournal(listOf(existing), today, "Focus completed cleanly")
+                val synced = TimeBlockingEngine.syncDayNoteToJournal(AppState(jr = listOf(existing)), today, "Focus completed cleanly")
                 val tbUnfinished = TimeBlockTask(id = "__selftest_ro", date = today, title = "Roll", completed = false, inTimeline = true, scheduledTime = "16:00")
-                val rollover = TimeBlockingEngine.prepareDailyShutdownRollover(listOf(tbUnfinished), today, tomorrow)
-                require(synced.size == 1 && synced.first().t.contains("Focus completed") && rollover.first().second.date == tomorrow) {
+                val rollover = TimeBlockingEngine.prepareDailyShutdownRollover(listOf(tbUnfinished), today, true, tomorrow)
+                require(synced.jr.size == 1 && synced.jr.first().t.contains("Focus completed") && rollover.updatedTasks.first().date == tomorrow) {
                     "Journal sync or shutdown rollover failed"
                 }
                 "Shutdown rollover & idempotent day-note journal sync verified"
@@ -378,7 +378,7 @@ object FeatureTestRegistryEngine {
                 val lowPlan = LifeSystemEngine.selectActionForCondition(sys, SystemConditionMode.LOW_ENERGY)
                 val illnessPlan = LifeSystemEngine.selectActionForCondition(sys, SystemConditionMode.ILLNESS)
                 val restored = roundTripHook(AppState(systems = listOf(sys)))
-                require(lowPlan.actionText == "Seated breathing" && illnessPlan.canPauseSafely && restored.systems.orEmpty().size == 1) {
+                require(lowPlan.title == "Seated breathing" && illnessPlan.recommendPause && restored.systems.orEmpty().size == 1) {
                     "LifeSystem fallback/backup failed"
                 }
                 "LifeSystem normalization, 8 real-life modes & repo verified"
@@ -464,7 +464,7 @@ object FeatureTestRegistryEngine {
                 val rel = RelationshipContact(id = "__selftest_rel", name = "Alex", targetCadenceDays = 7, lastCheckInDate = "2020-01-01")
                 val app = ScreenTimeAppUsage(id = "__selftest_app", name = "Feed", dailyCeilingMinutes = 20, isDoomscrollRisk = true)
                 val state = AppState(relationshipContacts = listOf(rel), screenTimeApps = listOf(app))
-                val alerts = AdaptiveReminderEngine.generateAdaptiveReminders(state, clock = fixedClock)
+                val alerts = AdaptiveReminderEngine.generateAdaptiveReminders(state, nowEpochMs = nowMs)
                 val restored = roundTripHook(state)
                 require(alerts.any { it.category == "relationship" } && restored.screenTimeApps.size == 1) {
                     "Relationship overdue reminder or ScreenTimeApp lost"
@@ -538,7 +538,7 @@ object FeatureTestRegistryEngine {
             "FEAT_QUICK_ADD_THEME_WIDGET" to {
                 val state = AppState(
                     themePersonalization = ThemePersonalizationSettings(activePreset = "deep_editorial", layoutDensity = "compact"),
-                    connectedTasks = listOf(RelationshipEngine.createQuickAddTask(QuickAddTaskParams(title = "Quick note"), nowMs))
+                    connectedTasks = listOf(RelationshipEngine.createQuickAddTask(QuickAddTaskParams(title = "Quick note"), nowMs).first)
                 )
                 val restored = roundTripHook(state)
                 require(

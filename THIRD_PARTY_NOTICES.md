@@ -1,4 +1,4 @@
-# Third-Party Notices
+# Cairn (Self-Care Hero Project) — Third-Party Notices
 
 This project adapts architectural patterns and alarm playback/lifecycle mechanisms from the following open-source software:
 
