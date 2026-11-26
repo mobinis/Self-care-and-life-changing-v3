@@ -23,7 +23,7 @@ data class SanctuaryStyleConfig(
     val hapticsEnabled: Boolean = true,
     val soundEnabled: Boolean = true,
     val accentColor: Color = SageLightAc,
-    val warmSurface: Color = Color(0xFFFAF6EF),
+    val warmSurface: Color = CairnWarmSurfaceLight,
     val amberAccent: Color = SageLightWarn,
     val cardPadding: Dp = 14.dp,
     val listSpacing: Dp = 10.dp
@@ -84,8 +84,8 @@ fun buildStyleConfig(
         hapticsEnabled = settings?.enableHaptics ?: true,
         soundEnabled = settings?.soundTunePreference != "muted",
         accentColor = customAccent ?: defaultAccent,
-        warmSurface = if (isDark) Color(0xFF202824) else Color(0xFFFAF6EF),
-        amberAccent = if (isDark) SageDarkWarn else Color(0xFFD9822B),
+        warmSurface = if (isDark) CairnWarmSurfaceDark else CairnWarmSurfaceLight,
+        amberAccent = if (isDark) SageDarkWarn else CairnAmberAccentLight,
         cardPadding = padding,
         listSpacing = spacing
     )
@@ -211,7 +211,7 @@ fun buildColorSchemeForPreset(style: SanctuaryStyleConfig, isDark: Boolean): Col
                 onBackground = SageLightInk,
                 surface = SageLightSf,
                 onSurface = SageLightInk,
-                surfaceVariant = Color(0xFFFAF6EF),
+                surfaceVariant = CairnWarmSurfaceLight,
                 onSurfaceVariant = SageLightInkSecondary,
                 outline = SageLightLine,
                 outlineVariant = SageLightLineStrong,

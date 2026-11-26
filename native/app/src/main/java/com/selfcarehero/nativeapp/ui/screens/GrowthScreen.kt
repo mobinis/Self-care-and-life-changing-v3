@@ -50,8 +50,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,7 +71,10 @@ import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BookResourceItem
+import com.selfcarehero.nativeapp.domain.CalibrationStatus
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.FeynmanEngine
+import com.selfcarehero.nativeapp.domain.FeynmanPromptModeId
 import com.selfcarehero.nativeapp.domain.MeasurableTarget
 import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.RelationshipEngine
@@ -79,6 +84,8 @@ import com.selfcarehero.nativeapp.domain.TransformationDomain
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.theme.CairnStatusPass
+import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
 import java.time.YearMonth
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -604,7 +611,7 @@ private fun RoadmapHubSection(
     appState: AppState,
     viewModel: SanctuaryViewModel
 ) {
-    var viewMode by remember { mutableStateOf("list") } // list | calendar
+    var viewMode by rememberSaveable { mutableStateOf("list") } // list | calendar
     var showGoalDialog by remember { mutableStateOf(false) }
     var stepTargetGoalId by remember { mutableStateOf<String?>(null) }
     var newStepTitle by remember { mutableStateOf("") }
@@ -895,7 +902,7 @@ private fun TransformationStudioHubSection(
     }
 
     if (showCycleDialog) {
-        var days by remember { mutableStateOf(30) }
+        var days by rememberSaveable { mutableIntStateOf(30) }
         var chosenIds by remember { mutableStateOf(domains.take(3).map { it.id }.toSet()) }
         Dialog(onDismissRequest = { showCycleDialog = false }) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
@@ -1037,15 +1044,239 @@ private fun ProgressionLabHubSection(
 }
 
 // === HUB 8: FEYNMAN RECALL ===
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FeynmanRecallHubSection(
     appState: AppState,
     viewModel: SanctuaryViewModel
 ) {
+    val today = DateTimeUtils.todayStr()
     var showAddDialog by remember { mutableStateOf(false) }
+    var interleaveDeck by rememberSaveable { mutableStateOf(true) }
+    var showMoreModes by rememberSaveable { mutableStateOf(false) }
+    var useCustomTopic by remember { mutableStateOf(false) }
+    var customTopicTitle by remember { mutableStateOf("") }
+    var customTopicRef by remember { mutableStateOf("") }
+    var selectedTopicId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedModeId by rememberSaveable { mutableStateOf(FeynmanPromptModeId.DEFINITION.id) }
+    var confidence by remember { mutableStateOf<Int?>(null) }
+    var draftAnswer by remember { mutableStateOf("") }
+    var revealed by remember { mutableStateOf(false) }
+    var difficulty by remember { mutableStateOf<String?>("ok") }
+
+    val rawDeck = remember(appState.learnedItems, appState.learnStack, appState.recallAttempts, today) {
+        FeynmanEngine.buildFeynmanTopicDeck(
+            learnedItems = appState.learnedItems.orEmpty(),
+            learnStack = appState.learnStack,
+            recallAttempts = appState.recallAttempts.orEmpty(),
+            localDateStr = today
+        )
+    }
+    val deck = remember(rawDeck, interleaveDeck) {
+        if (interleaveDeck) FeynmanEngine.interleaveTopicDeck(rawDeck) else rawDeck
+    }
+    val activeTopic = remember(deck, selectedTopicId, useCustomTopic, customTopicTitle, customTopicRef) {
+        if (useCustomTopic) {
+            FeynmanEngine.buildCustomFeynmanTopic(customTopicTitle, customTopicRef, id = "custom_studio")
+        } else {
+            deck.firstOrNull { it.id == selectedTopicId } ?: deck.firstOrNull()
+        }
+    }
+    val calibration = remember(appState.recallAttempts) {
+        FeynmanEngine.computeMetacognitiveCalibration(appState.recallAttempts.orEmpty())
+    }
+    val currentModeId = FeynmanPromptModeId.fromId(selectedModeId)
+    val currentMode = FeynmanEngine.getFeynmanPromptMode(currentModeId)
+    val promptText = activeTopic?.let { t ->
+        t.customPrompt?.takeIf { currentModeId == FeynmanPromptModeId.DEFINITION }
+            ?: FeynmanEngine.buildFeynmanPromptText(currentModeId, t.title)
+    } ?: "Choose or add a topic below to begin active retrieval."
 
     SanctuarySectionCard(
-        title = "FEYNMAN RECALL & TEACH-BACK VAULT",
+        title = "FEYNMAN RETRIEVAL STUDIO",
+        actionLabel = "+ Teach-Back",
+        onAction = { showAddDialog = true }
+    ) {
+        val calColor = when (calibration.status) {
+            CalibrationStatus.WATCH_ILLUSION_OF_KNOWING -> CairnStatusWarn
+            CalibrationStatus.WELL_CALIBRATED -> CairnStatusPass
+            else -> MaterialTheme.colorScheme.primary
+        }
+        Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("METACOGNITIVE CALIBRATION (DUNLOSKY ET AL.)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = calColor)
+                Text(calibration.guidance, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = interleaveDeck,
+                onClick = { interleaveDeck = !interleaveDeck },
+                label = { Text(if (interleaveDeck) "🔀 Interleaved Deck" else "📚 Ordered Deck", fontSize = 11.sp) }
+            )
+            FilterChip(
+                selected = useCustomTopic,
+                onClick = {
+                    useCustomTopic = !useCustomTopic
+                    revealed = false
+                },
+                label = { Text("📝 Quick Custom Topic", fontSize = 11.sp) }
+            )
+        }
+
+        if (useCustomTopic) {
+            OutlinedTextField(
+                value = customTopicTitle,
+                onValueChange = { customTopicTitle = it; revealed = false },
+                label = { Text("Topic / Concept Name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = customTopicRef,
+                onValueChange = { customTopicRef = it },
+                label = { Text("Optional Reference Explanation") },
+                minLines = 2,
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else if (deck.isNotEmpty()) {
+            val dueCount = deck.count { it.isDue }
+            Text("Deck (${deck.size} topics • $dueCount due)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                deck.take(20).forEach { topic ->
+                    val isSelected = activeTopic?.id == topic.id
+                    val dueTag = if (topic.isDue) " • due" else ""
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = {
+                            selectedTopicId = topic.id
+                            revealed = false
+                            draftAnswer = ""
+                            confidence = null
+                        },
+                        label = {
+                            Text(
+                                "${topic.emoji} ${topic.title.take(20)}$dueTag",
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    )
+                }
+            }
+        }
+
+        if (activeTopic != null && (!useCustomTopic || customTopicTitle.isNotBlank())) {
+            val modesToShow = if (showMoreModes) FeynmanEngine.FEYNMAN_PROMPT_MODES else FeynmanEngine.RECOMMENDED_FEYNMAN_MODES
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                modesToShow.forEach { mode ->
+                    FilterChip(
+                        selected = currentModeId == mode.id,
+                        onClick = { selectedModeId = mode.id.id; revealed = false },
+                        label = { Text(mode.shortLabel, fontSize = 11.sp) }
+                    )
+                }
+                FilterChip(
+                    selected = showMoreModes,
+                    onClick = { showMoreModes = !showMoreModes },
+                    label = { Text(if (showMoreModes) "Fewer modes" else "More modes (+${FeynmanEngine.MORE_FEYNMAN_MODES.size})", fontSize = 11.sp) }
+                )
+            }
+
+            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("${currentMode.label} • ${activeTopic.category}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text(promptText, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                    Text("Hint: ${currentMode.hint}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            Text("1. Confidence BEFORE revealing (1=guessing, 5=certain)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                (1..5).forEach { lvl ->
+                    FilterChip(
+                        selected = confidence == lvl,
+                        onClick = { confidence = lvl },
+                        label = { Text("$lvl/5", fontSize = 11.sp) }
+                    )
+                }
+            }
+
+            OutlinedTextField(
+                value = draftAnswer,
+                onValueChange = { draftAnswer = it },
+                label = { Text("2. Retrieve in your own words before peeking") },
+                minLines = 3,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Button(
+                onClick = { revealed = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (revealed) "Refresh Structural Feedback" else "Check & Reveal Reference")
+            }
+
+            if (revealed) {
+                val feedback = FeynmanEngine.evaluateFeynmanAttempt(
+                    modeId = currentModeId,
+                    topicTitle = activeTopic.title,
+                    answer = draftAnswer,
+                    referenceAnswer = activeTopic.referenceAnswer,
+                    confidence = confidence
+                )
+                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(feedback.referenceBanner, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                        feedback.referenceText?.let { ref ->
+                            Text(ref, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("Next move: ${feedback.specificMove}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                        feedback.confidenceNotice?.let { notice ->
+                            Text(notice, style = MaterialTheme.typography.labelSmall, color = CairnStatusWarn)
+                        }
+                    }
+                }
+
+                Text("3. How did retrieval feel?", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("hard" to "Hard", "ok" to "Solid / OK", "easy" to "Easy").forEach { (id, lbl) ->
+                        FilterChip(selected = difficulty == id, onClick = { difficulty = id }, label = { Text(lbl, fontSize = 11.sp) })
+                    }
+                }
+
+                Text("4. Schedule next review & save (+20 XP)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FeynmanEngine.SIMPLE_REVIEW_OPTIONS.forEach { opt ->
+                        OutlinedButton(
+                            onClick = {
+                                viewModel.recordFeynmanRecallAttempt(
+                                    topic = activeTopic,
+                                    modeId = currentModeId,
+                                    prompt = promptText,
+                                    userAnswer = draftAnswer,
+                                    confidence = confidence,
+                                    difficulty = difficulty,
+                                    reviewChoice = opt
+                                )
+                                draftAnswer = ""
+                                revealed = false
+                                confidence = null
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text("${opt.label} (${opt.intervalDays}d)", fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    SanctuarySectionCard(
+        title = "TEACH-BACK VAULT (${appState.learnStack.size})",
         actionLabel = "+ Teach-Back",
         onAction = { showAddDialog = true }
     ) {
@@ -1057,11 +1288,12 @@ private fun FeynmanRecallHubSection(
                 Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("🧠 ${item.title}", fontWeight = FontWeight.Bold)
-                        Text(item.learnedDate, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(item.nextReviewDue ?: item.learnedDate, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (item.summary.isNotBlank()) Text(item.summary, style = MaterialTheme.typography.bodySmall)
-                    if (!item.teachBackNote.isNullOrBlank()) {
-                        Text("Teach-Back: ${item.teachBackNote}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    val explanation = item.userExplanation ?: item.teachBackNote
+                    if (!explanation.isNullOrBlank()) {
+                        Text("Teach-Back: $explanation", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -1107,7 +1339,7 @@ private fun LibraryBooksAndVideosHubSection(
     viewModel: SanctuaryViewModel
 ) {
     val context = LocalContext.current
-    var filter by remember { mutableStateOf("all") } // all | books | videos
+    var filter by rememberSaveable { mutableStateOf("all") } // all | books | videos
     var logReadingBook by remember { mutableStateOf<BookResourceItem?>(null) }
     var showAddBook by remember { mutableStateOf(false) }
     var showAddVideo by remember { mutableStateOf(false) }

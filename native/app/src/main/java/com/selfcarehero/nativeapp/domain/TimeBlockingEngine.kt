@@ -750,9 +750,9 @@ object TimeBlockingEngine {
             tasks = sortedTasks,
             categories = categories,
             shutdownReports = emptyList(),
-            autoBufferEnabled = true,
+            autoBufferEnabled = appState.timeBlockingAutoBufferEnabled ?: true,
             checkpointAlertsEnabled = true,
-            settings = TimeBlockingSettings(startHour = 6, endHour = 23, slotInterval = 60),
+            settings = appState.timeBlockingSettings ?: TimeBlockingSettings(startHour = 6, endHour = 23, slotInterval = 60, trackingPreference = "ask_minutes"),
             unplannedTimeLogs = appState.unplannedTimeLogs.orEmpty(),
             daySessions = appState.timeBlockingDaySessions.orEmpty()
         )
@@ -808,7 +808,9 @@ object TimeBlockingEngine {
             connectedTasks = updatedTasks,
             unplannedTimeLogs = tbState.unplannedTimeLogs,
             timeBlockingDaySessions = tbState.daySessions,
-            customCategories = tbState.categories.filter { it.isCustom == true }
+            customCategories = tbState.categories.filter { it.isCustom == true },
+            timeBlockingSettings = tbState.settings,
+            timeBlockingAutoBufferEnabled = tbState.autoBufferEnabled
         )
     }
 

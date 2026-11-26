@@ -850,6 +850,51 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Text(
+                            text = "Android Install & Play Protect Note: Verified direct APK builds are signed cleanly without Play Store tracking. Android may show a standard one-time Play Protect prompt when sideloading; verify the SHA-256 fingerprint against the Build Info Line above.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        var showOssDialog by remember { mutableStateOf(false) }
+                        OutlinedButton(
+                            onClick = { showOssDialog = true },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) {
+                            Text("Open-Source Licenses & Attribution")
+                        }
+                        if (showOssDialog) {
+                            Dialog(onDismissRequest = { showOssDialog = false }) {
+                                Surface(
+                                    shape = RoundedCornerShape(24.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text("Open-Source Licenses & Notices", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                                        Text(
+                                            "Cairn uses open-source libraries under Apache License 2.0:",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        listOf(
+                                            "• Kotlin Standard Library & Kotlinx Serialization (Apache-2.0)",
+                                            "• AndroidX Jetpack Compose UI, Material3 & Navigation (Apache-2.0)",
+                                            "• AndroidX Room, DataStore, WorkManager, Biometric & SplashScreen (Apache-2.0)",
+                                            "• AOSP DeskClock alarm reliability reference patterns (Apache-2.0; full attribution in THIRD_PARTY_NOTICES.md)"
+                                        ).forEach { line ->
+                                            Text(line, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Button(
+                                            onClick = { showOssDialog = false },
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                        ) { Text("Close") }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

@@ -397,14 +397,10 @@ class NativeAlarmScheduler(
     }
 
     fun buildChannelSettingsIntent(channelId: String = AlarmChannelManager.CHANNEL_HARD_ALARMS): Intent {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
-                putExtra(Settings.EXTRA_APP_PACKAGE, appContext.packageName)
-                putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-        } else {
-            buildNotificationSettingsIntent()
+        return Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, appContext.packageName)
+            putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
     }
 

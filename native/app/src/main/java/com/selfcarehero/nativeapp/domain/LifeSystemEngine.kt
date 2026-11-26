@@ -161,6 +161,7 @@ object LifeSystemEngine {
         return input.copy(
             id = normalizedId,
             name = input.name.trim().ifBlank { "Untitled system" },
+            area = input.area?.trim()?.takeIf { it.isNotEmpty() },
             icon = input.icon.ifBlank { "⚙️" },
             purpose = input.purpose.trim(),
             whyItMatters = input.whyItMatters?.trim()?.takeIf { it.isNotEmpty() },

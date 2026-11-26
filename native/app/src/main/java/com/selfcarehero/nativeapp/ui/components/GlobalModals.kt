@@ -56,8 +56,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.AppState
+import com.selfcarehero.nativeapp.domain.BreathPhase
+import com.selfcarehero.nativeapp.domain.BreathProtocolEngine
+import com.selfcarehero.nativeapp.domain.BreathTechniqueId
 import com.selfcarehero.nativeapp.domain.CopilotRecommendation
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.FocusSessionEngine
+import com.selfcarehero.nativeapp.domain.FocusSessionOutcome
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
@@ -115,7 +120,7 @@ fun QuickActionSpeedDialSheet(
                 Triple("⏱️ Time Block", "Plan schedule slots") { onNavigate(SanctuaryRoute.TIME_BLOCK, null) },
                 Triple("💪 Log Workout", "Calisthenics & reps") { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.BODY) },
                 Triple("🪞 Reflect & Journal", "Mood & weekly review") { onNavigate(SanctuaryRoute.REFLECT, null) },
-                Triple("🌬️ Breath Pacer", "4-4-4-4 box breathing") { onOpenBreathPacer() },
+                Triple("🌬️ Breath Pacer", "Cyclic Sigh, Resonance & Box") { onOpenBreathPacer() },
                 Triple("🌊 Urge Surfing", "Ride wave & pause") { onNavigate(SanctuaryRoute.URGE, null) },
                 Triple("🍅 Focus Timer", "Live Pomodoro sprint") { onOpenFocusTimer() },
                 Triple("🤖 Offline Copilot", "Local smart tools") { onOpenCopilot() },
@@ -153,30 +158,31 @@ fun QuickActionSpeedDialSheet(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BreathPacerModal(
     onDismiss: () -> Unit,
     onCompletedCycle: () -> Unit = {}
 ) {
+    var selectedTechnique by remember { mutableStateOf(BreathTechniqueId.SIGH) }
     var running by remember { mutableStateOf(true) }
+    var stepState by remember { mutableStateOf(BreathProtocolEngine.createInitialBreathState(BreathTechniqueId.SIGH)) }
     var elapsedSec by remember { mutableIntStateOf(0) }
-    val phases = listOf("Inhale", "Hold", "Exhale", "Hold")
-    val phaseIndex = (elapsedSec / 4) % 4
-    val phaseSecondsLeft = 4 - (elapsedSec % 4)
-    val cyclesCompleted = elapsedSec / 16
-    val targetScale = when (phaseIndex) {
-        0 -> 1.25f
-        1 -> 1.25f
-        2 -> 0.85f
-        else -> 0.85f
+    val protocol = BreathProtocolEngine.getBreathProtocol(selectedTechnique)
+
+    val targetScale = when (stepState.phase) {
+        BreathPhase.INHALE, BreathPhase.TOP_UP_INHALE, BreathPhase.HOLD -> 1.25f
+        BreathPhase.EXHALE, BreathPhase.PAUSE -> 0.85f
     }
     val circleScale by animateFloatAsState(targetValue = targetScale, animationSpec = tween(900), label = "breath")
 
-    LaunchedEffect(running) {
+    LaunchedEffect(running, selectedTechnique) {
         while (running) {
             delay(1000L)
             elapsedSec++
-            if (elapsedSec > 0 && elapsedSec % 64 == 0) {
+            val tick = BreathProtocolEngine.tickBreathState(stepState, selectedTechnique)
+            stepState = tick.nextState
+            if (tick.cycleCompleted && tick.nextState.cyclesCompleted % 3 == 0) {
                 onCompletedCycle()
             }
         }
@@ -191,25 +197,59 @@ fun BreathPacerModal(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp),
+                    .padding(20.dp)
+                    .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("4-4-4-4 Box Breathing", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text(protocol.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                ) {
+                    BreathTechniqueId.entries.forEach { tech ->
+                        val spec = BreathProtocolEngine.getBreathProtocol(tech)
+                        FilterChip(
+                            selected = selectedTechnique == tech,
+                            onClick = {
+                                selectedTechnique = tech
+                                stepState = BreathProtocolEngine.createInitialBreathState(tech)
+                                elapsedSec = 0
+                            },
+                            label = { Text(spec.shortLabel, fontSize = 11.sp) }
+                        )
+                    }
+                }
                 Box(
                     modifier = Modifier
-                        .size(160.dp)
+                        .size(152.dp)
                         .scale(circleScale)
                         .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(phases[phaseIndex], style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("${phaseSecondsLeft}s", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                        Text(stepState.phase.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("${stepState.secondsRemaining}s", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
                     }
                 }
                 Text(
-                    text = "Cycles completed: $cyclesCompleted • Elapsed: ${elapsedSec}s",
+                    text = protocol.timingLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(protocol.citation, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text(protocol.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Text(
+                    text = "Cycles completed: ${stepState.cyclesCompleted} • Elapsed: ${elapsedSec}s",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -226,12 +266,13 @@ fun BreathPacerModal(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FocusSessionModal(
     initialTitle: String = "Deep Focus Sprint",
     linkedBlockId: String?,
     onDismiss: () -> Unit,
-    onFinishFocus: (String?, Int, String) -> Unit
+    onFinishFocus: (blockId: String?, actualMinutes: Int, title: String, targetMinutes: Int, outcome: String) -> Unit
 ) {
     val presets = XpAndStreakEngine.FOCUS_PRESET_CONFIGS.values.toList()
     var selectedPresetKey by remember { mutableStateOf("pomodoro") }
@@ -239,6 +280,7 @@ fun FocusSessionModal(
     var remainingSeconds by remember { mutableIntStateOf(25 * 60) }
     var running by remember { mutableStateOf(false) }
     var sessionTitle by remember { mutableStateOf(initialTitle) }
+    var selectedOutcome by remember { mutableStateOf(FocusSessionOutcome.COMPLETED) }
 
     LaunchedEffect(running) {
         while (running && remainingSeconds > 0) {
@@ -259,8 +301,9 @@ fun FocusSessionModal(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(20.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text("⏱️ Focus Session Timer", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
@@ -271,11 +314,11 @@ fun FocusSessionModal(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    presets.take(3).forEach { p ->
+                    presets.forEach { p ->
                         FilterChip(
                             selected = selectedPresetKey == p.key,
                             onClick = {
@@ -285,7 +328,7 @@ fun FocusSessionModal(
                                     remainingSeconds = p.minutes * 60
                                 }
                             },
-                            label = { Text("${p.minutes}m", fontSize = 12.sp) }
+                            label = { Text("${p.icon} ${p.label} (${p.minutes}m)", fontSize = 11.sp) }
                         )
                     }
                 }
@@ -298,6 +341,30 @@ fun FocusSessionModal(
                     color = MaterialTheme.colorScheme.primary
                 )
                 val completedMins = ((targetMinutes * 60 - remainingSeconds) / 60).coerceAtLeast(1)
+                val previewComparison = FocusSessionEngine.computePlannedVsActualComparison(
+                    plannedDurationMinutes = targetMinutes,
+                    actualDurationMinutes = completedMins,
+                    outcome = selectedOutcome.id
+                )
+                val previewRewards = FocusSessionEngine.calculateFocusRewards(completedMins, selectedOutcome)
+                Text(
+                    text = "Planned ${targetMinutes}m • Elapsed ${completedMins}m (${previewComparison.differenceLabel})",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                ) {
+                    FocusSessionOutcome.entries.forEach { outcome ->
+                        FilterChip(
+                            selected = selectedOutcome == outcome,
+                            onClick = { selectedOutcome = outcome },
+                            label = { Text(outcome.label, fontSize = 11.sp) }
+                        )
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = { running = !running }) {
                         Icon(if (running) Icons.Default.Stop else Icons.Default.PlayArrow, contentDescription = null)
@@ -306,10 +373,10 @@ fun FocusSessionModal(
                     }
                     OutlinedButton(onClick = {
                         running = false
-                        onFinishFocus(linkedBlockId, completedMins, sessionTitle)
+                        onFinishFocus(linkedBlockId, completedMins, sessionTitle, targetMinutes, selectedOutcome.id)
                         onDismiss()
                     }) {
-                        Text("Complete (+XP)")
+                        Text("Save (+${previewRewards.xp} XP)")
                     }
                 }
                 OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {

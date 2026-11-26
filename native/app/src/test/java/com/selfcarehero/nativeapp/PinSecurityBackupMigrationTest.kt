@@ -63,7 +63,7 @@ class PinSecurityBackupMigrationTest {
         }
         assertEquals(4, state.failedAttempts)
 
-        // 5th -> 30s, 6th -> 60s, 7th -> 120s, 8th+ -> capped at 300s
+        // 5th -> 30s, 6th -> 60s, 7th -> 120s, 8th+ -> 300s (5m cap)
         state = PinAttemptLimiter.recordFailure(state, t0)
         assertTrue(PinAttemptLimiter.isLockedOut(state, t0))
         assertEquals(30, PinAttemptLimiter.remainingCooldownSeconds(state, t0))
@@ -73,6 +73,9 @@ class PinSecurityBackupMigrationTest {
 
         state = PinAttemptLimiter.recordFailure(state, t0)
         assertEquals(120, PinAttemptLimiter.remainingCooldownSeconds(state, t0))
+
+        state = PinAttemptLimiter.recordFailure(state, t0)
+        assertEquals(300, PinAttemptLimiter.remainingCooldownSeconds(state, t0))
 
         state = PinAttemptLimiter.recordFailure(state, t0)
         assertEquals(300, PinAttemptLimiter.remainingCooldownSeconds(state, t0))

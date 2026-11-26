@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Cairn</string>
+    <string name="shortcut_timeblock_short">Time Block</string>
+    <string name="shortcut_timeblock_long">Open Time Blocking</string>
+    <string name="shortcut_systems_short">Life Systems</string>
+    <string name="shortcut_systems_long">Open Life Systems</string>
+    <string name="shortcut_today_short">Today Check</string>
+    <string name="shortcut_today_long">Open Today Check-In</string>
+    <string name="shortcut_alarm_health_short">Alarm Health</string>
+    <string name="shortcut_alarm_health_long">Open Alarm Health Check</string>
 </resources>

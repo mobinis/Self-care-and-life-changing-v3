@@ -131,7 +131,7 @@ fun SanctuaryHeaderBar(
                             Box(contentAlignment = Alignment.Center) {
                                 CairnMark(
                                     size = 28.dp,
-                                    emberTopStone = false,
+                                    emberTopStone = true,
                                     isDark = isDarkMode,
                                     description = "Cairn"
                                 )

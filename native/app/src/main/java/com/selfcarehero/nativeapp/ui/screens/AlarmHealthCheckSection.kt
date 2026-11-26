@@ -566,7 +566,18 @@ private fun HealthCheckRow(
                         .size(18.dp)
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = if (healthy) "READY" else "FIX NEEDED",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Black,
+                            color = if (healthy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                        )
+                        Text(title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                    }
                     Text(
                         detail,
                         style = MaterialTheme.typography.labelSmall,

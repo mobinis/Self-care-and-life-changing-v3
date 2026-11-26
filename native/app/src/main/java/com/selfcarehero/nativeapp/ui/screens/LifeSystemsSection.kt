@@ -303,6 +303,11 @@ fun TodaysPrimaryLifeSystemCard(
                         Text("Resume")
                     }
                 } else if (conditionPlan.recommendPause) {
+                    val pauseBtnLabel = when (condition) {
+                        SystemConditionMode.ILLNESS -> "Pause · Illness/Pain"
+                        SystemConditionMode.EMERGENCY -> "Pause · Emergency"
+                        else -> "Pause safely"
+                    }
                     Button(
                         onClick = {
                             viewModel.pauseLifeSystem(primary.id, conditionPlan.suggestedPauseReason ?: "rest")
@@ -312,7 +317,7 @@ fun TodaysPrimaryLifeSystemCard(
                     ) {
                         Icon(Icons.Default.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Pause safely")
+                        Text(pauseBtnLabel)
                     }
                 } else {
                     Button(
@@ -389,9 +394,11 @@ fun LifeSystemsHubSection(
     viewModel: SanctuaryViewModel
 ) {
     val systems = appState.systems.orEmpty()
-    var statusFilter by rememberSaveable { mutableStateOf("active") } // active | paused | archived
+    var statusFilter by rememberSaveable { mutableStateOf("active") } // active | needs_attention | all | paused | archived
     var editingSystem by remember { mutableStateOf<LifeSystem?>(null) }
+    var detailSystem by remember { mutableStateOf<LifeSystem?>(null) }
     var showComposer by remember { mutableStateOf(false) }
+    var showGuideDialog by remember { mutableStateOf(false) }
     var showReviewSheet by rememberSaveable { mutableStateOf(false) }
 
     val summaries = remember(systems, appState.ev, appState.frictionLogs, appState.lowEnergyMode, appState.mvdModeEnabled) {
@@ -406,8 +413,37 @@ fun LifeSystemsHubSection(
     val weeklyOverview = remember(systems, appState.ev, appState.frictionLogs) {
         LifeSystemEngine.computeWeeklySystemsOverview(systems, appState, today)
     }
-    val filtered = remember(systems, statusFilter) {
-        systems.filter { it.status == statusFilter }
+    val keptAliveTodayCount = remember(systems, summaries) {
+        systems.count { sys ->
+            val st = summaries[sys.id]?.status
+            sys.status == "active" && (
+                st == SystemComputedStatus.MINIMUM_KEPT_ALIVE ||
+                    st == SystemComputedStatus.STANDARD_COMPLETED ||
+                    st == SystemComputedStatus.STRETCH_AVAILABLE
+                )
+        }
+    }
+    val needsAttentionCount = remember(systems, summaries) {
+        systems.count { sys ->
+            val st = summaries[sys.id]?.status
+            sys.status == "active" && (
+                st == SystemComputedStatus.RECOVERY_AVAILABLE ||
+                    st == SystemComputedStatus.NEEDS_ADJUSTMENT
+                )
+        }
+    }
+    val filtered = remember(systems, summaries, statusFilter) {
+        when (statusFilter) {
+            "all" -> systems
+            "needs_attention" -> systems.filter { sys ->
+                val st = summaries[sys.id]?.status
+                sys.status == "active" && (
+                    st == SystemComputedStatus.RECOVERY_AVAILABLE ||
+                        st == SystemComputedStatus.NEEDS_ADJUSTMENT
+                    )
+            }
+            else -> systems.filter { it.status == statusFilter }
+        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -425,27 +461,44 @@ fun LifeSystemsHubSection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MetricMiniPill("Active", "${systems.count { it.status == "active" }}", Modifier.weight(1f))
+                MetricMiniPill("Kept Alive Today", "$keptAliveTodayCount", Modifier.weight(1f))
+                MetricMiniPill("Needs Attention", "$needsAttentionCount", Modifier.weight(1f))
+            }
+
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("active" to "Active", "paused" to "Paused", "archived" to "Archived").forEach { (id, label) ->
-                        FilterChip(
-                            selected = statusFilter == id,
-                            onClick = { statusFilter = id },
-                            label = { Text("$label (${systems.count { it.status == id }})", fontSize = 11.sp) }
-                        )
-                    }
+                listOf(
+                    "active" to "Active (${systems.count { it.status == "active" }})",
+                    "needs_attention" to "Needs Attention ($needsAttentionCount)",
+                    "all" to "All (${systems.size})",
+                    "paused" to "Paused (${systems.count { it.status == "paused" }})",
+                    "archived" to "Archived (${systems.count { it.status == "archived" }})"
+                ).forEach { (id, label) ->
+                    FilterChip(
+                        selected = statusFilter == id,
+                        onClick = { statusFilter = id },
+                        label = { Text(label, fontSize = 11.sp) }
+                    )
                 }
             }
 
-            OutlinedButton(
-                onClick = { showReviewSheet = !showReviewSheet },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            ) {
-                Text(if (showReviewSheet) "Hide weekly system review" else "Weekly friction review & adjustment (${weeklyOverview.systemsNeedingAdjustment.size} needing tuning)")
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { showReviewSheet = !showReviewSheet },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) {
+                    Text(if (showReviewSheet) "Hide Review" else "Weekly Review (${weeklyOverview.systemsNeedingAdjustment.size})", fontSize = 12.sp)
+                }
+                OutlinedButton(
+                    onClick = { showGuideDialog = true },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Learn Systems", fontSize = 12.sp)
+                }
             }
 
             if (showReviewSheet) {
@@ -560,6 +613,10 @@ fun LifeSystemsHubSection(
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedButton(
+                        onClick = { detailSystem = system },
+                        modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                    ) { Text("Inspect", fontSize = 11.sp) }
+                    OutlinedButton(
                         onClick = {
                             editingSystem = system
                             showComposer = true
@@ -590,6 +647,25 @@ fun LifeSystemsHubSection(
         }
     }
 
+    if (detailSystem != null) {
+        LifeSystemDetailDialog(
+            system = detailSystem!!,
+            appState = appState,
+            today = today,
+            onDismiss = { detailSystem = null },
+            onTogglePractice = { practiceId -> viewModel.toggleHabit(practiceId) },
+            onEdit = {
+                editingSystem = detailSystem
+                detailSystem = null
+                showComposer = true
+            }
+        )
+    }
+
+    if (showGuideDialog) {
+        LifeSystemsGuideDialog(onDismiss = { showGuideDialog = false })
+    }
+
     if (showComposer) {
         LifeSystemComposerDialog(
             initialSystem = editingSystem,
@@ -616,6 +692,7 @@ fun LifeSystemComposerDialog(
     onSave: (LifeSystem) -> Unit
 ) {
     var name by remember { mutableStateOf(initialSystem?.name ?: "") }
+    var area by remember { mutableStateOf(initialSystem?.area ?: "") }
     var icon by remember { mutableStateOf(initialSystem?.icon ?: "⚙️") }
     var purpose by remember { mutableStateOf(initialSystem?.purpose ?: "") }
     var minTitle by remember { mutableStateOf(initialSystem?.minimum?.title ?: "2 minutes of small steady action") }
@@ -636,11 +713,15 @@ fun LifeSystemComposerDialog(
     var emergencyPlan by remember { mutableStateOf(initialSystem?.emergencyPlan ?: "") }
     var illnessOrPainPause by remember { mutableStateOf(initialSystem?.illnessOrPainPause ?: "") }
 
-    // Links to existing practices & read-only reminders
+    // Links to existing practices, goals, routines, time blocks & read-only reminders
     val availablePractices = remember(appState.nodes) { appState.nodes.filter { it.p != "0" && it.isArchived != true } }
     var selectedPracticeIds by remember { mutableStateOf(initialSystem?.practiceIds.orEmpty().toSet()) }
+    var selectedGoalIds by remember { mutableStateOf(initialSystem?.linkedGoalIds.orEmpty().toSet()) }
+    var selectedRoutineIds by remember { mutableStateOf(initialSystem?.linkedRoutineIds.orEmpty().toSet()) }
+    var selectedBlockIds by remember { mutableStateOf(initialSystem?.linkedTimeBlockIds.orEmpty().toSet()) }
     var selectedReminderIds by remember { mutableStateOf(initialSystem?.linkedReminderIds.orEmpty().toSet()) }
     var showRealLifePlans by remember { mutableStateOf(false) }
+    var showExtraLinks by remember { mutableStateOf(false) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -677,6 +758,14 @@ fun LifeSystemComposerDialog(
                         modifier = Modifier.weight(0.75f)
                     )
                 }
+
+                OutlinedTextField(
+                    value = area,
+                    onValueChange = { area = it },
+                    label = { Text("Life area (e.g. Health, Deep Work, Home)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 OutlinedTextField(
                     value = purpose,
@@ -802,6 +891,72 @@ fun LifeSystemComposerDialog(
                 }
 
                 OutlinedButton(
+                    onClick = { showExtraLinks = !showExtraLinks },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                ) {
+                    Text(if (showExtraLinks) "Hide goals, routines & time block links" else "Link goals, routines & time blocks")
+                }
+
+                if (showExtraLinks) {
+                    val goalOpts = remember(appState.connectedGoals, appState.roadmapGoals) {
+                        (appState.connectedGoals.orEmpty().map { it.id to it.title } +
+                            appState.roadmapGoals.map { it.id to it.title }).distinctBy { it.first }
+                    }
+                    if (goalOpts.isNotEmpty()) {
+                        Text("Goals:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        goalOpts.take(5).forEach { (gid, gTitle) ->
+                            val checked = gid in selectedGoalIds
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    selectedGoalIds = if (checked) selectedGoalIds - gid else selectedGoalIds + gid
+                                },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(checked = checked, onCheckedChange = {
+                                    selectedGoalIds = if (checked) selectedGoalIds - gid else selectedGoalIds + gid
+                                })
+                                Text(gTitle, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    if (appState.routines.isNotEmpty()) {
+                        Text("Routines:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        appState.routines.take(5).forEach { rt ->
+                            val checked = rt.id in selectedRoutineIds
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    selectedRoutineIds = if (checked) selectedRoutineIds - rt.id else selectedRoutineIds + rt.id
+                                },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(checked = checked, onCheckedChange = {
+                                    selectedRoutineIds = if (checked) selectedRoutineIds - rt.id else selectedRoutineIds + rt.id
+                                })
+                                Text("${rt.icon} ${rt.name}", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    val blockOpts = remember(appState.timeBlocks) { appState.timeBlocks.orEmpty().take(6) }
+                    if (blockOpts.isNotEmpty()) {
+                        Text("Time Blocks:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        blockOpts.forEach { tb ->
+                            val checked = tb.id in selectedBlockIds
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    selectedBlockIds = if (checked) selectedBlockIds - tb.id else selectedBlockIds + tb.id
+                                },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(checked = checked, onCheckedChange = {
+                                    selectedBlockIds = if (checked) selectedBlockIds - tb.id else selectedBlockIds + tb.id
+                                })
+                                Text("${tb.scheduledTime.ifBlank { tb.date }} ${tb.title}", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+
+                OutlinedButton(
                     onClick = { showRealLifePlans = !showRealLifePlans },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
                 ) {
@@ -832,9 +987,13 @@ fun LifeSystemComposerDialog(
                                 createdAt = now
                             )).copy(
                                 name = name.trim().ifBlank { "Untitled system" },
+                                area = area.trim().takeIf { it.isNotEmpty() },
                                 icon = icon.ifBlank { "⚙️" },
                                 purpose = purpose.trim(),
                                 practiceIds = linkedList,
+                                linkedGoalIds = selectedGoalIds.toList(),
+                                linkedRoutineIds = selectedRoutineIds.toList(),
+                                linkedTimeBlockIds = selectedBlockIds.toList(),
                                 linkedReminderIds = selectedReminderIds.toList(),
                                 minimum = SystemActionLevel(
                                     level = "minimum",
@@ -886,6 +1045,132 @@ fun LifeSystemComposerDialog(
                         Text("Save system")
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LifeSystemDetailDialog(
+    system: LifeSystem,
+    appState: AppState,
+    today: String,
+    onDismiss: () -> Unit,
+    onTogglePractice: (String) -> Unit,
+    onEdit: () -> Unit
+) {
+    val resolved = remember(system, appState.rm, appState.advancedReminders, appState.multiDayAlarms, appState.roadmapGoals, appState.connectedGoals, appState.routines, appState.timeBlocks) {
+        LifeSystemEngine.resolveLinkedEntitiesSummary(system, appState)
+    }
+    val linkedPractices = remember(system.practiceIds, appState.nodes) {
+        appState.nodes.filter { it.id in system.practiceIds && it.isArchived != true }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("${system.icon} ${system.name}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                if (!system.area.isNullOrBlank()) {
+                    Text("Area: ${system.area}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+                Text(system.purpose.ifBlank { "Purpose not set yet." }, style = MaterialTheme.typography.bodySmall)
+
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Minimum: ${system.minimum.title}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                        Text("Standard: ${system.standard.title}", style = MaterialTheme.typography.bodySmall)
+                        system.stretch?.let { Text("Optional stretch: ${it.title}", style = MaterialTheme.typography.bodySmall) }
+                        system.trigger?.let { Text("Trigger: After $it", style = MaterialTheme.typography.labelSmall) }
+                        system.recoveryAction?.let { Text("Recovery: $it", style = MaterialTheme.typography.labelSmall) }
+                    }
+                }
+
+                if (linkedPractices.isNotEmpty()) {
+                    Text("LINKED PRACTICES TODAY", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                    linkedPractices.forEach { p ->
+                        val done = appState.ev.any { it.n == p.id && it.d == today }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { onTogglePractice(p.id) },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("${p.e} ${p.n}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            Checkbox(checked = done, onCheckedChange = { onTogglePractice(p.id) })
+                        }
+                    }
+                }
+
+                if (resolved.goals.isNotEmpty()) {
+                    Text("Goals: " + resolved.goals.joinToString { it.title }, style = MaterialTheme.typography.labelSmall)
+                }
+                if (resolved.routines.isNotEmpty()) {
+                    Text("Routines: " + resolved.routines.joinToString { it.title }, style = MaterialTheme.typography.labelSmall)
+                }
+                if (resolved.timeBlocks.isNotEmpty()) {
+                    Text("Time blocks: " + resolved.timeBlocks.joinToString { it.title }, style = MaterialTheme.typography.labelSmall)
+                }
+                if (resolved.reminders.isNotEmpty()) {
+                    Text("Reminders (read-only): " + resolved.reminders.joinToString { "${it.title} (${it.timeLabel})" }, style = MaterialTheme.typography.labelSmall)
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Close") }
+                    Button(onClick = onEdit, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Edit system") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LifeSystemsGuideDialog(onDismiss: () -> Unit) {
+    val lessons = remember {
+        listOf(
+            "1. Outcome vs Life System" to "Goals define what you want once; a Life System is the repeatable daily method that makes useful action easier even when motivation drops.",
+            "2. Minimum, Standard, Stretch" to "Minimum protects the habit on exhausting days without guilt. Standard is your normal day. Stretch is strictly optional.",
+            "3. Implementation Intentions" to "Tie action to a real existing cue: 'After [existing cue], I will do [minimum action] in [place]'.",
+            "4. Recovery After Missed Cues" to "Missing one cue does not break the system. Keep a calm recovery window later the same day without double-work punishment.",
+            "5. Real-Life Hard Days" to "Plan ahead for low energy, bad mood, time pressure, travel, interruptions, emergencies, and illness/pain pauses.",
+            "6. Weekly Friction Review" to "Treat repeated misses as system design feedback: shrink the minimum, move the trigger, or pause cleanly.",
+            "7. Alarm & Reminder Safety" to "Systems can reference existing reminders read-only; editing or browsing systems never changes or reschedules your alarms."
+        )
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Life Systems Guide", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text(
+                    "Educational reference — never alters your reminders, alarms, or history.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                lessons.forEach { (title, body) ->
+                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) { Text("Close Guide") }
             }
         }
     }

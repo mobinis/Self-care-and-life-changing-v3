@@ -39,8 +39,8 @@ android {
         applicationId = "io.github.mobinis.cairn"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "3.0.0-rebootfix"
+        versionCode = 5
+        versionName = "3.0.0-cairn-research"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "APP_DISPLAY_NAME", "\"Cairn\"")

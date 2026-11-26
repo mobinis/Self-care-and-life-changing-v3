@@ -2,25 +2,25 @@
 
 Last Updated: 2026-11-26  
 Checklist Spec: `docs/ANDROID_COMPLETENESS_CHECKLIST.md`  
-Environment Note: OpenJDK `17.0.21.1+2` (`/opt/jdk-17`) and Android SDK (`/opt/android-sdk`, `platforms;android-36`, `build-tools;36.0.0`) are configured in `native/local.properties`. `./gradlew testDebugUnitTest` (108/108 tests, 22 XML suites), `./gradlew lintDebug` (0 errors, 83 warnings), `./gradlew assembleDebug`, and `aapt2`/`zipalign`/`apksigner`/`dexdump` verification all succeeded here. Every item below uses only `"written, not compiled"`, `"compiled and tested here"`, or `"needs phone test"`.  
+Environment Note: Verified in container with OpenJDK `17.0.21.1+2` + Android SDK 35 & 36 (`build-tools;36.0.0`, `native/local.properties` kept out of git). After Batch 1+2 + Batch 3 Science/Research upgrades + `PL-02` App Shortcuts, `npm run verify:alarm-lock` passes 7/7, `./gradlew testDebugUnitTest` passes **119/119** tests across **24** suites (`0` fail, `0` skip), `lintDebug` passes with **0 errors / 82 warnings**, and `assembleDebug` produced verified signed Build #5 (`versionCode = 5`, `versionName = "3.0.0-cairn-research"`, `22,092,531` bytes, SHA-256 `343757f4c129b1d1b603787617022eb1d2ae5c8e77555f0b005202611f5587bc`). Every item below uses only `"written, not compiled"`, `"compiled and tested here"`, or `"needs phone test"`.  
 Spec Wording Note: `ANDROID_COMPLETENESS_CHECKLIST.md` §0 line 9 requests `PASS/FAIL/NEEDS PHONE`, while §0 line 14 and project policy enforce `"written, not compiled" / "compiled and tested here" / "needs phone test"`; this matrix uses the strict 3-label rule and notes any code gaps explicitly.
 
 ---
 
 ## ID: Identity & Build
 - **ID-01 [P0]** | `compiled and tested here` | Gradle-only native app in `native/`; `NativeIdentityContractTest`, `unzip -l` (zero web/HTML/JS/CSS/WASM assets), and `dexdump` (3,060 `com.selfcarehero.nativeapp` classes, zero native `WebView` usage) all pass.
-- **ID-02 [P0]** | `compiled and tested here` | Identity gate verified on `native/app/build/outputs/apk/debug/app-debug.apk`: `aapt2 dump badging` (`package: name='io.github.mobinis.cairn'`, `application-label:'Cairn'`), `zipalign -c -v 4`, and `apksigner verify` (v2/v3 Debug cert `1d7d2ecb...`) all pass.
+- **ID-02 [P0]** | `compiled and tested here` | Identity gate verified on Build #5 `native/app/build/outputs/apk/debug/app-debug.apk`: `aapt2 dump badging` (`package: name='io.github.mobinis.cairn'`, `application-label:'Cairn'`), `zipalign -c -v 4`, and `apksigner verify` (v2/v3 Debug cert `1d7d2ecb...`) all pass.
 - **ID-03 [P0]** | `compiled and tested here` | `applicationId = "io.github.mobinis.cairn"`, launcher `com.selfcarehero.nativeapp.MainActivity`, `PHONE_TEST_CHECKLIST.md` aligned; first-time phone install `needs phone test`.
-- **ID-04 [P0]** | `compiled and tested here` | `NativeBuildIdentity.formatBuildInfoLine` in `SettingsScreen` About and `SelfTestEngine` renders `Cairn Native · v3.0.0-rebootfix (4) · 2026-11-26T09:30:08Z · b98d7cc8cd29`.
+- **ID-04 [P0]** | `compiled and tested here` | `NativeBuildIdentity.formatBuildInfoLine` in `SettingsScreen` About and `SelfTestEngine` renders live `Cairn Native · v3.0.0-cairn-research (5)` with build UTC timestamp & source hash.
 - **ID-05 [P0]** | `compiled and tested here` | Web alarm lock (`npm run verify:alarm-lock`) passes 7/7; legacy `scripts/build_real_apk.sh` & `package_deliverables.py` untouched outside `native/`/`docs/`.
 - **ID-06 [P0]** | `needs phone test` | Debug APK signed with `native/debug-only.keystore`; release keystore config reads `RELEASE_KEYSTORE_PATH`/env in `native/app/build.gradle.kts` (fingerprint to be recorded once release key is generated).
-- **ID-07 [P1]** | `compiled and tested here` | `versionCode = 4`, `versionName = "3.0.0-rebootfix"` verified in `aapt2 dump badging` and `BuildConfig`.
+- **ID-07 [P1]** | `compiled and tested here` | `versionCode = 5`, `versionName = "3.0.0-cairn-research"` verified in `aapt2 dump badging` and `BuildConfig`.
 - **ID-08 [P1]** | `compiled and tested here` | `minSdk = 26`, `compileSdk = 36`, `targetSdk = 36` verified in `aapt2 dump badging`.
 - **ID-09 [P1]** | `needs phone test` | Debug APK built (`minify = false`); release build (`isMinifyEnabled = true`, `isShrinkResources = true`, `proguard-rules.pro`) still needs release run & R8 phone check.
 - **ID-10 [P1]** | `needs phone test` | Cairn adaptive, round & monochrome launcher vectors compiled cleanly in `res/`; visual launcher mask check `needs phone test`.
 - **ID-11 [P1]** | `compiled and tested here` | `core-splashscreen` + `installSplashScreen()` + matching `@color/ic_launcher_background` / `@color/cairn_paper_dark` compiled cleanly; visual splash transition `needs phone test`.
-- **ID-12 [P1]** | `compiled and tested here` | Settings → About shows mark, `"Cairn"`, tagline, build info, and offline privacy line; **Gap:** dedicated in-app OSS license notices text is minimal (`RL`/`SC-11`).
-- **ID-13 [P1]** | `compiled and tested here` | Debug APK size verified at `21,825,299` bytes (~20.8 MiB); minified release size check still needs `./gradlew assembleRelease`.
+- **ID-12 [P1]** | `compiled and tested here` | Settings → About includes **Open-Source Licenses & Attribution** dialog (`Apache-2.0` + DeskClock reference notice) and **Android Install & Play Protect Note**, preserving `"Cairn"`, tagline, and build-info line (`SettingsScreen.kt`).
+- **ID-13 [P1]** | `compiled and tested here` | Debug APK Build #5 size verified at `22,092,531` bytes (~21.07 MiB); minified release size check still needs `./gradlew assembleRelease`.
 
 ## MF: Manifest & Permissions
 - **MF-01 [P0]** | `compiled and tested here` | All 6 components declare `android:exported`; asserted in `NativeIdentityContractTest` and `lintDebug`.
@@ -78,20 +78,21 @@ Spec Wording Note: `ANDROID_COMPLETENESS_CHECKLIST.md` §0 line 9 requests `PASS
 
 ## PL: Platform Integration
 - **PL-01 [P1]** | `needs phone test` | `SelfCareHeroWidgetProvider` wired (`ACTION_WIDGET_UPDATE`); live launcher widget refresh `needs phone test`.
-- **PL-02 [P1]** | `written, not compiled` | **Gap:** App shortcuts (`res/xml/shortcuts.xml`) not added yet.
+- **PL-02 [P1]** | `compiled and tested here` | Static app shortcuts (`res/xml/shortcuts.xml`: `add_block`, `life_systems`, `today_check`, `alarm_health`) + `MainActivity` `EXTRA_OPEN_ROUTE`/`EXTRA_OPEN_HUB` deep routing compiled & tested in `ScienceEnginesParityTest` (live launcher long-press `needs phone test`).
 - **PL-03 [P1]** | `needs phone test` | `ic_launcher_monochrome.xml` compiled in APK; verify Material You tint on Android 13+ launcher.
-- **PL-04..08 [P1/P2]** | `written, not compiled` | `PL-04`..`PL-06` optional backlog; **Gap (PL-08):** user-facing Play Protect / sideload doc note not written yet.
+- **PL-04..07 [P1/P2]** | `written, not compiled` | Optional `TileService`, share target, and system alarm intent routing remain backlog.
+- **PL-08 [P1]** | `compiled and tested here` | Added plain-language Android Install & Play Protect fingerprint verification note inside `SettingsScreen.kt` About section (live phone check `needs phone test`).
 
 ## DG: Diagnostics & Reliability
 - **DG-01..08 [P0/P1]** | `compiled and tested here` | `LocalCrashReporter`, `SelfTestEngine`, `DeviceSelfTestRunner` (`A1–A13`, `AD1–AD20`), `FeatureTestRegistryEngine` (`64` `FEAT_*` probes covering 32 parity features verified in `SelfTestEngineAndReportTest`), Screen Tour, Share/Copy zero-PII reports; live phone execution `needs phone test`.
 
 ## TS: Testing
-- **TS-01 [P0]** | `compiled and tested here` | `./gradlew testDebugUnitTest`: `108` tests across `22` test files pass (`0 errors, 0 failures, 0 skipped`).
+- **TS-01 [P0]** | `compiled and tested here` | `./gradlew testDebugUnitTest`: **119** tests across **24** test suites pass (`0 errors, 0 failures, 0 skipped`).
 - **TS-02 [P0]** | `compiled and tested here` | `NativeIdentityContractTest.manifestDeclaresExplicitExportFlagsPermissionsAndDirectBoot` passes.
 - **TS-03 [P0]** | `compiled and tested here` | `NativeIdentityContractTest` verifies zero WebView/web assets, zero legacy brand names, zero gradients/shadows in icons, zero raw hexes outside theme/icon files.
 - **TS-04, TS-08, TS-09 [P1/P2]** | `written, not compiled` | **Gaps:** JaCoCo coverage report (`TS-04`), Paparazzi screenshot tests (`TS-08`), and benchmark/macrobenchmark tests (`TS-09`) are not yet configured.
-- **TS-05..07 [P0/P1]** | `compiled and tested here` | `DateTimeAndHorizonTest`, `AdaptiveReminderAndAlarmMathTest`, and Robolectric `RoomMigrationContractTest` (`MigrationTestHelper` `2.json -> 4.json` + v1->v4) all pass in `testDebugUnitTest`.
+- **TS-05..07 [P0/P1]** | `compiled and tested here` | `DateTimeAndHorizonTest`, `AdaptiveReminderAndAlarmMathTest`, `ScienceEnginesParityTest`, `TimeBlockingOverhaulAndCircadianTest`, and Robolectric `RoomMigrationContractTest` (`MigrationTestHelper` `2.json -> 4.json` + v1->v4) all pass in `testDebugUnitTest`.
 - **TS-10 [P0]** | `needs phone test` | `C1–C18` & `GD1–GD20` in-app checklist (`SelfTestEngine`) + `docs/PHONE_TEST_CHECKLIST.md` ready inside APK for phone verification.
 
 ## RL: Release & Distribution
-- **RL-01..07 [P0/P1/P2]** | `needs phone test` | Signed debug APK built and verified (`app-debug.apk`, `21,825,299` bytes, `aapt2`/`apksigner`/`zipalign` pass); release keystore generation, `./gradlew assembleRelease`, keystore backup note, and physical phone upgrade install test `needs phone test`.
+- **RL-01..07 [P0/P1/P2]** | `needs phone test` | Fresh signed debug APK Build #5 verified (`app-debug.apk`, `22,092,531` bytes, `versionCode=5`, `versionName="3.0.0-cairn-research"`, SHA-256 `343757f4c129b1d1b603787617022eb1d2ae5c8e77555f0b005202611f5587bc`, Gofile `https://gofile.io/d/u1rOHeTn`; `aapt2`/`apksigner`/`zipalign` pass); release keystore generation, `./gradlew assembleRelease`, keystore backup note, and physical phone upgrade install test `needs phone test`.

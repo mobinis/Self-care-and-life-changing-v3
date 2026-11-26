@@ -87,20 +87,27 @@ object NativeCoreMetadata {
 
 class MainActivity : FragmentActivity() {
     private val pendingOpenRoute = mutableStateOf<String?>(null)
+    private val pendingOpenHub = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         pendingOpenRoute.value = intent?.getStringExtra(EXTRA_OPEN_ROUTE)
+        pendingOpenHub.value = intent?.getStringExtra(EXTRA_OPEN_HUB)
 
         setContent {
             val viewModel: SanctuaryViewModel = viewModel()
             val pendingRoute by pendingOpenRoute
+            val pendingHub by pendingOpenHub
             SanctuaryAppRoot(
                 viewModel = viewModel,
                 pendingRoute = pendingRoute,
-                onConsumePendingRoute = { pendingOpenRoute.value = null }
+                pendingHub = pendingHub,
+                onConsumePendingRoute = {
+                    pendingOpenRoute.value = null
+                    pendingOpenHub.value = null
+                }
             )
         }
     }
@@ -110,11 +117,13 @@ class MainActivity : FragmentActivity() {
         setIntent(intent)
         intent.getStringExtra(EXTRA_OPEN_ROUTE)?.let { route ->
             pendingOpenRoute.value = route
+            pendingOpenHub.value = intent.getStringExtra(EXTRA_OPEN_HUB)
         }
     }
 
     companion object {
         const val EXTRA_OPEN_ROUTE = "extra_open_route"
+        const val EXTRA_OPEN_HUB = "extra_open_hub"
     }
 }
 
@@ -122,6 +131,7 @@ class MainActivity : FragmentActivity() {
 private fun SanctuaryAppRoot(
     viewModel: SanctuaryViewModel,
     pendingRoute: String? = null,
+    pendingHub: String? = null,
     onConsumePendingRoute: () -> Unit = {}
 ) {
     val appState by viewModel.appState.collectAsState()
@@ -228,10 +238,19 @@ private fun SanctuaryAppRoot(
             }
         }
 
-        LaunchedEffect(pendingRoute, requiresAppLaunchPin) {
-            if (!requiresAppLaunchPin && pendingRoute == SanctuaryRoute.REMINDERS.route) {
-                viewModel.selectRemindersSubTab(if (alarmHealth.allCriticalReady) "multiday" else "health")
-                navigateTo(SanctuaryRoute.REMINDERS)
+        LaunchedEffect(pendingRoute, pendingHub, requiresAppLaunchPin) {
+            if (!requiresAppLaunchPin && !pendingRoute.isNullOrBlank()) {
+                val targetRoute = SanctuaryRoute.entries.firstOrNull { it.route == pendingRoute }
+                if (targetRoute != null) {
+                    if (targetRoute == SanctuaryRoute.REMINDERS) {
+                        val sub = if (pendingHub == "health" || !alarmHealth.allCriticalReady) "health" else "multiday"
+                        viewModel.selectRemindersSubTab(sub)
+                    }
+                    val targetHub = pendingHub?.let { hubId ->
+                        GrowthHub.entries.firstOrNull { it.id == hubId }
+                    }
+                    navigateTo(targetRoute, targetHub)
+                }
                 onConsumePendingRoute()
             }
         }
@@ -391,8 +410,8 @@ private fun SanctuaryAppRoot(
                 initialTitle = linkedTitle,
                 linkedBlockId = focusLinkedBlockId,
                 onDismiss = { viewModel.closeFocusSession() },
-                onFinishFocus = { blockId, mins, title ->
-                    viewModel.completeFocusSession(blockId, mins, title)
+                onFinishFocus = { blockId, mins, title, targetMins, outcome ->
+                    viewModel.completeFocusSession(blockId, mins, title, targetMins, outcome)
                 }
             )
         }

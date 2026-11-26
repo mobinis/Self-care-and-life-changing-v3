@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
+import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import kotlin.math.PI
@@ -212,11 +213,23 @@ fun InsightsScreen(
 
                     if (weakestAxis != null) {
                         Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                            Text(
-                                "Blind-spot focus: ${weakestAxis.icon} ${weakestAxis.label} (${weakestAxis.score}/100) offers the highest leverage for symmetry.",
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.fillMaxWidth().padding(10.dp)
-                            )
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    "Blind-spot focus: ${weakestAxis.icon} ${weakestAxis.label} (${weakestAxis.score}/100) offers the highest leverage for symmetry.",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        viewModel.selectGrowthHub(GrowthHub.DOMAINS)
+                                        onNavigate(SanctuaryRoute.GROWTH)
+                                    }
+                                ) {
+                                    Text("Rebalance Focus", fontSize = 11.sp)
+                                }
+                            }
                         }
                     }
                 }

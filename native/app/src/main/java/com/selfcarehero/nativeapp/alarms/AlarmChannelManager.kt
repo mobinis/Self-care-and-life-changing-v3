@@ -17,7 +17,6 @@ object AlarmChannelManager {
     const val CHANNEL_MISSED_ALARMS = "selfcare_missed_alarms_v1"
 
     fun ensureChannels(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         val normalChannel = NotificationChannel(

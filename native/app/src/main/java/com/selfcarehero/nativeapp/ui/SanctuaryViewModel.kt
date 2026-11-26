@@ -37,6 +37,12 @@ import com.selfcarehero.nativeapp.domain.EncryptedBackupCodec
 import com.selfcarehero.nativeapp.domain.EventRecord
 import com.selfcarehero.nativeapp.domain.ExerciseItem
 import com.selfcarehero.nativeapp.domain.ExplorationItem
+import com.selfcarehero.nativeapp.domain.FeynmanDeckTopic
+import com.selfcarehero.nativeapp.domain.FeynmanEngine
+import com.selfcarehero.nativeapp.domain.FeynmanPromptModeId
+import com.selfcarehero.nativeapp.domain.FeynmanReviewChoice
+import com.selfcarehero.nativeapp.domain.FocusSessionEngine
+import com.selfcarehero.nativeapp.domain.FocusSessionOutcome
 import com.selfcarehero.nativeapp.domain.FrictionLogEntry
 import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
 import com.selfcarehero.nativeapp.domain.GoodDeedEntry
@@ -56,6 +62,7 @@ import com.selfcarehero.nativeapp.domain.OfflineCopilotEngine
 import com.selfcarehero.nativeapp.domain.QuickAddGoalParams
 import com.selfcarehero.nativeapp.domain.QuickAddTaskParams
 import com.selfcarehero.nativeapp.domain.QuickAddTimeBlockParams
+import com.selfcarehero.nativeapp.domain.RecallAttempt
 import com.selfcarehero.nativeapp.domain.RelationshipContact
 import com.selfcarehero.nativeapp.domain.RelationshipEngine
 import com.selfcarehero.nativeapp.domain.ReviewPeriodSummary
@@ -82,7 +89,10 @@ import com.selfcarehero.nativeapp.domain.SelfTestStatus
 import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
 import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
+import com.selfcarehero.nativeapp.domain.MissedBlockAction
+import com.selfcarehero.nativeapp.domain.TimeBlockingAnalytics
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
+import com.selfcarehero.nativeapp.domain.TimeBlockingSettings
 import com.selfcarehero.nativeapp.domain.TransformationCycle
 import com.selfcarehero.nativeapp.domain.TransformationDomain
 import com.selfcarehero.nativeapp.domain.UnplannedTimeLog
@@ -421,25 +431,39 @@ class SanctuaryViewModel(
         _focusLinkedBlockId.value = null
     }
 
-    fun completeFocusSession(blockId: String?, durationMinutes: Int, title: String) {
+    fun completeFocusSession(
+        blockId: String?,
+        durationMinutes: Int,
+        title: String,
+        targetMinutes: Int = durationMinutes,
+        outcome: String = FocusSessionOutcome.COMPLETED.id
+    ) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        val xp = max(15, durationMinutes)
-        val coins = max(2, durationMinutes / 10)
-        updateState(toast = "🍅 Focus sprint '$title' complete! +$xp XP, +$coins 🪙") { s ->
+        val safeActual = max(1, durationMinutes)
+        val safePlanned = max(1, targetMinutes)
+        val outcomeEnum = FocusSessionOutcome.fromId(outcome)
+        val rewards = FocusSessionEngine.calculateFocusRewards(safeActual, outcomeEnum)
+        val comparison = FocusSessionEngine.computePlannedVsActualComparison(safePlanned, safeActual, outcomeEnum.id)
+        val coinText = if (rewards.coins > 0) ", +${rewards.coins} 🪙" else ""
+        updateState(
+            toast = "🍅 '${title.ifBlank { "Focus sprint" }}' (${outcomeEnum.label} • ${comparison.differenceLabel}) +${rewards.xp} XP$coinText"
+        ) { s ->
             var nextState = s.copy(
-                ev = s.ev + EventRecord(t = now, d = today, n = "focus_${blockId ?: now}", c = 1, x = xp),
-                coins = s.coins + coins
+                ev = s.ev + EventRecord(t = now, d = today, n = "focus_${blockId ?: now}", c = 1, x = rewards.xp),
+                coins = s.coins + rewards.coins
             )
             if (!blockId.isNullOrBlank()) {
                 val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(nextState)
                 val nextTasks = tbState.tasks.map { tb ->
                     if (tb.id == blockId) {
                         tb.copy(
-                            completed = true,
-                            completedAt = java.time.Instant.ofEpochMilli(now).toString(),
-                            outcome = "completed",
-                            actualDurationMinutes = max(1, durationMinutes),
+                            completed = outcomeEnum == FocusSessionOutcome.COMPLETED,
+                            completedAt = if (outcomeEnum == FocusSessionOutcome.COMPLETED) {
+                                java.time.Instant.ofEpochMilli(now).toString()
+                            } else tb.completedAt,
+                            outcome = outcomeEnum.id,
+                            actualDurationMinutes = safeActual,
                             checkInStatus = "resolved"
                         )
                     } else tb
@@ -789,6 +813,74 @@ class SanctuaryViewModel(
         }
     }
 
+    fun recordFeynmanRecallAttempt(
+        topic: FeynmanDeckTopic,
+        modeId: FeynmanPromptModeId,
+        prompt: String,
+        userAnswer: String,
+        confidence: Int?,
+        difficulty: String?,
+        reviewChoice: FeynmanReviewChoice
+    ) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        val schedule = FeynmanEngine.computeSimpleNextReviewDate(reviewChoice, today)
+        val cleanAnswer = userAnswer.trim()
+        val attempt = RecallAttempt(
+            id = "rec_$now",
+            topicId = topic.id,
+            topicTitle = topic.title,
+            modeId = modeId.id,
+            prompt = prompt.trim(),
+            userAnswer = cleanAnswer,
+            confidence = confidence?.coerceIn(1, 5),
+            difficulty = difficulty,
+            createdAt = java.time.Instant.ofEpochMilli(now).toString(),
+            nextReviewDate = schedule.nextReviewDate
+        )
+        updateState(
+            rescheduleAlarms = false,
+            toast = "🧠 Recall saved • Next review: ${schedule.label} (+20 XP)"
+        ) { s ->
+            val updatedLearned = if (topic.source == "learnedItems") {
+                s.learnedItems.orEmpty().map { li ->
+                    if (li.id == topic.id) {
+                        li.copy(
+                            nextReviewDate = schedule.nextReviewDate,
+                            lastReviewedAt = now,
+                            lastReviewedDate = today,
+                            reviewCount = (li.reviewCount ?: 0) + 1,
+                            updatedAt = now
+                        )
+                    } else li
+                }
+            } else s.learnedItems
+
+            val updatedLearnStack = if (topic.source == "learnStack") {
+                s.learnStack.map { li ->
+                    if (li.id == topic.id) {
+                        li.copy(
+                            nextReviewDue = schedule.nextReviewDate,
+                            teachBackCount = (li.teachBackCount ?: 0) + 1,
+                            lastTeachBackDate = today,
+                            userExplanation = cleanAnswer.ifBlank { li.userExplanation },
+                            reviewCount = (li.reviewCount ?: 0) + 1,
+                            lastReviewed = now
+                        )
+                    } else li
+                }
+            } else s.learnStack
+
+            s.copy(
+                learnedItems = updatedLearned,
+                learnStack = updatedLearnStack,
+                recallAttempts = (listOf(attempt) + s.recallAttempts.orEmpty()).take(120),
+                ev = s.ev + EventRecord(t = now, d = today, n = "feynman_${topic.id}", c = 1, x = 20),
+                coins = s.coins + 3
+            )
+        }
+    }
+
     fun saveJournalEntry(text: String, mood: Int, tags: List<String>) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
@@ -1099,6 +1191,58 @@ class SanctuaryViewModel(
         }
     }
 
+    fun toggleTimeBlockingAutoBuffer() {
+        updateState(rescheduleAlarms = false) { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val nextEnabled = !tbState.autoBufferEnabled
+            showToast(if (nextEnabled) "Auto-buffer transitions ON" else "Auto-buffer transitions OFF")
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(autoBufferEnabled = nextEnabled), s)
+        }
+    }
+
+    fun updateTimeBlockingSettings(settings: TimeBlockingSettings) {
+        val sanitized = settings.copy(
+            startHour = settings.startHour.coerceIn(0, 21),
+            endHour = settings.endHour.coerceIn(settings.startHour.coerceIn(0, 21) + 2, 24),
+            slotInterval = if (settings.slotInterval == 30) 30 else 60,
+            trackingPreference = when (settings.trackingPreference) {
+                "ask_minutes", "auto_planned", "timer" -> settings.trackingPreference
+                else -> "ask_minutes"
+            }
+        )
+        updateState(rescheduleAlarms = false, toast = "Time blocking settings saved") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(settings = sanitized), s)
+        }
+    }
+
+    fun applyMissedTimeBlockDecision(
+        blockId: String,
+        action: MissedBlockAction,
+        currentMinutes: Int = DateTimeUtils.parseTimeMinutes(DateTimeUtils.nowTimeStr())
+    ) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        val label = when (action) {
+            MissedBlockAction.LATER -> "Shifted block later today"
+            MissedBlockAction.TOMORROW -> "Moved block to tomorrow"
+            MissedBlockAction.RECOVER -> "Converted to 15m recovery block"
+            MissedBlockAction.SKIP -> "Skipped block cleanly"
+            MissedBlockAction.PAUSE -> "Paused block back to backlog"
+        }
+        updateState(rescheduleAlarms = false, toast = label) { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val updated = TimeBlockingAnalytics.applyMissedBlockDecision(
+                tasks = tbState.tasks,
+                blockId = blockId,
+                action = action,
+                currentMinutes = currentMinutes,
+                todayStr = today
+            )
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = updated), s, now)
+        }
+    }
+
     // === GROWTH LAB (ROADMAP, MINDMAP, WORKOUTS, STUDIO, LAB, LIBRARY, EXPLORATION, COMPOUNDING, WELLBEING, IMPACT) ===
     fun saveRoadmapGoal(goal: RoadmapGoal) {
         updateState(toast = "Saved roadmap goal '${goal.title}'") { s ->
@@ -1167,7 +1311,13 @@ class SanctuaryViewModel(
         }
     }
 
-    fun saveWorkoutSession(routineName: String, durationMinutes: Int, exercises: List<WorkoutExerciseLog>, notes: String?) {
+    fun saveWorkoutSession(
+        routineName: String,
+        durationMinutes: Int,
+        exercises: List<WorkoutExerciseLog>,
+        notes: String?,
+        overallRpe: Double? = null
+    ) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
         val totalReps = exercises.sumOf { ex -> ex.sets.filter { it.isCompleted }.sumOf { it.reps } }
@@ -1183,6 +1333,7 @@ class SanctuaryViewModel(
             totalVolumeReps = totalReps,
             totalVolumeKg = totalKg,
             exercises = exercises,
+            overallRpe = overallRpe,
             notes = notes,
             xpEarned = xp,
             coinsEarned = coins

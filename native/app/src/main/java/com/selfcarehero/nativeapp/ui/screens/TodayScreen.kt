@@ -62,7 +62,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -74,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.FocusSessionEngine
 import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
 import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
@@ -84,10 +84,6 @@ import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.components.CairnMark
-import com.selfcarehero.nativeapp.ui.theme.CairnFocusAmber
-import com.selfcarehero.nativeapp.ui.theme.CairnFocusHighlightLight
-import com.selfcarehero.nativeapp.ui.theme.CairnFocusHighlightWarm
-import com.selfcarehero.nativeapp.ui.theme.CairnFocusOrange
 import com.selfcarehero.nativeapp.ui.theme.CairnFocusOrangeDeep
 import com.selfcarehero.nativeapp.ui.theme.CairnShortcutAmber
 import com.selfcarehero.nativeapp.ui.theme.CairnShortcutEmerald
@@ -320,37 +316,45 @@ fun TodayScreen(
                         }
                     }
 
-                    // Orange Focus Gradient Card
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(Brush.horizontalGradient(listOf(CairnFocusOrangeDeep, CairnFocusOrange, CairnFocusAmber)))
-                            .padding(14.dp)
+                    // Calm Cairn Daily Focus Card
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                                Text("DAILY FOCUS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = CairnFocusHighlightLight)
+                                Text(
+                                    "DAILY FOCUS",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Black,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
                                 Text(
                                     text = focusHabit?.n ?: "Complete 3 key pillars & stay consistent",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Black,
-                                    color = Color.White,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 if (!focusHabit?.ifThenAnchor.isNullOrBlank()) {
-                                    Text("⚓ ${focusHabit?.ifThenAnchor}", style = MaterialTheme.typography.bodySmall, color = CairnFocusHighlightWarm)
+                                    Text(
+                                        "Anchor: ${focusHabit?.ifThenAnchor}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
                             val focusDone = focusHabit != null && isDoneToday(focusHabit.id)
                             Surface(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(48.dp)
                                     .clip(RoundedCornerShape(14.dp))
                                     .clickable {
                                         if (focusHabit != null) {
@@ -359,13 +363,13 @@ fun TodayScreen(
                                         }
                                     },
                                 shape = RoundedCornerShape(14.dp),
-                                color = if (focusDone) Color.White else Color.White.copy(alpha = 0.25f)
+                                color = if (focusDone) CairnSuccessEmerald else MaterialTheme.colorScheme.primary
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = if (focusDone) Icons.Default.Check else Icons.AutoMirrored.Filled.ArrowForward,
                                         contentDescription = "Complete Daily Focus",
-                                        tint = if (focusDone) CairnSuccessEmerald else Color.White
+                                        tint = Color.White
                                     )
                                 }
                             }
@@ -399,18 +403,7 @@ fun TodayScreen(
             }
         }
 
-        // 4. 5 Quick Access Shortcuts
-        item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickShortcutItem("Tasks", Icons.Default.Check, CairnShortcutAmber, Modifier.weight(1f)) { viewModel.setQuickAddOpen(true) }
-                QuickShortcutItem("Schedule", Icons.Default.Schedule, CairnFocusOrangeDeep, Modifier.weight(1f)) { onNavigate(SanctuaryRoute.TIME_BLOCK) }
-                QuickShortcutItem("Goals", Icons.Default.Flag, CairnShortcutGold, Modifier.weight(1f)) { onNavigate(SanctuaryRoute.GROWTH) }
-                QuickShortcutItem("Learn", Icons.Default.Book, CairnShortcutIris, Modifier.weight(1f)) { onNavigateGrowth(GrowthHub.RECALL) }
-                QuickShortcutItem("Alerts", Icons.Default.Notifications, CairnShortcutEmerald, Modifier.weight(1f)) { onNavigate(SanctuaryRoute.REMINDERS) }
-            }
-        }
-
-        // 4b. Primary Life System Command Card
+        // 4. Primary Life System Command Card (What matters today)
         item {
             TodaysPrimaryLifeSystemCard(
                 appState = appState,
@@ -419,6 +412,17 @@ fun TodayScreen(
                 onOpenSystemsHub = { onNavigateGrowth(GrowthHub.SYSTEMS) },
                 onLogFriction = { id, name -> frictionTarget = Triple(id, name, null) }
             )
+        }
+
+        // 4b. 5 Quick Access Shortcuts
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuickShortcutItem("Tasks", Icons.Default.Check, CairnShortcutAmber, Modifier.weight(1f)) { viewModel.setQuickAddOpen(true) }
+                QuickShortcutItem("Schedule", Icons.Default.Schedule, CairnFocusOrangeDeep, Modifier.weight(1f)) { onNavigate(SanctuaryRoute.TIME_BLOCK) }
+                QuickShortcutItem("Goals", Icons.Default.Flag, CairnShortcutGold, Modifier.weight(1f)) { onNavigate(SanctuaryRoute.GROWTH) }
+                QuickShortcutItem("Learn", Icons.Default.Book, CairnShortcutIris, Modifier.weight(1f)) { onNavigateGrowth(GrowthHub.RECALL) }
+                QuickShortcutItem("Alerts", Icons.Default.Notifications, CairnShortcutEmerald, Modifier.weight(1f)) { onNavigate(SanctuaryRoute.REMINDERS) }
+            }
         }
 
         // 5. Pillar Progress Rings
@@ -647,7 +651,15 @@ fun TodayScreen(
                 onAction = { onNavigate(SanctuaryRoute.TIME_BLOCK) }
             ) {
                 if (todayBlocks.isEmpty()) {
-                    Text("No blocks scheduled yet for today. Tap 'Open Time Block' to plan your day.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("No blocks scheduled yet for today.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(
+                        onClick = { onNavigate(SanctuaryRoute.TIME_BLOCK) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Add first block")
+                    }
                 } else {
                     todayBlocks.take(4).forEach { block ->
                         val isDone = block.completed || block.outcome == "completed"
@@ -715,7 +727,14 @@ fun TodayScreen(
                             }
                         }
                     } else {
-                        OutlinedButton(onClick = { showRecallAnswer = true }) { Text("Reveal Answer & Grade SM-2") }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { showRecallAnswer = true }, modifier = Modifier.weight(1f)) {
+                                Text("Reveal & Grade SM-2", fontSize = 12.sp)
+                            }
+                            OutlinedButton(onClick = { onNavigateGrowth(GrowthHub.RECALL) }) {
+                                Text("Feynman Studio", fontSize = 12.sp)
+                            }
+                        }
                     }
                 }
             }
@@ -818,6 +837,10 @@ fun TodayScreen(
                                         IconButton(onClick = { horizonToEdit = plan; showHorizonDialog = true }) { Icon(Icons.Default.Edit, contentDescription = "Edit Plan", modifier = Modifier.size(18.dp)) }
                                         IconButton(onClick = { viewModel.deleteFutureHorizonPlan(plan.id) }) { Icon(Icons.Default.Delete, contentDescription = "Delete Plan", modifier = Modifier.size(18.dp)) }
                                     }
+                                }
+                                val woop = FocusSessionEngine.buildWoopImplementationIntention(plan.woopOutcome, plan.woopObstacle, plan.woopPlan)
+                                woop.ifThenStatement?.let { stmt ->
+                                    Text(stmt, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 }
                                 plan.checklistItems.forEach { chk ->
                                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { viewModel.toggleFutureChecklistItem(plan.id, chk.id) }) {

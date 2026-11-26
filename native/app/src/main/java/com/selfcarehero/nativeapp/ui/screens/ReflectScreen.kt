@@ -41,12 +41,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.LifeSystemEngine
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.components.PinLockGateScreen
@@ -275,11 +278,26 @@ fun ReflectScreen(
                             ) { Text("Monthly Audit") }
                         }
                         HorizontalDivider()
+                        val clipboard = LocalClipboardManager.current
                         Text("Past Reviews (${appState.weeklyReviews.size})", fontWeight = FontWeight.Bold)
                         appState.weeklyReviews.take(6).forEach { rev ->
                             Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                                Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text("${(rev.periodType ?: "weekly").uppercase()} • ${rev.weekStartDate} → ${rev.weekEndDate}", fontWeight = FontWeight.Bold)
+                                Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("${(rev.periodType ?: "weekly").uppercase()} • ${rev.weekStartDate} → ${rev.weekEndDate}", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                        OutlinedButton(
+                                            onClick = {
+                                                val md = AnalyticsAndReviewEngine.generateReviewMarkdownExport(rev)
+                                                clipboard.setText(AnnotatedString(md))
+                                                viewModel.showToast("Copied review Markdown to clipboard")
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                                        ) { Text("Copy MD", fontSize = 11.sp) }
+                                    }
                                     Text("Vitality: ${rev.vitalityRating ?: "-"}/5 • Wins: ${rev.winsText}", style = MaterialTheme.typography.bodySmall)
                                 }
                             }
@@ -422,7 +440,8 @@ private fun ReviewWizardDialog(
     var frictionNotes by remember { mutableStateOf("") }
     var vitality by remember { mutableIntStateOf(4) }
     var commitments by remember { mutableStateOf("") }
-    val frictionOptions = listOf("#low_energy", "#overwhelmed", "#distractions", "#overcommitted", "#poor_sleep", "#unclear_priorities")
+    var showSystemPrompts by remember { mutableStateOf(false) }
+    val frictionOptions = AnalyticsAndReviewEngine.FRICTION_TAG_OPTIONS
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
@@ -450,6 +469,18 @@ private fun ReviewWizardDialog(
                             frictionOptions.forEach { t ->
                                 val on = t in selectedTags
                                 FilterChip(selected = on, onClick = { selectedTags = if (on) selectedTags - t else selectedTags + t }, label = { Text(t, fontSize = 11.sp) })
+                            }
+                        }
+                        OutlinedButton(onClick = { showSystemPrompts = !showSystemPrompts }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (showSystemPrompts) "Hide Life System Prompts" else "Show Life System Reflection Prompts")
+                        }
+                        if (showSystemPrompts) {
+                            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    LifeSystemEngine.getWeeklySystemReflectionQuestions().forEach { q ->
+                                        Text("• $q", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
                             }
                         }
                         OutlinedTextField(value = frictionNotes, onValueChange = { frictionNotes = it }, label = { Text("Friction Notes") }, modifier = Modifier.fillMaxWidth())

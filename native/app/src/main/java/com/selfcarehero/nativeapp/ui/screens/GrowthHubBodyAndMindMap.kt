@@ -54,6 +54,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +63,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import com.selfcarehero.nativeapp.domain.WeeklyStimulusZone
+import com.selfcarehero.nativeapp.domain.WorkoutScienceEngine
+import com.selfcarehero.nativeapp.ui.theme.CairnStatusPass
+import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -114,8 +120,8 @@ fun MindMapOrbitalCanvasSection(
     viewModel: SanctuaryViewModel,
     onAddSkillForPillar: (String) -> Unit
 ) {
-    var viewMode by remember { mutableStateOf("canvas") } // canvas | radial | tree
-    var pillarFilter by remember { mutableStateOf("all") }
+    var viewMode by rememberSaveable { mutableStateOf("canvas") } // canvas | radial | tree
+    var pillarFilter by rememberSaveable { mutableStateOf("all") }
     var zoom by remember { mutableFloatStateOf(1f) }
     var panOffset by remember { mutableStateOf(Offset.Zero) }
     var selectedNodeId by remember { mutableStateOf<String?>(null) }
@@ -582,8 +588,8 @@ fun CalisthenicsWorkoutHubSection(
     appState: AppState,
     viewModel: SanctuaryViewModel
 ) {
-    var workoutTab by remember { mutableStateOf("heatmap") } // heatmap | split | routines | exercises | history
-    var patternFilter by remember { mutableStateOf("all") }
+    var workoutTab by rememberSaveable { mutableStateOf("heatmap") } // heatmap | split | routines | exercises | history
+    var patternFilter by rememberSaveable { mutableStateOf("all") }
     var exerciseQuery by remember { mutableStateOf("") }
     var activeTemplateForPlayer by remember { mutableStateOf<WorkoutRoutineTemplate?>(null) }
     var showPlayer by remember { mutableStateOf(false) }
@@ -658,12 +664,55 @@ fun CalisthenicsWorkoutHubSection(
             }
         }
 
+        val balanceReport = remember(appState.workoutSessions) {
+            WorkoutScienceEngine.evaluateWeeklyMuscleBalance(appState.workoutSessions)
+        }
+
         when (workoutTab) {
             "heatmap" -> {
-                Text("MUSCLE PATTERN VOLUME HEATMAP", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
-                val maxReps = max(1, patternVolumes.values.maxOrNull() ?: 1)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (balanceReport.meetsWhoStrengthGuideline) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("WEEKLY STRENGTH BALANCE (7D)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                        Text(balanceReport.whoSummary, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                        val ratioStr = balanceReport.pushPullRatio?.let { " • Ratio ${it}:1" } ?: ""
+                        Text(
+                            "Push:Pull (${balanceReport.pushSets}:${balanceReport.pullSets}$ratioStr) — ${balanceReport.pushPullGuidance}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Text("MUSCLE STIMULUS ZONES (SCHOENFELD 2017)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
                 val primaryColor = MaterialTheme.colorScheme.primary
                 val trackColor = MaterialTheme.colorScheme.surfaceVariant
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    balanceReport.groups.forEach { g ->
+                        val ratio = (g.weeklySets.toFloat() / 20f).coerceIn(0f, 1f)
+                        val barColor = when (g.stimulusZone) {
+                            WeeklyStimulusZone.OPTIMAL_10_20 -> CairnStatusPass
+                            WeeklyStimulusZone.HIGH_20_PLUS -> CairnStatusWarn
+                            else -> primaryColor
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(g.label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Text("${g.weeklySets} sets • ${g.zoneLabel}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Canvas(modifier = Modifier.fillMaxWidth().height(10.dp)) {
+                                drawRoundRect(color = trackColor, size = size)
+                                if (ratio > 0f) {
+                                    drawRoundRect(color = barColor, size = size.copy(width = size.width * ratio))
+                                }
+                            }
+                        }
+                    }
+                }
+                Text("ALL-TIME PATTERN REPS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                val maxReps = max(1, patternVolumes.values.maxOrNull() ?: 1)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     patternVolumes.forEach { (pat, reps) ->
                         val ratio = (reps.toFloat() / maxReps).coerceIn(0f, 1f)
@@ -799,8 +848,8 @@ fun CalisthenicsWorkoutHubSection(
             prepDefault = appState.workoutTimerConfig?.preparationSeconds ?: 10,
             restDefault = appState.workoutTimerConfig?.restSeconds ?: 45,
             onDismiss = { showPlayer = false },
-            onSaveSession = { name, mins, logs, notes ->
-                viewModel.saveWorkoutSession(name, mins, logs, notes)
+            onSaveSession = { name, mins, logs, notes, overallRpe ->
+                viewModel.saveWorkoutSession(name, mins, logs, notes, overallRpe)
                 showPlayer = false
             }
         )
@@ -833,7 +882,7 @@ fun WorkoutPlayerDialog(
     prepDefault: Int,
     restDefault: Int,
     onDismiss: () -> Unit,
-    onSaveSession: (routineName: String, durationMinutes: Int, exercises: List<WorkoutExerciseLog>, notes: String?) -> Unit
+    onSaveSession: (routineName: String, durationMinutes: Int, exercises: List<WorkoutExerciseLog>, notes: String?, overallRpe: Double?) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     var routineName by remember { mutableStateOf(template?.name ?: "Calisthenics Strength Session") }
@@ -841,6 +890,7 @@ fun WorkoutPlayerDialog(
     var timerRunning by remember { mutableStateOf(false) }
     var remainingSeconds by remember { mutableIntStateOf(prepDefault.coerceIn(3, 60)) }
     var elapsedTotalSeconds by remember { mutableIntStateOf(0) }
+    var overallRpe by remember { mutableFloatStateOf(7.5f) }
     var notes by remember { mutableStateOf("") }
 
     val exerciseLogs = remember {
@@ -977,6 +1027,21 @@ fun WorkoutPlayerDialog(
                     }
                 }
 
+                val rpeStep = ((overallRpe * 2f).roundToInt() / 2.0).coerceIn(5.0, 10.0)
+                val rpeGuide = WorkoutScienceEngine.getRpeAutoregulationGuidance(rpeStep)
+                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Session Effort: RPE $rpeStep (${rpeGuide.rirLabel})", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Slider(
+                            value = overallRpe,
+                            onValueChange = { overallRpe = it },
+                            valueRange = 5f..10f,
+                            steps = 9
+                        )
+                        Text(rpeGuide.guidance, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+
                 OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Workout Notes / PR feeling") }, modifier = Modifier.fillMaxWidth())
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -985,7 +1050,7 @@ fun WorkoutPlayerDialog(
                         onClick = {
                             phase = "complete"
                             val mins = max(5, elapsedTotalSeconds / 60)
-                            onSaveSession(routineName, mins, exerciseLogs.toList(), notes.takeIf { it.isNotBlank() })
+                            onSaveSession(routineName, mins, exerciseLogs.toList(), notes.takeIf { it.isNotBlank() }, rpeStep)
                         },
                         modifier = Modifier.weight(1f)
                     ) { Text("Finish & Save") }

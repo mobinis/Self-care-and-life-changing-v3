@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="add_block"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_cairn"
+        android:shortcutShortLabel="@string/shortcut_timeblock_short"
+        android:shortcutLongLabel="@string/shortcut_timeblock_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.mobinis.cairn"
+            android:targetClass="com.selfcarehero.nativeapp.MainActivity">
+            <extra android:name="extra_open_route" android:value="timeblocking" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="life_systems"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_cairn"
+        android:shortcutShortLabel="@string/shortcut_systems_short"
+        android:shortcutLongLabel="@string/shortcut_systems_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.mobinis.cairn"
+            android:targetClass="com.selfcarehero.nativeapp.MainActivity">
+            <extra android:name="extra_open_route" android:value="growth" />
+            <extra android:name="extra_open_hub" android:value="systems" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="today_check"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_cairn"
+        android:shortcutShortLabel="@string/shortcut_today_short"
+        android:shortcutLongLabel="@string/shortcut_today_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.mobinis.cairn"
+            android:targetClass="com.selfcarehero.nativeapp.MainActivity">
+            <extra android:name="extra_open_route" android:value="today" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="alarm_health"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_cairn"
+        android:shortcutShortLabel="@string/shortcut_alarm_health_short"
+        android:shortcutLongLabel="@string/shortcut_alarm_health_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.mobinis.cairn"
+            android:targetClass="com.selfcarehero.nativeapp.MainActivity">
+            <extra android:name="extra_open_route" android:value="reminders" />
+            <extra android:name="extra_open_hub" android:value="health" />
+        </intent>
+    </shortcut>
+</shortcuts>

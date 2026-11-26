@@ -884,6 +884,9 @@ data class TimeBlockTask(
     val timezone: String? = null,
     val checkInStatus: String? = null,
     val checkInCompletedAt: String? = null,
+    val status: String? = null, // 'scheduled' | 'completed' | 'paused' | 'skipped' | 'later' | 'tomorrow'
+    val linkedSystemId: String? = null,
+    val linkedReminderId: String? = null,
     val tags: List<String>? = null,
     val color: String? = null
 )
@@ -939,7 +942,8 @@ data class DayShutdownReport(
 data class TimeBlockingSettings(
     val startHour: Int = 6,
     val endHour: Int = 23,
-    val slotInterval: Int = 60
+    val slotInterval: Int = 60,
+    val trackingPreference: String = "ask_minutes" // 'ask_minutes' | 'auto_planned' | 'timer'
 )
 
 @Serializable
@@ -1184,8 +1188,25 @@ data class FutureHorizonPlan(
     val checklistItems: List<FutureChecklistItem> = emptyList(),
     val location: String? = null,
     val notes: String? = null,
+    val woopOutcome: String? = null,
+    val woopObstacle: String? = null,
+    val woopPlan: String? = null,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L
+)
+
+@Serializable
+data class RecallAttempt(
+    val id: String = "",
+    val topicId: String = "",
+    val topicTitle: String = "",
+    val modeId: String = "definition",
+    val prompt: String = "",
+    val userAnswer: String = "",
+    val confidence: Int? = null,
+    val difficulty: String? = null, // "hard" | "ok" | "easy"
+    val createdAt: String = "",
+    val nextReviewDate: String? = null
 )
 
 // === RELATIONSHIP GRAPH TYPES (src/types/relationships.ts) ===
@@ -1452,7 +1473,12 @@ data class AppState(
     // Schema v24 extensions
     val futureHorizonPlans: List<FutureHorizonPlan>? = null,
     // Life Systems extensions (backward-compatible optional field)
-    val systems: List<LifeSystem>? = null
+    val systems: List<LifeSystem>? = null,
+    // Time Blocking Overhaul persisted preferences (backward-compatible optional fields)
+    val timeBlockingSettings: TimeBlockingSettings? = null,
+    val timeBlockingAutoBufferEnabled: Boolean? = null,
+    // Feynman Active Retrieval Studio attempts (backward-compatible optional field)
+    val recallAttempts: List<RecallAttempt>? = null
 )
 
 @Serializable
@@ -1470,6 +1496,7 @@ data class SystemActionLevel(
 data class LifeSystem(
     val id: String = "",
     val name: String = "Untitled system",
+    val area: String? = null,
     val icon: String = "⚙️",
     val purpose: String = "",
     val whyItMatters: String? = null,

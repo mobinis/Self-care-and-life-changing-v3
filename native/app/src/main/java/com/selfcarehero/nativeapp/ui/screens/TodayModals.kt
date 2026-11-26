@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.AdvanceReminderOffset
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.FocusSessionEngine
 import com.selfcarehero.nativeapp.domain.FutureChecklistItem
 import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
 import com.selfcarehero.nativeapp.domain.NodeItem
@@ -478,6 +479,9 @@ fun FutureHorizonEditorDialog(
     }
     var offsetDays by remember { mutableStateOf("1") }
     var hardAlarm by remember { mutableStateOf(initialPlan?.advanceReminders?.any { it.intensity == "hard" } == true) }
+    var woopOutcome by remember { mutableStateOf(initialPlan?.woopOutcome.orEmpty()) }
+    var woopObstacle by remember { mutableStateOf(initialPlan?.woopObstacle.orEmpty()) }
+    var woopPlan by remember { mutableStateOf(initialPlan?.woopPlan.orEmpty()) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -517,6 +521,17 @@ fun FutureHorizonEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
+                HorizontalDivider()
+                Text("Optional WOOP Mental Contrasting (Oettingen 2014)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                OutlinedTextField(value = woopOutcome, onValueChange = { woopOutcome = it }, label = { Text("Best Outcome (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = woopObstacle, onValueChange = { woopObstacle = it }, label = { Text("Inner Obstacle (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = woopPlan, onValueChange = { woopPlan = it }, label = { Text("Then I will... (If-Then plan)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                val woopSummary = FocusSessionEngine.buildWoopImplementationIntention(woopOutcome, woopObstacle, woopPlan)
+                woopSummary.ifThenStatement?.let { stmt ->
+                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
+                        Text(stmt, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(10.dp))
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
                     Button(
@@ -532,6 +547,9 @@ fun FutureHorizonEditorDialog(
                                     startTime = startTime.trim(),
                                     location = location.trim().takeIf { it.isNotBlank() },
                                     notes = notes.trim().takeIf { it.isNotBlank() },
+                                    woopOutcome = woopOutcome.trim().takeIf { it.isNotBlank() },
+                                    woopObstacle = woopObstacle.trim().takeIf { it.isNotBlank() },
+                                    woopPlan = woopPlan.trim().takeIf { it.isNotBlank() },
                                     checklistItems = items.ifEmpty { initialPlan?.checklistItems.orEmpty() },
                                     advanceReminders = listOf(
                                         AdvanceReminderOffset(

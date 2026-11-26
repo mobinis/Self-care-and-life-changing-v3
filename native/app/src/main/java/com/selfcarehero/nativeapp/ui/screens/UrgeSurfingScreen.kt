@@ -171,7 +171,7 @@ fun UrgeSurfingScreen(
                         fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.secondary
                     )
-                    Text("Box Breathing: Inhale 4s • Hold 4s • Exhale 4s • Hold 4s", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Tap Breath Pacer for Cyclic Sigh (2-1-6), Resonance (5-5), or Box (4-4-4-4)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(onClick = { running = !running }) {
