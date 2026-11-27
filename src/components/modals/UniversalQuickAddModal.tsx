@@ -92,7 +92,7 @@ export const UniversalQuickAddModal: React.FC = () => {
   const [isCustomCategoryOpen, setIsCustomCategoryOpen] = useState(false);
   const [customCategoryName, setCustomCategoryName] = useState('');
   const [customCategoryIcon, setCustomCategoryIcon] = useState('Tag');
-  const [customCategoryColor, setCustomCategoryColor] = useState('#D9822B');
+  const [customCategoryColor, setCustomCategoryColor] = useState('var(--ember)');
 
   const defaultCategoryList: CategoryTag[] = [
     { id: 'deep-work', name: 'Deep Work', icon: '', colorClass: '' },
@@ -118,6 +118,7 @@ export const UniversalQuickAddModal: React.FC = () => {
 
   // Habit Form State
   const [habitName, setHabitName] = useState('');
+  const [habitIfThenCue, setHabitIfThenCue] = useState('');
   const [habitPillar, setHabitPillar] = useState<'learn' | 'build' | 'body' | 'mind' | 'care' | 'faith'>('body');
   const [habitEssential, setHabitEssential] = useState<boolean>(true);
   const [habitCustomIcon, setHabitCustomIcon] = useState<string>('');
@@ -338,9 +339,11 @@ export const UniversalQuickAddModal: React.FC = () => {
       g: 1,
       nature: 'skill',
       importance: habitEssential ? 'high' : 'medium',
+      ifThenAnchor: habitIfThenCue.trim() || null,
       isCustom: true,
     });
     setHabitCustomIcon('');
+    setHabitIfThenCue('');
     awardXp(10, 'Created habit');
     awardCoins(2);
     soundManager.playChime('success');
@@ -934,7 +937,15 @@ export const UniversalQuickAddModal: React.FC = () => {
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <div className="flex items-center gap-1.5">
                           <span className="text-[11px] text-[var(--text-2)]">Color:</span>
-                          {['#D9822B', '#4A6B53', '#10B981', '#3B82F6', '#8B5CF6', '#EC4899', '#EF4444'].map(
+                          {[
+                            'var(--ember)',
+                            'var(--cat-body)',
+                            'var(--ok)',
+                            'var(--cat-mind)',
+                            'var(--cat-learn)',
+                            'var(--cat-people)',
+                            'var(--danger)',
+                          ].map(
                             (clr) => (
                               <button
                                 key={clr}
@@ -1160,6 +1171,19 @@ export const UniversalQuickAddModal: React.FC = () => {
                   placeholder="e.g. 10-Minute Somatic Box Breathing Wave"
                   className="min-h-[44px] w-full py-2.5 px-3.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-sm text-[var(--text)] placeholder-[var(--text-3)] focus:border-[var(--line-strong)] outline-none"
                   autoFocus
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-[var(--text-2)] uppercase tracking-wider block mb-1.5">
+                  If-Then Cue Anchor (Gollwitzer 2006 · Optional)
+                </label>
+                <input
+                  type="text"
+                  value={habitIfThenCue}
+                  onChange={(e) => setHabitIfThenCue(e.target.value)}
+                  placeholder="e.g. After morning coffee at desk..."
+                  className="min-h-[44px] w-full py-2.5 px-3.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder-[var(--text-3)] focus:border-[var(--line-strong)] outline-none"
                 />
               </div>
 

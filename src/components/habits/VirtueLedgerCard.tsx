@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Check, Sparkles, Send, Scale } from 'lucide-react';
+import { Check, HelpCircle, Send, Scale } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 import { DateUtils } from '../../utils/dateUtils';
 
@@ -168,7 +168,7 @@ export const VirtueLedgerCard: React.FC = () => {
       <form onSubmit={handleSaveReflection} className="p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-2 mt-1">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <label className="text-xs font-medium text-[var(--warn)] uppercase tracking-wider flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" />
+            <HelpCircle className="w-3.5 h-3.5" />
             <span>Evening Self-Examination Prompt</span>
           </label>
           <span className="text-[11px] text-[var(--text-2)]">"What good have I done today?"</span>

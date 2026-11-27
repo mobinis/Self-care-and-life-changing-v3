@@ -133,34 +133,34 @@ export const ProgressionLabView: React.FC = () => {
   const getActivityIcon = (domain: string) => {
     switch (domain) {
       case 'workout':
-        return <Dumbbell className="w-4 h-4 text-[var(--good)]" />;
+        return <Dumbbell className="w-4 h-4 text-[var(--ok)]" />;
       case 'reading':
         return <BookOpen className="w-4 h-4 text-[var(--warn)]" />;
       case 'learning':
-        return <Brain className="w-4 h-4 text-[var(--info)]" />;
+        return <Brain className="w-4 h-4 text-[var(--cat-mind)]" />;
       case 'screentime':
-        return <Smartphone className="w-4 h-4 text-[var(--info)]" />;
+        return <Smartphone className="w-4 h-4 text-[var(--cat-mind)]" />;
       case 'impact':
-        return <Sprout className="w-4 h-4 text-[var(--good)]" />;
+        return <Sprout className="w-4 h-4 text-[var(--ok)]" />;
       default:
         return <Target className="w-4 h-4 text-[var(--primary)]" />;
     }
   };
 
   return (
-    <div className="flex flex-col gap-4 text-[var(--text-primary)]">
+    <div className="flex flex-col gap-4 text-[var(--text)]">
       {/* 1. Header & Metric Summary Bar */}
-      <div className="flex flex-col gap-3 p-4 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+      <div className="flex flex-col gap-3 p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <Target className="w-5 h-5 text-[var(--primary)]" />
               <h2 className="text-base font-semibold tracking-tight">Progression Lab</h2>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-raised)] text-[var(--good)] border border-[var(--good)]">
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-[var(--surface-sunken)] text-[var(--ok)] border border-[var(--ok)]/40">
                 Targets &amp; Practice Logs
               </span>
             </div>
-            <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+            <p className="text-[11px] text-[var(--text-2)] mt-0.5">
               Define measurable targets, baselines, and review unified activity history
             </p>
           </div>
@@ -172,7 +172,7 @@ export const ProgressionLabView: React.FC = () => {
                 soundManager.playChime('click');
                 setMainView('reading');
               }}
-              className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] hover:border-[var(--primary)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] flex items-center justify-center gap-1.5 transition-colors"
+              className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] hover:border-[var(--primary)] border border-[var(--line)] text-xs font-semibold text-[var(--text)] flex items-center justify-center gap-1.5 transition-colors"
             >
               <BookOpen className="w-3.5 h-3.5 text-[var(--warn)]" />
               <span>Reading</span>
@@ -183,9 +183,9 @@ export const ProgressionLabView: React.FC = () => {
                 soundManager.playChime('click');
                 setMainView('workouts');
               }}
-              className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] hover:border-[var(--primary)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] flex items-center justify-center gap-1.5 transition-colors"
+              className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] hover:border-[var(--primary)] border border-[var(--line)] text-xs font-semibold text-[var(--text)] flex items-center justify-center gap-1.5 transition-colors"
             >
-              <Dumbbell className="w-3.5 h-3.5 text-[var(--good)]" />
+              <Dumbbell className="w-3.5 h-3.5 text-[var(--ok)]" />
               <span>Workouts</span>
             </button>
             <button
@@ -194,17 +194,17 @@ export const ProgressionLabView: React.FC = () => {
                 soundManager.playChime('click');
                 setMainView('digital');
               }}
-              className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] hover:border-[var(--primary)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] flex items-center justify-center gap-1.5 transition-colors"
+              className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] hover:border-[var(--primary)] border border-[var(--line)] text-xs font-semibold text-[var(--text)] flex items-center justify-center gap-1.5 transition-colors"
             >
-              <Smartphone className="w-3.5 h-3.5 text-[var(--info)]" />
+              <Smartphone className="w-3.5 h-3.5 text-[var(--cat-mind)]" />
               <span>Digital</span>
             </button>
             <button
               type="button"
               onClick={() => handleOpenLogForTarget()}
-              className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] hover:border-[var(--primary)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] flex items-center justify-center gap-1.5 transition-colors"
+              className="flex-1 sm:flex-none min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] hover:border-[var(--primary)] border border-[var(--line)] text-xs font-semibold text-[var(--text)] flex items-center justify-center gap-1.5 transition-colors"
             >
-              <Clock className="w-3.5 h-3.5 text-[var(--good)]" />
+              <Clock className="w-3.5 h-3.5 text-[var(--ok)]" />
               <span>Log Activity</span>
             </button>
             <button
@@ -219,52 +219,52 @@ export const ProgressionLabView: React.FC = () => {
         </div>
 
         {/* 4 Metric Summary Tiles */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[var(--border-subtle)]">
-          <div className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col">
-            <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[var(--line)]">
+          <div className="p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col">
+            <span className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Active Targets
             </span>
             <div className="flex items-baseline gap-1 mt-0.5 tabular-nums">
-              <span className="text-xl font-semibold font-mono text-[var(--text-primary)]">
+              <span className="text-xl font-semibold font-mono text-[var(--text)]">
                 {activeTargets.length}
               </span>
-              <span className="text-[11px] text-[var(--text-muted)]">tracked</span>
+              <span className="text-[11px] text-[var(--text-2)]">tracked</span>
             </div>
           </div>
 
-          <div className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col">
-            <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+          <div className="p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col">
+            <span className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Targets Reached
             </span>
             <div className="flex items-baseline gap-1 mt-0.5 tabular-nums">
-              <span className="text-xl font-semibold font-mono text-[var(--good)]">
+              <span className="text-xl font-semibold font-mono text-[var(--ok)]">
                 {completedTargets.length}
               </span>
-              <span className="text-[11px] text-[var(--text-muted)]">completed</span>
+              <span className="text-[11px] text-[var(--text-2)]">completed</span>
             </div>
           </div>
 
-          <div className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col">
-            <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+          <div className="p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col">
+            <span className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Under Ceiling
             </span>
             <div className="flex items-baseline gap-1 mt-0.5 tabular-nums">
-              <span className="text-xl font-semibold font-mono text-[var(--info)]">
+              <span className="text-xl font-semibold font-mono text-[var(--cat-mind)]">
                 {safeReductions.length}
               </span>
-              <span className="text-[11px] text-[var(--text-muted)]">within limit</span>
+              <span className="text-[11px] text-[var(--text-2)]">within limit</span>
             </div>
           </div>
 
-          <div className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col">
-            <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+          <div className="p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col">
+            <span className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Today&apos;s Logs
             </span>
             <div className="flex items-baseline gap-1 mt-0.5 tabular-nums">
               <span className="text-xl font-semibold font-mono text-[var(--warn)]">
                 {todayActivities.length}
               </span>
-              <span className="text-[11px] text-[var(--text-muted)]">entries</span>
+              <span className="text-[11px] text-[var(--text-2)]">entries</span>
             </div>
           </div>
         </div>
@@ -272,17 +272,17 @@ export const ProgressionLabView: React.FC = () => {
 
       {/* 2. Sub-Navigation */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5">
-        <div className="w-full sm:w-auto grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-1 p-1 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+        <div className="w-full sm:w-auto grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-1 p-1 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
           <button
             type="button"
             onClick={() => {
               soundManager.playChime('click');
               setMainView('targets');
             }}
-            className={`min-h-[44px] px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors tabular-nums ${
+            className={`min-h-[44px] px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors tabular-nums ${
               mainView === 'targets'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                : 'text-[var(--text-2)] hover:text-[var(--text)]'
             }`}
           >
             <Target className="w-3.5 h-3.5 shrink-0" />
@@ -298,7 +298,7 @@ export const ProgressionLabView: React.FC = () => {
             className={`min-h-[44px] px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors tabular-nums ${
               mainView === 'workouts'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                : 'text-[var(--text-2)] hover:text-[var(--text)]'
             }`}
           >
             <Dumbbell className="w-3.5 h-3.5 shrink-0" />
@@ -314,7 +314,7 @@ export const ProgressionLabView: React.FC = () => {
             className={`min-h-[44px] px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors tabular-nums ${
               mainView === 'reading'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                : 'text-[var(--text-2)] hover:text-[var(--text)]'
             }`}
           >
             <BookOpen className="w-3.5 h-3.5 shrink-0" />
@@ -330,7 +330,7 @@ export const ProgressionLabView: React.FC = () => {
             className={`min-h-[44px] px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors tabular-nums ${
               mainView === 'digital'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                : 'text-[var(--text-2)] hover:text-[var(--text)]'
             }`}
           >
             <Smartphone className="w-3.5 h-3.5 shrink-0" />
@@ -346,7 +346,7 @@ export const ProgressionLabView: React.FC = () => {
             className={`min-h-[44px] px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors tabular-nums ${
               mainView === 'impact'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                : 'text-[var(--text-2)] hover:text-[var(--text)]'
             }`}
           >
             <Heart className="w-3.5 h-3.5 shrink-0" />
@@ -362,7 +362,7 @@ export const ProgressionLabView: React.FC = () => {
             className={`min-h-[44px] px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors tabular-nums ${
               mainView === 'activity_log'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                : 'text-[var(--text-2)] hover:text-[var(--text)]'
             }`}
           >
             <Clock className="w-3.5 h-3.5 shrink-0" />
@@ -378,7 +378,7 @@ export const ProgressionLabView: React.FC = () => {
             className={`min-h-[44px] px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
               mainView === 'analytics'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                : 'text-[var(--text-2)] hover:text-[var(--text)]'
             }`}
           >
             <BarChart3 className="w-3.5 h-3.5 shrink-0" />
@@ -391,13 +391,13 @@ export const ProgressionLabView: React.FC = () => {
           mainView !== 'digital' &&
           mainView !== 'impact' && (
             <div className="w-full sm:w-64 relative flex items-center">
-              <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-[var(--text-2)] absolute left-3 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder={mainView === 'targets' ? 'Search targets...' : 'Search activity records...'}
-                className="w-full min-h-[44px] pl-9 pr-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:outline-hidden"
+                className="w-full min-h-[44px] pl-9 pr-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] placeholder:text-[var(--text-2)] focus:border-[var(--primary)] focus:outline-hidden"
               />
             </div>
           )}
@@ -422,7 +422,7 @@ export const ProgressionLabView: React.FC = () => {
                   className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold shrink-0 flex items-center gap-1.5 border transition-colors ${
                     isSelected
                       ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
-                      : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
                   }`}
                 >
                   {c.icon}
@@ -437,7 +437,7 @@ export const ProgressionLabView: React.FC = () => {
       {mainView === 'targets' && (
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between text-xs px-1 flex-wrap gap-2">
-            <span className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider tabular-nums">
+            <span className="text-[11px] font-semibold text-[var(--text-2)] uppercase tracking-wider tabular-nums">
               {filteredTargets.length} Targets Found
             </span>
 
@@ -449,8 +449,8 @@ export const ProgressionLabView: React.FC = () => {
                   onClick={() => setStatusFilter(s)}
                   className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold capitalize transition-colors border ${
                     statusFilter === s
-                      ? 'bg-[var(--bg-raised)] text-[var(--good)] border-[var(--good)]'
-                      : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--surface-sunken)] text-[var(--ok)] border-[var(--ok)]'
+                      : 'border-transparent text-[var(--text-2)] hover:text-[var(--text)]'
                   }`}
                 >
                   {s}
@@ -460,10 +460,10 @@ export const ProgressionLabView: React.FC = () => {
           </div>
 
           {filteredTargets.length === 0 ? (
-            <div className="p-8 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center flex flex-col items-center gap-2">
+            <div className="p-8 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-center flex flex-col items-center gap-2">
               <Target className="w-8 h-8 text-[var(--primary)]" />
-              <h4 className="text-sm font-semibold">No progression targets found</h4>
-              <p className="text-xs text-[var(--text-muted)] max-w-sm">
+              <h4 className="text-sm font-semibold text-[var(--text)]">No progression targets found</h4>
+              <p className="text-xs text-[var(--text-2)] max-w-sm">
                 Create a measurable target for strength, reading, focus, or screen limits.
               </p>
               <button
@@ -491,20 +491,20 @@ export const ProgressionLabView: React.FC = () => {
                 const ringStrokeVar = t.isReductionTarget
                   ? isOverCeiling
                     ? 'var(--danger)'
-                    : 'var(--info)'
+                    : 'var(--cat-mind)'
                   : percent >= 100
-                  ? 'var(--good)'
+                  ? 'var(--ok)'
                   : 'var(--primary)';
 
                 return (
                   <div
                     key={t.id}
-                    className={`relative p-4 rounded-3xl bg-[var(--bg-surface)] border transition-colors flex flex-col justify-between gap-3 ${
+                    className={`relative p-4 rounded-xl bg-[var(--surface)] border transition-colors flex flex-col justify-between gap-3 ${
                       t.status === 'paused'
-                        ? 'opacity-70 border-[var(--border-subtle)]'
+                        ? 'opacity-70 border-[var(--line)]'
                         : isOverCeiling
                         ? 'border-[var(--danger)]'
-                        : 'border-[var(--border-subtle)] hover:border-[var(--primary)]'
+                        : 'border-[var(--line)] hover:border-[var(--primary)]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -516,7 +516,7 @@ export const ProgressionLabView: React.FC = () => {
                               cy={size / 2}
                               r={radius}
                               fill="transparent"
-                              stroke="var(--border-subtle)"
+                              stroke="var(--line)"
                               strokeWidth={strokeWidth}
                             />
                             <circle
@@ -536,24 +536,24 @@ export const ProgressionLabView: React.FC = () => {
 
                         <div className="flex flex-col min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <h4 className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                            <h4 className="text-sm font-semibold text-[var(--text)] truncate">
                               {t.title}
                             </h4>
                             {t.status === 'paused' && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--bg-raised)] border border-[var(--warn)] text-[var(--warn)] font-semibold">
+                              <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--surface-sunken)] border border-[var(--warn)] text-[var(--warn)] font-semibold">
                                 Paused
                               </span>
                             )}
                           </div>
 
-                          <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)] flex-wrap mt-0.5">
+                          <div className="flex items-center gap-2 text-[11px] text-[var(--text-2)] flex-wrap mt-0.5">
                             <span className="capitalize">{t.category}</span>
                             <span>•</span>
                             <span className="capitalize">{t.trackingPeriod}</span>
                             {t.linkedSkillId && (
                               <>
                                 <span>•</span>
-                                <span className="text-[var(--good)] font-semibold">Skill Link</span>
+                                <span className="text-[var(--ok)] font-semibold">Skill Link</span>
                               </>
                             )}
                           </div>
@@ -569,19 +569,19 @@ export const ProgressionLabView: React.FC = () => {
                             setOpenMenuTargetId(openMenuTargetId === t.id ? null : t.id);
                             setConfirmDeleteTargetId(null);
                           }}
-                          className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center hover:bg-[var(--bg-raised)] text-[var(--text-muted)]"
+                          className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center hover:bg-[var(--surface-sunken)] text-[var(--text-2)]"
                         >
                           <MoreVertical className="w-4 h-4" />
                         </button>
 
                         {openMenuTargetId === t.id && (
-                          <div className="absolute right-0 top-12 z-30 w-48 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] p-1.5 flex flex-col gap-0.5 text-xs">
+                          <div className="absolute right-0 top-12 z-30 w-48 rounded-xl bg-[var(--surface-raised)] border border-[var(--line)] p-1.5 flex flex-col gap-0.5 text-xs">
                             <button
                               type="button"
                               onClick={() => handleOpenEditTarget(t)}
-                              className="min-h-[44px] px-3 rounded-xl text-left hover:bg-[var(--bg-surface)] flex items-center gap-2 text-[var(--text-primary)]"
+                              className="min-h-[44px] px-3 rounded-lg text-left hover:bg-[var(--surface)] flex items-center gap-2 text-[var(--text)]"
                             >
-                              <Edit2 className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                              <Edit2 className="w-3.5 h-3.5 text-[var(--text-2)]" />
                               <span>Edit Target</span>
                             </button>
 
@@ -591,11 +591,11 @@ export const ProgressionLabView: React.FC = () => {
                                 toggleTargetStatus(t.id, t.status === 'paused' ? 'active' : 'paused');
                                 setOpenMenuTargetId(null);
                               }}
-                              className="min-h-[44px] px-3 rounded-xl text-left hover:bg-[var(--bg-surface)] flex items-center gap-2 text-[var(--text-primary)]"
+                              className="min-h-[44px] px-3 rounded-lg text-left hover:bg-[var(--surface)] flex items-center gap-2 text-[var(--text)]"
                             >
                               {t.status === 'paused' ? (
                                 <>
-                                  <Play className="w-3.5 h-3.5 text-[var(--good)]" />
+                                  <Play className="w-3.5 h-3.5 text-[var(--ok)]" />
                                   <span>Resume Target</span>
                                 </>
                               ) : (
@@ -612,7 +612,7 @@ export const ProgressionLabView: React.FC = () => {
                                 toggleTargetStatus(t.id, t.status === 'archived' ? 'active' : 'archived');
                                 setOpenMenuTargetId(null);
                               }}
-                              className="min-h-[44px] px-3 rounded-xl text-left hover:bg-[var(--bg-surface)] flex items-center gap-2 text-[var(--text-muted)]"
+                              className="min-h-[44px] px-3 rounded-lg text-left hover:bg-[var(--surface)] flex items-center gap-2 text-[var(--text-2)]"
                             >
                               <Archive className="w-3.5 h-3.5" />
                               <span>{t.status === 'archived' ? 'Unarchive' : 'Archive'}</span>
@@ -627,14 +627,14 @@ export const ProgressionLabView: React.FC = () => {
                                     setOpenMenuTargetId(null);
                                     setConfirmDeleteTargetId(null);
                                   }}
-                                  className="flex-1 min-h-[44px] px-2 rounded-xl bg-[var(--danger)] text-white text-xs font-semibold"
+                                  className="flex-1 min-h-[44px] px-2 rounded-lg bg-[var(--danger)] text-[var(--on-primary)] text-xs font-semibold"
                                 >
                                   Delete
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteTargetId(null)}
-                                  className="flex-1 min-h-[44px] px-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)] text-xs font-semibold"
+                                  className="flex-1 min-h-[44px] px-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[var(--text-2)] text-xs font-semibold"
                                 >
                                   Cancel
                                 </button>
@@ -643,7 +643,7 @@ export const ProgressionLabView: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteTargetId(t.id)}
-                                className="min-h-[44px] px-3 rounded-xl text-left hover:bg-[var(--bg-surface)] text-[var(--danger)] flex items-center gap-2"
+                                className="min-h-[44px] px-3 rounded-lg text-left hover:bg-[var(--surface)] text-[var(--danger)] flex items-center gap-2"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                                 <span>Delete</span>
@@ -655,21 +655,21 @@ export const ProgressionLabView: React.FC = () => {
                     </div>
 
                     {/* Progress Bar */}
-                    <div className="flex flex-col gap-1.5 p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)]">
+                    <div className="flex flex-col gap-1.5 p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)]">
                       <div className="flex items-center justify-between text-xs tabular-nums">
                         <div className="flex items-baseline gap-1">
-                          <span className="font-mono font-semibold text-sm text-[var(--text-primary)]">
+                          <span className="font-mono font-semibold text-sm text-[var(--text)]">
                             {t.currentProgress}
                           </span>
-                          <span className="text-[11px] text-[var(--text-muted)]">/</span>
-                          <span className="font-mono text-xs text-[var(--text-muted)]">
+                          <span className="text-[11px] text-[var(--text-2)]">/</span>
+                          <span className="font-mono text-xs text-[var(--text-2)]">
                             {t.targetValue} {t.unit}
                           </span>
                         </div>
 
                         {t.isReductionTarget ? (
                           isSafeReduction ? (
-                            <span className="text-[11px] font-semibold text-[var(--info)] flex items-center gap-1">
+                            <span className="text-[11px] font-semibold text-[var(--cat-mind)] flex items-center gap-1">
                               <ShieldCheck className="w-3.5 h-3.5" />
                               <span>Under Ceiling</span>
                             </span>
@@ -680,7 +680,7 @@ export const ProgressionLabView: React.FC = () => {
                             </span>
                           )
                         ) : (
-                          <span className="text-[11px] font-mono font-semibold text-[var(--good)]">
+                          <span className="text-[11px] font-mono font-semibold text-[var(--ok)]">
                             {percent}%
                           </span>
                         )}
@@ -700,7 +700,7 @@ export const ProgressionLabView: React.FC = () => {
                     {/* Milestones Stepper */}
                     {t.milestones && t.milestones.length > 0 && (
                       <div className="flex flex-col gap-1 pt-1">
-                        <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] tabular-nums">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-2)] tabular-nums">
                           Milestones ({t.milestones.filter(m => m.isCompleted).length}/{t.milestones.length})
                         </span>
                         <div className="flex flex-col gap-1">
@@ -709,13 +709,13 @@ export const ProgressionLabView: React.FC = () => {
                               type="button"
                               key={m.id}
                               onClick={() => toggleTargetMilestone(t.id, m.id)}
-                              className="min-h-[44px] flex items-center gap-2 text-left px-2 rounded-xl hover:bg-[var(--bg-raised)] text-xs transition-colors"
+                              className="min-h-[44px] flex items-center gap-2 text-left px-2 rounded-xl hover:bg-[var(--surface-sunken)] text-xs transition-colors"
                             >
                               <div
                                 className={`w-4 h-4 rounded-sm flex items-center justify-center shrink-0 border transition-colors ${
                                   m.isCompleted
                                     ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
-                                    : 'border-[var(--border-subtle)] text-transparent'
+                                    : 'border-[var(--line)] text-transparent'
                                 }`}
                               >
                                 <CheckCircle2 className="w-3 h-3" />
@@ -723,8 +723,8 @@ export const ProgressionLabView: React.FC = () => {
                               <span
                                 className={`text-xs truncate ${
                                   m.isCompleted
-                                    ? 'line-through text-[var(--text-muted)]'
-                                    : 'text-[var(--text-primary)]'
+                                    ? 'line-through text-[var(--text-2)]'
+                                    : 'text-[var(--text)]'
                                 }`}
                               >
                                 #{idx + 1} {m.title}
@@ -744,7 +744,7 @@ export const ProgressionLabView: React.FC = () => {
                           return (
                             <span
                               key={tag.id}
-                              className="px-2 py-0.5 rounded-md text-[10px] font-semibold border border-[var(--border-subtle)] bg-[var(--bg-raised)]"
+                              className="px-2 py-0.5 rounded-md text-[10px] font-semibold border border-[var(--line)] bg-[var(--surface-sunken)]"
                               style={{ color: tag.color }}
                             >
                               {tag.name}
@@ -755,15 +755,15 @@ export const ProgressionLabView: React.FC = () => {
                     )}
 
                     {/* Bottom Quick-Log */}
-                    <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-[var(--text-muted)] font-mono tabular-nums">
+                    <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-[var(--text-2)] font-mono tabular-nums">
                         Base: {t.baselineValue} {t.unit}
                       </span>
 
                       <button
                         type="button"
                         onClick={() => handleOpenLogForTarget(t)}
-                        className="min-h-[44px] px-3.5 rounded-xl bg-[var(--bg-raised)] hover:bg-[var(--primary)] text-[var(--good)] hover:text-[var(--on-primary)] border border-[var(--border-subtle)] text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                        className="min-h-[44px] px-3.5 rounded-xl bg-[var(--surface-sunken)] hover:bg-[var(--primary)] text-[var(--ok)] hover:text-[var(--on-primary)] border border-[var(--line)] text-xs font-semibold flex items-center gap-1.5 transition-colors"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Log Session</span>
@@ -785,7 +785,7 @@ export const ProgressionLabView: React.FC = () => {
       {mainView === 'activity_log' && (
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between text-xs px-1">
-            <span className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider tabular-nums">
+            <span className="text-[11px] font-semibold text-[var(--text-2)] uppercase tracking-wider tabular-nums">
               {filteredActivities.length} Activity Records
             </span>
             <button
@@ -799,10 +799,10 @@ export const ProgressionLabView: React.FC = () => {
           </div>
 
           {filteredActivities.length === 0 ? (
-            <div className="p-8 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center flex flex-col items-center gap-2">
-              <ScrollText className="w-8 h-8 text-[var(--text-muted)]" />
-              <h4 className="text-sm font-semibold">No activity recorded yet</h4>
-              <p className="text-xs text-[var(--text-muted)] max-w-sm">
+            <div className="p-8 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-center flex flex-col items-center gap-2">
+              <ScrollText className="w-8 h-8 text-[var(--text-2)]" />
+              <h4 className="text-sm font-semibold text-[var(--text)]">No activity recorded yet</h4>
+              <p className="text-xs text-[var(--text-2)] max-w-sm">
                 Log a workout set, reading pages, deep focus session, or screen-time check.
               </p>
               <button
@@ -826,24 +826,24 @@ export const ProgressionLabView: React.FC = () => {
                 return (
                   <div
                     key={act.id}
-                    className="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--primary)] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="flex items-start gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0">
+                      <div className="w-9 h-9 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center shrink-0">
                         {getActivityIcon(act.domain)}
                       </div>
 
                       <div className="flex flex-col min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="text-xs font-semibold text-[var(--text-primary)]">
+                          <h4 className="text-xs font-semibold text-[var(--text)]">
                             {act.title}
                           </h4>
-                          <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-[var(--bg-raised)] border border-[var(--good)] text-[var(--good)] font-semibold">
+                          <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--ok)] text-[var(--ok)] font-semibold">
                             +{act.value} {act.unit}
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)] flex-wrap mt-0.5 tabular-nums">
+                        <div className="flex items-center gap-2 text-[11px] text-[var(--text-2)] flex-wrap mt-0.5 tabular-nums">
                           <span className="font-mono">
                             {isToday ? `Today at ${actTime}` : `${act.date} • ${actTime}`}
                           </span>
@@ -858,7 +858,7 @@ export const ProgressionLabView: React.FC = () => {
                         </div>
 
                         {act.notes && (
-                          <p className="text-[11px] font-mono text-[var(--text-secondary)] mt-1.5 bg-[var(--bg-raised)] p-2 rounded-xl border border-[var(--border-subtle)]">
+                          <p className="text-[11px] font-mono text-[var(--text-2)] mt-1.5 bg-[var(--surface-sunken)] p-2 rounded-xl border border-[var(--line)]">
                             {act.notes}
                           </p>
                         )}
@@ -871,7 +871,7 @@ export const ProgressionLabView: React.FC = () => {
                               return (
                                 <span
                                   key={tag.id}
-                                  className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--bg-raised)] border border-[var(--border-subtle)]"
+                                  className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--surface-sunken)] border border-[var(--line)]"
                                   style={{ color: tag.color }}
                                 >
                                   {tag.name}
@@ -892,14 +892,14 @@ export const ProgressionLabView: React.FC = () => {
                               deleteActivityRecord(act.id);
                               setConfirmDeleteActivityId(null);
                             }}
-                            className="min-h-[44px] px-3 rounded-xl bg-[var(--danger)] text-white text-xs font-semibold"
+                            className="min-h-[44px] px-3 rounded-xl bg-[var(--danger)] text-[var(--on-primary)] text-xs font-semibold"
                           >
                             Delete
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteActivityId(null)}
-                            className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[var(--text-muted)] text-xs font-semibold"
+                            className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] text-xs font-semibold"
                           >
                             Cancel
                           </button>
@@ -909,7 +909,7 @@ export const ProgressionLabView: React.FC = () => {
                           type="button"
                           onClick={() => setConfirmDeleteActivityId(act.id)}
                           aria-label={`Delete ${act.title}`}
-                          className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--bg-raised)] flex items-center justify-center transition-colors"
+                          className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-2)] hover:text-[var(--danger)] hover:bg-[var(--surface-sunken)] flex items-center justify-center transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>

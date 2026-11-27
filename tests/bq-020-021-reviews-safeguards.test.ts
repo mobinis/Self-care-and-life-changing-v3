@@ -213,7 +213,7 @@ test('BQ-021: generateHumanReadableBackupSummary generates clean Markdown invent
   const state = SeedData.createInitialState();
   const md = generateHumanReadableBackupSummary(state);
 
-  assert.ok(md.includes('# 🛡️ BloomQuest System Backup & Inventory Report'));
+  assert.ok(md.includes('# Cairn System Backup & Inventory Report'));
   assert.ok(md.includes('100% offline execution'));
   assert.ok(md.includes('Entity Inventory'));
 });

@@ -274,7 +274,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
               >
                 <Settings className="w-4 h-4 stroke-[1.75] text-[var(--text-2)] shrink-0" />
                 <div className="flex-1 min-w-0">
-                  <div>Settings & Sanctuary Controls</div>
+                  <div>Settings & Controls</div>
                   <div className="text-[11px] font-normal text-[var(--text-2)] truncate">
                     Appearance, backups & defaults
                   </div>

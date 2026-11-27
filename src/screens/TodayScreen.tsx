@@ -4,7 +4,6 @@ import { DateUtils } from '../utils/dateUtils';
 import {
   Check,
   Flame,
-  Sparkles,
   ChevronRight,
   ChevronDown,
   Play,

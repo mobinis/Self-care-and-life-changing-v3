@@ -253,7 +253,7 @@ const AppContent: React.FC = () => {
       {toastMessage && (
         <div
           role="status"
-          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-24px)] px-4 py-2.5 rounded-xl bg-[var(--surface-raised)] border border-[var(--line-strong)] text-xs font-medium text-[var(--text)] flex items-center gap-2 animate-fade-in"
+          className="fixed bottom-24 sm:bottom-6 left-1/2 -translate-x-1/2 sm:left-auto sm:right-6 sm:translate-x-0 z-50 max-w-[calc(100vw-24px)] px-4 py-2.5 rounded-xl bg-[var(--surface-raised)] border border-[var(--line-strong)] text-xs font-medium text-[var(--text)] flex items-center gap-2 animate-fade-in"
         >
           <span className="truncate">{toastMessage}</span>
         </div>

@@ -1183,16 +1183,16 @@ export function selectTodayLayers(
 ): TodayLayersViewModel {
   const systems = state.systems || [];
   const isLowEnergy = Boolean(state.lowEnergyMode || state.mvdModeEnabled || conditionOverride === 'low_energy');
+  const agendaVm = buildTimeBlockAgendaViewModel(state, localDateStr, nowMinutes);
 
   const summaries = computeAllSystemSummaries(systems, state, localDateStr, {
     isLowEnergy,
     isMvd: Boolean(state.mvdModeEnabled),
+    hasMissedCue: agendaVm.lateBlocks.length > 0,
   });
 
   const primarySystem = selectTodaysSystemWithPausedFallback(systems, summaries, localDateStr);
   const primarySummary = primarySystem ? summaries.get(primarySystem.id) || null : null;
-
-  const agendaVm = buildTimeBlockAgendaViewModel(state, localDateStr, nowMinutes);
 
   // Due recall discovery across canonical learnStack & learnedItems (read-only)
   const learnedDue = getDueLearnedItems(state.learnedItems || [], localDateStr);
@@ -1306,8 +1306,8 @@ export function selectTodayLayers(
 
   const copyByMode: Record<TodayScreenStateMode, { headline: string; subcopy: string }> = {
     empty: {
-      headline: 'Set up your first Life System',
-      subcopy: 'Start with one small, repeatable practice rather than trying to track everything at once.',
+      headline: 'Nothing stacked yet',
+      subcopy: 'Add one small stone — a repeatable system with a minimum step for heavy days.',
     },
     illness_emergency: {
       headline: 'Care first, pause safely',

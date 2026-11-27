@@ -3,7 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { LearnedItem } from '../../types';
 import { soundManager } from '../../utils/soundHaptics';
 import { DateUtils } from '../../utils/dateUtils';
-import { X, Sparkles, BookOpen, Brain, Tag, Bookmark, Check } from 'lucide-react';
+import { X, HelpCircle, BookOpen, Brain, Tag, Bookmark, Check } from 'lucide-react';
 
 interface Props {
   isOpen: boolean;
@@ -257,7 +257,7 @@ export const EditLearnedItemModal: React.FC<Props> = ({ isOpen, onClose, itemToE
           <div className="p-3.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-[var(--ember-text)] flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" />
+                <HelpCircle className="w-3.5 h-3.5" />
                 <span>Active Recall Flashcard (SM-2 Spaced Review)</span>
               </span>
             </div>

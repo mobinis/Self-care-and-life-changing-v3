@@ -91,7 +91,7 @@ export const UrgeSurfingScreen: React.FC = () => {
       const width = canvas.width;
       const height = canvas.height;
       const styles = typeof window !== 'undefined' ? getComputedStyle(document.documentElement) : null;
-      const emberColor = styles?.getPropertyValue('--ember').trim() || '#E4572E';
+      const emberColor = styles?.getPropertyValue('--ember').trim() || 'rgb(228, 87, 46)';
 
       ctx.clearRect(0, 0, width, height);
       ctx.beginPath();

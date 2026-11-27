@@ -4,7 +4,7 @@ import { TransformationDomain } from '../../types';
 import { soundManager } from '../../utils/soundHaptics';
 import { DateUtils } from '../../utils/dateUtils';
 import {
-  Sparkles,
+  Layers,
   Clock,
   Search,
   ChevronRight,
@@ -18,6 +18,7 @@ import {
 } from '../../services/relationshipEngine';
 import { DomainDetailModal } from './DomainDetailModal';
 import { TransformationCycleModal } from './TransformationCycleModal';
+import { EntityIcon } from '../common/EntityIcon';
 
 export const TransformationStudioView: React.FC = () => {
   const { state, scheduleDomainAction, showToast } = useApp();
@@ -79,14 +80,14 @@ export const TransformationStudioView: React.FC = () => {
     <div className="flex flex-col gap-4 pb-12">
       {/* 1. HERO / TRANSFORMATION CYCLE BANNER */}
       {activeCycle ? (
-        <div className="p-4 sm:p-5 rounded-2xl bg-[var(--surface-raised)] border border-[var(--ok)]/50">
+        <div className="p-4 sm:p-5 rounded-xl bg-[var(--surface-raised)] border border-[var(--ok)]/50">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="py-0.5 px-2.5 rounded-full bg-[var(--surface-sunken)] border border-[var(--ok)]/40 text-[10px] font-mono font-semibold text-[var(--ok)] uppercase">
+                <span className="py-0.5 px-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--ok)]/40 text-[10px] font-mono font-semibold text-[var(--ok)] uppercase">
                   Active Transformation Cycle
                 </span>
-                <span className="text-xs text-[var(--text-muted)] font-mono tabular-nums">
+                <span className="text-xs text-[var(--text-2)] font-mono tabular-nums">
                   Started {activeCycle.startDate}
                 </span>
               </div>
@@ -95,7 +96,7 @@ export const TransformationStudioView: React.FC = () => {
                   ? `${activeCycle.customDays || 30}-Day Custom Sprint`
                   : `${activeCycle.cycleDuration}-Day Intentional Sprint`}
               </h2>
-              <p className="text-xs text-[var(--text-muted)] max-w-md tabular-nums">
+              <p className="text-xs text-[var(--text-2)] max-w-md tabular-nums">
                 Focusing on {activeCycle.domainIds.length} intentional domains. Gentle, evidence-aware personal growth without pressure.
               </p>
             </div>
@@ -128,24 +129,24 @@ export const TransformationStudioView: React.FC = () => {
                   }}
                   className="min-h-[44px] py-1 px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text)] flex items-center gap-1.5 hover:border-[var(--ok)] transition-colors"
                 >
-                  <span>{dom.icon}</span>
+                  <EntityIcon icon={dom.icon} sizeClass="w-4 h-4 rounded object-cover" textClass="text-sm leading-none" />
                   <span>{dom.name}</span>
-                  <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                  <ChevronRight className="w-3.5 h-3.5 text-[var(--text-2)]" />
                 </button>
               );
             })}
           </div>
         </div>
       ) : (
-        <div className="p-4 sm:p-5 rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="p-4 sm:p-5 rounded-xl bg-[var(--surface-raised)] border border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-[var(--accent)] shrink-0" />
+              <Layers className="w-5 h-5 text-[var(--ember-text)] shrink-0" />
               <h3 className="text-sm sm:text-base font-semibold text-[var(--text)]">
                 Life Transformation Studio
               </h3>
             </div>
-            <p className="text-xs text-[var(--text-muted)] max-w-lg">
+            <p className="text-xs text-[var(--text-2)] max-w-lg">
               Cultivate 14 customizable life domains with voluntary baselines, connected goals, and 1-tap time-block scheduling.
             </p>
           </div>
@@ -158,7 +159,7 @@ export const TransformationStudioView: React.FC = () => {
             }}
             className="min-h-[44px] py-2 px-4 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-1.5 shrink-0"
           >
-            <Sparkles className="w-4 h-4" />
+            <Layers className="w-4 h-4" />
             <span>Start a Growth Cycle</span>
           </button>
         </div>
@@ -166,51 +167,51 @@ export const TransformationStudioView: React.FC = () => {
 
       {/* 2. STATS OVERVIEW */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--line)]">
-          <div className="text-[10px] text-[var(--text-muted)] uppercase font-semibold tracking-wider">
+        <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+          <div className="text-[10px] text-[var(--text-2)] uppercase font-semibold tracking-wider">
             Total Domains
           </div>
           <div className="text-base font-semibold text-[var(--text)] mt-0.5 tabular-nums">
             {stats.totalDomains} Available
           </div>
         </div>
-        <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--line)]">
-          <div className="text-[10px] text-[var(--text-muted)] uppercase font-semibold tracking-wider">
+        <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+          <div className="text-[10px] text-[var(--text-2)] uppercase font-semibold tracking-wider">
             Measured Baselines
           </div>
           <div className="text-base font-semibold text-[var(--ok)] mt-0.5 tabular-nums">
             {stats.measuredCount} / {stats.totalDomains}
           </div>
         </div>
-        <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--line)]">
-          <div className="text-[10px] text-[var(--text-muted)] uppercase font-semibold tracking-wider">
+        <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+          <div className="text-[10px] text-[var(--text-2)] uppercase font-semibold tracking-wider">
             Connected Goals
           </div>
-          <div className="text-base font-semibold text-[var(--cat-blue)] mt-0.5 tabular-nums">
+          <div className="text-base font-semibold text-[var(--cat-mind)] mt-0.5 tabular-nums">
             {stats.totalGoals} Goals
           </div>
         </div>
-        <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--line)]">
-          <div className="text-[10px] text-[var(--text-muted)] uppercase font-semibold tracking-wider">
+        <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+          <div className="text-[10px] text-[var(--text-2)] uppercase font-semibold tracking-wider">
             Scheduled Actions
           </div>
-          <div className="text-base font-semibold text-[var(--accent)] mt-0.5 tabular-nums">
+          <div className="text-base font-semibold text-[var(--ember-text)] mt-0.5 tabular-nums">
             {stats.totalBlocks} Blocks
           </div>
         </div>
       </div>
 
       {/* 3. SEARCH & CATEGORY FILTER BAR */}
-      <div className="p-3.5 rounded-2xl bg-[var(--surface)] border border-[var(--line)] space-y-3">
+      <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] space-y-3">
         <div className="relative">
-          <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[var(--text-2)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search domains (e.g. Grooming, Posture, Sleep, Career, Financial)..."
             aria-label="Search life domains"
-            className="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder-[var(--text-dim)] focus:outline-none focus:border-[var(--accent)]"
+            className="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder-[var(--text-3)] focus:outline-none focus:border-[var(--ember)]"
           />
         </div>
 
@@ -234,7 +235,7 @@ export const TransformationStudioView: React.FC = () => {
               className={`min-h-[44px] py-1.5 px-3 rounded-xl text-xs font-semibold shrink-0 transition-colors border ${
                 selectedCategoryFilter === f.id
                   ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
-                  : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                  : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
               }`}
             >
               {f.label}
@@ -264,16 +265,16 @@ export const TransformationStudioView: React.FC = () => {
           return (
             <div
               key={domain.id}
-              className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--line-strong)] transition-colors flex flex-col justify-between gap-3"
+              className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--line-strong)] transition-colors flex flex-col justify-between gap-3"
             >
               <div>
                 <div className="flex items-start justify-between gap-2 mb-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="text-2xl w-11 h-11 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center shrink-0">
-                      {domain.icon}
+                      <EntityIcon icon={domain.icon} sizeClass="w-7 h-7 rounded object-cover" textClass="text-2xl leading-none" />
                     </span>
                     <div className="min-w-0">
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--cat-blue)] px-1.5 py-0.5 rounded-md bg-[var(--surface-sunken)] border border-[var(--line)]">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--cat-mind)] px-1.5 py-0.5 rounded-md bg-[var(--surface-sunken)] border border-[var(--line)]">
                         {categoryBadge}
                       </span>
                       <h3 className="text-xs sm:text-sm font-semibold text-[var(--text)] break-words leading-tight mt-1">
@@ -283,12 +284,12 @@ export const TransformationStudioView: React.FC = () => {
                   </div>
 
                   <span
-                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 border ${
+                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-lg shrink-0 border ${
                       domain.baseline.status === 'measured'
                         ? 'bg-[var(--ok)]/15 text-[var(--ok)] border-[var(--ok)]/30'
                         : domain.baseline.status === 'prefer_not_to_say'
-                        ? 'bg-[var(--cat-purple)]/15 text-[var(--cat-purple)] border-[var(--cat-purple)]/30'
-                        : 'bg-[var(--surface-sunken)] text-[var(--text-muted)] border-[var(--line)]'
+                        ? 'bg-[var(--cat-learn)]/15 text-[var(--cat-learn)] border-[var(--cat-learn)]/30'
+                        : 'bg-[var(--surface-sunken)] text-[var(--text-2)] border-[var(--line)]'
                     }`}
                   >
                     {domain.baseline.status === 'measured'
@@ -299,13 +300,13 @@ export const TransformationStudioView: React.FC = () => {
                   </span>
                 </div>
 
-                <p className="text-[11px] text-[var(--text-muted)] line-clamp-2 leading-relaxed">
+                <p className="text-[11px] text-[var(--text-2)] line-clamp-2 leading-relaxed">
                   {domain.vision}
                 </p>
               </div>
 
               <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between gap-2">
-                <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                <span className="text-[11px] text-[var(--text-2)] tabular-nums">
                   {domainGoals.length} {domainGoals.length === 1 ? 'Goal' : 'Goals'} Linked
                 </span>
 
@@ -338,10 +339,10 @@ export const TransformationStudioView: React.FC = () => {
                       soundManager.playChime('click');
                       setSelectedDomainForDetail(domain);
                     }}
-                    className="min-h-[44px] py-1 px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)] transition-colors flex items-center gap-1"
+                    className="min-h-[44px] py-1 px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text)] hover:border-[var(--ember)] transition-colors flex items-center gap-1"
                   >
                     <span>Details</span>
-                    <ArrowUpRight className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                    <ArrowUpRight className="w-3.5 h-3.5 text-[var(--text-2)]" />
                   </button>
                 </div>
               </div>

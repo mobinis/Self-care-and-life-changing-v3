@@ -110,6 +110,7 @@ describe('EXPENSIVE DEVICE REALITY AUDIT — Claims vs Actual Implementation', (
         apkAvailable: boolean;
         apkDownloadUrl: string;
         zipAvailable: boolean;
+        zipDownloadUrl?: string;
       };
       assert.equal(typeof statusJson.apkAvailable, 'boolean');
       assert.equal(typeof statusJson.zipAvailable, 'boolean');
@@ -117,8 +118,8 @@ describe('EXPENSIVE DEVICE REALITY AUDIT — Claims vs Actual Implementation', (
         const apkRes = await fetch(`http://localhost:3000${statusJson.apkDownloadUrl}`);
         assert.equal(apkRes.status, 200);
       }
-      if (statusJson.zipAvailable) {
-        const zipRes = await fetch('http://localhost:3000/downloads/BloomQuest-Restored-Checkpoint-Android.zip', { method: 'HEAD' });
+      if (statusJson.zipAvailable && statusJson.zipDownloadUrl) {
+        const zipRes = await fetch(`http://localhost:3000${statusJson.zipDownloadUrl}`, { method: 'HEAD' });
         assert.equal(zipRes.status, 200);
       }
     });

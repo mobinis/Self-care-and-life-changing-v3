@@ -213,6 +213,7 @@ export function computeSystemStatusSummary(
   options: {
     isLowEnergy?: boolean;
     isMvd?: boolean;
+    hasMissedCue?: boolean;
     currentTime?: string;
   } = {}
 ): SystemStatusSummary {
@@ -291,14 +292,11 @@ export function computeSystemStatusSummary(
   } else if (isMinimumDone) {
     status = 'minimum_kept_alive';
   } else {
-    // If not started, check if recovery is appropriate
-    // E.g., if recoveryAction is defined and user is in low energy mode or preferred time has elapsed
-    const nowTime = options.currentTime || DateUtils.nowTimeStr();
-    const isPastPreferredTime =
-      (system.preferredTime === 'morning' && nowTime > '12:00') ||
-      (system.preferredTime === 'afternoon' && nowTime > '17:00');
-
-    if (system.recoveryAction && (options.isLowEnergy || options.isMvd || isPastPreferredTime)) {
+    // Recovery is offered intentionally on low energy, MVD, missed time-block cue, or logged friction
+    if (
+      system.recoveryAction &&
+      (options.isLowEnergy || options.isMvd || options.hasMissedCue || frictionCount > 0)
+    ) {
       status = 'recovery_available';
     } else {
       status = 'not_started';
@@ -337,6 +335,7 @@ export function computeAllSystemSummaries(
   options: {
     isLowEnergy?: boolean;
     isMvd?: boolean;
+    hasMissedCue?: boolean;
     currentTime?: string;
   } = {}
 ): Map<string, SystemStatusSummary> {

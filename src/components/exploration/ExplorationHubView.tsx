@@ -16,7 +16,7 @@ import {
   Calendar,
   ExternalLink,
   ArrowRight,
-  Sparkles,
+  HelpCircle,
   Target,
   Trash2,
   Edit3,
@@ -362,7 +362,7 @@ export const ExplorationHubView: React.FC = () => {
                               setConfirmDeleteId(null);
                             }}
                             aria-label={`Confirm delete ${item.title}`}
-                            className="min-h-[44px] px-3 rounded-xl bg-[var(--danger)] text-white text-xs font-medium"
+                            className="min-h-[44px] px-3 rounded-xl bg-[var(--danger)] text-[var(--on-primary)] text-xs font-medium"
                           >
                             Confirm
                           </button>
@@ -410,7 +410,7 @@ export const ExplorationHubView: React.FC = () => {
                     )}
                     {totalQuestions > 0 && (
                       <span className="flex items-center gap-1 text-[var(--cat-mind)] font-mono">
-                        <Sparkles className="w-3.5 h-3.5" />
+                        <HelpCircle className="w-3.5 h-3.5" />
                         <span>{resolvedCount}/{totalQuestions} Qs Answered</span>
                       </span>
                     )}
@@ -537,7 +537,7 @@ export const ExplorationHubView: React.FC = () => {
                         onClick={() => convertExplorationToTaskOrGoal(item.id, 'goal')}
                         className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--text)] hover:border-[var(--line-strong)] text-xs font-medium flex items-center gap-1.5"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-[var(--warn)]" />
+                        <Compass className="w-3.5 h-3.5 text-[var(--warn)]" />
                         <span>Promote to Long-Term Goal</span>
                       </button>
                     </div>

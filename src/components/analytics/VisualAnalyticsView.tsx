@@ -140,12 +140,12 @@ export const VisualAnalyticsView: React.FC = () => {
     const deedsKarma = filteredImpact.reduce((acc, d) => acc + (d.impactRating * 15), 0);
     const soulScore = Math.min(100, Math.round(deedsKarma + filteredImpact.length * 10));
 
-    // Normalize to at least a baseline display if early in app life
+    // Zero-baseline behavioral calculation — untouched domains accurately read 0%
     const finalScores = {
-      mind: Math.max(15, mindScore || 20),
-      body: Math.max(15, bodyScore || 25),
-      craft: Math.max(15, craftScore || 30),
-      soul: Math.max(15, soulScore || 20)
+      mind: mindScore,
+      body: bodyScore,
+      craft: craftScore,
+      soul: soulScore
     };
 
     // Calculate Equilibrium Balance Index (0 - 100%)
@@ -153,14 +153,13 @@ export const VisualAnalyticsView: React.FC = () => {
     const mean = vals.reduce((a, b) => a + b, 0) / 4;
     const variance = vals.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / 4;
     const stdDev = Math.sqrt(variance);
-    // Lower standard deviation relative to mean = higher equilibrium
-    const coefVariation = mean > 0 ? stdDev / mean : 0;
-    const equilibriumIndex = Math.max(10, Math.min(100, Math.round(100 * (1 - Math.min(1, coefVariation * 0.8)))));
+    const coefVariation = mean > 0 ? stdDev / mean : 1;
+    const equilibriumIndex = mean === 0 ? 0 : Math.max(0, Math.min(100, Math.round(100 * (1 - Math.min(1, coefVariation * 0.8)))));
 
     return {
       scores: finalScores,
       equilibriumIndex,
-      dominant: Object.entries(finalScores).sort((a, b) => b[1] - a[1])[0][0]
+      dominant: mean === 0 ? 'none' : Object.entries(finalScores).sort((a, b) => b[1] - a[1])[0][0]
     };
   }, [filteredReading, filteredWorkouts, filteredActivities, filteredImpact]);
 

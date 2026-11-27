@@ -188,7 +188,7 @@ export async function decryptAppState(
   const state = JSON.parse(plaintext) as AppState;
 
   if (!state || typeof state !== 'object' || !Array.isArray(state.nodes)) {
-    throw new Error('Decrypted content is not a valid BloomQuest AppState database');
+    throw new Error('Decrypted content is not a valid Cairn AppState database');
   }
 
   return state;

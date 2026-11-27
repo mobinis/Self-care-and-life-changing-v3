@@ -789,7 +789,7 @@ export const DOMAIN_ACTION_PRESETS: DomainActionPreset[] = [
   {
     id: 'preset_sleep_3',
     domainKey: 'sleep_recovery',
-    title: 'Bedroom Sleep Sanctuary Optimization',
+    title: 'Bedroom Sleep Environment Optimization',
     durationMinutes: 15,
     description: 'Drop room temp to 65-68°F (19°C), blackout blinds, white noise check, phone parked outside.',
     defaultStartTime: '21:00',
@@ -1063,7 +1063,7 @@ export const DOMAIN_ACTION_PRESETS: DomainActionPreset[] = [
   {
     id: 'preset_lifestyle_1',
     domainKey: 'lifestyle_environment',
-    title: 'Desk Sanctuary & Cable Cleanliness Reset',
+    title: 'Workspace & Cable Cleanliness Reset',
     durationMinutes: 20,
     description: 'Wipe down surfaces, tuck loose cables, discard clutter, light a candle or natural incense.',
     defaultStartTime: '08:50',
@@ -1073,7 +1073,7 @@ export const DOMAIN_ACTION_PRESETS: DomainActionPreset[] = [
   {
     id: 'preset_lifestyle_2',
     domainKey: 'lifestyle_environment',
-    title: 'Living Sanctuary Deep Clean & Air Flow',
+    title: 'Living Space Deep Clean & Air Flow',
     durationMinutes: 30,
     description: 'Open windows for fresh air cross-ventilation, vacuum, wash bedding, and tidy room.',
     defaultStartTime: '10:00',

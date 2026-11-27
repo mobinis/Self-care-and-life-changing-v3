@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   Calendar,
-  Sparkles,
   ChevronDown,
   ChevronUp,
   Copy,
@@ -14,7 +13,9 @@ import {
   Compass,
   Trophy,
   AlertTriangle,
-  BookOpen
+  BookOpen,
+  Dumbbell,
+  ArrowRight
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { PeriodReviewEntry, ReviewPeriodType } from '../../types';
@@ -40,22 +41,22 @@ export const ReviewDueBanner: React.FC<ReviewDueBannerProps> = ({ status, onStar
 
   return (
     <div
-      className={`p-4 rounded-3xl border bg-[var(--bg-surface)] flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 transition-colors ${
+      className={`p-4 rounded-xl border bg-[var(--surface)] flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 transition-colors ${
         isMonthly
           ? 'border-[var(--warn)]'
           : isOverdue
           ? 'border-[var(--danger)]'
-          : 'border-[var(--good)]'
+          : 'border-[var(--ok)]'
       }`}
     >
       <div className="flex items-start gap-3">
         <div
-          className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 bg-[var(--bg-raised)] border ${
+          className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-[var(--surface-sunken)] border ${
             isMonthly
               ? 'border-[var(--warn)] text-[var(--warn)]'
               : isOverdue
               ? 'border-[var(--danger)] text-[var(--danger)]'
-              : 'border-[var(--good)] text-[var(--good)]'
+              : 'border-[var(--ok)] text-[var(--ok)]'
           }`}
         >
           {isMonthly ? (
@@ -68,25 +69,25 @@ export const ReviewDueBanner: React.FC<ReviewDueBannerProps> = ({ status, onStar
         </div>
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+            <h3 className="text-sm font-semibold text-[var(--text)]">
               {status.title}
             </h3>
             {isOverdue && (
-              <span className="text-[10px] font-mono tabular-nums uppercase px-2 py-0.5 rounded-full bg-[var(--bg-raised)] text-[var(--danger)] font-semibold border border-[var(--danger)]">
+              <span className="text-[10px] font-mono tabular-nums uppercase px-2 py-0.5 rounded-lg bg-[var(--surface-sunken)] text-[var(--danger)] font-semibold border border-[var(--danger)]">
                 {status.daysOverdue}d Overdue
               </span>
             )}
             <span
-              className={`text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-full font-semibold bg-[var(--bg-raised)] border ${
+              className={`text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-lg font-semibold bg-[var(--surface-sunken)] border ${
                 isMonthly
                   ? 'text-[var(--warn)] border-[var(--warn)]'
-                  : 'text-[var(--good)] border-[var(--good)]'
+                  : 'text-[var(--ok)] border-[var(--ok)]'
               }`}
             >
               +{isMonthly ? '100' : '50'} XP
             </span>
           </div>
-          <p className="text-xs text-[var(--text-muted)] mt-1 max-w-xl">
+          <p className="text-xs text-[var(--text-2)] mt-1 max-w-xl">
             {status.message}
           </p>
         </div>
@@ -98,16 +99,16 @@ export const ReviewDueBanner: React.FC<ReviewDueBannerProps> = ({ status, onStar
           soundManager.playChime('click');
           onStart(status.periodType);
         }}
-        className={`min-h-[44px] px-4 rounded-2xl text-xs font-semibold tracking-wide transition-opacity hover:opacity-90 shrink-0 flex items-center justify-center gap-1.5 ${
+        className={`min-h-[44px] px-4 rounded-xl text-xs font-semibold tracking-wide transition-opacity hover:opacity-90 shrink-0 flex items-center justify-center gap-1.5 ${
           isMonthly
-            ? 'bg-[var(--warn)] text-black'
+            ? 'bg-[var(--warn)] text-[var(--on-primary)]'
             : isOverdue
-            ? 'bg-[var(--danger)] text-white'
+            ? 'bg-[var(--danger)] text-[var(--on-primary)]'
             : 'bg-[var(--primary)] text-[var(--on-primary)]'
         }`}
       >
         <span>Begin {isMonthly ? 'Monthly Audit' : 'Synthesis'}</span>
-        <Sparkles className="w-3.5 h-3.5" />
+        <ArrowRight className="w-3.5 h-3.5" />
       </button>
     </div>
   );
@@ -120,7 +121,7 @@ export const RollingStreakRecapCard: React.FC<{ recap: RollingStreakRecap }> = (
   const selectedDay = selectedDayIndex !== null ? recap.days[selectedDayIndex] : null;
 
   return (
-    <div className="p-4 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+    <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
       <button
         type="button"
         onClick={() => setIsCollapsed(!isCollapsed)}
@@ -130,44 +131,44 @@ export const RollingStreakRecapCard: React.FC<{ recap: RollingStreakRecap }> = (
         <div className="flex items-center gap-2">
           <Flame className="w-4 h-4 text-[var(--warn)] shrink-0" />
           <div>
-            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+            <h3 className="text-sm font-semibold text-[var(--text)]">
               4-Week Consistency Matrix
             </h3>
-            <p className="text-[11px] text-[var(--text-muted)]">
+            <p className="text-[11px] text-[var(--text-2)]">
               Rolling 28-day cross-pillar activity and active rhythm
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div className="hidden sm:flex items-center gap-1.5 font-mono text-xs text-[var(--text-muted)] tabular-nums">
+          <div className="hidden sm:flex items-center gap-1.5 font-mono text-xs text-[var(--text-2)] tabular-nums">
             <span>
-              Current: <strong className="text-[var(--good)]">{recap.currentStreak}d</strong>
+              Current: <strong className="text-[var(--ok)]">{recap.currentStreak}d</strong>
             </span>
             <span>·</span>
             <span>
-              Best: <strong className="text-[var(--text-primary)]">{recap.bestStreak}d</strong>
+              Best: <strong className="text-[var(--text)]">{recap.bestStreak}d</strong>
             </span>
             <span>·</span>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--bg-raised)] text-[var(--good)] font-semibold border border-[var(--good)]">
+            <span className="text-[10px] px-2 py-0.5 rounded-lg bg-[var(--surface-sunken)] text-[var(--ok)] font-semibold border border-[var(--ok)]">
               {recap.adherencePercent}%
             </span>
           </div>
-          <span className="p-1.5 rounded-lg text-[var(--text-muted)]">
+          <span className="p-1.5 rounded-lg text-[var(--text-2)]">
             {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
           </span>
         </div>
       </button>
 
       {!isCollapsed && (
-        <div className="mt-3 pt-3 border-t border-[var(--border-subtle)]">
+        <div className="mt-3 pt-3 border-t border-[var(--line)]">
           {/* 28-Day Grid */}
           <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
             {recap.days.map((day, idx) => {
               const isSelected = selectedDayIndex === idx;
-              let bgClass = 'bg-[var(--bg-raised)] text-[var(--text-muted)] border-[var(--border-subtle)]';
+              let bgClass = 'bg-[var(--surface-sunken)] text-[var(--text-2)] border-[var(--line)]';
               if (day.intensity === 1) {
-                bgClass = 'bg-[var(--primary)]/30 text-[var(--text-primary)] border-[var(--primary)]/50';
+                bgClass = 'bg-[var(--primary)]/30 text-[var(--text)] border-[var(--primary)]/50';
               } else if (day.intensity === 2) {
                 bgClass = 'bg-[var(--primary)]/65 text-[var(--on-primary)] border-[var(--primary)]';
               } else if (day.intensity === 3) {
@@ -202,9 +203,9 @@ export const RollingStreakRecapCard: React.FC<{ recap: RollingStreakRecap }> = (
 
           {/* Day Inspection Detail Bar */}
           {selectedDay && (
-            <div className="mt-3 p-2.5 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-muted)] flex-wrap gap-2">
+            <div className="mt-3 p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-between text-xs text-[var(--text-2)] flex-wrap gap-2">
               <div className="flex items-center gap-2">
-                <span className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                <span className="font-mono tabular-nums font-semibold text-[var(--text)]">
                   {selectedDay.date}
                 </span>
                 <span>·</span>
@@ -214,18 +215,18 @@ export const RollingStreakRecapCard: React.FC<{ recap: RollingStreakRecap }> = (
                     : 'Rest / No activity logged'}
                 </span>
               </div>
-              <span className="font-mono tabular-nums text-[11px] text-[var(--good)]">
+              <span className="font-mono tabular-nums text-[11px] text-[var(--ok)]">
                 {selectedDay.count} logged actions
               </span>
             </div>
           )}
 
           {/* Legend and Summary Stats */}
-          <div className="mt-3 flex items-center justify-between text-[11px] text-[var(--text-muted)] flex-wrap gap-2">
+          <div className="mt-3 flex items-center justify-between text-[11px] text-[var(--text-2)] flex-wrap gap-2">
             <div className="flex items-center gap-2">
               <span>Intensity:</span>
               <div className="flex items-center gap-1">
-                <div className="w-2.5 h-2.5 rounded bg-[var(--bg-raised)] border border-[var(--border-subtle)]" title="Inactive" />
+                <div className="w-2.5 h-2.5 rounded bg-[var(--surface-sunken)] border border-[var(--line)]" title="Inactive" />
                 <div className="w-2.5 h-2.5 rounded bg-[var(--primary)]/30" title="1 Pillar" />
                 <div className="w-2.5 h-2.5 rounded bg-[var(--primary)]/65" title="2 Pillars" />
                 <div className="w-2.5 h-2.5 rounded bg-[var(--primary)]" title="3+ Pillars" />
@@ -233,7 +234,7 @@ export const RollingStreakRecapCard: React.FC<{ recap: RollingStreakRecap }> = (
             </div>
 
             <div className="font-mono tabular-nums">
-              <span className="text-[var(--good)] font-semibold">{recap.activeDaysCount}</span> of{' '}
+              <span className="text-[var(--ok)] font-semibold">{recap.activeDaysCount}</span> of{' '}
               {recap.totalDays} days active ({recap.adherencePercent}%)
             </div>
           </div>
@@ -323,7 +324,7 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
       <WeeklySystemReviewCard />
 
       {/* Top Action & Filter Controls */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
         <div className="flex items-center gap-1.5 flex-wrap">
           {(['all', 'weekly', 'monthly'] as const).map(tab => (
             <button
@@ -336,7 +337,7 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
               className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold capitalize transition-colors border ${
                 filterType === tab
                   ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
-                  : 'bg-[var(--bg-raised)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
               }`}
             >
               {tab === 'all' ? 'All Reviews' : `${tab} Only`}
@@ -362,9 +363,9 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
               soundManager.playChime('click');
               onStartReview('monthly');
             }}
-            className="flex-1 sm:flex-none min-h-[44px] px-3.5 rounded-xl bg-[var(--bg-raised)] border border-[var(--warn)] text-[var(--warn)] text-xs font-semibold hover:bg-[var(--bg-canvas)] flex items-center justify-center gap-1.5 transition-colors"
+            className="flex-1 sm:flex-none min-h-[44px] px-3.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--warn)] text-[var(--warn)] text-xs font-semibold hover:bg-[var(--surface-raised)] flex items-center justify-center gap-1.5 transition-colors"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Calendar className="w-3.5 h-3.5" />
             <span>Monthly Review</span>
           </button>
         </div>
@@ -372,15 +373,15 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
 
       {/* Reviews List */}
       {filteredReviews.length === 0 ? (
-        <div className="p-8 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center flex flex-col items-center justify-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-muted)]">
+        <div className="p-8 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-center flex flex-col items-center justify-center gap-3">
+          <div className="w-12 h-12 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-[var(--text-2)]">
             <BookOpen className="w-6 h-6" />
           </div>
           <div>
-            <h4 className="text-sm font-semibold text-[var(--text-primary)]">
+            <h4 className="text-sm font-semibold text-[var(--text)]">
               No Reflection Reviews Yet
             </h4>
-            <p className="text-xs text-[var(--text-muted)] mt-1 max-w-sm">
+            <p className="text-xs text-[var(--text-2)] mt-1 max-w-sm">
               Conduct your first weekly or monthly review to aggregate deep focus time, habit completions, workouts, and notes.
             </p>
           </div>
@@ -404,8 +405,8 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
             return (
               <div
                 key={r.id}
-                className={`rounded-2xl border bg-[var(--bg-surface)] overflow-hidden transition-colors ${
-                  isMonthly ? 'border-[var(--warn)]' : 'border-[var(--border-subtle)]'
+                className={`rounded-xl border bg-[var(--surface)] overflow-hidden transition-colors ${
+                  isMonthly ? 'border-[var(--warn)]' : 'border-[var(--line)]'
                 }`}
               >
                 {/* Header Row */}
@@ -418,18 +419,18 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
                       className="min-h-[44px] flex-1 flex items-center gap-2 text-left min-w-0"
                     >
                       <span
-                        className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full border shrink-0 ${
+                        className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded-lg border shrink-0 ${
                           isMonthly
-                            ? 'bg-[var(--bg-raised)] border-[var(--warn)] text-[var(--warn)]'
-                            : 'bg-[var(--bg-raised)] border-[var(--good)] text-[var(--good)]'
+                            ? 'bg-[var(--surface-sunken)] border-[var(--warn)] text-[var(--warn)]'
+                            : 'bg-[var(--surface-sunken)] border-[var(--ok)] text-[var(--ok)]'
                         }`}
                       >
                         {isMonthly ? 'Monthly Synthesis' : 'Weekly Review'}
                       </span>
-                      <span className="text-xs font-mono tabular-nums font-semibold text-[var(--text-primary)] truncate">
+                      <span className="text-xs font-mono tabular-nums font-semibold text-[var(--text)] truncate">
                         {r.weekStartDate} → {r.weekEndDate}
                       </span>
-                      <span className="text-[var(--text-muted)] ml-auto shrink-0">
+                      <span className="text-[var(--text-2)] ml-auto shrink-0">
                         {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                       </span>
                     </button>
@@ -443,7 +444,7 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
                         onClick={() => handleCopy(r)}
                         aria-label="Copy review as Markdown"
                         title="Copy Markdown"
-                        className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-raised)] transition-colors"
+                        className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--surface-sunken)] transition-colors"
                       >
                         <Copy className="w-4 h-4" />
                       </button>
@@ -452,7 +453,7 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
                         onClick={() => handleDownload(r)}
                         aria-label="Download review as Markdown"
                         title="Download Markdown"
-                        className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-raised)] transition-colors"
+                        className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--surface-sunken)] transition-colors"
                       >
                         <Download className="w-4 h-4" />
                       </button>
@@ -461,14 +462,14 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
                           <button
                             type="button"
                             onClick={() => handleDelete(r.id)}
-                            className="min-h-[44px] px-2.5 rounded-xl bg-[var(--danger)] text-white text-xs font-semibold"
+                            className="min-h-[44px] px-2.5 rounded-xl bg-[var(--danger)] text-[var(--on-primary)] text-xs font-semibold"
                           >
                             Delete
                           </button>
                           <button
                             type="button"
                             onClick={() => setDeleteConfirmId(null)}
-                            className="min-h-[44px] px-2.5 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[var(--text-muted)] text-xs font-semibold"
+                            className="min-h-[44px] px-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] text-xs font-semibold"
                           >
                             Cancel
                           </button>
@@ -479,7 +480,7 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
                           onClick={() => handleDelete(r.id)}
                           aria-label="Delete Review"
                           title="Delete Review"
-                          className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--bg-raised)] transition-colors"
+                          className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-2)] hover:text-[var(--danger)] hover:bg-[var(--surface-sunken)] transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -489,39 +490,39 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
 
                   {/* Summary Metric Chips */}
                   {summary && (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[var(--border-subtle)] text-[11px] tabular-nums">
-                      <div className="flex items-center gap-1.5 text-[var(--text-muted)]">
-                        <Clock className="w-3.5 h-3.5 text-[var(--good)] shrink-0" />
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[var(--line)] text-[11px] tabular-nums">
+                      <div className="flex items-center gap-1.5 text-[var(--text-2)]">
+                        <Clock className="w-3.5 h-3.5 text-[var(--ok)] shrink-0" />
                         <span>
                           Focus:{' '}
-                          <strong className="text-[var(--text-primary)] font-mono">
+                          <strong className="text-[var(--text)] font-mono">
                             {formatMinutesToHoursMinutes(summary.focusMinutesCompleted)}
                           </strong>
                         </span>
                       </div>
-                      <div className="flex items-center gap-1.5 text-[var(--text-muted)]">
+                      <div className="flex items-center gap-1.5 text-[var(--text-2)]">
                         <Flame className="w-3.5 h-3.5 text-[var(--warn)] shrink-0" />
                         <span>
                           Habits:{' '}
-                          <strong className="text-[var(--text-primary)] font-mono">
+                          <strong className="text-[var(--text)] font-mono">
                             {summary.habitConsistencyPercent}%
                           </strong>
                         </span>
                       </div>
-                      <div className="flex items-center gap-1.5 text-[var(--text-muted)]">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[var(--info)] shrink-0" />
+                      <div className="flex items-center gap-1.5 text-[var(--text-2)]">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[var(--cat-mind)] shrink-0" />
                         <span>
                           Tasks:{' '}
-                          <strong className="text-[var(--text-primary)] font-mono">
+                          <strong className="text-[var(--text)] font-mono">
                             {summary.tasksCompletedCount}
                           </strong>
                         </span>
                       </div>
-                      <div className="flex items-center gap-1.5 text-[var(--text-muted)]">
-                        <Sparkles className="w-3.5 h-3.5 text-[var(--ember)] shrink-0" />
+                      <div className="flex items-center gap-1.5 text-[var(--text-2)]">
+                        <Dumbbell className="w-3.5 h-3.5 text-[var(--ember)] shrink-0" />
                         <span>
                           Workouts:{' '}
-                          <strong className="text-[var(--text-primary)] font-mono">
+                          <strong className="text-[var(--text)] font-mono">
                             {summary.workoutSessionsCount}
                           </strong>
                         </span>
@@ -531,7 +532,7 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
 
                   {/* Snippet of Wins */}
                   {r.winsText && !isExpanded && (
-                    <p className="text-xs text-[var(--text-muted)] line-clamp-1 italic">
+                    <p className="text-xs text-[var(--text-2)] line-clamp-1 italic">
                       &ldquo;{r.winsText}&rdquo;
                     </p>
                   )}
@@ -539,21 +540,21 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
 
                 {/* Expanded Details Section */}
                 {isExpanded && (
-                  <div className="p-4 bg-[var(--bg-canvas)] border-t border-[var(--border-subtle)] flex flex-col gap-3 text-xs">
+                  <div className="p-4 bg-[var(--surface-sunken)] border-t border-[var(--line)] flex flex-col gap-3 text-xs">
                     {/* Wins Section */}
                     <div>
-                      <h5 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--good)] flex items-center gap-1.5 mb-1">
+                      <h5 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ok)] flex items-center gap-1.5 mb-1">
                         <Trophy className="w-3.5 h-3.5" />
                         <span>Wins &amp; Breakthroughs</span>
                       </h5>
-                      <p className="text-xs text-[var(--text-primary)] whitespace-pre-wrap">
+                      <p className="text-xs text-[var(--text)] whitespace-pre-wrap">
                         {r.winsText}
                       </p>
                     </div>
 
                     {/* Friction Section */}
                     {(r.frictionTags?.length > 0 || r.frictionNotes) && (
-                      <div className="pt-2 border-t border-[var(--border-subtle)]">
+                      <div className="pt-2 border-t border-[var(--line)]">
                         <h5 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--danger)] flex items-center gap-1.5 mb-1.5">
                           <AlertTriangle className="w-3.5 h-3.5" />
                           <span>Friction &amp; Bottlenecks</span>
@@ -563,7 +564,7 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
                             {r.frictionTags.map(tag => (
                               <span
                                 key={tag}
-                                className="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-[var(--bg-raised)] border border-[var(--danger)] text-[var(--danger)]"
+                                className="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-[var(--surface)] border border-[var(--danger)] text-[var(--danger)]"
                               >
                                 {tag}
                               </span>
@@ -571,7 +572,7 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
                           </div>
                         )}
                         {r.frictionNotes && (
-                          <p className="text-xs text-[var(--text-muted)] whitespace-pre-wrap">
+                          <p className="text-xs text-[var(--text-2)] whitespace-pre-wrap">
                             {r.frictionNotes}
                           </p>
                         )}
@@ -580,8 +581,8 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
 
                     {/* Forward Commitments */}
                     {(r.nextPeriodCommitments || r.focusDomainName) && (
-                      <div className="pt-2 border-t border-[var(--border-subtle)]">
-                        <h5 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--info)] flex items-center gap-1.5 mb-1">
+                      <div className="pt-2 border-t border-[var(--line)]">
+                        <h5 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cat-mind)] flex items-center gap-1.5 mb-1">
                           <Compass className="w-3.5 h-3.5" />
                           <span>Forward Commitments</span>
                         </h5>
@@ -591,7 +592,7 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
                           </div>
                         )}
                         {r.nextPeriodCommitments && (
-                          <p className="text-xs text-[var(--text-primary)] whitespace-pre-wrap">
+                          <p className="text-xs text-[var(--text)] whitespace-pre-wrap">
                             {r.nextPeriodCommitments}
                           </p>
                         )}
@@ -600,15 +601,15 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
 
                     {/* Domain Milestones Breakdown if present */}
                     {summary?.domainMilestonesHit && summary.domainMilestonesHit.length > 0 && (
-                      <div className="pt-2 border-t border-[var(--border-subtle)]">
-                        <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase block mb-1">
+                      <div className="pt-2 border-t border-[var(--line)]">
+                        <span className="text-[10px] font-semibold text-[var(--text-2)] uppercase block mb-1">
                           Domain Milestones Hit:
                         </span>
                         <div className="flex flex-wrap gap-1.5">
                           {summary.domainMilestonesHit.map(d => (
                             <span
                               key={d.domainKey}
-                              className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-md bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[var(--good)]"
+                              className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--line)] text-[var(--ok)]"
                             >
                               {d.domainName}: {d.count}
                             </span>
@@ -617,7 +618,7 @@ export const ReviewHistoryList: React.FC<ReviewHistoryListProps> = ({ onStartRev
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)] tabular-nums">
+                    <div className="flex items-center justify-between pt-2 border-t border-[var(--line)] text-[11px] text-[var(--text-2)] tabular-nums">
                       <span>Completed on {new Date(r.completedAt).toLocaleDateString()}</span>
                       <span className="text-[var(--warn)] font-semibold">+{r.xpAwarded} XP awarded</span>
                     </div>

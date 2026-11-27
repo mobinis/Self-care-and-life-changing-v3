@@ -602,7 +602,7 @@ export function parseAndDispatchCopilotPrompt(
 export const RAW_AI_MODELS: Omit<AiModelOption, 'downloaded' | 'active'>[] = [
   {
     id: 'heuristic-vector',
-    name: 'BloomQuest Instant Vector & Intent Engine',
+    name: 'Cairn Instant Vector & Intent Engine',
     family: 'Heuristic',
     sizeMb: 0,
     sizeLabel: '0 MB (Built-in)',

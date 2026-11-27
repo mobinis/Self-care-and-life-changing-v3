@@ -12,7 +12,6 @@ import { soundManager } from '../../utils/soundHaptics';
 import { EditLearnedItemModal } from './EditLearnedItemModal';
 import {
   Brain,
-  Sparkles,
   BookOpen,
   Search,
   Plus,
@@ -169,7 +168,7 @@ export const ThingsILearnedView: React.FC = () => {
                 : 'text-[var(--text-2)] hover:text-[var(--text)]'
             }`}
           >
-            <Sparkles className="w-4 h-4 shrink-0 text-[var(--ember)]" />
+            <HelpCircle className="w-4 h-4 shrink-0 text-[var(--ember)]" />
             <span className="truncate">Active Recall Deck ({dueItems.length} Due)</span>
           </button>
 
@@ -497,7 +496,7 @@ export const ThingsILearnedView: React.FC = () => {
                     {/* Active Recall Question Prompt Preview */}
                     {item.recallPrompt && (
                       <div className="p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text-2)] flex items-start gap-2">
-                        <Sparkles className="w-3.5 h-3.5 text-[var(--ember)] shrink-0 mt-0.5" />
+                        <HelpCircle className="w-3.5 h-3.5 text-[var(--ember)] shrink-0 mt-0.5" />
                         <div className="min-w-0 flex-1">
                           <span className="font-medium text-[var(--text)]">Recall Card: </span>
                           <span>{item.recallPrompt}</span>

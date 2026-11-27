@@ -68,7 +68,7 @@ export const AddMonitoredAppModal: React.FC<AddMonitoredAppModalProps> = ({ isOp
               <h3 className="text-base font-semibold text-[var(--text)] truncate">
                 Add Monitored App
               </h3>
-              <p className="text-[11px] text-[var(--text-muted)]">
+              <p className="text-[11px] text-[var(--text-2)]">
                 Set mindful daily budgets and doom-scroll alerts
               </p>
             </div>
@@ -78,7 +78,7 @@ export const AddMonitoredAppModal: React.FC<AddMonitoredAppModalProps> = ({ isOp
             type="button"
             onClick={onClose}
             aria-label="Close add monitored app"
-            className="min-w-[44px] min-h-[44px] rounded-full bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] shrink-0"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text)] shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -88,7 +88,7 @@ export const AddMonitoredAppModal: React.FC<AddMonitoredAppModalProps> = ({ isOp
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 flex flex-col gap-3.5">
           {/* Icon Selector */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               App Icon
             </label>
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -116,7 +116,7 @@ export const AddMonitoredAppModal: React.FC<AddMonitoredAppModalProps> = ({ isOp
 
           {/* App Name */}
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               App Name *
             </label>
             <input
@@ -131,7 +131,7 @@ export const AddMonitoredAppModal: React.FC<AddMonitoredAppModalProps> = ({ isOp
 
           {/* Category */}
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Category
             </label>
             <select
@@ -147,7 +147,7 @@ export const AddMonitoredAppModal: React.FC<AddMonitoredAppModalProps> = ({ isOp
 
           {/* Daily Ceiling Budget */}
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Daily Ceiling Budget (Minutes)
             </label>
             <div className="flex items-center gap-2 flex-wrap">
@@ -165,7 +165,7 @@ export const AddMonitoredAppModal: React.FC<AddMonitoredAppModalProps> = ({ isOp
                     key={mins}
                     type="button"
                     onClick={() => setDailyCeilingMinutes(mins)}
-                    className="min-h-[44px] py-1 px-3 rounded-xl bg-[var(--surface-sunken)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] border border-[var(--line)] tabular-nums"
+                    className="min-h-[44px] py-1 px-3 rounded-xl bg-[var(--surface-sunken)] text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)] border border-[var(--line)] tabular-nums"
                   >
                     {mins}m
                   </button>
@@ -180,7 +180,7 @@ export const AddMonitoredAppModal: React.FC<AddMonitoredAppModalProps> = ({ isOp
               <span className="text-xs font-semibold text-[var(--text)]">
                 High Doom-scroll Risk
               </span>
-              <span className="text-[10px] text-[var(--text-muted)]">
+              <span className="text-[10px] text-[var(--text-2)]">
                 Warns when approaching ceiling and tracks in dopamine shield
               </span>
             </div>
@@ -198,7 +198,7 @@ export const AddMonitoredAppModal: React.FC<AddMonitoredAppModalProps> = ({ isOp
                 }`}
               >
                 <span
-                  className={`w-5 h-5 rounded-full bg-white transition-transform ${
+                  className={`w-5 h-5 rounded-full bg-[var(--on-primary)] transition-transform ${
                     isDoomscrollRisk ? 'translate-x-5' : 'translate-x-0'
                   }`}
                 />
@@ -211,7 +211,7 @@ export const AddMonitoredAppModal: React.FC<AddMonitoredAppModalProps> = ({ isOp
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[44px] py-2.5 px-4 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)]"
+              className="min-h-[44px] py-2.5 px-4 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)]"
             >
               Cancel
             </button>

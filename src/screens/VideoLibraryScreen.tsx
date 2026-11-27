@@ -11,7 +11,6 @@ import {
   Trash2,
   ExternalLink,
   Clock,
-  Sparkles,
   BookOpen,
   CheckCircle,
   Timer,
@@ -419,7 +418,7 @@ export const VideoLibraryScreen: React.FC = () => {
                     ) : null}
                     {vid.linkedDomainId && (
                       <span className="text-[11px] px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--ok)] font-medium inline-flex items-center gap-1">
-                        <Sparkles className="w-3 h-3 stroke-[1.75]" />
+                        <BookOpen className="w-3 h-3 stroke-[1.75]" />
                         <span>{(state.connectedDomains || []).find(d => d.id === vid.linkedDomainId)?.name || 'Domain'}</span>
                       </span>
                     )}
@@ -514,7 +513,7 @@ export const VideoLibraryScreen: React.FC = () => {
             {/* Domain Linker */}
             <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs">
               <span className="text-[11px] font-medium text-[var(--text-2)] flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ok)]" />
+                <BookOpen className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ok)]" />
                 <span>Linked Domain:</span>
               </span>
               <select

@@ -13,13 +13,13 @@ interface UniversalTagPickerProps {
 }
 
 const COLOR_PALETTE = [
-  '#3D7A5A', // Sage Green (--cat-green)
-  '#4E6E8E', // Slate Blue (--cat-blue)
-  '#B86A36', // Warm Amber (--cat-amber)
-  '#6E5A8A', // Muted Plum (--cat-purple)
-  '#A65252', // Soft Crimson (--cat-red)
-  '#FF7A45', // Ember (--ember)
-  '#7B7870', // Warm Neutral (--cat-neutral)
+  'var(--cat-body)',
+  'var(--cat-mind)',
+  'var(--cat-work)',
+  'var(--cat-learn)',
+  'var(--cat-people)',
+  'var(--ember)',
+  'var(--cat-rest)',
 ];
 
 export const UniversalTagPicker: React.FC<UniversalTagPickerProps> = ({
@@ -85,7 +85,7 @@ export const UniversalTagPicker: React.FC<UniversalTagPickerProps> = ({
           <Tag className="w-3.5 h-3.5" />
           <span>Tags & Labels</span>
           {selectedTagIds.length > 0 && (
-            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-[var(--surface-sunken)] text-[var(--ok)] text-[10px] tabular-nums">
+            <span className="ml-1 px-1.5 py-0.5 rounded-lg bg-[var(--surface-sunken)] text-[var(--ok)] text-[10px] tabular-nums">
               {selectedTagIds.length}
             </span>
           )}
@@ -95,7 +95,7 @@ export const UniversalTagPicker: React.FC<UniversalTagPickerProps> = ({
           <button
             type="button"
             onClick={() => setIsCreating(true)}
-            className="min-h-[44px] flex items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:opacity-85 transition-opacity px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)]"
+            className="min-h-[44px] flex items-center gap-1 text-xs font-semibold text-[var(--ember-text)] hover:opacity-85 transition-opacity px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)]"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New Tag</span>
@@ -115,7 +115,7 @@ export const UniversalTagPicker: React.FC<UniversalTagPickerProps> = ({
               type="button"
               onClick={() => setIsCreating(false)}
               aria-label="Close new tag form"
-              className="min-w-[44px] min-h-[44px] rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]"
+              className="min-w-[44px] min-h-[44px] rounded-lg flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text)]"
             >
               <X className="w-4 h-4" />
             </button>
@@ -123,31 +123,31 @@ export const UniversalTagPicker: React.FC<UniversalTagPickerProps> = ({
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-[10px] text-[var(--text-muted)] mb-1">Tag Name</label>
+              <label className="block text-[10px] text-[var(--text-2)] mb-1">Tag Name</label>
               <input
                 type="text"
                 value={newTagName}
                 onChange={e => setNewTagName(e.target.value)}
                 placeholder="e.g. Deep Work, Leg Day"
-                className="w-full min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] text-xs placeholder:text-[var(--text-dim)] focus:outline-none focus:border-[var(--accent)]"
+                className="w-full min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] text-xs placeholder:text-[var(--text-3)] focus:outline-none focus:border-[var(--ember)]"
                 autoFocus
               />
             </div>
             <div>
-              <label className="block text-[10px] text-[var(--text-muted)] mb-1">Category</label>
+              <label className="block text-[10px] text-[var(--text-2)] mb-1">Category</label>
               <input
                 type="text"
                 value={newTagCategory}
                 onChange={e => setNewTagCategory(e.target.value)}
                 placeholder="e.g. Focus, Fitness"
-                className="w-full min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] text-xs placeholder:text-[var(--text-dim)] focus:outline-none focus:border-[var(--accent)]"
+                className="w-full min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] text-xs placeholder:text-[var(--text-3)] focus:outline-none focus:border-[var(--ember)]"
               />
             </div>
           </div>
 
           {/* Color Swatches */}
           <div>
-            <label className="block text-[10px] text-[var(--text-muted)] mb-1.5">Accent Color</label>
+            <label className="block text-[10px] text-[var(--text-2)] mb-1.5">Accent Color</label>
             <div className="flex items-center gap-1.5 flex-wrap">
               {COLOR_PALETTE.map(c => (
                 <button
@@ -170,7 +170,7 @@ export const UniversalTagPicker: React.FC<UniversalTagPickerProps> = ({
             <button
               type="button"
               onClick={() => setIsCreating(false)}
-              className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-muted)] hover:text-[var(--text)] font-semibold"
+              className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] font-semibold"
             >
               Cancel
             </button>
@@ -197,13 +197,11 @@ export const UniversalTagPicker: React.FC<UniversalTagPickerProps> = ({
                 aria-pressed={isSelected}
                 className={`min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-colors border ${
                   isSelected
-                    ? 'border-2 font-semibold'
-                    : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-muted)] hover:border-[var(--line-strong)]'
+                    ? 'border-2 font-semibold text-[var(--text)] bg-[var(--surface-sunken)]'
+                    : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:border-[var(--line-strong)]'
                 }`}
                 style={{
                   borderColor: isSelected ? tag.color : undefined,
-                  backgroundColor: isSelected ? `${tag.color}20` : undefined,
-                  color: isSelected ? tag.color : undefined
                 }}
               >
                 <span
@@ -217,7 +215,7 @@ export const UniversalTagPicker: React.FC<UniversalTagPickerProps> = ({
                 <button
                   type="button"
                   onClick={() => deleteSharedTag(tag.id)}
-                  className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-dim)] hover:text-[var(--danger)] flex items-center justify-center"
+                  className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-2)] hover:text-[var(--danger)] flex items-center justify-center"
                   title="Delete unused tag"
                   aria-label={`Delete unused tag ${tag.name}`}
                 >
@@ -229,7 +227,7 @@ export const UniversalTagPicker: React.FC<UniversalTagPickerProps> = ({
         })}
 
         {filteredTags.length === 0 && !isCreating && (
-          <p className="text-[11px] text-[var(--text-muted)] italic py-1">
+          <p className="text-[11px] text-[var(--text-2)] italic py-1">
             No tags found. Click "+ New Tag" to create one.
           </p>
         )}

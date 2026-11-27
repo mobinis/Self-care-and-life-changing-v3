@@ -119,7 +119,7 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({ onOpenBreathPacer, onO
             <Wind className="w-5 h-5 stroke-[1.75] text-[var(--text)] mb-2" />
             <div>
               <div className="text-xs font-medium text-[var(--text)]">Breath Pacer</div>
-              <div className="text-[11px] text-[var(--text-2)] truncate mt-0.5">4-4-4-4 box breathing</div>
+              <div className="text-[11px] text-[var(--text-2)] truncate mt-0.5">Cyclic sighing, coherence & box</div>
             </div>
           </button>
 
@@ -167,7 +167,7 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({ onOpenBreathPacer, onO
             <Download className="w-5 h-5 stroke-[1.75] text-[var(--text)] mb-2" />
             <div>
               <div className="text-xs font-medium text-[var(--text)]">Downloads Hub</div>
-              <div className="text-[11px] text-[var(--text-2)] truncate mt-0.5">APK & project backups</div>
+              <div className="text-[11px] text-[var(--text-2)] truncate mt-0.5">Offline app, source & backups</div>
             </div>
           </button>
         </div>

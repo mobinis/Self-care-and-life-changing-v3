@@ -264,7 +264,7 @@ export const TimeBlockingView: React.FC = () => {
   // New custom category form
   const [newCatName, setNewCatName] = useState('');
   const [newCatIcon, setNewCatIcon] = useState('•');
-  const [newCatColor, setNewCatColor] = useState('#E4572E');
+  const [newCatColor, setNewCatColor] = useState('var(--ember)');
 
   // Assign slot modal for mobile
   const [assigningTask, setAssigningTask] = useState<TimeBlockTask | null>(null);

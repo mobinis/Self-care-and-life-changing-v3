@@ -191,25 +191,25 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
       aria-labelledby="offline-copilot-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80"
     >
-      <div className="relative w-full max-w-2xl h-[92vh] max-h-[820px] flex flex-col rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] overflow-hidden">
+      <div className="relative w-full max-w-2xl h-[92vh] max-h-[820px] flex flex-col rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] text-[var(--text)] overflow-hidden">
         {/* 1. Header */}
-        <div className="p-4 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
+        <div className="p-4 border-b border-[var(--line)] bg-[var(--surface)]">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-[var(--bg-raised)] border border-[var(--primary)] text-[var(--primary)] flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--primary)] text-[var(--primary)] flex items-center justify-center shrink-0">
                 <Bot className="w-5 h-5" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 id="offline-copilot-title" className="text-base font-semibold tracking-tight text-[var(--text-primary)]">
+                  <h2 id="offline-copilot-title" className="text-base font-semibold tracking-tight text-[var(--text)]">
                     Local Command Helper
                   </h2>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-[var(--bg-raised)] text-[var(--good)] border border-[var(--good)]">
+                  <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold uppercase bg-[var(--surface-sunken)] text-[var(--ok)] border border-[var(--ok)]">
                     Offline
                   </span>
                 </div>
-                <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)] mt-0.5">
-                  <span className="truncate max-w-[220px] font-medium text-[var(--text-primary)]">
+                <div className="flex items-center gap-2 text-[11px] text-[var(--text-2)] mt-0.5">
+                  <span className="truncate max-w-[220px] font-medium text-[var(--text)]">
                     {activeModel.family} ({activeModel.quantization})
                   </span>
                   <span>•</span>
@@ -222,14 +222,14 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close modal"
-              className="min-w-[44px] min-h-[44px] rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors shrink-0"
+              className="min-w-[44px] min-h-[44px] rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center transition-colors shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
           {/* Sub-Navigation Tabs */}
-          <div className="flex items-center gap-1.5 mt-3 pt-2 border-t border-[var(--border-subtle)] overflow-x-auto">
+          <div className="flex items-center gap-1.5 mt-3 pt-2 border-t border-[var(--line)] overflow-x-auto">
             <button
               type="button"
               onClick={() => {
@@ -239,13 +239,13 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
               className={`flex-1 min-h-[44px] px-3 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap border ${
                 activeTabMode === 'chat'
                   ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
-                  : 'bg-[var(--bg-raised)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
               }`}
             >
               <Bot className="w-3.5 h-3.5" />
               <span>Command Chat</span>
               {(state.aiChatHistory?.length || 0) > 0 && (
-                <span className="px-1.5 py-0.5 rounded-md bg-[var(--bg-canvas)] text-[var(--text-primary)] text-[10px] tabular-nums">
+                <span className="px-1.5 py-0.5 rounded-md bg-[var(--surface)] text-[var(--text)] text-[10px] tabular-nums">
                   {state.aiChatHistory.length}
                 </span>
               )}
@@ -260,7 +260,7 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
               className={`flex-1 min-h-[44px] px-3 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap border ${
                 activeTabMode === 'models'
                   ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
-                  : 'bg-[var(--bg-raised)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
               }`}
             >
               <Cpu className="w-3.5 h-3.5" />
@@ -276,7 +276,7 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
               className={`flex-1 min-h-[44px] px-3 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap border ${
                 activeTabMode === 'downloads'
                   ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
-                  : 'bg-[var(--bg-raised)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
               }`}
             >
               <Download className="w-3.5 h-3.5" />
@@ -289,24 +289,24 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
         {activeTabMode === 'models' && (
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {smartRecommendation && (
-              <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--primary)]">
+              <div className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--primary)]">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Cpu className="w-4 h-4 text-[var(--warn)]" />
-                    <span className="text-xs font-semibold uppercase tracking-wider text-[var(--good)]">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-[var(--ok)]">
                       Device Hardware Profile
                     </span>
                   </div>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--warn)] font-semibold border border-[var(--warn)]">
+                  <span className="text-[10px] px-2 py-0.5 rounded-lg bg-[var(--surface-raised)] text-[var(--warn)] font-semibold border border-[var(--warn)]">
                     {smartRecommendation.badge}
                   </span>
                 </div>
 
-                <p className="text-xs text-[var(--text-primary)] mt-2 leading-relaxed">
+                <p className="text-xs text-[var(--text)] mt-2 leading-relaxed">
                   {smartRecommendation.rationale}
                 </p>
 
-                <div className="flex items-center gap-2 mt-3 pt-2.5 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)] flex-wrap tabular-nums">
+                <div className="flex items-center gap-2 mt-3 pt-2.5 border-t border-[var(--line)] text-[11px] text-[var(--text-2)] flex-wrap tabular-nums">
                   <span>RAM: ~{hardwareInfo?.deviceMemoryGb || 4} GB</span>
                   <span>•</span>
                   <span>CPU: {hardwareInfo?.cpuCores || 4} Cores</span>
@@ -318,10 +318,10 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
 
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-2)]">
                   Built-In Engine &amp; External Reference Specs
                 </h3>
-                <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                <span className="text-[11px] text-[var(--text-2)] tabular-nums">
                   1 Built-In • {modelsList.length - 1} External
                 </span>
               </div>
@@ -335,39 +335,39 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
                     key={model.id}
                     className={`p-4 rounded-2xl border transition-colors ${
                       isCurrentActive
-                        ? 'border-[var(--primary)] bg-[var(--bg-raised)]'
-                        : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
+                        ? 'border-[var(--primary)] bg-[var(--surface-sunken)]'
+                        : 'border-[var(--line)] bg-[var(--surface-raised)]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="text-sm font-semibold text-[var(--text-primary)]">
+                          <h4 className="text-sm font-semibold text-[var(--text)]">
                             {model.name}
                           </h4>
                           {isBuiltIn ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-[var(--primary)] text-[var(--on-primary)]">
+                            <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold uppercase bg-[var(--primary)] text-[var(--on-primary)]">
                               Active Built-In
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-[var(--bg-canvas)] text-[var(--warn)] border border-[var(--warn)]">
+                            <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold uppercase bg-[var(--surface)] text-[var(--warn)] border border-[var(--warn)]">
                               External Spec
                             </span>
                           )}
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--bg-canvas)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--surface)] text-[var(--text-2)] border border-[var(--line)]">
                             {model.quantization}
                           </span>
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--bg-canvas)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--surface)] text-[var(--text-2)] border border-[var(--line)]">
                             {model.sizeLabel}
                           </span>
                         </div>
 
-                        <p className="text-xs text-[var(--text-muted)] mt-1.5 leading-relaxed">
+                        <p className="text-xs text-[var(--text-2)] mt-1.5 leading-relaxed">
                           {model.description}
                         </p>
 
-                        <div className="flex items-center gap-3 mt-2.5 text-[11px] text-[var(--text-muted)] flex-wrap tabular-nums">
-                          <span className="text-[var(--good)] font-semibold flex items-center gap-1">
+                        <div className="flex items-center gap-3 mt-2.5 text-[11px] text-[var(--text-2)] flex-wrap tabular-nums">
+                          <span className="text-[var(--ok)] font-semibold flex items-center gap-1">
                             <Target className="w-3.5 h-3.5" />
                             <span>{model.recommendedFor}</span>
                           </span>
@@ -377,13 +377,13 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 mt-3.5 pt-2.5 border-t border-[var(--border-subtle)] flex-wrap">
+                    <div className="flex items-center justify-between gap-2 mt-3.5 pt-2.5 border-t border-[var(--line)] flex-wrap">
                       <div className="flex items-center gap-3">
                         <a
                           href={model.huggingFaceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-h-[44px] px-2 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center gap-1"
+                          className="min-h-[44px] px-2 text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)] flex items-center gap-1"
                         >
                           <span>Hugging Face</span>
                           <ExternalLink className="w-3.5 h-3.5" />
@@ -393,7 +393,7 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
                             href={model.weightsUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="min-h-[44px] px-2 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center gap-1"
+                            className="min-h-[44px] px-2 text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)] flex items-center gap-1"
                           >
                             <span>Safetensors</span>
                             <ExternalLink className="w-3.5 h-3.5" />
@@ -406,7 +406,7 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
                           <button
                             type="button"
                             onClick={() => handleSelectModel(model)}
-                            className="min-h-[44px] px-3.5 rounded-xl bg-[var(--bg-canvas)] border border-[var(--good)] text-xs font-semibold text-[var(--good)] flex items-center gap-1.5"
+                            className="min-h-[44px] px-3.5 rounded-xl bg-[var(--surface)] border border-[var(--ok)] text-xs font-semibold text-[var(--ok)] flex items-center gap-1.5"
                           >
                             <Check className="w-3.5 h-3.5" />
                             <span>Running On-Device</span>
@@ -416,7 +416,7 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
                             href={model.huggingFaceUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="min-h-[44px] px-3.5 rounded-xl bg-[var(--bg-canvas)] hover:border-[var(--primary)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                            className="min-h-[44px] px-3.5 rounded-xl bg-[var(--surface)] hover:border-[var(--primary)] border border-[var(--line)] text-[var(--text)] text-xs font-semibold flex items-center gap-1.5 transition-colors"
                           >
                             <ExternalLink className="w-3.5 h-3.5 text-[var(--warn)]" />
                             <span>Inspect External Weights</span>
@@ -434,20 +434,20 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
         {/* 3. TAB CONTENT: EXPORTS & GUIDES */}
         {activeTabMode === 'downloads' && (
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            <div className="p-4 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] space-y-3">
+            <div className="p-4 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Share2 className="w-4 h-4 text-[var(--good)]" />
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
+                  <Share2 className="w-4 h-4 text-[var(--ok)]" />
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text)]">
                     Export Active Command Session
                   </h3>
                 </div>
-                <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                <span className="text-[11px] text-[var(--text-2)] tabular-nums">
                   {state.aiChatHistory?.length || 0} messages
                 </span>
               </div>
 
-              <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+              <p className="text-xs text-[var(--text-2)] leading-relaxed">
                 Download your offline command transcript and execution logs formatted as Markdown or structured JSON.
               </p>
 
@@ -463,7 +463,7 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
                 <button
                   type="button"
                   onClick={() => handleExportChat('json')}
-                  className="min-h-[44px] px-4 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--primary)] text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                  className="min-h-[44px] px-4 rounded-xl bg-[var(--surface-raised)] border border-[var(--line)] text-[var(--text)] hover:border-[var(--primary)] text-xs font-semibold flex items-center gap-1.5 transition-colors"
                 >
                   <Database className="w-3.5 h-3.5" />
                   <span>Export JSON (.json)</span>
@@ -473,10 +473,10 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
 
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-2)]">
                   Offline Templates &amp; Guides
                 </h3>
-                <span className="text-[11px] text-[var(--text-muted)]">
+                <span className="text-[11px] text-[var(--text-2)]">
                   Uses your local records
                 </span>
               </div>
@@ -484,23 +484,23 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
               {AI_SUGGESTED_RESOURCES.map(res => (
                 <div
                   key={res.id}
-                  className="p-4 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] space-y-2.5"
+                  className="p-4 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] space-y-2.5"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h4 className="text-xs font-semibold text-[var(--text-primary)]">
+                        <h4 className="text-xs font-semibold text-[var(--text)]">
                           {res.title}
                         </h4>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase bg-[var(--bg-surface)] text-[var(--good)] border border-[var(--good)]">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase bg-[var(--surface-raised)] text-[var(--ok)] border border-[var(--ok)]">
                           {res.category}
                         </span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--surface-raised)] text-[var(--text-2)] border border-[var(--line)]">
                           {res.format.toUpperCase()}
                         </span>
                       </div>
 
-                      <p className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed">
+                      <p className="text-xs text-[var(--text-2)] mt-1 leading-relaxed">
                         {res.description}
                       </p>
 
@@ -508,7 +508,7 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
                         {res.tags.map(t => (
                           <span
                             key={t}
-                            className="px-2 py-0.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[10px] text-[var(--text-muted)] font-medium"
+                            className="px-2 py-0.5 rounded-md bg-[var(--surface-raised)] border border-[var(--line)] text-[10px] text-[var(--text-2)] font-medium"
                           >
                             #{t}
                           </span>
@@ -527,13 +527,13 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
                   </div>
 
                   {res.externalGuideUrl && (
-                    <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                    <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between text-[11px] text-[var(--text-2)]">
                       <span>Source documentation &amp; research</span>
                       <a
                         href={res.externalGuideUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="min-h-[44px] px-2 font-semibold hover:text-[var(--good)] flex items-center gap-1"
+                        className="min-h-[44px] px-2 font-semibold hover:text-[var(--ok)] flex items-center gap-1"
                       >
                         <span>Learn More</span>
                         <ExternalLink className="w-3 h-3" />
@@ -550,15 +550,15 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
         {activeTabMode === 'chat' && (
           <>
             {/* Quick Tool Launchers */}
-            <div className="p-2.5 bg-[var(--bg-canvas)] border-b border-[var(--border-subtle)] overflow-x-auto">
+            <div className="p-2.5 bg-[var(--surface)] border-b border-[var(--line)] overflow-x-auto">
               <div className="flex items-center gap-2 min-w-max">
-                <span className="text-[10px] uppercase font-semibold text-[var(--text-muted)] px-1">
+                <span className="text-[10px] uppercase font-semibold text-[var(--text-2)] px-1">
                   Offline Tools:
                 </span>
                 <button
                   type="button"
                   onClick={() => handleQuickTool('block')}
-                  className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--primary)] flex items-center gap-1.5"
+                  className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[11px] font-semibold text-[var(--text)] hover:border-[var(--primary)] flex items-center gap-1.5"
                 >
                   <Clock className="w-3.5 h-3.5 text-[var(--warn)]" />
                   <span>Schedule 10 AM</span>
@@ -566,23 +566,23 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
                 <button
                   type="button"
                   onClick={() => handleQuickTool('workout')}
-                  className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--primary)] flex items-center gap-1.5"
+                  className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[11px] font-semibold text-[var(--text)] hover:border-[var(--primary)] flex items-center gap-1.5"
                 >
-                  <Dumbbell className="w-3.5 h-3.5 text-[var(--good)]" />
+                  <Dumbbell className="w-3.5 h-3.5 text-[var(--ok)]" />
                   <span>Log Pullups</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleQuickTool('dump')}
-                  className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--primary)] flex items-center gap-1.5"
+                  className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[11px] font-semibold text-[var(--text)] hover:border-[var(--primary)] flex items-center gap-1.5"
                 >
-                  <Inbox className="w-3.5 h-3.5 text-[var(--info)]" />
+                  <Inbox className="w-3.5 h-3.5 text-[var(--cat-mind)]" />
                   <span>Brain Dump</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleQuickTool('breakdown')}
-                  className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--primary)] flex items-center gap-1.5"
+                  className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[11px] font-semibold text-[var(--text)] hover:border-[var(--primary)] flex items-center gap-1.5"
                 >
                   <Layers className="w-3.5 h-3.5 text-[var(--ember)]" />
                   <span>Planche Goal</span>
@@ -590,7 +590,7 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
                 <button
                   type="button"
                   onClick={() => handleQuickTool('reset')}
-                  className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--primary)] flex items-center gap-1.5"
+                  className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[11px] font-semibold text-[var(--text)] hover:border-[var(--primary)] flex items-center gap-1.5"
                 >
                   <Shield className="w-3.5 h-3.5 text-[var(--warn)]" />
                   <span>Reset Mode</span>
@@ -598,7 +598,7 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
                 <button
                   type="button"
                   onClick={() => handleQuickTool('skill')}
-                  className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--primary)] flex items-center gap-1.5"
+                  className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[11px] font-semibold text-[var(--text)] hover:border-[var(--primary)] flex items-center gap-1.5"
                 >
                   <Award className="w-3.5 h-3.5 text-[var(--warn)]" />
                   <span>Level Up</span>
@@ -608,18 +608,18 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
 
             {/* Chat Thread */}
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              <div className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex items-center justify-between gap-3 text-xs flex-wrap">
-                <div className="flex items-center gap-2 text-[var(--text-muted)]">
-                  <ShieldCheck className="w-4 h-4 text-[var(--good)] shrink-0" />
+              <div className="p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-between gap-3 text-xs flex-wrap">
+                <div className="flex items-center gap-2 text-[var(--text-2)]">
+                  <ShieldCheck className="w-4 h-4 text-[var(--ok)] shrink-0" />
                   <span>
-                    Active Engine: <strong className="text-[var(--text-primary)]">{activeModel.name}</strong> ({activeModel.quantization}). 100% on-device.
+                    Active Engine: <strong className="text-[var(--text)]">{activeModel.name}</strong> ({activeModel.quantization}). 100% on-device.
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setActiveTabMode('models')}
-                    className="min-h-[44px] px-2 text-xs font-semibold text-[var(--good)] hover:underline"
+                    className="min-h-[44px] px-2 text-xs font-semibold text-[var(--ok)] hover:underline"
                   >
                     Engine Info
                   </button>
@@ -629,14 +629,14 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
                         <button
                           type="button"
                           onClick={handleClearHistory}
-                          className="min-h-[44px] px-3 rounded-xl bg-[var(--danger)] text-white text-xs font-semibold"
+                          className="min-h-[44px] px-3 rounded-xl bg-[var(--danger)] text-[var(--on-primary)] text-xs font-semibold"
                         >
                           Confirm Clear
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmClearHistory(false)}
-                          className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)]"
+                          className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-raised)] border border-[var(--line)] text-xs font-semibold text-[var(--text-2)]"
                         >
                           Cancel
                         </button>
@@ -646,7 +646,7 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
                         type="button"
                         onClick={handleClearHistory}
                         aria-label="Clear chat history"
-                        className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-muted)] hover:text-[var(--danger)] flex items-center justify-center"
+                        className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-2)] hover:text-[var(--danger)] flex items-center justify-center"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -655,15 +655,15 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
               </div>
 
               {(!state.aiChatHistory || state.aiChatHistory.length === 0) && (
-                <div className="py-8 px-4 rounded-3xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-center space-y-3">
-                  <div className="w-12 h-12 mx-auto rounded-2xl bg-[var(--bg-surface)] border border-[var(--primary)] text-[var(--primary)] flex items-center justify-center">
+                <div className="py-8 px-4 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] text-center space-y-3">
+                  <div className="w-12 h-12 mx-auto rounded-2xl bg-[var(--surface-raised)] border border-[var(--primary)] text-[var(--primary)] flex items-center justify-center">
                     <Bot className="w-6 h-6" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                    <h3 className="text-sm font-semibold text-[var(--text)]">
                       Local Command Helper Ready
                     </h3>
-                    <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto mt-1 leading-relaxed">
+                    <p className="text-xs text-[var(--text-2)] max-w-sm mx-auto mt-1 leading-relaxed">
                       Enter quick commands or choose a tool chip above to schedule time blocks, log exercises, capture notes, or enable Reset Day.
                     </p>
                   </div>
@@ -679,24 +679,24 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
                     className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                       msg.isUser
                         ? 'bg-[var(--warn)] text-black'
-                        : 'bg-[var(--bg-raised)] text-[var(--good)] border border-[var(--border-subtle)]'
+                        : 'bg-[var(--surface-sunken)] text-[var(--ok)] border border-[var(--line)]'
                     }`}
                   >
                     {msg.isUser ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
                   </div>
 
                   <div
-                    className={`max-w-[82%] p-3.5 rounded-3xl text-xs space-y-2 ${
+                    className={`max-w-[82%] p-3.5 rounded-2xl text-xs space-y-2 ${
                       msg.isUser
                         ? 'bg-[var(--warn)] text-black font-semibold'
-                        : 'bg-[var(--bg-raised)] text-[var(--text-primary)] border border-[var(--border-subtle)]'
+                        : 'bg-[var(--surface-sunken)] text-[var(--text)] border border-[var(--line)]'
                     }`}
                   >
                     <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>
 
                     {msg.toolItems && msg.toolItems.length > 0 && (
-                      <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5">
-                        <span className="text-[10px] uppercase font-mono font-semibold text-[var(--good)] flex items-center gap-1">
+                      <div className="pt-2 border-t border-[var(--line)] space-y-1.5">
+                        <span className="text-[10px] uppercase font-mono font-semibold text-[var(--ok)] flex items-center gap-1">
                           <CheckCircle2 className="w-3 h-3" />
                           <span>Executed Local Tool:</span>
                         </span>
@@ -704,7 +704,7 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
                           {msg.toolItems.map(item => (
                             <div
                               key={item.id}
-                              className="px-2.5 py-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--text-primary)] flex items-center gap-1.5"
+                              className="px-2.5 py-1 rounded-xl bg-[var(--surface-raised)] border border-[var(--line)] text-[11px] font-semibold text-[var(--text)] flex items-center gap-1.5"
                             >
                               {item.emoji && <span>{item.emoji}</span>}
                               <span>{item.label}</span>
@@ -719,10 +719,10 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
 
               {isProcessing && (
                 <div className="flex gap-3 items-center">
-                  <div className="w-9 h-9 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[var(--good)] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--ok)] flex items-center justify-center shrink-0">
                     <Bot className="w-4 h-4" />
                   </div>
-                  <div className="px-4 py-3 rounded-3xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-muted)]">
+                  <div className="px-4 py-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text-2)]">
                     Processing command...
                   </div>
                 </div>
@@ -732,7 +732,7 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
             </div>
 
             {/* Input Bar */}
-            <div className="p-3 bg-[var(--bg-canvas)] border-t border-[var(--border-subtle)]">
+            <div className="p-3 bg-[var(--surface)] border-t border-[var(--line)]">
               <form
                 onSubmit={e => {
                   e.preventDefault();
@@ -745,7 +745,7 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
                   value={inputPrompt}
                   onChange={e => setInputPrompt(e.target.value)}
                   placeholder="Schedule block, log reps, capture thought, or toggle reset mode..."
-                  className="flex-1 min-h-[44px] px-4 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:outline-hidden"
+                  className="flex-1 min-h-[44px] px-4 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder:text-[var(--text-2)] focus:border-[var(--primary)] focus:outline-hidden"
                 />
                 <button
                   type="submit"

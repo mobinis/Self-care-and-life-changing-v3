@@ -33,7 +33,7 @@ async function generate() {
     .toFile(path.resolve(rootDir, 'public/apple-touch-icon.png'));
   console.log('Generated public/apple-touch-icon.png');
 
-  // Maskable 512x512 with 15% safe-zone margin (inner icon 384x384 placed on solid #1E241B background)
+  // Maskable 512x512 with 15% safe-zone margin (inner icon 384x384 placed on solid #F6F5F2 background)
   const innerIcon = await sharp(svgBuffer)
     .resize(384, 384)
     .png()
@@ -44,7 +44,7 @@ async function generate() {
       width: 512,
       height: 512,
       channels: 4,
-      background: { r: 0x1E, g: 0x24, b: 0x1B, alpha: 1.0 }
+      background: { r: 0xF6, g: 0xF5, b: 0xF2, alpha: 1.0 }
     }
   })
     .composite([{ input: innerIcon, top: 64, left: 64 }])

@@ -37,11 +37,10 @@ function resolveDeliverable(fileName: string): {
   const candidates = isApk
     ? [
         path.resolve(__dirname, 'android/app/build/outputs/apk/debug/app-debug.apk'),
-        path.resolve(__dirname, 'public/downloads/BloomQuest-v5.apk'),
+        path.resolve(__dirname, 'public/downloads/Cairn-v3.5.0-release.apk'),
         path.resolve(__dirname, 'app/build/outputs/apk/release/app-release.apk'),
         path.resolve(__dirname, 'app/build/outputs/apk/debug/app-debug.apk'),
         path.resolve(__dirname, 'app/build/outputs/apk/debug', safeBase),
-        path.resolve(__dirname, 'public/downloads/BloomQuest-Restored-Checkpoint.apk'),
         path.resolve(__dirname, 'public/downloads', safeBase)
       ]
     : [
@@ -71,14 +70,10 @@ function resolveDeliverable(fileName: string): {
 }
 
 const ALLOWED_DOWNLOAD_FILES = new Set([
-  'BloomQuest-v3.4.0-debug.apk',
-  'BloomQuest-latest-debug.apk',
-  'SelfCareHero-v3.0.0-rebootfix-b4-tester-debug.apk',
-  'BloomQuest-v5.apk',
-  'BloomQuest-Restored-Checkpoint.apk',
-  'BloomQuest-v2.5.0.apk',
-  'BloomQuest-Restored-Checkpoint-Android.zip',
-  'bloomquest-release.zip',
+  'Cairn-v3.5.0-Offline-Web.zip',
+  'Cairn-v3.5.0-Complete-Release.zip',
+  'Cairn-v3.5.0-debug.apk',
+  'Cairn-v3.5.0-release.apk',
   'mirrors.json',
   'README.txt'
 ]);
@@ -93,11 +88,11 @@ export default defineConfig({
       includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png', 'favicon.png'],
       manifest: {
         id: '/',
-        name: 'BloomQuest',
-        short_name: 'BloomQuest',
-        description: 'Offline mindful companion for habit mastery, deep focus, skill progression, and personal growth.',
-        theme_color: '#87A96B',
-        background_color: '#1E241B',
+        name: 'Cairn',
+        short_name: 'Cairn',
+        description: 'Small stones, steady days. Offline behavioral companion for repeatable life systems, time blocking, active recall, and daily reflection.',
+        theme_color: '#E4572E',
+        background_color: '#0C0C0C',
         display: 'standalone',
         start_url: '/',
         scope: '/',
@@ -156,8 +151,10 @@ export default defineConfig({
           }
 
           if (cleanUrl === '/api/apk-status') {
-            const apkResolution = resolveDeliverable('BloomQuest-v5.apk');
-            const zipResolution = resolveDeliverable('BloomQuest-Restored-Checkpoint-Android.zip');
+            const apkResolution = resolveDeliverable('Cairn-v3.5.0-release.apk');
+            const debugApkResolution = resolveDeliverable('Cairn-v3.5.0-debug.apk');
+            const zipResolution = resolveDeliverable('Cairn-v3.5.0-Complete-Release.zip');
+            const webZipResolution = resolveDeliverable('Cairn-v3.5.0-Offline-Web.zip');
             const mirrors = readMirrorsConfig();
 
             res.writeHead(200, {
@@ -166,14 +163,25 @@ export default defineConfig({
               'Cache-Control': 'no-store'
             });
             res.end(JSON.stringify({
+              app: 'Cairn',
+              version: '3.5.0',
               apkAvailable: apkResolution.exists,
-              apkFileName: 'BloomQuest-v5.apk',
+              apkFileName: 'Cairn-v3.5.0-release.apk',
               apkSize: apkResolution.fileSize,
               apkSha256: apkResolution.sha256,
-              apkDownloadUrl: '/downloads/BloomQuest-v5.apk',
-              legacyDownloadUrl: '/downloads/BloomQuest-Restored-Checkpoint.apk',
+              apkDownloadUrl: '/downloads/Cairn-v3.5.0-release.apk',
+              debugApkAvailable: debugApkResolution.exists,
+              debugApkFileName: 'Cairn-v3.5.0-debug.apk',
+              debugApkSize: debugApkResolution.fileSize,
+              debugApkDownloadUrl: '/downloads/Cairn-v3.5.0-debug.apk',
               zipAvailable: zipResolution.exists,
+              zipFileName: 'Cairn-v3.5.0-Complete-Release.zip',
               zipSize: zipResolution.fileSize,
+              zipDownloadUrl: '/downloads/Cairn-v3.5.0-Complete-Release.zip',
+              webZipAvailable: webZipResolution.exists,
+              webZipFileName: 'Cairn-v3.5.0-Offline-Web.zip',
+              webZipSize: webZipResolution.fileSize,
+              webZipDownloadUrl: '/downloads/Cairn-v3.5.0-Offline-Web.zip',
               mirrors,
               repoUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3',
               actionsUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/build-apk.yml',

@@ -24,7 +24,8 @@ import {
   calculateFocusRewards,
   evaluateFocusOutcome,
   formatTimeRemaining,
-  createInitialFocusSession
+  createInitialFocusSession,
+  getRestorativeBreakRecommendation
 } from '../../utils/focusSessionEngine';
 import { TimeBlockTask } from '../../types';
 
@@ -493,6 +494,28 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
                   className="w-20 min-h-[44px] px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-mono tabular-nums text-[var(--text)] text-right outline-none focus:border-[var(--ember)]"
                 />
               </div>
+
+              {(() => {
+                const breakRec = getRestorativeBreakRecommendation(loggedMinutesInput);
+                return (
+                  <div className="p-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-left flex flex-col gap-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-[var(--ember-text)]">
+                        {breakRec.title}
+                      </span>
+                      <span className="text-[10px] font-mono tabular-nums text-[var(--text-2)]">
+                        {breakRec.breakMinutes}m rest
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[var(--text-2)] leading-relaxed">
+                      {breakRec.guidance}
+                    </p>
+                    <span className="text-[10px] text-[var(--text-2)]">
+                      Basis: {breakRec.citation}
+                    </span>
+                  </div>
+                );
+              })()}
 
               <div className="grid grid-cols-1 gap-2 pt-1">
                 <button

@@ -9,7 +9,6 @@ import {
   X,
   Star,
   Clock,
-  Sparkles,
   ChevronDown,
   ChevronRight,
   Anchor,
@@ -227,7 +226,7 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
             <form onSubmit={handleSaveForm} className="p-4 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line-strong)] flex flex-col gap-3.5">
               <div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
                 <span className="text-xs font-semibold text-[var(--ember-text)] uppercase tracking-wider flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Edit2 className="w-3.5 h-3.5" />
                   <span>{isCreatingNew ? 'Create New Daily Habit' : 'Edit Habit Properties'}</span>
                 </span>
                 <button
@@ -496,7 +495,7 @@ export const EditDailyChecklistModal: React.FC<EditDailyChecklistModalProps> = (
                           type="button"
                           onClick={() => handleConfirmDelete(habit.id)}
                           aria-label={`Confirm delete ${habit.n}`}
-                          className="min-h-[44px] px-2.5 rounded-[10px] bg-[var(--danger)] text-white text-xs font-medium"
+                          className="min-h-[44px] px-2.5 rounded-[10px] bg-[var(--danger)] text-[var(--on-primary)] text-xs font-medium"
                         >
                           Confirm
                         </button>

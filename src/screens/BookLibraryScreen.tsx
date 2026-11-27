@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { BookOpen, Check, Save, Plus, Clock, Calendar, Target, Sparkles, X } from 'lucide-react';
+import { BookOpen, Check, Save, Plus, Clock, Calendar, Target, X } from 'lucide-react';
 import { BookResourceItem } from '../types';
 import { soundManager } from '../utils/soundHaptics';
 import { ReadingSessionModal } from '../components/reading/ReadingSessionModal';
@@ -123,7 +123,7 @@ export const BookLibraryScreen: React.FC = () => {
                       )}
                       {book.linkedDomainId && (
                         <span className="text-[11px] px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] font-medium inline-flex items-center gap-1">
-                          <Sparkles className="w-3 h-3 stroke-[1.75] text-[var(--ok)]" />
+                          <Target className="w-3 h-3 stroke-[1.75] text-[var(--ok)]" />
                           <span>{(state.connectedDomains || []).find(d => d.id === book.linkedDomainId)?.name || 'Domain'}</span>
                         </span>
                       )}
@@ -246,7 +246,7 @@ export const BookLibraryScreen: React.FC = () => {
             {/* Domain Linker */}
             <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs">
               <span className="text-[11px] font-medium text-[var(--text-2)] flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ok)]" />
+                <Target className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ok)]" />
                 <span>Linked Domain:</span>
               </span>
               <select

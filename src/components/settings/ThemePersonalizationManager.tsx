@@ -30,7 +30,7 @@ export const ThemePersonalizationManager: React.FC = () => {
     activePreset: 'ink_ember_default' as CanonicalStylePresetId,
     density: 'comfortable' as LayoutDensity,
     layoutDensity: 'comfortable' as LayoutDensity,
-    desktopLayoutMode: 'phone' as const,
+    desktopLayoutMode: 'wide' as const,
     customAccentColor: null,
     soundTunePreference: 'calm_bell',
     enableHaptics: true,
@@ -40,7 +40,7 @@ export const ThemePersonalizationManager: React.FC = () => {
 
   const currentPresetId = normalizeStylePresetId(personalization.preset || personalization.activePreset);
   const currentDensity = personalization.density || personalization.layoutDensity || 'comfortable';
-  const currentDesktopMode = personalization.desktopLayoutMode === 'wide' ? 'wide' : 'phone';
+  const currentDesktopMode = personalization.desktopLayoutMode === 'phone' ? 'phone' : 'wide';
   const currentPreset = STYLE_PRESETS[currentPresetId] || STYLE_PRESETS.ink_ember_default;
 
   const APP_SCREENS: Array<{ id: string; name: string }> = [
@@ -78,7 +78,7 @@ export const ThemePersonalizationManager: React.FC = () => {
               activePreset: 'ink_ember_default',
               density: 'comfortable',
               layoutDensity: 'comfortable',
-              desktopLayoutMode: 'phone',
+              desktopLayoutMode: 'wide',
               soundTunePreference: 'calm_bell',
               enableHaptics: true,
               screenOverrides: {}
@@ -191,8 +191,8 @@ export const ThemePersonalizationManager: React.FC = () => {
           <div className="grid grid-cols-2 gap-2">
             {(
               [
-                { id: 'phone', label: 'Phone-First (Default)', detail: 'Single calm reading column' },
-                { id: 'wide', label: 'Wide (Desktop)', detail: 'Expanded multi-column width' }
+                { id: 'wide', label: 'Wide (Desktop Default)', detail: 'Balanced multi-column layout' },
+                { id: 'phone', label: 'Compact Column', detail: 'Single calm reading column' }
               ] as const
             ).map(opt => {
               const selected = currentDesktopMode === opt.id;

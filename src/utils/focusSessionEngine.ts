@@ -178,3 +178,60 @@ export function createInitialFocusSession(
     outcome: null
   };
 }
+
+export interface RestorativeBreakRecommendation {
+  breakMinutes: number;
+  urgency: 'light' | 'moderate' | 'essential';
+  title: string;
+  guidance: string;
+  citation: string;
+}
+
+/**
+ * Recommends an ultradian/vigilance restorative break proportional to focused session minutes.
+ * Grounded in Kleitman (1963) Basic Rest-Activity Cycle (~90m peak / 20m recovery)
+ * and Ariga & Lleras (2011) brief mental resets restoring sustained attention.
+ */
+export function getRestorativeBreakRecommendation(
+  minutesCompleted: number
+): RestorativeBreakRecommendation {
+  const mins = Math.max(0, Math.round(minutesCompleted));
+  if (mins >= 90) {
+    return {
+      breakMinutes: 20,
+      urgency: 'essential',
+      title: '20m Non-Screen Ultradian Recovery',
+      guidance:
+        'You exceeded a 90m ultradian crest. Step away from screens, hydrate, and walk or rest your eyes before the next cognitive sprint.',
+      citation: 'Kleitman (1963) Basic Rest-Activity Cycle'
+    };
+  }
+  if (mins >= 50) {
+    return {
+      breakMinutes: 15,
+      urgency: 'moderate',
+      title: '15m Physical & Visual Reset',
+      guidance:
+        'Stand up, look 20+ feet away to relax ocular accommodation, and stretch shoulders for 10–15 minutes.',
+      citation: 'Ariga & Lleras (2011) Vigilance Decrement Reset'
+    };
+  }
+  if (mins >= 20) {
+    return {
+      breakMinutes: 5,
+      urgency: 'light',
+      title: '5m Micro-Break & Posture Check',
+      guidance:
+        'Take two physiological sighs, roll your neck gently, and sip water before starting the next block.',
+      citation: 'Ariga & Lleras (2011) Brief Task-Switch Reset'
+    };
+  }
+  return {
+    breakMinutes: 2,
+    urgency: 'light',
+    title: '2m Breath Reset',
+    guidance: 'Brief exhale-emphasized breathing clears residual task-switching friction.',
+    citation: 'Balban et al. (2023) Physiological Sigh'
+  };
+}
+

@@ -240,7 +240,7 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
       <div className="flex flex-col gap-3">
         {filteredPillarData.map(({ pillar, rootSkills, totalItemsCount }) => {
           const isExpanded = !!expandedPillars[pillar.id];
-          const pillarColor = pillar.color || '#3D7A5A';
+          const pillarColor = pillar.color || 'var(--cat-body)';
 
           const allPillarNodes = getAllDescendants(pillar.id);
           const completedCount = allPillarNodes.filter(n => isCheckedToday(n.id)).length;

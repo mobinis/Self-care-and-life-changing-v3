@@ -161,7 +161,7 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
               <h3 id="contact-modal-title" className="text-sm font-semibold tracking-tight truncate">
                 {contactToEdit ? 'Edit Contact' : 'Add to Relationship Circle'}
               </h3>
-              <p className="text-[11px] text-[var(--text-muted)]">
+              <p className="text-[11px] text-[var(--text-2)]">
                 Set a proactive touchpoint cadence to nurture genuine connection
               </p>
             </div>
@@ -170,7 +170,7 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-sunken)] transition-colors shrink-0"
+            className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--surface-sunken)] transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -179,7 +179,7 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
         {/* Name and Favorite */}
         <div className="flex items-end gap-2">
           <div className="flex-1 flex flex-col gap-1">
-            <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Full Name or Moniker *
             </label>
             <input
@@ -192,7 +192,7 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
           </div>
 
           <div className="flex flex-col gap-1">
-            <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Pin
             </label>
             <button
@@ -206,7 +206,7 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
               className={`min-w-[44px] min-h-[44px] px-3.5 rounded-xl border flex items-center justify-center transition-colors ${
                 isFavorite
                   ? 'bg-[var(--accent)]/15 border-[var(--accent)] text-[var(--accent)]'
-                  : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-muted)]'
+                  : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)]'
               }`}
             >
               <Star className={`w-4 h-4 ${isFavorite ? 'fill-[var(--accent)]' : ''}`} />
@@ -216,7 +216,7 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
 
         {/* Emoji Selector */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+          <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
             Avatar Icon
           </label>
           <div className="flex items-center gap-1.5 flex-wrap">
@@ -245,7 +245,7 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
         {/* Relationship Type & Preferred Channel */}
         <div className="grid grid-cols-2 gap-3">
           <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Relationship
             </label>
             <select
@@ -262,7 +262,7 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Preferred Reach-Out
             </label>
             <select
@@ -282,7 +282,7 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
         {/* Cadence Days Selection */}
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
-            <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Target Touchpoint Cadence
             </label>
             <span className="text-xs font-mono font-semibold text-[var(--ok)] tabular-nums">
@@ -303,7 +303,7 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
                 className={`min-h-[44px] py-1.5 px-2 rounded-xl text-xs font-semibold border transition-colors tabular-nums ${
                   targetCadenceDays === cp.days
                     ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
-                    : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-muted)] hover:border-[var(--line-strong)]'
+                    : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:border-[var(--line-strong)]'
                 }`}
               >
                 {cp.label}
@@ -312,7 +312,7 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
           </div>
 
           <div className="flex items-center gap-2 mt-1">
-            <span className="text-[10px] text-[var(--text-muted)]">Custom Days:</span>
+            <span className="text-[10px] text-[var(--text-2)]">Custom Days:</span>
             <input
               type="number"
               min={1}
@@ -327,7 +327,7 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
 
         {/* Last Check-In Date */}
         <div className="flex flex-col gap-1.5">
-          <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+          <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
             Last Connected Date
           </label>
           <input
@@ -341,7 +341,7 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
         {/* Notes with cursor-preserving timestamp button */}
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
-            <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Context &amp; Interests Notes
             </label>
             <button
@@ -368,7 +368,7 @@ export const RelationshipContactModal: React.FC<RelationshipContactModalProps> =
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)]"
+            className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)]"
           >
             Cancel
           </button>

@@ -130,7 +130,7 @@ describe('Life Systems Pure Selectors (Phase 2)', () => {
     assert.equal(summary.completionPercent, 100);
   });
 
-  it('evaluates recovery_available when missed during day and recoveryAction is set', () => {
+  it('keeps calm afternoon as not_started unless friction, low energy, or a missed cue is explicitly present', () => {
     const system = makeTestSystem({
       preferredTime: 'morning',
       recoveryAction: '5-min deep breathing before bed',
@@ -138,11 +138,18 @@ describe('Life Systems Pure Selectors (Phase 2)', () => {
     const state = SeedData.createInitialState();
     state.ev = [];
 
-    // Afternoon time (15:00) when preferred was morning
-    const summary = computeSystemStatusSummary(system, state, today, {
+    // Calm afternoon without missed cues or low energy stays calm not_started
+    const calmSummary = computeSystemStatusSummary(system, state, today, {
       currentTime: '15:00',
     });
-    assert.equal(summary.status, 'recovery_available');
+    assert.equal(calmSummary.status, 'not_started');
+
+    // When a missed cue or low-energy flag is explicitly present, recovery_available surfaces
+    const recoverySummary = computeSystemStatusSummary(system, state, today, {
+      currentTime: '15:00',
+      hasMissedCue: true,
+    });
+    assert.equal(recoverySummary.status, 'recovery_available');
   });
 
   it('evaluates paused status when system status is paused or archived', () => {

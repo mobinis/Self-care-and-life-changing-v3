@@ -95,8 +95,19 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
     const pan = panRef.current;
     const dpr = window.devicePixelRatio || 1;
 
+    // Resolve Ink & Ember CSS tokens dynamically so canvas adapts cleanly to Light/Dark & themes
+    const rootStyle = getComputedStyle(document.documentElement);
+    const readTok = (name: string, fallback: string) => rootStyle.getPropertyValue(name).trim() || fallback;
+    const bgCanvas = readTok('--surface-sunken', 'rgb(17, 17, 17)');
+    const surfaceColor = readTok('--surface', 'rgb(22, 22, 22)');
+    const emberColor = readTok('--ember', 'rgb(228, 87, 46)');
+    const emberText = readTok('--ember-text', 'rgb(255, 148, 104)');
+    const textColor = readTok('--text', 'rgb(241, 240, 236)');
+    const text2Color = readTok('--text-2', 'rgb(154, 152, 147)');
+    const catBodyColor = readTok('--cat-body', 'rgb(61, 122, 90)');
+
     // Clear background with Ink & Ember sunken surface
-    ctx.fillStyle = '#111111';
+    ctx.fillStyle = bgCanvas;
     ctx.fillRect(0, 0, width, height);
 
     ctx.save();
@@ -176,7 +187,7 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
       if (isSelected) {
         ctx.beginPath();
         ctx.arc(node.x, node.y, node.radius + 5, 0, Math.PI * 2);
-        ctx.strokeStyle = '#FF7A45';
+        ctx.strokeStyle = emberColor;
         ctx.lineWidth = 2.5;
         ctx.stroke();
       }
@@ -184,13 +195,13 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
       // Outer Node Circle Fill
       ctx.beginPath();
       ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
-      ctx.fillStyle = node.color || '#3D7A5A';
+      ctx.fillStyle = node.color || catBodyColor;
       ctx.fill();
 
       // Inner Core Fill
       ctx.beginPath();
       ctx.arc(node.x, node.y, node.radius - 2.5, 0, Math.PI * 2);
-      ctx.fillStyle = node.type === 'center' ? '#1F2A22' : '#161616';
+      ctx.fillStyle = node.type === 'center' ? emberColor : surfaceColor;
       ctx.fill();
 
       // Emoji/glyph in Center
@@ -212,7 +223,7 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
       const textHeight = fontSize + 4;
       const textY = node.y + node.radius + 4;
 
-      ctx.fillStyle = 'rgba(22, 22, 22, 0.9)';
+      ctx.fillStyle = surfaceColor;
       ctx.beginPath();
       ctx.roundRect(
         node.x - textWidth / 2 - 4,
@@ -224,13 +235,13 @@ export const VirtualizedOrbitalCanvas: React.FC<VirtualizedOrbitalCanvasProps> =
       ctx.fill();
 
       // Label text
-      ctx.fillStyle = isSelected ? '#FF9468' : '#F1F0EC';
+      ctx.fillStyle = isSelected ? emberText : textColor;
       ctx.fillText(labelText, node.x, textY + 2);
 
       // Mastery Level for skills
       if (node.type === 'skill' && node.level !== undefined) {
         ctx.font = '500 8px monospace';
-        ctx.fillStyle = '#9A9893';
+        ctx.fillStyle = text2Color;
         ctx.fillText(`Lv.${node.level}/10`, node.x, textY + textHeight + 2);
       }
     });

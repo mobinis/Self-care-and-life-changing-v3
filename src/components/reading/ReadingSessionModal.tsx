@@ -138,21 +138,21 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
       aria-labelledby="reading-session-modal-title"
       className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3.5 sm:p-4"
     >
-      <div className="w-full max-w-lg max-h-[92vh] rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col overflow-hidden text-[var(--text-primary)]">
+      <div className="w-full max-w-lg max-h-[92vh] rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] flex flex-col overflow-hidden text-[var(--text)]">
         {/* Modal Header */}
-        <div className="p-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+        <div className="p-4 border-b border-[var(--line)] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[var(--bg-raised)] border border-[var(--warn)] text-[var(--warn)] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--surface-sunken)] border border-[var(--warn)] text-[var(--warn)] flex items-center justify-center shrink-0">
               <BookOpen className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 id="reading-session-modal-title" className="text-base font-semibold text-[var(--text-primary)] flex items-center gap-1.5 flex-wrap">
+              <h3 id="reading-session-modal-title" className="text-base font-semibold text-[var(--text)] flex items-center gap-1.5 flex-wrap">
                 <span>Log Reading Session</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--bg-raised)] text-[var(--good)] border border-[var(--border-subtle)] font-semibold tabular-nums">
+                <span className="text-[10px] px-2 py-0.5 rounded-lg bg-[var(--surface-sunken)] text-[var(--ok)] border border-[var(--line)] font-semibold tabular-nums">
                   +25 Learn XP
                 </span>
               </h3>
-              <p className="text-[11px] text-[var(--text-muted)]">
+              <p className="text-[11px] text-[var(--text-2)]">
                 Track pages, session duration, reading pace, and quotes
               </p>
             </div>
@@ -165,14 +165,14 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
               soundManager.playChime('click');
               onClose();
             }}
-            className="min-w-[44px] min-h-[44px] rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors shrink-0"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text)] transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Mode Selector Tabs */}
-        <div className="grid grid-cols-2 p-1.5 m-3 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] gap-1.5">
+        <div className="grid grid-cols-2 p-1.5 m-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] gap-1.5">
           <button
             type="button"
             onClick={() => {
@@ -182,7 +182,7 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
             className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-colors ${
               activeMode === 'direct'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                : 'text-[var(--text-2)] hover:text-[var(--text)]'
             }`}
           >
             <Zap className="w-3.5 h-3.5" />
@@ -197,7 +197,7 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
             className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-colors ${
               activeMode === 'timer'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                : 'text-[var(--text-2)] hover:text-[var(--text)]'
             }`}
           >
             <Clock className="w-3.5 h-3.5" />
@@ -209,13 +209,13 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
         <div className="flex-1 overflow-y-auto px-4 pb-4 flex flex-col gap-4">
           {/* Book Selection */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+            <label className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
               Select Book
             </label>
             <select
               value={selectedBookId}
               onChange={e => setSelectedBookId(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)]"
+              className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"
             >
               {state.bookResources.map(book => (
                 <option key={book.id} value={book.id}>
@@ -227,25 +227,25 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
           </div>
 
           {selectedBookId === 'custom' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)]">
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-semibold text-[var(--text-muted)]">Title</label>
+                <label className="text-[10px] font-semibold text-[var(--text-2)]">Title</label>
                 <input
                   type="text"
                   value={customTitle}
                   onChange={e => setCustomTitle(e.target.value)}
                   placeholder="e.g. Deep Work"
-                  className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)]"
+                  className="min-h-[44px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-semibold text-[var(--text-muted)]">Author</label>
+                <label className="text-[10px] font-semibold text-[var(--text-2)]">Author</label>
                 <input
                   type="text"
                   value={customAuthor}
                   onChange={e => setCustomAuthor(e.target.value)}
                   placeholder="e.g. Cal Newport"
-                  className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)]"
+                  className="min-h-[44px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"
                 />
               </div>
             </div>
@@ -253,24 +253,24 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
 
           {/* Book Preview Card */}
           {currentBook && selectedBookId !== 'custom' && (
-            <div className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex items-center justify-between gap-3">
+            <div className="p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="text-3xl shrink-0">{currentBook.coverEmoji}</span>
                 <div className="min-w-0">
-                  <h4 className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                  <h4 className="text-xs font-semibold text-[var(--text)] truncate">
                     {currentBook.title}
                   </h4>
-                  <p className="text-[11px] text-[var(--text-muted)] truncate">
+                  <p className="text-[11px] text-[var(--text-2)] truncate">
                     {currentBook.author} • <span className="text-[var(--warn)]">{currentBook.category}</span>
                   </p>
                 </div>
               </div>
 
               <div className="text-right shrink-0 tabular-nums">
-                <div className="text-xs font-semibold text-[var(--good)]">
+                <div className="text-xs font-semibold text-[var(--ok)]">
                   {Math.round(((currentBook.pagesRead || 0) / (currentBook.totalPages || 1)) * 100)}%
                 </div>
-                <div className="text-[11px] text-[var(--text-muted)]">
+                <div className="text-[11px] text-[var(--text-2)]">
                   {currentBook.pagesRead || 0} / {currentBook.totalPages} pp
                 </div>
               </div>
@@ -279,12 +279,12 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
 
           {/* Live Timer Mode Body */}
           {activeMode === 'timer' && (
-            <div className="flex flex-col items-center justify-center p-6 rounded-3xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] gap-4">
-              <div className="text-[11px] font-semibold tracking-widest uppercase text-[var(--text-muted)]">
+            <div className="flex flex-col items-center justify-center p-6 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] gap-4">
+              <div className="text-[11px] font-semibold tracking-widest uppercase text-[var(--text-2)]">
                 {isTimerRunning ? 'Reading In Progress' : 'Ready To Read'}
               </div>
 
-              <div className="text-5xl font-semibold font-mono tabular-nums text-[var(--text-primary)] tracking-tight">
+              <div className="text-5xl font-semibold font-mono tabular-nums text-[var(--text)] tracking-tight">
                 {formatTimer(elapsedSeconds)}
               </div>
 
@@ -294,7 +294,7 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
                   onClick={handleToggleTimer}
                   className={`min-h-[48px] px-6 rounded-2xl text-xs font-semibold flex items-center gap-2 transition-colors ${
                     isTimerRunning
-                      ? 'bg-[var(--warn)] text-black'
+                      ? 'bg-[var(--warn)] text-[var(--on-primary)]'
                       : 'bg-[var(--primary)] text-[var(--on-primary)]'
                   }`}
                 >
@@ -315,7 +315,7 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
                   type="button"
                   onClick={handleResetTimer}
                   aria-label="Reset timer"
-                  className="min-h-[48px] min-w-[48px] rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors"
+                  className="min-h-[48px] min-w-[48px] rounded-2xl bg-[var(--surface)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center transition-colors"
                 >
                   <RotateCcw className="w-4 h-4" />
                 </button>
@@ -325,8 +325,8 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
 
           {/* Page Range Input */}
           <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5 p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)]">
-              <label className="text-[10px] font-semibold text-[var(--text-muted)]">
+            <div className="flex flex-col gap-1.5 p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)]">
+              <label className="text-[10px] font-semibold text-[var(--text-2)]">
                 Start Page
               </label>
               <input
@@ -334,12 +334,12 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
                 min={0}
                 value={startPage}
                 onChange={e => setStartPage(Math.max(0, parseInt(e.target.value) || 0))}
-                className="min-h-[44px] px-2 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-sm font-semibold tabular-nums text-[var(--text-primary)] text-center focus:outline-none focus:border-[var(--primary)]"
+                className="min-h-[44px] px-2 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-sm font-semibold tabular-nums text-[var(--text)] text-center focus:outline-none focus:border-[var(--primary)]"
               />
             </div>
 
-            <div className="flex flex-col gap-1.5 p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)]">
-              <label className="text-[10px] font-semibold text-[var(--text-muted)]">
+            <div className="flex flex-col gap-1.5 p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)]">
+              <label className="text-[10px] font-semibold text-[var(--text-2)]">
                 End Page
               </label>
               <input
@@ -347,19 +347,19 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
                 min={startPage}
                 value={endPage}
                 onChange={e => setEndPage(Math.max(startPage, parseInt(e.target.value) || startPage))}
-                className="min-h-[44px] px-2 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-sm font-semibold tabular-nums text-[var(--warn)] text-center focus:outline-none focus:border-[var(--warn)]"
+                className="min-h-[44px] px-2 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-sm font-semibold tabular-nums text-[var(--warn)] text-center focus:outline-none focus:border-[var(--warn)]"
               />
             </div>
           </div>
 
           {/* Direct Duration Controls */}
           {activeMode === 'direct' && (
-            <div className="flex flex-col gap-2 p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)]">
+            <div className="flex flex-col gap-2 p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)]">
               <div className="flex items-center justify-between">
-                <label className="text-[10px] font-semibold text-[var(--text-muted)]">
+                <label className="text-[10px] font-semibold text-[var(--text-2)]">
                   Reading Duration
                 </label>
-                <span className="text-xs font-semibold tabular-nums text-[var(--good)]">
+                <span className="text-xs font-semibold tabular-nums text-[var(--ok)]">
                   {durationMinutes} minutes
                 </span>
               </div>
@@ -376,7 +376,7 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
                     className={`min-h-[44px] min-w-[44px] px-3 rounded-xl text-xs font-semibold tabular-nums transition-colors border ${
                       durationMinutes === mins
                         ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
-                        : 'bg-[var(--bg-canvas)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border-[var(--border-subtle)]'
+                        : 'bg-[var(--surface)] text-[var(--text-2)] hover:text-[var(--text)] border-[var(--line)]'
                     }`}
                   >
                     {mins}m
@@ -387,21 +387,21 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
           )}
 
           {/* Velocity & Progress Summary */}
-          <div className="p-3 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] flex items-center justify-between gap-2">
+          <div className="p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Zap className="w-4 h-4 text-[var(--warn)] shrink-0" />
               <div className="tabular-nums">
-                <span className="text-xs font-semibold text-[var(--text-primary)]">
+                <span className="text-xs font-semibold text-[var(--text)]">
                   {pagesRead} pages read
                 </span>
-                <span className="text-[11px] text-[var(--text-muted)] block">
+                <span className="text-[11px] text-[var(--text-2)] block">
                   Pace: ~{readingSpeedPpm} pages/hr
                 </span>
               </div>
             </div>
 
             <div className="text-right tabular-nums">
-              <span className="text-xs font-semibold text-[var(--good)]">
+              <span className="text-xs font-semibold text-[var(--ok)]">
                 +{25 + Math.min(25, pagesRead)} XP
               </span>
               <span className="text-[11px] text-[var(--warn)] flex items-center justify-end gap-1">
@@ -413,7 +413,7 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
 
           {/* Favorite Quote Field */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
+            <label className="text-[10px] font-semibold text-[var(--text-2)] flex items-center gap-1">
               <Quote className="w-3 h-3 text-[var(--warn)]" />
               <span>Memorable Quote or Insight (Optional)</span>
             </label>
@@ -422,14 +422,14 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
               value={favoriteQuote}
               onChange={e => setFavoriteQuote(e.target.value)}
               placeholder='e.g. "You do not rise to the level of your goals. You fall to the level of your systems."'
-              className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
+              className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder:text-[var(--text-2)] focus:outline-none focus:border-[var(--primary)]"
             />
           </div>
 
           {/* Personal Notes */}
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[10px] font-semibold text-[var(--text-muted)]">
+              <label className="text-[10px] font-semibold text-[var(--text-2)]">
                 Personal Takeaways &amp; Commitments
               </label>
               <button
@@ -446,16 +446,16 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
               value={notes}
               onChange={e => setNotes(e.target.value)}
               placeholder="What did you learn? How will you apply this principle today?"
-              className="p-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
+              className="p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder:text-[var(--text-2)] focus:outline-none focus:border-[var(--primary)]"
             />
           </div>
 
           {/* Rating selector on book completion */}
           {isFinishingBook && (
-            <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--warn)] flex flex-col gap-2">
+            <div className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--warn)] flex flex-col gap-2">
               <div className="flex items-center gap-2">
                 <Award className="w-4 h-4 text-[var(--warn)]" />
-                <h4 className="text-xs font-semibold text-[var(--text-primary)]">
+                <h4 className="text-xs font-semibold text-[var(--text)]">
                   Book Completed — Rate This Book
                 </h4>
               </div>
@@ -469,13 +469,13 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
                       soundManager.playChime('click');
                       setUserRating(star);
                     }}
-                    className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center hover:bg-[var(--bg-surface)] transition-colors"
+                    className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center hover:bg-[var(--surface)] transition-colors"
                   >
                     <Star
                       className={`w-5 h-5 ${
                         userRating >= star
                           ? 'text-[var(--warn)] fill-[var(--warn)]'
-                          : 'text-[var(--text-muted)]'
+                          : 'text-[var(--text-2)]'
                       }`}
                     />
                   </button>
@@ -486,11 +486,11 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
         </div>
 
         {/* Modal Footer Actions */}
-        <div className="p-4 border-t border-[var(--border-subtle)] flex items-center justify-between gap-3">
+        <div className="p-4 border-t border-[var(--line)] flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+            className="min-h-[44px] px-4 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)] transition-colors"
           >
             Cancel
           </button>

@@ -239,25 +239,25 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
       aria-labelledby="domain-detail-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80"
     >
-      <div className="relative w-full max-w-xl max-h-[90vh] flex flex-col rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] overflow-hidden">
+      <div className="relative w-full max-w-xl max-h-[90vh] flex flex-col rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] text-[var(--text)] overflow-hidden">
         {/* Header Bar */}
-        <div className="p-4 sm:p-5 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3 bg-[var(--bg-raised)]">
+        <div className="p-4 sm:p-5 border-b border-[var(--line)] flex items-center justify-between gap-3 bg-[var(--surface)]">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="text-3xl p-2 rounded-2xl bg-[var(--bg-surface)] border border-[var(--primary)] shrink-0">
+            <span className="text-3xl p-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] shrink-0">
               {domain.icon}
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--info)] px-2 py-0.5 rounded-full bg-[var(--bg-surface)] border border-[var(--info)]">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--cat-mind)] px-2 py-0.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--cat-mind)]">
                   {categoryLabel}
                 </span>
-                <span className="text-[11px] text-[var(--text-muted)] font-mono tabular-nums">
+                <span className="text-[11px] text-[var(--text-2)] font-mono tabular-nums">
                   {vitality.momentumLabel} • {vitality.score}% Vitality
                 </span>
               </div>
               <h2
                 id="domain-detail-title"
-                className="text-base sm:text-lg font-semibold break-words tracking-tight text-[var(--text-primary)] mt-0.5 leading-snug"
+                className="text-base sm:text-lg font-semibold break-words tracking-tight text-[var(--text)] mt-0.5 leading-snug"
               >
                 {domain.name}
               </h2>
@@ -270,14 +270,14 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
               soundManager.playChime('click');
               onClose();
             }}
-            className="min-w-[44px] min-h-[44px] rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors shrink-0"
+            className="min-w-[44px] min-h-[44px] rounded-2xl bg-[var(--surface)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Navigation Tabs */}
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 p-1.5 mx-3 mt-2.5 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-xs font-semibold">
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 p-1.5 mx-3 mt-2.5 rounded-2xl bg-[var(--bg)] border border-[var(--line)] text-xs font-semibold">
           {(
             [
               { id: 'overview', label: 'Vision' },
@@ -298,7 +298,7 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
               className={`min-h-[44px] px-2 rounded-xl transition-colors tabular-nums truncate ${
                 activeTab === tab.id
                   ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  : 'text-[var(--text-2)] hover:text-[var(--text)]'
               }`}
             >
               {tab.label}
@@ -311,16 +311,16 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
           {/* TAB 1: OVERVIEW & VISION */}
           {activeTab === 'overview' && (
             <div className="space-y-4">
-              <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--primary)] flex items-center justify-between gap-3 flex-wrap">
+              <div className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--primary)] flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[var(--bg-surface)] border border-[var(--primary)] flex items-center justify-center font-mono tabular-nums font-semibold text-sm text-[var(--good)] shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-[var(--surface)] border border-[var(--primary)] flex items-center justify-center font-mono tabular-nums font-semibold text-sm text-[var(--ok)] shrink-0">
                     {vitality.score}%
                   </div>
                   <div>
-                    <div className="text-xs font-semibold text-[var(--text-primary)]">
+                    <div className="text-xs font-semibold text-[var(--text)]">
                       Vitality: {vitality.momentumLabel}
                     </div>
-                    <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                    <div className="text-[11px] text-[var(--text-2)] tabular-nums">
                       {vitality.completedBlocksCount} blocks completed • {vitality.linkedHabitsCount} habits linked
                     </div>
                   </div>
@@ -335,41 +335,41 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                 </button>
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)]">
-                <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider block mb-1.5">
+              <div className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)]">
+                <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase tracking-wider block mb-1.5">
                   Personal Vision
                 </label>
                 <textarea
                   value={vision}
                   onChange={e => setVision(e.target.value)}
                   rows={2}
-                  className="w-full p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden leading-relaxed resize-none"
+                  className="w-full p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--primary)] outline-hidden leading-relaxed resize-none"
                   placeholder="Describe your long-term desired standard..."
                 />
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)]">
-                <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider block mb-1.5">
+              <div className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)]">
+                <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase tracking-wider block mb-1.5">
                   Desired Outcome
                 </label>
                 <textarea
                   value={desiredOutcome}
                   onChange={e => setDesiredOutcome(e.target.value)}
                   rows={2}
-                  className="w-full p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden leading-relaxed resize-none"
+                  className="w-full p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--primary)] outline-hidden leading-relaxed resize-none"
                   placeholder="What tangible changes will you see and feel?"
                 />
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)]">
-                <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider block mb-1.5">
+              <div className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)]">
+                <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase tracking-wider block mb-1.5">
                   Why It Matters
                 </label>
                 <textarea
                   value={whyItMatters}
                   onChange={e => setWhyItMatters(e.target.value)}
                   rows={2}
-                  className="w-full p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden leading-relaxed resize-none"
+                  className="w-full p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--primary)] outline-hidden leading-relaxed resize-none"
                   placeholder="Connect this area to your priorities and direction..."
                 />
               </div>
@@ -388,9 +388,9 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
           {/* TAB 2: PROTOCOLS & PRESETS */}
           {activeTab === 'protocols' && (
             <div className="space-y-3">
-              <div className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--primary)] text-xs text-[var(--text-muted)]">
+              <div className="p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--primary)] text-xs text-[var(--text-2)]">
                 <p>
-                  Evidence-grounded protocols for <strong className="text-[var(--text-primary)]">{domain.name}</strong>. Schedule any action directly into your timeline.
+                  Evidence-grounded protocols for <strong className="text-[var(--text)]">{domain.name}</strong>. Schedule any action directly into your timeline.
                 </p>
               </div>
 
@@ -398,26 +398,26 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                 {presets.map(p => (
                   <div
                     key={p.id}
-                    className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-2 hover:border-[var(--primary)] transition-colors"
+                    className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-2 hover:border-[var(--primary)] transition-colors"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h4 className="text-xs font-semibold text-[var(--text-primary)]">
+                        <h4 className="text-xs font-semibold text-[var(--text)]">
                           {p.title}
                         </h4>
-                        <p className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-relaxed">
+                        <p className="text-[11px] text-[var(--text-2)] mt-0.5 leading-relaxed">
                           {p.description}
                         </p>
                       </div>
-                      <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--warn)] font-semibold shrink-0">
+                      <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--line)] text-[var(--warn)] font-semibold shrink-0">
                         {p.durationMinutes}m
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] flex-wrap gap-2">
+                    <div className="flex items-center justify-between pt-2 border-t border-[var(--line)] flex-wrap gap-2">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         {p.tags.map(t => (
-                          <span key={t} className="text-[10px] text-[var(--text-muted)] font-mono">
+                          <span key={t} className="text-[10px] text-[var(--text-2)] font-mono">
                             #{t}
                           </span>
                         ))}
@@ -427,7 +427,7 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleSchedulePreset(p, 15)}
-                          className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--warn)] text-xs font-semibold hover:border-[var(--warn)] tabular-nums"
+                          className="min-h-[44px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--warn)] text-xs font-semibold hover:border-[var(--warn)] tabular-nums"
                           title="Schedule 15m Quick Version"
                         >
                           15m
@@ -451,14 +451,14 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
           {/* TAB 3: HABIT LINKER */}
           {activeTab === 'habits' && (
             <div className="space-y-3">
-              <div className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--primary)] text-xs text-[var(--text-muted)]">
+              <div className="p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--primary)] text-xs text-[var(--text-2)]">
                 <p>
-                  Link existing habits to <strong className="text-[var(--text-primary)]">{domain.name}</strong>. Linked completions update this domain&apos;s activity summary automatically.
+                  Link existing habits to <strong className="text-[var(--text)]">{domain.name}</strong>. Linked completions update this domain&apos;s activity summary automatically.
                 </p>
               </div>
 
               {activeHabits.length === 0 ? (
-                <div className="p-6 text-center text-xs text-[var(--text-muted)]">
+                <div className="p-6 text-center text-xs text-[var(--text-2)]">
                   No active habits yet. Create a practice first to link it here.
                 </div>
               ) : (
@@ -473,19 +473,19 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                         onClick={() => handleToggleHabitLink(h.id)}
                         className={`w-full min-h-[44px] p-3 rounded-2xl border text-left transition-colors flex items-center justify-between gap-3 ${
                           isLinked
-                            ? 'bg-[var(--bg-raised)] border-[var(--primary)] text-[var(--text-primary)]'
-                            : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:border-[var(--primary)]'
+                            ? 'bg-[var(--surface-sunken)] border-[var(--primary)] text-[var(--text)]'
+                            : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)] hover:border-[var(--primary)]'
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="text-xl p-1.5 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] shrink-0">
+                          <span className="text-xl p-1.5 rounded-xl bg-[var(--bg)] border border-[var(--line)] shrink-0">
                             {h.e || '✨'}
                           </span>
                           <div className="min-w-0 flex-1">
-                            <div className="text-xs font-semibold break-words leading-tight text-[var(--text-primary)]">
+                            <div className="text-xs font-semibold break-words leading-tight text-[var(--text)]">
                               {h.n}
                             </div>
-                            <div className="text-[11px] text-[var(--text-muted)] break-words leading-tight mt-0.5">
+                            <div className="text-[11px] text-[var(--text-2)] break-words leading-tight mt-0.5">
                               {h.ifThenAnchor || 'Practice cue'}
                             </div>
                           </div>
@@ -495,7 +495,7 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                           className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
                             isLinked
                               ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
-                              : 'bg-[var(--bg-canvas)] border-[var(--border-subtle)] text-transparent'
+                              : 'bg-[var(--bg)] border-[var(--line)] text-transparent'
                           }`}
                         >
                           <Check className="w-3.5 h-3.5" />
@@ -511,8 +511,8 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
           {/* TAB 4: VOLUNTARY BASELINE ASSESSMENT */}
           {activeTab === 'baseline' && (
             <div className="space-y-4">
-              <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] space-y-2">
-                <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider block">
+              <div className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] space-y-2">
+                <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase tracking-wider block">
                   Voluntary Baseline Status
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -524,7 +524,7 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                       className={`min-h-[44px] px-2 rounded-xl text-xs font-semibold border transition-colors ${
                         baselineStatus === st
                           ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
-                          : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                          : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
                       }`}
                     >
                       {st === 'not_measured' && 'Unmeasured'}
@@ -533,15 +533,15 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                     </button>
                   ))}
                 </div>
-                <p className="text-[11px] text-[var(--text-muted)]">
+                <p className="text-[11px] text-[var(--text-2)]">
                   Non-judgmental baseline tracking. All entries stay locally on your device.
                 </p>
               </div>
 
               {baselineStatus === 'measured' && (
-                <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] space-y-3">
+                <div className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] space-y-3">
                   <div>
-                    <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase block mb-1">
+                    <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase block mb-1">
                       Measurement Metric
                     </label>
                     <input
@@ -549,13 +549,13 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                       value={metricLabel}
                       onChange={e => setMetricLabel(e.target.value)}
                       placeholder="e.g. Daily Water (L), Pushup Reps, Deep Work Hours"
-                      className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden"
+                      className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--primary)] outline-hidden"
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase block mb-1">
+                      <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase block mb-1">
                         Current Baseline
                       </label>
                       <input
@@ -563,11 +563,11 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                         value={currentValue}
                         onChange={e => setCurrentValue(e.target.value)}
                         placeholder="e.g. 1.5L / day"
-                        className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden"
+                        className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--primary)] outline-hidden"
                       />
                     </div>
                     <div>
-                      <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase block mb-1">
+                      <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase block mb-1">
                         Target Standard
                       </label>
                       <input
@@ -575,13 +575,13 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                         value={targetValue}
                         onChange={e => setTargetValue(e.target.value)}
                         placeholder="e.g. 3.0L / day"
-                        className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden"
+                        className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--primary)] outline-hidden"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase block mb-1">
+                    <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase block mb-1">
                       Observations &amp; Context
                     </label>
                     <textarea
@@ -589,7 +589,7 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                       onChange={e => setQualitativeNotes(e.target.value)}
                       rows={2}
                       placeholder="Notes about your current baseline and constraints..."
-                      className="w-full p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden resize-none"
+                      className="w-full p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--primary)] outline-hidden resize-none"
                     />
                   </div>
                 </div>
@@ -610,13 +610,13 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
           {activeTab === 'goals' && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[var(--text-muted)] tabular-nums">
+                <span className="text-xs font-semibold text-[var(--text-2)] tabular-nums">
                   Target Goals ({linkedGoals.length})
                 </span>
                 <button
                   type="button"
                   onClick={() => setIsAddingGoal(!isAddingGoal)}
-                  className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--warn)] hover:border-[var(--warn)] flex items-center gap-1.5"
+                  className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--warn)] hover:border-[var(--warn)] flex items-center gap-1.5"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add Goal</span>
@@ -626,21 +626,21 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
               {isAddingGoal && (
                 <form
                   onSubmit={handleCreateGoal}
-                  className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--primary)] space-y-2"
+                  className="p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--primary)] space-y-2"
                 >
                   <input
                     type="text"
                     value={newGoalTitle}
                     onChange={e => setNewGoalTitle(e.target.value)}
                     placeholder={`Goal title for ${domain.name}...`}
-                    className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden"
+                    className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--primary)] outline-hidden"
                     required
                   />
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setIsAddingGoal(false)}
-                      className="min-h-[44px] px-3 text-xs font-semibold text-[var(--text-muted)]"
+                      className="min-h-[44px] px-3 text-xs font-semibold text-[var(--text-2)]"
                     >
                       Cancel
                     </button>
@@ -655,7 +655,7 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
               )}
 
               {linkedGoals.length === 0 ? (
-                <div className="p-6 text-center text-xs text-[var(--text-muted)]">
+                <div className="p-6 text-center text-xs text-[var(--text-2)]">
                   No goals linked to this domain yet. Add a goal above to track milestones.
                 </div>
               ) : (
@@ -663,15 +663,15 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                   {linkedGoals.map(g => (
                     <div
                       key={g.id}
-                      className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] space-y-2.5"
+                      className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] space-y-2.5"
                     >
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <div className="min-w-0 flex-1">
-                          <h4 className="text-xs font-semibold text-[var(--text-primary)] break-words leading-tight">
+                          <h4 className="text-xs font-semibold text-[var(--text)] break-words leading-tight">
                             {g.title}
                           </h4>
                           {g.description && (
-                            <p className="text-[11px] text-[var(--text-muted)] break-words leading-snug mt-0.5">
+                            <p className="text-[11px] text-[var(--text-2)] break-words leading-snug mt-0.5">
                               {g.description}
                             </p>
                           )}
@@ -690,18 +690,18 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                               soundManager.playChime('success');
                               showToast(`Scheduled focus block for "${g.title}"`);
                             }}
-                            className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--warn)] hover:border-[var(--warn)] transition-colors flex items-center gap-1.5"
+                            className="min-h-[44px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-semibold text-[var(--warn)] hover:border-[var(--warn)] transition-colors flex items-center gap-1.5"
                           >
                             <Clock className="w-3.5 h-3.5" />
                             <span>Schedule</span>
                           </button>
-                          <span className="text-xs font-mono tabular-nums font-semibold text-[var(--good)]">
+                          <span className="text-xs font-mono tabular-nums font-semibold text-[var(--ok)]">
                             {g.progressPercent}%
                           </span>
                         </div>
                       </div>
 
-                      <div className="w-full h-1.5 rounded-full bg-[var(--bg-canvas)] overflow-hidden">
+                      <div className="w-full h-1.5 rounded-full bg-[var(--bg)] overflow-hidden">
                         <div
                           className="h-full bg-[var(--primary)] transition-all"
                           style={{ width: `${g.progressPercent}%` }}
@@ -709,7 +709,7 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                       </div>
 
                       {g.milestones && g.milestones.length > 0 && (
-                        <div className="space-y-1.5 pt-1 border-t border-[var(--border-subtle)]">
+                        <div className="space-y-1.5 pt-1 border-t border-[var(--line)]">
                           {g.milestones.map(m => (
                             <button
                               key={m.id}
@@ -717,8 +717,8 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                               onClick={() => handleToggleMilestone(g, m.id)}
                               className={`w-full min-h-[44px] px-3 rounded-xl border flex items-center justify-between text-left transition-colors ${
                                 m.isCompleted
-                                  ? 'bg-[var(--bg-surface)] border-[var(--primary)] text-[var(--good)]'
-                                  : 'bg-[var(--bg-canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--primary)]'
+                                  ? 'bg-[var(--surface)] border-[var(--primary)] text-[var(--ok)]'
+                                  : 'bg-[var(--bg)] border-[var(--line)] text-[var(--text-2)] hover:border-[var(--primary)]'
                               }`}
                             >
                               <div className="flex items-center gap-2 min-w-0">
@@ -726,7 +726,7 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                                   className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 ${
                                     m.isCompleted
                                       ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
-                                      : 'border-[var(--border-subtle)]'
+                                      : 'border-[var(--line)]'
                                   }`}
                                 >
                                   {m.isCompleted && <Check className="w-3 h-3" />}
@@ -736,7 +736,7 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                                 </span>
                               </div>
                               {m.isCompleted && (
-                                <span className="text-[10px] font-mono text-[var(--good)] shrink-0">Done</span>
+                                <span className="text-[10px] font-mono text-[var(--ok)] shrink-0">Done</span>
                               )}
                             </button>
                           ))}
@@ -757,12 +757,12 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                             }
                           }}
                           placeholder="Add milestone step..."
-                          className="flex-1 min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-hidden focus:border-[var(--primary)]"
+                          className="flex-1 min-h-[44px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] placeholder:text-[var(--text-2)] outline-hidden focus:border-[var(--primary)]"
                         />
                         <button
                           type="button"
                           onClick={() => handleAddMilestoneToGoal(g.id)}
-                          className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--good)] hover:border-[var(--primary)] transition-colors flex items-center gap-1 shrink-0"
+                          className="min-h-[44px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-semibold text-[var(--ok)] hover:border-[var(--primary)] transition-colors flex items-center gap-1 shrink-0"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>Add</span>
@@ -778,20 +778,20 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
           {/* TAB 6: TIME BLOCKING SCHEDULER */}
           {activeTab === 'schedule' && (
             <div className="space-y-4">
-              <div className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--warn)] flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+              <div className="p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--warn)] flex items-start gap-2.5 text-xs text-[var(--text-2)]">
                 <Calendar className="w-4 h-4 shrink-0 mt-0.5 text-[var(--warn)]" />
                 <p className="text-[11px] leading-relaxed">
-                  <strong className="text-[var(--text-primary)]">Time Blocking: </strong>
+                  <strong className="text-[var(--text)]">Time Blocking: </strong>
                   Schedule practical actions directly into your Day/Week timeline.
                 </p>
               </div>
 
               <form
                 onSubmit={handleScheduleAction}
-                className="p-4 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] space-y-3"
+                className="p-4 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] space-y-3"
               >
                 <div>
-                  <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase block mb-1">
+                  <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase block mb-1">
                     Action / Practice Title
                   </label>
                   <input
@@ -799,38 +799,38 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                     value={actionTitle}
                     onChange={e => setActionTitle(e.target.value)}
                     placeholder={`e.g. 20m ${domain.name} Routine...`}
-                    className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden"
+                    className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--primary)] outline-hidden"
                     required
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
-                    <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase block mb-1">
+                    <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase block mb-1">
                       Target Date
                     </label>
                     <input
                       type="date"
                       value={actionDate}
                       onChange={e => setActionDate(e.target.value)}
-                      className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden"
+                      className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--primary)] outline-hidden"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase block mb-1">
+                    <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase block mb-1">
                       Start Time
                     </label>
                     <input
                       type="time"
                       value={actionTime}
                       onChange={e => setActionTime(e.target.value)}
-                      className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--primary)] outline-hidden"
+                      className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:border-[var(--primary)] outline-hidden"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-semibold text-[var(--text-muted)] uppercase block mb-1.5 tabular-nums">
+                  <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase block mb-1.5 tabular-nums">
                     Duration: {actionDuration} minutes
                   </label>
                   <div className="grid grid-cols-4 gap-2">
@@ -842,7 +842,7 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({
                         className={`min-h-[44px] rounded-xl text-xs font-semibold tabular-nums border transition-colors ${
                           actionDuration === mins
                             ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
-                            : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                            : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
                         }`}
                       >
                         {mins}m

@@ -9,7 +9,6 @@ import {
 import { soundManager } from '../../utils/soundHaptics';
 import {
   X,
-  Sparkles,
   Calendar,
   CheckCircle2,
   Clock,
@@ -348,7 +347,7 @@ export const TransformationCycleModal: React.FC<TransformationCycleModalProps> =
                 type="submit"
                 className="min-h-[44px] w-full py-2.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-medium hover:opacity-90 flex items-center justify-center gap-1.5"
               >
-                <Sparkles className="w-4 h-4" />
+                <Compass className="w-4 h-4" />
                 <span>Launch Transformation Cycle</span>
               </button>
             </form>

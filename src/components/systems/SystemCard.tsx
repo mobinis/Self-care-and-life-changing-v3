@@ -127,30 +127,32 @@ export const SystemCard: React.FC<SystemCardProps> = ({
       aria-label={`Life system: ${system.name}`}
     >
       {/* Top Meta & Status Row */}
-      <div className="flex items-center justify-between gap-2 flex-wrap mb-2.5">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--text-2)]">
+      <div className="flex items-center justify-between gap-2 flex-wrap mb-2.5 text-[11px]">
+        <div className="flex items-center gap-1.5 flex-wrap text-[var(--text-2)]">
+          <span className="text-[10px] font-medium uppercase tracking-wider">
             Life System
           </span>
           {system.priority === 'essential' && (
-            <span className="rounded-[8px] bg-[var(--surface-sunken)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-2)] border border-[var(--line)]">
-              Priority
-            </span>
+            <>
+              <span className="text-[var(--text-3)]" aria-hidden="true">·</span>
+              <span className="font-medium text-[var(--text)]">Priority</span>
+            </>
           )}
           {reminderCount > 0 && (
-            <span
-              title="Read-only reminder reference (managed in Reminders)"
-              className="inline-flex items-center gap-1 rounded-[8px] bg-[var(--surface-sunken)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-2)] border border-[var(--line)]"
-            >
-              <Bell className="w-3 h-3 text-[var(--ember-text)] stroke-[1.75]" />
-              <span>Reminder ref</span>
-            </span>
+            <>
+              <span className="text-[var(--text-3)]" aria-hidden="true">·</span>
+              <span
+                title="Read-only reminder reference (managed in Reminders)"
+                className="inline-flex items-center gap-1 font-medium text-[var(--text-2)]"
+              >
+                <Bell className="w-3 h-3 text-[var(--ember-text)] stroke-[1.75]" />
+                <span>Reminder ref</span>
+              </span>
+            </>
           )}
         </div>
 
-        <span
-          className={`shrink-0 rounded-[8px] border px-2.5 py-0.5 text-[11px] font-medium ${statusConfig.color}`}
-        >
+        <span className="shrink-0 text-[11px] font-medium text-[var(--text-2)]">
           {statusConfig.label}
         </span>
       </div>
@@ -180,8 +182,7 @@ export const SystemCard: React.FC<SystemCardProps> = ({
       {/* Current Smallest Action Card */}
       <div className="mt-3.5 rounded-[10px] border border-[var(--line)] bg-[var(--surface-sunken)] p-3.5">
         <div className="flex items-center justify-between text-[11px] text-[var(--text-2)] font-medium">
-          <span className="flex items-center gap-1.5 text-[var(--ember-text)]">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--ember)]" />
+          <span className="text-[var(--ember-text)]">
             {summary.status === 'paused'
               ? pausedLabel
               : summary.status === 'recovery_available'
@@ -212,8 +213,8 @@ export const SystemCard: React.FC<SystemCardProps> = ({
         )}
 
         {system.trigger && (
-          <div className="mt-2 flex items-center gap-1.5 text-[11px] text-[var(--text-2)] bg-[var(--surface)] rounded-[8px] px-2.5 py-1 border border-[var(--line)]">
-            <span className="text-[var(--text-2)] shrink-0">Anchor:</span>
+          <div className="mt-2.5 pt-2 border-t border-[var(--line)] flex items-center gap-1.5 text-[11px] text-[var(--text-2)]">
+            <span className="text-[var(--text-2)] shrink-0">Cue:</span>
             <span className="line-clamp-1 font-medium text-[var(--text)]">{system.trigger}</span>
           </div>
         )}
@@ -221,14 +222,17 @@ export const SystemCard: React.FC<SystemCardProps> = ({
 
       {/* Weekly Rhythm & Friction Stats */}
       <div className="mt-3 flex items-center justify-between gap-2 text-xs text-[var(--text-2)] px-0.5 flex-wrap">
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           <span className="text-[11px] tabular-nums">
             <span className="text-[var(--text)] font-medium">{summary.activeDaysThisWeek}/7</span> active days this week
           </span>
           {summary.frictionCount > 0 && (
-            <span className="rounded-[8px] bg-[var(--surface-sunken)] px-2 py-0.5 text-[10px] font-medium text-[var(--warn)] border border-[var(--warn)]/30 tabular-nums">
-              {summary.frictionCount} friction logged
-            </span>
+            <>
+              <span className="text-[var(--text-3)]" aria-hidden="true">·</span>
+              <span className="text-[11px] font-medium text-[var(--warn)] tabular-nums">
+                {summary.frictionCount} friction logged
+              </span>
+            </>
           )}
         </div>
 

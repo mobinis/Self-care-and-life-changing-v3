@@ -103,11 +103,11 @@ export const ActiveRecallDeck: React.FC = () => {
           <div className="min-w-0">
             <h3 className="text-sm font-semibold text-[var(--text)] flex items-center gap-2 flex-wrap">
               <span>Active Recall &amp; Teach-Back Deck</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--surface-sunken)] text-[var(--text-muted)] font-semibold border border-[var(--line)] uppercase tracking-wider">
+              <span className="text-[10px] px-2 py-0.5 rounded-lg bg-[var(--surface-sunken)] text-[var(--text-2)] font-semibold border border-[var(--line)] uppercase tracking-wider">
                 Feynman Method
               </span>
             </h3>
-            <p className="text-[11px] text-[var(--text-muted)]">
+            <p className="text-[11px] text-[var(--text-2)]">
               Test mastery without looking at notes to solidify synaptic retention
             </p>
           </div>
@@ -139,7 +139,7 @@ export const ActiveRecallDeck: React.FC = () => {
                 className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 border ${
                   isActive
                     ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
-                    : 'bg-[var(--surface-sunken)] text-[var(--text-muted)] hover:text-[var(--text)] border-[var(--line)]'
+                    : 'bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)] border-[var(--line)]'
                 }`}
               >
                 <span>{p.question.length > 32 ? p.question.slice(0, 32) + '...' : p.question}</span>
@@ -148,7 +148,7 @@ export const ActiveRecallDeck: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleDeleteCustomPrompt(p.id)}
-                  className="min-w-[44px] min-h-[44px] rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-muted)] hover:text-[var(--danger)] flex items-center justify-center"
+                  className="min-w-[44px] min-h-[44px] rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--danger)] flex items-center justify-center"
                   title="Delete question tab"
                   aria-label={`Delete prompt ${p.question}`}
                 >
@@ -179,7 +179,7 @@ export const ActiveRecallDeck: React.FC = () => {
         {/* Input Text Area */}
         <form onSubmit={handleSaveRecall} className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase shrink-0">Subject / Skill:</span>
+            <span className="text-[10px] font-semibold text-[var(--text-2)] uppercase shrink-0">Subject / Skill:</span>
             <input
               type="text"
               value={selectedTopic}
@@ -202,7 +202,7 @@ export const ActiveRecallDeck: React.FC = () => {
           {/* Mastery Rating (Struggled, Solid, Mastered) */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[var(--line)]">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase">Mastery Self-Score:</span>
+              <span className="text-[10px] font-semibold text-[var(--text-2)] uppercase">Mastery Self-Score:</span>
               <div className="flex items-center gap-1.5 flex-wrap">
                 <button
                   type="button"
@@ -211,7 +211,7 @@ export const ActiveRecallDeck: React.FC = () => {
                   className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
                     masteryRating === 1
                       ? 'bg-[var(--danger)]/15 text-[var(--danger)] border-[var(--danger)]'
-                      : 'bg-[var(--surface)] text-[var(--text-muted)] border-[var(--line)]'
+                      : 'bg-[var(--surface)] text-[var(--text-2)] border-[var(--line)]'
                   }`}
                 >
                   Struggled (1)
@@ -223,7 +223,7 @@ export const ActiveRecallDeck: React.FC = () => {
                   className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
                     masteryRating === 2
                       ? 'bg-[var(--warn)]/15 text-[var(--warn)] border-[var(--warn)]'
-                      : 'bg-[var(--surface)] text-[var(--text-muted)] border-[var(--line)]'
+                      : 'bg-[var(--surface)] text-[var(--text-2)] border-[var(--line)]'
                   }`}
                 >
                   Solid (2)
@@ -235,7 +235,7 @@ export const ActiveRecallDeck: React.FC = () => {
                   className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors inline-flex items-center gap-1 ${
                     masteryRating === 3
                       ? 'bg-[var(--ok)]/15 text-[var(--ok)] border-[var(--ok)]'
-                      : 'bg-[var(--surface)] text-[var(--text-muted)] border-[var(--line)]'
+                      : 'bg-[var(--surface)] text-[var(--text-2)] border-[var(--line)]'
                   }`}
                 >
                   <Star className="w-3.5 h-3.5" />
@@ -271,7 +271,7 @@ export const ActiveRecallDeck: React.FC = () => {
             <h4 className="text-sm font-semibold text-[var(--text)]">
               Add Custom Active Recall Question Tab
             </h4>
-            <p className="text-xs text-[var(--text-muted)]">
+            <p className="text-xs text-[var(--text-2)]">
               Create an evergreen inquiry to provoke deeper understanding whenever reviewing knowledge.
             </p>
             <input
@@ -285,7 +285,7 @@ export const ActiveRecallDeck: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsNewPromptOpen(false)}
-                className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold text-[var(--text-muted)]"
+                className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold text-[var(--text-2)]"
               >
                 Cancel
               </button>

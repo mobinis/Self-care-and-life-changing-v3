@@ -410,13 +410,8 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
           <div className="flex flex-col px-1">
             <div className="flex items-center gap-2">
               <span className="text-base sm:text-lg font-semibold text-[var(--text)] tracking-tight">
-                {dateHeading}
+                {isToday ? `${dateHeading} · Today` : dateHeading}
               </span>
-              {isToday && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-[var(--ember-soft)] text-[var(--ember-text)] border border-[var(--ember)]/30">
-                  Today
-                </span>
-              )}
             </div>
             <div className="text-xs text-[var(--text-2)] flex items-center gap-2 font-medium tabular-nums">
               <span>{agendaVm.completedCount} of {agendaVm.totalCount} completed</span>

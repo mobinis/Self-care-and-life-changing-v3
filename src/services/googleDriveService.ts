@@ -107,7 +107,7 @@ export const uploadFileToDrive = async (
   const metadata = {
     name: fileName,
     mimeType: mimeType,
-    description: 'BloomQuest Android Checkpoint Deliverable compiled in AI Studio'
+    description: 'Cairn Offline Deliverable uploaded from browser'
   };
 
   const initResponse = await fetch(

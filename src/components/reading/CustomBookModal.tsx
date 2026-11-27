@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { BookResourceItem } from '../../types';
-import { BookOpen, X, Check, Sparkles } from 'lucide-react';
+import { BookOpen, X, Check } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 import { DateUtils } from '../../utils/dateUtils';
 
@@ -102,7 +102,7 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
               <h3 className="text-base font-semibold text-[var(--text)] truncate">
                 Add Book to Shelf
               </h3>
-              <p className="text-[11px] text-[var(--text-muted)]">
+              <p className="text-[11px] text-[var(--text-2)]">
                 Add any title you are reading or plan to read
               </p>
             </div>
@@ -112,7 +112,7 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
             type="button"
             onClick={onClose}
             aria-label="Close add book modal"
-            className="min-w-[44px] min-h-[44px] rounded-full bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] shrink-0"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text)] shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -122,7 +122,7 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 flex flex-col gap-3.5">
           {/* Cover Emoji Selector */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Cover Icon
             </label>
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -150,7 +150,7 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
 
           {/* Title */}
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Book Title *
             </label>
             <input
@@ -165,7 +165,7 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
 
           {/* Author */}
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Author
             </label>
             <input
@@ -180,7 +180,7 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
           {/* Total Pages & Format */}
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+              <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
                 Total Pages
               </label>
               <input
@@ -193,7 +193,7 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+              <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
                 Format
               </label>
               <select
@@ -211,7 +211,7 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
           {/* Category & Status */}
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+              <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
                 Category
               </label>
               <select
@@ -226,7 +226,7 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+              <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
                 Status
               </label>
               <select
@@ -244,7 +244,7 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
 
           {/* Subtitle / Key Topic */}
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Subtitle / One-Line Theme
             </label>
             <input
@@ -261,7 +261,7 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[44px] py-2.5 px-4 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)]"
+              className="min-h-[44px] py-2.5 px-4 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)]"
             >
               Cancel
             </button>

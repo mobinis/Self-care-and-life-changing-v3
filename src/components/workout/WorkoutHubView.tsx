@@ -150,11 +150,11 @@ export const WorkoutHubView: React.FC = () => {
       {/* 1. Header Banner & Quick Actions */}
       <div className="p-4 sm:p-5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-3.5">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="w-10 h-10 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--ember-text)] flex items-center justify-center shrink-0">
               <Dumbbell className="w-5 h-5 stroke-[1.75]" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="text-base font-semibold text-[var(--text)] tracking-tight">
                 Workout &amp; Physical Training
               </h3>
@@ -164,7 +164,7 @@ export const WorkoutHubView: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap sm:flex-nowrap">
+          <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap shrink-0">
             <button
               type="button"
               onClick={() => handleStartWorkout()}

@@ -69,7 +69,7 @@ export const SettingsScreen: React.FC = () => {
 
   // Profile Section State
   const [profileAlias, setProfileAlias] = useState<string>(() => {
-    return (state as any).userAlias || state.userSettings?.name || 'BloomQuest Member';
+    return (state as any).userAlias || state.userSettings?.name || 'Personal Profile';
   });
   const [profileBio, setProfileBio] = useState<string>(() => {
     return (state as any).userBio || state.identityCompass?.coreStatement || 'Steady daily practice and realistic recovery.';
@@ -335,7 +335,7 @@ export const SettingsScreen: React.FC = () => {
                 type="button"
                 onClick={() => {
                   soundManager.playChime('success');
-                  const cleanAlias = profileAlias.trim() || 'BloomQuest Member';
+                  const cleanAlias = profileAlias.trim() || 'Personal Profile';
                   const cleanBio = profileBio.trim() || 'Steady daily practice and realistic recovery.';
                   dispatch({
                     type: 'SYNC_IMPORT_DATA',
@@ -747,7 +747,7 @@ export const SettingsScreen: React.FC = () => {
             <div>
               <h3 className="text-base font-semibold text-[var(--text)]">BloomQuest</h3>
               <p className="text-xs text-[var(--text-2)] tabular-nums">
-                Version 3.4.0 · Schema v{state.v}
+                Version 3.5.0 · Schema v{state.v}
               </p>
             </div>
           </div>
@@ -763,7 +763,7 @@ export const SettingsScreen: React.FC = () => {
             </div>
             <div className="flex justify-between">
               <span>Time Block Storage</span>
-              <span className="font-mono font-semibold text-[var(--text)]">UX-02 Schema v22</span>
+              <span className="font-mono font-semibold text-[var(--text)]">UX-02 Schema v{state.v}</span>
             </div>
             <div className="flex justify-between">
               <span>Storage Privacy</span>

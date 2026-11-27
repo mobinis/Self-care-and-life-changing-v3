@@ -421,7 +421,7 @@ export const BetaFeynmanLoop: React.FC<BetaFeynmanLoopProps> = ({
               )}
             </div>
           </div>
-          <div className="flex sm:flex-wrap gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+          <div className={showAllTopics ? 'flex flex-wrap gap-1.5' : 'flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none'}>
             {visibleDeckTopics.map(topic => {
               const isSelected = activeTopic?.id === topic.id;
               return (

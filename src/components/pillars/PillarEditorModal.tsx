@@ -13,14 +13,14 @@ interface PillarEditorModalProps {
 }
 
 const PRESET_COLORS = [
-  { name: 'Body Green', hex: '#3D7A5A' },
-  { name: 'Work Ochre', hex: '#B86A36' },
-  { name: 'Mind Slate', hex: '#4E6E8E' },
-  { name: 'Learn Plum', hex: '#6E5A8A' },
-  { name: 'People Terracotta', hex: '#A65252' },
-  { name: 'Rest Stone', hex: '#7B7870' },
-  { name: 'Ember Signal', hex: '#E4572E' },
-  { name: 'Verified Forest', hex: '#2F7A4D' },
+  { name: 'Body Green', hex: 'var(--cat-body)' },
+  { name: 'Work Ochre', hex: 'var(--cat-work)' },
+  { name: 'Mind Slate', hex: 'var(--cat-mind)' },
+  { name: 'Learn Plum', hex: 'var(--cat-learn)' },
+  { name: 'People Terracotta', hex: 'var(--cat-people)' },
+  { name: 'Rest Stone', hex: 'var(--cat-rest)' },
+  { name: 'Ember Signal', hex: 'var(--ember)' },
+  { name: 'Verified Forest', hex: 'var(--ok)' },
 ];
 
 export const PillarEditorModal: React.FC<PillarEditorModalProps> = ({
@@ -32,7 +32,7 @@ export const PillarEditorModal: React.FC<PillarEditorModalProps> = ({
 
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('🏛️');
-  const [color, setColor] = useState('#3D7A5A');
+  const [color, setColor] = useState('var(--cat-body)');
   const [description, setDescription] = useState('');
   const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = useState(false);
 
@@ -40,12 +40,12 @@ export const PillarEditorModal: React.FC<PillarEditorModalProps> = ({
     if (pillarToEdit) {
       setName(pillarToEdit.n);
       setEmoji(pillarToEdit.e || '🏛️');
-      setColor(pillarToEdit.color || '#3D7A5A');
+      setColor(pillarToEdit.color || 'var(--cat-body)');
       setDescription(pillarToEdit.description || '');
     } else {
       setName('');
       setEmoji('🏛️');
-      setColor('#3D7A5A');
+      setColor('var(--cat-body)');
       setDescription('');
     }
     setIsConfirmDeleteOpen(false);

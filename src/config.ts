@@ -18,10 +18,10 @@ export interface AppVariantConfig {
 export const APP_VARIANTS: Record<AppVariantId, AppVariantConfig> = {
   core: {
     variantId: 'core',
-    appId: 'com.bloomquest.app',
-    appName: 'BloomQuest',
-    tagline: 'Plan • Grow • Thrive',
-    description: 'Your complete life OS for a better, greater you. Warm, organic, connected personal-growth ecosystem.',
+    appId: 'io.github.mobinis.cairn',
+    appName: 'Cairn',
+    tagline: 'Small stones, steady days.',
+    description: 'Offline behavioral companion for repeatable life systems, time blocking, active recall, and daily reflection.',
     enableSomaticBreathing: true,
     enableAntiGoals: true,
     enableRoadmap: true,

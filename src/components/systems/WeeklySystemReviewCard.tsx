@@ -8,7 +8,6 @@ import {
 import { DateUtils } from '../../utils/dateUtils';
 import { SystemComposerModal } from './SystemComposerModal';
 import {
-  Sparkles,
   AlertCircle,
   Calendar,
   CheckCircle2,
@@ -110,7 +109,7 @@ export const WeeklySystemReviewCard: React.FC<WeeklySystemReviewCardProps> = ({
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[var(--surface-sunken)] text-[var(--ember-text)] border border-[var(--line)]">
-            <Sparkles className="h-4 w-4 stroke-[1.75]" />
+            <CheckCircle2 className="h-4 w-4 stroke-[1.75]" />
           </div>
           <div>
             <h3 className="text-sm font-medium text-[var(--text)]">

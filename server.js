@@ -59,15 +59,12 @@ export const FORBIDDEN_PREFIXES = [
 export const FORBIDDEN_EXTENSIONS = ['.keystore', '.jks', '.pem', '.p12', '.kt', '.java', '.kts'];
 
 export const ALLOWED_DOWNLOAD_FILES = new Set([
-  'BloomQuest-v3.4.0-debug.apk',
-  'BloomQuest-latest-debug.apk',
-  'SelfCareHero-v3.0.0-rebootfix-b4-tester-debug.apk',
-  'BloomQuest-v5.apk',
-  'BloomQuest-Restored-Checkpoint.apk',
-  'BloomQuest-v2.5.0.apk',
-  'BloomQuest-Restored-Checkpoint.apk.sha256',
-  'BloomQuest-Restored-Checkpoint-Android.zip',
-  'bloomquest-release.zip',
+  'BloomQuest-v3.5.0-debug.apk',
+  'BloomQuest-v3.5.0-release.apk',
+  'BloomQuest-v3.5.0-Web-and-Docs.zip',
+  'BloomQuest-v3.5.0-Web-and-Docs.zip.sha256',
+  'BloomQuest-v3.5.0-Source-and-AndroidCI.zip',
+  'BloomQuest-v3.5.0-Source-and-AndroidCI.zip.sha256',
   'mirrors.json',
   'README.txt'
 ]);
@@ -170,22 +167,17 @@ function readMirrorsConfig(rootDir = __dirname) {
   return [];
 }
 
-function resolveApkDeliverable(fileName = 'BloomQuest-v5.apk', rootDir = __dirname) {
+function resolveApkDeliverable(fileName = 'BloomQuest-v3.5.0-debug.apk', rootDir = __dirname) {
   const safeName = path.basename(fileName);
   const isApk = safeName.endsWith('.apk');
   const candidates = isApk
     ? [
+        path.join(rootDir, 'native/app/build/outputs/apk/debug/app-debug.apk'),
         path.join(rootDir, 'android/app/build/outputs/apk/debug/app-debug.apk'),
-        path.join(rootDir, 'public/downloads/BloomQuest-v5.apk'),
-        path.join(rootDir, 'app/build/outputs/apk/release/app-release.apk'),
-        path.join(rootDir, 'app/build/outputs/apk/debug/app-debug.apk'),
-        path.join(rootDir, 'public/downloads/BloomQuest-Restored-Checkpoint.apk'),
         path.join(rootDir, 'public/downloads', safeName)
       ]
     : [
-        path.join(rootDir, 'public/downloads', safeName),
-        path.join(rootDir, 'app/build/outputs/apk/release', safeName),
-        path.join(rootDir, 'app/build/outputs/apk/debug', safeName)
+        path.join(rootDir, 'public/downloads', safeName)
       ];
 
   for (const candidate of candidates) {
@@ -256,8 +248,9 @@ export function createAppServer(rootDir = __dirname) {
     }
 
     if (cleanUrl === '/api/apk-status') {
-      const apk = resolveApkDeliverable('BloomQuest-v5.apk', rootDir);
-      const zip = resolveApkDeliverable('BloomQuest-Restored-Checkpoint-Android.zip', rootDir);
+      const apk = resolveApkDeliverable('BloomQuest-v3.5.0-debug.apk', rootDir);
+      const sourceZip = resolveApkDeliverable('BloomQuest-v3.5.0-Source-and-AndroidCI.zip', rootDir);
+      const webZip = resolveApkDeliverable('BloomQuest-v3.5.0-Web-and-Docs.zip', rootDir);
       const mirrors = readMirrorsConfig(rootDir);
 
       res.writeHead(200, {
@@ -265,14 +258,20 @@ export function createAppServer(rootDir = __dirname) {
         'Cache-Control': 'no-store'
       });
       res.end(JSON.stringify({
+        version: '3.5.0',
         apkAvailable: apk.exists,
-        apkFileName: 'BloomQuest-v5.apk',
+        apkFileName: 'BloomQuest-v3.5.0-debug.apk',
         apkSize: apk.size,
         apkSha256: apk.sha256,
-        apkDownloadUrl: '/downloads/BloomQuest-v5.apk',
-        legacyDownloadUrl: '/downloads/BloomQuest-Restored-Checkpoint.apk',
-        zipAvailable: zip.exists,
-        zipSize: zip.size,
+        apkDownloadUrl: '/downloads/BloomQuest-v3.5.0-debug.apk',
+        zipAvailable: sourceZip.exists,
+        zipFileName: 'BloomQuest-v3.5.0-Source-and-AndroidCI.zip',
+        zipDownloadUrl: '/downloads/BloomQuest-v3.5.0-Source-and-AndroidCI.zip',
+        zipSize: sourceZip.size,
+        webBundleAvailable: webZip.exists,
+        webBundleFileName: 'BloomQuest-v3.5.0-Web-and-Docs.zip',
+        webBundleDownloadUrl: '/downloads/BloomQuest-v3.5.0-Web-and-Docs.zip',
+        webBundleSize: webZip.size,
         mirrors,
         repoUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3',
         actionsUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/build-apk.yml',

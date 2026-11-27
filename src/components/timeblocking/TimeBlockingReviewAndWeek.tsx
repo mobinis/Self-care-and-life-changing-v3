@@ -663,7 +663,7 @@ export const TimeReviewPanel: React.FC<TimeReviewPanelProps> = ({
               Day Reflection &amp; Evening Shutdown
             </h3>
             <p className="text-xs text-[var(--text-2)]">
-              Saves directly to your Journal for {selectedDate}
+              Saves to Journal for {selectedDate} · Writing unfinished tasks frees working memory (Masicampo &amp; Baumeister, 2011)
             </p>
           </div>
           {shutdownReport && (

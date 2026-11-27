@@ -29,7 +29,6 @@ import {
   Gem,
   Compass,
   Dumbbell,
-  Sparkles,
   Target,
   Brain,
   BookOpen,
@@ -72,7 +71,7 @@ const GROWTH_CATEGORIES: GrowthCategoryItem[] = [
   { id: 'roadmap', name: 'Roadmap', Icon: Compass },
   { id: 'mindmap', name: 'Mind Map', Icon: Network },
   { id: 'body', name: 'Calisthenics', Icon: Dumbbell },
-  { id: 'studio', name: 'Transformation', Icon: Sparkles },
+  { id: 'studio', name: 'Transformation', Icon: Flame },
   { id: 'lab', name: 'Progression Lab', Icon: Target },
   { id: 'recall', name: 'Feynman Recall', Icon: Brain },
   { id: 'library', name: 'Library', Icon: BookOpen },
@@ -205,7 +204,7 @@ export const GrowthScreen: React.FC = () => {
             <div className="text-[11px] font-medium text-[var(--text-2)] uppercase tracking-wider mb-2 px-0.5">
               Specialist Hubs
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
               {GROWTH_CATEGORIES.filter(c => c.id !== 'systems').map(cat => {
                 const isSelected = selectedCategory === cat.id;
                 const Icon = cat.Icon;

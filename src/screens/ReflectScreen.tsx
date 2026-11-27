@@ -38,6 +38,11 @@ import { ThemePersonalizationManager } from '../components/settings/ThemePersona
 import { DataSafeguardsHub } from '../components/settings/DataSafeguardsHub';
 import { WeeklySystemReviewCard } from '../components/systems/WeeklySystemReviewCard';
 import { EntityIcon } from '../components/common/EntityIcon';
+import {
+  AFFECT_LABELS,
+  analyzeJournalThoughtPatterns,
+  appendAffectLabelPrefix
+} from '../utils/cbtReframeEngine';
 
 export const ReflectScreen: React.FC = () => {
   const {
@@ -63,9 +68,11 @@ export const ReflectScreen: React.FC = () => {
   const [selectedMood, setSelectedMood] = useState<number>(existingTodayEntry ? existingTodayEntry.m : 3);
   const [moodSaved, setMoodSaved] = useState<boolean>(!!existingTodayEntry);
 
-  // Optional Journal Entry
+  // Optional Journal Entry + Local CBT / Affect Labeling
   const [entryText, setEntryText] = useState<string>('');
   const [tagInput, setTagInput] = useState<string>('#focus, #peace');
+  const [selectedAffectId, setSelectedAffectId] = useState<string | null>(null);
+  const thoughtPatterns = analyzeJournalThoughtPatterns(entryText);
 
   // BQ-013: 1-Tap Daily Accomplishments Insertion
   const handleInsertAccomplishments = () => {
@@ -416,6 +423,44 @@ export const ReflectScreen: React.FC = () => {
               </div>
             </div>
 
+            {/* Lieberman (2007) Affect Labeling — putting feelings into precise words dampens amygdala reactivity */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-[var(--text-2)]">
+                  Affect Label (Lieberman 2007 · tap to name feeling)
+                </span>
+                {selectedAffectId && (
+                  <span className="text-[10px] text-[var(--ember-text)] font-medium">
+                    {AFFECT_LABELS.find(a => a.id === selectedAffectId)?.regulationNote}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none" role="group" aria-label="Affect labels">
+                {AFFECT_LABELS.map(item => {
+                  const isActive = selectedAffectId === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => {
+                        soundManager.playChime('click');
+                        setSelectedAffectId(item.id);
+                        setEntryText(prev => appendAffectLabelPrefix(prev, item));
+                      }}
+                      className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-medium border shrink-0 transition-colors ${
+                        isActive
+                          ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
+                          : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <textarea
               value={entryText}
               onChange={e => setEntryText(e.target.value)}
@@ -423,6 +468,54 @@ export const ReflectScreen: React.FC = () => {
               placeholder="What felt challenging today? Where was there a small win or moment of calm? Write freely..."
               className="w-full p-3.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder-[var(--text-2)] outline-hidden focus:border-[var(--primary)] transition-colors leading-[1.6] resize-none"
             />
+
+            {/* Local 8-Pattern CBT Cognitive Distortion & Socratic Reframe Detector */}
+            {thoughtPatterns.length > 0 && (
+              <div className="p-3.5 rounded-xl bg-[var(--ember-soft)] border border-[var(--ember)]/30 flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-xs font-semibold text-[var(--ember-text)] flex items-center gap-1.5">
+                    <Brain className="w-3.5 h-3.5 stroke-[1.75]" />
+                    <span>CBT Pattern Check ({thoughtPatterns.length} detected locally)</span>
+                  </span>
+                  <span className="text-[10px] text-[var(--text-2)]">
+                    Beck (1976) · 100% On-Device
+                  </span>
+                </div>
+                {thoughtPatterns.slice(0, 2).map(pattern => (
+                  <div
+                    key={pattern.id}
+                    className="p-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-xs font-semibold text-[var(--text)]">
+                        {pattern.name}
+                      </span>
+                      <span className="text-[10px] font-mono text-[var(--text-2)]">
+                        &ldquo;{pattern.matchedPhrase}&rdquo;
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[var(--text-2)] leading-relaxed">
+                      {pattern.socraticQuestion}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundManager.playChime('click');
+                        setEntryText(prev =>
+                          prev.includes(pattern.suggestedReframeSnippet)
+                            ? prev
+                            : `${prev.trimEnd()}\n\n${pattern.suggestedReframeSnippet}`
+                        );
+                        showToast(`Inserted balanced ${pattern.name} reframe.`);
+                      }}
+                      className="min-h-[44px] self-start px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] text-xs font-medium text-[var(--ember-text)]"
+                    >
+                      Insert Balanced Reframe
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Quick Domain Tag Suggestions */}
             {(state.connectedDomains || []).length > 0 && (

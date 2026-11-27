@@ -276,7 +276,7 @@ export function generateHumanReadableBackupSummary(state: AppState): string {
   const inv = getAppStateInventory(state);
   const now = new Date();
 
-  let md = `# 🛡️ BloomQuest System Backup & Inventory Report\n`;
+  let md = `# Cairn System Backup & Inventory Report\n`;
   md += `**Export Date:** ${now.toLocaleDateString()} ${now.toLocaleTimeString()}\n`;
   md += `**Schema Version:** v${state.v || STORAGE_VERSION}\n`;
   md += `**Character Level:** Lv.${inv.level} (${inv.xp} Total XP)\n`;
@@ -303,7 +303,7 @@ export function generateHumanReadableBackupSummary(state: AppState): string {
   md += `- **PIN Encryption:** Local SHA-256 with local salt (${state.pinLockEnabled ? 'ACTIVE' : 'Disabled'}).\n`;
   md += `- **Network Telemetry:** 0 bytes (No analytics, tracker scripts, or external telemetry).\n\n`;
 
-  md += `---\n*BloomQuest Life Operating System • Local Sovereignty & Data Freedom*\n`;
+  md += `---\n*Cairn Personal Practice System · Local Sovereignty & Data Freedom*\n`;
 
   return md;
 }

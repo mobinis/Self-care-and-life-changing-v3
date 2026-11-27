@@ -88,18 +88,18 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
       aria-labelledby="screen-time-modal-title"
       className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3.5 sm:p-4"
     >
-      <div className="w-full max-w-lg max-h-[92vh] rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col overflow-hidden text-[var(--text-primary)]">
+      <div className="w-full max-w-lg max-h-[92vh] rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] flex flex-col overflow-hidden text-[var(--text)]">
         {/* Header */}
-        <div className="p-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+        <div className="p-4 border-b border-[var(--line)] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[var(--bg-raised)] border border-[var(--warn)] text-[var(--warn)] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--surface-sunken)] border border-[var(--warn)] text-[var(--warn)] flex items-center justify-center shrink-0">
               <Smartphone className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 id="screen-time-modal-title" className="text-base font-semibold text-[var(--text-primary)] truncate">
+              <h3 id="screen-time-modal-title" className="text-base font-semibold text-[var(--text)] truncate">
                 Log Screen Time
               </h3>
-              <p className="text-[11px] text-[var(--text-muted)]">
+              <p className="text-[11px] text-[var(--text-2)]">
                 Track intentional vs. impulsive usage against daily ceilings
               </p>
             </div>
@@ -112,7 +112,7 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
               soundManager.playChime('click');
               onClose();
             }}
-            className="min-w-[44px] min-h-[44px] rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors shrink-0"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text)] transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -122,13 +122,13 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
         <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
           {/* App Selection */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Monitored App / Activity
             </label>
             <select
               value={selectedAppId}
               onChange={e => setSelectedAppId(e.target.value)}
-              className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)]"
+              className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"
             >
               {state.screenTimeApps.map(app => (
                 <option key={app.id} value={app.id}>
@@ -140,24 +140,24 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
           </div>
 
           {selectedAppId === 'custom' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)]">
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-semibold text-[var(--text-muted)]">App Name</label>
+                <label className="text-[10px] font-semibold text-[var(--text-2)]">App Name</label>
                 <input
                   type="text"
                   value={customAppName}
                   onChange={e => setCustomAppName(e.target.value)}
                   placeholder="e.g. Short Video Feed"
-                  className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)]"
+                  className="min-h-[44px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"
                 />
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-semibold text-[var(--text-muted)]">Category</label>
+                <label className="text-[10px] font-semibold text-[var(--text-2)]">Category</label>
                 <select
                   value={customCategory}
                   onChange={e => setCustomCategory(e.target.value as ScreenTimeCategory)}
-                  className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)]"
+                  className="min-h-[44px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"
                 >
                   <option value="short_video">Short Video / Reels</option>
                   <option value="social_media">Social Media Feed</option>
@@ -172,10 +172,10 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
 
           {/* Intentionality Dual Selector */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Session Quality
             </label>
-            <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)]">
+            <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-[var(--surface)] border border-[var(--line)]">
               <button
                 type="button"
                 onClick={() => {
@@ -185,7 +185,7 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
                 className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
                   isIntentional
                     ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    : 'text-[var(--text-2)] hover:text-[var(--text)]'
                 }`}
               >
                 <ShieldCheck className="w-4 h-4" />
@@ -200,8 +200,8 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
                 }}
                 className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors border ${
                   !isIntentional
-                    ? 'bg-[var(--bg-raised)] text-[var(--warn)] border-[var(--warn)]'
-                    : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    ? 'bg-[var(--surface-sunken)] text-[var(--warn)] border-[var(--warn)]'
+                    : 'border-transparent text-[var(--text-2)] hover:text-[var(--text)]'
                 }`}
               >
                 <AlertTriangle className="w-4 h-4" />
@@ -211,9 +211,9 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
           </div>
 
           {/* Duration Selector */}
-          <div className="flex flex-col gap-2 p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)]">
+          <div className="flex flex-col gap-2 p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)]">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+              <span className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
                 Duration (Minutes)
               </span>
               <span className="text-base font-semibold font-mono tabular-nums text-[var(--warn)]">
@@ -233,7 +233,7 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
                   className={`min-h-[44px] min-w-[44px] px-3 rounded-xl text-xs font-semibold tabular-nums transition-colors border ${
                     durationMinutes === mins
                       ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
-                      : 'bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border-[var(--border-subtle)]'
+                      : 'bg-[var(--surface-raised)] text-[var(--text-2)] hover:text-[var(--text)] border-[var(--line)]'
                   }`}
                 >
                   {mins}m
@@ -244,7 +244,7 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
 
           {/* Trigger Cue Selector */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               What Triggered This Session?
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -258,8 +258,8 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
                   }}
                   className={`min-h-[44px] px-3 rounded-xl text-[11px] font-semibold text-left transition-colors truncate border ${
                     triggerCue === cue
-                      ? 'bg-[var(--bg-raised)] border-[var(--warn)] text-[var(--warn)]'
-                      : 'bg-[var(--bg-raised)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--surface-sunken)] border-[var(--warn)] text-[var(--warn)]'
+                      : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
                   }`}
                 >
                   {cue}
@@ -271,7 +271,7 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
           {/* Notes & Timestamp */}
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+              <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
                 Reflection & Context
               </label>
               <button
@@ -288,16 +288,16 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
               value={notes}
               onChange={e => setNotes(e.target.value)}
               placeholder="What were you feeling right before opening the app? What helped you stop?"
-              className="p-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
+              className="p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder:text-[var(--text-2)] focus:outline-none focus:border-[var(--primary)]"
             />
           </div>
 
           {/* Grounding Reset Prompt if unplanned */}
           {!isIntentional && (
-            <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--warn)] flex items-start gap-2.5">
+            <div className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--warn)] flex items-start gap-2.5">
               <Wind className="w-4 h-4 text-[var(--warn)] shrink-0 mt-0.5" />
-              <div className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
-                <strong className="text-[var(--text-primary)]">Pause &amp; Reset:</strong> Checking feeds often follows boredom or discomfort. A short physiological sigh or breathing reset helps interrupt the automatic loop.
+              <div className="text-[11px] text-[var(--text-2)] leading-relaxed">
+                <strong className="text-[var(--text)]">Pause &amp; Reset:</strong> Checking feeds often follows boredom or discomfort. A short physiological sigh or breathing reset helps interrupt the automatic loop.
                 {onOpenBreathPacer && (
                   <button
                     type="button"
@@ -317,11 +317,11 @@ export const ScreenTimeSessionModal: React.FC<ScreenTimeSessionModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-[var(--border-subtle)] flex items-center justify-between gap-3">
+        <div className="p-4 border-t border-[var(--line)] flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+            className="min-h-[44px] px-4 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)] transition-colors"
           >
             Cancel
           </button>

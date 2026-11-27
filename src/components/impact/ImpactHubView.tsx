@@ -8,7 +8,6 @@ import {
   Heart,
   Plus,
   Users,
-  Sparkles,
   Star,
   Trash2,
   Edit2,
@@ -162,14 +161,14 @@ export const ImpactHubView: React.FC = () => {
       case 'kindness_other':
         return {
           label: 'Others',
-          icon: <Users className="w-4 h-4 text-[var(--good)]" />,
-          badgeClass: 'text-[var(--good)] border-[var(--good)]'
+          icon: <Users className="w-4 h-4 text-[var(--ok)]" />,
+          badgeClass: 'text-[var(--ok)] border-[var(--ok)]'
         };
       case 'kindness_self':
         return {
           label: 'Self',
-          icon: <Sprout className="w-4 h-4 text-[var(--info)]" />,
-          badgeClass: 'text-[var(--info)] border-[var(--info)]'
+          icon: <Sprout className="w-4 h-4 text-[var(--cat-mind)]" />,
+          badgeClass: 'text-[var(--cat-mind)] border-[var(--cat-mind)]'
         };
       case 'gratitude_expression':
         return {
@@ -186,14 +185,14 @@ export const ImpactHubView: React.FC = () => {
       case 'community_service':
         return {
           label: 'Community',
-          icon: <Globe className="w-4 h-4 text-[var(--good)]" />,
-          badgeClass: 'text-[var(--good)] border-[var(--good)]'
+          icon: <Globe className="w-4 h-4 text-[var(--ok)]" />,
+          badgeClass: 'text-[var(--ok)] border-[var(--ok)]'
         };
       default:
         return {
           label: 'Deed',
-          icon: <Sparkles className="w-4 h-4 text-[var(--text-muted)]" />,
-          badgeClass: 'text-[var(--text-muted)] border-[var(--border-subtle)]'
+          icon: <Heart className="w-4 h-4 text-[var(--text-2)]" />,
+          badgeClass: 'text-[var(--text-2)] border-[var(--line)]'
         };
     }
   };
@@ -206,91 +205,91 @@ export const ImpactHubView: React.FC = () => {
     <div className="flex flex-col gap-4">
       {/* 1. TOP KPI DASHBOARD TILES */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <div className="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col justify-between">
+        <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <span className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Deeds Logged
             </span>
-            <Sprout className="w-4 h-4 text-[var(--good)]" />
+            <Sprout className="w-4 h-4 text-[var(--ok)]" />
           </div>
           <div className="flex items-baseline gap-1.5 mt-1 tabular-nums">
-            <span className="text-xl font-semibold text-[var(--text-primary)] font-mono">
+            <span className="text-xl font-semibold text-[var(--text)] font-mono">
               {totalDeedsCount}
             </span>
-            <span className="text-[11px] text-[var(--good)] font-semibold">
+            <span className="text-[11px] text-[var(--ok)] font-semibold">
               ({todayDeeds.length} today)
             </span>
           </div>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col justify-between">
+        <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <span className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Impact Points
             </span>
-            <Sparkles className="w-4 h-4 text-[var(--warn)]" />
+            <Heart className="w-4 h-4 text-[var(--warn)]" />
           </div>
           <div className="flex items-baseline gap-1.5 mt-1 tabular-nums">
             <span className="text-xl font-semibold text-[var(--warn)] font-mono">
               {altruismScore}
             </span>
-            <span className="text-[11px] text-[var(--text-muted)]">pts</span>
+            <span className="text-[11px] text-[var(--text-2)]">pts</span>
           </div>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col justify-between">
+        <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <span className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Cadence Status
             </span>
             {overdueContacts.length > 0 ? (
               <AlertTriangle className="w-4 h-4 text-[var(--warn)]" />
             ) : (
-              <CheckCircle2 className="w-4 h-4 text-[var(--good)]" />
+              <CheckCircle2 className="w-4 h-4 text-[var(--ok)]" />
             )}
           </div>
           <div className="flex items-baseline gap-1.5 mt-1 tabular-nums">
             <span
               className={`text-xl font-semibold font-mono ${
-                overdueContacts.length > 0 ? 'text-[var(--warn)]' : 'text-[var(--good)]'
+                overdueContacts.length > 0 ? 'text-[var(--warn)]' : 'text-[var(--ok)]'
               }`}
             >
               {overdueContacts.length > 0 ? `${overdueContacts.length} Due` : 'Up to Date'}
             </span>
-            <span className="text-[11px] text-[var(--text-muted)]">
+            <span className="text-[11px] text-[var(--text-2)]">
               ({contacts.length} total)
             </span>
           </div>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col justify-between">
+        <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+            <span className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Active Days
             </span>
             <Flame className="w-4 h-4 text-[var(--ember)]" />
           </div>
           <div className="flex items-baseline gap-1.5 mt-1 tabular-nums">
-            <span className="text-xl font-semibold text-[var(--good)] font-mono">
+            <span className="text-xl font-semibold text-[var(--ok)] font-mono">
               {currentStreak}d
             </span>
-            <span className="text-[11px] text-[var(--text-muted)]">consecutive</span>
+            <span className="text-[11px] text-[var(--text-2)]">consecutive</span>
           </div>
         </div>
       </div>
 
       {/* 2. OVERDUE TOUCHPOINT BANNER */}
       {overdueContacts.length > 0 && (
-        <div className="p-4 rounded-3xl bg-[var(--bg-surface)] border border-[var(--warn)] text-[var(--text-primary)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--warn)] text-[var(--text)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[var(--bg-raised)] border border-[var(--warn)] text-[var(--warn)] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--surface-sunken)] border border-[var(--warn)] text-[var(--warn)] flex items-center justify-center shrink-0">
               <Mail className="w-5 h-5" />
             </div>
             <div>
               <h4 className="text-xs font-semibold tabular-nums">
                 {overdueContacts.length} Touchpoint{overdueContacts.length > 1 ? 's' : ''} Due to Connect
               </h4>
-              <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+              <p className="text-[11px] text-[var(--text-2)] mt-0.5">
                 {overdueContacts
                   .map(c => `${c.name} (${DateUtils.daysBetween(c.lastCheckInDate, today)}d ago)`)
                   .join(', ')}
@@ -302,7 +301,7 @@ export const ImpactHubView: React.FC = () => {
             <button
               type="button"
               onClick={() => handleQuickCheckIn(overdueContacts[0])}
-              className="min-h-[44px] px-4 rounded-xl bg-[var(--warn)] hover:opacity-90 text-black text-xs font-semibold transition-opacity flex items-center gap-1.5"
+              className="min-h-[44px] px-4 rounded-xl bg-[var(--warn)] hover:opacity-90 text-[var(--on-primary)] text-xs font-semibold transition-opacity flex items-center gap-1.5"
             >
               {getChannelIcon(overdueContacts[0].preferredChannel)}
               <span>Check In with {overdueContacts[0].name.split(' ')[0]}</span>
@@ -313,28 +312,28 @@ export const ImpactHubView: React.FC = () => {
 
       {/* 3. PROGRESSION TARGET CARD FOR KINDNESS */}
       {kindnessTarget && (
-        <div className="p-4 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col gap-2.5">
+        <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="text-xl shrink-0">{kindnessTarget.icon || '🌱'}</span>
               <div className="min-w-0">
-                <h4 className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                <h4 className="text-xs font-semibold text-[var(--text)] truncate">
                   {kindnessTarget.title}
                 </h4>
-                <p className="text-[11px] text-[var(--text-muted)] truncate">
+                <p className="text-[11px] text-[var(--text-2)] truncate">
                   {kindnessTarget.description}
                 </p>
               </div>
             </div>
 
             <div className="text-right shrink-0">
-              <span className="text-xs font-semibold font-mono tabular-nums text-[var(--good)]">
+              <span className="text-xs font-semibold font-mono tabular-nums text-[var(--ok)]">
                 {kindnessTarget.currentProgress} / {kindnessTarget.targetValue} {kindnessTarget.unit}
               </span>
             </div>
           </div>
 
-          <div className="w-full h-2 rounded-full bg-[var(--bg-canvas)] overflow-hidden">
+          <div className="w-full h-2 rounded-full bg-[var(--surface-sunken)] overflow-hidden">
             <div
               className="h-full bg-[var(--primary)] transition-all duration-300 rounded-full"
               style={{
@@ -350,17 +349,17 @@ export const ImpactHubView: React.FC = () => {
 
       {/* 4. ACTIONS & VIEW TOGGLE BAR */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-        <div className="flex items-center p-1 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] gap-1">
+        <div className="flex items-center p-1 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] gap-1">
           <button
             type="button"
             onClick={() => {
               soundManager.playChime('click');
               setActiveSubTab('relationships');
             }}
-            className={`flex-1 sm:flex-none min-h-[44px] px-4 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 tabular-nums ${
+            className={`flex-1 sm:flex-none min-h-[44px] px-4 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 tabular-nums ${
               activeSubTab === 'relationships'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                : 'text-[var(--text-2)] hover:text-[var(--text)]'
             }`}
           >
             <Users className="w-3.5 h-3.5" />
@@ -373,10 +372,10 @@ export const ImpactHubView: React.FC = () => {
               soundManager.playChime('click');
               setActiveSubTab('deeds');
             }}
-            className={`flex-1 sm:flex-none min-h-[44px] px-4 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 tabular-nums ${
+            className={`flex-1 sm:flex-none min-h-[44px] px-4 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 tabular-nums ${
               activeSubTab === 'deeds'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                : 'text-[var(--text-2)] hover:text-[var(--text)]'
             }`}
           >
             <Heart className="w-3.5 h-3.5" />
@@ -417,7 +416,7 @@ export const ImpactHubView: React.FC = () => {
                 setQuickDeedContactId(undefined);
                 setIsDeedModalOpen(true);
               }}
-              className="min-h-[44px] px-3.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--primary)] text-[var(--good)] text-xs font-semibold transition-colors flex items-center gap-1.5"
+              className="min-h-[44px] px-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)] text-[var(--ok)] text-xs font-semibold transition-colors flex items-center gap-1.5"
             >
               <Heart className="w-3.5 h-3.5 text-[var(--warn)]" />
               <span className="hidden sm:inline">Record Deed</span>
@@ -446,8 +445,8 @@ export const ImpactHubView: React.FC = () => {
                 }}
                 className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold border shrink-0 transition-colors ${
                   contactFilter === f.id
-                    ? 'bg-[var(--bg-raised)] border-[var(--good)] text-[var(--good)]'
-                    : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    ? 'bg-[var(--surface-raised)] border-[var(--ok)] text-[var(--ok)]'
+                    : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
                 }`}
               >
                 {f.label}
@@ -473,8 +472,8 @@ export const ImpactHubView: React.FC = () => {
                 }}
                 className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold border shrink-0 transition-colors ${
                   deedCategoryFilter === cat.id
-                    ? 'bg-[var(--bg-raised)] border-[var(--good)] text-[var(--good)]'
-                    : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    ? 'bg-[var(--surface-raised)] border-[var(--ok)] text-[var(--ok)]'
+                    : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
                 }`}
               >
                 {cat.label}
@@ -484,13 +483,13 @@ export const ImpactHubView: React.FC = () => {
         )}
 
         <div className="relative w-full sm:w-60">
-          <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-[var(--text-2)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder={activeSubTab === 'relationships' ? 'Search contacts...' : 'Search deeds...'}
-            className="w-full min-h-[44px] pl-9 pr-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:outline-hidden"
+            className="w-full min-h-[44px] pl-9 pr-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] placeholder:text-[var(--text-2)] focus:border-[var(--primary)] focus:outline-hidden"
           />
         </div>
       </div>
@@ -498,12 +497,12 @@ export const ImpactHubView: React.FC = () => {
       {/* 6. MAIN CONTENT */}
       {activeSubTab === 'relationships' ? (
         filteredContacts.length === 0 ? (
-          <div className="p-8 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center flex flex-col items-center gap-2">
-            <Users className="w-8 h-8 text-[var(--text-muted)]" />
-            <h4 className="text-sm font-semibold text-[var(--text-primary)]">
+          <div className="p-8 rounded-2xl bg-[var(--surface)] border border-[var(--line)] text-center flex flex-col items-center gap-2">
+            <Users className="w-8 h-8 text-[var(--text-2)]" />
+            <h4 className="text-sm font-semibold text-[var(--text)]">
               No contacts matching filter
             </h4>
-            <p className="text-xs text-[var(--text-muted)] max-w-sm">
+            <p className="text-xs text-[var(--text-2)] max-w-sm">
               Add friends, family, mentors, or colleagues to keep meaningful relationships steady.
             </p>
             <button
@@ -525,20 +524,20 @@ export const ImpactHubView: React.FC = () => {
               return (
                 <div
                   key={contact.id}
-                  className={`p-4 rounded-3xl bg-[var(--bg-surface)] border flex flex-col justify-between gap-3 transition-colors ${
+                  className={`p-4 rounded-2xl bg-[var(--surface)] border flex flex-col justify-between gap-3 transition-colors ${
                     isOverdue
                       ? 'border-[var(--warn)]'
-                      : 'border-[var(--border-subtle)] hover:border-[var(--primary)]'
+                      : 'border-[var(--line)] hover:border-[var(--primary)]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-11 h-11 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex items-center justify-center text-xl shrink-0">
-                        {contact.avatarEmoji || '✨'}
+                      <div className="w-11 h-11 rounded-xl bg-[var(--surface-raised)] border border-[var(--line)] flex items-center justify-center text-xl shrink-0">
+                        {contact.avatarEmoji || '🤝'}
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <h4 className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                          <h4 className="text-xs font-semibold text-[var(--text)] truncate">
                             {contact.name}
                           </h4>
                           {contact.isFavorite && (
@@ -546,10 +545,10 @@ export const ImpactHubView: React.FC = () => {
                           )}
                         </div>
                         <div className="flex items-center gap-1.5 mt-0.5 tabular-nums">
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[var(--text-muted)] uppercase font-semibold tracking-wider">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--surface-raised)] border border-[var(--line)] text-[var(--text-2)] uppercase font-semibold tracking-wider">
                             {contact.relationshipType}
                           </span>
-                          <span className="text-[11px] text-[var(--text-muted)]">
+                          <span className="text-[11px] text-[var(--text-2)]">
                             Cadence: {contact.targetCadenceDays}d
                           </span>
                         </div>
@@ -565,14 +564,14 @@ export const ImpactHubView: React.FC = () => {
                               deleteRelationshipContact(contact.id);
                               setConfirmDeleteContactId(null);
                             }}
-                            className="min-h-[44px] px-2.5 rounded-xl bg-[var(--danger)] text-white text-xs font-semibold"
+                            className="min-h-[44px] px-2.5 rounded-xl bg-[var(--danger)] text-[var(--on-primary)] text-xs font-semibold"
                           >
                             Remove
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteContactId(null)}
-                            className="min-h-[44px] px-2.5 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[var(--text-muted)] text-xs font-semibold"
+                            className="min-h-[44px] px-2.5 rounded-xl bg-[var(--surface-raised)] border border-[var(--line)] text-[var(--text-2)] text-xs font-semibold"
                           >
                             Cancel
                           </button>
@@ -583,7 +582,7 @@ export const ImpactHubView: React.FC = () => {
                             type="button"
                             onClick={() => handleOpenEditContact(contact)}
                             aria-label={`Edit ${contact.name}`}
-                            className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-raised)] transition-colors"
+                            className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--surface-raised)] transition-colors"
                           >
                             <Edit2 className="w-4 h-4" />
                           </button>
@@ -591,7 +590,7 @@ export const ImpactHubView: React.FC = () => {
                             type="button"
                             onClick={() => setConfirmDeleteContactId(contact.id)}
                             aria-label={`Remove ${contact.name}`}
-                            className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--bg-raised)] transition-colors"
+                            className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-2)] hover:text-[var(--danger)] hover:bg-[var(--surface-raised)] transition-colors"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -601,7 +600,7 @@ export const ImpactHubView: React.FC = () => {
                   </div>
 
                   {/* Cadence Indicator */}
-                  <div className="p-2.5 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] flex items-center justify-between text-xs gap-2 tabular-nums">
+                  <div className="p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-between text-xs gap-2 tabular-nums">
                     <div>
                       {isOverdue ? (
                         <div className="flex items-center gap-1 text-[var(--warn)] font-semibold text-[11px]">
@@ -609,7 +608,7 @@ export const ImpactHubView: React.FC = () => {
                           <span>Overdue by {daysSince - contact.targetCadenceDays}d</span>
                         </div>
                       ) : (
-                        <div className="flex items-center gap-1 text-[var(--good)] font-semibold text-[11px]">
+                        <div className="flex items-center gap-1 text-[var(--ok)] font-semibold text-[11px]">
                           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                           <span>
                             Connected ({daysRemaining === 0 ? 'Due today' : `${daysRemaining}d left`})
@@ -618,19 +617,19 @@ export const ImpactHubView: React.FC = () => {
                       )}
                     </div>
 
-                    <span className="text-[11px] text-[var(--text-muted)] font-mono shrink-0">
+                    <span className="text-[11px] text-[var(--text-2)] font-mono shrink-0">
                       Last: {daysSince === 0 ? 'Today' : `${daysSince}d ago`}
                     </span>
                   </div>
 
                   {contact.notes && (
-                    <p className="text-[11px] text-[var(--text-muted)] line-clamp-2 italic">
+                    <p className="text-[11px] text-[var(--text-2)] line-clamp-2 italic">
                       &ldquo;{contact.notes}&rdquo;
                     </p>
                   )}
 
-                  <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-[11px] text-[var(--text-muted)] font-mono tabular-nums">
+                  <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-[11px] text-[var(--text-2)] font-mono tabular-nums">
                       {contact.totalCheckIns || 0} touchpoints
                     </span>
 
@@ -638,7 +637,7 @@ export const ImpactHubView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleOpenLogDeedForContact(contact)}
-                        className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] hover:border-[var(--primary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs font-semibold transition-colors flex items-center gap-1.5"
+                        className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-raised)] border border-[var(--line)] hover:border-[var(--primary)] text-[var(--text-2)] hover:text-[var(--text)] text-xs font-semibold transition-colors flex items-center gap-1.5"
                       >
                         <Heart className="w-3.5 h-3.5 text-[var(--warn)]" />
                         <span>Log Deed</span>
@@ -660,12 +659,12 @@ export const ImpactHubView: React.FC = () => {
           </div>
         )
       ) : filteredDeeds.length === 0 ? (
-        <div className="p-8 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center flex flex-col items-center gap-2">
-          <Sprout className="w-8 h-8 text-[var(--good)]" />
-          <h4 className="text-sm font-semibold text-[var(--text-primary)]">
+        <div className="p-8 rounded-2xl bg-[var(--surface)] border border-[var(--line)] text-center flex flex-col items-center gap-2">
+          <Sprout className="w-8 h-8 text-[var(--ok)]" />
+          <h4 className="text-sm font-semibold text-[var(--text)]">
             No impact deeds recorded
           </h4>
-          <p className="text-xs text-[var(--text-muted)] max-w-sm">
+          <p className="text-xs text-[var(--text-2)] max-w-sm">
             Track acts of kindness, mentorship moments, expressions of gratitude, or self-care.
           </p>
           <button
@@ -689,30 +688,30 @@ export const ImpactHubView: React.FC = () => {
             return (
               <div
                 key={deed.id}
-                className="p-4 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col gap-2.5"
+                className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-2.5"
               >
                 <div className="flex items-start justify-between gap-2 flex-wrap">
                   <div className="flex items-start gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0 mt-0.5">
+                    <div className="w-9 h-9 rounded-xl bg-[var(--surface-raised)] border border-[var(--line)] flex items-center justify-center shrink-0 mt-0.5">
                       {meta.icon}
                     </div>
 
                     <div className="flex flex-col min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h4 className="text-xs font-semibold text-[var(--text-primary)]">
+                        <h4 className="text-xs font-semibold text-[var(--text)]">
                           {deed.title}
                         </h4>
                         <span
-                          className={`text-[10px] px-2 py-0.5 rounded-md border bg-[var(--bg-raised)] font-semibold uppercase ${meta.badgeClass}`}
+                          className={`text-[10px] px-2 py-0.5 rounded-md border bg-[var(--surface-raised)] font-semibold uppercase ${meta.badgeClass}`}
                         >
                           {meta.label}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2 mt-0.5 text-[11px] text-[var(--text-muted)] tabular-nums">
+                      <div className="flex items-center gap-2 mt-0.5 text-[11px] text-[var(--text-2)] tabular-nums">
                         {deed.recipientName && (
                           <span>
-                            Recipient: <strong className="text-[var(--text-primary)]">{deed.recipientName}</strong>
+                            Recipient: <strong className="text-[var(--text)]">{deed.recipientName}</strong>
                           </span>
                         )}
                         {deed.recipientName && <span>•</span>}
@@ -729,7 +728,7 @@ export const ImpactHubView: React.FC = () => {
                           className={`w-3.5 h-3.5 ${
                             star <= deed.impactRating
                               ? 'text-[var(--warn)] fill-[var(--warn)]'
-                              : 'text-[var(--border-subtle)]'
+                              : 'text-[var(--line)]'
                           }`}
                         />
                       ))}
@@ -743,14 +742,14 @@ export const ImpactHubView: React.FC = () => {
                             deleteImpactDeed(deed.id);
                             setConfirmDeleteDeedId(null);
                           }}
-                          className="min-h-[44px] px-2.5 rounded-xl bg-[var(--danger)] text-white text-xs font-semibold"
+                          className="min-h-[44px] px-2.5 rounded-xl bg-[var(--danger)] text-[var(--on-primary)] text-xs font-semibold"
                         >
                           Delete
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteDeedId(null)}
-                          className="min-h-[44px] px-2.5 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[var(--text-muted)] text-xs font-semibold"
+                          className="min-h-[44px] px-2.5 rounded-xl bg-[var(--surface-raised)] border border-[var(--line)] text-[var(--text-2)] text-xs font-semibold"
                         >
                           Cancel
                         </button>
@@ -760,7 +759,7 @@ export const ImpactHubView: React.FC = () => {
                         type="button"
                         onClick={() => setConfirmDeleteDeedId(deed.id)}
                         aria-label={`Delete ${deed.title}`}
-                        className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--bg-raised)] transition-colors"
+                        className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-2)] hover:text-[var(--danger)] hover:bg-[var(--surface-raised)] transition-colors"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -769,14 +768,14 @@ export const ImpactHubView: React.FC = () => {
                 </div>
 
                 {deed.notes && (
-                  <p className="text-xs text-[var(--text-muted)] bg-[var(--bg-canvas)] p-2.5 rounded-xl border border-[var(--border-subtle)] whitespace-pre-line">
+                  <p className="text-xs text-[var(--text-2)] bg-[var(--surface-sunken)] p-2.5 rounded-xl border border-[var(--line)] whitespace-pre-line">
                     {deed.notes}
                   </p>
                 )}
 
-                <div className="flex items-center justify-between text-[11px] pt-2 border-t border-[var(--border-subtle)] tabular-nums">
+                <div className="flex items-center justify-between text-[11px] pt-2 border-t border-[var(--line)] tabular-nums">
                   <div className="flex items-center gap-2.5">
-                    <span className="text-[var(--good)] font-mono font-semibold">
+                    <span className="text-[var(--ok)] font-mono font-semibold">
                       +{deed.xpEarned || 20} XP
                     </span>
                     <span className="text-[var(--warn)] font-mono font-semibold flex items-center gap-1">
@@ -785,7 +784,7 @@ export const ImpactHubView: React.FC = () => {
                     </span>
                   </div>
 
-                  <span className="text-[var(--text-muted)] uppercase font-semibold tracking-wider">
+                  <span className="text-[var(--text-2)] uppercase font-semibold tracking-wider">
                     Role: {deed.recipientType}
                   </span>
                 </div>

@@ -99,19 +99,19 @@ export const ReadingHubView: React.FC = () => {
   return (
     <div className="flex flex-col gap-4">
       {/* Header & Actions */}
-      <div className="p-4 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-[var(--bg-raised)] border border-[var(--warn)] text-[var(--warn)] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--warn)] text-[var(--warn)] flex items-center justify-center shrink-0">
             <BookOpen className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-base font-semibold text-[var(--text-primary)] flex items-center gap-2 flex-wrap">
+            <h3 className="text-base font-semibold text-[var(--text)] flex items-center gap-2 flex-wrap">
               <span>Reading &amp; Knowledge Progression</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--bg-raised)] text-[var(--good)] border border-[var(--border-subtle)] font-semibold">
+              <span className="text-[10px] px-2 py-0.5 rounded-lg bg-[var(--surface-sunken)] text-[var(--ok)] border border-[var(--line)] font-semibold">
                 Learn Pillar
               </span>
             </h3>
-            <p className="text-[11px] text-[var(--text-muted)]">
+            <p className="text-[11px] text-[var(--text-2)]">
               Track books, page volume, reading pace, and saved quotes
             </p>
           </div>
@@ -124,7 +124,7 @@ export const ReadingHubView: React.FC = () => {
               soundManager.playChime('click');
               setIsCustomBookModalOpen(true);
             }}
-            className="min-h-[44px] px-3.5 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-colors"
+            className="min-h-[44px] px-3.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)] flex items-center gap-1.5 transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add Book</span>
@@ -143,16 +143,16 @@ export const ReadingHubView: React.FC = () => {
 
       {/* 4 Summary KPI Tiles */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <div className="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col gap-1">
+        <div className="p-3.5 rounded-2xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-1">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
               Books Finished
             </span>
             <Trophy className="w-3.5 h-3.5 text-[var(--warn)]" />
           </div>
-          <div className="text-xl font-semibold tabular-nums text-[var(--text-primary)]">
+          <div className="text-xl font-semibold tabular-nums text-[var(--text)]">
             {completedBooks.length}{' '}
-            <span className="text-xs font-normal text-[var(--text-muted)]">
+            <span className="text-xs font-normal text-[var(--text-2)]">
               / {state.bookResources.length} total
             </span>
           </div>
@@ -161,47 +161,47 @@ export const ReadingHubView: React.FC = () => {
           </span>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col gap-1">
+        <div className="p-3.5 rounded-2xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-1">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
               Pages Read
             </span>
-            <BookOpen className="w-3.5 h-3.5 text-[var(--good)]" />
+            <BookOpen className="w-3.5 h-3.5 text-[var(--ok)]" />
           </div>
-          <div className="text-xl font-semibold tabular-nums text-[var(--good)]">
-            {totalPagesRead} <span className="text-xs font-normal text-[var(--text-muted)]">pp</span>
+          <div className="text-xl font-semibold tabular-nums text-[var(--ok)]">
+            {totalPagesRead} <span className="text-xs font-normal text-[var(--text-2)]">pp</span>
           </div>
-          <span className="text-[11px] text-[var(--good)] font-semibold tabular-nums">
+          <span className="text-[11px] text-[var(--ok)] font-semibold tabular-nums">
             +{todayPagesRead} pp today
           </span>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col gap-1">
+        <div className="p-3.5 rounded-2xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-1">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
               Reading Time
             </span>
-            <Clock className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+            <Clock className="w-3.5 h-3.5 text-[var(--text-2)]" />
           </div>
-          <div className="text-xl font-semibold tabular-nums text-[var(--text-primary)]">
-            {totalHoursRead} <span className="text-xs font-normal text-[var(--text-muted)]">hrs</span>
+          <div className="text-xl font-semibold tabular-nums text-[var(--text)]">
+            {totalHoursRead} <span className="text-xs font-normal text-[var(--text-2)]">hrs</span>
           </div>
-          <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+          <span className="text-[11px] text-[var(--text-2)] tabular-nums">
             {totalMinutesRead} minutes total
           </span>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col gap-1">
+        <div className="p-3.5 rounded-2xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-1">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
               Reading Pace
             </span>
             <Zap className="w-3.5 h-3.5 text-[var(--warn)]" />
           </div>
           <div className="text-xl font-semibold tabular-nums text-[var(--warn)]">
-            ~{avgSpeed} <span className="text-xs font-normal text-[var(--text-muted)]">p/hr</span>
+            ~{avgSpeed} <span className="text-xs font-normal text-[var(--text-2)]">p/hr</span>
           </div>
-          <span className="text-[11px] text-[var(--text-muted)]">
+          <span className="text-[11px] text-[var(--text-2)]">
             Average comprehension pace
           </span>
         </div>
@@ -209,15 +209,15 @@ export const ReadingHubView: React.FC = () => {
 
       {/* Active Reading Targets Overview */}
       {readingTargets.length > 0 && (
-        <div className="p-4 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col gap-2.5">
+        <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-2.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Target className="w-4 h-4 text-[var(--primary)]" />
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-2)]">
                 Reading Targets &amp; Goals
               </h4>
             </div>
-            <span className="text-[11px] font-semibold text-[var(--good)]">
+            <span className="text-[11px] font-semibold text-[var(--ok)]">
               Active
             </span>
           </div>
@@ -229,15 +229,15 @@ export const ReadingHubView: React.FC = () => {
               return (
                 <div
                   key={t.id}
-                  className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex items-center justify-between gap-3"
+                  className="p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="text-2xl shrink-0">{t.icon}</span>
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                      <div className="text-xs font-semibold text-[var(--text)] truncate">
                         {t.title}
                       </div>
-                      <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                      <div className="text-[11px] text-[var(--text-2)] tabular-nums">
                         {t.currentProgress} / {t.targetValue} {t.unit} ({percent}%)
                       </div>
                     </div>
@@ -262,20 +262,20 @@ export const ReadingHubView: React.FC = () => {
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 px-1">
           <div className="flex items-center gap-2">
             <Bookmark className="w-4 h-4 text-[var(--warn)]" />
-            <h4 className="text-sm font-semibold text-[var(--text-primary)]">
+            <h4 className="text-sm font-semibold text-[var(--text)]">
               Book Shelf &amp; Field Guides
             </h4>
           </div>
 
           {/* Filter Pills */}
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs font-semibold flex-wrap">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold flex-wrap">
             <button
               type="button"
               onClick={() => setActiveTabFilter('currently_reading')}
               className={`min-h-[44px] px-3 rounded-lg transition-colors tabular-nums ${
                 activeTabFilter === 'currently_reading'
                   ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  : 'text-[var(--text-2)] hover:text-[var(--text)]'
               }`}
             >
               Reading ({activeBooks.length})
@@ -286,7 +286,7 @@ export const ReadingHubView: React.FC = () => {
               className={`min-h-[44px] px-3 rounded-lg transition-colors tabular-nums ${
                 activeTabFilter === 'all'
                   ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  : 'text-[var(--text-2)] hover:text-[var(--text)]'
               }`}
             >
               All ({state.bookResources.length})
@@ -297,7 +297,7 @@ export const ReadingHubView: React.FC = () => {
               className={`min-h-[44px] px-3 rounded-lg transition-colors tabular-nums ${
                 activeTabFilter === 'completed'
                   ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  : 'text-[var(--text-2)] hover:text-[var(--text)]'
               }`}
             >
               Finished ({completedBooks.length})
@@ -315,31 +315,31 @@ export const ReadingHubView: React.FC = () => {
             return (
               <div
                 key={book.id}
-                className="p-4 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col gap-3"
+                className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-3"
               >
                 <div className="flex items-start justify-between gap-3 flex-wrap sm:flex-nowrap">
                   <div className="flex items-start gap-3 min-w-0">
-                    <div className="w-12 h-14 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex items-center justify-center text-3xl shrink-0">
+                    <div className="w-12 h-14 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-3xl shrink-0">
                       {book.coverEmoji}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h5 className="text-sm font-semibold text-[var(--text-primary)]">
+                        <h5 className="text-sm font-semibold text-[var(--text)]">
                           {book.title}
                         </h5>
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--bg-raised)] border border-[var(--warn)] text-[var(--warn)] font-semibold">
+                        <span className="text-[10px] px-2 py-0.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--warn)] text-[var(--warn)] font-semibold">
                           {book.category}
                         </span>
                         {book.format && (
-                          <span className="text-[11px] text-[var(--text-muted)]">
+                          <span className="text-[11px] text-[var(--text-2)]">
                             {formatLabel(book.format)}
                           </span>
                         )}
                       </div>
-                      <p className="text-xs font-semibold text-[var(--text-muted)] mt-0.5">
+                      <p className="text-xs font-semibold text-[var(--text-2)] mt-0.5">
                         {book.author}
                       </p>
-                      <p className="text-xs text-[var(--text-secondary)] mt-1 line-clamp-2">
+                      <p className="text-xs text-[var(--text-2)] mt-1 line-clamp-2">
                         {book.description}
                       </p>
                     </div>
@@ -364,7 +364,7 @@ export const ReadingHubView: React.FC = () => {
                           e.target.value as 'reading' | 'want_to_read' | 'completed' | 'paused'
                         )
                       }
-                      className="min-h-[44px] text-xs px-2.5 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
+                      className="min-h-[44px] text-xs px-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] focus:outline-none focus:border-[var(--primary)]"
                     >
                       <option value="reading">Reading</option>
                       <option value="want_to_read">Want to Read</option>
@@ -375,10 +375,10 @@ export const ReadingHubView: React.FC = () => {
                 </div>
 
                 {/* Progress Bar & Pages read */}
-                <div className="flex items-center gap-3 pt-2 border-t border-[var(--border-subtle)]">
-                  <div className="flex-1 h-2 rounded-full bg-[var(--bg-canvas)] overflow-hidden">
+                <div className="flex items-center gap-3 pt-2 border-t border-[var(--line)]">
+                  <div className="flex-1 h-2 rounded-lg bg-[var(--bg)] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[var(--primary)] transition-all duration-300"
+                      className="h-full rounded-lg bg-[var(--primary)] transition-all duration-300"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -397,22 +397,22 @@ export const ReadingHubView: React.FC = () => {
         <div className="flex items-center justify-between px-1">
           <div className="flex items-center gap-2">
             <Clock className="w-4 h-4 text-[var(--primary)]" />
-            <h4 className="text-sm font-semibold text-[var(--text-primary)]">
+            <h4 className="text-sm font-semibold text-[var(--text)]">
               Recent Reading Sessions
             </h4>
           </div>
-          <span className="text-[11px] font-semibold tabular-nums text-[var(--text-muted)]">
+          <span className="text-[11px] font-semibold tabular-nums text-[var(--text-2)]">
             {allSessions.length} total sessions
           </span>
         </div>
 
         {allSessions.length === 0 ? (
-          <div className="p-8 rounded-3xl bg-[var(--bg-surface)] border border-dashed border-[var(--border-subtle)] text-center flex flex-col items-center justify-center gap-2">
-            <BookOpen className="w-8 h-8 text-[var(--text-muted)]" />
-            <h5 className="text-xs font-semibold text-[var(--text-primary)]">
+          <div className="p-8 rounded-xl bg-[var(--surface)] border border-dashed border-[var(--line)] text-center flex flex-col items-center justify-center gap-2">
+            <BookOpen className="w-8 h-8 text-[var(--text-2)]" />
+            <h5 className="text-xs font-semibold text-[var(--text)]">
               No Reading Sessions Recorded Yet
             </h5>
-            <p className="text-[11px] text-[var(--text-muted)] max-w-xs">
+            <p className="text-[11px] text-[var(--text-2)] max-w-xs">
               Log a short reading session or enter pages read to start building momentum.
             </p>
             <button
@@ -430,21 +430,21 @@ export const ReadingHubView: React.FC = () => {
               return (
                 <div
                   key={session.id}
-                  className="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col gap-2 hover:border-[var(--primary)] transition-colors"
+                  className="p-3.5 rounded-2xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-2 hover:border-[var(--primary)] transition-colors"
                 >
                   <div className="flex items-start justify-between gap-2 flex-wrap">
                     <div className="flex items-start gap-2.5 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-muted)] shrink-0">
+                      <div className="w-9 h-9 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-[var(--text-2)] shrink-0">
                         <BookOpen className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[var(--text-primary)]">
+                        <div className="text-xs font-semibold text-[var(--text)]">
                           {session.bookTitle}
                         </div>
-                        <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-2 flex-wrap tabular-nums">
+                        <div className="text-[11px] text-[var(--text-2)] flex items-center gap-2 flex-wrap tabular-nums">
                           <span>{session.date}</span>
                           <span>•</span>
-                          <span className="text-[var(--good)] font-semibold">
+                          <span className="text-[var(--ok)] font-semibold">
                             +{session.pagesRead} pages (pp. {session.startPage}–{session.endPage})
                           </span>
                           <span>•</span>
@@ -455,7 +455,7 @@ export const ReadingHubView: React.FC = () => {
 
                     <div className="flex items-center gap-2 shrink-0">
                       {session.readingSpeedPpm && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[var(--warn)] font-semibold tabular-nums">
+                        <span className="text-[10px] px-2 py-0.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--warn)] font-semibold tabular-nums">
                           ~{session.readingSpeedPpm} p/h
                         </span>
                       )}
@@ -464,14 +464,14 @@ export const ReadingHubView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleConfirmDeleteSession(session.id)}
-                            className="min-h-[44px] px-3 rounded-xl bg-[var(--danger)] text-white text-xs font-semibold"
+                            className="min-h-[44px] px-3 rounded-xl bg-[var(--danger)] text-[var(--on-primary)] text-xs font-semibold"
                           >
                             Delete
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteSessionId(null)}
-                            className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-[var(--text-muted)] text-xs font-semibold"
+                            className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] text-xs font-semibold"
                           >
                             Cancel
                           </button>
@@ -481,7 +481,7 @@ export const ReadingHubView: React.FC = () => {
                           type="button"
                           onClick={() => setConfirmDeleteSessionId(session.id)}
                           aria-label={`Delete reading session for ${session.bookTitle}`}
-                          className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--bg-raised)] transition-colors"
+                          className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--text-2)] hover:text-[var(--danger)] hover:bg-[var(--surface-sunken)] transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -490,14 +490,14 @@ export const ReadingHubView: React.FC = () => {
                   </div>
 
                   {session.favoriteQuote && (
-                    <div className="p-2.5 rounded-xl bg-[var(--bg-raised)] border border-[var(--warn)] text-[11px] text-[var(--warn)] italic flex items-start gap-1.5">
+                    <div className="p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--warn)] text-[11px] text-[var(--warn)] italic flex items-start gap-1.5">
                       <Quote className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                       <span>&ldquo;{session.favoriteQuote}&rdquo;</span>
                     </div>
                   )}
 
                   {session.notes && !session.notes.startsWith('Read pages') && (
-                    <p className="text-[11px] text-[var(--text-secondary)] pl-11 whitespace-pre-line">
+                    <p className="text-[11px] text-[var(--text-2)] pl-11 whitespace-pre-line">
                       {session.notes}
                     </p>
                   )}
@@ -510,10 +510,10 @@ export const ReadingHubView: React.FC = () => {
 
       {/* Extracted Quotes & Highlights */}
       {collectedQuotes.length > 0 && (
-        <div className="p-4 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col gap-3">
+        <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <Quote className="w-4 h-4 text-[var(--warn)]" />
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] tabular-nums">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-2)] tabular-nums">
               Saved Quotes &amp; Highlights ({collectedQuotes.length})
             </h4>
           </div>
@@ -522,9 +522,9 @@ export const ReadingHubView: React.FC = () => {
             {collectedQuotes.slice(0, 4).map((q, idx) => (
               <div
                 key={idx}
-                className="p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col justify-between gap-2"
+                className="p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col justify-between gap-2"
               >
-                <p className="text-xs italic text-[var(--text-primary)] leading-relaxed">
+                <p className="text-xs italic text-[var(--text)] leading-relaxed">
                   &ldquo;{q.quote}&rdquo;
                 </p>
                 <div className="text-[11px] font-semibold text-[var(--warn)] self-end">

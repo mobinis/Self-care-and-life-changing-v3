@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import {
   X,
-  Sparkles,
   CheckCircle2,
   AlertTriangle,
   ArrowRight,
@@ -173,23 +172,23 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
       aria-labelledby="review-wizard-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80"
     >
-      <div className="relative w-full max-w-xl max-h-[90vh] flex flex-col rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] overflow-hidden">
+      <div className="relative w-full max-w-xl max-h-[90vh] flex flex-col rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] text-[var(--text)] overflow-hidden">
         {/* Modal Header */}
-        <div className="p-4 sm:p-5 border-b border-[var(--border-subtle)] flex items-center justify-between bg-[var(--bg-raised)] gap-2">
+        <div className="p-4 sm:p-5 border-b border-[var(--line)] flex items-center justify-between bg-[var(--surface-sunken)] gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-[var(--bg-surface)] border border-[var(--primary)] text-[var(--good)] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--surface)] border border-[var(--primary)] text-[var(--ok)] flex items-center justify-center shrink-0">
               <BookOpen className="w-5 h-5" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 id="review-wizard-title" className="text-base font-semibold tracking-tight text-[var(--text-primary)]">
+                <h3 id="review-wizard-title" className="text-base font-semibold tracking-tight text-[var(--text)]">
                   {periodType === 'monthly' ? 'Monthly Synthesis' : 'Weekly Reflection'}
                 </h3>
-                <span className="text-[10px] font-semibold tabular-nums px-2 py-0.5 rounded-full bg-[var(--bg-surface)] border border-[var(--good)] text-[var(--good)]">
+                <span className="text-[10px] font-semibold tabular-nums px-2 py-0.5 rounded-lg bg-[var(--surface)] border border-[var(--ok)] text-[var(--ok)]">
                   Step {currentStep} of 4
                 </span>
               </div>
-              <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
+              <p className="text-[11px] text-[var(--text-2)] tabular-nums">
                 {summary.startDate} to {summary.endDate} ({periodType === 'weekly' ? '7 Days' : '30 Days'})
               </p>
             </div>
@@ -202,14 +201,14 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
               soundManager.playChime('click');
               onClose();
             }}
-            className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] flex items-center justify-center transition-colors shrink-0"
+            className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--surface)] flex items-center justify-center transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Step Progress Indicators */}
-        <div className="grid grid-cols-4 gap-1 px-4 py-2 bg-[var(--bg-canvas)] border-b border-[var(--border-subtle)]">
+        <div className="grid grid-cols-4 gap-1 px-4 py-2 bg-[var(--surface-sunken)] border-b border-[var(--line)]">
           {[
             { step: 1, label: 'Execution' },
             { step: 2, label: 'Reflection' },
@@ -222,11 +221,11 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                 currentStep === s.step
                   ? 'bg-[var(--primary)] text-[var(--on-primary)]'
                   : currentStep > s.step
-                  ? 'text-[var(--good)] bg-[var(--bg-raised)]'
-                  : 'text-[var(--text-muted)] opacity-65'
+                  ? 'text-[var(--ok)] bg-[var(--surface)]'
+                  : 'text-[var(--text-2)] opacity-65'
               }`}
             >
-              <span className="w-4 h-4 rounded-full bg-[var(--bg-surface)] flex items-center justify-center text-[10px] tabular-nums shrink-0">
+              <span className="w-4 h-4 rounded-md bg-[var(--surface)] text-[var(--text)] flex items-center justify-center text-[10px] tabular-nums shrink-0">
                 {currentStep > s.step ? <Check className="w-2.5 h-2.5" /> : s.step}
               </span>
               <span className="truncate">{s.label}</span>
@@ -239,8 +238,8 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
           {/* STEP 1: AUTOMATED EXECUTION METRICS */}
           {currentStep === 1 && (
             <div className="flex flex-col gap-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)]">
-                <span className="text-xs font-semibold text-[var(--text-muted)] px-1">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)]">
+                <span className="text-xs font-semibold text-[var(--text-2)] px-1">
                   Review Window:
                 </span>
                 <div className="flex gap-1.5">
@@ -253,7 +252,7 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                     className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold transition-colors ${
                       periodType === 'weekly'
                         ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                        : 'text-[var(--text-2)] hover:text-[var(--text)]'
                     }`}
                   >
                     Last 7 Days (Weekly)
@@ -267,7 +266,7 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                     className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold transition-colors ${
                       periodType === 'monthly'
                         ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                        : 'text-[var(--text-2)] hover:text-[var(--text)]'
                     }`}
                   >
                     Last 30 Days (Monthly)
@@ -276,110 +275,110 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-1">
+                <div className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-semibold text-[var(--text-muted)] tracking-wider">
+                    <span className="text-[10px] uppercase font-semibold text-[var(--text-2)] tracking-wider">
                       Deep Focus
                     </span>
-                    <Clock className="w-3.5 h-3.5 text-[var(--good)]" />
+                    <Clock className="w-3.5 h-3.5 text-[var(--ok)]" />
                   </div>
-                  <div className="text-base font-semibold font-mono tabular-nums text-[var(--text-primary)]">
+                  <div className="text-base font-semibold font-mono tabular-nums text-[var(--text)]">
                     {formatMinutesToHoursMinutes(summary.focusMinutesCompleted)}
                   </div>
-                  <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                  <span className="text-[11px] text-[var(--text-2)] tabular-nums">
                     {summary.focusCompletionRate}% of {formatMinutesToHoursMinutes(summary.focusMinutesPlanned)} planned
                   </span>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-1">
+                <div className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-semibold text-[var(--text-muted)] tracking-wider">
+                    <span className="text-[10px] uppercase font-semibold text-[var(--text-2)] tracking-wider">
                       Consistency
                     </span>
                     <Flame className="w-3.5 h-3.5 text-[var(--warn)]" />
                   </div>
-                  <div className="text-base font-semibold font-mono tabular-nums text-[var(--text-primary)]">
+                  <div className="text-base font-semibold font-mono tabular-nums text-[var(--text)]">
                     {summary.habitConsistencyPercent}%
                   </div>
-                  <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                  <span className="text-[11px] text-[var(--text-2)] tabular-nums">
                     Best run: {summary.bestHabitStreak} days
                   </span>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-1">
+                <div className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-semibold text-[var(--text-muted)] tracking-wider">
+                    <span className="text-[10px] uppercase font-semibold text-[var(--text-2)] tracking-wider">
                       Completed Work
                     </span>
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[var(--info)]" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[var(--cat-mind)]" />
                   </div>
-                  <div className="text-base font-semibold font-mono tabular-nums text-[var(--text-primary)]">
+                  <div className="text-base font-semibold font-mono tabular-nums text-[var(--text)]">
                     {summary.tasksCompletedCount} Tasks
                   </div>
-                  <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                  <span className="text-[11px] text-[var(--text-2)] tabular-nums">
                     {summary.goalsCompletedCount} goals completed
                   </span>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-1">
+                <div className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-semibold text-[var(--text-muted)] tracking-wider">
+                    <span className="text-[10px] uppercase font-semibold text-[var(--text-2)] tracking-wider">
                       Workouts
                     </span>
                     <Dumbbell className="w-3.5 h-3.5 text-[var(--ember)]" />
                   </div>
-                  <div className="text-base font-semibold font-mono tabular-nums text-[var(--text-primary)]">
+                  <div className="text-base font-semibold font-mono tabular-nums text-[var(--text)]">
                     {summary.workoutSessionsCount} Sessions
                   </div>
-                  <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                  <span className="text-[11px] text-[var(--text-2)] tabular-nums">
                     {summary.workoutVolumeKg ? `${summary.workoutVolumeKg} kg volume` : 'Bodyweight & skills'}
                   </span>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-1">
+                <div className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-semibold text-[var(--text-muted)] tracking-wider">
+                    <span className="text-[10px] uppercase font-semibold text-[var(--text-2)] tracking-wider">
                       Reading
                     </span>
-                    <BookOpen className="w-3.5 h-3.5 text-[var(--info)]" />
+                    <BookOpen className="w-3.5 h-3.5 text-[var(--cat-mind)]" />
                   </div>
-                  <div className="text-base font-semibold font-mono tabular-nums text-[var(--text-primary)]">
+                  <div className="text-base font-semibold font-mono tabular-nums text-[var(--text)]">
                     {summary.readingPagesCount} Pages
                   </div>
-                  <span className="text-[11px] text-[var(--text-muted)]">
+                  <span className="text-[11px] text-[var(--text-2)]">
                     Study &amp; reading logs
                   </span>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-1">
+                <div className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-semibold text-[var(--text-muted)] tracking-wider">
+                    <span className="text-[10px] uppercase font-semibold text-[var(--text-2)] tracking-wider">
                       Avg Mood
                     </span>
-                    <Smile className="w-3.5 h-3.5 text-[var(--good)]" />
+                    <Smile className="w-3.5 h-3.5 text-[var(--ok)]" />
                   </div>
-                  <div className="text-base font-semibold font-mono tabular-nums text-[var(--text-primary)]">
+                  <div className="text-base font-semibold font-mono tabular-nums text-[var(--text)]">
                     {summary.averageMoodScore.toFixed(1)} / 4.0
                   </div>
-                  <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                  <span className="text-[11px] text-[var(--text-2)] tabular-nums">
                     {summary.intentionalScreenTimePercent}% intentional screen
                   </span>
                 </div>
               </div>
 
               {summary.domainMilestonesHit.length > 0 && (
-                <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-2">
-                  <h4 className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
-                    <Target className="w-3.5 h-3.5 text-[var(--good)]" />
+                <div className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-2">
+                  <h4 className="text-xs font-semibold text-[var(--text)] flex items-center gap-1.5">
+                    <Target className="w-3.5 h-3.5 text-[var(--ok)]" />
                     <span>Domain Milestones Hit This Period</span>
                   </h4>
                   <div className="flex flex-wrap gap-2">
                     {summary.domainMilestonesHit.map(d => (
                       <span
                         key={d.domainKey}
-                        className="text-[11px] font-semibold px-2.5 py-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] tabular-nums"
+                        className="text-[11px] font-semibold px-2.5 py-1 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--text)] tabular-nums"
                       >
-                        {d.domainName}: <strong className="text-[var(--good)] font-mono">{d.count}</strong>
+                        {d.domainName}: <strong className="text-[var(--ok)] font-mono">{d.count}</strong>
                       </span>
                     ))}
                   </div>
@@ -392,8 +391,8 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
           {currentStep === 2 && (
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[var(--warn)]" />
+                <label className="text-xs font-semibold text-[var(--text)] flex items-center gap-1.5">
+                  <Award className="w-3.5 h-3.5 text-[var(--warn)]" />
                   <span>What Worked &amp; Key Wins</span>
                 </label>
                 <textarea
@@ -401,12 +400,12 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                   onChange={e => setWinsText(e.target.value)}
                   placeholder="Which routines held up cleanly? What obstacles did you handle well?"
                   rows={4}
-                  className="w-full p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:outline-none"
+                  className="w-full p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder:text-[var(--text-2)] focus:border-[var(--primary)] focus:outline-none"
                 />
               </div>
 
               <div className="flex flex-col gap-2">
-                <label className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+                <label className="text-xs font-semibold text-[var(--text)] flex items-center gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5 text-[var(--danger)]" />
                   <span>Bottlenecks &amp; Friction Encountered</span>
                 </label>
@@ -420,8 +419,8 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                         onClick={() => handleToggleFrictionTag(tag)}
                         className={`min-h-[44px] text-xs font-semibold px-3 rounded-xl border transition-colors ${
                           isSelected
-                            ? 'bg-[var(--bg-raised)] border-[var(--danger)] text-[var(--danger)]'
-                            : 'bg-[var(--bg-raised)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                            ? 'bg-[var(--surface-sunken)] border-[var(--danger)] text-[var(--danger)]'
+                            : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
                         }`}
                       >
                         {tag}
@@ -435,12 +434,12 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                   onChange={e => setCustomTagInput(e.target.value)}
                   onKeyDown={handleAddCustomTag}
                   placeholder="Type custom #friction tag and press Enter..."
-                  className="min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--danger)] focus:outline-none"
+                  className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder:text-[var(--text-2)] focus:border-[var(--danger)] focus:outline-none"
                 />
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-semibold text-[var(--text-muted)]">
+                <label className="text-xs font-semibold text-[var(--text-2)]">
                   What Conditions Created Friction? (System Feedback):
                 </label>
                 <textarea
@@ -448,7 +447,7 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                   onChange={e => setFrictionNotes(e.target.value)}
                   placeholder="Was the minimum small enough? Was the cue real? What should adjust next week?"
                   rows={3}
-                  className="w-full p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:outline-none"
+                  className="w-full p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder:text-[var(--text-2)] focus:border-[var(--primary)] focus:outline-none"
                 />
               </div>
             </div>
@@ -458,14 +457,14 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
           {currentStep === 3 && (
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
-                  <Target className="w-3.5 h-3.5 text-[var(--good)]" />
+                <label className="text-xs font-semibold text-[var(--text)] flex items-center gap-1.5">
+                  <Target className="w-3.5 h-3.5 text-[var(--ok)]" />
                   <span>Primary Focus Domain for Next Period</span>
                 </label>
                 <select
                   value={selectedDomainId}
                   onChange={e => setSelectedDomainId(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)]"
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text)]"
                 >
                   <option value="">-- Select Priority Domain (Optional) --</option>
                   {(state.connectedDomains || []).map(d => (
@@ -477,8 +476,8 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[var(--good)]" />
+                <label className="text-xs font-semibold text-[var(--text)] flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok)]" />
                   <span>1 to 3 Next-Week Adjustments &amp; Commitments</span>
                 </label>
                 <textarea
@@ -486,12 +485,12 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                   onChange={e => setNextCommitments(e.target.value)}
                   placeholder="1. Lower minimum action for low-energy days.&#10;2. Strength sessions on Mon/Wed/Fri.&#10;3. Screens away 45 minutes before sleep."
                   rows={4}
-                  className="w-full p-3 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:outline-none"
+                  className="w-full p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder:text-[var(--text-2)] focus:border-[var(--primary)] focus:outline-none"
                 />
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-2">
-                <label className="text-xs font-semibold text-[var(--text-primary)]">
+              <div className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-2">
+                <label className="text-xs font-semibold text-[var(--text)]">
                   Overall Energy &amp; System Fit Rating:
                 </label>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -505,15 +504,15 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                       }}
                       className={`min-w-[44px] min-h-[44px] px-3 rounded-2xl font-semibold tabular-nums text-xs border transition-colors flex items-center justify-center ${
                         vitalityRating >= rating
-                          ? 'bg-[var(--warn)] border-[var(--warn)] text-black'
-                          : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                          ? 'bg-[var(--warn)] border-[var(--warn)] text-[var(--on-primary)]'
+                          : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
                       }`}
                     >
                       ★ {rating}
                     </button>
                   ))}
                 </div>
-                <span className="text-xs font-semibold text-[var(--text-muted)]">
+                <span className="text-xs font-semibold text-[var(--text-2)]">
                   {VITALITY_LABELS[vitalityRating]}
                 </span>
               </div>
@@ -523,13 +522,13 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
           {/* STEP 4: SAVE & EXPORT */}
           {currentStep === 4 && (
             <div className="flex flex-col gap-4">
-              <div className="p-4 rounded-2xl bg-[var(--bg-raised)] border border-[var(--warn)] flex items-center justify-between gap-3">
+              <div className="p-4 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--warn)] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-[var(--warn)] text-black flex items-center justify-center shrink-0">
+                  <div className="w-12 h-12 rounded-2xl bg-[var(--warn)] text-[var(--on-primary)] flex items-center justify-center shrink-0">
                     <Award className="w-6 h-6" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-semibold text-[var(--text-primary)]">
+                    <h4 className="text-sm font-semibold text-[var(--text)]">
                       {periodType === 'monthly' ? 'Monthly Synthesis Complete' : 'Weekly Review Complete'}
                     </h4>
                     <p className="text-xs text-[var(--warn)] font-semibold tabular-nums">
@@ -539,31 +538,31 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] flex flex-col gap-3 text-xs tabular-nums">
-                <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
-                  <span className="text-[var(--text-muted)]">Period Window</span>
+              <div className="p-4 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-3 text-xs tabular-nums">
+                <div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
+                  <span className="text-[var(--text-2)]">Period Window</span>
                   <span className="font-mono font-semibold">{summary.startDate} → {summary.endDate}</span>
                 </div>
-                <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
-                  <span className="text-[var(--text-muted)]">Focus Hours Logged</span>
-                  <span className="font-mono font-semibold text-[var(--good)]">
+                <div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
+                  <span className="text-[var(--text-2)]">Focus Hours Logged</span>
+                  <span className="font-mono font-semibold text-[var(--ok)]">
                     {formatMinutesToHoursMinutes(summary.focusMinutesCompleted)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
-                  <span className="text-[var(--text-muted)]">Habit Consistency Rate</span>
+                <div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
+                  <span className="text-[var(--text-2)]">Habit Consistency Rate</span>
                   <span className="font-mono font-semibold text-[var(--warn)]">
                     {summary.habitConsistencyPercent}%
                   </span>
                 </div>
-                <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
-                  <span className="text-[var(--text-muted)]">Tasks &amp; Goals Completed</span>
-                  <span className="font-mono font-semibold text-[var(--info)]">
+                <div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
+                  <span className="text-[var(--text-2)]">Tasks &amp; Goals Completed</span>
+                  <span className="font-mono font-semibold text-[var(--cat-mind)]">
                     {summary.tasksCompletedCount} Tasks, {summary.goalsCompletedCount} Goals
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[var(--text-muted)]">Vitality Rating</span>
+                  <span className="text-[var(--text-2)]">Vitality Rating</span>
                   <span className="font-semibold text-[var(--warn)]">
                     {'★'.repeat(vitalityRating)} ({vitalityRating}/5)
                   </span>
@@ -574,7 +573,7 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                 <button
                   type="button"
                   onClick={handleCopyMarkdown}
-                  className="flex-1 min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--primary)] flex items-center justify-center gap-1.5 transition-colors"
+                  className="flex-1 min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)] flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Copy className="w-3.5 h-3.5" />
                   <span>Copy Markdown</span>
@@ -582,7 +581,7 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                 <button
                   type="button"
                   onClick={handleDownloadMarkdown}
-                  className="flex-1 min-h-[44px] px-3 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--primary)] flex items-center justify-center gap-1.5 transition-colors"
+                  className="flex-1 min-h-[44px] px-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)] flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download .md</span>
@@ -593,7 +592,7 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
         </div>
 
         {/* Modal Footer Controls */}
-        <div className="p-4 border-t border-[var(--border-subtle)] flex items-center justify-between bg-[var(--bg-raised)] gap-3">
+        <div className="p-4 border-t border-[var(--line)] flex items-center justify-between bg-[var(--surface-sunken)] gap-3">
           {currentStep > 1 ? (
             <button
               type="button"
@@ -601,7 +600,7 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
                 soundManager.playChime('click');
                 setCurrentStep(prev => (prev - 1) as WizardStep);
               }}
-              className="min-h-[44px] px-4 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-colors"
+              className="min-h-[44px] px-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)] flex items-center gap-1.5 transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back</span>
@@ -626,7 +625,7 @@ export const ReviewWizardModal: React.FC<ReviewWizardModalProps> = ({
             <button
               type="button"
               onClick={handleCompleteReview}
-              className="min-h-[44px] px-6 rounded-xl bg-[var(--warn)] text-black text-xs font-semibold hover:opacity-90 transition-opacity flex items-center gap-2"
+              className="min-h-[44px] px-6 rounded-xl bg-[var(--warn)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 transition-opacity flex items-center gap-2"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>Save Review</span>

@@ -752,7 +752,7 @@ export const SeedData = {
         preset: 'ink_ember_default',
         layoutDensity: 'comfortable',
         density: 'comfortable',
-        desktopLayoutMode: 'phone',
+        desktopLayoutMode: 'wide',
         accentColor: '#E4572E',
         borderRadiusFactor: 1.0,
         reducedMotion: false,
@@ -781,7 +781,7 @@ export const SeedData = {
       frictionLogs: [],
       mvdModeEnabled: false,
       mvdEssentialTaskIds: ['w', 'm1', 'j'],
-      userSettings: { name: 'Sanctuary Explorer' },
+      userSettings: { name: 'Cairn Traveler' },
       identityCompass: {
         coreStatement: 'I build disciplined, mindful momentum one small win at a time.'
       },

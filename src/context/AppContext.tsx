@@ -520,9 +520,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         lastAutoBackupCheck: now
       }));
 
-      setTimeout(() => {
-        showToast('Automated daily safety backup created');
-      }, 1500);
+      if ((state.autoBackupLogs || []).length > 0) {
+        setTimeout(() => {
+          showToast('Daily safety backup saved');
+        }, 1500);
+      }
     }
   }, []);
 
@@ -4337,7 +4339,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           id: rawId,
           linkedEntityId: timeBlockId || rawId,
           linkedEntityType: timeBlockId ? 'timeblock' : 'custom',
-          title: matchedBlock?.title || 'BloomQuest Scheduled Alarm',
+          title: matchedBlock?.title || 'Cairn Scheduled Alarm',
           scheduledTime: Date.now(),
           alertLevel: 'high_priority',
           deliveryMode: 'hard',

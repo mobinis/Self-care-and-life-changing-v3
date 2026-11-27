@@ -697,7 +697,7 @@ class StoragePersistenceService {
           : ['w', 'm1', 'j'];
       }
       if (!state.userSettings) {
-        state.userSettings = { name: 'Sanctuary Explorer' };
+        state.userSettings = { name: 'Cairn Traveler' };
       }
       if (!state.identityCompass) {
         state.identityCompass = {

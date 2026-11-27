@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { APP_VARIANTS, AppVariantId } from '../../config';
-import { X, Layers, Database, ShieldCheck, Download, Upload, CheckCircle2, Sparkles, RefreshCw } from 'lucide-react';
+import { X, Layers, Database, ShieldCheck, Download, Upload, CheckCircle2, RefreshCw } from 'lucide-react';
 import { storagePersistence } from '../../services/storagePersistence';
 import { DateUtils } from '../../utils/dateUtils';
 

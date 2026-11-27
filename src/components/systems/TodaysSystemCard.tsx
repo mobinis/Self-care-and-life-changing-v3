@@ -10,6 +10,7 @@ import {
   resolveLinkedEntitiesSummary,
 } from '../../utils/systemSelectors';
 import { DateUtils } from '../../utils/dateUtils';
+import { computeHabitAutomaticity } from '../../utils/habitAutomaticity';
 import {
   Sparkles,
   ArrowRight,
@@ -125,7 +126,7 @@ export const TodaysSystemCard: React.FC<TodaysSystemCardProps> = ({
       actionLevel: (todaysSystem.stretch ? 'stretch' : 'standard') as SystemLevel,
       actionIcon: CheckCircle2,
       buttonStyle: todaysSystem.stretch
-        ? 'bg-[var(--ember)] hover:opacity-90 text-white'
+        ? 'bg-[var(--ember)] hover:opacity-90 text-[var(--on-primary)]'
         : 'bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)]',
     },
     stretch_available: {
@@ -134,7 +135,7 @@ export const TodaysSystemCard: React.FC<TodaysSystemCardProps> = ({
       actionLabel: 'Choose stretch',
       actionLevel: 'stretch' as SystemLevel,
       actionIcon: Sparkles,
-      buttonStyle: 'bg-[var(--ember)] hover:opacity-90 text-white',
+      buttonStyle: 'bg-[var(--ember)] hover:opacity-90 text-[var(--on-primary)]',
     },
     recovery_available: {
       label: 'Recovery available',
@@ -182,6 +183,9 @@ export const TodaysSystemCard: React.FC<TodaysSystemCardProps> = ({
     state.nodes
   );
   const canExecute = !!effectivePractice;
+  const automaticity = effectivePractice
+    ? computeHabitAutomaticity(state.ev || [], effectivePractice.id, today)
+    : null;
 
   let currentActionTitle = todaysSystem.minimum.title;
   let currentActionDesc = todaysSystem.minimum.description;
@@ -311,7 +315,7 @@ export const TodaysSystemCard: React.FC<TodaysSystemCardProps> = ({
             Condition check
           </div>
           <div
-            className="flex sm:flex-wrap items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none"
+            className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none"
             role="group"
             aria-label="Condition check"
           >
@@ -340,8 +344,7 @@ export const TodaysSystemCard: React.FC<TodaysSystemCardProps> = ({
       {/* Action Box */}
       <div className="rounded-[10px] border border-[var(--line)] bg-[var(--surface-sunken)] p-3.5">
         <div className="flex items-center justify-between gap-2 text-xs font-medium text-[var(--text-2)] mb-1 flex-wrap">
-          <span className="flex items-center gap-1.5 text-[var(--ember-text)] font-medium text-[11px]">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--ember)]" />
+          <span className="text-[var(--ember-text)] font-medium text-[11px]">
             {boxHeading}
           </span>
           <span className={`rounded-[8px] border px-2 py-0.5 text-[10px] font-medium ${statusConfig.badgeColor}`}>
@@ -409,9 +412,24 @@ export const TodaysSystemCard: React.FC<TodaysSystemCardProps> = ({
 
       {/* Action Footer */}
       <div className="mt-3.5 flex items-center justify-between gap-2.5 flex-wrap">
-        <div className="flex items-center gap-1.5 text-xs text-[var(--text-2)] px-1 tabular-nums">
-          <span className="font-medium text-[var(--text)]">{summary.activeDaysThisWeek}/7</span>
-          <span>active this week</span>
+        <div className="flex flex-col gap-0.5 px-1">
+          <div className="flex items-center gap-1.5 text-xs text-[var(--text-2)] tabular-nums flex-wrap">
+            <span className="font-medium text-[var(--text)]">{summary.activeDaysThisWeek}/7</span>
+            <span>active this week</span>
+            {automaticity && automaticity.activeDays66 > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="text-[11px] text-[var(--ember-text)] font-medium">
+                  {automaticity.phase} ({automaticity.automaticityPct}% automaticity)
+                </span>
+              </>
+            )}
+          </div>
+          {automaticity && automaticity.singleMissResilient && (
+            <span className="text-[10px] text-[var(--text-2)]">
+              Missing 1 day does not reset habit automaticity (Lally et al., 2010).
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
