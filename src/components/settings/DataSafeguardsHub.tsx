@@ -14,7 +14,6 @@ import {
   Eye,
   EyeOff,
   ServerOff,
-  Sparkles,
   Cloud,
   RefreshCw,
   Share2,
@@ -665,7 +664,7 @@ export const DataSafeguardsHub: React.FC = () => {
                 type="submit"
                 className="min-h-[44px] py-2 px-4 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-medium hover:opacity-90 flex items-center gap-1.5 transition-opacity whitespace-nowrap"
               >
-                <Sparkles className="w-4 h-4" />
+                <ShieldCheck className="w-4 h-4" />
                 <span>Save Snapshot</span>
               </button>
             </form>

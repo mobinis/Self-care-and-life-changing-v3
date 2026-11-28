@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
+import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
@@ -65,6 +66,7 @@ fun InsightsScreen(
     modifier: Modifier = Modifier
 ) {
     val appState by viewModel.appState.collectAsState()
+    val progression = remember(appState.ev) { XpAndStreakEngine.computeProgression(appState.ev) }
     var horizonDays by rememberSaveable { mutableIntStateOf(30) }
     var subTab by rememberSaveable { mutableStateOf("radar") } // radar | matrix | deep | execution
 
@@ -95,12 +97,12 @@ fun InsightsScreen(
         // 1. Header + Horizon Filter + Quick Screen Jumps
         item {
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("📊 Insights & Resilience Analytics", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                    Text("Insights & Resilience Analytics", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(7 to "7d", 14 to "14d", 30 to "30d", 90 to "90d", 365 to "All").forEach { (d, label) ->
                             FilterChip(selected = horizonDays == d, onClick = { horizonDays = d }, label = { Text(label, fontSize = 11.sp) })
@@ -108,16 +110,61 @@ fun InsightsScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(onClick = { onNavigate(SanctuaryRoute.REFLECT) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
-                            Text("🪞 Reflect", fontSize = 11.sp)
+                            Text("Reflect", fontSize = 11.sp)
                         }
                         OutlinedButton(onClick = { onNavigate(SanctuaryRoute.URGE) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
-                            Text("🌊 Urges", fontSize = 11.sp)
+                            Text("Urges", fontSize = 11.sp)
                         }
                         OutlinedButton(onClick = { onNavigate(SanctuaryRoute.REMINDERS) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
-                            Text("⏰ Alarms", fontSize = 11.sp)
+                            Text("Alarms", fontSize = 11.sp)
                         }
                     }
                 }
+            }
+        }
+
+        // 1b. Practice Progression Card (moved out of calm top header)
+        item {
+            SanctuarySectionCard(title = "PRACTICE PROGRESSION") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = progression.rankTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Lv.${progression.level} • ${appState.dailyThreeStreak.cur}d streak • ${appState.coins} coins",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Text(
+                            text = "${progression.currentXp}/${progression.neededXp} XP",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+                LinearProgressIndicator(
+                    progress = { (progression.currentXp / progression.neededXp.toFloat()).coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp)),
+                    color = MaterialTheme.colorScheme.secondary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
             }
         }
 
@@ -125,10 +172,10 @@ fun InsightsScreen(
         item {
             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(
-                    "radar" to "🕸️ Radar Balance",
-                    "matrix" to "🗓️ 28-Day Matrix",
-                    "deep" to "🧠 Mood & Skills",
-                    "execution" to "⏱️ Planned vs Actual"
+                    "radar" to "Radar Balance",
+                    "matrix" to "28-Day Matrix",
+                    "deep" to "Mood & Skills",
+                    "execution" to "Planned vs Actual"
                 ).forEach { (id, label) ->
                     FilterChip(selected = subTab == id, onClick = { subTab = id }, label = { Text(label, fontSize = 11.sp) })
                 }
@@ -183,10 +230,10 @@ fun InsightsScreen(
                                 )
                             }
 
-                            // Data polygon
+                            // Data polygon (zero-baseline floor 0.03f so unlogged axes stay near origin)
                             val dataPath = Path()
                             radar.dimensions.forEachIndexed { idx, dim ->
-                                val frac = (dim.score / 100f).coerceIn(0.1f, 1f)
+                                val frac = (dim.score / 100f).coerceIn(0.03f, 1f)
                                 val angle = (idx * 2.0 * PI / count) - PI / 2.0
                                 val pt = Offset(
                                     center.x + (radius * frac * cos(angle)).toFloat(),

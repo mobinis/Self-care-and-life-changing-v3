@@ -83,6 +83,7 @@ import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.components.BiometricAuthHelper
 import com.selfcarehero.nativeapp.ui.components.CairnMark
 import com.selfcarehero.nativeapp.ui.components.ScreenSecurityEffect
+import com.selfcarehero.nativeapp.ui.theme.normalizeStylePresetId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -139,9 +140,13 @@ fun SettingsScreen(
 
     // Theme drafts
     val theme = appState.themePersonalization ?: ThemePersonalizationSettings()
-    var preset by remember(theme) { mutableStateOf(theme.activePreset ?: theme.preset ?: prefs.stylePreset) }
+    var preset by remember(theme) { mutableStateOf(normalizeStylePresetId(theme.activePreset ?: theme.preset ?: prefs.stylePreset)) }
     var density by remember(theme) { mutableStateOf(theme.layoutDensity ?: theme.density ?: "comfortable") }
-    var accentHex by remember(theme) { mutableStateOf(theme.customAccentColor ?: theme.accentColor ?: "#3D7D62") }
+    var accentHex by remember(theme) {
+        val raw = theme.customAccentColor ?: theme.accentColor ?: "#E4572E"
+        val upgraded = if (raw.equals("#87A96B", true) || raw.equals("#3D7D62", true)) "#E4572E" else raw
+        mutableStateOf(upgraded)
+    }
     var radiusFactor by remember(theme) { mutableFloatStateOf((theme.borderRadiusFactor ?: 1.0).toFloat()) }
     var reducedMotion by remember(theme) { mutableStateOf(theme.reducedMotion == true) }
     var haptics by remember(theme) { mutableStateOf(theme.enableHaptics ?: true) }
@@ -217,7 +222,7 @@ fun SettingsScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("⚙️ Settings, Themes & Vault", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                    Text("Settings, Themes & Vault", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(
                             "profile" to "Profile & MVD",
@@ -436,14 +441,12 @@ fun SettingsScreen(
                         Text("Dark Mode", fontWeight = FontWeight.Bold)
                         Switch(checked = isDarkMode, onCheckedChange = { viewModel.toggleDarkMode() })
                     }
-                    Text("5 Curated Theme Presets", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text("3 Ink & Ember Presets", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(
-                            "modern_glass" to "Modern Glass",
-                            "clean_minimal" to "Clean Minimal",
-                            "material_sanctuary" to "Ink & Stone",
-                            "deep_editorial" to "Deep Editorial",
-                            "compact_productivity" to "Compact Focus"
+                            "ink_ember_default" to "Ink & Ember Default",
+                            "editorial_paper" to "Editorial Paper",
+                            "compact_grid" to "Compact Grid"
                         ).forEach { (id, label) ->
                             FilterChip(selected = preset == id, onClick = { preset = id }, label = { Text(label, fontSize = 11.sp) })
                         }
@@ -454,7 +457,13 @@ fun SettingsScreen(
                         }
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("#3D7D62" to "Sage", "#3B82F6" to "Cobalt", "#E5A93C" to "Amber", "#8B5CF6" to "Iris", "#14B8A6" to "Teal").forEach { (hex, lbl) ->
+                        listOf(
+                            "#E4572E" to "Ember",
+                            "#151515" to "Ink",
+                            "#2F7A4D" to "Forest",
+                            "#3B82F6" to "Cobalt",
+                            "#B56E18" to "Amber"
+                        ).forEach { (hex, lbl) ->
                             FilterChip(selected = accentHex.equals(hex, true), onClick = { accentHex = hex }, label = { Text(lbl, fontSize = 11.sp) })
                         }
                     }

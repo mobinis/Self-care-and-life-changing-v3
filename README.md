@@ -1,80 +1,67 @@
-# BloomQuest 🛡️
+# BloomQuest / Cairn v3.5.0 — Small Stones, Steady Days
 
-A mindful self-care, habit progression, deep work, and high-EQ interpersonal wellness companion rewritten as a modern **React + TypeScript + Vite** web application with Tailwind CSS and Web Audio synthesis.
+An offline-first, science-grounded mindful self-care, habit progression, deep work, active recall, and behavioral wellness companion built with **React 19 + TypeScript + Vite 6 + Tailwind CSS v4 (Ink & Ember)**, **Web Audio synthesis**, and a **native Android Kotlin + Gradle (:app / native/)** bridge.
 
 ## Features & Core Architecture
 
-### 1. Today Dashboard & Daily Three Pillars
-- **Daily Three System**: Learn (🧠), Build (🛠️), and Body (💪). Completing at least one activity under each pillar secures the Daily Three and advances daily streak count with bonus XP.
-- **Weekly Quests Engine**: Triad of rotating weekly quests (Vitality Reps, Wisdom & Teach-Back, Keystone Consistency) with progress bars, claims, and automatic countdown resets.
-- **90-Day Life Sprint & Identity Compass**: Quarterly identity commitments, milestone roadmaps, and progress tracking.
-- **Anti-Goals Dopamine Shield**: Behavioral avoid list with clean streak counters and cognitive reframing replacement actions.
-- **Habit Modes & Anchoring**: Checkmark (`check`), Numerical Counter (`count`), and Step Progressions (`step`) with implementation intention anchors (`⚓ [Anchor Cue]`).
-- **Low-Energy Mode**: 1-tap toggle that filters the dashboard down to vital essentials.
+### 1. Layered Today Command Center & Life Systems
+- **Repeatable Life Systems (`Systems` & `Today`)**: Anchor habits to daily systems with condition-aware prioritization (`MVD` low-energy triage mode, streaks, cue cards).
+- **Lally et al. (2010) 66-Day Habit Automaticity**: Exponential saturation tracking ($A(d) = 1 - e^{-d/22}$) with single-miss resilience so missing one day never resets neural habit formation.
+- **Gollwitzer & Sheeran (2006) Implementation Intentions**: Explicit `If [Anchor Cue] -> Then [Action]` anchors across practices and routines.
+- **Horizon Planning & Anti-Goals**: Multi-day future advance reminders, behavioral avoid streaks, and cognitive reframing replacements.
 
-### 2. Clinical Urge Surfing Protocol
-- **10-Minute Wave Timer**: Urges crest like ocean waves and dissolve within 10 minutes when observed without judgment.
-- **Harmonic Sine Wave Visualizer**: Interactive dynamic HTML5 Canvas rendering amplitude shifts.
-- **Interoceptive Somatic Sensation Tagging**: Facial Heat / Flush, Restless Limbs, Clenched Jaw, Chest Tightness, Shallow Breath, Stomach Knot.
-- **DBT Context Tags & Dual Intensity Sliders**: Pre and post 1–10 craving ratings measuring intensity drop.
+### 2. 4-Tab Time Blocking & Restorative Focus Engine
+- **4 Canonical Tabs**: `Today` (agenda + cross-app Later tray), `Timeline` (interactive hour grid), `Review` (24h rhythm strip, planned vs actual vs net unplanned tracking, evening shutdown to journal), and `Week` (7-day category breakdown + 28-day focus heatmap).
+- **Kleitman (1963) & Ariga & Lleras (2011) Restorative Breaks**: Focus sprint modal recommends scaled recovery breaks (2m, 5m, 15m, 20m) upon completion.
 
-### 3. Somatic Breath Pacer & Ambient Soundscapes
-- **Somatic Breath Pacer**: Box Breathing (4-4-4-4), Relaxing Breath (4-7-8), and Coherent Resonance (5-5) with animated expanding/contracting breath ring.
-- **Web Audio Soundscape Synthesizer**: Offline procedural Brown Noise generator and warm singing-bowl completion chimes via the Web Audio API.
+### 3. Clinical Urge Surfing & Somatic Breath Pacer
+- **10-Minute Wave Timer & Sine Visualizer**: Canvas waveform using Ink & Ember theme tokens while honoring `prefers-reduced-motion`.
+- **Interoceptive Tagging & DBT Contexts**: Tracks somatic cues and pre/post craving intensity ratings.
+- **Web Audio Soundscape Synthesizer**: Offline procedural Brown Noise and singing-bowl chimes via Web Audio API.
 
-### 4. Interactive Book Guides & Video Library
-- **Mastery Ebooks & Field Guides**: Dale Carnegie (*How to Win Friends*), Nedra Glover Tawwab (*Set Boundaries, Find Peace*), Kerry Patterson (*Crucial Conversations*), Dr. Marc Brackett (*Permission to Feel*), Kate Murphy (*You're Not Listening*), Carmine Gallo (*Talk Like TED*), and Marshall Rosenberg (*Nonviolent Communication*).
-- **Interactive Checklists & Practical Exercises**: Chapter progress tracking, core framework notes, and personal study reflections.
-- **Guided Video Masterclasses**: Video streaming player with lecture notes.
+### 4. Feynman 18-Mode Active Recall & Book/Video Guides
+- **Feynman Guided Recall Loop**: 18 teach-back/retrieval prompt modes separating self-rated confidence from accuracy with 5 spaced-repetition review intervals.
+- **Global Mind Map & Outline Tree**: Outline-first expandable hierarchy paired with pan/zoom interactive spatial map and 1-click undo/redo.
 
-### 5. Local AI Reflection Coach (CBT Distortion Engine)
-- **100% Client-Side Privacy**: Runs completely in the browser with zero cloud telemetry.
-- **8-Pattern CBT Distortion Engine**: Detects All-or-Nothing Thinking, Catastrophizing, Emotional Reasoning, 'Should' Tyranny, Mental Filtering, Overgeneralization, Fortune Telling, and Personalization with stoic reframing.
-- **Behavioral Friction Audit & Next Action Compass**: Analyzes habits and schedules to pinpoint friction.
-- **Socratic Evening Reflection Coach**: Prompts for The Micro-Win, The Friction Point, and Tomorrow's Keystone.
-- **Feynman Teach-Back Evaluation**: Analyzes active recall explanations for ELI10 simplicity, metaphors, and behavioral action triggers.
-- **1-Tap Action Tools**: "Deposit to Journal (+15 XP)", "Toggle Low-Energy", and "Run Guided Routine".
+### 5. Local AI Reflection Coach (Beck & Burns CBT + Affect Labeling)
+- **100% Client-Side Privacy**: Zero cloud telemetry for private journal entries.
+- **8-Pattern CBT Distortion Engine**: Local classifier for All-or-Nothing Thinking, Catastrophizing, Emotional Reasoning, Shoulds, Mental Filtering, Overgeneralization, Mind Reading, and Personalization.
+- **Lieberman et al. (2007) Affect Labeling**: 8 one-tap emotion labels pairing somatic naming with instant reframing prompts.
+- **Salted SHA-256 PIN Lock**: 4-digit keypad protecting private reflections.
 
-### 6. Journal, Gratitude & Kindness
-- **5-Point Emotional Scale**: Heavy (😢), Low (😔), Neutral (😐), Good (🙂), Radiant (😄).
-- **Kindness & Gratitude Logger**: Records acts of kindness towards others and self-compassion.
-- **Salted SHA-256 PIN Lock**: 4-digit keypad protecting private reflections and logs.
+### 6. Analytics, SDT Pillar Balance & Data Safeguards
+- **Deci & Ryan (2000) 4-Pillar Equilibrium Radar**: Zero-baseline, coverage-weighted scoring across **Learn**, **Build**, **Body**, and **Mind** (`computePillarBalanceReport`).
+- **Habit-Mood Correlation & 10-Slot Snapshots**: Full `chk_*` checksum-verified JSON export/import and portable `media://` asset bundling.
 
-### 7. Analytics, Insights & 10-Slot Snapshots
-- **Habit-Mood Correlation Engine**: Measures statistical mood uplift when completing vs skipping habits.
-- **Pillar Balance Gauge**: Visualizes Learn / Build / Body equilibrium.
-- **10-Slot Local Backup System**: Instant snapshots with strict 'CONFIRM' restore guard and full JSON export/import.
 ## Tech Stack
-- **Framework**: React 19, TypeScript 5.7, Vite 6
-- **Styling**: Tailwind CSS v4 (Modern Glass OS: deep slate canvas, translucent glass cards, cyan/amber/emerald accents)
-- **Sound**: Web Audio API (`AudioContext`, procedural brown noise filter, harmonic chimes)
-- **Icons**: Lucide React
-- **Celebration**: Canvas-Confetti
+- **Web Frontend**: React 19, TypeScript 5.7, Vite 6, Tailwind CSS v4 (`vite-plugin-pwa`)
+- **Design System**: **Ink & Ember** (3 Light + Dark presets: `ink_ember_default`, `editorial_paper`, `compact_grid`, flat `1px solid var(--line)` surfaces, 44px+ touch targets, `.tabular-nums`)
+- **Native Android**: Kotlin / Jetpack Compose / WebView bridge (`:app` & `native/`), GitHub Actions APK pipeline (`.github/workflows/build-apk.yml`)
+- **Audio & Feedback**: Web Audio API & Canvas-Confetti
 
 ## Canonical Project Documentation
-
-- [Project Status & Operational Memory](PROJECT_STATUS.md)
-- [Canonical 23-Task Roadmap](ROADMAP.md)
-- [Feature Register](FEATURE_REGISTER.md)
-- [Regression Test Baseline](REGRESSION_TEST_BASELINE.md)
-- [Systems Architecture](ARCHITECTURE.md)
-- [Modern Glass OS Design System](DESIGN_SYSTEM.md)
-- [Testing & Verification Guide](TESTING.md)
-- [Developer & AI Contribution Protocol](CONTRIBUTING.md)
-- [Release & Deployment Checklist](RELEASE_CHECKLIST.md)
-- [Architectural Decision Records](DECISIONS/)
-- [Task Records](TASKS/)
-- [Session Handoff & Continuation Guide](HANDOFF.md)
+- [Ink & Ember Cohesion Progress Ledger](docs/COHESION_PROGRESS.md)
+- [Research & Science Register](docs/research/RESEARCH_REGISTER.md)
+- [Ink & Ember Design Tokens](docs/DESIGN_TOKENS.md)
+- [Beta Redesign Progress](BETA_PROGRESS.md) & [Continuation Handover Guide](docs/CONTINUATION_PLAN.md)
+- [Changelog](CHANGELOG.md)
 
 ## Development & Verification Commands
 
 ```bash
-# Run automated regression test suite (22 pure-logic unit tests)
+# Verify protected alarm-lock file checksums (7/7 files)
+npm run verify:alarm-lock
+
+# Run full automated test suite (315+ pure-logic & parity tests across 42 suites)
 npm test
 
 # Run TypeScript type verification
 npm run lint
 
-# Build production bundle for web and Android WebView
+# Build production Web/PWA bundle
 npm run build
+
+# Package clean Web-and-Docs & Source-and-AndroidCI ZIP deliverables + SHA-256 sidecars
+python3 scripts/package_deliverables.py
 ```
+

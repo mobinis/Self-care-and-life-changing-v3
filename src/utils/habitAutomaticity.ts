@@ -1,4 +1,4 @@
-import { HabitEvent } from '../types';
+import { EventRecord } from '../types';
 import { getLocalIsoDate } from './pillarBalanceEngine';
 
 export type AutomaticityPhase =
@@ -42,7 +42,7 @@ function dayIndexToIso(dayIdx: number): string {
  * 2. Missing a single day does NOT meaningfully impair long-term automaticity formation ("Single-miss resilient").
  */
 export function computeHabitAutomaticity(
-  events: HabitEvent[],
+  events: (EventRecord | any)[],
   nodeId: string,
   referenceDateStr: string = getLocalIsoDate()
 ): HabitAutomaticityReport {

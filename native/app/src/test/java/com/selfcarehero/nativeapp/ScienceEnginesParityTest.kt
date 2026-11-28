@@ -2,14 +2,17 @@ package com.selfcarehero.nativeapp
 
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.AppState
+import com.selfcarehero.nativeapp.domain.AutomaticityPhase
 import com.selfcarehero.nativeapp.domain.BreathPhase
 import com.selfcarehero.nativeapp.domain.BreathProtocolEngine
 import com.selfcarehero.nativeapp.domain.BreathTechniqueId
 import com.selfcarehero.nativeapp.domain.CalibrationStatus
+import com.selfcarehero.nativeapp.domain.EventRecord
 import com.selfcarehero.nativeapp.domain.FeynmanEngine
 import com.selfcarehero.nativeapp.domain.FeynmanPromptModeId
 import com.selfcarehero.nativeapp.domain.FeynmanReviewChoice
 import com.selfcarehero.nativeapp.domain.FocusSessionEngine
+import com.selfcarehero.nativeapp.domain.HabitAutomaticityAndCbtEngine
 import com.selfcarehero.nativeapp.domain.FocusSessionOutcome
 import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
 import com.selfcarehero.nativeapp.domain.LearnItem
@@ -271,4 +274,63 @@ class ScienceEnginesParityTest {
         assertTrue(manifestText.contains("android.app.shortcuts"))
         assertTrue(manifestText.contains("@xml/shortcuts"))
     }
+
+    @Test
+    fun lallyAutomaticityAndGollwitzerIntentionsParityTest() {
+        val singleGapEvents = listOf(
+            EventRecord(d = "2026-11-24", n = "h_water", c = 1)
+        )
+        val onGapDay = HabitAutomaticityAndCbtEngine.computeHabitAutomaticity(
+            singleGapEvents,
+            "h_water",
+            "2026-11-26"
+        )
+        assertTrue(onGapDay.singleMissResilient)
+        assertTrue(onGapDay.scienceNote.contains("Missing 1 day does not reset habit automaticity", ignoreCase = true))
+
+        val full66 = (0 until 66).map { i ->
+            val dateStr = java.time.LocalDate.parse("2026-11-26").minusDays(i.toLong()).toString()
+            EventRecord(d = dateStr, n = "h_water", c = 1)
+        }
+        val asymptotic = HabitAutomaticityAndCbtEngine.computeHabitAutomaticity(full66, "h_water", "2026-11-26")
+        assertEquals(66, asymptotic.activeDays66)
+        assertEquals(AutomaticityPhase.ASYMPTOTIC, asymptotic.phase)
+        assertTrue(asymptotic.automaticityPct >= 95)
+        assertTrue(onGapDay.automaticityPct < asymptotic.automaticityPct)
+
+        val formatted = HabitAutomaticityAndCbtEngine.formatImplementationIntention(
+            cue = "after morning coffee",
+            action = "walk for 10 minutes",
+            locationOrTime = "Kitchen"
+        )
+        assertEquals("If after morning coffee (Kitchen) -> Then walk for 10 minutes", formatted)
+    }
+
+    @Test
+    fun cbtDistortionFamiliesAndAffectLabelingParityTest() {
+        val sample = "Today is a total failure and worst case disaster. It always happens to me. I should have been perfect. Everyone thinks I am behind, I only notice what went wrong, I feel like a failure, and it is all my fault."
+        val matches = HabitAutomaticityAndCbtEngine.analyzeJournalThoughtPatterns(sample)
+        assertEquals(8, matches.size)
+
+        val tagged = HabitAutomaticityAndCbtEngine.appendAffectLabelPrefix(
+            "Working through backlog",
+            HabitAutomaticityAndCbtEngine.AFFECT_LABELS[0]
+        )
+        assertEquals("Affect label: Overwhelmed — Working through backlog", tagged)
+
+        val replaced = HabitAutomaticityAndCbtEngine.appendAffectLabelPrefix(
+            tagged,
+            HabitAutomaticityAndCbtEngine.AFFECT_LABELS[6]
+        )
+        assertEquals("Affect label: Steady — Working through backlog", replaced)
+    }
+
+    @Test
+    fun ultradianAndVigilanceRestorativeBreakParityTest() {
+        assertEquals(5, FocusSessionEngine.getRestorativeBreakRecommendation(25).breakMinutes)
+        assertEquals(15, FocusSessionEngine.getRestorativeBreakRecommendation(55).breakMinutes)
+        assertEquals(20, FocusSessionEngine.getRestorativeBreakRecommendation(95).breakMinutes)
+        assertEquals("essential", FocusSessionEngine.getRestorativeBreakRecommendation(95).urgency)
+    }
 }
+

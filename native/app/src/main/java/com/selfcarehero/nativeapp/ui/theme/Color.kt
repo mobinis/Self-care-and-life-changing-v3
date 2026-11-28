@@ -2,68 +2,102 @@ package com.selfcarehero.nativeapp.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Cairn warm paper + deep sage palette tokens (BRAND_CAIRN.md & user palette spec)
-val SageLightBg = Color(0xFFF6F3EC)
-val SageLightSf = Color(0xFFEFECE3)
-val SageLightLine = Color(0xFFDFDACF)
-val SageLightLineStrong = Color(0xFFC5BEB0)
-val SageLightInk = Color(0xFF1D241E)
-val SageLightInkSecondary = Color(0xFF424B43)
-val SageLightAc = Color(0xFF3D7D62)
-val SageLightAcs = Color(0xFFE5EFE9)
-val SageLightWarn = Color(0xFFE5A93C)
-val SageLightWarnSurface = Color(0xFFFEF3C7)
-val SageLightDanger = Color(0xFFB91C1C)
+// Cairn Ink & Ember light tokens (docs/DESIGN_TOKENS.md)
+val InkEmberLightBg = Color(0xFFF6F5F2)
+val InkEmberLightSurface = Color(0xFFFFFFFF)
+val InkEmberLightSunken = Color(0xFFEFEDE8)
+val InkEmberLightLine = Color(0xFFE2E0DA)
+val InkEmberLightLineStrong = Color(0xFFC9C6BE)
+val InkEmberLightText = Color(0xFF111111)
+val InkEmberLightText2 = Color(0xFF605E59)
+val InkEmberLightPrimary = Color(0xFF151515)
+val InkEmberLightEmber = Color(0xFFE4572E)
+val InkEmberLightEmberText = Color(0xFFB33F1C)
+val InkEmberLightEmberSoft = Color(0xFFFBE9E3)
+val InkEmberLightOk = Color(0xFF2F7A4D)
+val InkEmberLightWarn = Color(0xFFB56E18)
+val InkEmberLightDanger = Color(0xFFB83232)
 
-val SageDarkBg = Color(0xFF111512)
-val SageDarkSf = Color(0xFF1A201C)
-val SageDarkSfElevated = Color(0xFF232B26)
-val SageDarkLine = Color(0xFF313D36)
-val SageDarkLineStrong = Color(0xFF46574D)
-val SageDarkInk = Color(0xFFF3F4EF)
-val SageDarkInkSecondary = Color(0xFFB2BEB6)
-val SageDarkAc = Color(0xFF3D7D62)
-val SageDarkAcs = Color(0xFF234235)
-val SageDarkWarn = Color(0xFFE5A93C)
-val SageDarkWarnSurface = Color(0xFF2E2308)
-val SageDarkDanger = Color(0xFFD95D39)
+// Cairn Ink & Ember dark tokens (docs/DESIGN_TOKENS.md)
+val InkEmberDarkBg = Color(0xFF0C0C0C)
+val InkEmberDarkSurface = Color(0xFF161616)
+val InkEmberDarkSurfaceRaised = Color(0xFF1F1F1F)
+val InkEmberDarkSunken = Color(0xFF111111)
+val InkEmberDarkLine = Color(0xFF262626)
+val InkEmberDarkLineStrong = Color(0xFF363530)
+val InkEmberDarkText = Color(0xFFF1F0EC)
+val InkEmberDarkText2 = Color(0xFF9A9893)
+val InkEmberDarkPrimary = Color(0xFFF1F0EC)
+val InkEmberDarkOnPrimary = Color(0xFF111111)
+val InkEmberDarkEmber = Color(0xFFFF7A45)
+val InkEmberDarkEmberText = Color(0xFFFF9468)
+val InkEmberDarkEmberSoft = Color(0xFF2A1912)
+val InkEmberDarkOk = Color(0xFF58B87D)
+val InkEmberDarkWarn = Color(0xFFE5A93C)
+val InkEmberDarkDanger = Color(0xFFE66767)
+
+// Legacy symbol aliases mapped cleanly to Ink & Ember tokens
+val SageLightBg = InkEmberLightBg
+val SageLightSf = InkEmberLightSurface
+val SageLightLine = InkEmberLightLine
+val SageLightLineStrong = InkEmberLightLineStrong
+val SageLightInk = InkEmberLightText
+val SageLightInkSecondary = InkEmberLightText2
+val SageLightAc = InkEmberLightPrimary
+val SageLightAcs = InkEmberLightSunken
+val SageLightWarn = InkEmberLightEmber
+val SageLightWarnSurface = InkEmberLightEmberSoft
+val SageLightDanger = InkEmberLightDanger
+
+val SageDarkBg = InkEmberDarkBg
+val SageDarkSf = InkEmberDarkSurface
+val SageDarkSfElevated = InkEmberDarkSunken
+val SageDarkLine = InkEmberDarkLine
+val SageDarkLineStrong = InkEmberDarkLineStrong
+val SageDarkInk = InkEmberDarkText
+val SageDarkInkSecondary = InkEmberDarkText2
+val SageDarkAc = InkEmberDarkPrimary
+val SageDarkAcs = InkEmberDarkSunken
+val SageDarkWarn = InkEmberDarkEmber
+val SageDarkWarnSurface = InkEmberDarkEmberSoft
+val SageDarkDanger = InkEmberDarkDanger
 
 // Cairn brand tokens (docs/BRAND_CAIRN.md & docs/DESIGN_TOKENS.md)
 val CairnPaperLight = Color(0xFFF6F5F2)
 val CairnInkLight = Color(0xFF151515)
 val CairnPaperDark = Color(0xFF0C0C0C)
 val CairnPaperDarkInk = Color(0xFFF1F0EC)
-val CairnEmberLight = Color(0xFFE86A24)
+val CairnEmberLight = Color(0xFFE4572E)
 val CairnEmberDark = Color(0xFFFF7A45)
 
 // Preset & surface tokens (kept in ui/theme per NativeIdentityContractTest)
-val CairnWarmSurfaceLight = Color(0xFFF4EFE4)
-val CairnWarmSurfaceDark = Color(0xFF1D2420)
-val CairnAmberAccentLight = Color(0xFFD9822B)
+val CairnWarmSurfaceLight = InkEmberLightSurface
+val CairnWarmSurfaceDark = InkEmberDarkSurface
+val CairnAmberAccentLight = InkEmberLightEmber
 
 // UI semantic & screen tokens (moved out of screen composables per BRAND_CAIRN.md check #7)
-val CairnFocusOrangeDeep = Color(0xFF3D7D62)
-val CairnFocusOrange = Color(0xFFE86A24)
-val CairnFocusAmber = Color(0xFFD9822B)
-val CairnFocusHighlightLight = Color(0xFFE5EFE9)
-val CairnFocusHighlightWarm = Color(0xFFF3EFE6)
-val CairnSuccessEmerald = Color(0xFF2E6B52)
-val CairnShortcutAmber = Color(0xFFD97706)
-val CairnShortcutGold = Color(0xFFCA8A04)
-val CairnShortcutIris = Color(0xFF6D5BD0)
-val CairnShortcutEmerald = Color(0xFF3D7D62)
-val CairnStatusPass = Color(0xFF1E7E4E)
-val CairnStatusWarn = Color(0xFFB76E00)
-val CairnTimeAlertRed = Color(0xFFDC2626)
+val CairnFocusOrangeDeep = Color(0xFFB33F1C)
+val CairnFocusOrange = Color(0xFFE4572E)
+val CairnFocusAmber = Color(0xFFB56E18)
+val CairnFocusHighlightLight = InkEmberLightEmberSoft
+val CairnFocusHighlightWarm = InkEmberLightSunken
+val CairnSuccessEmerald = Color(0xFF2F7A4D)
+val CairnShortcutAmber = Color(0xFFB86A36)
+val CairnShortcutGold = Color(0xFFB56E18)
+val CairnShortcutIris = Color(0xFF6E5A8A)
+val CairnShortcutEmerald = Color(0xFF3D7A5A)
+val CairnStatusPass = Color(0xFF2F7A4D)
+val CairnStatusWarn = Color(0xFFB56E18)
+val CairnTimeAlertRed = Color(0xFFB83232)
 
 // Growth / Mind-Map & Wave tokens
-val CairnPillarLearn = Color(0xFF3B82F6)
-val CairnPillarBuild = Color(0xFFE5A93C)
-val CairnPillarBody = Color(0xFF3D7D62)
-val CairnPillarMind = Color(0xFF8B5CF6)
-val CairnPillarCare = Color(0xFF14B8A6)
-val CairnPillarFaith = Color(0xFFF59E0B)
-val CairnWaveSage = Color(0xFF3D7D62)
-val CairnWaveAmber = Color(0xFFD9822B)
+val CairnPillarLearn = Color(0xFF6E5A8A)
+val CairnPillarBuild = Color(0xFFB86A36)
+val CairnPillarBody = Color(0xFF3D7A5A)
+val CairnPillarMind = Color(0xFF4E6E8E)
+val CairnPillarCare = Color(0xFFA65252)
+val CairnPillarFaith = Color(0xFF7B7870)
+val CairnWaveSage = Color(0xFFE4572E)
+val CairnWaveAmber = Color(0xFFB56E18)
 
 

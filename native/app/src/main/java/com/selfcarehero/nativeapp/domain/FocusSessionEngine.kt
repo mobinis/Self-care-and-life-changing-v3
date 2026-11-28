@@ -94,4 +94,13 @@ object FocusSessionEngine {
             outcomeText = outcome.ifBlank { null }
         )
     }
+
+    /**
+     * Recommends an ultradian/vigilance restorative break proportional to focused session minutes.
+     * Grounded in Kleitman (1963) Basic Rest-Activity Cycle and Ariga & Lleras (2011).
+     */
+    fun getRestorativeBreakRecommendation(minutesCompleted: Int): RestorativeBreakRecommendation {
+        return HabitAutomaticityAndCbtEngine.getRestorativeBreakRecommendation(minutesCompleted)
+    }
 }
+

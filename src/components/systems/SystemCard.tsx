@@ -3,7 +3,7 @@ import type { LifeSystem, SystemLevel } from '../../types/systems';
 import type { SystemStatusSummary } from '../../utils/systemSelectors';
 import { getEffectivePracticeForAction, formatPauseReasonLabel } from '../../utils/systemSelectors';
 import type { NodeItem } from '../../types';
-import { Sparkles, ArrowRight, RotateCcw, AlertCircle, PauseCircle, CheckCircle2, Bell, Clock } from 'lucide-react';
+import { Target, Flame, ArrowRight, RotateCcw, AlertCircle, PauseCircle, CheckCircle2, Bell, Clock } from 'lucide-react';
 import { EntityIcon } from '../common/EntityIcon';
 
 interface SystemCardProps {
@@ -32,7 +32,7 @@ export const SystemCard: React.FC<SystemCardProps> = ({
       color: 'bg-[var(--surface-sunken)] text-[var(--text-2)] border-[var(--line)]',
       actionLabel: 'Do minimum',
       actionLevel: 'minimum' as SystemLevel,
-      actionIcon: Sparkles,
+      actionIcon: Target,
       buttonStyle: 'bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)]',
     },
     minimum_kept_alive: {
@@ -58,7 +58,7 @@ export const SystemCard: React.FC<SystemCardProps> = ({
       color: 'bg-[var(--ember-soft)] text-[var(--ember-text)] border-[var(--ember)]/30',
       actionLabel: 'Do stretch',
       actionLevel: 'stretch' as SystemLevel,
-      actionIcon: Sparkles,
+      actionIcon: Flame,
       buttonStyle: 'bg-[var(--ember)] hover:opacity-90 text-white',
     },
     recovery_available: {
@@ -90,7 +90,7 @@ export const SystemCard: React.FC<SystemCardProps> = ({
     color: 'bg-[var(--surface-sunken)] text-[var(--text-2)] border-[var(--line)]',
     actionLabel: 'Do minimum',
     actionLevel: 'minimum' as SystemLevel,
-    actionIcon: Sparkles,
+    actionIcon: Target,
     buttonStyle: 'bg-[var(--primary)] text-[var(--on-primary)]',
   };
 

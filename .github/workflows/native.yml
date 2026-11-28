@@ -72,9 +72,9 @@ jobs:
             exit 1
           fi
           mkdir -p dist
-          APK_OUT="dist/SelfCareHero-Native-debug.apk"
+          APK_OUT="dist/Cairn-v3.5.0-debug.apk"
           cp "$APK_SRC" "$APK_OUT"
-          sha256sum "$APK_OUT" | tee "dist/SelfCareHero-Native-debug.apk.sha256"
+          sha256sum "$APK_OUT" | tee "dist/Cairn-v3.5.0-debug.apk.sha256"
 
           APKSIGNER=$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -n "$APKSIGNER" ]; then
@@ -87,9 +87,9 @@ jobs:
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SelfCareHero-Native-debug-apk
+          name: Cairn-Native-debug-apk
           path: |
-            native/dist/SelfCareHero-Native-debug.apk
-            native/dist/SelfCareHero-Native-debug.apk.sha256
+            native/dist/Cairn-v3.5.0-debug.apk
+            native/dist/Cairn-v3.5.0-debug.apk.sha256
           if-no-files-found: error
           retention-days: 30

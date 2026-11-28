@@ -70,36 +70,39 @@ const clampScore = (val: number): number => Math.max(0, Math.min(100, Math.round
  * Strictly zero baseline: unlogged pillars score 0 instead of inflated synthetic floors.
  */
 export function computePillarBalanceReport(
-  state: AppState,
+  state: any,
   referenceDateStr: string = getLocalIsoDate()
 ): PillarBalanceReport {
   const WINDOW_DAYS = 7;
+  const s = state || {};
 
   // 1. LEARN: Feynman retrieval attempts + books/learning events + learn tasks/timeblocks in 7d
-  const recentRecalls = (state.feynmanAttempts || []).filter(a =>
-    isWithinRollingDays(a.attemptedAt, referenceDateStr, WINDOW_DAYS)
+  const feynmanList: any[] = s.feynmanAttempts || s.recallAttempts || [];
+  const recentRecalls = feynmanList.filter((a: any) =>
+    isWithinRollingDays(a.attemptedAt || a.createdAt, referenceDateStr, WINDOW_DAYS)
   ).length;
   const recentLearnNodes = new Set(
-    (state.nodes || [])
-      .filter(n => n.p === 'learn' || n.p === 'reading' || /learn|read|study|skill/i.test(n.n))
-      .map(n => n.id)
+    (s.nodes || [])
+      .filter((n: any) => n.p === 'learn' || n.p === 'reading' || /learn|read|study|skill/i.test(n.n || ''))
+      .map((n: any) => n.id)
   );
-  const recentLearnEvents = (state.ev || []).filter(
-    e =>
+  const recentLearnEvents = (s.ev || []).filter(
+    (e: any) =>
       isWithinRollingDays(e.d, referenceDateStr, WINDOW_DAYS) &&
-      (recentLearnNodes.has(e.n) || /learn|read|study|recall/i.test(e.n))
+      (recentLearnNodes.has(e.n) || /learn|read|study|recall/i.test(e.n || ''))
   ).length;
-  const recentLearnBlocks = (state.timeBlocks || []).filter(
-    b =>
+  const recentLearnBlocks = (s.timeBlocks || []).filter(
+    (b: any) =>
       isWithinRollingDays(b.date, referenceDateStr, WINDOW_DAYS) &&
-      b.status === 'completed' &&
-      /learn|study|read|research/i.test(`${b.category} ${b.title}`)
+      (b.status === 'done' || b.status === 'completed') &&
+      /learn|study|read|research/i.test(`${b.category || ''} ${b.title || ''}`)
   ).length;
-  const recentLearnTasks = (state.tasks || []).filter(
-    t =>
-      t.completed &&
+  const taskList: any[] = s.tasks || s.connectedTasks || [];
+  const recentLearnTasks = taskList.filter(
+    (t: any) =>
+      (t.completed || t.status === 'done') &&
       isWithinRollingDays(t.completedAt || t.date || t.dueDate, referenceDateStr, WINDOW_DAYS) &&
-      /learn|read|study|skill|book/i.test(`${t.category || ''} ${t.title}`)
+      /learn|read|study|skill|book/i.test(`${t.category || ''} ${t.title || ''}`)
   ).length;
 
   const learnEvidence = recentRecalls + recentLearnEvents + recentLearnBlocks + recentLearnTasks;
@@ -108,62 +111,64 @@ export function computePillarBalanceReport(
   );
 
   // 2. BUILD: Completed execution tasks + completed deep-work/build timeblocks + project/work events in 7d
-  const buildEvents = (state.ev || []).filter(e => {
+  const buildEvents = (s.ev || []).filter((e: any) => {
     if (!isWithinRollingDays(e.d, referenceDateStr, WINDOW_DAYS)) return false;
-    const node = (state.nodes || []).find(n => n.id === e.n);
+    const node = (s.nodes || []).find((n: any) => n.id === e.n);
     const parentId = node?.p || '';
     return parentId === 'work' || parentId === 'build' || /build|code|ship|work|project/i.test(`${e.n} ${node?.n || ''}`);
   }).length;
 
-  const completedBuildTasks = (state.tasks || []).filter(
-    t =>
-      t.completed &&
+  const completedBuildTasks = taskList.filter(
+    (t: any) =>
+      (t.completed || t.status === 'done') &&
       isWithinRollingDays(t.completedAt || t.date || t.dueDate, referenceDateStr, WINDOW_DAYS) &&
       !/rest|sleep|mood/i.test(t.category || '')
   ).length;
 
-  const completedBuildBlocks = (state.timeBlocks || []).filter(
-    b =>
-      b.status === 'completed' &&
+  const completedBuildBlocks = (s.timeBlocks || []).filter(
+    (b: any) =>
+      (b.status === 'done' || b.status === 'completed') &&
       isWithinRollingDays(b.date, referenceDateStr, WINDOW_DAYS) &&
-      !/sleep|rest|break/i.test(`${b.category} ${b.title}`)
+      !/sleep|rest|break/i.test(`${b.category || ''} ${b.title || ''}`)
   ).length;
 
   const buildEvidence = buildEvents + completedBuildTasks + completedBuildBlocks;
   const buildScore = clampScore(completedBuildTasks * 14 + completedBuildBlocks * 18 + buildEvents * 14);
 
   // 3. BODY: Workouts + body/care events + logged sleep entries in 7d
-  const recentWorkouts = (state.workoutLogs || []).filter(w =>
-    isWithinRollingDays(w.date, referenceDateStr, WINDOW_DAYS)
+  const workoutList: any[] = s.workoutLogs || s.workoutSessions || [];
+  const recentWorkouts = workoutList.filter((w: any) =>
+    isWithinRollingDays(w.date || (w.timestamp ? new Date(w.timestamp).toISOString().slice(0, 10) : ''), referenceDateStr, WINDOW_DAYS)
   ).length;
 
-  const recentBodyEvents = (state.ev || []).filter(e => {
+  const recentBodyEvents = (s.ev || []).filter((e: any) => {
     if (!isWithinRollingDays(e.d, referenceDateStr, WINDOW_DAYS)) return false;
-    const node = (state.nodes || []).find(n => n.id === e.n);
+    const node = (s.nodes || []).find((n: any) => n.id === e.n);
     const parentId = node?.p || '';
     return parentId === 'body' || parentId === 'care' || /water|move|walk|sleep|stretch|hygiene|wash/i.test(`${e.n} ${node?.n || ''}`);
   }).length;
 
-  const recentSleepLogs = (state.sleepLogs || []).filter(s =>
-    isWithinRollingDays(s.date, referenceDateStr, WINDOW_DAYS)
+  const recentSleepLogs = (s.sleepLogs || []).filter((sleepItem: any) =>
+    isWithinRollingDays(sleepItem.date, referenceDateStr, WINDOW_DAYS)
   ).length;
 
   const bodyEvidence = recentWorkouts + recentBodyEvents + recentSleepLogs;
   const bodyScore = clampScore(recentWorkouts * 22 + recentBodyEvents * 12 + recentSleepLogs * 12);
 
   // 4. MIND: Journals + mind/calm/reflection events + mood check-ins + urge surfing sessions in 7d
-  const recentJournals = (state.j || []).filter(entry =>
-    isWithinRollingDays(entry.d, referenceDateStr, WINDOW_DAYS)
+  const journalList: any[] = s.j || s.jr || [];
+  const recentJournals = journalList.filter((entry: any) =>
+    isWithinRollingDays(entry.d || entry.date || entry.createdAt, referenceDateStr, WINDOW_DAYS)
   ).length;
 
-  const recentMindEvents = (state.ev || []).filter(e => {
+  const recentMindEvents = (s.ev || []).filter((e: any) => {
     if (!isWithinRollingDays(e.d, referenceDateStr, WINDOW_DAYS)) return false;
-    const node = (state.nodes || []).find(n => n.id === e.n);
+    const node = (s.nodes || []).find((n: any) => n.id === e.n);
     const parentId = node?.p || '';
     return parentId === 'mind' || /journal|breath|calm|meditat|urge|reflect/i.test(`${e.n} ${node?.n || ''}`);
   }).length;
 
-  const recentMoodLogs = (state.moodLogs || []).filter(m =>
+  const recentMoodLogs = (s.moodLogs || []).filter((m: any) =>
     isWithinRollingDays(m.date, referenceDateStr, WINDOW_DAYS)
   ).length;
 
@@ -230,10 +235,12 @@ export function computePillarBalanceReport(
 
   let equilibriumIndex = 0;
   if (hasAnyEvidence) {
+    const activeAxesCount = axes.filter(a => a.score > 0).length;
     const variance =
       axes.reduce((sum, a) => sum + Math.pow(a.score - overallAverage, 2), 0) / axes.length;
     const stdDev = Math.sqrt(variance);
-    equilibriumIndex = clampScore(100 - stdDev * 2);
+    const evennessScore = clampScore(100 - stdDev * 2);
+    equilibriumIndex = clampScore(Math.round(evennessScore * (activeAxesCount / axes.length)));
   }
 
   const sortedAsc = [...axes].sort((a, b) => a.score - b.score || a.evidenceCount - b.evidenceCount);

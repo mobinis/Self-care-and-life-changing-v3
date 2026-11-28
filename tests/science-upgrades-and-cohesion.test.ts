@@ -75,6 +75,32 @@ test('Pillar Balance Engine scores logged activity proportionally & identifies w
   assert.ok(body.score > 0);
   assert.ok(mind.score > 0);
   assert.equal(report.weakestAxis?.key, 'build');
+
+  // Partial coverage (2 of 4 pillars active: Body & Mind) must weight down equilibriumIndex
+  const twoPillarOnly = {
+    ...state,
+    feynmanAttempts: [],
+    timeBlocks: [],
+    tasks: [],
+  };
+  const partialReport = computePillarBalanceReport(twoPillarOnly, '2026-11-26');
+  assert.ok(
+    partialReport.equilibriumIndex <= 45,
+    `Expected coverage-weighted equilibriumIndex <= 45 when 2 pillars are at 0%, got ${partialReport.equilibriumIndex}`
+  );
+
+  // Balanced 4 active pillars must achieve >= 80% equilibrium
+  const balancedState = {
+    ...state,
+    tasks: [
+      { id: 't1', title: 'Ship milestone', completed: true, completedAt: '2026-11-26', category: 'build' }
+    ]
+  };
+  const balancedReport = computePillarBalanceReport(balancedState, '2026-11-26');
+  assert.ok(
+    balancedReport.equilibriumIndex >= 80,
+    `Expected >= 80% equilibrium when all 4 pillars have balanced logs, got ${balancedReport.equilibriumIndex}`
+  );
 });
 
 test('Lally (2010) 66-day automaticity tracks exponential saturation and 1-miss resilience', () => {

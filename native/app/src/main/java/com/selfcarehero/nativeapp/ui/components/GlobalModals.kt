@@ -66,7 +66,6 @@ import com.selfcarehero.nativeapp.domain.FocusSessionOutcome
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
-import com.selfcarehero.nativeapp.ui.theme.CairnFocusOrange
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,7 +96,7 @@ fun QuickActionSpeedDialSheet(
                 Text(
                     text = "Quick Actions",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black
+                    fontWeight = FontWeight.SemiBold
                 )
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Default.Close, contentDescription = "Close")
@@ -107,26 +106,29 @@ fun QuickActionSpeedDialSheet(
             Button(
                 onClick = { onDismiss(); onOpenQuickAdd() },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = CairnFocusOrange)
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(Modifier.size(8.dp))
-                Text("Universal Quick Add (Task, Block, Goal, Habit)", fontWeight = FontWeight.Bold)
+                Text("Universal Quick Add (Task, Block, Goal, Habit)", fontWeight = FontWeight.SemiBold)
             }
 
             val gridItems = listOf(
-                Triple("🛡️ Alarm Health", "10s test & 1-tap fixes") { onOpenAlarmHealth() },
-                Triple("⏱️ Time Block", "Plan schedule slots") { onNavigate(SanctuaryRoute.TIME_BLOCK, null) },
-                Triple("💪 Log Workout", "Calisthenics & reps") { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.BODY) },
-                Triple("🪞 Reflect & Journal", "Mood & weekly review") { onNavigate(SanctuaryRoute.REFLECT, null) },
-                Triple("🌬️ Breath Pacer", "Cyclic Sigh, Resonance & Box") { onOpenBreathPacer() },
-                Triple("🌊 Urge Surfing", "Ride wave & pause") { onNavigate(SanctuaryRoute.URGE, null) },
-                Triple("🍅 Focus Timer", "Live Pomodoro sprint") { onOpenFocusTimer() },
-                Triple("🤖 Offline Copilot", "Local smart tools") { onOpenCopilot() },
-                Triple("⏰ Alarms & Alerts", "Hard & adaptive rules") { onNavigate(SanctuaryRoute.REMINDERS, null) },
-                Triple("💾 Backup & Sync", "SAF JSON & AES token") { onOpenBackupHub() },
-                Triple("⚙️ Settings", "Theme, PIN & MVD") { onNavigate(SanctuaryRoute.SETTINGS, null) }
+                Triple("Alarm Health", "10s test & 1-tap fixes") { onOpenAlarmHealth() },
+                Triple("Time Block", "Plan schedule slots") { onNavigate(SanctuaryRoute.TIME_BLOCK, null) },
+                Triple("Log Workout", "Calisthenics & reps") { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.BODY) },
+                Triple("Reflect & Journal", "Mood & weekly review") { onNavigate(SanctuaryRoute.REFLECT, null) },
+                Triple("Breath Pacer", "Cyclic Sigh, Resonance & Box") { onOpenBreathPacer() },
+                Triple("Urge Surfing", "Ride wave & pause") { onNavigate(SanctuaryRoute.URGE, null) },
+                Triple("Focus Timer", "Live Pomodoro sprint") { onOpenFocusTimer() },
+                Triple("Offline Copilot", "Local smart tools") { onOpenCopilot() },
+                Triple("Alarms & Alerts", "Hard & adaptive rules") { onNavigate(SanctuaryRoute.REMINDERS, null) },
+                Triple("Backup & Sync", "SAF JSON & AES token") { onOpenBackupHub() },
+                Triple("Settings", "Theme, PIN & MVD") { onNavigate(SanctuaryRoute.SETTINGS, null) }
             )
 
             gridItems.chunked(2).forEach { pair ->
@@ -202,7 +204,7 @@ fun BreathPacerModal(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(protocol.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+                Text(protocol.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
@@ -229,7 +231,7 @@ fun BreathPacerModal(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(stepState.phase.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text("${stepState.secondsRemaining}s", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                        Text("${stepState.secondsRemaining}s", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                     }
                 }
                 Text(
@@ -306,7 +308,7 @@ fun FocusSessionModal(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("⏱️ Focus Session Timer", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text("Focus Session Timer", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
                     value = sessionTitle,
                     onValueChange = { sessionTitle = it },
@@ -328,7 +330,7 @@ fun FocusSessionModal(
                                     remainingSeconds = p.minutes * 60
                                 }
                             },
-                            label = { Text("${p.icon} ${p.label} (${p.minutes}m)", fontSize = 11.sp) }
+                            label = { Text("${p.label} (${p.minutes}m)", fontSize = 11.sp) }
                         )
                     }
                 }
@@ -337,7 +339,7 @@ fun FocusSessionModal(
                 Text(
                     text = "%02d:%02d".format(mins, secs),
                     style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Black,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
                 )
                 val completedMins = ((targetMinutes * 60 - remainingSeconds) / 60).coerceAtLeast(1)
@@ -353,6 +355,37 @@ fun FocusSessionModal(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
+                val breakRec = remember(completedMins) {
+                    FocusSessionEngine.getRestorativeBreakRecommendation(completedMins)
+                }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(
+                            text = "Recovery Break: ${breakRec.title}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                        Text(
+                            text = breakRec.guidance,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = breakRec.citation,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
@@ -421,7 +454,7 @@ fun UniversalQuickAddDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("⚡ Universal Quick Add", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text("Universal Quick Add", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     kinds.forEach { (id, label) ->
                         FilterChip(
@@ -519,7 +552,7 @@ fun OfflineCopilotDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("🤖 Offline Copilot", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text("Offline Copilot", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Close") }
                 }
                 Surface(

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import type { LifeSystem, SystemPriority, SystemActionLevel } from '../../types/systems';
 import type { NodeItem } from '../../types';
-import { X, ChevronDown, ChevronUp, Sparkles, Check, ShieldAlert, Link2, Bell, Target, Ruler, Repeat, Clock } from 'lucide-react';
+import { X, ChevronDown, ChevronUp, Target, Check, ShieldAlert, Link2, Bell, Ruler, Repeat, Clock } from 'lucide-react';
 import { CustomIconField } from '../common/CustomIconField';
 import { EntityIcon } from '../common/EntityIcon';
 
@@ -359,7 +359,7 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
           {/* Section: Action Levels */}
           <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-sunken)] p-3.5 space-y-3">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 stroke-[1.75] text-[var(--ember-text)]" />
+              <Target className="h-4 w-4 stroke-[1.75] text-[var(--ember-text)]" />
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-2)]">
                 Action Spectrum
               </h3>

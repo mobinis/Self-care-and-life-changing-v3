@@ -510,7 +510,7 @@ fun TimeBlockingReviewTabSection(
                 Button(
                     onClick = {
                         if (newCatName.isNotBlank()) {
-                            onAddCategory(newCatName.trim(), newCatIcon.ifBlank { "✨" }, "#3D7D62")
+                            onAddCategory(newCatName.trim(), newCatIcon.ifBlank { "✨" }, "#E4572E")
                             newCatName = ""
                         }
                     },

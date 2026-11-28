@@ -23,7 +23,6 @@ import {
   ArrowDownRight,
   CheckCircle2,
   Clock,
-  Sparkles,
   Info,
   ChevronRight,
   Share2,
@@ -1060,7 +1059,7 @@ export const VisualAnalyticsView: React.FC = () => {
       <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[var(--ember)]" />
+            <Activity className="w-4 h-4 text-[var(--ember)]" />
             <h3 className="text-sm font-medium text-[var(--text)]">
               Cross-Domain Behavioral Correlations
             </h3>
@@ -1235,7 +1234,7 @@ export const VisualAnalyticsView: React.FC = () => {
           <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-3.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[var(--ember)]" />
+                <TrendingUp className="w-4 h-4 text-[var(--ember)]" />
                 <h3 className="text-sm font-medium text-[var(--text)]">
                   Cumulative Compounding Curves & Horizons
                 </h3>

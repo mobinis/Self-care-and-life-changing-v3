@@ -43,7 +43,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -55,8 +54,6 @@ import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.components.PinLockGateScreen
-import com.selfcarehero.nativeapp.ui.theme.CairnWaveAmber
-import com.selfcarehero.nativeapp.ui.theme.CairnWaveSage
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
@@ -121,7 +118,7 @@ fun UrgeSurfingScreen(
         }
         if (running && secondsLeft == 0) {
             running = false
-            viewModel.showToast("🎉 10-minute wave completed! Log your post-wave intensity.")
+            viewModel.showToast("10-minute wave completed. Log your post-wave intensity.")
         }
     }
 
@@ -136,13 +133,14 @@ fun UrgeSurfingScreen(
     ) {
         // 1. Live Sine Wave + 10:00 Timer
         item {
+            val waveColor = MaterialTheme.colorScheme.secondary
             SanctuarySectionCard(
-                title = "🌊 CLINICAL URGE SURFING PROTOCOL",
-                actionLabel = "🌬️ Breath Pacer",
+                title = "CLINICAL URGE SURFING PROTOCOL",
+                actionLabel = "Breath Pacer",
                 onAction = onOpenBreathPacer
             ) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -159,8 +157,8 @@ fun UrgeSurfingScreen(
                         }
                         drawPath(
                             path = path,
-                            brush = Brush.horizontalGradient(listOf(CairnWaveSage, CairnWaveAmber, CairnWaveSage)),
-                            style = Stroke(width = 6f, cap = StrokeCap.Round)
+                            color = waveColor,
+                            style = Stroke(width = 5f, cap = StrokeCap.Round)
                         )
                     }
                 }
@@ -168,7 +166,7 @@ fun UrgeSurfingScreen(
                     Text(
                         text = "%d:%02d".format(secondsLeft / 60, secondsLeft % 60),
                         style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.secondary
                     )
                     Text("Tap Breath Pacer for Cyclic Sigh (2-1-6), Resonance (5-5), or Box (4-4-4-4)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -252,7 +250,7 @@ fun UrgeSurfingScreen(
         // 3. Anti-Goals Tracker
         item {
             SanctuarySectionCard(
-                title = "🛡️ ANTI-GOALS TRACKER (${appState.antiGoals.size})",
+                title = "ANTI-GOALS TRACKER (${appState.antiGoals.size})",
                 actionLabel = "+ Anti-Goal",
                 onAction = { showAddAntiGoal = true }
             ) {
@@ -260,11 +258,11 @@ fun UrgeSurfingScreen(
                     Text("Add habits you are releasing to track clean-day streaks.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     appState.antiGoals.forEach { ag ->
-                        Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                             Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("${ag.icon} ${ag.name}", fontWeight = FontWeight.Bold)
-                                    Text("${ag.cleanStreakDays}d clean", fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                                    Text("${ag.icon} ${ag.name}", fontWeight = FontWeight.SemiBold)
+                                    Text("${ag.cleanStreakDays}d clean", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.secondary)
                                 }
                                 Text("Trigger: ${ag.triggerCue} • Swap: ${ag.replacementAction}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -304,7 +302,7 @@ fun UrgeSurfingScreen(
         Dialog(onDismissRequest = { showAddAntiGoal = false }) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("🛡️ New Anti-Goal", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text("New Anti-Goal", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Behavior to release") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = cue, onValueChange = { cue = it }, label = { Text("Trigger cue") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = swap, onValueChange = { swap = it }, label = { Text("Replacement action") }, singleLine = true, modifier = Modifier.fillMaxWidth())

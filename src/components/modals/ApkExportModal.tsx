@@ -195,11 +195,11 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
     }
     const fileName =
       target === 'apk'
-        ? apkStatus?.apkFileName || 'BloomQuest-v3.5.0-debug.apk'
+        ? apkStatus?.apkFileName || 'Cairn-v3.5.0-release.apk'
         : apkStatus?.zipFileName || 'BloomQuest-v3.5.0-Source-and-AndroidCI.zip';
-    const rawBytes = target === 'apk' ? apkStatus?.apkSize || 0 : apkStatus?.zipSize || 9783000;
+    const rawBytes = target === 'apk' ? apkStatus?.apkSize || 0 : apkStatus?.zipSize || 5295000;
     const fileSizeMb =
-      Number((rawBytes / (1024 * 1024)).toFixed(2)) || (target === 'apk' ? 1.5 : 9.3);
+      Number((rawBytes / (1024 * 1024)).toFixed(2)) || (target === 'apk' ? 1.5 : 5.05);
     setPendingConfirmAction({ target, fileName, fileSizeMb });
   };
 
@@ -216,7 +216,7 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
     try {
       const downloadPath =
         target === 'apk'
-          ? apkStatus?.apkDownloadUrl || '/downloads/BloomQuest-v3.5.0-debug.apk'
+          ? apkStatus?.apkDownloadUrl || '/downloads/Cairn-v3.5.0-release.apk'
           : apkStatus?.zipDownloadUrl || '/downloads/BloomQuest-v3.5.0-Source-and-AndroidCI.zip';
 
       setUploadProgress({
@@ -422,13 +422,13 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                     <div className="flex items-center gap-2">
                       <Smartphone className="w-4 h-4 shrink-0" />
                       <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-lg bg-[var(--surface-sunken)] text-[var(--text)] border border-[var(--line)]">
-                        Direct APK
+                        {apkStatus.apkVariant || 'Signed Release APK'}
                       </span>
                     </div>
                     <div className="mt-2 text-left">
                       <p className="text-xs font-semibold leading-tight">{apkStatus.apkFileName}</p>
                       <p className="text-[10px] opacity-85 tabular-nums mt-0.5">
-                        {(apkStatus.apkSize / (1024 * 1024)).toFixed(2)} MB • Android 8.0–15
+                        {(apkStatus.apkSize / (1024 * 1024)).toFixed(2)} MB • Android 8.0–16 (Native)
                       </p>
                     </div>
                     <div className="mt-2 flex items-center justify-between text-[10px] opacity-85 pt-1.5 border-t border-current/15">
@@ -440,7 +440,7 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                   <a
                     href={
                       apkStatus?.actionsUrl ||
-                      'https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/build-apk.yml'
+                      'https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/native.yml'
                     }
                     target="_blank"
                     rel="noopener noreferrer"
@@ -525,7 +525,7 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                   {apkStatus?.debugApkAvailable && apkStatus.debugApkDownloadUrl && (
                     <a
                       href={apkStatus.debugApkDownloadUrl}
-                      download={apkStatus.debugApkFileName || 'BloomQuest-v3.5.0-debug.apk'}
+                      download={apkStatus.debugApkFileName || 'Cairn-v3.5.0-debug.apk'}
                       className="min-h-[44px] px-2 text-[11px] font-medium text-[var(--ember-text)] hover:underline flex items-center gap-1 tabular-nums"
                     >
                       <Download className="w-3.5 h-3.5" />
@@ -551,7 +551,7 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                           <span className="truncate">{mirror.name}</span>
                         </div>
                         <span className="text-[10px] text-[var(--text-2)] shrink-0 ml-2">
-                          {mirror.variant || 'APK'}
+                          {mirror.variant || 'ZIP Archive'}
                         </span>
                       </a>
                     ))
@@ -576,7 +576,7 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                       <a
                         href={
                           apkStatus?.actionsUrl ||
-                          'https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/build-apk.yml'
+                          'https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/native.yml'
                         }
                         target="_blank"
                         rel="noopener noreferrer"
@@ -584,9 +584,9 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                       >
                         <div className="flex items-center gap-2">
                           <ExternalLink className="w-3.5 h-3.5 text-[var(--ember-text)] shrink-0" />
-                          <span>GitHub CI APK Builder</span>
+                          <span>GitHub Native APK Builder</span>
                         </div>
-                        <span className="text-[10px] text-[var(--text-2)]">build-apk.yml</span>
+                        <span className="text-[10px] text-[var(--text-2)]">native.yml</span>
                       </a>
                     </>
                   )}

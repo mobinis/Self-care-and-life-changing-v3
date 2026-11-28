@@ -527,7 +527,7 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
                     <CheckCircle2 className="w-4 h-4" />
                     <span>Fully Completed</span>
                   </div>
-                  <span className="text-[10px] bg-white/15 px-2 py-0.5 rounded-full font-mono tabular-nums">
+                  <span className="text-[10px] bg-white/15 px-2 py-0.5 rounded-lg font-mono tabular-nums">
                     +{calculateFocusRewards(session.targetMinutes, 'completed').xp} XP
                   </span>
                 </button>
@@ -541,7 +541,7 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
                     <Clock className="w-4 h-4 text-[var(--ok)]" />
                     <span>Partially Done (Solid Effort)</span>
                   </div>
-                  <span className="text-[10px] bg-[var(--surface)] text-[var(--ok)] border border-[var(--ok)]/30 px-2 py-0.5 rounded-full font-mono tabular-nums">
+                  <span className="text-[10px] bg-[var(--surface)] text-[var(--ok)] border border-[var(--ok)]/30 px-2 py-0.5 rounded-lg font-mono tabular-nums">
                     +{calculateFocusRewards(session.targetMinutes, 'partly_done').xp} XP
                   </span>
                 </button>

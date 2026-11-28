@@ -65,9 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.selfcarehero.nativeapp.domain.AppState
-import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
-import com.selfcarehero.nativeapp.ui.theme.CairnFocusOrange
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.performIfEnabled
 
@@ -90,7 +88,6 @@ fun SanctuaryHeaderBar(
 ) {
     val style = LocalSanctuaryStyle.current
     val haptic = LocalHapticFeedback.current
-    val progression = remember(appState.ev) { XpAndStreakEngine.computeProgression(appState.ev) }
     val mvdOn = appState.mvdModeEnabled == true
     var moreExpanded by remember { mutableStateOf(false) }
 
@@ -105,10 +102,9 @@ fun SanctuaryHeaderBar(
                 .fillMaxWidth()
                 .widthIn(max = 900.dp)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            tonalElevation = 2.dp
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
         ) {
             Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
             Row(
@@ -138,32 +134,15 @@ fun SanctuaryHeaderBar(
                             }
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = "Cairn",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Black,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.secondaryContainer
-                                ) {
-                                    Text(
-                                        text = "Lv.${progression.level}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.secondary,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
                             Text(
-                                text = "${progression.rankTitle} • 🔥${appState.dailyThreeStreak.cur}d • 🪙${appState.coins}",
+                                text = "Cairn",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Small stones, steady days.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -201,12 +180,21 @@ fun SanctuaryHeaderBar(
                             Text(
                                 text = currentRoute.label,
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Black,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Lv.${progression.level} • 🪙${appState.coins} • 🔥${appState.dailyThreeStreak.cur}d",
+                                text = when (currentRoute) {
+                                    SanctuaryRoute.TIME_BLOCK -> "Planned vs actual timeline"
+                                    SanctuaryRoute.GROWTH -> "Repeatable systems & skills"
+                                    SanctuaryRoute.INSIGHTS -> "Progression, balance & adherence"
+                                    SanctuaryRoute.REFLECT -> "Mood check-in & CBT journal"
+                                    SanctuaryRoute.URGE -> "Guided calm & wave riding"
+                                    SanctuaryRoute.REMINDERS -> "Schedules & alarm reliability"
+                                    SanctuaryRoute.SETTINGS -> "Themes, security & backups"
+                                    else -> "Small stones, steady days."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -286,7 +274,7 @@ fun SanctuaryHeaderBar(
                                     Text(
                                         text = if (activeReminderCount > 9) "9+" else "$activeReminderCount",
                                         fontSize = 9.sp,
-                                        fontWeight = FontWeight.Black,
+                                        fontWeight = FontWeight.Bold,
                                         color = Color.White
                                     )
                                 }
@@ -354,28 +342,6 @@ fun SanctuaryHeaderBar(
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                LinearProgressIndicator(
-                    progress = { (progression.currentXp / progression.neededXp.toFloat()).coerceIn(0f, 1f) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp)),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-                Text(
-                    text = "${progression.currentXp}/${progression.neededXp} XP",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
         }
         }
     }
@@ -393,8 +359,7 @@ fun SanctuaryBottomBar(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        tonalElevation = 6.dp
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Row(
@@ -438,14 +403,14 @@ fun SanctuaryBottomBar(
                         onOpenSpeedDial()
                     },
                     shape = CircleShape,
-                    containerColor = CairnFocusOrange,
-                    contentColor = Color.White,
-                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
                     modifier = Modifier
-                        .size(50.dp)
+                        .size(52.dp)
                         .semantics { contentDescription = "Quick Action Speed Dial" }
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Quick Actions", modifier = Modifier.size(28.dp))
+                    Icon(Icons.Default.Add, contentDescription = "Quick Actions", modifier = Modifier.size(26.dp))
                 }
             }
 
@@ -517,21 +482,19 @@ fun FloatingToastBanner(
 ) {
     AnimatedVisibility(visible = !message.isNullOrBlank(), modifier = modifier) {
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
-            shadowElevation = 8.dp
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("⚡", fontSize = 15.sp)
                 Text(
                     text = message.orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis

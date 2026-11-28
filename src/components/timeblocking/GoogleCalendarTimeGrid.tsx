@@ -235,7 +235,7 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
 
           {/* Network Clock Status Badge */}
           <span
-            className={`text-[10px] font-mono tabular-nums font-semibold px-2 py-1 rounded-full flex items-center gap-1 border ${
+            className={`text-[10px] font-mono tabular-nums font-semibold px-2 py-1 rounded-lg flex items-center gap-1 border ${
               isNetSynced
                 ? 'bg-[var(--surface-sunken)] text-[var(--ok)] border-[var(--ok)]/30'
                 : 'bg-[var(--ember-soft)] text-[var(--ember-text)] border-[var(--ember)]/30'

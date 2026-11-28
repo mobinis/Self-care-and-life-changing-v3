@@ -49,12 +49,20 @@ class Chunk3UiAndWidgetContractTest {
             presetOverride = null,
             isDark = true
         )
-        assertEquals("compact_productivity", style.presetId)
+        assertEquals("compact_grid", style.presetId)
         assertEquals("compact", style.density)
         assertEquals(Color(0xFF3B82F6), style.accentColor)
         assertEquals(0.8f, style.borderRadiusFactor, 0.01f)
         assertEquals(false, style.hapticsEnabled)
         assertEquals(false, style.soundEnabled)
+
+        val defaultStyle = buildStyleConfig(
+            settings = ThemePersonalizationSettings(),
+            presetOverride = null,
+            isDark = false
+        )
+        assertEquals("ink_ember_default", defaultStyle.presetId)
+        assertEquals(Color(0xFFE4572E), defaultStyle.accentColor)
     }
 
     @Test

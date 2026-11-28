@@ -11,7 +11,7 @@ import { DateUtils } from '../../utils/dateUtils';
 import { SystemCard } from './SystemCard';
 import { SystemComposerModal } from './SystemComposerModal';
 import { SystemDetailModal } from './SystemDetailModal';
-import { Plus, Sparkles, BookOpen } from 'lucide-react';
+import { Plus, Target, BookOpen } from 'lucide-react';
 
 export const SystemsOverviewView: React.FC = () => {
   const {
@@ -203,7 +203,7 @@ export const SystemsOverviewView: React.FC = () => {
           <div className="space-y-1.5 min-w-0">
             <div className="flex items-center gap-2">
               <span className="flex h-6 w-6 items-center justify-center rounded-[8px] bg-[var(--surface-sunken)] text-[var(--ember-text)] border border-[var(--line)]">
-                <Sparkles className="h-3.5 w-3.5 stroke-[1.75]" />
+                <Target className="h-3.5 w-3.5 stroke-[1.75]" />
               </span>
               <span className="text-xs font-medium uppercase tracking-wider text-[var(--ember-text)]">
                 Life Systems
@@ -318,7 +318,7 @@ export const SystemsOverviewView: React.FC = () => {
       ) : (
         <div className="rounded-xl border border-dashed border-[var(--line-strong)] bg-[var(--surface)] p-8 text-center space-y-3">
           <div className="flex h-12 w-12 mx-auto items-center justify-center rounded-[10px] bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)]">
-            <Sparkles className="h-5 w-5 stroke-[1.75]" />
+            <Target className="h-5 w-5 stroke-[1.75]" />
           </div>
           <div>
             <h3 className="text-base font-medium text-[var(--text)]">

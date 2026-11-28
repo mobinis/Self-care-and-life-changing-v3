@@ -36,6 +36,7 @@ const MIME_TYPES = {
 export const FORBIDDEN_PREFIXES = [
   '/src',
   '/app',
+  '/native',
   '/android',
   '/gradle',
   '/.gradle',
@@ -60,11 +61,19 @@ export const FORBIDDEN_EXTENSIONS = ['.keystore', '.jks', '.pem', '.p12', '.kt',
 
 export const ALLOWED_DOWNLOAD_FILES = new Set([
   'BloomQuest-v3.5.0-debug.apk',
+  'BloomQuest-v3.5.0-debug.apk.sha256',
   'BloomQuest-v3.5.0-release.apk',
+  'BloomQuest-v3.5.0-release.apk.sha256',
+  'Cairn-v3.5.0-debug.apk',
+  'Cairn-v3.5.0-debug.apk.sha256',
+  'Cairn-v3.5.0-release.apk',
+  'Cairn-v3.5.0-release.apk.sha256',
   'BloomQuest-v3.5.0-Web-and-Docs.zip',
   'BloomQuest-v3.5.0-Web-and-Docs.zip.sha256',
   'BloomQuest-v3.5.0-Source-and-AndroidCI.zip',
   'BloomQuest-v3.5.0-Source-and-AndroidCI.zip.sha256',
+  'Cairn-v3.5.0-Offline-Web.zip',
+  'Cairn-v3.5.0-Complete-Release.zip',
   'mirrors.json',
   'README.txt'
 ]);
@@ -167,14 +176,16 @@ function readMirrorsConfig(rootDir = __dirname) {
   return [];
 }
 
-function resolveApkDeliverable(fileName = 'BloomQuest-v3.5.0-debug.apk', rootDir = __dirname) {
+function resolveApkDeliverable(fileName = 'Cairn-v3.5.0-release.apk', rootDir = __dirname) {
   const safeName = path.basename(fileName);
   const isApk = safeName.endsWith('.apk');
+  const isDebugApk = isApk && safeName.toLowerCase().includes('debug');
   const candidates = isApk
     ? [
-        path.join(rootDir, 'native/app/build/outputs/apk/debug/app-debug.apk'),
-        path.join(rootDir, 'android/app/build/outputs/apk/debug/app-debug.apk'),
-        path.join(rootDir, 'public/downloads', safeName)
+        path.join(rootDir, 'public/downloads', safeName),
+        isDebugApk
+          ? path.join(rootDir, 'native/app/build/outputs/apk/debug/app-debug.apk')
+          : path.join(rootDir, 'native/app/build/outputs/apk/release/app-release.apk')
       ]
     : [
         path.join(rootDir, 'public/downloads', safeName)
@@ -237,7 +248,7 @@ export function createAppServer(rootDir = __dirname) {
 
     if (cleanUrl === '/healthz' || cleanUrl === '/api/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ status: 'ok', app: 'BloomQuest', port: PORT }));
+      res.end(JSON.stringify({ status: 'ok', app: 'BloomQuest / Cairn', version: '3.5.0', port: PORT }));
       return;
     }
 
@@ -248,7 +259,8 @@ export function createAppServer(rootDir = __dirname) {
     }
 
     if (cleanUrl === '/api/apk-status') {
-      const apk = resolveApkDeliverable('BloomQuest-v3.5.0-debug.apk', rootDir);
+      const apk = resolveApkDeliverable('Cairn-v3.5.0-release.apk', rootDir);
+      const debugApk = resolveApkDeliverable('Cairn-v3.5.0-debug.apk', rootDir);
       const sourceZip = resolveApkDeliverable('BloomQuest-v3.5.0-Source-and-AndroidCI.zip', rootDir);
       const webZip = resolveApkDeliverable('BloomQuest-v3.5.0-Web-and-Docs.zip', rootDir);
       const mirrors = readMirrorsConfig(rootDir);
@@ -258,12 +270,19 @@ export function createAppServer(rootDir = __dirname) {
         'Cache-Control': 'no-store'
       });
       res.end(JSON.stringify({
+        app: 'Cairn',
         version: '3.5.0',
         apkAvailable: apk.exists,
-        apkFileName: 'BloomQuest-v3.5.0-debug.apk',
+        apkFileName: 'Cairn-v3.5.0-release.apk',
+        apkVariant: 'Signed Release APK',
         apkSize: apk.size,
         apkSha256: apk.sha256,
-        apkDownloadUrl: '/downloads/BloomQuest-v3.5.0-debug.apk',
+        apkDownloadUrl: '/downloads/Cairn-v3.5.0-release.apk',
+        debugApkAvailable: debugApk.exists,
+        debugApkFileName: 'Cairn-v3.5.0-debug.apk',
+        debugApkSize: debugApk.size,
+        debugApkSha256: debugApk.sha256,
+        debugApkDownloadUrl: '/downloads/Cairn-v3.5.0-debug.apk',
         zipAvailable: sourceZip.exists,
         zipFileName: 'BloomQuest-v3.5.0-Source-and-AndroidCI.zip',
         zipDownloadUrl: '/downloads/BloomQuest-v3.5.0-Source-and-AndroidCI.zip',
@@ -272,9 +291,13 @@ export function createAppServer(rootDir = __dirname) {
         webBundleFileName: 'BloomQuest-v3.5.0-Web-and-Docs.zip',
         webBundleDownloadUrl: '/downloads/BloomQuest-v3.5.0-Web-and-Docs.zip',
         webBundleSize: webZip.size,
+        webZipAvailable: webZip.exists,
+        webZipFileName: 'BloomQuest-v3.5.0-Web-and-Docs.zip',
+        webZipDownloadUrl: '/downloads/BloomQuest-v3.5.0-Web-and-Docs.zip',
+        webZipSize: webZip.size,
         mirrors,
         repoUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3',
-        actionsUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/build-apk.yml',
+        actionsUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/native.yml',
         releasesUrl: 'https://github.com/mobinis/Self-care-and-life-changing-v3/releases'
       }));
       return;

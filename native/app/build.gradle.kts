@@ -39,8 +39,8 @@ android {
         applicationId = "io.github.mobinis.cairn"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "3.0.0-cairn-research"
+        versionCode = 35
+        versionName = "3.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "APP_DISPLAY_NAME", "\"Cairn\"")
@@ -87,10 +87,9 @@ android {
             }
         }
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = false
             proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
+                getDefaultProguardFile("proguard-android.txt"),
                 "proguard-rules.pro"
             )
             if (hasReleaseSigning) {

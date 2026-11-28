@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.sp
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.FocusSessionEngine
 import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
+import com.selfcarehero.nativeapp.domain.HabitAutomaticityAndCbtEngine
 import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
@@ -203,8 +204,8 @@ fun TodayScreen(
                                 .padding(end = 8.dp)
                         ) {
                             Text(
-                                text = "⏰ Alarm Health Check (${alarmHealth.passedChecksCount}/${alarmHealth.totalChecksCount})",
-                                fontWeight = FontWeight.Black,
+                                text = "Alarm Health Check (${alarmHealth.passedChecksCount}/${alarmHealth.totalChecksCount})",
+                                fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodyMedium
                             )
@@ -242,7 +243,7 @@ fun TodayScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("🛡️ Minimum Viable Day / Low-Energy Active", fontWeight = FontWeight.Black, style = MaterialTheme.typography.bodyMedium)
+                            Text("Minimum Viable Day / Low-Energy Active", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                             Text("Rough day? Do the smallest version and keep the trail.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         OutlinedButton(onClick = { viewModel.toggleMvdMode() }) { Text("Exit MVD") }
@@ -266,7 +267,7 @@ fun TodayScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text("🌟 Welcome Back Boost (${cb.missedDays}d gap)", fontWeight = FontWeight.Black)
+                            Text("Welcome Back Boost (${cb.missedDays}d gap)", fontWeight = FontWeight.SemiBold)
                             Text(cb.welcomeMessage, style = MaterialTheme.typography.bodySmall)
                         }
                         Button(onClick = { viewModel.claimComebackBonus() }) {
@@ -298,7 +299,7 @@ fun TodayScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.secondary
                             )
-                            Text(greeting, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                            Text(greeting, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                         }
                         Surface(
                             shape = RoundedCornerShape(14.dp),
@@ -311,7 +312,7 @@ fun TodayScreen(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(Icons.Default.LocalFireDepartment, contentDescription = null, tint = style.amberAccent, modifier = Modifier.size(16.dp))
-                                Text("${appState.dailyThreeStreak.cur}d streak", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black, color = style.amberAccent)
+                                Text("${appState.dailyThreeStreak.cur}d streak", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.amberAccent)
                             }
                         }
                     }
@@ -332,13 +333,13 @@ fun TodayScreen(
                                 Text(
                                     "DAILY FOCUS",
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Black,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
                                     text = focusHabit?.n ?: "Complete 3 key pillars & stay consistent",
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Black,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
@@ -540,6 +541,9 @@ fun TodayScreen(
                     val checked = isDoneToday(habit.id)
                     val count = habitCountToday(habit.id)
                     val targetGoal = remember(habit) { XpAndStreakEngine.getGoalForDate(habit) }
+                    val autoReport = remember(appState.ev, habit.id, today) {
+                        HabitAutomaticityAndCbtEngine.computeHabitAutomaticity(appState.ev, habit.id, today)
+                    }
 
                     Surface(
                         shape = RoundedCornerShape(14.dp),
@@ -558,15 +562,35 @@ fun TodayScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(habit.e, fontSize = 20.sp)
-                                    Column(modifier = Modifier.weight(1f)) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
                                             text = habit.n,
                                             style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.SemiBold,
                                             textDecoration = if (checked && habit.k != "step") TextDecoration.LineThrough else TextDecoration.None
                                         )
+                                        Text(
+                                            text = "${autoReport.automaticityPct}% automatic • ${autoReport.phase.label}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.secondary
+                                        )
                                         if (!habit.ifThenAnchor.isNullOrBlank()) {
-                                            Text("⚓ ${habit.ifThenAnchor}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            val formattedCue = HabitAutomaticityAndCbtEngine.formatImplementationIntention(
+                                                cue = habit.ifThenAnchor,
+                                                action = habit.n
+                                            ).ifBlank { habit.ifThenAnchor }
+                                            Text(
+                                                text = "Anchor: $formattedCue",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        if (autoReport.singleMissResilient && autoReport.scienceNote.contains("Missing 1 day", ignoreCase = true)) {
+                                            Text(
+                                                text = autoReport.scienceNote,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.secondary
+                                            )
                                         }
                                     }
                                 }
@@ -582,7 +606,7 @@ fun TodayScreen(
                                             IconButton(
                                                 onClick = { if (count > 0) viewModel.logHabitDelta(habit.id, -1, 0) }
                                             ) { Icon(Icons.Default.Remove, contentDescription = "Decrease") }
-                                            Text("$count/$targetGoal", fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium)
+                                            Text("$count/$targetGoal", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
                                             Button(
                                                 onClick = {
                                                     haptic.performIfEnabled(style.hapticsEnabled)
@@ -781,7 +805,7 @@ fun TodayScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("📜 ${c.targetHabitName} (${c.stakedCoins} 🪙)", fontWeight = FontWeight.SemiBold)
+                            Text("${c.targetHabitName} (${c.stakedCoins} coins)", fontWeight = FontWeight.SemiBold)
                             Text("${c.daysCompleted}/${c.targetDays} days • ${c.status}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (c.status == "active" && today !in c.completedDates) {
@@ -797,8 +821,8 @@ fun TodayScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("${q.icon} ${q.title}", fontWeight = FontWeight.SemiBold)
-                            Text("${q.currentProgress}/${q.targetCount} • +${q.rewardXp} XP / +${q.rewardCoins} 🪙", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(q.title, fontWeight = FontWeight.SemiBold)
+                            Text("${q.currentProgress}/${q.targetCount} • +${q.rewardXp} XP / +${q.rewardCoins} coins", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (q.isCompleted && !q.isClaimed) {
                             Button(onClick = { viewModel.claimWeeklyQuest(q.id) }) { Text("Claim") }
@@ -1018,7 +1042,7 @@ fun SanctuarySectionCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Black,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (actionLabel != null && onAction != null) {

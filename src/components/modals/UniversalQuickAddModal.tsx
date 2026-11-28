@@ -17,7 +17,7 @@ import {
   Hammer,
   Dumbbell,
   BatteryLow,
-  Sparkles,
+  Lightbulb,
 } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 import { DateUtils } from '../../utils/dateUtils';
@@ -1604,7 +1604,7 @@ export const UniversalQuickAddModal: React.FC = () => {
                 type="submit"
                 className="min-h-[44px] w-full py-3 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] hover:opacity-90 font-semibold text-sm flex items-center justify-center gap-2 transition-opacity mt-2 tabular-nums"
               >
-                <Sparkles className="w-4 h-4" />
+                <Lightbulb className="w-4 h-4" />
                 <span>Capture Learned Insight (+15 XP)</span>
               </button>
             </form>

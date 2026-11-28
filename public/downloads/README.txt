@@ -1,18 +1,18 @@
-Application: BloomQuest (Self-Care & Life Sanctuary)
-Package ID: com.aistudio.selfcarehero.kzpvqw (versionCode 2, versionName 1.7-v5, Schema v22)
+Application: Cairn / BloomQuest — Small stones, steady days. (v3.5.0)
+Package ID: io.github.mobinis.cairn (Schema v23)
 Target Android SDK: 35 / Min SDK: 24
-Architecture: Native Android Compose/WebView (:app) + React 19 / TypeScript / Vite / Tailwind CSS v4
+Architecture: Native Android Compose/WebView (:app) + React 19 / TypeScript / Vite / Tailwind CSS v4 (Ink & Ember)
 
-Included Verified Deliverables:
-- BloomQuest-Restored-Checkpoint-Android.zip (2.53 MB)
-  Complete Android Studio / Gradle (:app) project with synced app/src/main/assets/web/ bundle
-  and GitHub Actions CI workflow (.github/workflows/build-apk.yml).
-  SHA-256: 5fa3136164726cb0fbd3f0a6e60451ca121bf5489855faee55097ed62a91ea67
+Fresh Verified Deliverables:
+- BloomQuest-v3.5.0-Source-and-AndroidCI.zip (5.06 MB)
+  Complete fresh React/TS source (src/), synced Android Gradle project (:app + native/),
+  GitHub Actions CI (.github/workflows/build-apk.yml), docs, and test suite.
+  SHA-256: 2a39cc7eb989eff7f3b910d52ffdbd2b0e0dbe60203c37db8ce439c9d5f05a68
 
-- bloomquest-release.zip (1.01 MB)
-  Production offline-first Web/PWA bundle.
-  SHA-256: cc57f31f998bb9d301320a3463ad61a83516903807cb43c2819954d70e67176d
+- BloomQuest-v3.5.0-Web-and-Docs.zip (1.12 MB)
+  Production offline-first Web/PWA bundle (dist/) and documentation ready for deployment.
+  SHA-256: 98c2ab6c9a72e43a2eed4ad15eae495bb603214618e39e3bac0bbba1e979b66a
 
 Note on APK Compilation:
-No binary .apk file is synthesized or mocked in this package. Compile a signed/debug APK using
-Android Studio or GitHub Actions (.github/workflows/build-apk.yml -> ./gradlew :app:assembleRelease).
+No fake .apk is synthesized. Compile a signed/debug APK using Android Studio or GitHub Actions
+via .github/workflows/build-apk.yml -> ./gradlew :app:assembleRelease.

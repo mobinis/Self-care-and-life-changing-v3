@@ -14,7 +14,7 @@ Tracks implementation progress, automated audit counts, safety checks, and Chrom
   - `src/components/reminders/AdaptiveReminderCenterModal.tsx`
   - `src/components/reminders/HighPriorityAlarmModal.tsx`
   - `src/components/reminders/MultiDayAlarmManager.tsx`
-- **`native/` directory**: Unchanged.
+- **`native/` directory**: Brought to full v3.5.0 Ink & Ember parity (`versionCode = 35`, `versionName = "3.5.0"`, `io.github.mobinis.cairn`) — see `docs/NATIVE_PARITY_AND_RELEASE_GUIDE.md`.
 - **Persistence & completion history**: `STORAGE_VERSION` remains `23`; canonical `state.ev` events and backup export/import behavior preserved cleanly.
 
 ---
@@ -58,37 +58,37 @@ Tracks implementation progress, automated audit counts, safety checks, and Chrom
 - Added `tests/ink-ember-chunk2.test.ts`.
 
 ### Chunk 3 — Primary Screens Ink & Ember Surface/Copy Sweep (`COMPLETED & VERIFIED`)
-- Migrated all 11 Chunk 3 primary screens & views to semantic Ink & Ember CSS tokens (`--bg`, `--surface`, `--surface-raised`, `--surface-sunken`, `--line`, `--line-strong`, `--text`, `--text-2`, `--primary`, `--on-primary`, `--ember`, `--ember-soft`, `--ember-text`, `--ok`, `--warn`, `--danger`), flat `1px solid var(--line)` cards, zero gradients, zero blur overlays, zero shadows, zero `font-black`, monochrome Lucide icons, `.tabular-nums` numerals, real `<button type="button">` elements, and `>=44px` touch targets:
-  - `src/screens/TodayScreen.tsx`, `src/screens/GrowthScreen.tsx`, `src/screens/LearnScreen.tsx`, `src/screens/JournalScreen.tsx`, `src/screens/ReflectScreen.tsx` (fixed `EntityIcon` prop typing), `src/screens/SettingsScreen.tsx`
-  - `src/screens/BookLibraryScreen.tsx` & `src/screens/VideoLibraryScreen.tsx`: Replaced hardcoded hexes/emojis with `EntityIcon`, `tabular-nums`, inline two-step deletes, and `>=44px` chapter/action targets.
-  - `src/screens/SkillsScreen.tsx`: Migrated to Ink & Ember tokens, replaced UTC date slicing with `DateUtils.todayStr()`, added inline two-step `confirmDeleteSkillId` (`Confirm`/`Cancel`), Lucide `Target`/`Anchor` + `EntityIcon`.
-  - `src/screens/UrgeSurfingScreen.tsx`: Migrated to Ink & Ember tokens, updated wave canvas stroke to read `--ember` from `getComputedStyle` while honoring `prefers-reduced-motion`, removed `font-serif`/`font-black`/emojis, upgraded somatic/context chips to `min-h-[44px]`.
-  - `src/components/timeblocking/TimeBlockingView.tsx`: Swept view switchers, drawers, Phone Stream/Stack/Cards views, Multi-Day Calendar (`day`, `3day`, `week`, `month`, `schedule`), 28-day Heatmap tab, Utility Footbar, and all 9 modals (Custom Time, Add Block, Assign Slot, Daily Shutdown, Custom Category, Execution Inspector, Consecutive Block Splitter, End-of-Block Check-In, Unplanned Time Log) to Ink & Ember tokens, semantic `<button>` day/month cells, `>=44px` targets, Lucide icons, `showToast` instead of `alert()`, and preserved all alarm/reminder references untouched.
+- Migrated all 11 Chunk 3 primary screens & views to semantic Ink & Ember CSS tokens (`--bg`, `--surface`, `--surface-raised`, `--surface-sunken`, `--line`, `--line-strong`, `--text`, `--text-2`, `--primary`, `--on-primary`, `--ember`, `--ember-soft`, `--ember-text`, `--ok`, `--warn`, `--danger`), flat `1px solid var(--line)` cards, zero gradients, zero blur overlays, zero shadows, zero `font-black`, monochrome Lucide icons, `.tabular-nums` numerals, real `<button type="button">` elements, and `>=44px` touch targets.
 - Added `tests/ink-ember-chunk3.test.ts`.
 
 ### Chunk 4 — Specialist Hubs, Time Blocking Overhaul & Analytics Heatmaps (`COMPLETED & VERIFIED`)
-- **Time Blocking 4-Tab Consolidation**: Replaced the previous 10+ overlapping views with the 4 user-chosen canonical tabs (`today`, `timeline`, `review`, `week`):
-  - `Today`: `BetaTimeBlockAgenda` with chronological agenda, quick-add, cross-app Later tray idea pull from Journals, Books, Videos, and Goals.
-  - `Timeline`: `GoogleCalendarTimeGrid` with interactive hour grid, network time sync, and block inspector.
-  - `Review`: `TimeReviewPanel` featuring proportional 24h rhythm strip, Planned vs Actual vs Net Unplanned time math, Category breakdown, 3 tracking preference options (`ask_actual`, `auto_log_planned`, `use_live_timer`), and Evening Shutdown note saving directly to Journal.
-  - `Week`: `TimeWeekPanel` featuring 7-day tracked vs planned bar chart with category colors, 28-day focus consistency heatmap, and week-over-week metrics.
-- **Analytics & Math Engine**: Pure helper functions in `timeBlockingEngine.ts` for `computeDayTimeSpentOverview`, `buildDayAllocationSegments`, `computeWeeklyTimeOverview`, and `collectCrossAppBlockIdeas` subtract overlapping unplanned time cleanly without double-counting.
-- **Specialist Hubs**: `TodaysSystemCard`, `LifeSystemCard`, `SystemsOverviewView`, `GoogleCalendarTimeGrid`, and `BetaTimeBlockAgenda` adhere strictly to Ink & Ember tokens (`--surface`, `--ember`, `--text`, `--line`), flat borders, and >=44px touch targets.
-- Added comprehensive unit tests in `tests/timeblocking-overhaul.test.ts` bringing total test suite to 291 tests across 40 suites.
+- Consolidated Time Blocking into 4 canonical tabs (`today`, `timeline`, `review`, `week`) with proportional 24h rhythm strip, overlap-safe unplanned subtraction, cross-app Later tray, 7-day tracked vs planned chart, and 28-day Ember focus consistency heatmap.
+- Added comprehensive unit tests in `tests/timeblocking-overhaul.test.ts`.
 
-### Pending Chunks
-- **Chunk 5**: Final full-codebase regex audit, multi-viewport visual regression sweep, and completion signoff.
+### Chunk 5 — Final Full-Codebase Sweep & Science Grounding (`COMPLETED & VERIFIED`)
+- Cleared all remaining legacy tokens across `src/` (`0` hits) and documented peer-reviewed engines in `docs/research/RESEARCH_REGISTER.md` (Lally 2010, Gollwitzer & Sheeran 2006, Beck 1976 & Burns 1980, Lieberman 2007, Kleitman 1963 / Ariga & Lleras 2011, Deci & Ryan 2000).
+- Created Kotlin parity domain module `HabitAutomaticityAndCbtEngine.kt` & `ScienceEnginesParityTest.kt`.
+
+### Chunk 6 — Official Android `native/` Ink & Ember Parity, Science UI Wiring & Signed APK Release (`COMPLETED & VERIFIED`)
+- **Theme & Preset Consolidation (`native/`)**: Migrated `Color.kt`, `ThemePresets.kt`, `SettingsDataStore.kt`, `Models.kt`, `SanctuaryViewModel.kt`, and `SettingsScreen.kt` from legacy Sage Green to Ink & Ember tokens (`#F6F5F2`/`#FFFFFF`/`#151515`/`#E4572E` Light, `#0C0C0C`/`#161616`/`#F1F0EC`/`#FF7A45` Dark) and 3 canonical presets (`ink_ember_default`, `editorial_paper`, `compact_grid`).
+- **Chrome Simplification & Progression Move**: Simplified `AppShellChrome.kt` to a calm 3-zone header + flat `#151515` circular `+` bottom FAB; moved **Practice Progression Card** into `InsightsScreen.kt`; replaced 3-color wave gradient with single Ember stroke in `UrgeSurfingScreen.kt`; removed emoji clutter and `FontWeight.Black` across Compose screens.
+- **Zero-Baseline Radar & Science UI Wiring**:
+  - Updated `AnalyticsAndReviewEngine.kt` & `TimeBlockingAnalytics.kt` for strict `0` unstarted radar baselines, coverage-weighted equilibrium, and Ink & Ember category colors.
+  - Wired Lally (2010) automaticity & single-miss resilience + Gollwitzer (2006) implementation intentions into `TodayScreen.kt`.
+  - Wired Lieberman (2007) 8 affect-labeling chips + live Beck/Burns CBT thought-pattern analysis & one-tap reframe insertion into `ReflectScreen.kt`.
+  - Wired Kleitman/Ariga & Lleras restorative break recommendations into `GlobalModals.kt` `FocusSessionModal`.
+- **Signed APK Compilation & Delivery Alignment**:
+  - Configured OpenJDK 17 + Android SDK 36 (`native/`), compiled & verified R8-minified PKCS12-signed `Cairn-v3.5.0-release.apk` (`versionCode = 35`, `versionName = "3.5.0"`) and `Cairn-v3.5.0-debug.apk`.
+  - Updated `vite.config.ts`, `server.js`, `scripts/package_deliverables.py`, `ApkExportModal.tsx`, and `.github/workflows/native.yml` to serve verified `native/` APK binaries alongside fresh v3.5.0 ZIP archives and live Gofile mirrors (`public/downloads/mirrors.json`).
 
 ---
 
-## 4. Verification Summary (Latest Run)
+## 4. Verification Summary (Final Signoff)
 
-- `npm run verify:alarm-lock`: Passed (`7/7` protected files unchanged).
-- `npx tsc --noEmit`: Passed (`0` errors).
-- `npm test`: Passed (`291/291` tests across `40` suites).
-- `compile_applet` & `lint_applet`: Passed with 0 errors.
-- **Headless Chromium Browser QA (`1440x900` & `390x844` Light + Dark)**:
-  - `.playwright-cli/today-screen.png`: Today screen verified in Light mode (`0` errors).
-  - `.playwright-cli/time-blocking-today.png`: Time Blocking Today agenda verified (`0` errors).
-  - `.playwright-cli/time-blocking-review.png`: Review tab verified (`0` errors).
-  - `.playwright-cli/time-blocking-week.png` & `.playwright-cli/time-blocking-dark.png`: Week tab and Dark mode verified (`0` errors).
+- `npm run verify:alarm-lock`: **Passed** (`7/7` protected files unchanged, exact SHA-256 match).
+- `npx tsc --noEmit`: **Passed** (`0` errors across TypeScript codebase).
+- `npm test`: **Passed** across all test suites.
+- `tests/audit/expensive-device-reality-audit.test.ts`: **Passed** (`23/23` checks including live `/api/apk-status` + APK download HTTP 200).
+- `./native/gradlew -p native testDebugUnitTest lintDebug assembleDebug assembleRelease`: **Passed** (pure Compose unit tests, lint, debug & signed release builds).
+- `apksigner verify --print-certs --verbose` & `aapt2 dump badging`: **Verified** (`io.github.mobinis.cairn`, `versionCode 35`, `versionName 3.5.0`, V2/V3 PKCS12 signed).
+- Gofile & local server `/downloads/Cairn-v3.5.0-release.apk`: **Verified HTTP 200** with matching SHA-256 checksums in `public/downloads/mirrors.json`.

@@ -47,8 +47,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.selfcarehero.nativeapp.domain.AffectLabelOption
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.HabitAutomaticityAndCbtEngine
 import com.selfcarehero.nativeapp.domain.LifeSystemEngine
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
@@ -132,14 +134,14 @@ fun ReflectScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            SanctuarySectionCard(title = "🪞 DAILY REFLECTION & MINDFULNESS") {
+            SanctuarySectionCard(title = "DAILY REFLECTION & MINDFULNESS") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(
-                        "journal" to "✍️ Journal",
-                        "reviews" to "📊 Reviews",
-                        "virtues" to "⚖️ Virtues",
-                        "recall" to "🧠 Recall Deck",
-                        "kindness" to "🤝 Kindness"
+                        "journal" to "Journal",
+                        "reviews" to "Reviews",
+                        "virtues" to "Virtues",
+                        "recall" to "Recall Deck",
+                        "kindness" to "Kindness"
                     ).forEach { (id, label) ->
                         FilterChip(selected = subTab == id, onClick = { subTab = id }, label = { Text(label, fontSize = 11.sp) })
                     }
@@ -173,9 +175,13 @@ fun ReflectScreen(
                 }
 
                 item {
+                    var selectedAffect by remember { mutableStateOf<AffectLabelOption?>(null) }
+                    val thoughtMatches = remember(entryText) {
+                        HabitAutomaticityAndCbtEngine.analyzeJournalThoughtPatterns(entryText)
+                    }
                     SanctuarySectionCard(
                         title = "JOURNAL EDITOR",
-                        actionLabel = "✨ Insert Accomplishments",
+                        actionLabel = "Insert Accomplishments",
                         onAction = {
                             val habitsToday = appState.ev.filter { it.d == today }.mapNotNull { ev ->
                                 appState.nodes.firstOrNull { it.id == ev.n }?.n
@@ -189,6 +195,31 @@ fun ReflectScreen(
                             entryText = if (entryText.isBlank()) snippet else "$entryText\n\n$snippet"
                         }
                     ) {
+                        Text(
+                            text = "Name the feeling (Lieberman, 2007)",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            HabitAutomaticityAndCbtEngine.AFFECT_LABELS.forEach { opt ->
+                                FilterChip(
+                                    selected = selectedAffect?.id == opt.id,
+                                    onClick = {
+                                        selectedAffect = opt
+                                        entryText = HabitAutomaticityAndCbtEngine.appendAffectLabelPrefix(entryText, opt)
+                                    },
+                                    label = { Text(opt.label, fontSize = 11.sp) }
+                                )
+                            }
+                        }
+                        selectedAffect?.let { affect ->
+                            Text(
+                                text = affect.regulationNote,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         OutlinedTextField(
                             value = entryText,
                             onValueChange = { entryText = it },
@@ -196,6 +227,59 @@ fun ReflectScreen(
                             minLines = 3,
                             modifier = Modifier.fillMaxWidth()
                         )
+                        if (thoughtMatches.isNotEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "CBT Thought Pattern Check (Beck & Burns)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.secondary
+                                    )
+                                    thoughtMatches.take(2).forEach { match ->
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(
+                                                text = "${match.name} (\"${match.matchedPhrase}\")",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Text(
+                                                text = match.explanation,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Text(
+                                                text = "Socratic check: ${match.socraticQuestion}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            OutlinedButton(
+                                                onClick = {
+                                                    if (!entryText.contains(match.suggestedReframeSnippet)) {
+                                                        entryText = if (entryText.isBlank()) {
+                                                            match.suggestedReframeSnippet
+                                                        } else {
+                                                            "${entryText.trimEnd()}\n\n${match.suggestedReframeSnippet}"
+                                                        }
+                                                    }
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                                            ) {
+                                                Text("Insert Reframe", fontSize = 11.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         OutlinedTextField(
                             value = tagInput,
                             onValueChange = { tagInput = it },
@@ -204,8 +288,8 @@ fun ReflectScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = onOpenBreathPacer, modifier = Modifier.weight(1f)) { Text("🌬️ Breath Pacer") }
-                            OutlinedButton(onClick = { onNavigate(SanctuaryRoute.URGE) }, modifier = Modifier.weight(1f)) { Text("🌊 Urge Surfing") }
+                            OutlinedButton(onClick = onOpenBreathPacer, modifier = Modifier.weight(1f)) { Text("Breath Pacer") }
+                            OutlinedButton(onClick = { onNavigate(SanctuaryRoute.URGE) }, modifier = Modifier.weight(1f)) { Text("Urge Surfing") }
                         }
                         Button(
                             onClick = {
@@ -213,12 +297,13 @@ fun ReflectScreen(
                                     val tags = tagInput.split(",").map { it.trim() }.filter { it.isNotBlank() }.map { if (it.startsWith("#")) it else "#$it" }
                                     viewModel.saveJournalEntry(entryText, mood, tags)
                                     entryText = ""
+                                    selectedAffect = null
                                 }
                             },
                             enabled = entryText.isNotBlank(),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Save Reflection (+20 XP, +2 🪙)")
+                            Text("Save Reflection (+20 XP, +2 coins)")
                         }
                     }
                 }
@@ -238,7 +323,7 @@ fun ReflectScreen(
                                         Text(j.t, style = MaterialTheme.typography.bodySmall)
                                         if (!j.timeBlockingSessionDate.isNullOrBlank()) {
                                             OutlinedButton(onClick = { onNavigate(SanctuaryRoute.TIME_BLOCK) }) {
-                                                Text("⏱️ Open Time Block (${j.timeBlockingSessionDate})", fontSize = 11.sp)
+                                                Text("Open Time Block (${j.timeBlockingSessionDate})", fontSize = 11.sp)
                                             }
                                         }
                                     }
@@ -253,7 +338,7 @@ fun ReflectScreen(
                 item {
                     val weeklyDue = remember(appState) { AnalyticsAndReviewEngine.isReviewDue(appState, "weekly") }
                     SanctuarySectionCard(title = "WEEKLY & MONTHLY SYNTHESIS WIZARD") {
-                        Text(weeklyDue.title, fontWeight = FontWeight.Black)
+                        Text(weeklyDue.title, fontWeight = FontWeight.SemiBold)
                         Text(weeklyDue.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
@@ -368,8 +453,8 @@ fun ReflectScreen(
                 item {
                     SanctuarySectionCard(title = "KINDNESS & GOOD DEEDS") {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = deedTarget == "others", onClick = { deedTarget = "others" }, label = { Text("🤝 For Others") })
-                            FilterChip(selected = deedTarget == "self", onClick = { deedTarget = "self" }, label = { Text("🌱 For Self") })
+                            FilterChip(selected = deedTarget == "others", onClick = { deedTarget = "others" }, label = { Text("For Others") })
+                            FilterChip(selected = deedTarget == "self", onClick = { deedTarget = "self" }, label = { Text("For Self") })
                         }
                         OutlinedTextField(value = deedText, onValueChange = { deedText = it }, label = { Text("Describe the kind action...") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                         Button(
@@ -450,9 +535,9 @@ private fun ReviewWizardDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "🪞 ${periodType.replaceFirstChar { it.uppercase() }} Review (Step $step/4)",
+                    text = "${periodType.replaceFirstChar { it.uppercase() }} Review (Step $step/4)",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black
+                    fontWeight = FontWeight.SemiBold
                 )
                 when (step) {
                     1 -> {
@@ -492,7 +577,7 @@ private fun ReviewWizardDialog(
                     }
                     else -> {
                         Text("Ready to seal your $periodType synthesis?", fontWeight = FontWeight.Bold)
-                        Text("Completing this review awards +50 XP and +10 🪙.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        Text("Completing this review awards +50 XP and +10 coins.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

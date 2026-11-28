@@ -1,28 +1,37 @@
 {
-  "version": "2.5.0",
-  "versionCode": 25,
-  "packageName": "com.aistudio.selfcarehero.kzpvqw",
-  "fileName": "BloomQuest-v2.5.0.apk",
-  "fileSizeBytes": 19707244,
-  "sha256": "3a22804a975b94f233901c1ee2297487d44d37edcb5a192e7ca267984aeca989",
+  "version": "3.5.0",
+  "versionCode": 35,
+  "packageName": "io.github.mobinis.cairn",
+  "webAndDocs": {
+    "fileName": "BloomQuest-v3.5.0-Web-and-Docs.zip",
+    "fileSizeBytes": 1175755,
+    "sha256": "98c2ab6c9a72e43a2eed4ad15eae495bb603214618e39e3bac0bbba1e979b66a",
+    "gofileUrl": "https://gofile.io/d/lxaZtEV5"
+  },
+  "sourceAndAndroidCI": {
+    "fileName": "BloomQuest-v3.5.0-Source-and-AndroidCI.zip",
+    "fileSizeBytes": 5310940,
+    "sha256": "2a39cc7eb989eff7f3b910d52ffdbd2b0e0dbe60203c37db8ce439c9d5f05a68",
+    "gofileUrl": "https://gofile.io/d/QZaXf5Hp"
+  },
   "mirrors": [
     {
-      "name": "Gofile",
-      "url": "https://gofile.io/d/i8Iy4nQk",
-      "sha256": "3a22804a975b94f233901c1ee2297487d44d37edcb5a192e7ca267984aeca989",
+      "name": "Gofile (Source & Android CI)",
+      "variant": "Source & Android CI ZIP",
+      "url": "https://gofile.io/d/QZaXf5Hp",
+      "sha256": "2a39cc7eb989eff7f3b910d52ffdbd2b0e0dbe60203c37db8ce439c9d5f05a68",
+      "sizeBytes": 5310940,
       "verified": true
     },
     {
-      "name": "Buzzheavier",
-      "url": "https://buzzheavier.com/qn0ntobrdpxp",
-      "sha256": "3a22804a975b94f233901c1ee2297487d44d37edcb5a192e7ca267984aeca989",
-      "verified": true
-    },
-    {
-      "name": "Tmpfiles (Download Page)",
-      "url": "https://tmpfiles.org/wHAd7PbB0U4w/bloomquest-v2.5.0.apk",
-      "sha256": "3a22804a975b94f233901c1ee2297487d44d37edcb5a192e7ca267984aeca989",
+      "name": "Gofile (Web & Docs Bundle)",
+      "variant": "Web & Docs ZIP",
+      "url": "https://gofile.io/d/lxaZtEV5",
+      "sha256": "98c2ab6c9a72e43a2eed4ad15eae495bb603214618e39e3bac0bbba1e979b66a",
+      "sizeBytes": 1175755,
       "verified": true
     }
-  ]
+  ],
+  "repoUrl": "https://github.com/mobinis/Self-care-and-life-changing-v3",
+  "actionsUrl": "https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/build-apk.yml"
 }

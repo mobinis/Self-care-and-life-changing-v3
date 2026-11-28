@@ -19,6 +19,7 @@ import {
   Anchor,
   Layers,
   Compass,
+  Target,
   Zap,
   ListTree,
   Search,

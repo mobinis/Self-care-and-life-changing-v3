@@ -1,6 +1,28 @@
-# BloomQuest Changelog
+# BloomQuest / Cairn Changelog
 
-All notable changes, bug fixes, and feature additions to BloomQuest are documented here.
+All notable changes, bug fixes, and feature additions to BloomQuest / Cairn are documented here.
+
+## [Version 3.5.0] - 2026-11-27
+
+### 🎨 Ink & Ember Design System (Chunks 0–5 Complete)
+- **Full-Codebase Semantic Token Sweep**: Migrated all 132 source modules in `src/` to unified **Ink & Ember** tokens (`--bg`, `--surface`, `--surface-raised`, `--surface-sunken`, `--line`, `--line-strong`, `--text`, `--text-2`, `--primary`, `--on-primary`, `--ember`, `--ember-soft`, `--ember-text`, `--ok`, `--warn`, `--danger`), zero decorative gradients, zero `backdrop-blur`, zero `font-black`, and zero `rounded-3xl` pills.
+- **3 Light + Dark Presets**: Consolidated theme presets into `ink_ember_default`, `editorial_paper`, and `compact_grid` with live `data-theme="light"|"dark"` syncing.
+- **Time Blocking 4-Tab Consolidation**: Streamlined 10+ views into 4 canonical tabs (`Today`, `Timeline`, `Review`, `Week`) with proportional 24h Day Rhythm Strip, overlap-safe unplanned subtraction, cross-app Later tray, and Focus Session logging.
+
+### 🧠 Peer-Reviewed Science & Research Engines (`docs/research/RESEARCH_REGISTER.md`)
+- **Habit Automaticity (Lally et al., 2010)**: 66-day exponential saturation curve ($A(d) = 1 - e^{-d/22}$) with single-miss resilience.
+- **Implementation Intentions (Gollwitzer & Sheeran, 2006)**: Explicit `If [Anchor Cue] -> Then [Action]` behavioral planning.
+- **Offline CBT Pattern & Affect Labeling (Beck 1976 / Burns 1980 / Lieberman 2007)**: 8 local distortion classifiers paired with 8 one-tap RVLPFC affect-labeling chips.
+- **Ultradian Restorative Breaks (Kleitman 1963 / Ariga & Lleras 2011)**: Scaled recovery prompts inside `FocusSessionModal`.
+- **SDT 4-Pillar Equilibrium Radar (Deci & Ryan, 2000)**: Strict zero-baseline scoring weighted by active pillar coverage (`Learn`, `Build`, `Body`, `Mind`).
+- **Native Kotlin Parity (`native/`)**: Migrated official `native/` Compose app (`io.github.mobinis.cairn`, `versionCode 35`, `versionName 3.5.0`) to Ink & Ember tokens/3-preset consolidation (`ink_ember_default`, `editorial_paper`, `compact_grid`), moved Practice Progression to `InsightsScreen.kt`, wired Lally automaticity + Gollwitzer cues in `TodayScreen.kt`, Lieberman affect labeling + Beck/Burns CBT checker in `ReflectScreen.kt`, Kleitman break advice in `FocusSessionModal`, and enforced zero-baseline SDT radar scoring in `AnalyticsAndReviewEngine.kt`.
+
+### 📦 Clean Release Pipeline & Verification
+- Purged 16 MB+ stale ZIP bloat from Android assets and legacy archives in `public/downloads/`.
+- Built, R8-minified, ZIP-aligned, and PKCS12-signed **`Cairn-v3.5.0-release.apk`** and **`Cairn-v3.5.0-debug.apk`** directly from `native/` using OpenJDK 17 + Android SDK 36, verified via `apksigner` and `aapt2`.
+- Updated `/api/apk-status`, `/downloads/*`, `ApkExportModal.tsx`, `scripts/package_deliverables.py`, and `.github/workflows/native.yml` to serve verified `native/` APK binaries and live Gofile mirrors (`docs/NATIVE_PARITY_AND_RELEASE_GUIDE.md`).
+
+---
 
 ## [Version 1.9.0] - 2026-11-04
 

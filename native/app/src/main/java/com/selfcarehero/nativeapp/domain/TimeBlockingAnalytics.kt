@@ -146,21 +146,21 @@ enum class MissedBlockAction(val id: String) {
 object TimeBlockingAnalytics {
 
     private val CATEGORY_COLOR_MAP = mapOf(
-        "deep-work" to "#3D7D62",
+        "deep-work" to "#3D7A5A",
         "admin" to "#64748B",
-        "recovery" to "#8B5CF6",
-        "personal" to "#E5A93C",
-        "urgent" to "#DC2626",
-        "creative" to "#6366F1",
-        "fitness" to "#14B8A6",
-        "social" to "#EC4899",
-        "buffer" to "#0EA5E9"
+        "recovery" to "#4E6E8E",
+        "personal" to "#B86A36",
+        "urgent" to "#B83232",
+        "creative" to "#6E5A8A",
+        "fitness" to "#3D7A5A",
+        "social" to "#A65252",
+        "buffer" to "#7B7870"
     )
 
     private fun categoryColor(catId: String, categoryMap: Map<String, CategoryTag>): String {
         val hex = categoryMap[catId]?.hexColor
         if (!hex.isNullOrBlank()) return hex
-        return CATEGORY_COLOR_MAP[catId] ?: "#3D7D62"
+        return CATEGORY_COLOR_MAP[catId] ?: "#3D7A5A"
     }
 
     private fun mergeIntervals(intervals: List<Pair<Int, Int>>): List<Pair<Int, Int>> {

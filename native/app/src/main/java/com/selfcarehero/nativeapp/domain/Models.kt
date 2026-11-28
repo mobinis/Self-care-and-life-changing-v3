@@ -699,11 +699,11 @@ data class ScreenThemeOverride(
 
 @Serializable
 data class ThemePersonalizationSettings(
-    val activePreset: String? = "modern_glass",
+    val activePreset: String? = "ink_ember_default",
     val preset: String? = null,
     val layoutDensity: String? = "comfortable",
     val density: String? = null,
-    val accentColor: String? = "#87A96B",
+    val accentColor: String? = "#E4572E",
     val customAccentColor: String? = null,
     val borderRadiusFactor: Double? = 1.0,
     val reducedMotion: Boolean? = false,

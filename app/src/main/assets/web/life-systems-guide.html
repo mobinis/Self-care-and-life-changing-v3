@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Life Systems Companion Guide — Educational Field Manual</title>
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --surface: #ffffff;
+      --surface-warm: #fbfaf7;
+      --text: #1c221e;
+      --text-secondary: #434d46;
+      --text-muted: #5c655e;
+      --border: #dfd9cd;
+      --accent: #2f6e55;
+      --accent-soft: #e6f2ec;
+      --amber: #b4690e;
+      --amber-soft: #fdf3e4;
+      --danger: #b42318;
+      --shadow: 0 2px 10px rgba(28, 34, 30, 0.06);
+      --focus: #2f6e55;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #141917;
+      --surface: #1b211e;
+      --surface-warm: #222926;
+      --text: #f3f6f3;
+      --text-secondary: #cbd5cf;
+      --text-muted: #93a69c;
+      --border: #324139;
+      --accent: #52a683;
+      --accent-soft: rgba(82, 166, 131, 0.16);
+      --amber: #e5a93c;
+      --amber-soft: rgba(229, 169, 60, 0.14);
+      --danger: #f97066;
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      --focus: #e5a93c;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a, button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 20px 16px 64px;
+    }
+
+    .notice-banner {
+      background: var(--amber-soft);
+      border: 1px solid var(--amber);
+      border-radius: 14px;
+      padding: 12px 16px;
+      font-size: 0.9rem;
+      color: var(--text);
+      margin-bottom: 20px;
+    }
+
+    header.topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.55rem;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      font-size: 0.92rem;
+      color: var(--text-muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn {
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.875rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: opacity 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--accent);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    html[data-theme="dark"] .btn-primary {
+      color: #0e1411;
+    }
+
+    .btn-danger {
+      color: var(--danger);
+    }
+
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .stat-value {
+      font-size: 1.25rem;
+      font-weight: 800;
+      margin-top: 4px;
+    }
+
+    nav.section-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .tab-btn[aria-selected="true"] {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .grid-lessons {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .lesson-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .lesson-card.completed {
+      border-color: var(--accent);
+    }
+
+    .lesson-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .lesson-index {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 2px 8px;
+      border-radius: 8px;
+      margin-bottom: 6px;
+    }
+
+    .lesson-title {
+      margin: 0;
+      font-size: 1.08rem;
+      line-height: 1.3;
+    }
+
+    .lesson-body {
+      margin: 0 0 10px;
+      color: var(--text-secondary);
+      font-size: 0.94rem;
+    }
+
+    .lesson-rule {
+      background: var(--surface-warm);
+      border-left: 3px solid var(--accent);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      color: var(--text);
+    }
+
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-warm);
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check-label input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .exercise-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .exercise-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .exercise-card h2 {
+      margin: 0 0 4px;
+      font-size: 1.15rem;
+    }
+
+    .exercise-desc {
+      margin: 0 0 16px;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    .field label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .field input,
+    .field select,
+    .field textarea {
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-warm);
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+
+    .field textarea {
+      min-height: 82px;
+      resize: vertical;
+    }
+
+    .output-box {
+      margin-top: 12px;
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      white-space: pre-wrap;
+      font-size: 0.88rem;
+      color: var(--text);
+    }
+
+    .diagnostic-result {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      font-size: 0.9rem;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .footer-note {
+      margin-top: 32px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="notice-banner" role="note">
+      <strong>Educational Guide Only:</strong> Lesson checkboxes and exercise drafts are saved strictly in this browser under <code>bloomquest_educational_guide_v1</code>. This guide never reads or alters Cairn habits, history, backups, or phone alarms.
+    </div>
+
+    <header class="topbar">
+      <div>
+        <h1>Life Systems Companion Guide</h1>
+        <p class="subtitle">Practical field manual for designing repeatable actions that survive imperfect days.</p>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" id="theme-toggle" class="btn" aria-label="Toggle dark or light theme">
+          Theme: Light
+        </button>
+        <button type="button" id="reset-guide-btn" class="btn btn-danger">
+          Reset Guide Progress
+        </button>
+      </div>
+    </header>
+
+    <section class="summary-strip" aria-label="Study summary">
+      <div class="stat-card">
+        <div class="stat-label">Lessons Completed</div>
+        <div class="stat-value" id="lesson-count-stat">0 / 12</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Exercises Drafted</div>
+        <div class="stat-value" id="exercise-count-stat">0 / 3</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Local Key Scope</div>
+        <div class="stat-value" style="font-size: 0.95rem;">Educational Only (Isolated)</div>
+      </div>
+    </section>
+
+    <nav class="section-tabs" role="tablist" aria-label="Guide Sections">
+      <button type="button" role="tab" id="tab-lessons" class="btn tab-btn" aria-selected="true" aria-controls="panel-lessons">
+        12 Core Lessons
+      </button>
+      <button type="button" role="tab" id="tab-exercises" class="btn tab-btn" aria-selected="false" aria-controls="panel-exercises">
+        3 Interactive Exercises
+      </button>
+    </nav>
+
+    <main>
+      <!-- PANEL 1: 12 LESSONS -->
+      <section id="panel-lessons" role="tabpanel" aria-labelledby="tab-lessons">
+        <div id="lessons-container" class="grid-lessons"></div>
+      </section>
+
+      <!-- PANEL 2: 3 INTERACTIVE EXERCISES -->
+      <section id="panel-exercises" role="tabpanel" aria-labelledby="tab-exercises" class="hidden">
+        <div class="exercise-stack">
+          <!-- EXERCISE 1: SYSTEM BUILDER -->
+          <article class="exercise-card" aria-labelledby="ex1-heading">
+            <h2 id="ex1-heading">Exercise 1: System Builder (Goal to Repeatable Method)</h2>
+            <p class="exercise-desc">Turn a vague intention into a trigger, a difficult-day minimum, a standard action, and an optional stretch.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="ex1-name">System Name</label>
+                <input id="ex1-name" type="text" placeholder="e.g. Evening Reading & Rest" />
+              </div>
+              <div class="field">
+                <label for="ex1-purpose">Purpose</label>
+                <input id="ex1-purpose" type="text" placeholder="e.g. Wind down mentally without late-night scrolling" />
+              </div>
+              <div class="field full">
+                <label for="ex1-trigger">Implementation Intention (After [cue], I will [action] in [place])</label>
+                <input id="ex1-trigger" type="text" placeholder="e.g. After plugging my phone across the room, I will open my book on the bed." />
+              </div>
+              <div class="field">
+                <label for="ex1-minimum">Minimum (Hard Day Version)</label>
+                <input id="ex1-minimum" type="text" placeholder="e.g. Read 1 paragraph" />
+              </div>
+              <div class="field">
+                <label for="ex1-standard">Standard (Normal Day Version)</label>
+                <input id="ex1-standard" type="text" placeholder="e.g. Read 10 pages" />
+              </div>
+              <div class="field full">
+                <label for="ex1-stretch">Stretch (Optional High-Energy Version)</label>
+                <input id="ex1-stretch" type="text" placeholder="e.g. Read 25 pages + 3-line summary note" />
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary" id="ex1-copy-btn">Copy System Draft</button>
+            <span id="ex1-copy-status" aria-live="polite" style="margin-left: 10px; font-size: 0.85rem; color: var(--accent);"></span>
+            <div class="output-box" id="ex1-preview" aria-label="Generated system summary"></div>
+          </article>
+
+          <!-- EXERCISE 2: HARD-DAY CONTINGENCY MATRIX -->
+          <article class="exercise-card" aria-labelledby="ex2-heading">
+            <h2 id="ex2-heading">Exercise 2: Real-Life Contingency Matrix</h2>
+            <p class="exercise-desc">Pre-decide what happens on imperfect days so a disrupted schedule never feels like starting over.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="ex2-low-energy">Low Energy Plan</label>
+                <input id="ex2-low-energy" type="text" placeholder="e.g. 2-minute seated shoulder mobility" />
+              </div>
+              <div class="field">
+                <label for="ex2-bad-mood">Bad Mood / Low Bandwidth Plan</label>
+                <input id="ex2-bad-mood" type="text" placeholder="e.g. Quiet step outside for 90 seconds, zero logging pressure" />
+              </div>
+              <div class="field">
+                <label for="ex2-time-pressure">Time Pressure (60-Second Rule)</label>
+                <input id="ex2-time-pressure" type="text" placeholder="e.g. Single 60-second stretch right beside the desk" />
+              </div>
+              <div class="field">
+                <label for="ex2-travel">Travel / Environment Change</label>
+                <input id="ex2-travel" type="text" placeholder="e.g. Bodyweight routine needing only floor space" />
+              </div>
+              <div class="field full">
+                <label for="ex2-illness">Illness / Emergency Pause Rule</label>
+                <input id="ex2-illness" type="text" placeholder="e.g. Pause system immediately for fever, injury, or family emergency — rest is care." />
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary" id="ex2-copy-btn">Copy Contingency Plan</button>
+            <span id="ex2-copy-status" aria-live="polite" style="margin-left: 10px; font-size: 0.85rem; color: var(--accent);"></span>
+            <div class="output-box" id="ex2-preview" aria-label="Generated contingency matrix"></div>
+          </article>
+
+          <!-- EXERCISE 3: WEEKLY FRICTION DIAGNOSTIC -->
+          <article class="exercise-card" aria-labelledby="ex3-heading">
+            <h2 id="ex3-heading">Exercise 3: Weekly Friction Diagnostic</h2>
+            <p class="exercise-desc">Treat missed actions as design feedback rather than a character verdict.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="ex3-friction-type">What made action hardest this week?</label>
+                <select id="ex3-friction-type">
+                  <option value="unclear_steps">Unclear first step / friction to start</option>
+                  <option value="forgot">Missed or unreliable cue / trigger</option>
+                  <option value="too_big">Minimum was still too demanding for tired days</option>
+                  <option value="wrong_time">Time window clashed with real obligations</option>
+                  <option value="exhausted">Illness, pain, or emergency overloaded capacity</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ex3-enough">What counts as "enough" next week?</label>
+                <input id="ex3-enough" type="text" placeholder="e.g. Keeping the 2-minute minimum alive 3 days" />
+              </div>
+              <div class="field full">
+                <label for="ex3-adjustment">One concrete change for next week</label>
+                <textarea id="ex3-adjustment" placeholder="e.g. Move yoga mat beside the kettle so morning cue is automatic."></textarea>
+              </div>
+            </div>
+            <div class="diagnostic-result" id="ex3-suggestion"></div>
+            <div class="output-box" id="ex3-preview" aria-label="Weekly review summary"></div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer-note">
+      Standalone Educational Guide &bull; Does not modify Cairn app data, IndexedDB media, or phone alarms.
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      var STORAGE_KEY = 'bloomquest_educational_guide_v1';
+
+      var LESSONS = [
+        {
+          id: 'l1',
+          title: 'What Life Systems Are',
+          body: 'A Life System is a repeatable method that makes useful action easier on ordinary and imperfect days. It connects a clear purpose to concrete minimum and standard actions anchored to a real cue.',
+          rule: 'Key distinction: A system designs the environment, trigger, and fallback—not just the wish.'
+        },
+        {
+          id: 'l2',
+          title: 'Outcome vs. System',
+          body: 'An outcome describes a future milestone you want to reach (read 12 books, feel stronger). A system describes what you repeatedly do when a cue arrives, independent of distant scoreboards.',
+          rule: 'Practical rule: Goals clarify direction; systems determine what happens at 7:30 AM on a Tuesday.'
+        },
+        {
+          id: 'l3',
+          title: 'Minimum / Standard / Stretch Spectrum',
+          body: 'Separating actions into Minimum (hard days), Standard (normal capacity), and Stretch (optional bonus) prevents all-or-nothing collapse. Stretch is never treated as the baseline requirement.',
+          rule: 'Test your minimum: Could you still complete it on a headache day after poor sleep? If not, shrink it.'
+        },
+        {
+          id: 'l4',
+          title: 'Anchors, Cues & Implementation Intentions',
+          body: 'Relying on memory fails under stress. An implementation intention anchors a behavior to an existing daily event, physical object, and location.',
+          rule: 'Formula: After [existing cue], I will do [specific action] in [place/context].'
+        },
+        {
+          id: 'l5',
+          title: 'Missed-Cue Recovery Without Guilt',
+          body: 'Missing an anchor does not break a day or require double makeup work tomorrow. A recovery plan names a calm secondary window where the minimum can still happen cleanly.',
+          rule: 'No punishment math: Do the smallest useful version later in the day, then return normally tomorrow.'
+        },
+        {
+          id: 'l6',
+          title: 'Low Energy Planning',
+          body: 'Energy fluctuates naturally with sleep, workload, and stress. Designing a dedicated low-energy minimum keeps continuity alive without draining scarce reserves.',
+          rule: 'On low energy: Choose the minimum action by default and ignore stretch ambitions.'
+        },
+        {
+          id: 'l7',
+          title: 'Bad Mood & Low Cognitive Bandwidth',
+          body: 'Emotional heaviness shrinks decision capacity. High-choice systems stall when mood drops; a low-cognitive-load fallback removes decisions entirely.',
+          rule: 'When overwhelmed: Pick a 1-step mechanical version or pause gently without moral scoring.'
+        },
+        {
+          id: 'l8',
+          title: 'Time Pressure (60-Second Rule)',
+          body: 'Packed schedules compress routine windows. Instead of skipping completely or silently altering critical alarms, keep a one-minute version ready.',
+          rule: 'Keep reminder alarms untouched; adjust only today’s action size or recovery timing.'
+        },
+        {
+          id: 'l9',
+          title: 'Travel, Context Shifts & Interruptions',
+          body: 'Home routines often depend on specific gear, privacy, or room layout. A travel fallback preserves the underlying purpose using only portable or zero-equipment steps.',
+          rule: 'After interruptions: Acknowledge what disrupted you, then step back in with the minimum.'
+        },
+        {
+          id: 'l10',
+          title: 'Emergencies, Illness & Pain (Compassionate Pause)',
+          body: 'Real emergencies, acute pain, and illness outrank tracking. Rest is active care, never failure. Pausing preserves the system architecture until recovery is safe.',
+          rule: 'Never push unsafe physical effort to protect a chart. Pause explicitly and resume gradually.'
+        },
+        {
+          id: 'l11',
+          title: 'Repeated Friction as Design Feedback',
+          body: 'If you miss an action three times in a row, willpower is rarely the bottleneck. Friction signals a poorly matched trigger, oversized minimum, or bad time slot.',
+          rule: 'Adjust the design first: shrink the minimum, clarify the first 60 seconds, or move the anchor.'
+        },
+        {
+          id: 'l12',
+          title: 'Weekly Review & Alarm Safety Boundary',
+          body: 'A weekly review asks honest structural questions—what worked, what hurt, and what counts as enough in a hard week. Meanwhile, phone wake-up and medicine alarms remain strictly separate and sacred.',
+          rule: 'Boundary: Learning systems or viewing notes never changes, reschedules, or replaces device alarms.'
+        }
+      ];
+
+      var DEFAULT_STATE = {
+        theme: 'light',
+        activeTab: 'lessons',
+        completedLessons: {},
+        ex1: {
+          name: '',
+          purpose: '',
+          trigger: '',
+          minimum: '',
+          standard: '',
+          stretch: ''
+        },
+        ex2: {
+          lowEnergy: '',
+          badMood: '',
+          timePressure: '',
+          travel: '',
+          illness: ''
+        },
+        ex3: {
+          frictionType: 'unclear_steps',
+          enough: '',
+          adjustment: ''
+        }
+      };
+
+      function loadState() {
+        try {
+          var raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+          var parsed = JSON.parse(raw);
+          return {
+            theme: parsed.theme === 'dark' ? 'dark' : 'light',
+            activeTab: parsed.activeTab === 'exercises' ? 'exercises' : 'lessons',
+            completedLessons: parsed.completedLessons && typeof parsed.completedLessons === 'object' ? parsed.completedLessons : {},
+            ex1: Object.assign({}, DEFAULT_STATE.ex1, parsed.ex1 || {}),
+            ex2: Object.assign({}, DEFAULT_STATE.ex2, parsed.ex2 || {}),
+            ex3: Object.assign({}, DEFAULT_STATE.ex3, parsed.ex3 || {})
+          };
+        } catch (e) {
+          return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        }
+      }
+
+      function saveState() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Ignore quota errors cleanly
+        }
+      }
+
+      var state = loadState();
+
+      function applyTheme() {
+        document.documentElement.setAttribute('data-theme', state.theme);
+        var btn = document.getElementById('theme-toggle');
+        if (btn) {
+          btn.textContent = state.theme === 'dark' ? 'Theme: Dark' : 'Theme: Light';
+        }
+      }
+
+      function applyTabs() {
+        var tabLessons = document.getElementById('tab-lessons');
+        var tabExercises = document.getElementById('tab-exercises');
+        var panelLessons = document.getElementById('panel-lessons');
+        var panelExercises = document.getElementById('panel-exercises');
+
+        var isLessons = state.activeTab !== 'exercises';
+        tabLessons.setAttribute('aria-selected', isLessons ? 'true' : 'false');
+        tabExercises.setAttribute('aria-selected', isLessons ? 'false' : 'true');
+        panelLessons.classList.toggle('hidden', !isLessons);
+        panelExercises.classList.toggle('hidden', isLessons);
+      }
+
+      function updateStats() {
+        var doneCount = LESSONS.filter(function (l) { return !!state.completedLessons[l.id]; }).length;
+        document.getElementById('lesson-count-stat').textContent = doneCount + ' / ' + LESSONS.length;
+
+        var ex1Done = Boolean(state.ex1.name.trim() && state.ex1.minimum.trim());
+        var ex2Done = Boolean(state.ex2.lowEnergy.trim() || state.ex2.illness.trim());
+        var ex3Done = Boolean(state.ex3.adjustment.trim() || state.ex3.enough.trim());
+        var exCount = (ex1Done ? 1 : 0) + (ex2Done ? 1 : 0) + (ex3Done ? 1 : 0);
+        document.getElementById('exercise-count-stat').textContent = exCount + ' / 3';
+      }
+
+      function renderLessons() {
+        var container = document.getElementById('lessons-container');
+        container.innerHTML = '';
+
+        LESSONS.forEach(function (lesson, index) {
+          var isDone = !!state.completedLessons[lesson.id];
+          var card = document.createElement('article');
+          card.className = 'lesson-card' + (isDone ? ' completed' : '');
+
+          var header = document.createElement('div');
+          header.className = 'lesson-header';
+
+          var left = document.createElement('div');
+          var badge = document.createElement('span');
+          badge.className = 'lesson-index';
+          badge.textContent = 'Lesson ' + (index + 1) + ' of ' + LESSONS.length;
+
+          var title = document.createElement('h2');
+          title.className = 'lesson-title';
+          title.textContent = lesson.title;
+
+          left.appendChild(badge);
+          left.appendChild(title);
+
+          var label = document.createElement('label');
+          label.className = 'check-label';
+          var checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.checked = isDone;
+          checkbox.setAttribute('aria-label', 'Mark Lesson ' + (index + 1) + ' complete');
+          checkbox.addEventListener('change', function () {
+            state.completedLessons[lesson.id] = checkbox.checked;
+            saveState();
+            card.classList.toggle('completed', checkbox.checked);
+            updateStats();
+          });
+
+          var checkText = document.createElement('span');
+          checkText.textContent = isDone ? 'Completed' : 'Mark complete';
+          checkbox.addEventListener('change', function () {
+            checkText.textContent = checkbox.checked ? 'Completed' : 'Mark complete';
+          });
+
+          label.appendChild(checkbox);
+          label.appendChild(checkText);
+
+          header.appendChild(left);
+          header.appendChild(label);
+
+          var body = document.createElement('p');
+          body.className = 'lesson-body';
+          body.textContent = lesson.body;
+
+          var rule = document.createElement('div');
+          rule.className = 'lesson-rule';
+          rule.textContent = lesson.rule;
+
+          card.appendChild(header);
+          card.appendChild(body);
+          card.appendChild(rule);
+          container.appendChild(card);
+        });
+      }
+
+      function updateExercisePreviews() {
+        var ex1 = state.ex1;
+        document.getElementById('ex1-preview').textContent =
+          'System: ' + (ex1.name || '[System Name]') + '\n' +
+          'Purpose: ' + (ex1.purpose || '[Purpose]') + '\n' +
+          'Trigger: ' + (ex1.trigger || 'After [existing cue], I will do [action] in [place]') + '\n' +
+          'Minimum (Hard day): ' + (ex1.minimum || '[Smallest useful action]') + '\n' +
+          'Standard (Normal): ' + (ex1.standard || '[Normal action]') + '\n' +
+          (ex1.stretch ? 'Stretch (Optional): ' + ex1.stretch : 'Stretch: Optional');
+
+        var ex2 = state.ex2;
+        document.getElementById('ex2-preview').textContent =
+          'Low Energy: ' + (ex2.lowEnergy || '[Use Minimum]') + '\n' +
+          'Bad Mood: ' + (ex2.badMood || '[Low-cognitive-load step or gentle pause]') + '\n' +
+          'Time Pressure: ' + (ex2.timePressure || '[60-second single step]') + '\n' +
+          'Travel / Context: ' + (ex2.travel || '[Portable zero-gear fallback]') + '\n' +
+          'Illness / Emergency: ' + (ex2.illness || '[Pause without guilt until safe to resume]');
+
+        var adviceMap = {
+          unclear_steps: 'Design fix: Clarify what the first 60 seconds look like and stage tools visibly beforehand.',
+          forgot: 'Design fix: Anchor the action directly to an existing daily event instead of relying on clock memory.',
+          too_big: 'Design fix: Shrink the Minimum until you could do it even on a tired, busy evening.',
+          wrong_time: 'Design fix: Move the trigger to a quieter block rather than fighting peak obligations.',
+          exhausted: 'Design fix: Activate Compassionate Pause for illness or emergency. Rest protects continuity.'
+        };
+        var ex3 = state.ex3;
+        document.getElementById('ex3-suggestion').textContent =
+          adviceMap[ex3.frictionType] || adviceMap.unclear_steps;
+
+        document.getElementById('ex3-preview').textContent =
+          'Primary Friction: ' + ex3.frictionType.replace('_', ' ') + '\n' +
+          'Counts as enough: ' + (ex3.enough || '[Define your hard-week threshold]') + '\n' +
+          'Adjustment for next week: ' + (ex3.adjustment || '[Write one concrete adjustment]');
+      }
+
+      function bindExerciseInputs() {
+        var map = [
+          ['ex1-name', 'ex1', 'name'],
+          ['ex1-purpose', 'ex1', 'purpose'],
+          ['ex1-trigger', 'ex1', 'trigger'],
+          ['ex1-minimum', 'ex1', 'minimum'],
+          ['ex1-standard', 'ex1', 'standard'],
+          ['ex1-stretch', 'ex1', 'stretch'],
+          ['ex2-low-energy', 'ex2', 'lowEnergy'],
+          ['ex2-bad-mood', 'ex2', 'badMood'],
+          ['ex2-time-pressure', 'ex2', 'timePressure'],
+          ['ex2-travel', 'ex2', 'travel'],
+          ['ex2-illness', 'ex2', 'illness'],
+          ['ex3-friction-type', 'ex3', 'frictionType'],
+          ['ex3-enough', 'ex3', 'enough'],
+          ['ex3-adjustment', 'ex3', 'adjustment']
+        ];
+
+        map.forEach(function (entry) {
+          var el = document.getElementById(entry[0]);
+          if (!el) return;
+          el.value = state[entry[1]][entry[2]] || '';
+          var eventName = el.tagName === 'SELECT' ? 'change' : 'input';
+          el.addEventListener(eventName, function () {
+            state[entry[1]][entry[2]] = el.value;
+            saveState();
+            updateExercisePreviews();
+            updateStats();
+          });
+        });
+
+        function wireCopy(btnId, previewId, statusId) {
+          var btn = document.getElementById(btnId);
+          var statusEl = document.getElementById(statusId);
+          btn.addEventListener('click', function () {
+            var text = document.getElementById(previewId).textContent;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).then(function () {
+                statusEl.textContent = 'Copied to clipboard.';
+                setTimeout(function () { statusEl.textContent = ''; }, 2500);
+              }).catch(function () {
+                statusEl.textContent = 'Draft ready above.';
+              });
+            } else {
+              statusEl.textContent = 'Draft ready above.';
+            }
+          });
+        }
+
+        wireCopy('ex1-copy-btn', 'ex1-preview', 'ex1-copy-status');
+        wireCopy('ex2-copy-btn', 'ex2-preview', 'ex2-copy-status');
+      }
+
+      document.getElementById('theme-toggle').addEventListener('click', function () {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        saveState();
+        applyTheme();
+      });
+
+      document.getElementById('tab-lessons').addEventListener('click', function () {
+        state.activeTab = 'lessons';
+        saveState();
+        applyTabs();
+      });
+
+      document.getElementById('tab-exercises').addEventListener('click', function () {
+        state.activeTab = 'exercises';
+        saveState();
+        applyTabs();
+      });
+
+      document.getElementById('reset-guide-btn').addEventListener('click', function () {
+        state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        saveState();
+        applyTheme();
+        applyTabs();
+        renderLessons();
+        bindExerciseInputs();
+        updateExercisePreviews();
+        updateStats();
+      });
+
+      applyTheme();
+      applyTabs();
+      renderLessons();
+      bindExerciseInputs();
+      updateExercisePreviews();
+      updateStats();
+    })();
+  </script>
+</body>
+</html>

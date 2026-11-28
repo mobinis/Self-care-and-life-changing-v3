@@ -12,7 +12,6 @@ import {
   Maximize2,
   Minimize2,
   Layers,
-  Sparkles,
   MoreVertical,
   Anchor,
   Compass,

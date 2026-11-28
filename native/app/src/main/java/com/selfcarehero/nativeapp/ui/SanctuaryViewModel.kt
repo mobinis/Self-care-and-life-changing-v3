@@ -2079,7 +2079,7 @@ class SanctuaryViewModel(
     }
 
     fun updateThemePersonalization(nextTheme: ThemePersonalizationSettings) {
-        val presetName = nextTheme.activePreset ?: nextTheme.preset ?: "modern_glass"
+        val presetName = nextTheme.activePreset ?: nextTheme.preset ?: "ink_ember_default"
         viewModelScope.launch(Dispatchers.IO) {
             repository.settingsStore.setProfileAndTheme(prefs.value.userName, presetName)
         }

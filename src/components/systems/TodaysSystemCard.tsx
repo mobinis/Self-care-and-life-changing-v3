@@ -12,7 +12,8 @@ import {
 import { DateUtils } from '../../utils/dateUtils';
 import { computeHabitAutomaticity } from '../../utils/habitAutomaticity';
 import {
-  Sparkles,
+  Target,
+  Flame,
   ArrowRight,
   RotateCcw,
   CheckCircle2,
@@ -108,7 +109,7 @@ export const TodaysSystemCard: React.FC<TodaysSystemCardProps> = ({
       badgeColor: 'bg-[var(--surface-sunken)] text-[var(--text-2)] border-[var(--line)]',
       actionLabel: 'Do minimum',
       actionLevel: 'minimum' as SystemLevel,
-      actionIcon: Sparkles,
+      actionIcon: Target,
       buttonStyle: 'bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)]',
     },
     minimum_kept_alive: {
@@ -134,7 +135,7 @@ export const TodaysSystemCard: React.FC<TodaysSystemCardProps> = ({
       badgeColor: 'bg-[var(--ember-soft)] text-[var(--ember-text)] border-[var(--ember)]/30',
       actionLabel: 'Choose stretch',
       actionLevel: 'stretch' as SystemLevel,
-      actionIcon: Sparkles,
+      actionIcon: Flame,
       buttonStyle: 'bg-[var(--ember)] hover:opacity-90 text-[var(--on-primary)]',
     },
     recovery_available: {
@@ -166,7 +167,7 @@ export const TodaysSystemCard: React.FC<TodaysSystemCardProps> = ({
     badgeColor: 'bg-[var(--surface-sunken)] text-[var(--text-2)] border-[var(--line)]',
     actionLabel: 'Do minimum',
     actionLevel: 'minimum' as SystemLevel,
-    actionIcon: Sparkles,
+    actionIcon: Target,
     buttonStyle: 'bg-[var(--primary)] text-[var(--on-primary)]',
   };
 

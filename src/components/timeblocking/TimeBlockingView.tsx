@@ -1390,96 +1390,104 @@ export const TimeBlockingView: React.FC = () => {
             )}
 
             {/* Quick Tools & Category Filter Group */}
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {/* Category Filter */}
-              <select
-                value={selectedCategoryFilter}
-                onChange={e => setSelectedCategoryFilter(e.target.value)}
-                className="min-h-[44px] py-1.5 px-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] outline-none"
-              >
-                <option value="all">All Categories</option>
-                {state.categories.map(c => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
+              <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
+                {/* Category Filter */}
+                <select
+                  value={selectedCategoryFilter}
+                  onChange={e => setSelectedCategoryFilter(e.target.value)}
+                  aria-label="Filter blocks by category"
+                  className="flex-1 sm:flex-none min-h-[44px] py-1.5 px-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] outline-none"
+                >
+                  <option value="all">All Categories</option>
+                  {state.categories.map(c => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
 
-              {/* Ideas Drawer Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  soundManager.playChime('click');
-                  setIsIdeasDrawerOpen(!isIdeasDrawerOpen);
-                }}
-                className={`px-3 py-1.5 min-h-[44px] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors border ${
-                  isIdeasDrawerOpen
-                    ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] font-semibold'
-                    : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
-                }`}
-                title="Pull ideas and tasks from videos, books, and journals"
-              >
-                <Lightbulb className="w-3.5 h-3.5 stroke-[1.75]" />
-                <span className="hidden sm:inline">Ideas</span>
-              </button>
+                {/* Customize Hours / Settings Button */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playChime('click');
+                    setIsScheduleSettingsOpen(prev => !prev);
+                  }}
+                  className="min-w-[44px] min-h-[44px] px-3 rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center gap-1.5 transition-colors shrink-0 sm:order-last"
+                  title="Configure Schedule Range & Interval"
+                  aria-label="Schedule settings"
+                >
+                  <Settings className="w-4 h-4 stroke-[1.75]" />
+                  <span className="sm:hidden">Hours</span>
+                </button>
+              </div>
 
-              {/* Split Consecutive Period Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  soundManager.playChime('click');
-                  setIsConsecutiveSplitOpen(true);
-                }}
-                className="px-3 py-1.5 min-h-[44px] rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] flex items-center gap-1.5 transition-colors"
-                title="Split consecutive time period into individual blocks"
-              >
-                <Split className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ember-text)]" />
-                <span className="hidden sm:inline">Split</span>
-              </button>
+              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none w-full sm:w-auto pb-0.5 sm:pb-0">
+                {/* Ideas Drawer Button */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playChime('click');
+                    setIsIdeasDrawerOpen(!isIdeasDrawerOpen);
+                  }}
+                  aria-label="Pull Ideas into Time Blocks"
+                  className={`px-3 py-1.5 min-h-[44px] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors border whitespace-nowrap shrink-0 ${
+                    isIdeasDrawerOpen
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] font-semibold'
+                      : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
+                  }`}
+                  title="Pull ideas and tasks from videos, books, and journals"
+                >
+                  <Lightbulb className="w-3.5 h-3.5 stroke-[1.75]" />
+                  <span>Ideas</span>
+                </button>
 
-              {/* Log Unplanned Time Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  soundManager.playChime('click');
-                  setIsUnplannedModalOpen(true);
-                }}
-                className="px-3 py-1.5 min-h-[44px] rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-xs font-medium text-[var(--ember-text)] hover:text-[var(--text)] flex items-center gap-1.5 transition-colors"
-                title="Log unplanned time retrospectively"
-              >
-                <Zap className="w-3.5 h-3.5 stroke-[1.75]" />
-                <span className="hidden sm:inline">Unplanned</span>
-              </button>
+                {/* Split Consecutive Period Button */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playChime('click');
+                    setIsConsecutiveSplitOpen(true);
+                  }}
+                  aria-label="Split consecutive block"
+                  className="px-3 py-1.5 min-h-[44px] rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                  title="Split consecutive time period into individual blocks"
+                >
+                  <Split className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ember-text)]" />
+                  <span>Split</span>
+                </button>
 
-              {/* Daily Shutdown Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  soundManager.playChime('click');
-                  setIsShutdownModalOpen(true);
-                }}
-                title="Daily Shutdown Reflection"
-                className="px-3 py-1.5 min-h-[44px] rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] flex items-center gap-1.5 transition-colors"
-              >
-                <Moon className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ember-text)]" />
-                <span className="hidden sm:inline">Shutdown</span>
-              </button>
+                {/* Log Unplanned Time Button */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playChime('click');
+                    setIsUnplannedModalOpen(true);
+                  }}
+                  aria-label="Log unplanned time"
+                  className="px-3 py-1.5 min-h-[44px] rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-xs font-medium text-[var(--ember-text)] hover:text-[var(--text)] flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                  title="Log unplanned time retrospectively"
+                >
+                  <Zap className="w-3.5 h-3.5 stroke-[1.75]" />
+                  <span>Unplanned</span>
+                </button>
 
-
-
-              {/* Customize Hours / Settings Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  soundManager.playChime('click');
-                  setIsScheduleSettingsOpen(prev => !prev);
-                }}
-                className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center transition-colors"
-                title="Configure Schedule Range & Interval"
-                aria-label="Schedule settings"
-              >
-                <Settings className="w-4 h-4 stroke-[1.75]" />
-              </button>
+                {/* Daily Shutdown Button */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playChime('click');
+                    setIsShutdownModalOpen(true);
+                  }}
+                  aria-label="Daily Shutdown Reflection"
+                  title="Daily Shutdown Reflection"
+                  className="px-3 py-1.5 min-h-[44px] rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <Moon className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ember-text)]" />
+                  <span>Shutdown</span>
+                </button>
+              </div>
             </div>
           </div>
         )}

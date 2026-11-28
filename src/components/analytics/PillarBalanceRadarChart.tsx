@@ -9,14 +9,16 @@ export const PillarBalanceRadarChart: React.FC = () => {
 
   const report = useMemo(() => computePillarBalanceReport(state), [
     state.ev,
-    state.j,
-    state.tasks,
+    state.jr,
     state.timeBlocks,
-    state.workoutLogs,
-    state.sleepLogs,
-    state.moodLogs,
-    state.feynmanAttempts,
+    state.workoutSessions,
+    state.recallAttempts,
     state.nodes,
+    (state as any).tasks,
+    (state as any).workoutLogs,
+    (state as any).sleepLogs,
+    (state as any).moodLogs,
+    (state as any).feynmanAttempts,
   ]);
 
   const byKey = useMemo(() => {

@@ -20,7 +20,6 @@ import {
   BarChart2,
   Calendar,
   Layers,
-  Sparkles,
   ArrowUpRight,
   ArrowDownRight,
   Info,
@@ -988,7 +987,7 @@ export const MultivariateCorrelationsCard: React.FC<{ correlations: Multivariate
         onClick={() => setIsCollapsed(!isCollapsed)}
       >
         <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-[var(--ember)]" />
+          <Activity className="w-4 h-4 text-[var(--ember)]" />
           <div>
             <h3 className="text-sm font-medium text-[var(--text)]">
               Multivariate Behavioral Drivers

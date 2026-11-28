@@ -134,6 +134,12 @@ class RelationshipAndAnalyticsTest {
         val radar = AnalyticsAndReviewEngine.computeMultiAxisPillarRadar(state, days = 30, clock = fixedClock)
         assertEquals(5, radar.dimensions.size)
 
+        val emptyRadar = AnalyticsAndReviewEngine.computeMultiAxisPillarRadar(AppState(), days = 30, clock = fixedClock)
+        assertEquals(5, emptyRadar.dimensions.size)
+        assertTrue(emptyRadar.dimensions.all { it.score == 0 })
+        assertEquals(0, emptyRadar.overallSymmetryScore)
+        assertEquals("Unstarted", emptyRadar.dominantAxis)
+
         val friction = AnalyticsAndReviewEngine.analyzeFrictionPatterns(
             listOf(
                 FrictionLogEntry(id = "f1", taskId = "t1", reason = "low_energy", actionTaken = "snooze", timestamp = epoch("2026-05-15T14:30:00")),

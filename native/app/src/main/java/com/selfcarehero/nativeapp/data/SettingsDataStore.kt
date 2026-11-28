@@ -45,7 +45,7 @@ data class UserPreferencesSnapshot(
     val lastImportTimestamp: Long = 0L,
     val lastImportSource: String = "",
     val userName: String = "Cairn Explorer",
-    val stylePreset: String = "modern_glass",
+    val stylePreset: String = "ink_ember_default",
     val userAvatarPath: String = ""
 )
 
@@ -110,7 +110,7 @@ class SettingsDataStore(context: Context) {
             lastImportTimestamp = prefs[Keys.LAST_IMPORT_TIMESTAMP] ?: 0L,
             lastImportSource = prefs[Keys.LAST_IMPORT_SOURCE] ?: "",
             userName = prefs[Keys.USER_NAME] ?: "Cairn Explorer",
-            stylePreset = prefs[Keys.STYLE_PRESET] ?: "modern_glass",
+            stylePreset = prefs[Keys.STYLE_PRESET] ?: "ink_ember_default",
             userAvatarPath = prefs[Keys.USER_AVATAR_PATH] ?: ""
         )
     }

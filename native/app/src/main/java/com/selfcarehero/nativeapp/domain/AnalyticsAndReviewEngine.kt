@@ -492,36 +492,41 @@ object AnalyticsAndReviewEngine {
 
         val learnEvents = state.ev.count { it.d >= startDate && (nodeById[it.n]?.p == "learn" || nodeById[it.n]?.id == "learn") }
         val readingSessions = state.readingSessions.count { it.date >= startDate }
-        val learnScore = ((learnEvents * 10 + readingSessions * 15) * (30.0 / days)).roundToInt().coerceIn(15, 100)
+        val learnScore = ((learnEvents * 10 + readingSessions * 15) * (30.0 / days)).roundToInt().coerceIn(0, 100)
 
         val buildEvents = state.ev.count { it.d >= startDate && (nodeById[it.n]?.p == "build" || nodeById[it.n]?.id == "build") }
         val completedTasks = state.connectedTasks.orEmpty().count { it.status == "done" }
-        val buildScore = ((buildEvents * 8 + completedTasks * 6) * (30.0 / days)).roundToInt().coerceIn(15, 100)
+        val buildScore = ((buildEvents * 8 + completedTasks * 6) * (30.0 / days)).roundToInt().coerceIn(0, 100)
 
         val bodyEvents = state.ev.count { it.d >= startDate && (nodeById[it.n]?.p == "body" || nodeById[it.n]?.id == "body") }
         val workouts = state.workoutSessions.count { it.date >= startDate }
-        val bodyScore = ((bodyEvents * 10 + workouts * 20) * (30.0 / days)).roundToInt().coerceIn(15, 100)
+        val bodyScore = ((bodyEvents * 10 + workouts * 20) * (30.0 / days)).roundToInt().coerceIn(0, 100)
 
         val urgesSurfed = state.urges.count { it.d >= startDate && it.outcomeStatus == "SURFED" }
         val reflections = state.jr.count { it.d >= startDate }
-        val mindScore = ((urgesSurfed * 15 + reflections * 10) * (30.0 / days)).roundToInt().coerceIn(15, 100)
+        val mindScore = ((urgesSurfed * 15 + reflections * 10) * (30.0 / days)).roundToInt().coerceIn(0, 100)
 
         val deeds = state.impactDeeds.count { it.date >= startDate }
         val goodDeeds = state.goodDeeds.count { it.d >= startDate }
         val virtues = state.virtueRecords.orEmpty().count { it.date >= startDate }
-        val careScore = ((deeds * 15 + goodDeeds * 10 + virtues * 10) * (30.0 / days)).roundToInt().coerceIn(15, 100)
+        val careScore = ((deeds * 15 + goodDeeds * 10 + virtues * 10) * (30.0 / days)).roundToInt().coerceIn(0, 100)
 
         val dims = listOf(
-            MultiAxisRadarDimension("learn", "Learn & Wisdom", learnScore, "#3B82F6", "🧠", "$learnEvents items studied"),
-            MultiAxisRadarDimension("build", "Build & Deep Flow", buildScore, "#E5A93C", "⚡", "$completedTasks tasks shipped"),
-            MultiAxisRadarDimension("body", "Body & Vitality", bodyScore, "#3D7D62", "💪", "$workouts workouts completed"),
-            MultiAxisRadarDimension("mind", "Mind & Defusion", mindScore, "#8B5CF6", "🌊", "$urgesSurfed urges surfed"),
-            MultiAxisRadarDimension("care", "Care & Virtues", careScore, "#14B8A6", "🤝", "${deeds + goodDeeds} deeds logged")
+            MultiAxisRadarDimension("learn", "Learn & Wisdom", learnScore, "#6E5A8A", "🧠", "$learnEvents items studied"),
+            MultiAxisRadarDimension("build", "Build & Deep Flow", buildScore, "#B86A36", "⚡", "$completedTasks tasks shipped"),
+            MultiAxisRadarDimension("body", "Body & Vitality", bodyScore, "#3D7A5A", "💪", "$workouts workouts completed"),
+            MultiAxisRadarDimension("mind", "Mind & Defusion", mindScore, "#4E6E8E", "🌊", "$urgesSurfed urges surfed"),
+            MultiAxisRadarDimension("care", "Care & Virtues", careScore, "#A65252", "🤝", "${deeds + goodDeeds} deeds logged")
         )
-        val dominantAxis = dims.maxByOrNull { it.score }?.label ?: "Balanced"
+        val activeCount = dims.count { it.score > 0 }
+        val dominantAxis = if (activeCount == 0) "Unstarted" else dims.maxByOrNull { it.score }?.label ?: "Balanced"
         val avg = dims.map { it.score }.average()
         val variance = dims.map { (it.score - avg).pow(2.0) }.average()
-        val symmetry = (100 - sqrt(variance)).roundToInt().coerceIn(0, 100)
+        val symmetry = if (activeCount == 0) {
+            0
+        } else {
+            ((100.0 - sqrt(variance)) * (activeCount.toDouble() / dims.size)).roundToInt().coerceIn(0, 100)
+        }
 
         return MultiAxisRadarData(dims, dominantAxis, symmetry)
     }

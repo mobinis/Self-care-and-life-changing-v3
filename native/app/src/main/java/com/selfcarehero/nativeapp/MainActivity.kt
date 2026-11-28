@@ -81,7 +81,7 @@ import com.selfcarehero.nativeapp.ui.screens.UrgeSurfingScreen
 import com.selfcarehero.nativeapp.ui.theme.SelfCareHeroNativeTheme
 
 object NativeCoreMetadata {
-    const val CHUNK_LABEL = "Chunk 2/3/4 — Native Core, Full Compose Cairn & Signed Release (v3.0.0)"
+    const val CHUNK_LABEL = "Chunk 2/3/4/5 — Native Core, Ink & Ember Cairn & Signed Release (v3.5.0)"
     const val PERMISSION_PROFILE = "Alarms + Notifications + Full-Screen Intent (zero SYSTEM_ALERT_WINDOW)"
 }
 
@@ -398,7 +398,7 @@ private fun SanctuaryAppRoot(
         if (showBreathPacer) {
             BreathPacerModal(
                 onDismiss = { viewModel.setBreathPacerOpen(false) },
-                onCompletedCycle = { viewModel.showToast("🌬️ Calm restored (+10 XP)") }
+                onCompletedCycle = { viewModel.showToast("Calm restored (+10 XP)") }
             )
         }
 
@@ -448,7 +448,7 @@ private fun SanctuaryAppRoot(
                             .padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("💾 SAF Backup & Restore", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                        Text("SAF Backup & Restore", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                         Text(
                             "Export encrypted .scb ZIP archives (AES-256-GCM + 600k PBKDF2) or portable JSON (v20–v24).",
                             style = MaterialTheme.typography.bodySmall,
@@ -497,7 +497,7 @@ private fun SanctuaryAppRoot(
                             OutlinedButton(
                                 onClick = { viewModel.restoreLastPreImportSnapshot() },
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("⏪ Restore Pre-Import Snapshot") }
+                            ) { Text("Restore Pre-Import Snapshot") }
                         }
                         if (preview != null) {
                             val p = preview!!
@@ -548,7 +548,7 @@ private fun SanctuaryAppRoot(
                         Text(
                             text = "Crash Recovery Report",
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Black,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.error
                         )
                         Text(

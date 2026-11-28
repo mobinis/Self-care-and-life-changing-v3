@@ -227,3 +227,42 @@
 - **BloomQuest Implementation Rule:**
   - Decoupled state machine in `src/utils/breathProtocols.ts` (`sigh`, `resonance`, `box`, `478`), wired into `BreathPacerModal.tsx` and accessible directly from `ReflectScreen.tsx` and `UrgeSurfingScreen.tsx`.
 
+---
+
+## 14. Affect Labeling & Cognitive Restructuring (CBT)
+
+### Citation 14.1: Affect Labeling & Ventrolateral Prefrontal Amygdala Regulation
+- **Source:** Lieberman, M. D., Eisenberger, N. I., Crockett, M. J., Tom, S. M., Pfeifer, J. H., & Way, B. M. (2007). *Putting feelings into words: Affect labeling disrupts amygdala activity in response to affective stimuli.* Psychological Science, 18(5), 421–428.
+- **Reference URL:** https://doi.org/10.1111/j.1467-9280.2007.01916.x
+- **Key Empirical Finding:**
+  - Verbalizing affective states activates the right ventrolateral prefrontal cortex (RVLPFC), which down-regulates amygdala arousal within seconds without requiring deliberate cognitive reappraisal.
+- **BloomQuest Implementation Rule:**
+  - 8 one-tap affect labeling chips (`Overwhelmed`, `Anxious`, `Frustrated`, `Discouraged`, `Restless`, `Uncertain`, `Steady`, `Relieved`) in `src/utils/cbtReframeEngine.ts` and `src/screens/ReflectScreen.tsx`, mirrored in Kotlin `native/app/src/main/java/com/selfcarehero/nativeapp/domain/HabitAutomaticityAndCbtEngine.kt`.
+
+### Citation 14.2: Cognitive Distortions & Socratic Reframing
+- **Source:** Beck, A. T. (1976). *Cognitive Therapy and the Emotional Disorders.* International Universities Press. / Burns, D. D. (1980). *Feeling Good: The New Mood Therapy.* William Morrow.
+- **Key Empirical Finding:**
+  - Automatic thoughts in stressful states gravitate toward 8 characteristic distortions (all-or-nothing, catastrophizing, overgeneralization, shoulds, mind reading, mental filtering, emotional reasoning, personalization). Socratic questioning restores cognitive balance without toxic positivity.
+- **BloomQuest Implementation Rule:**
+  - 100% offline local regex classifier in `src/utils/cbtReframeEngine.ts` returning matched phrases, educational explanations, Socratic questions, and realistic reframes, mirrored in Kotlin `HabitAutomaticityAndCbtEngine.kt`.
+
+---
+
+## 15. Self-Determination Theory & Ultradian Restorative Breaks
+
+### Citation 15.1: Self-Determination Theory (SDT) Balanced Autonomy, Competence & Relatedness
+- **Source:** Deci, E. L., & Ryan, R. M. (2000). *The "what" and "why" of goal pursuits: Human needs and the self-determination of behavior.* Psychological Inquiry, 11(4), 227–268.
+- **Reference URL:** https://doi.org/10.1207/S15327965PLI1104_01
+- **Key Empirical Finding:**
+  - Sustainable intrinsic motivation requires satisfaction of basic psychological needs. Over-optimizing one life domain (e.g., pure work output) while neglecting somatic recovery, relational connection, or cognitive novelty induces burnout and disengagement.
+- **BloomQuest Implementation Rule:**
+  - `computePillarBalanceReport()` in `src/utils/pillarBalanceEngine.ts` enforcing a strict zero-baseline 4-pillar radar (`Learn`, `Build`, `Body`, `Mind`) with zero synthetic baseline inflation, identifying unlogged weak domains to guide balanced weekly renewal.
+
+### Citation 15.2: Ultradian Basic Rest-Activity Cycle (BRAC)
+- **Source:** Kleitman, N. (1963). *Sleep and Wakefulness.* University of Chicago Press. / Ariga, A., & Lleras, A. (2011). *Brief and rare mental "brakes" keep you focused.* Cognition, 118(3), 439–443.
+- **Key Empirical Finding:**
+  - Human attentional vigilance naturally oscillates in 90-to-120 minute ultradian cycles. Continuous focus beyond this threshold rapidly induces vigilance decrement; structured 15–20 minute non-screen recovery intervals restore baseline cognitive performance.
+- **BloomQuest Implementation Rule:**
+  - `getRestorativeBreakRecommendation(minutesCompleted)` in `src/utils/focusSessionEngine.ts` and `HabitAutomaticityAndCbtEngine.kt`, scaling restorative guidance proportionally (2m breath reset for <20m; 5m posture check for 20-49m; 15m physical reset for 50-89m; 20m non-screen recovery for >=90m).
+
+
