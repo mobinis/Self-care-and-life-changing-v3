@@ -300,7 +300,7 @@ fun MindMapOrbitalCanvasSection(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("${pillar.e} ${pillar.n}", fontWeight = FontWeight.Black)
+                            Text("${pillar.e} ${pillar.n}", fontWeight = FontWeight.Bold)
                             OutlinedButton(
                                 onClick = { onAddSkillForPillar(pillar.id) },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
@@ -474,7 +474,7 @@ fun MindMapOrbitalCanvasSection(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("${selectedNode.e} ${selectedNode.n}", fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleSmall)
+                        Text("${selectedNode.e} ${selectedNode.n}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                         OutlinedButton(
                             onClick = { metadataEditTarget = selectedNode },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
@@ -545,7 +545,7 @@ fun SkillMetadataDialog(
                 modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("${node.e} ${node.n} — Depth & Mastery", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                Text("${node.e} ${node.n} — Depth & Mastery", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = emoji,
@@ -676,7 +676,7 @@ fun CalisthenicsWorkoutHubSection(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("WEEKLY STRENGTH BALANCE (7D)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                        Text("WEEKLY STRENGTH BALANCE (7D)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         Text(balanceReport.whoSummary, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
                         val ratioStr = balanceReport.pushPullRatio?.let { " • Ratio ${it}:1" } ?: ""
                         Text(
@@ -686,7 +686,7 @@ fun CalisthenicsWorkoutHubSection(
                         )
                     }
                 }
-                Text("MUSCLE STIMULUS ZONES (SCHOENFELD 2017)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                Text("MUSCLE STIMULUS ZONES (SCHOENFELD 2017)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 val primaryColor = MaterialTheme.colorScheme.primary
                 val trackColor = MaterialTheme.colorScheme.surfaceVariant
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -711,7 +711,7 @@ fun CalisthenicsWorkoutHubSection(
                         }
                     }
                 }
-                Text("ALL-TIME PATTERN REPS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                Text("ALL-TIME PATTERN REPS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 val maxReps = max(1, patternVolumes.values.maxOrNull() ?: 1)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     patternVolumes.forEach { (pat, reps) ->
@@ -953,7 +953,7 @@ fun WorkoutPlayerDialog(
                 modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("💪 Live Interval Workout Player", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text("💪 Live Interval Workout Player", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = routineName, onValueChange = { routineName = it }, label = { Text("Session Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) {
@@ -966,10 +966,10 @@ fun WorkoutPlayerDialog(
                             Text(
                                 "PHASE: ${phase.uppercase()}",
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Black,
+                                fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
-                            Text("${remainingSeconds}s", fontSize = 28.sp, fontWeight = FontWeight.Black)
+                            Text("${remainingSeconds}s", fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Button(onClick = { timerRunning = !timerRunning }) {
@@ -1076,7 +1076,7 @@ fun CustomExerciseDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
             Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Add Custom Exercise", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                Text("Add Custom Exercise", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Exercise Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("push", "pull", "legs", "core", "cardio", "mobility").forEach { pat ->
@@ -1123,7 +1123,7 @@ fun WorkoutTemplateDialog(
                 modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Create Workout Routine", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                Text("Create Workout Routine", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Routine Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = minsStr, onValueChange = { minsStr = it.filter(Char::isDigit) }, label = { Text("Estimated Minutes") }, singleLine = true, modifier = Modifier.fillMaxWidth())

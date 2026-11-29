@@ -131,13 +131,13 @@ fun GrowthScreen(
                             ) {
                                 Text(
                                     "${radar.overallSymmetryScore}%",
-                                    fontWeight = FontWeight.Black,
+                                    fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                 )
                             }
                             Column {
-                                Text("Growth Lab • Equilibrium", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                                Text("Growth Lab • Equilibrium", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text(
                                     "Lvl ${prog.level} • ${appState.dailyThreeStreak.cur}d streak • ${appState.coins} 🪙",
                                     style = MaterialTheme.typography.labelSmall,
@@ -181,7 +181,7 @@ fun GrowthScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("GROWTH LAB HUBS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                        Text("GROWTH LAB HUBS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         Text("${GrowthHub.entries.size} Hubs Direct", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     FlowRow(
@@ -336,7 +336,7 @@ private fun DomainsSkillsHubSection(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("${pillar.e} ${pillar.n}", fontWeight = FontWeight.Black)
+                            Text("${pillar.e} ${pillar.n}", fontWeight = FontWeight.Bold)
                             Text(
                                 "${children.size} items • $doneCount logged today",
                                 style = MaterialTheme.typography.labelSmall,
@@ -438,7 +438,7 @@ private fun PillarOrSkillDialog(
                 Text(
                     if (initial == null) (if (parentId == "0") "New Domain Pillar" else "New Skill / Habit") else "Edit ${initial.n}",
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black
+                    fontWeight = FontWeight.Bold
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = emoji, onValueChange = { emoji = it.take(4) }, label = { Text("Emoji") }, singleLine = true, modifier = Modifier.weight(0.28f))
@@ -526,7 +526,7 @@ private fun ThingsLearnedSm2HubSection(
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("${card.emoji ?: meta.icon} ${card.title}", fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                        Text("${card.emoji ?: meta.icon} ${card.title}", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         Text(
                             if (isDue) "DUE NOW" else "Next: ${card.nextReviewDate}",
                             style = MaterialTheme.typography.labelSmall,
@@ -582,7 +582,7 @@ private fun AddLearnedCardDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
             Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("New SM-2 Knowledge Card", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                Text("New SM-2 Knowledge Card", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Concept / Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = takeaway, onValueChange = { takeaway = it }, label = { Text("Core Takeaway") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = prompt, onValueChange = { prompt = it }, label = { Text("Recall Question (optional)") }, modifier = Modifier.fillMaxWidth())
@@ -649,7 +649,7 @@ private fun RoadmapHubSection(
                                     Text(
                                         if (hasMilestone) "$d•" else "$d",
                                         fontSize = 11.sp,
-                                        fontWeight = if (hasMilestone) FontWeight.Black else FontWeight.Normal
+                                        fontWeight = if (hasMilestone) FontWeight.Bold else FontWeight.Normal
                                     )
                                 }
                             }
@@ -669,7 +669,7 @@ private fun RoadmapHubSection(
                     Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("🧭 ${goal.title}", fontWeight = FontWeight.Black)
+                                Text("🧭 ${goal.title}", fontWeight = FontWeight.Bold)
                                 Text(
                                     "${goal.priority.uppercase()} • ${goal.status.uppercase()} • $doneCount/${steps.size} steps${goal.targetCompletionDate?.let { " • Due $it" } ?: ""}",
                                     style = MaterialTheme.typography.labelSmall,
@@ -746,7 +746,7 @@ private fun RoadmapHubSection(
         Dialog(onDismissRequest = { showGoalDialog = false }) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("New Roadmap Goal", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text("New Roadmap Goal", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Goal Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description / Outcome") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = deadline, onValueChange = { deadline = it }, label = { Text("Target Date YYYY-MM-DD") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -827,7 +827,7 @@ private fun TransformationStudioHubSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("✨ Active ${cyc.customDays ?: 30}-Day Transformation Cycle", fontWeight = FontWeight.Black)
+                        Text("✨ Active ${cyc.customDays ?: 30}-Day Transformation Cycle", fontWeight = FontWeight.Bold)
                         Text("${cyc.startDate} -> ${cyc.endDate} • ${cyc.domainIds.size} focus domains", style = MaterialTheme.typography.labelSmall)
                     }
                     Button(
@@ -870,7 +870,7 @@ private fun TransformationStudioHubSection(
         Dialog(onDismissRequest = { editingDomain = null }) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("${d.icon} ${d.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text("${d.icon} ${d.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("not_measured", "measured").forEach { st ->
                             FilterChip(selected = status == st, onClick = { status = st }, label = { Text(st.replace('_', ' '), fontSize = 11.sp) })
@@ -907,7 +907,7 @@ private fun TransformationStudioHubSection(
         Dialog(onDismissRequest = { showCycleDialog = false }) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Launch Transformation Cycle", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text("Launch Transformation Cycle", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(7, 30, 60, 90).forEach { d ->
                             FilterChip(selected = days == d, onClick = { days = d }, label = { Text("${d}d") })
@@ -981,7 +981,7 @@ private fun ProgressionLabHubSection(
 
         if (appState.activityRecords.isNotEmpty()) {
             HorizontalDivider()
-            Text("RECENT ACTIVITY LOGS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+            Text("RECENT ACTIVITY LOGS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             appState.activityRecords.take(5).forEach { act ->
                 Text("• ${act.date}: ${act.title}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -995,7 +995,7 @@ private fun ProgressionLabHubSection(
         Dialog(onDismissRequest = { showCreateDialog = false }) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("New Progression Target", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text("New Progression Target", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Target Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("Unit (hours, pages, reps)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = valStr, onValueChange = { valStr = it }, label = { Text("Target Value") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -1023,7 +1023,7 @@ private fun ProgressionLabHubSection(
         Dialog(onDismissRequest = { logTarget = null }) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Log Progress: ${target.title}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text("Log Progress: ${target.title}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = deltaStr, onValueChange = { deltaStr = it }, label = { Text("Amount (${target.unit})") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1104,7 +1104,7 @@ private fun FeynmanRecallHubSection(
         }
         Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("METACOGNITIVE CALIBRATION (DUNLOSKY ET AL.)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = calColor)
+                Text("METACOGNITIVE CALIBRATION (DUNLOSKY ET AL.)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = calColor)
                 Text(calibration.guidance, style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -1229,7 +1229,7 @@ private fun FeynmanRecallHubSection(
                 )
                 Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(feedback.referenceBanner, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                        Text(feedback.referenceBanner, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         feedback.referenceText?.let { ref ->
                             Text(ref, style = MaterialTheme.typography.bodySmall)
                         }
@@ -1308,7 +1308,7 @@ private fun FeynmanRecallHubSection(
         Dialog(onDismissRequest = { showAddDialog = false }) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Feynman Teach-Back Entry", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text("Feynman Teach-Back Entry", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Concept Learned") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = summary, onValueChange = { summary = it }, label = { Text("Core Summary") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = whyNote, onValueChange = { whyNote = it }, label = { Text("Why It Matters") }, modifier = Modifier.fillMaxWidth())
@@ -1422,7 +1422,7 @@ private fun LibraryBooksAndVideosHubSection(
         Dialog(onDismissRequest = { logReadingBook = null }) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Log Reading: ${bk.title}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text("Log Reading: ${bk.title}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(value = pagesStr, onValueChange = { pagesStr = it.filter(Char::isDigit) }, label = { Text("Pages Read") }, singleLine = true, modifier = Modifier.weight(1f))
                         OutlinedTextField(value = minsStr, onValueChange = { minsStr = it.filter(Char::isDigit) }, label = { Text("Minutes") }, singleLine = true, modifier = Modifier.weight(1f))
@@ -1455,7 +1455,7 @@ private fun LibraryBooksAndVideosHubSection(
         Dialog(onDismissRequest = { showAddBook = false }) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Add Book", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text("Add Book", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = author, onValueChange = { author = it }, label = { Text("Author") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = pages, onValueChange = { pages = it.filter(Char::isDigit) }, label = { Text("Total Pages") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -1480,7 +1480,7 @@ private fun LibraryBooksAndVideosHubSection(
         Dialog(onDismissRequest = { showAddVideo = false }) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Add Masterclass Video", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text("Add Masterclass Video", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = instructor, onValueChange = { instructor = it }, label = { Text("Instructor") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("Video URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -1547,7 +1547,7 @@ private fun ExplorationsHubSection(
         Dialog(onDismissRequest = { showAdd = false }) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("New Exploration Idea", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text("New Exploration Idea", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Idea / Thing To Do") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = why, onValueChange = { why = it }, label = { Text("Why It Excites You") }, modifier = Modifier.fillMaxWidth())
@@ -1625,7 +1625,7 @@ private fun CompoundingHubSection(
         Dialog(onDismissRequest = { showAdd = false }) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("New Compounding Metric", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text("New Compounding Metric", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Goal Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("Unit") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = target, onValueChange = { target = it }, label = { Text("Cumulative Target") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -1661,7 +1661,7 @@ private fun DigitalWellbeingModal(
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
             Column(modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("📱 Digital Wellbeing Guardrails", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text("📱 Digital Wellbeing Guardrails", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = appName, onValueChange = { appName = it }, label = { Text("App Name (e.g. YouTube, Social)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(value = ceilingStr, onValueChange = { ceilingStr = it.filter(Char::isDigit) }, label = { Text("Ceiling (m)") }, singleLine = true, modifier = Modifier.weight(1f))
@@ -1707,7 +1707,7 @@ private fun ImpactAndRelationshipsModal(
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
             Column(modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("🤝 Relationships & Daily Impact", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text("🤝 Relationships & Daily Impact", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedTextField(value = deedTitle, onValueChange = { deedTitle = it }, label = { Text("Log Kindness / Good Deed") }, singleLine = true, modifier = Modifier.weight(1f))
                     Button(onClick = {

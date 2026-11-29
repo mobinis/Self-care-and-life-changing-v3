@@ -14,7 +14,7 @@ Tracks implementation progress, automated audit counts, safety checks, and Chrom
   - `src/components/reminders/AdaptiveReminderCenterModal.tsx`
   - `src/components/reminders/HighPriorityAlarmModal.tsx`
   - `src/components/reminders/MultiDayAlarmManager.tsx`
-- **`native/` directory**: Brought to full v3.5.0 Ink & Ember parity (`versionCode = 35`, `versionName = "3.5.0"`, `io.github.mobinis.cairn`) — see `docs/NATIVE_PARITY_AND_RELEASE_GUIDE.md`.
+- **`native/` directory**: Brought to full v3.5.0 Ink & Ember parity (`versionCode = 36`, `versionName = "3.5.0"`, `io.github.mobinis.cairn`) — see `docs/NATIVE_PARITY_AND_RELEASE_GUIDE.md` and `docs/CHUNK_4_REFERENCE.md`.
 - **Persistence & completion history**: `STORAGE_VERSION` remains `23`; canonical `state.ev` events and backup export/import behavior preserved cleanly.
 
 ---
@@ -78,17 +78,17 @@ Tracks implementation progress, automated audit counts, safety checks, and Chrom
   - Wired Lieberman (2007) 8 affect-labeling chips + live Beck/Burns CBT thought-pattern analysis & one-tap reframe insertion into `ReflectScreen.kt`.
   - Wired Kleitman/Ariga & Lleras restorative break recommendations into `GlobalModals.kt` `FocusSessionModal`.
 - **Signed APK Compilation & Delivery Alignment**:
-  - Configured OpenJDK 17 + Android SDK 36 (`native/`), compiled & verified R8-minified PKCS12-signed `Cairn-v3.5.0-release.apk` (`versionCode = 35`, `versionName = "3.5.0"`) and `Cairn-v3.5.0-debug.apk`.
-  - Updated `vite.config.ts`, `server.js`, `scripts/package_deliverables.py`, `ApkExportModal.tsx`, and `.github/workflows/native.yml` to serve verified `native/` APK binaries alongside fresh v3.5.0 ZIP archives and live Gofile mirrors (`public/downloads/mirrors.json`).
+  - Configured OpenJDK 17 + Android SDK 36 (`native/`), removed all remaining `FontWeight.Black` across Compose UI (`0` remaining), removed stale `ic_stat_sanctuary.xml` / `ic_launcher_background.xml`, bumped `versionCode = 36`, enabled R8 full-mode (`isMinifyEnabled = true`, `isShrinkResources = true`), and compiled & verified PKCS12-signed `Cairn-v3.5.0-release.apk` (`3,298,493` bytes, SHA-256 `a3dcd4dede4adfe1a0e8acbf87ff526e27ea18333f60a3b80f5a1a12247b5ca4`, Gofile `https://gofile.io/d/hOSD9Z7w`) and `Cairn-v3.5.0-debug.apk` (`22,124,640` bytes).
+  - Updated `src/` visible copy (`HeaderBar.tsx`, `App.tsx`, `SettingsScreen.tsx`, `ApkExportModal.tsx`, `VisualAnalyticsView.tsx`, `DataSafeguardsHub.tsx`) to `Cairn` / `Workspace` without touching any of the 7 alarm-locked files.
 
 ---
 
 ## 4. Verification Summary (Final Signoff)
 
-- `npm run verify:alarm-lock`: **Passed** (`7/7` protected files unchanged, exact SHA-256 match).
-- `npx tsc --noEmit`: **Passed** (`0` errors across TypeScript codebase).
-- `npm test`: **Passed** across all test suites.
-- `tests/audit/expensive-device-reality-audit.test.ts`: **Passed** (`23/23` checks including live `/api/apk-status` + APK download HTTP 200).
-- `./native/gradlew -p native testDebugUnitTest lintDebug assembleDebug assembleRelease`: **Passed** (pure Compose unit tests, lint, debug & signed release builds).
-- `apksigner verify --print-certs --verbose` & `aapt2 dump badging`: **Verified** (`io.github.mobinis.cairn`, `versionCode 35`, `versionName 3.5.0`, V2/V3 PKCS12 signed).
-- Gofile & local server `/downloads/Cairn-v3.5.0-release.apk`: **Verified HTTP 200** with matching SHA-256 checksums in `public/downloads/mirrors.json`.
+- `npm run verify:alarm-lock`: `compiled and tested here` (`7/7` protected files unchanged, exact SHA-256 match).
+- `npm run lint` (`npx tsc --noEmit`): `compiled and tested here` (`0` errors across TypeScript codebase).
+- `npm test`: `compiled and tested here` (`315/315` passing tests across `42` test files).
+- `./native/gradlew -p native testDebugUnitTest lintDebug`: `compiled and tested here` (**122/122** tests across 24 suites, `0` failures/ignored; **0** lint errors).
+- `./native/gradlew -p native assembleRelease assembleDebug`: `compiled and tested here` (R8-minified signed `Cairn-v3.5.0-release.apk` + `Cairn-v3.5.0-debug.apk` staged in `public/downloads/`).
+- `apksigner verify --print-certs --verbose`, `aapt2 dump badging`, `zipalign -c -P 16 -v 4`, & dex check: `compiled and tested here` (`io.github.mobinis.cairn`, `versionCode 36`, `versionName 3.5.0`, V2/V3 PKCS12 signed cert `5f21c4f5e93efdc3ce5e58bb75eae72b8710aa13e5b2a556fe4dc775ad4767df`, zero WebView/web assets).
+- Gofile (`https://gofile.io/d/hOSD9Z7w`) & local `/downloads/Cairn-v3.5.0-release.apk`: uploaded and staged; physical phone hardware & OS alarm tests remain `needs phone test`.

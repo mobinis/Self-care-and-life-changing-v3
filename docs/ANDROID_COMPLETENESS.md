@@ -1,26 +1,26 @@
 # ANDROID_COMPLETENESS.md — Native Cairn Audit Matrix
 
-Last Updated: 2026-11-26  
+Last Updated: 2026-11-27  
 Checklist Spec: `docs/ANDROID_COMPLETENESS_CHECKLIST.md`  
-Environment Note: Verified in container with OpenJDK `17.0.21.1+2` + Android SDK 35 & 36 (`build-tools;36.0.0`, `native/local.properties` kept out of git). After Batch 1+2 + Batch 3 Science/Research upgrades + `PL-02` App Shortcuts, `npm run verify:alarm-lock` passes 7/7, `./gradlew testDebugUnitTest` passes **119/119** tests across **24** suites (`0` fail, `0` skip), `lintDebug` passes with **0 errors / 82 warnings**, and `assembleDebug` produced verified signed Build #5 (`versionCode = 5`, `versionName = "3.0.0-cairn-research"`, `22,092,531` bytes, SHA-256 `343757f4c129b1d1b603787617022eb1d2ae5c8e77555f0b005202611f5587bc`). Every item below uses only `"written, not compiled"`, `"compiled and tested here"`, or `"needs phone test"`.  
+Environment Note: Verified in container with OpenJDK `17.0.21.1+2` + Android SDK 36 (`build-tools;36.0.0`, `platforms;android-36`, `native/local.properties` kept out of git). After completing Ink & Ember weight alignment (`FontWeight.Black` -> `FontWeight.Bold`), deleting stale icon drawables (`ic_stat_sanctuary.xml`, `ic_launcher_background.xml`), bumping `versionCode = 36` (`versionName = "3.5.0"`), and enabling R8 (`isMinifyEnabled = true`, `isShrinkResources = true`), `npm run verify:alarm-lock` passes 7/7, `./native/gradlew -p native testDebugUnitTest` passes **122/122** tests across **24** suites (`0` fail, `0` skip), `lintDebug` passes with **0 errors / 81 warnings**, and both R8-minified signed `Cairn-v3.5.0-release.apk` (`3,298,493` bytes, SHA-256 `a3dcd4dede4adfe1a0e8acbf87ff526e27ea18333f60a3b80f5a1a12247b5ca4`, Gofile `https://gofile.io/d/hOSD9Z7w`) and `Cairn-v3.5.0-debug.apk` (`22,124,640` bytes, SHA-256 `ae2d448921fb6c8b925285d67902eb55c3074dd7ee1faf2c1ba6e9a4680a3152`) passed `aapt2`, `apksigner`, `zipalign`, and dex checks. Every item below uses only `"written, not compiled"`, `"compiled and tested here"`, or `"needs phone test"`.  
 Spec Wording Note: `ANDROID_COMPLETENESS_CHECKLIST.md` §0 line 9 requests `PASS/FAIL/NEEDS PHONE`, while §0 line 14 and project policy enforce `"written, not compiled" / "compiled and tested here" / "needs phone test"`; this matrix uses the strict 3-label rule and notes any code gaps explicitly.
 
 ---
 
 ## ID: Identity & Build
-- **ID-01 [P0]** | `compiled and tested here` | Gradle-only native app in `native/`; `NativeIdentityContractTest`, `unzip -l` (zero web/HTML/JS/CSS/WASM assets), and `dexdump` (3,060 `com.selfcarehero.nativeapp` classes, zero native `WebView` usage) all pass.
-- **ID-02 [P0]** | `compiled and tested here` | Identity gate verified on Build #5 `native/app/build/outputs/apk/debug/app-debug.apk`: `aapt2 dump badging` (`package: name='io.github.mobinis.cairn'`, `application-label:'Cairn'`), `zipalign -c -v 4`, and `apksigner verify` (v2/v3 Debug cert `1d7d2ecb...`) all pass.
+- **ID-01 [P0]** | `compiled and tested here` | Gradle-only native app in `native/`; `NativeIdentityContractTest`, `unzip -l` (zero web/HTML/JS/CSS/WASM assets), and release `.dex` check (all core `com.selfcarehero.nativeapp` components retained, zero `WebView` usage) all pass.
+- **ID-02 [P0]** | `compiled and tested here` | Identity gate verified on Build #36 `public/downloads/Cairn-v3.5.0-release.apk`: `aapt2 dump badging` (`package: name='io.github.mobinis.cairn'`, `versionCode='36'`, `versionName='3.5.0'`, `application-label:'Cairn'`, `launchable-activity: com.selfcarehero.nativeapp.MainActivity`), `zipalign -c -P 16 -v 4`, and `apksigner verify` (V2+V3 release cert `5f21c4f5e93efdc3ce5e58bb75eae72b8710aa13e5b2a556fe4dc775ad4767df`) all pass.
 - **ID-03 [P0]** | `compiled and tested here` | `applicationId = "io.github.mobinis.cairn"`, launcher `com.selfcarehero.nativeapp.MainActivity`, `PHONE_TEST_CHECKLIST.md` aligned; first-time phone install `needs phone test`.
-- **ID-04 [P0]** | `compiled and tested here` | `NativeBuildIdentity.formatBuildInfoLine` in `SettingsScreen` About and `SelfTestEngine` renders live `Cairn Native · v3.0.0-cairn-research (5)` with build UTC timestamp & source hash.
-- **ID-05 [P0]** | `compiled and tested here` | Web alarm lock (`npm run verify:alarm-lock`) passes 7/7; legacy `scripts/build_real_apk.sh` & `package_deliverables.py` untouched outside `native/`/`docs/`.
-- **ID-06 [P0]** | `needs phone test` | Debug APK signed with `native/debug-only.keystore`; release keystore config reads `RELEASE_KEYSTORE_PATH`/env in `native/app/build.gradle.kts` (fingerprint to be recorded once release key is generated).
-- **ID-07 [P1]** | `compiled and tested here` | `versionCode = 5`, `versionName = "3.0.0-cairn-research"` verified in `aapt2 dump badging` and `BuildConfig`.
+- **ID-04 [P0]** | `compiled and tested here` | `NativeBuildIdentity.formatBuildInfoLine` in `SettingsScreen` About and `SelfTestEngine` renders live `Cairn Native · v3.5.0 (36) · 2026-11-28T05:01:44Z · 55845be6c356`.
+- **ID-05 [P0]** | `compiled and tested here` | Web alarm lock (`npm run verify:alarm-lock`) passes 7/7; legacy `app/` and `android/` untouched.
+- **ID-06 [P0]** | `compiled and tested here` | Release APK signed with PKCS12 keystore (`CN=Cairn`, cert SHA-256 `5f21c4f5e93efdc3ce5e58bb75eae72b8710aa13e5b2a556fe4dc775ad4767df`, V2+V3 verified); debug APK signed with `native/debug-only.keystore` (`1d7d2ecb97ab4b799cac1259369c9e98368cb41d273d252423350983bd99fe48`); phone install `needs phone test`.
+- **ID-07 [P1]** | `compiled and tested here` | `versionCode = 36`, `versionName = "3.5.0"` verified in `aapt2 dump badging` and `BuildConfig`.
 - **ID-08 [P1]** | `compiled and tested here` | `minSdk = 26`, `compileSdk = 36`, `targetSdk = 36` verified in `aapt2 dump badging`.
-- **ID-09 [P1]** | `needs phone test` | Debug APK built (`minify = false`); release build (`isMinifyEnabled = true`, `isShrinkResources = true`, `proguard-rules.pro`) still needs release run & R8 phone check.
+- **ID-09 [P1]** | `compiled and tested here` | R8 full-mode release build (`isMinifyEnabled = true`, `isShrinkResources = true`, `proguard-android-optimize.txt`, `proguard-rules.pro` keeping `$Companion` serializers + Room + Manifest classes) compiled and dex-checked cleanly; R8 release self-test on phone `needs phone test`.
 - **ID-10 [P1]** | `needs phone test` | Cairn adaptive, round & monochrome launcher vectors compiled cleanly in `res/`; visual launcher mask check `needs phone test`.
 - **ID-11 [P1]** | `compiled and tested here` | `core-splashscreen` + `installSplashScreen()` + matching `@color/ic_launcher_background` / `@color/cairn_paper_dark` compiled cleanly; visual splash transition `needs phone test`.
 - **ID-12 [P1]** | `compiled and tested here` | Settings → About includes **Open-Source Licenses & Attribution** dialog (`Apache-2.0` + DeskClock reference notice) and **Android Install & Play Protect Note**, preserving `"Cairn"`, tagline, and build-info line (`SettingsScreen.kt`).
-- **ID-13 [P1]** | `compiled and tested here` | Debug APK Build #5 size verified at `22,092,531` bytes (~21.07 MiB); minified release size check still needs `./gradlew assembleRelease`.
+- **ID-13 [P1]** | `compiled and tested here` | R8-minified release APK verified at `3,298,493` bytes (~3.15 MiB); debug APK verified at `22,124,640` bytes (~21.10 MiB).
 
 ## MF: Manifest & Permissions
 - **MF-01 [P0]** | `compiled and tested here` | All 6 components declare `android:exported`; asserted in `NativeIdentityContractTest` and `lintDebug`.
@@ -68,7 +68,7 @@ Spec Wording Note: `ANDROID_COMPLETENESS_CHECKLIST.md` §0 line 9 requests `PASS
 - **SC-01 [P0]** | `compiled and tested here` | 210k PBKDF2-HMAC-SHA256 salted PIN + `PinAttemptLimiter` lockout (`PinSecurityBackupMigrationTest`).
 - **SC-02..03 [P1]** | `needs phone test` | `BiometricAuthHelper`, `FLAG_SECURE` & `setRecentsScreenshotEnabled` (`ScreenSecurityEffect`).
 - **SC-04..08 [P0/P1]** | `compiled and tested here` | 600k PBKDF2 + AES-GCM, `AndroidKeystoreJournalCipher`, zero cleartext/network/analytics, backup import size/version checks (`EncryptedBackupAndGrowthLabTest`).
-- **SC-09..11 [P1/P2]** | `compiled and tested here` | Pinned versions in `libs.versions.toml` and About privacy summary; **Gap:** release R8 self-test run (`SC-10`) needs `./gradlew assembleRelease` + phone check.
+- **SC-09..11 [P1/P2]** | `compiled and tested here` | Pinned versions in `libs.versions.toml`, About privacy summary, and R8 minified release APK built (`isMinifyEnabled = true`, `isShrinkResources = true`); R8 release self-test run on phone (`SC-10`) `needs phone test`.
 
 ## PF: Performance & Battery
 - **PF-01..07 [P1/P2]** | `needs phone test` | Keyed `LazyColumn`s, `Dispatchers.IO`/`Default`, `AlarmWatchdogWorker` (15m PeriodicWork), pure engine unit tests compiled cleanly; device profiling / optional LeakCanary & baseline profile `needs phone test`.
@@ -87,7 +87,7 @@ Spec Wording Note: `ANDROID_COMPLETENESS_CHECKLIST.md` §0 line 9 requests `PASS
 - **DG-01..08 [P0/P1]** | `compiled and tested here` | `LocalCrashReporter`, `SelfTestEngine`, `DeviceSelfTestRunner` (`A1–A13`, `AD1–AD20`), `FeatureTestRegistryEngine` (`64` `FEAT_*` probes covering 32 parity features verified in `SelfTestEngineAndReportTest`), Screen Tour, Share/Copy zero-PII reports; live phone execution `needs phone test`.
 
 ## TS: Testing
-- **TS-01 [P0]** | `compiled and tested here` | `./gradlew testDebugUnitTest`: **119** tests across **24** test suites pass (`0 errors, 0 failures, 0 skipped`).
+- **TS-01 [P0]** | `compiled and tested here` | `./native/gradlew -p native testDebugUnitTest`: **122** tests across **24** test suites pass (`0 errors, 0 failures, 0 skipped`).
 - **TS-02 [P0]** | `compiled and tested here` | `NativeIdentityContractTest.manifestDeclaresExplicitExportFlagsPermissionsAndDirectBoot` passes.
 - **TS-03 [P0]** | `compiled and tested here` | `NativeIdentityContractTest` verifies zero WebView/web assets, zero legacy brand names, zero gradients/shadows in icons, zero raw hexes outside theme/icon files.
 - **TS-04, TS-08, TS-09 [P1/P2]** | `written, not compiled` | **Gaps:** JaCoCo coverage report (`TS-04`), Paparazzi screenshot tests (`TS-08`), and benchmark/macrobenchmark tests (`TS-09`) are not yet configured.
@@ -95,4 +95,4 @@ Spec Wording Note: `ANDROID_COMPLETENESS_CHECKLIST.md` §0 line 9 requests `PASS
 - **TS-10 [P0]** | `needs phone test` | `C1–C18` & `GD1–GD20` in-app checklist (`SelfTestEngine`) + `docs/PHONE_TEST_CHECKLIST.md` ready inside APK for phone verification.
 
 ## RL: Release & Distribution
-- **RL-01..07 [P0/P1/P2]** | `needs phone test` | Fresh signed debug APK Build #5 verified (`app-debug.apk`, `22,092,531` bytes, `versionCode=5`, `versionName="3.0.0-cairn-research"`, SHA-256 `343757f4c129b1d1b603787617022eb1d2ae5c8e77555f0b005202611f5587bc`, Gofile `https://gofile.io/d/u1rOHeTn`; `aapt2`/`apksigner`/`zipalign` pass); release keystore generation, `./gradlew assembleRelease`, keystore backup note, and physical phone upgrade install test `needs phone test`.
+- **RL-01..07 [P0/P1/P2]** | `needs phone test` | Fresh R8-minified signed release APK Build #36 verified (`Cairn-v3.5.0-release.apk`, `3,298,493` bytes, `versionCode=36`, `versionName="3.5.0"`, SHA-256 `a3dcd4dede4adfe1a0e8acbf87ff526e27ea18333f60a3b80f5a1a12247b5ca4`, release cert `5f21c4f5e93efdc3ce5e58bb75eae72b8710aa13e5b2a556fe4dc775ad4767df`, Gofile `https://gofile.io/d/hOSD9Z7w`) plus debug APK (`Cairn-v3.5.0-debug.apk`, `22,124,640` bytes, SHA-256 `ae2d448921fb6c8b925285d67902eb55c3074dd7ee1faf2c1ba6e9a4680a3152`); `aapt2`/`apksigner`/`zipalign` pass; physical phone install & upgrade test `needs phone test`.

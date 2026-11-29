@@ -110,7 +110,7 @@ fun RoutinePlayerModal(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("${routine.icon} ${routine.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text("${routine.icon} ${routine.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Close") }
                 }
 
@@ -154,7 +154,7 @@ fun RoutinePlayerModal(
                         Text(
                             text = "%02d:%02d".format(mins, secs),
                             style = MaterialTheme.typography.displaySmall,
-                            fontWeight = FontWeight.Black,
+                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.secondary
                         )
                     }
@@ -230,7 +230,7 @@ fun FrictionLogModalDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("🌊 Friction & Compassion Log", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text("🌊 Friction & Compassion Log", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Close") }
                 }
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
@@ -349,7 +349,7 @@ fun EditDailyChecklistModalDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("⚙️ Customize Daily Checklist", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text("⚙️ Customize Daily Checklist", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Close") }
                 }
 
@@ -496,7 +496,7 @@ fun FutureHorizonEditorDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("🧭 Future Horizon Plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                Text("🧭 Future Horizon Plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Event / Trip / Milestone Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = startDate, onValueChange = { startDate = it }, label = { Text("YYYY-MM-DD") }, singleLine = true, modifier = Modifier.weight(1f))
@@ -588,7 +588,7 @@ fun CreateContractDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
             Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("📜 Sign Habit Contract", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                Text("📜 Sign Habit Contract", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("Stake Carrot Coins (max $maxCoins) and double them on completion!", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 habits.take(5).forEach { h ->
                     Row(

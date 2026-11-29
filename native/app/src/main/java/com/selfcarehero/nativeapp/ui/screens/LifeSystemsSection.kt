@@ -192,7 +192,7 @@ fun TodaysPrimaryLifeSystemCard(
                 ) {
                     Text(primary.icon, fontSize = 24.sp)
                     Column {
-                        Text(primary.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                        Text(primary.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(
                             primary.purpose.ifBlank { "No purpose stated yet." },
                             style = MaterialTheme.typography.bodySmall,
@@ -259,7 +259,7 @@ fun TodaysPrimaryLifeSystemCard(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(boxHeading.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                    Text(boxHeading.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     Text(boxTitle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                     Text(boxGuidance, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (effectivePractice != null) {
@@ -739,7 +739,7 @@ fun LifeSystemComposerDialog(
                 Text(
                     text = if (initialSystem == null) "Compose Life System" else "Edit ${initialSystem.name}",
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black
+                    fontWeight = FontWeight.Bold
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1076,7 +1076,7 @@ private fun LifeSystemDetailDialog(
                 modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("${system.icon} ${system.name}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text("${system.icon} ${system.name}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 if (!system.area.isNullOrBlank()) {
                     Text("Area: ${system.area}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
@@ -1093,7 +1093,7 @@ private fun LifeSystemDetailDialog(
                 }
 
                 if (linkedPractices.isNotEmpty()) {
-                    Text("LINKED PRACTICES TODAY", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                    Text("LINKED PRACTICES TODAY", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                     linkedPractices.forEach { p ->
                         val done = appState.ev.any { it.n == p.id && it.d == today }
                         Row(
@@ -1153,7 +1153,7 @@ private fun LifeSystemsGuideDialog(onDismiss: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Life Systems Guide", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text("Life Systems Guide", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(
                     "Educational reference — never alters your reminders, alarms, or history.",
                     style = MaterialTheme.typography.labelSmall,

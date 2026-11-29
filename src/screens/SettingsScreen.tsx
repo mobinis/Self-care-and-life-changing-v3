@@ -745,15 +745,15 @@ export const SettingsScreen: React.FC = () => {
               <BookOpen className="w-5 h-5 stroke-[1.75]" />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-[var(--text)]">BloomQuest</h3>
+              <h3 className="text-base font-semibold text-[var(--text)]">Cairn</h3>
               <p className="text-xs text-[var(--text-2)] tabular-nums">
-                Version 3.5.0 · Schema v{state.v}
+                Small stones, steady days. · Version 3.5.0 · Schema v{state.v}
               </p>
             </div>
           </div>
 
           <p className="text-xs text-[var(--text-2)] leading-relaxed">
-            BloomQuest is an offline-first personal tool for repeatable Life Systems, time blocking, and recovery on difficult days without shame metrics.
+            Cairn is an offline-first personal tool for repeatable Life Systems, time blocking, and recovery on difficult days without shame metrics.
           </p>
 
           <div className="space-y-1.5 pt-2 border-t border-[var(--line)] text-xs text-[var(--text-2)]">

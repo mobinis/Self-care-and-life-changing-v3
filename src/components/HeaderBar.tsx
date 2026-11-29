@@ -101,7 +101,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
         };
       default:
         return {
-          title: 'BloomQuest',
+          title: 'Cairn',
           subtitle: 'Personal practice workspace'
         };
     }
@@ -116,7 +116,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
       {isTodayScreen ? (
         <div className="min-w-0 flex items-center">
           <h1 className="text-[17px] font-medium tracking-tight text-[var(--text)] whitespace-nowrap truncate">
-            BloomQuest
+            Cairn
           </h1>
         </div>
       ) : (

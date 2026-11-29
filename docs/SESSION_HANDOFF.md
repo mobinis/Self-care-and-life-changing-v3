@@ -1,57 +1,44 @@
-# BloomQuest Session Handoff
-Updated: 2026-11-10 15:07 UTC
-Repository: mobinis/Self-care-and-life-changing-v3
-Branch: main
-HEAD: Import snapshot mobinis/Self-care-and-life-changing-v3 (active AI Studio container)
-Working tree: Clean (All 4 Pillars fully implemented, verified, and packaged)
+# Cairn Session Handoff
+**Mandatory Pre-Read:** Read `docs/FUTURE_AI_PLAYBOOK.md` and `docs/BRAND_CAIRN.md` before running any build or editing any file.  
+Updated: 2026-11-27 UTC  
+Repository: `mobinis/Self-care-and-life-changing-v3`  
+Primary App Name: **Cairn** (`Small stones, steady days.`)  
+Package / Application ID: `io.github.mobinis.cairn` (Gradle namespace `com.selfcarehero.nativeapp`)  
+Current Release Identity: `versionCode = 36`, `versionName = "3.5.0"`  
+Exact Build Info Line: `Cairn Native · v3.5.0 (36) · 2026-11-28T05:01:44Z · 55845be6c356`
 
-## Current phase
-ALL 4 PILLARS & 5 CHUNKS FULLY EXECUTED, VERIFIED & PACKAGED
+---
 
-## Verified completed work
-- [x] **Pillar 1: Resilience & Friction System (Chunk 1 & 4)**:
-  - Minimum Viable Day (MVD) header toggle in `HeaderBar.tsx` with high-visibility state indicator (`MVD` badge).
-  - Warm, non-punitive MVD Banner in `TodayScreen.tsx` collapsing daily view to essential non-negotiable micro-wins (`mvdEssentialTaskIds`).
-  - `src/components/habits/FrictionLogModal.tsx`: Non-judgmental bottom sheet capturing 8 friction root causes (`low_energy`, `hormonal_shift`, `unexpected_emergency`, `environment_distraction`, `overwhelmed`, `forgot`, `muscle_memory_autopilot`, `other`), optional reflection notes, and 1-tap MVD suggestion shortcut.
-  - Stored in unified `state.frictionLogs` with real-time analytics breakdown in Settings.
+## Current Phase
+**Chunk 4 & Ink-and-Ember Cohesion Complete (`compiled and tested here`); physical alarm & launcher tests (`needs phone test`).**
 
-- [x] **Pillar 2: Comprehensive Settings Screen (Chunk 4)**:
-  - `src/screens/SettingsScreen.tsx`: Accessible directly via the gear icon in `HeaderBar.tsx` and Navigation.
-  - Sections:
-    1. **Profile**: Alias, bio, XP/level status, carrot coins, streak counter.
-    2. **Resilience & Friction**: MVD master toggle, MVD essential habit designation, friction data breakdown across all 8 reasons, and recent friction observations.
-    3. **Appearance**: Theme selection (Warm sunlit / Dark forest), density controls, harmonic acoustic chimes, tactile haptics.
-    4. **Notifications & Alarms**: UX-01 Native Android alarm status, 1-tap shortcut to open Android system exact alarm & reminder settings (`openAlarmSettings()`), configured alarm counts.
-    5. **Data & Privacy Safeguards**: 4-digit PIN lock security toggle, JSON full-state export (`createExportPayload`), validated JSON restore (`validateBackupPayload`), "Clear Placeholder Tasks" scanning `/\b(test|dummy|placeholder|sample|todo)\b/i`, and "Factory Reset" requiring explicit `"RESET"` confirmation + PIN.
-    6. **About**: Version 3.4.0, Schema v22, offline architecture confirmation.
+---
 
-- [x] **Pillar 3: UX-01 Native Android Full-Screen Alarm Bridge (Chunk 2 & 3)**:
-  - `android/app/src/main/java/com/bloomquest/app/AlarmReceiver.java`: Acquires `PowerManager.PARTIAL_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP`, constructs full-screen `PendingIntent` pointing to `AlarmActivity`, high-priority `NotificationChannel` (`BLOOMQUEST_HARD_ALARM`), category `CATEGORY_ALARM`, and reschedules active alarms across reboots on `BOOT_COMPLETED`.
-  - `android/app/src/main/java/com/bloomquest/app/AlarmActivity.java`: Window flags `FLAG_KEEP_SCREEN_ON`, `FLAG_SHOW_WHEN_LOCKED`, `FLAG_TURN_SCREEN_ON`, API 27+ methods `setShowWhenLocked(true)`, `setTurnScreenOn(true)`, `requestDismissKeyguard()`, inflating `activity_alarm.xml` with dismiss action.
-  - `android/app/src/main/java/com/bloomquest/app/AlarmSchedulerPlugin.java`: `@CapacitorPlugin(name = "AlarmScheduler")` implementing `scheduleExactAlarm`, `cancelAlarm`, `checkPermissions`, `openAlarmSettings`.
-  - `android/app/src/main/res/layout/activity_alarm.xml`: Custom layout for full-screen alarm wake-up.
-  - `android/app/src/main/AndroidManifest.xml`: Permissions `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `USE_FULL_SCREEN_INTENT`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `POST_NOTIFICATIONS`, and receiver + activity registrations.
-  - Registered in `MainActivity.java` via `registerPlugin(AlarmSchedulerPlugin.class)`.
-  - `src/services/NativeAlarmBridge.ts`: TypeScript bridge exporting `scheduleHardAlarm`, `cancelHardAlarm`, `isNativeAlarmAvailable`, `checkAlarmPermissions`, `openAlarmSettings`, `computeAlarmTriggerTime`.
-  - Wired into `src/components/reminders/AdaptiveReminderCenterModal.tsx` for intrusive delivery mode scheduling and deletion cancellation.
+## Key Architecture & Safety Rules (Do Not Violate)
+1. **Pure Native Android Only (`native/`)**: Never package `dist/`, `app/`, `android/`, Capacitor, or `WebView` into any APK. Zero `WebView` anywhere in `native/`.
+2. **Legacy Directories Frozen**: Never edit `app/`, `android/`, `.github/workflows/`, or run `scripts/package_deliverables.py` (which writes into `app/src/main/assets/web`). Use `bash scripts/build_native_signed_apk.sh` instead.
+3. **Web Alarm Lock (`scripts/verify-alarm-lock.mjs`)**: `7/7` alarm-protected files in `src/` must remain untouched (`npm run verify:alarm-lock`).
+4. **Locked Internal Identifiers (`BRAND_CAIRN.md`)**: Never rename `com.selfcarehero.nativeapp`, `Sanctuary*` classes, Room DB `selfcare_hero_sanctuary.db`, DataStore `selfcare_hero_settings`, or Keystore alias `selfcare_hero_journal_aes_v1`.
+5. **No `native/local.properties` in Git**: Supply `JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64` and `ANDROID_HOME=/opt/android-sdk` via environment variables.
 
-- [x] **Pillar 4: UX-02 Time Block Storage Migration (Chunk 1 & 5)**:
-  - Unified storage in `AppState` under `timeBlocks: TimeBlockTask[]` (Schema v22).
-  - Safe automatic migration (`migrateToV22`) with pre-migration snapshot (`bloomquest_pre_v22_migration_backup`).
-  - Purged isolated `sch_timeblocking_v1` key.
-  - Refactored `src/components/timeblocking/TimeBlockingView.tsx` to read and update directly via `useApp().updateTimeBlocks` and AppState.
+---
 
-- [x] **Layout & Responsive Anti-Overlap Safeguards**:
-  - `src/components/HeaderBar.tsx`: Removed redundant coins badge from header right actions, made action buttons compact and responsive (`w-9 h-9 sm:w-10 sm:h-10`), grouped Settings inside More dropdown menu for mobile viewports, prevented wrapping and overflow on small screens.
-  - `src/screens/TodayScreen.tsx`: Added `min-w-0 flex-1` and clean truncation to Hero greeting and Daily Focus card; optimized upper quick access tabs grid (`Schedule`, `Alerts`, `Tasks`, `Goals`, `Learn`) with `truncate`, `min-w-0`, and centered labels to eliminate any horizontal label collision or wrapping.
+## Completed & Verified Work
+- **Web App (`src/`) Cohesion**: Completed **Cairn / Ink & Ember** visible branding in `HeaderBar.tsx`, `App.tsx`, `SettingsScreen.tsx`, `ApkExportModal.tsx`, `VisualAnalyticsView.tsx`, and `DataSafeguardsHub.tsx` while keeping all `7/7` alarm-locked files untouched.
+- **Native Android App (`native/`)**:
+  - Migrated to **Ink & Ember** Light (`#F6F5F2` paper / `#151515` ink / `#E4572E` ember) & Dark (`#0C0C0C` / `#161616` / `#FF7A45`) palettes across `Color.kt`, `ThemePresets.kt`, and 14 Compose UI files (`0` remaining `FontWeight.Black`).
+  - Removed stale drawables `ic_stat_sanctuary.xml` & `ic_launcher_background.xml`; all adaptive/monochrome/splash/notification icons (`ic_stat_cairn.xml`) are gradient-free solid flat shapes.
+  - Peer-reviewed science engines wired into both domain and UI (`Lally 2010` automaticity & single-miss grace, `Gollwitzer 2006` WOOP/If-Then, `Beck 1976 / Burns 1980` CBT distortion reframe, `Lieberman 2007` affect labeling, `Balban 2023 / Jerath 2006` breathwork, `Dunlosky 2013` calibration & Feynman retrieval, `Schoenfeld 2017 / WHO` workout volume + RPE/RIR, Circadian & Sleep windowing).
+  - Updated `SkeletonSanityTest.kt`, enabled R8 (`isMinifyEnabled = true`, `isShrinkResources = true`), added `$Companion` `kotlinx.serialization` keep rules in `proguard-rules.pro`, and bumped `versionCode = 36`.
+- **Verified Deliverables**:
+  - **Signed Release APK (`Cairn-v3.5.0-release.apk`)**: `3,298,493` bytes (R8 minified, V2+V3 PKCS12 signed, SHA-256 `a3dcd4dede4adfe1a0e8acbf87ff526e27ea18333f60a3b80f5a1a12247b5ca4`, signing cert SHA-256 `5f21c4f5e93efdc3ce5e58bb75eae72b8710aa13e5b2a556fe4dc775ad4767df`).
+  - **Debug APK (`Cairn-v3.5.0-debug.apk`)**: `22,124,640` bytes (SHA-256 `ae2d448921fb6c8b925285d67902eb55c3074dd7ee1faf2c1ba6e9a4680a3152`).
+  - **Gofile Download Folder**: `https://gofile.io/d/hOSD9Z7w` (hosts `Cairn-v3.5.0-release.apk`, `.sha256`, and `Cairn-v3.5.0-debug.apk`).
+  - **Unit Tests & Lint**: `./native/gradlew -p native testDebugUnitTest` **122/122** passed; `lintDebug` **0 errors**; `npm test` **315/315** passed.
 
-## Verification & Build Pipeline
-- `npm run build`: PASSED (0 errors, 2,215 modules transformed, PWA precached).
-- `npm test`: PASSED (184 unit and regression tests passed across 27 suites, 0 failures).
-- `npx cap sync android`: PASSED (Synced web assets to Android native shell).
-- Full Deliverable Packages in `public/downloads/`:
-  - `BloomQuest-Restored-Checkpoint.apk`: Updated production package ready (1.15 MB).
-  - `BloomQuest-v2.5.0.apk`: Mirrored APK deliverable.
-  - `BloomQuest-Restored-Checkpoint-Android.zip`: Complete Android Capacitor bundle (9.41 MB).
-  - `bloomquest-release.zip`: Production web distribution (0.98 MB).
-  - SHA256 Checksum: `c142412c1b097dcc18eb4fee0bda2f29977ae26fab984ab171ebcac49708c9c7`
+---
+
+## Remaining Phone-Only Verification (`needs phone test`)
+1. Install `Cairn-v3.5.0-release.apk` (upgrade check over any prior Build 35 install) and inspect launcher icon, Material You monochrome tint, SplashScreen transition, and status bar white-only notification icon (`Check 1–3`).
+2. Open **More Utilities → Settings & Themes → Device self-test & checklist → Run everything** and confirm `A1–A13`, `AD1–AD20`, `FEAT_*`, and 8-route Screen Tour pass on physical hardware.
+3. Run Guided Live Phone Tests **`GD1–GD20`** & Checklist **`C1–C18`** (locked screen, Doze, DND, Bluetooth, 3-min reboot / Direct Boot, phone call interruption, 2.0x font scale, Play Protect notice).

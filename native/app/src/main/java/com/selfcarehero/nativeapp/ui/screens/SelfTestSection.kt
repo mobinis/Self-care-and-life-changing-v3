@@ -160,7 +160,7 @@ fun LazyListScope.selfTestAndChecklistItems(
         Text(
             text = "1) DEEP ALARM TESTS AD1-AD20 (${summary.deepPassed}/${summary.deepTotal})",
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Black,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(top = 4.dp)
         )
@@ -181,7 +181,7 @@ fun LazyListScope.selfTestAndChecklistItems(
         Text(
             text = "2) AUTOMATIC DEVICE CHECKS A1-A13 (${summary.autoPassed}/${summary.autoTotal})",
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Black,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(top = 6.dp)
         )
@@ -202,7 +202,7 @@ fun LazyListScope.selfTestAndChecklistItems(
         Text(
             text = "3) GUIDED LIVE PHONE TESTS GD1-GD20 (${summary.guidedPassed}/${summary.guidedTotal})",
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Black,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(top = 8.dp)
         )
@@ -221,7 +221,7 @@ fun LazyListScope.selfTestAndChecklistItems(
         Text(
             text = "4) MY PHONE CHECKLIST C1-C18 (${summary.checklistPassed}/${summary.checklistTotal})",
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Black,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(top = 8.dp)
         )
@@ -281,13 +281,13 @@ private fun SelfTestSummaryCard(
             Text(
                 text = "DEVICE SELF-TEST & CHECKLIST",
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
             Text(
                 text = summary.headline,
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black
+                fontWeight = FontWeight.Bold
             )
             Text(
                 text = summary.fullChecklistHeadline,
@@ -333,7 +333,7 @@ private fun SelfTestSummaryCard(
                 Text(
                     text = if (isRunning) "Running full suite..." else "Run everything",
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.Black
+                    fontWeight = FontWeight.Bold
                 )
             }
             FlowRow(
@@ -420,7 +420,7 @@ private fun CrashRecoveryCard(
             Text(
                 text = "CRASH RECOVERY LOG${activeRoute?.let { " — Screen: $it" } ?: ""}",
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.error
             )
             Text(
@@ -480,7 +480,7 @@ private fun FeatureCoverageCard(
             Text(
                 text = "FEATURE TEST REGISTRY (${summary.featureCovered} of ${summary.featureTotal} features covered)",
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Bold,
                 color = if (uncoveredOrFailed.isNotEmpty()) MaterialTheme.colorScheme.error else CairnStatusPass
             )
             LinearProgressIndicator(
@@ -527,7 +527,7 @@ private fun FeatureCoverageCard(
                                 Text(
                                     text = badgeText,
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Black,
+                                    fontWeight = FontWeight.Bold,
                                     color = badgeColor,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
@@ -577,7 +577,7 @@ private fun ScreenTourCard(
             Text(
                 text = "PROGRAMMATIC SCREEN TOUR (${summary.tourPassed}/${summary.tourTotal} routes verified)",
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
             Text(
@@ -611,7 +611,7 @@ private fun ScreenTourCard(
                         Text(
                             text = badgeLabel,
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Black,
+                            fontWeight = FontWeight.Bold,
                             color = badgeColor,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
@@ -651,7 +651,7 @@ private fun SelfTestDiagnosticsLabCard(
                 Text(
                     text = "DIAGNOSTICS LAB & LIVE INSPECTOR",
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Black,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
                 OutlinedButton(
@@ -826,7 +826,7 @@ private fun SelfTestAutoCheckCard(
                     Text(
                         text = badgeLabel,
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.Bold,
                         color = badgeColor,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
@@ -910,7 +910,7 @@ private fun SelfTestGuidedCard(
                     Text(
                         text = badgeLabel,
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.Bold,
                         color = badgeColor,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
@@ -1006,7 +1006,7 @@ private fun SelfTestChecklistCard(
                             ChecklistStatus.NOT_TRIED -> "NOT TRIED"
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.Bold,
                         color = statusColor,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )

@@ -159,7 +159,7 @@ fun OemBatteryGuideDialog(
                             Text(
                                 "Phone Kill-Protection Guide",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Black
+                                fontWeight = FontWeight.Bold
                             )
                             Text(
                                 "Detected device: ${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}",
@@ -190,7 +190,7 @@ fun OemBatteryGuideDialog(
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                            Text("Brand-Specific Battery Steps", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black)
+                            Text("Brand-Specific Battery Steps", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         }
                         Text(
                             "Android phone makers add extra task killers beyond standard Doze. Pick your phone brand below and set it once (concepts referenced from dontkillmyapp.com).",
@@ -241,7 +241,7 @@ fun OemBatteryGuideDialog(
                         Text(
                             activeEntry.brandLabel,
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Black
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
                             activeEntry.summary,
@@ -312,7 +312,7 @@ fun OemBatteryGuideDialog(
                             Text(
                                 "Android OS Limit: Force Stop",
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Black,
+                                fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.error
                             )
                         }

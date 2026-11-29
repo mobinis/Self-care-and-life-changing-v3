@@ -192,7 +192,7 @@ fun InsightsScreen(
                 SanctuarySectionCard(title = "5-AXIS PILLAR BALANCE RADAR") {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Dominant: ${radar.dominantAxis}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
-                        Text("Symmetry ${radar.overallSymmetryScore}%", fontWeight = FontWeight.Black, color = primaryColor)
+                        Text("Symmetry ${radar.overallSymmetryScore}%", fontWeight = FontWeight.Bold, color = primaryColor)
                     }
 
                     Box(modifier = Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
@@ -332,7 +332,7 @@ fun InsightsScreen(
                             MetricMiniPill("Mood", "${weeklyInsights.dominantMoodEmoji} ${weeklyInsights.averageMood}", Modifier.weight(1f))
                         }
                         if (weeklyInsights.topSkills.isNotEmpty()) {
-                            Text("TOP HYBRID-SCORE HABITS & SKILLS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                            Text("TOP HYBRID-SCORE HABITS & SKILLS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                             weeklyInsights.topSkills.forEach { sk ->
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("${sk.emoji} ${sk.name} (${sk.activeDays}d)", style = MaterialTheme.typography.bodySmall)
@@ -356,7 +356,7 @@ fun InsightsScreen(
                                 }
                                 Text(
                                     "$sign${cor.deltaPercent}%",
-                                    fontWeight = FontWeight.Black,
+                                    fontWeight = FontWeight.Bold,
                                     color = if (cor.deltaPercent >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                                 )
                             }

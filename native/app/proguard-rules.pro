@@ -11,6 +11,9 @@
 -keepclasseswithmembers class com.selfcarehero.nativeapp.domain.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+-keepclassmembers class com.selfcarehero.nativeapp.domain.**$Companion {
+    kotlinx.serialization.KSerializer serializer(...);
+}
 -keep @kotlinx.serialization.Serializable class com.selfcarehero.nativeapp.domain.** { *; }
 
 # Keep Room database, entities, DAOs, and generated implementations

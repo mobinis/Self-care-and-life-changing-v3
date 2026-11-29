@@ -383,7 +383,7 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                   Native Android Delivery & Cloud Mirroring
                 </span>
                 <p>
-                  BloomQuest is packaged as an offline-capable app. Download the ready-to-install Android APK directly to your device, or back it up to your Google Drive account.
+                  Cairn is packaged as an offline-capable native Android app. Download the ready-to-install signed APK directly to your device, or back up your progress snapshots.
                 </p>
               </div>
             </div>

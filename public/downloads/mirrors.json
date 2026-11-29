@@ -1,7 +1,22 @@
 {
   "version": "3.5.0",
-  "versionCode": 35,
+  "versionCode": 36,
   "packageName": "io.github.mobinis.cairn",
+  "signingCertSha256": "5f21c4f5e93efdc3ce5e58bb75eae72b8710aa13e5b2a556fe4dc775ad4767df",
+  "releaseApk": {
+    "fileName": "Cairn-v3.5.0-release.apk",
+    "fileSizeBytes": 3298493,
+    "sha256": "a3dcd4dede4adfe1a0e8acbf87ff526e27ea18333f60a3b80f5a1a12247b5ca4",
+    "md5": "60e78c822e526885d9e3156a31775be8",
+    "gofileUrl": "https://gofile.io/d/hOSD9Z7w"
+  },
+  "debugApk": {
+    "fileName": "Cairn-v3.5.0-debug.apk",
+    "fileSizeBytes": 22124640,
+    "sha256": "ae2d448921fb6c8b925285d67902eb55c3074dd7ee1faf2c1ba6e9a4680a3152",
+    "md5": "df3d16997e58f650fb6294e583bdbae3",
+    "gofileUrl": "https://gofile.io/d/hOSD9Z7w"
+  },
   "webAndDocs": {
     "fileName": "BloomQuest-v3.5.0-Web-and-Docs.zip",
     "fileSizeBytes": 1175755,
@@ -15,6 +30,22 @@
     "gofileUrl": "https://gofile.io/d/QZaXf5Hp"
   },
   "mirrors": [
+    {
+      "name": "Gofile (Cairn v3.5.0 Build 36 Signed Release + Debug APKs)",
+      "variant": "Signed Release APK (R8 Minified, 3.15 MB) + Debug APK",
+      "url": "https://gofile.io/d/hOSD9Z7w",
+      "sha256": "a3dcd4dede4adfe1a0e8acbf87ff526e27ea18333f60a3b80f5a1a12247b5ca4",
+      "sizeBytes": 3298493,
+      "verified": true
+    },
+    {
+      "name": "Local Applet Server (Signed Release APK)",
+      "variant": "Signed Release APK (R8 Minified, 3.15 MB)",
+      "url": "/downloads/Cairn-v3.5.0-release.apk",
+      "sha256": "a3dcd4dede4adfe1a0e8acbf87ff526e27ea18333f60a3b80f5a1a12247b5ca4",
+      "sizeBytes": 3298493,
+      "verified": true
+    },
     {
       "name": "Gofile (Source & Android CI)",
       "variant": "Source & Android CI ZIP",
@@ -33,5 +64,5 @@
     }
   ],
   "repoUrl": "https://github.com/mobinis/Self-care-and-life-changing-v3",
-  "actionsUrl": "https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/build-apk.yml"
+  "actionsUrl": "https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/native.yml"
 }

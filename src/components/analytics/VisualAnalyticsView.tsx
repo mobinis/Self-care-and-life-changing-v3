@@ -429,7 +429,7 @@ export const VisualAnalyticsView: React.FC = () => {
   // Copy Analytics Summary to Clipboard
   const handleCopySummary = () => {
     soundManager.playChime('click');
-    const text = `📊 BloomQuest Visual Progress Summary (${timeframe.toUpperCase()})\n` +
+    const text = `📊 Cairn Visual Progress Summary (${timeframe.toUpperCase()})\n` +
       `• Total Active Minutes: ${totalActiveMinutes} mins\n` +
       `• Workouts Completed: ${totalWorkoutsCount}\n` +
       `• Pages Read: ${totalPagesRead}\n` +

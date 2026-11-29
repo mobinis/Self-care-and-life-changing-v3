@@ -580,7 +580,7 @@ fun SettingsScreen(
             "rewards" -> item {
                 SanctuarySectionCard(title = "CARROT COIN REWARD SHOP") {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Balance: ${appState.coins} 🪙", fontWeight = FontWeight.Black)
+                        Text("Balance: ${appState.coins} 🪙", fontWeight = FontWeight.Bold)
                         Text("Rest Shields: ${appState.restDayTokens} 🛡️", fontWeight = FontWeight.Bold)
                     }
                     Button(onClick = { viewModel.buyRestDayShield(15) }, modifier = Modifier.fillMaxWidth()) {
@@ -793,7 +793,7 @@ fun SettingsScreen(
                                 Text(
                                     text = BuildConfig.APP_DISPLAY_NAME,
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Black
+                                    fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     text = "Small stones, steady days.",
@@ -882,7 +882,7 @@ fun SettingsScreen(
                                         modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Text("Open-Source Licenses & Notices", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                                        Text("Open-Source Licenses & Notices", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                                         Text(
                                             "Cairn uses open-source libraries under Apache License 2.0:",
                                             style = MaterialTheme.typography.bodySmall,
@@ -934,7 +934,7 @@ fun SettingsScreen(
             ScreenSecurityEffect(secure = true)
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Confirm Factory Reset", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.error)
+                    Text("Confirm Factory Reset", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
                     Text("Type RESET below to wipe all local data back to the v24 starter state.", style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(value = resetText, onValueChange = { resetText = it }, label = { Text("Type RESET") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (needsPin) {

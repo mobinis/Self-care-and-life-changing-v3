@@ -1404,7 +1404,7 @@ export const DataSafeguardsHub: React.FC = () => {
             </div>
             <div>
               <h3 className="text-sm font-semibold text-[var(--danger)]">
-                Destructive Factory Sanctuary Purge
+                Destructive Factory Workspace Purge
               </h3>
               <p className="text-xs text-[var(--text-2)]">
                 Permanently wipes all local tasks, goals, habits, workouts, and reflections from device hardware.
@@ -1436,7 +1436,7 @@ export const DataSafeguardsHub: React.FC = () => {
                 disabled={resetConfirmInput.trim() !== 'RESET ALL DATA'}
                 className="min-h-[44px] py-2 px-5 rounded-xl bg-[var(--danger)] hover:opacity-90 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-semibold text-white transition-opacity whitespace-nowrap"
               >
-                Permanently Purge Sanctuary
+                Permanently Purge Workspace
               </button>
             </div>
           </div>
@@ -1612,7 +1612,7 @@ const SnapshotInspectorModal: React.FC<SnapshotInspectorModalProps> = ({
         <div className="p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--ok)]/40 text-xs text-[var(--ok)] flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 shrink-0" />
           <span>
-            <strong>Automatic Safety Checkpoint:</strong> BloomQuest saves a backup of your current state before applying this restore.
+            <strong>Automatic Safety Checkpoint:</strong> Cairn saves a backup of your current state before applying this restore.
           </span>
         </div>
 

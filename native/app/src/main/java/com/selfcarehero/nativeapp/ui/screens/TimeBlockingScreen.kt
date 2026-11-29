@@ -237,13 +237,13 @@ fun TimeBlockingScreen(
                             ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous Day") }
                             Column {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(DateTimeUtils.getDayLabel(selectedDate), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                                    Text(DateTimeUtils.getDayLabel(selectedDate), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                     if (selectedDate == today) {
                                         Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                                             Text(
                                                 "TODAY",
                                                 fontSize = 9.sp,
-                                                fontWeight = FontWeight.Black,
+                                                fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
@@ -281,7 +281,7 @@ fun TimeBlockingScreen(
                                     Text(
                                         DateTimeUtils.formatMinutesToTime(currentMinutes),
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Black
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
                             }
@@ -364,7 +364,7 @@ fun TimeBlockingScreen(
                             Icon(Icons.Default.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
                             Text(
                                 "${pendingCheckIns.size} Finished Block Check-In(s) Pending",
-                                fontWeight = FontWeight.Black,
+                                fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.labelLarge
                             )
                         }
@@ -521,7 +521,7 @@ fun TimeBlockingScreen(
                                 Text(
                                     "CIRCADIAN PHASE (${circadianStatus.currentTimeStr}) • ${circadianStatus.label}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Black,
+                                    fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(circadianStatus.recommendation, style = MaterialTheme.typography.bodySmall)
@@ -541,7 +541,7 @@ fun TimeBlockingScreen(
                                 Text(
                                     "COGNITIVE LOAD GUARDRAIL · ${cognitiveLoad.deepWorkMinutes}m Deep Work · ${cognitiveLoad.bufferPercent}% Buffer",
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Black,
+                                    fontWeight = FontWeight.Bold,
                                     color = CairnStatusWarn
                                 )
                                 cognitiveLoad.warnings.forEach { warn ->
@@ -616,7 +616,7 @@ fun TimeBlockingScreen(
                             }
                             if (dayGaps.isNotEmpty()) {
                                 HorizontalDivider()
-                                Text("OPEN SLOTS (${dayGaps.size})", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                                Text("OPEN SLOTS (${dayGaps.size})", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                 dayGaps.take(5).forEach { gap ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth().clickable {
@@ -751,7 +751,7 @@ fun TimeBlockingScreen(
 
                     if (showIdeasDrawer) {
                         HorizontalDivider()
-                        Text("PULLED FROM GOALS, BOOKS, VIDEOS & JOURNAL", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                        Text("PULLED FROM GOALS, BOOKS, VIDEOS & JOURNAL", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         if (crossAppIdeas.isEmpty()) {
                             Text("Add active Goals, Books, Videos, or Journal entries to pull quick blocks here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
@@ -867,7 +867,7 @@ private fun GoogleCalendarGridCompose(
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("GOOGLE-STYLE HOURLY GRID", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("GOOGLE-STYLE HOURLY GRID", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("${layoutBlocks.size} blocks • Tap slot to add", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
@@ -978,7 +978,7 @@ private fun GoogleCalendarGridCompose(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(color = CairnTimeAlertRed, shape = RoundedCornerShape(4.dp)) {
-                                Text("NOW", fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color.White, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                                Text("NOW", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
                             }
                             Box(modifier = Modifier.weight(1f).height(2.dp).background(CairnTimeAlertRed))
                         }
@@ -1083,7 +1083,7 @@ private fun CalendarSubViewSection(
                             border = BorderStroke(1.dp, if (dStr == selectedDate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
                         ) {
                             Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(DateTimeUtils.getDayLabel(dStr), fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelSmall)
+                                Text(DateTimeUtils.getDayLabel(dStr), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
                                 if (dTasks.isEmpty()) {
                                     Text("No blocks", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 } else {
@@ -1115,7 +1115,7 @@ private fun CalendarSubViewSection(
                         ) {
                             Column(modifier = Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(day.dayName, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                Text("${day.totalHours}h", fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                Text("${day.totalHours}h", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Text("${day.completedCount}/${day.taskCount}", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -1235,7 +1235,7 @@ fun MetricMiniPill(label: String, value: String, modifier: Modifier = Modifier) 
     Surface(modifier = modifier, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
         Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black)
+            Text(value, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         }
     }
 }

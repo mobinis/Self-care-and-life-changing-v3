@@ -106,7 +106,7 @@ fun RemindersScreen(
                 Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column {
-                            Text("⏰ Alarms, Reminders & Reliability", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                            Text("⏰ Alarms, Reminders & Reliability", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text(
                                 "${alarmsInRoom.count { it.enabled }} active Room schedules • ${activeReminders.size} adaptive alerts",
                                 style = MaterialTheme.typography.labelSmall,
@@ -222,7 +222,7 @@ fun RemindersScreen(
 
                         HorizontalDivider()
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("QUICK / MED / PRAYER ALERTS (${appState.rm.size})", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                            Text("QUICK / MED / PRAYER ALERTS (${appState.rm.size})", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                             OutlinedButton(onClick = { showCreateQuickAlert = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
                                 Text("+ Quick Alert", fontSize = 11.sp)
                             }
@@ -310,7 +310,7 @@ fun RemindersScreen(
                                 Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text("📅 ${plan.title}", fontWeight = FontWeight.Black)
+                                            Text("📅 ${plan.title}", fontWeight = FontWeight.Bold)
                                             Text("${plan.startDate} ${plan.startTime ?: ""} • ${plan.advanceReminders.size} advance offsets", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                         IconButton(onClick = { viewModel.deleteFutureHorizonPlan(plan.id) }) {
@@ -371,7 +371,7 @@ fun RemindersScreen(
         Dialog(onDismissRequest = { showCreateQuickAlert = false }) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("New Quick / Medicine Alert", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text("New Quick / Medicine Alert", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("medicine" to "💊 Medicine", "prayer" to "🕌 Prayer", "custom" to "🔔 Custom").forEach { (id, lbl) ->
                             FilterChip(selected = type == id, onClick = { type = id }, label = { Text(lbl, fontSize = 11.sp) })
@@ -432,7 +432,7 @@ fun RemindersScreen(
         Dialog(onDismissRequest = { showCreateHorizon = false }) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("New Future Horizon Plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text("New Future Horizon Plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Event / Milestone Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(value = startDate, onValueChange = { startDate = it }, label = { Text("Date YYYY-MM-DD") }, singleLine = true, modifier = Modifier.weight(1.1f))
@@ -535,7 +535,7 @@ private fun MultiDayAlarmDialog(
                 modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(if (initial == null) "New Multi-Day Alarm" else "Edit Alarm", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text(if (initial == null) "New Multi-Day Alarm" else "Edit Alarm", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Alarm Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = timesText, onValueChange = { timesText = it }, label = { Text("Times HH:mm (comma-separated)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = intervalStr, onValueChange = { intervalStr = it.filter(Char::isDigit) }, label = { Text("Repeat Interval (days)") }, singleLine = true, modifier = Modifier.fillMaxWidth())

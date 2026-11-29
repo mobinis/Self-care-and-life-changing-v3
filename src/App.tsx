@@ -51,7 +51,7 @@ const FullAppPinLock: React.FC = () => {
       <div className="w-14 h-14 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--text)] flex items-center justify-center mb-4">
         <Lock className="w-6 h-6 stroke-[1.75]" />
       </div>
-      <h2 className="text-xl font-medium text-[var(--text)]">BloomQuest</h2>
+      <h2 className="text-xl font-medium text-[var(--text)]">Cairn</h2>
       <p className="text-xs text-[var(--text-2)] mt-1 mb-6">Enter your 4-digit PIN to continue</p>
 
       {/* 4 dots */}

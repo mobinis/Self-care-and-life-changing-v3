@@ -108,7 +108,7 @@ fun TimeBlockingTodayAgendaSection(
                 Text(
                     "${cat?.icon ?: "📌"} ${spotlight.scheduledTime} • ${spotlight.title}",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black
+                    fontWeight = FontWeight.Bold
                 )
                 Text(
                     "${spotlight.estimatedDurationMinutes}m • ${cat?.name ?: spotlight.category}" +
@@ -229,7 +229,7 @@ fun TimeBlockingTodayAgendaSection(
             }
             if (agenda.openTransitionGaps.isNotEmpty()) {
                 HorizontalDivider()
-                Text("OPEN TRANSITION WINDOWS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                Text("OPEN TRANSITION WINDOWS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 agenda.openTransitionGaps.take(4).forEach { gap ->
                     Row(
                         modifier = Modifier.fillMaxWidth().clickable { onCreateAtSlot(gap.startTime) }.padding(vertical = 3.dp),
@@ -351,7 +351,7 @@ fun TimeBlockingReviewTabSection(
                             Text(seg.label, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
                             Text("${seg.startTime}–${seg.endTime} (${seg.kind})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text("${seg.minutes}m (${"%.1f".format(seg.percentOfDay)}%)", fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelSmall)
+                        Text("${seg.minutes}m (${"%.1f".format(seg.percentOfDay)}%)", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -448,7 +448,7 @@ fun TimeBlockingReviewTabSection(
 
             if (dayOverview.blockVariances.isNotEmpty()) {
                 HorizontalDivider()
-                Text("BLOCK-BY-BLOCK VARIANCE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                Text("BLOCK-BY-BLOCK VARIANCE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 dayOverview.blockVariances.take(10).forEach { row ->
                     val varLabel = when {
                         !row.isCompleted -> row.outcome
@@ -664,7 +664,7 @@ fun TimeBlockingWeekTabSection(
 
             if (weeklyOverview.categoryBreakdown.isNotEmpty()) {
                 HorizontalDivider()
-                Text("WEEKLY TIME BY CATEGORY", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                Text("WEEKLY TIME BY CATEGORY", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 weeklyOverview.categoryBreakdown.take(6).forEach { cat ->
                     val valMins = if (cat.totalSpentMinutes > 0) cat.totalSpentMinutes else cat.plannedMinutes
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -764,7 +764,7 @@ fun TimeBlockingScheduleSettingsDialog(
                 modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Schedule Window & Tracking", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text("Schedule Window & Tracking", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
 
                 Text("Day Start Hour (${startHour}:00)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

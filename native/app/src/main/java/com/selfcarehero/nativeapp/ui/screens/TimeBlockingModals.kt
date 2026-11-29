@@ -87,7 +87,7 @@ fun CreateOrEditTimeBlockDialog(
                 Text(
                     text = if (initialBlock == null) "New Time Block" else "Edit Time Block",
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black
+                    fontWeight = FontWeight.Bold
                 )
 
                 OutlinedTextField(
@@ -268,7 +268,7 @@ fun EndOfBlockCheckInDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("⏱️ Accountability Check-In", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text("⏱️ Accountability Check-In", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                     Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(block.title, fontWeight = FontWeight.Bold)
@@ -364,7 +364,7 @@ fun ConsecutiveRangeSplitDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("⚡ Split Consecutive Range", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text("⚡ Split Consecutive Range", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("Build chained back-to-back blocks starting from a single time.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
                     value = startTime,
@@ -478,7 +478,7 @@ fun UnplannedTimeLogDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("⏱️ Log Unplanned Time", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text("⏱️ Log Unplanned Time", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("What happened?") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = startTime, onValueChange = { startTime = it }, label = { Text("Start HH:mm") }, singleLine = true, modifier = Modifier.weight(1f))
@@ -541,10 +541,10 @@ fun DailyShutdownRitualDialog(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("🌙 Daily Shutdown Ritual", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text("🌙 Daily Shutdown Ritual", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                     Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Focus Execution Score: ${preview.focusScorePercent}%", fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
+                        Text("Focus Execution Score: ${preview.focusScorePercent}%", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                         Text("Completed today: ${preview.completedCount} timeline blocks", style = MaterialTheme.typography.bodySmall)
                     }
                 }

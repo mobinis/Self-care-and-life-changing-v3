@@ -126,13 +126,13 @@ fun AlarmHealthCheckSection(
                         Text(
                             text = if (health.allCriticalReady) "ALARM HEALTH READY" else "ACTION NEEDED FOR RELIABLE ALARMS",
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Black,
+                            fontWeight = FontWeight.Bold,
                             color = if (health.allCriticalReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                         )
                         Text(
                             text = "${health.passedChecksCount}/${health.totalChecksCount} reliability checks passing",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Black
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -185,7 +185,7 @@ fun AlarmHealthCheckSection(
 
             HorizontalDivider()
 
-            Text("LIVE PHONE VERIFICATION", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+            Text("LIVE PHONE VERIFICATION", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             val preflightWarnings = buildList {
                 if (!health.permissions.exactAlarmGranted) {
                     add("Exact Alarms denied -> 10s test falls back to delayed inexact timing.")
@@ -282,7 +282,7 @@ fun AlarmHealthCheckSection(
                             .padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text("ALARM DIAGNOSTIC EVENTS (ZERO PERSONAL TEXT)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                        Text("ALARM DIAGNOSTIC EVENTS (ZERO PERSONAL TEXT)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         if (alarmEvents.isEmpty()) {
                             Text("No events recorded yet.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
@@ -481,7 +481,7 @@ fun AlarmHealthCheckSection(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Phone Settings That Stop Alarms (7 Brands)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text("Phone Settings That Stop Alarms (7 Brands)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
                         "Reference summary adapted from dontkillmyapp.com & Android OS alarm rules. Pick your phone brand below and set App Battery to Unrestricted.",
                         style = MaterialTheme.typography.labelSmall,
@@ -573,7 +573,7 @@ private fun HealthCheckRow(
                         Text(
                             text = if (healthy) "READY" else "FIX NEEDED",
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Black,
+                            fontWeight = FontWeight.Bold,
                             color = if (healthy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                         )
                         Text(title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
