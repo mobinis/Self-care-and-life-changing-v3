@@ -1,5 +1,8 @@
 # BloomQuest / Cairn Changelog
 
+> **DOCUMENTED-CONFLICT & RECONCILIATION NOTE (2026-11-29):**  
+> All historical changelog entries below are preserved verbatim. Note that current `native/app/build.gradle.kts` sets **`versionCode = 36`** (line 18 below cites `35`), `0` `.apk` binaries exist locally on disk (only `.apk.sha256` sidecars exist), `scripts/package_deliverables.py` was later updated so it no longer writes into frozen `app/`, and `docs/NATIVE_PARITY_AND_RELEASE_GUIDE.md` is archived in `docs/archive/docs-legacy/`. See [`docs/CURRENT_ANDROID_RELEASE.md`](docs/CURRENT_ANDROID_RELEASE.md) and [`docs/CURRENT_KNOWN_LIMITATIONS.md`](docs/CURRENT_KNOWN_LIMITATIONS.md) for current facts.
+
 All notable changes, bug fixes, and feature additions to BloomQuest / Cairn are documented here.
 
 ## [Version 3.5.0] - 2026-11-27

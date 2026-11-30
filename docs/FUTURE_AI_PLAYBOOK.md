@@ -1,5 +1,8 @@
 # FUTURE_AI_PLAYBOOK.md — Cairn Native & Web Delivery Master Guide
 
+> **DOCUMENTED-CONFLICT & UNVERIFIED NOTICE (2026-11-29):**  
+> Preserved Build #36 engineering playbook. For live workspace facts, always read [`docs/CURRENT_ARCHITECTURE.md`](CURRENT_ARCHITECTURE.md), [`docs/CURRENT_TESTING.md`](CURRENT_TESTING.md), [`docs/CURRENT_ANDROID_RELEASE.md`](CURRENT_ANDROID_RELEASE.md), and [`AI_CURRENT_STATE.md`](../AI_CURRENT_STATE.md) first. Specifically: JDK 17 / Android SDK 36 are **absent** in this container (`BLOCKED`), `0` `.apk` files exist locally on disk, and `/tmp/cairn-release.keystore` is absent (`OPEN-001` `NEEDS DECISION`; `package_deliverables.py` was later updated under `OPEN-002` so it no longer writes to `app/`).
+
 > **Read this FIRST in any future session alongside `docs/SESSION_HANDOFF.md` and `docs/BRAND_CAIRN.md`.**
 > Built directly from the real mistakes, slowdowns, fixes, and verification gaps observed while shipping **Cairn v3.5.0 (Build 36)** (`io.github.mobinis.cairn`).
 

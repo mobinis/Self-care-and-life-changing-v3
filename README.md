@@ -1,6 +1,10 @@
 # BloomQuest / Cairn v3.5.0 — Small Stones, Steady Days
 
-An offline-first, science-grounded mindful self-care, habit progression, deep work, active recall, and behavioral wellness companion built with **React 19 + TypeScript + Vite 6 + Tailwind CSS v4 (Ink & Ember)**, **Web Audio synthesis**, and a **native Android Kotlin + Gradle (:app / native/)** bridge.
+> **DOCUMENTED-CONFLICT & RECONCILIATION NOTE (2026-11-29):**  
+> Canonical current truth lives in [`docs/README.md`](docs/README.md) and `docs/CURRENT_*.md` ([`CURRENT_ARCHITECTURE.md`](docs/CURRENT_ARCHITECTURE.md), [`CURRENT_TESTING.md`](docs/CURRENT_TESTING.md), [`CURRENT_ANDROID_RELEASE.md`](docs/CURRENT_ANDROID_RELEASE.md), [`CURRENT_KNOWN_LIMITATIONS.md`](docs/CURRENT_KNOWN_LIMITATIONS.md)).  
+> Notice below: `app/` and `.github/workflows/build-apk.yml` are **legacy/disabled** (the official native app is `native/`), `scripts/package_deliverables.py` has been updated so it no longer writes into frozen `app/src/main/assets/web` (stale ZIP bloat purged from `app/src/main/assets/web`), and `BETA_PROGRESS.md` & `CONTINUATION_PLAN.md` have moved to [`docs/archive/`](docs/archive/INDEX.md). See [`docs/CURRENT_KNOWN_LIMITATIONS.md`](docs/CURRENT_KNOWN_LIMITATIONS.md) for current verification blockers.
+
+An offline-first, science-grounded mindful self-care, habit progression, deep work, active recall, and behavioral wellness companion built with **React 19 + TypeScript + Vite 6 + Tailwind CSS v4 (Ink & Ember)**, **Web Audio synthesis**, and a **native Android Kotlin + Gradle (`native/`, plus frozen legacy `:app`)** architecture.
 
 ## Features & Core Architecture
 
@@ -40,10 +44,12 @@ An offline-first, science-grounded mindful self-care, habit progression, deep wo
 - **Audio & Feedback**: Web Audio API & Canvas-Confetti
 
 ## Canonical Project Documentation
+- [Documentation Index (Canonical Source of Truth)](docs/README.md) & [Current Architecture](docs/CURRENT_ARCHITECTURE.md)
+- [Current Testing](docs/CURRENT_TESTING.md), [Android Release](docs/CURRENT_ANDROID_RELEASE.md), & [Known Limitations](docs/CURRENT_KNOWN_LIMITATIONS.md)
 - [Ink & Ember Cohesion Progress Ledger](docs/COHESION_PROGRESS.md)
 - [Research & Science Register](docs/research/RESEARCH_REGISTER.md)
 - [Ink & Ember Design Tokens](docs/DESIGN_TOKENS.md)
-- [Beta Redesign Progress](BETA_PROGRESS.md) & [Continuation Handover Guide](docs/CONTINUATION_PLAN.md)
+- [Beta Redesign Progress (Archived)](docs/archive/root-docs/BETA_PROGRESS.md) & [Continuation Handover Guide (Archived)](docs/archive/docs-legacy/CONTINUATION_PLAN.md)
 - [Changelog](CHANGELOG.md)
 
 ## Development & Verification Commands

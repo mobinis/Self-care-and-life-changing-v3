@@ -1,4 +1,8 @@
 # Cairn Session Handoff
+
+> **DOCUMENTED-CONFLICT & UNVERIFIED NOTICE (2026-11-29):**  
+> Historical Build #36 handoff (`REPORTED`). Current verified state lives in [`AI_CURRENT_STATE.md`](../AI_CURRENT_STATE.md), [`docs/CURRENT_TESTING.md`](CURRENT_TESTING.md), and [`docs/CURRENT_ANDROID_RELEASE.md`](CURRENT_ANDROID_RELEASE.md). Note: `0` `.apk` binaries exist locally on disk, native tests/builds (`122/122`, `lintDebug`) are **`BLOCKED`** locally due to missing JDK/Android SDK, and Gofile mirror `hOSD9Z7w` download-back is **`UNVERIFIED`** (removed from `mirrors.json`; `expensive-device-reality-audit.test.ts` now passes `23/23` after `OPEN-002` `assets/web` bloat removal).
+
 **Mandatory Pre-Read:** Read `docs/FUTURE_AI_PLAYBOOK.md` and `docs/BRAND_CAIRN.md` before running any build or editing any file.  
 Updated: 2026-11-27 UTC  
 Repository: `mobinis/Self-care-and-life-changing-v3`  

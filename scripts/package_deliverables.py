@@ -4,24 +4,6 @@ import shutil
 import zipfile
 
 
-def sync_native_web_assets(dist_dir, native_web_dir):
-    print(f"Syncing fresh dist/ -> {native_web_dir} (zero archive bloat)...")
-    if os.path.isdir(native_web_dir):
-        shutil.rmtree(native_web_dir)
-    os.makedirs(native_web_dir, exist_ok=True)
-
-    exclude_dirs = {"downloads", "aistudio"}
-    for root, dirs, files in os.walk(dist_dir):
-        dirs[:] = [d for d in dirs if d not in exclude_dirs]
-        rel_dir = os.path.relpath(root, dist_dir)
-        dest_dir = native_web_dir if rel_dir == "." else os.path.join(native_web_dir, rel_dir)
-        os.makedirs(dest_dir, exist_ok=True)
-        for f in files:
-            if f.endswith(".zip") or f.endswith(".apk") or f.endswith(".sha256"):
-                continue
-            shutil.copy2(os.path.join(root, f), os.path.join(dest_dir, f))
-
-
 def create_web_dist_zip(output_zip_path, dist_dir, base_dir):
     print(f"Creating BloomQuest/Cairn Offline Web & Docs ZIP: {output_zip_path}...")
     doc_files = [
@@ -115,7 +97,6 @@ def main():
     base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
     dist_dir = os.path.join(base_dir, "dist")
     downloads_dir = os.path.join(base_dir, "public", "downloads")
-    native_web_dir = os.path.join(base_dir, "app", "src", "main", "assets", "web")
     os.makedirs(downloads_dir, exist_ok=True)
 
     # Purge any legacy/stale BloomQuest archives or fake APKs
@@ -137,9 +118,6 @@ def main():
 
     if not os.path.isdir(dist_dir):
         raise RuntimeError("dist/ directory not found. Run 'npm run build' first.")
-
-    # Sync fresh dist/ into native Android assets directory before bundling Complete Release
-    sync_native_web_assets(dist_dir, native_web_dir)
 
     offline_zip_dest = os.path.join(downloads_dir, "BloomQuest-v3.5.0-Web-and-Docs.zip")
     complete_zip_dest = os.path.join(downloads_dir, "BloomQuest-v3.5.0-Source-and-AndroidCI.zip")

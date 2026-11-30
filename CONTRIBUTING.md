@@ -1,5 +1,8 @@
 # BloomQuest — Developer & AI Engineering Protocol (CONTRIBUTING)
 
+> **HISTORICAL — not current source of truth (reconciled 2026-11-29):**  
+> This early BloomQuest protocol references archived files (`PROJECT_STATUS.md`, `ROADMAP.md`, `HANDOFF.md` -> `docs/archive/root-docs/`). Current multi-session rules and source-of-truth documents live in [`AI_PROJECT_CONTRACT.md`](AI_PROJECT_CONTRACT.md), [`docs/README.md`](docs/README.md), and `docs/CURRENT_*.md`.
+
 **Document Authority:** Section 0, 10 & 11 of BloomQuest Canonical Product Specification  
 **Core Rule:** One task at a time, verified and documented before the next task begins.  
 

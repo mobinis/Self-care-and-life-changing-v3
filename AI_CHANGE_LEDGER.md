@@ -1,0 +1,128 @@
+# AI Change Ledger — BloomQuest / Cairn
+
+Append-only operational, hash, removal, archival, and rollback log.
+
+---
+
+## Session 2026-11-29 — Whole Repository Cleanup & Organization
+
+### 1. Pre-Cleanup Starting Snapshot
+- Captured before any edits in `/AI_CLEANUP_START_STATE.md` and `/AI_CLEANUP_INVENTORY.md`.
+- Upstream clone baseline: `https://github.com/mobinis/Self-care-and-life-changing-v3.git` (`4acb002` historical audit commit; `1feaf906` current `origin/main`).
+- Workspace `/app/applet` lacks `.git`; pre-cleanup `diff -rq` vs `1feaf906` confirmed identical source except local `bun.lock`, local-only `app/google-services.json`, and 3 absent large ZIPs.
+- Pre-cleanup `dist/` did not exist.
+
+### 2. Phase 1 — Documentation Source of Truth (Added / Reconciled)
+- **Created 7 canonical `docs/CURRENT_*.md` files:**
+  - `docs/CURRENT_ARCHITECTURE.md`
+  - `docs/CURRENT_TESTING.md`
+  - `docs/CURRENT_ANDROID_RELEASE.md`
+  - `docs/CURRENT_ALARM_SAFETY.md`
+  - `docs/CURRENT_DATA_AND_MIGRATIONS.md`
+  - `docs/CURRENT_REPOSITORY_STRUCTURE.md`
+  - `docs/CURRENT_KNOWN_LIMITATIONS.md`
+- **Reconciled index:** Rewrote `docs/README.md` (removed broken links to missing `/docs/{product,ux,testing,handoffs}/`).
+- **Added non-destructive banners (`HISTORICAL` / `DOCUMENTED-CONFLICT` / `UNVERIFIED` / consolidation notes) on 12 existing docs:** `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/DESIGN_TOKENS.md`, `docs/FUTURE_AI_PLAYBOOK.md`, `docs/SESSION_HANDOFF.md`, `docs/COHESION_PROGRESS.md`, `docs/FEATURE_AND_IDEA_LEDGER.md`, `docs/ANDROID_COMPLETENESS.md`, `docs/CHUNK_4_REFERENCE.md`, `docs/PHONE_TEST_LIST.md`, `docs/HARDENING.md`.
+- **Updated 2 archived links in `README.md`** (`BETA_PROGRESS.md` -> `docs/archive/root-docs/BETA_PROGRESS.md`; `CONTINUATION_PLAN.md` -> `docs/archive/docs-legacy/CONTINUATION_PLAN.md`).
+- **Checkpoint 1:** `verify:alarm-lock` `7/7 OK`; `diff -rq` confirmed zero source/protected files altered.
+
+### 3. Phase 2 — Historical Archive (56 Files Moved, Byte-Identical SHA-256 Verified)
+- Moved 29 historical root docs -> `docs/archive/root-docs/`
+- Moved 9 legacy `docs/` & `docs/engineering/` files -> `docs/archive/docs-legacy/` (removed empty `docs/engineering/`)
+- Moved 3 `docs/v5_specs/*` -> `docs/archive/v5_specs/` (removed empty `docs/v5_specs/`)
+- Moved 2 `extracted_prompt/*` -> `docs/archive/prompts/` (removed empty `extracted_prompt/`)
+- Moved 6 root QA PNGs -> `docs/archive/screenshots/`
+- Moved 7 orphan historical `.apk.sha256` sidecars (root + 6 `public/downloads/`) -> `docs/archive/release-checksums/`
+- Created `docs/archive/INDEX.md` with original paths, archived paths, historical dates/versions, reasons, replacements, and SHA-256 hashes.
+- **Checkpoint 2:** Python SHA-256 comparison verified **56/56** identical hashes; `verify:alarm-lock` `7/7 OK`; zero broken code/CI references (`package_deliverables.py` uses `os.path.isfile` guards).
+
+### 4. Phase 3 — Generated Artifact Removal (30 Files Across 3 Directories)
+Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B, SHA-256 `a2bb2f65...`): "`build_apk_tmp/` was a legacy temporary staging directory used by the old `scripts/build_real_apk.sh` (`android-23`/`dx`) WebView wrapper script. Status: Disabled. Official Android App: `native/`."
+
+**Exact Removed Files (Size / SHA-256 / Path):**
+- **Directory `dev-dist/` (3 files, `132,468` B) — Reproducible via `npm run dev` (Vite `VitePWA` dev-mode Workbox output):**
+  - `119` B | `8529a2aaf8ae6808fcd306e0a4bc5d850add8d55594f147076f8b29f75f08577` | `dev-dist/registerSW.js`
+  - `2907` B | `0baad87ad8608b9b7733ba0cde833c4e51e2f6d34e4418c774d81dea62db86cd` | `dev-dist/sw.js`
+  - `129442` B | `a70eee40811b30f8eecf7c64fcfb7cd7bba15943c1a63bf0d56036e0db323d04` | `dev-dist/workbox-7e5eb42b.js`
+- **Directory `native/.kotlin/` (1 file, `0` B) — Reproducible on next Kotlin/Gradle daemon run:**
+  - `0` B | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` | `native/.kotlin/sessions/kotlin-compiler-12597505032552613118.salive`
+- **Directory `build_apk_tmp/` (26 files, `9,101,497` B / ~8.68 MiB) — Disabled legacy staging clutter; restorable from `1feaf906` (`npm run build` reproduces web assets):**
+  - `1311` B | `5825d651702e2c15622ef6fb78f091e1db1a5fad13cf30eb39c0cc04bda581ee` | `build_apk_tmp/AndroidManifest.xml`
+  - `15595` B | `3e55ccfcac04fdf64053ac9304757ad5a40a33f43c8b049c4ffd3ffa3a938f3e` | `build_apk_tmp/assets/apple-touch-icon.png`
+  - `4687898` B | `57ff0d784b449f7456cce236f1097a56b4681584f7664f7a76ec553c9aadc062` | `build_apk_tmp/assets/assets/index-8g8gQc7l.js`
+  - `183154` B | `a3d567d2a9c0e4dfa3bf910a09a640d1f30d1e7fb0c4e6d0b5ce1efdd727449f` | `build_apk_tmp/assets/assets/index-BC3kvwc7.css`
+  - `3687171` B | `5a2bb9f63cfa869d392c385acbe1002a73767c47399c877cf9ffa44071f1d347` | `build_apk_tmp/assets/assets/index-DeGZxTLe.js`
+  - `234373` B | `60f7cf39f7cb2e9a4dc67029a4c39c3f4994d169eca739745072522ac8e286b9` | `build_apk_tmp/assets/assets/index-WTAhFf-c.css`
+  - `940` B | `2c551ad15c7955ac3ad7c48c5e1daf758a5d1bd6ac496b23a90bef604b6b1089` | `build_apk_tmp/assets/assets/web-C3UuLfL_.js`
+  - `1245` B | `933a7b6ebf18639fb8721088b7e4971c27be7b8966f6181fad5153150c710caa` | `build_apk_tmp/assets/assets/web-CDV-zIez.js`
+  - `1655` B | `b569a02f559d7f3da4629733eaaff62010d8c1b14192bc8fcf9ec165cb2c98e0` | `build_apk_tmp/assets/assets/web-CrcyaH7B.js`
+  - `1986` B | `7f6bea32905fe96719ef0000c2b2fa347523982b33e76be46c77fcede8263ca7` | `build_apk_tmp/assets/assets/web-WFfrTKoG.js`
+  - `4246` B | `695e185d2bbbb3f7e1f49d088608c7b8a018d74661245fe58729722f6b72b73d` | `build_apk_tmp/assets/favicon.png`
+  - `1786` B | `2253fe3123d8e31125adc64c812edaa5ac755cd895569f2274910ee188088281` | `build_apk_tmp/assets/icon.svg`
+  - `1950` B | `02207ed5fd49371f1a29522be558c7af512920f12b29e57f8a768d6ae411036d` | `build_apk_tmp/assets/index.html`
+  - `550` B | `1c589705f9042c81a436e193f5b1777aa13039e2a042f6b11be882791ff9babf` | `build_apk_tmp/assets/manifest.webmanifest`
+  - `16701` B | `514c548a37347a272a8a7bd011ca647cf26b9f3f897729ee444ee18939799b38` | `build_apk_tmp/assets/pwa-192x192.png`
+  - `50749` B | `3d12774246bd61387fddfbe523157243e6bedcdabe04e897e9ac11dd139bd8da` | `build_apk_tmp/assets/pwa-512x512.png`
+  - `40151` B | `7cb57bd4b5cc40667ecfea9f2095d014e258da9456d635ee1e98f80e8b574e32` | `build_apk_tmp/assets/pwa-maskable-512x512.png`
+  - `136` B | `e12c8db54e3cc247034427f2b661b305a78fea7e7cdec1eac179fecec3da0fc7` | `build_apk_tmp/assets/registerSW.js`
+  - `79676` B | `cb14624bf854f6f662748e95a400e6e157c90b114b20b17d505adc5476e20c46` | `build_apk_tmp/assets/selfcare-hero-os.html`
+  - `4670` B | `22db0f9eca1826ec327087bf89b8a5d77ba3cbc0943bed35bf6373b5a5221b83` | `build_apk_tmp/assets/sw.js`
+  - `56113` B | `84a121501568f8d184bf89f4643942249366daea936032dc039f92e225b11ae6` | `build_apk_tmp/assets/timeblocking.html`
+  - `15112` B | `04b086f1b2f4215ee4b659a7bc9c76162894abdb43fa876247bc7c0bd6fd1c37` | `build_apk_tmp/assets/workbox-9c191d2f.js`
+  - `430` B | `a2bb2f658401f05b800a61752463d289a126052ac258b8d362430dbf7ad90adc` | `build_apk_tmp/LEGACY_README.md`
+  - `4246` B | `695e185d2bbbb3f7e1f49d088608c7b8a018d74661245fe58729722f6b72b73d` | `build_apk_tmp/res/drawable/ic_launcher.png`
+  - `112` B | `aca9bc21987bad42f1b45685923ae13843399e233b5c2cb1711730ad30a3131f` | `build_apk_tmp/res/values/strings.xml`
+  - `9541` B | `878525aba1ac8af075964e2f7b7968e837398b405f39f8e8e9f3fb4a9a42e38f` | `build_apk_tmp/src/com/bloomquest/sanctuary/MainActivity.java`
+- **Checkpoint 3:** `npm run verify:alarm-lock` (`7/7`), `npm test` (`315/315`), `npm run lint` (`0` errors) all passed after removal.
+
+### 5. Phase 4 & Phase 5 — Legacy Roots Preserved & Continuity Files Written
+- Preserved `android/`, `app/`, `native/`, root Gradle/Capacitor config, `bun.lock`, `public/downloads/` v3.5.0 files, and `NEEDS DECISION` ZIPs untouched.
+- Wrote `AI_PROJECT_CONTRACT.md`, `AI_CURRENT_STATE.md`, `AI_PROTECTED_BOUNDARIES.md`, `AI_FILE_OWNERSHIP_MAP.md`, `AI_TEST_EVIDENCE.md`, `AI_CHANGE_LEDGER.md`, `AI_DECISION_LOG.md`, `AI_BLOCKERS_AND_UNKNOWNs.md`, `AI_CLEANUP_FINAL_REPORT.md`, and `AI_SESSION_LOGS/2026-11-29_1124_repository-cleanup.md`.
+- Note on mistakes/incidents during this cleanup: Tool call to `mkdir -p docs/archive/{...}` initially failed because `sh` did not expand `{...}`; immediately corrected to explicit directory list without any partial moves.
+
+---
+
+## Session 2026-11-29 (Part 2) — Controlled Cleanup Decisions (`OPEN-001`–`OPEN-005`)
+
+### 1. Pre-Change Provenance & Keystore Checks
+- Confirmed `/app/applet` still has no `.git`; external clone `/tmp/repo-4acb002` remains at `origin/main` `1feaf9062557009e694567e3ac72534200c5f70c`.
+- Searched `/app/applet` and `/tmp` for `*.keystore` / `*.jks`: only `native/debug-only.keystore` exists; `/tmp/cairn-release.keystore` is absent.
+- `OPEN-001` left `[CHOOSE ONE: A. / B. / C.]` unselected in prompt -> **0 signing changes made** (`NEEDS DECISION`).
+
+### 2. Executed Approved Actions (`OPEN-002`, `OPEN-004`, `OPEN-005`) & Frozen Preservation (`OPEN-003`)
+- **`OPEN-002` — Staged Legacy `app/` Bloat Removal (`12` files, `23,618,067` B):**
+  - `6,056,261` B | `289ba9b0427f3efd2b2ffc5e11d7de38e10ac7c8b1bf1a330fad01ace69e756f` | `app/src/main/assets/web/bloomquest-release.zip`
+  - `1,110` B | `f237d0919b7ad2abfbcd2f74f6460fbd3bec21166e749d8fbcb19763ca20706f` | `app/src/main/assets/web/downloads/README.txt`
+  - `118` B | `7a900adec2163d5cdb8feebadbe31fae26562ee6a0bb69ef25638324e34e9633` | `app/src/main/assets/web/downloads/BloomQuest-Restored-Checkpoint.apk.sha256`
+  - `88` B | `ea87dcf66f520cf5f4af9d528ac9e6c0a997a46942e231c8afd5b0c262517290` | `app/src/main/assets/web/downloads/BloomQuest-v2.5.0.apk.sha256`
+  - `19,102` B | `d5b642f48a0f48136bcf6facc736bbc2fd7a28dcfd84583060257d1acaec8b3d` | `app/src/main/assets/web/downloads/android_fix_patch.zip`
+  - `6,056,261` B | `289ba9b0427f3efd2b2ffc5e11d7de38e10ac7c8b1bf1a330fad01ace69e756f` | `app/src/main/assets/web/downloads/bloomquest-release.zip`
+  - `6,037,467` B | `8555ee4778156d6c2e0fcbe1525cf99251e6ca32cef9d2ce241fb83381c08cea` | `app/src/main/assets/web/downloads/BloomQuest-Restored-Checkpoint-Android.zip`
+  - `1,516,167` B | `29c313b6ef8f68150eb8af83badda6f1721bbed5e961e5b4bb5c531428369c7c` | `app/src/main/assets/web/assets/aistudio/BloomQuest_Final_Redesign_Reminders_and_APK_Package_29c313b6.zip`
+  - `36,474` B | `f1858514d13e0389bdd6343a3794d9d7636d5fe32e244153eb2d94e4c092b7f7` | `app/src/main/assets/web/assets/aistudio/BloomQuest_Recovery_and_Implementation_Package_v3_f1858514.zip`
+  - `1,918,937` B | `ed44b830ebb7041be3873bf4ed3753370e2c1daf32d667ebe9aa64bf534a73a6` | `app/src/main/assets/web/assets/aistudio/BloomQuest_UI_Optimization_Handoff_Package_ed44b830.zip`
+  - `1,910,673` B | `e903413aa9637c1d13346cdbc05983e1d19a3f6652541fbcc7f12d9958aafaf3` | `app/src/main/assets/web/assets/aistudio/BloomQuest_Visual_Exploration_Package_e903413a.zip`
+  - `65,409` B | `a4215f64bdd06aed4a7ecf3ab6e033ecce509f37a47ab735b29f427592668ed5` | `app/src/main/assets/web/assets/aistudio/BloomQuest_v5_Hard_Reminders_Security_Performance_APK_Release_Package_a4215f64.zip`
+  - Empty `app/src/main/assets/web/downloads/` removed; `app/` skeleton & web runtime assets preserved.
+  - **`app/google-services.json` preserved:** confirmed local-only (not in `1feaf906`/`4acb002`) and unused by `src/` and `native/`, **but** `app/build.gradle.kts:6` applies `alias(libs.plugins.google.services)` and `app/src/main/java/com/example/selfcarehero/data/FirestoreSyncRepository.kt` imports Firebase (`gen-lang-client-0884523962`, `Istabart.self.hero` & `com.aistudio.selfcarehero.kzpvqw`).
+  - **Updated `scripts/package_deliverables.py`:** removed `native_web_dir` / `sync_native_web_assets()` and its call so deliverables script no longer writes into `app/`.
+- **`OPEN-003` — Legacy `android/` & Root Gradle/Capacitor:** Preserved untouched & frozen.
+- **`OPEN-004` — Canonical `npm` Lockfile (`package-lock.json`):**
+  - Created `package-lock.json` (`176,897` B, `6,799` lines, SHA-256 `2562b47649866465fd240c89f4a5dee319e5702385155d87198c8b4f52139e70`) via `npm install --package-lock-only`.
+  - Verified clean install: `npm ci --no-audit --no-fund` (`added 560 packages`, exit `0`).
+  - Kept `bun.lock` (`179,333` B) temporarily until references and diff vs `1feaf906` are reviewed by the user.
+- **`OPEN-005` — Unreferenced Legacy Duplicate ZIP Removal (`5` files, `15,843,184` B) & `mirrors.json`:**
+  - `6,056,261` B | `289ba9b0427f3efd2b2ffc5e11d7de38e10ac7c8b1bf1a330fad01ace69e756f` | `bloomquest-dist-web.zip`
+  - `6,056,261` B | `289ba9b0427f3efd2b2ffc5e11d7de38e10ac7c8b1bf1a330fad01ace69e756f` | `public/bloomquest-release.zip`
+  - `1,059,820` B | `cc57f31f998bb9d301320a3463ad61a83516903807cb43c2819954d70e67176d` | `public/downloads/bloomquest-release.zip`
+  - `2,651,740` B | `5fa3136164726cb0fbd3f0a6e60451ca121bf5489855faee55097ed62a91ea67` | `public/downloads/BloomQuest-Restored-Checkpoint-Android.zip`
+  - `19,102` B | `d5b642f48a0f48136bcf6facc736bbc2fd7a28dcfd84583060257d1acaec8b3d` | `public/downloads/android_fix_patch.zip`
+  - Preserved all 4 active v3.5.0 ZIPs (`BloomQuest-v3.5.0-*`, `Cairn-v3.5.0-*`), their `.sha256` sidecars, Build-36 `.apk.sha256` sidecars, and `public/downloads/README.txt`.
+  - Updated `public/downloads/mirrors.json`: set `localApkAvailable: false`, `localDebugApkAvailable: false`, `mirrors: []`, removed absent local APK URLs and unverified Gofile URL, retained verified `webAndDocs` / `sourceAndAndroidCI` / `repoUrl` / `actionsUrl`.
+  - **Combined `OPEN-002` + `OPEN-005` removed total:** `17` files, `39,461,251` B (`37.63 MiB`: `23,618,067` B in `OPEN-002` + `15,843,184` B in `OPEN-005`).
+
+### 3. Documentation & Continuity Updates + Post-Change Verification
+- Updated `11` project docs (`README.md`, `CHANGELOG.md`, `docs/README.md`, `docs/CURRENT_{ARCHITECTURE,TESTING,ANDROID_RELEASE,REPOSITORY_STRUCTURE,KNOWN_LIMITATIONS}.md`, `docs/SESSION_HANDOFF.md`, `docs/FUTURE_AI_PLAYBOOK.md`, `docs/COHESION_PROGRESS.md`) plus all `AI_*` continuity files and added `AI_SESSION_LOGS/2026-11-29_1200_cleanup-decisions-resolution.md`.
+- Verified `npm run verify:alarm-lock` (**7/7**), `npm test` (**315/315**), `npm run lint` (**0 errors**), `npm run build` (**PASS**), `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts` (**23/23 PASS**), `GET /api/apk-status` (`200 OK`, consistent), `git diff --no-index --check` (0 whitespace/conflict errors after fixing trailing EOF newline in `mirrors.json`), and zero protected source/native/test modifications.
+- Note on mistakes/incidents during Part 2: Initial `mirrors.json` write introduced one trailing blank EOF line flagged by `git diff --no-index --check` (fixed immediately with `replace_file_content`), and two broad `grep` scans across `app/src/main/assets/web` minified bundles timed out slowly and were replaced with targeted non-binary `grep` exclusions.
+

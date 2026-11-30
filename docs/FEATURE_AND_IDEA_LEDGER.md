@@ -1,5 +1,8 @@
 # FEATURE_AND_IDEA_LEDGER.md: Cairn Native Features, Ideas, Alarms, Tests & Brand Ledger
 
+> **DOCUMENTED-CONFLICT & UNVERIFIED NOTICE (2026-11-29):**  
+> Preserved Build #36 feature ledger (`REPORTED`). In this workspace: JDK 17 / Android SDK 36 are **absent** (`BLOCKED` for running `122/122` native tests or `lintDebug`), `0` `.apk` binaries exist locally on disk, Gofile `https://gofile.io/d/hOSD9Z7w` download-back is **`UNVERIFIED`**, and `/tmp/cairn-release.keystore` is absent. Canonical truth: [`docs/CURRENT_ARCHITECTURE.md`](CURRENT_ARCHITECTURE.md), [`docs/CURRENT_TESTING.md`](CURRENT_TESTING.md), [`docs/CURRENT_ANDROID_RELEASE.md`](CURRENT_ANDROID_RELEASE.md).
+
 Last Updated: 2026-11-27 (Ink & Ember Final Cohesion + R8 Release Build #36 — `"compiled and tested here"`)  
 Target Visible App Name: **Cairn** (`Tagline: Small stones, steady days.`)  
 Working Repo / Project Name: Self-Care Hero (`native/` Kotlin + Jetpack Compose)  

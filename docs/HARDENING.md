@@ -1,8 +1,11 @@
 # HARDENING.md — Self-Care Hero Native Hardening Scoreboard
 
+> **HISTORICAL — not current source of truth (`DOCUMENTED-CONFLICT`, reconciled 2026-11-29):**  
+> Preserved historical Chunk 1–3 hardening scoreboard (`versionCode = 5`, `versionName = "3.0.0-cairn-research"`, `73/73` tests, citing archived `docs/ANDROID_PLAYBOOK.md` and `docs/ARCHITECTURE.md` -> `docs/archive/docs-legacy/`). Current `native/` build identity is `io.github.mobinis.cairn`, `versionCode = 36`, `versionName = "3.5.0"`. Canonical truth: [`docs/CURRENT_ANDROID_RELEASE.md`](CURRENT_ANDROID_RELEASE.md), [`docs/CURRENT_ALARM_SAFETY.md`](CURRENT_ALARM_SAFETY.md), and [`docs/CURRENT_DATA_AND_MIGRATIONS.md`](CURRENT_DATA_AND_MIGRATIONS.md).
+
 Last updated: 2026-11-26 (Batch 1+2 + Batch 3 Science/Research Parity + PL-02 App Shortcuts logged in `docs/sessions/2026-11-26_audit-and-parity-port.md` — `"compiled and tested here"`, zero alarm changes)
 Target module: `native/` (`applicationId = "io.github.mobinis.cairn"`, `minSdk = 26`, `compileSdk = 36`, `targetSdk = 36`, `versionCode = 5`, `versionName = "3.0.0-cairn-research"`)
-Reference playbook: `docs/ANDROID_PLAYBOOK.md`
+Reference playbook: `docs/ANDROID_PLAYBOOK.md` (archived under `docs/archive/docs-legacy/ANDROID_PLAYBOOK.md`)
 
 Status values used in this scoreboard:
 - `done+tested` — implemented, compiled, and unit-tested in JVM

@@ -1,5 +1,8 @@
 # Ink & Ember Cohesion Progress Ledger
 
+> **DOCUMENTED-CONFLICT & UNVERIFIED NOTICE (2026-11-29):**  
+> Preserved historical Chunk 0–4 ledger. See [`docs/CURRENT_TESTING.md`](CURRENT_TESTING.md) and [`docs/CURRENT_ANDROID_RELEASE.md`](CURRENT_ANDROID_RELEASE.md) for current facts. In particular: the audit table below stopped updating at Chunk 3, native `122/122` tests are **`BLOCKED`** locally (no JDK/SDK), `0` `.apk` files exist locally on disk, and `expensive-device-reality-audit.test.ts` now passes `23/23` after `OPEN-002` removed stale ZIP bloat from `app/src/main/assets/web`.
+
 Tracks implementation progress, automated audit counts, safety checks, and Chromium browser QA across chunks for the **Ink & Ember** UI/UX redesign (`implementation_plan (2).md`, canonical tokens in `docs/DESIGN_TOKENS.md`).
 
 ---

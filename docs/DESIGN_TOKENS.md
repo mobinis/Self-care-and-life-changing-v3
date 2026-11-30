@@ -1,8 +1,9 @@
 # Cairn — Ink & Ember Design Tokens
 
-**Status:** Canonical UI Token Specification  
+**Status:** Canonical UI Token Specification (`src/` web CSS tokens)  
 **Applies To:** All unlocked web screens, components, sheets, modals, and charts (`src/`).  
-**Excluded (Locked):** The 7 protected alarm/native files (`scripts/verify-alarm-lock.mjs`) and `native/`.
+**Excluded (Locked):** The 7 protected alarm/native files (`scripts/verify-alarm-lock.mjs`).  
+> **DOCUMENTED-CONFLICT Note (2026-11-29):** Line 5 originally excluded `native/`, which was later migrated to matching Ink & Ember palettes and 3 theme presets (`native/.../ui/theme/Color.kt` & `ThemePresets.kt`). See [`docs/CURRENT_ARCHITECTURE.md`](CURRENT_ARCHITECTURE.md).
 
 ---
 

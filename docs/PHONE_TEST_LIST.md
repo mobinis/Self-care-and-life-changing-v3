@@ -1,5 +1,7 @@
 # PHONE_TEST_LIST.md — Real-Device Alarm Verification Checklist
 
+> **Consolidation Note (2026-11-29):** Quick 14-scenario physical-device alarm checklist (complementary to the broader master checklist [`docs/PHONE_TEST_CHECKLIST.md`](PHONE_TEST_CHECKLIST.md)). All 14 checks remain **`BLOCKED` (`needs phone test`)** until run on a real Android phone. See [`docs/CURRENT_TESTING.md`](CURRENT_TESTING.md).
+
 Run these 14 checks on a physical Android phone once an APK is installed. Every test should be verified with both **Normal Reminder** and **🚨 Hard Lockscreen Alarm** modes where applicable, using the **Alarms & Reminders -> Health Check** diagnostics & **Copy Log** button to record any failure.
 
 | # | Scenario | How to Test on Phone | Expected Result | Status |

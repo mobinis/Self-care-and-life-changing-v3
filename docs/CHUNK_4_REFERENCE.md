@@ -1,5 +1,8 @@
 # CHUNK_4_REFERENCE.md — Cairn Requirements, Architecture, Changes & Maintainer Guide
 
+> **DOCUMENTED-CONFLICT & UNVERIFIED NOTICE (2026-11-29):**  
+> Preserved Chunk 4 reference. Note that OpenJDK 17 and Android SDK 36 are **absent** in this container (`BLOCKED` for Gradle/APK steps), `0` `.apk` files exist locally, and `npm run verify:all` omits `tests/audit/expensive-device-reality-audit.test.ts` (which currently fails `22/23` on frozen `app/src/main/assets/web` ZIP bloat). Canonical truth: [`docs/CURRENT_TESTING.md`](CURRENT_TESTING.md) & [`docs/CURRENT_ANDROID_RELEASE.md`](CURRENT_ANDROID_RELEASE.md).
+
 Last Updated: 2026-11-27  
 App Name: **Cairn** (*Small stones, steady days.*)  
 Package ID: `io.github.mobinis.cairn` • Version: `3.5.0` (`versionCode = 36`)
