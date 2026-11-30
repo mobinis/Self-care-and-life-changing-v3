@@ -10,6 +10,7 @@ coverage/
 local.properties
 *.apk
 *.keystore
+.local-signing/
 debug.keystore*
 .github/
 

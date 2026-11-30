@@ -126,3 +126,29 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
 - Verified `npm run verify:alarm-lock` (**7/7**), `npm test` (**315/315**), `npm run lint` (**0 errors**), `npm run build` (**PASS**), `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts` (**23/23 PASS**), `GET /api/apk-status` (`200 OK`, consistent), `git diff --no-index --check` (0 whitespace/conflict errors after fixing trailing EOF newline in `mirrors.json`), and zero protected source/native/test modifications.
 - Note on mistakes/incidents during Part 2: Initial `mirrors.json` write introduced one trailing blank EOF line flagged by `git diff --no-index --check` (fixed immediately with `replace_file_content`), and two broad `grep` scans across `app/src/main/assets/web` minified bundles timed out slowly and were replaced with targeted non-binary `grep` exclusions.
 
+---
+
+## Session 2026-11-29 (Part 3) — Final Clean-Baseline Checkpoint (`OPEN-001` Option B & `OPEN-004`)
+
+### 1. Upstream Provenance Update (`CONFIRMED`)
+- Verified via fresh read-only clone `/tmp/repo-verify`: upstream `origin/main` advanced to **`cdbb6f9579cf13aa34808f44ed1269fa2454cf0d`** (`2026-11-30 10:08:51 +0600`, `docs: add reconciliation notices to documentation`), meaning Parts 1 & 2 cleanup changes are already committed & pushed upstream.
+- `/app/applet` still has **no `.git`**; `/tmp/` from the earlier session was cleared by container sleep/resume while `/app/applet` persisted intact.
+
+### 2. `OPEN-001: Option B` — Permanent Release Keystore Outside `/tmp/`
+- **Created (gitignored, local-only):**
+  - Directory `/app/applet/.local-signing/` (`chmod 700`)
+  - Keystore `/app/applet/.local-signing/cairn-release.keystore` (`chmod 600`, `2,734` B, `PKCS12`, RSA-2048, `keyAlias = cairn_release`, DN `CN=Cairn, OU=Mobile, O=Cairn, L=Online, C=US`, valid `Nov 30 04:11:05 2026 GMT` – `Apr 17 04:11:05 2054 GMT`, serial `3DBE89BDDCD18DEEED3CB4A03161B025CC4A2776`, file SHA-256 `baca88eaeefbc2e9bf8f4b11ff31b8025214c3b548b7c5583e1599171807f9c8`)
+  - **Certificate SHA-256 Fingerprint:** `D9:15:9D:33:C6:C0:A6:3B:00:22:5B:5B:1C:78:40:CE:C4:41:C6:08:FA:DA:EA:B1:37:23:2F:9C:98:4C:E9:72` (`d9159d33c6c0a63b00225b5b1c7840cec441c608fadaeab137232f9c984ce972`)
+  - Credentials file `/app/applet/.local-signing/.env.release-signing` (`chmod 600`, zero secrets logged or placed in Git).
+- **Updated `.gitignore`:** Added `.local-signing/` alongside existing `*.keystore` and `.env*` ignores.
+- **Updated `scripts/build_native_signed_apk.sh`:** Removed hardcoded `/tmp/cairn-release.keystore`, removed hardcoded password from Git, sources `.local-signing/.env.release-signing` or `RELEASE_KEYSTORE_*` env vars, and **exits `1` without auto-generating** if the keystore is missing.
+- **Tooling note:** Generated via `openssl 3.0.22` (`AES-256-CBC` + `HmacSHA256` PKCS12, JDK 17 compatible) because `keytool`/JDK 17 is absent; verified readable via `openssl pkcs12 -info -noout`. Actual APK signing remains **`BLOCKED`** without JDK 17 + Android SDK 36.
+
+### 3. `OPEN-004` — Sole Canonical `npm` & `bun.lock` Deletion
+- Confirmed `0` references to `bun`, `bun.lock`, or `bunx` across `src/`, `native/`, `tests/`, `.github/`, `scripts/`, `package.json`, `server.js`, `vite.config.ts`, `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`.
+- **Deleted:** `/bun.lock` (`179,333` B; local pre-deletion SHA-256 `0aef9eaac45002a9ffc7028aa09f38d02d6bc78daa1c89fb7ecd41f577bc1db1`; upstream `cdbb6f95`/`1feaf906` SHA-256 `46832a4e20c832c4288f9244e93f77b547626146ce1e03e079e15ad57f6ead42`).
+- **Kept:** `package-lock.json` (`176,897` B, SHA-256 `2562b47649866465fd240c89f4a5dee319e5702385155d87198c8b4f52139e70`).
+- **Updated:** `README.md` (`npm ci` setup instruction), `docs/CURRENT_{TESTING,ANDROID_RELEASE,REPOSITORY_STRUCTURE,KNOWN_LIMITATIONS}.md`, all `AI_*.md`, and added `AI_SESSION_LOGS/2026-11-29_2015_final-clean-baseline-checkpoint.md`.
+- **Rollback path for `bun.lock`:** Restore upstream `cdbb6f95` `bun.lock` (`git checkout cdbb6f95 -- bun.lock`, SHA-256 `46832a4e...`) or regenerate locally with Bun (`bun install --lockfile-only`).
+
+

@@ -34,17 +34,29 @@ fi
 
 export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
 
-echo "=== 3. Ensuring Release Keystore ==="
-KEYSTORE_PATH="/tmp/cairn-release.keystore"
-KEYSTORE_PASS="cairn_release_store_2026"
-KEY_ALIAS="cairn_release"
+echo "=== 3. Verifying Permanent Release Keystore ==="
+LOCAL_SIGNING_ENV=".local-signing/.env.release-signing"
+if [ -f "$LOCAL_SIGNING_ENV" ]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$LOCAL_SIGNING_ENV"
+  set +a
+fi
+
+KEYSTORE_PATH="${RELEASE_KEYSTORE_PATH:-.local-signing/cairn-release.keystore}"
+KEY_ALIAS="${RELEASE_KEY_ALIAS:-cairn_release}"
+KEYSTORE_PASS="${RELEASE_KEYSTORE_PASSWORD:-}"
+KEY_PASS="${RELEASE_KEY_PASSWORD:-$KEYSTORE_PASS}"
 
 if [ ! -f "$KEYSTORE_PATH" ]; then
-  echo "Generating PKCS12 release keystore at $KEYSTORE_PATH..."
-  keytool -genkeypair -v -keystore "$KEYSTORE_PATH" -storetype PKCS12 \
-    -keyalg RSA -keysize 2048 -validity 10000 -alias "$KEY_ALIAS" \
-    -dname "CN=Cairn, OU=Mobile, O=Cairn, L=Online, S=Online, C=US" \
-    -storepass "$KEYSTORE_PASS" -keypass "$KEYSTORE_PASS"
+  echo "ERROR: Permanent release keystore not found at $KEYSTORE_PATH." >&2
+  echo "Refusing to auto-generate a replacement keystore (OPEN-001 Option B policy)." >&2
+  exit 1
+fi
+
+if [ -z "$KEYSTORE_PASS" ] || [ -z "$KEY_PASS" ]; then
+  echo "ERROR: RELEASE_KEYSTORE_PASSWORD / RELEASE_KEY_PASSWORD must be provided via env or $LOCAL_SIGNING_ENV." >&2
+  exit 1
 fi
 
 echo "=== 4. Compiling Native Compose Release & Debug APKs ==="
@@ -54,7 +66,7 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 export RELEASE_KEYSTORE_PATH="$KEYSTORE_PATH"
 export RELEASE_KEYSTORE_PASSWORD="$KEYSTORE_PASS"
 export RELEASE_KEY_ALIAS="$KEY_ALIAS"
-export RELEASE_KEY_PASSWORD="$KEYSTORE_PASS"
+export RELEASE_KEY_PASSWORD="$KEY_PASS"
 
 ./native/gradlew -p native assembleRelease assembleDebug --no-daemon --console=plain
 

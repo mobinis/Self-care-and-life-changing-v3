@@ -11,7 +11,7 @@ Status: **Canonical Current Source of Truth** (`CONFIRMED` on 2026-11-29)
 | `src/` | Maintained **Web PWA & React Preview** (`React 19`, `TS`, `Vite 6`, `Tailwind v4`, `STORAGE_VERSION = 23`) | `PRESERVE` (`7` alarm-locked files strictly `PROTECTED`) |
 | `native/` | Official **Native Kotlin + Jetpack Compose Android App** (`io.github.mobinis.cairn`, `versionCode = 36`, Room v4, AlarmManager) | `PROTECTED` (`alarms/`, `data/`, `domain/`, `AndroidManifest.xml`, `build.gradle.kts`, `debug-only.keystore`) |
 | `tests/` | Web unit & parity tests (`43` files, `315` passing tests) + static reality audit (`tests/audit/expensive-device-reality-audit.test.ts`) | `PRESERVE` / `PROTECTED` |
-| `scripts/` | `verify-alarm-lock.mjs` (`PROTECTED`), `build_native_signed_apk.sh`, `generate-icons.js`, disabled `build_real_apk.sh`, updated `package_deliverables.py` (no longer writes to `app/`) | `PRESERVE` |
+| `scripts/` | `verify-alarm-lock.mjs` (`PROTECTED`), `build_native_signed_apk.sh` (updated for `.local-signing/` + no auto-regeneration), `generate-icons.js`, disabled `build_real_apk.sh`, updated `package_deliverables.py` (no longer writes to `app/`) | `PRESERVE` |
 | `.github/workflows/` | `web.yml` (Node tests/lint/build; `npm ci` now backed by `package-lock.json`), `native.yml` (JDK 17 + SDK 36 debug CI), `build-apk.yml` (disabled guard) | `PRESERVE` / `PROTECTED` |
 | `public/` | Active PWA icons, standalone HTML tools, `/public/downloads/` (reconciled `mirrors.json`, active v3.5.0 ZIPs + `.sha256`, Build-36 `.apk.sha256` sidecars), `/public/assets/aistudio/` attachments | `PRESERVE` (legacy duplicate ZIPs removed under `OPEN-005`) |
 | `docs/` | Canonical `CURRENT_*` source-of-truth docs, active brand/research/QA specs, `sessions/` append-only logs, `archive/` historical records | Active docs `PRESERVE`/`RECONCILE`; legacy docs under `docs/archive/` |
@@ -20,7 +20,8 @@ Status: **Canonical Current Source of Truth** (`CONFIRMED` on 2026-11-29)
 | `app/` | Legacy Kotlin/Compose `WebViewAssetLoader` wrapper (`com.aistudio.selfcarehero.kzpvqw`, `v2.5.0`; stale ZIP bloat removed from `assets/web/`; local `google-services.json` retained because `app/build.gradle.kts:6` applies `libs.plugins.google.services`) | Frozen skeleton (`OPEN-002` staged cleanup done; do not remove `app/` yet) |
 | `android/` | Legacy Capacitor 8.6 Java wrapper (`com.bloomquest.app`, `v3.4.0`, disabled in `build-apk.yml`) | Frozen legacy (`OPEN-003` — keep frozen, do not delete yet) |
 | Root `build.gradle.kts`, `settings.gradle.kts`, `gradle*`, `capacitor.config.ts` | Legacy root Gradle & Capacitor tooling tied to `:app` and `android/` | Frozen legacy (`OPEN-003` — keep frozen) |
-| `package-lock.json` & `bun.lock` | **`package-lock.json`** is canonical for `npm ci` (`OPEN-004`); `bun.lock` (`179 KB`, differs locally from `1feaf906`) is temporarily retained until references & diff are reviewed before any removal | `package-lock.json` canonical; `bun.lock` pending removal review |
+| `package-lock.json` (`bun.lock` removed) | **`package-lock.json`** is the sole canonical lockfile (`npm` / `npm ci`, `OPEN-004`); unused `bun.lock` deleted (`0aef9eaa...` local / `46832a4e...` upstream) | `npm` + `package-lock.json` canonical |
+| `.local-signing/` (gitignored, local-only) | Permanent PKCS12 release keystore `cairn-release.keystore` + `.env.release-signing` (`OPEN-001` Option B) | **NEVER COMMIT / NEVER PACKAGE** |
 | `AI_*` & `AI_SESSION_LOGS/` | Cross-session continuity contract, state snapshot, ownership map, test evidence, change ledger, decision log, blockers, cleanup report | Canonical continuity layer (`Cross-Session AI Handoff Protocol`) |
 
 ---

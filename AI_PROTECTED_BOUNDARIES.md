@@ -26,11 +26,11 @@ Status: **Protected Boundaries Register** (`PROTECTED` — untouched during repo
 ## 3. Protected Build Identity, Tests, CI & Frozen Legacy Roots
 
 - **App Identity (`native/app/build.gradle.kts`):** `applicationId = "io.github.mobinis.cairn"`, `namespace = "com.selfcarehero.nativeapp"`, `versionCode = 36`, `versionName = "3.5.0"`, `minSdk = 26`, `compileSdk = 36`, `targetSdk = 36`, `native/debug-only.keystore`.
-- **Tests, Scripts & CI:** `tests/*.test.ts`, `tests/audit/expensive-device-reality-audit.test.ts`, `native/app/src/test/**`, `.github/workflows/{web,native,build-apk}.yml`, `scripts/verify-alarm-lock.mjs`, `scripts/build_native_signed_apk.sh`. (`scripts/package_deliverables.py` updated strictly under approved `OPEN-002` so it no longer writes to `app/`.)
-- **Frozen / Retained Areas:** `app/` skeleton + local `app/google-services.json`, `android/`, root Gradle/Capacitor config (`OPEN-003`), `bun.lock` (`OPEN-004` pending diff review), active `public/downloads/` v3.5.0 ZIPs + `.sha256` + Build-36 checksums (`mirrors.json` updated under `OPEN-005`), `public/assets/aistudio/**`.
+- **Tests, Scripts & CI:** `tests/*.test.ts`, `tests/audit/expensive-device-reality-audit.test.ts`, `native/app/src/test/**`, `.github/workflows/{web,native,build-apk}.yml`, `scripts/verify-alarm-lock.mjs`. (`scripts/package_deliverables.py` stopped writing to `app/` under `OPEN-002`; `scripts/build_native_signed_apk.sh` enforces `.local-signing/cairn-release.keystore` without auto-regeneration under `OPEN-001` Option B.)
+- **Frozen / Local-Only Paths:** `app/` skeleton + local `app/google-services.json`, `android/`, root Gradle/Capacitor config (`OPEN-003`), `.local-signing/` permanent keystore & credentials (gitignored, never commit), active `public/downloads/` v3.5.0 ZIPs + `.sha256` + Build-36 checksums, `public/assets/aistudio/**`.
 
 ---
 
 ## 4. Verification of Boundary Integrity
 
-- Cleanup & approved `OPEN-002`–`OPEN-005` resolutions modified **0** files inside `src/`, `native/app/`, `tests/`, `.github/`, `android/`, or protected alarm/persistence/migration/backup/signing files (`CONFIRMED` via `diff -rq` against upstream `1feaf906` and `npm run verify:alarm-lock`).
+- Cleanup & approved `OPEN-001`–`OPEN-005` resolutions modified **0** files inside `src/`, `native/app/`, `tests/`, `.github/`, `android/`, or protected alarm/persistence/migration/backup/signing-config source files (`CONFIRMED` via `diff -rq` against upstream `cdbb6f95` and `npm run verify:alarm-lock`).

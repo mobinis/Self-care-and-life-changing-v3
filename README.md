@@ -55,6 +55,9 @@ An offline-first, science-grounded mindful self-care, habit progression, deep wo
 ## Development & Verification Commands
 
 ```bash
+# Install canonical npm dependencies reproducibly
+npm ci
+
 # Verify protected alarm-lock file checksums (7/7 files)
 npm run verify:alarm-lock
 

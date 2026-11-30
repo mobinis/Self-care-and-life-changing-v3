@@ -6,9 +6,9 @@ Status: **Canonical Current Source of Truth** (`CONFIRMED` from direct execution
 
 ## 1. Environment Reality in This Workspace
 
-- **Node.js:** `v22.23.5` (`npm 10.9.9`, `bun` present, `python3` present, `node_modules/` installed) — `CONFIRMED`.
+- **Node.js:** `v22.23.5` (`npm 10.9.9` is the sole canonical package manager, `python3` present, `node_modules/` installed) — `CONFIRMED`.
 - **Java / Android SDK:** `JAVA_HOME` empty, `java`/`javac`/`gradle`/`adb`/`apksigner` **NOT installed**, `ANDROID_HOME`/`ANDROID_SDK_ROOT` empty — `CONFIRMED` (`BLOCKED` for all native Gradle & APK verification).
-- **Git / Lockfiles:** No `.git` inside `/app/applet`; **`package-lock.json` is now canonical** for `npm ci` (`OPEN-004`); `bun.lock` (`179 KB`) is retained temporarily until its diff & references are reviewed before deletion.
+- **Git / Lockfiles:** No `.git` inside `/app/applet` (upstream `origin/main` at `cdbb6f95`); **`package-lock.json` is the sole canonical lockfile** (`npm ci`); `bun.lock` removed (`OPEN-004`).
 
 ---
 

@@ -1,88 +1,64 @@
 # AI Cleanup Final Report — BloomQuest / Cairn (v3.5.0)
 
-Completed: 2026-11-29 (Including Controlled Resolutions for `OPEN-001`–`OPEN-005`)  
+Completed: 2026-11-29 (Final Clean-Baseline Checkpoint — `OPEN-001` Option B through `OPEN-005`)  
 Governing Specs: `Whole_Repository_Cleanup_and_Organization___Master` (`c717a822`) & `Cross-Session AI Handoff Protocol` (`fcb4f35f`)
 
 ---
 
-## 1. Git & Workspace Identity
+## 1. Git, Workspace & Snapshot Preservation Identity
 
-- **Upstream Repository:** `https://github.com/mobinis/Self-care-and-life-changing-v3.git` (`CONFIRMED`)
-- **Starting State:** Workspace `/app/applet` lacks `.git` (`fatal: not a git repository`). External clean clone `/tmp/repo-4acb002` verified `/app/applet` matched `origin/main` `1feaf9062557009e694567e3ac72534200c5f70c` (`2026-11-29`, 143 files changed vs audited `4acb002a7d874002e47889840411d3874b7ab7e8`) plus pre-existing local diffs (`bun.lock`, local-only `app/google-services.json`, 3 absent large ZIPs). Saved in `/AI_CLEANUP_START_STATE.md`.
-- **Ending State:** Zero git commits/pushes made (no `.git` in `/app/applet`; prohibited by instructions). **Zero protected source (`src/`), native (`native/app/`), test (`tests/`), CI (`.github/`), alarm, migration, backup, or identity files modified.** `dist/` is populated from `npm run build` (gitignored).
-
----
-
-## 2. Exact File Inventory of Cleanup & Resolution Actions
-
-### A. Created Canonical, Lockfile & Continuity Files (`22` files)
-- **Canonical Lockfile (`1`):** `package-lock.json` (`176,897` B, `npm install --package-lock-only`, verified with `npm ci`)
-- **Canonical Current Truth (`7`):** `docs/CURRENT_ARCHITECTURE.md`, `docs/CURRENT_TESTING.md`, `docs/CURRENT_ANDROID_RELEASE.md`, `docs/CURRENT_ALARM_SAFETY.md`, `docs/CURRENT_DATA_AND_MIGRATIONS.md`, `docs/CURRENT_REPOSITORY_STRUCTURE.md`, `docs/CURRENT_KNOWN_LIMITATIONS.md`
-- **Archive Index (`1`):** `docs/archive/INDEX.md`
-- **Root Continuity & Session Logs (`13`):** `AI_CLEANUP_START_STATE.md`, `AI_CLEANUP_INVENTORY.md`, `AI_PROJECT_CONTRACT.md`, `AI_CURRENT_STATE.md`, `AI_PROTECTED_BOUNDARIES.md`, `AI_FILE_OWNERSHIP_MAP.md`, `AI_TEST_EVIDENCE.md`, `AI_CHANGE_LEDGER.md`, `AI_DECISION_LOG.md`, `AI_BLOCKERS_AND_UNKNOWNs.md`, `AI_CLEANUP_FINAL_REPORT.md`, `AI_SESSION_LOGS/2026-11-29_1124_repository-cleanup.md`, `AI_SESSION_LOGS/2026-11-29_1200_cleanup-decisions-resolution.md`
-
-### B. Modified Authorized Files (`2` operational files + reconciled `.md` docs)
-- **Operational (`2`):**
-  - `scripts/package_deliverables.py` (`OPEN-002`: removed `sync_native_web_assets()` / `native_web_dir` writes into `app/`)
-  - `public/downloads/mirrors.json` (`OPEN-005`: set `localApkAvailable: false`, `localDebugApkAvailable: false`, `mirrors: []`, removed stale absent APK and unverified Gofile entries)
-- **Reconciled Documentation (`13` files from Part 1, refreshed for `OPEN-002`–`OPEN-005`):** `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/README.md`, `docs/DESIGN_TOKENS.md`, `docs/FUTURE_AI_PLAYBOOK.md`, `docs/SESSION_HANDOFF.md`, `docs/COHESION_PROGRESS.md`, `docs/FEATURE_AND_IDEA_LEDGER.md`, `docs/ANDROID_COMPLETENESS.md`, `docs/CHUNK_4_REFERENCE.md`, `docs/PHONE_TEST_LIST.md`, `docs/HARDENING.md`
-
-### C. Moved to Historical Archive (`56` files, **56/56** byte-identical SHA-256 verified in `docs/archive/INDEX.md`)
-- `docs/archive/root-docs/` (`29` historical root `.md`/`.txt` files)
-- `docs/archive/docs-legacy/` (`9` legacy `docs/` & `docs/engineering/` files)
-- `docs/archive/v5_specs/` (`3` v5 spec/audit files)
-- `docs/archive/prompts/` (`2` files from `extracted_prompt/`)
-- `docs/archive/screenshots/` (`6` root QA `.png` captures)
-- `docs/archive/release-checksums/` (`7` orphan historical `.apk.sha256` sidecars)
-
-### D. Deleted Clutter & Bloat (`47` files total; exact hashes & sizes in `AI_CHANGE_LEDGER.md`)
-- **Part 1 Generated Clutter (`30` files):** `dev-dist/` (`3`), `build_apk_tmp/` (`26`), `native/.kotlin/` (`1`)
-- **Part 2 `OPEN-002` `app/src/main/assets/web` Bloat (`12` files):** `bloomquest-release.zip`, `downloads/*` (`6`), `assets/aistudio/*.zip` (`5`); `app/` skeleton & `app/google-services.json` preserved
-- **Part 2 `OPEN-005` Unreferenced Legacy Duplicate ZIPs (`5` files):** `bloomquest-dist-web.zip`, `public/bloomquest-release.zip`, `public/downloads/bloomquest-release.zip`, `public/downloads/BloomQuest-Restored-Checkpoint-Android.zip`, `public/downloads/android_fix_patch.zip`
+- **Workspace Path:** `/app/applet`
+- **Local `.git` Directory:** **Absent** (`git status` -> `fatal: not a git repository`).
+- **Upstream Remote & Commits:** `https://github.com/mobinis/Self-care-and-life-changing-v3.git` (`origin/main`) is at **`cdbb6f9579cf13aa34808f44ed1269fa2454cf0d`** (`2026-11-30 10:08:51 +0600`, `docs: add reconciliation notices to documentation`), which already committed and pushed Parts 1 & 2 of this cleanup. Prior references: `1feaf9062557009e694567e3ac72534200c5f70c` (pre-cleanup) and `4acb002a7d874002e47889840411d3874b7ab7e8` (original audit).
+- **Committed / Pushed State:** Parts 1 & 2 cleanup changes are committed & pushed at `cdbb6f95`. **This final checkpoint's delta (`OPEN-001` Option B, `OPEN-004` `bun.lock` removal, `.gitignore`, `scripts/build_native_signed_apk.sh`, doc/continuity updates) is NOT committed or pushed yet.**
+- **Platform Checkpoint Recoverability:** AI Studio platform preserves `/app/applet` workspace files across session resumptions (`CONFIRMED` after prior container sleep cleared `/tmp/` while keeping `/app/applet`), **and** `.local-signing/` should be additionally backed up offline because it is intentionally excluded from Git.
+- **Exact Safe Git Preservation Methods (Without Overwriting `/app/applet`):**
+  1. **AI Studio GitHub Sync (Platform Mechanism):** Review the changed-file list & diff below, then trigger **Sync / Save to GitHub** in AI Studio (same flow that created `cdbb6f95`). `.local-signing/` is ignored by `.gitignore` (`*.keystore`, `.env*`, `.local-signing/`).
+  2. **Clean-Clone Overlay Commit (`git` CLI):** Clone `cdbb6f95` into a separate temporary directory (never deleting `/app/applet`), mirror tracked workspace changes into that clone, `git rm -f bun.lock`, verify `git status` and `git diff --cached` show zero `.local-signing/` secrets, `git commit`, inspect `git show --stat`, and `git push origin main` ONLY after owner diff approval.
+  3. **Offline Patch Snapshot:** Generate `diff -ruN` against `/tmp/repo-verify` (`cdbb6f95`) excluding `node_modules/`, `dist/`, `.local-signing/`, and pre-existing absent upstream ZIPs so any clean clone can apply it deterministically.
 
 ---
 
-## 3. Resolution Status of `OPEN-001` Through `OPEN-005`
+## 2. Exact File Inventory Across Whole Cleanup & Final Checkpoint
 
-| ID | Topic | Resolution Applied | Remaining Status |
+### A. Delta Since `cdbb6f95` (`origin/main` Current Commit — Final Session)
+- **Changed:** `.gitignore`, `scripts/build_native_signed_apk.sh`, `README.md`, `docs/CURRENT_{TESTING,ANDROID_RELEASE,REPOSITORY_STRUCTURE,KNOWN_LIMITATIONS}.md`, `AI_{CURRENT_STATE,CHANGE_LEDGER,DECISION_LOG,BLOCKERS_AND_UNKNOWNs,TEST_EVIDENCE,CLEANUP_FINAL_REPORT,FILE_OWNERSHIP_MAP,PROTECTED_BOUNDARIES}.md`
+- **Added (Tracked):** `AI_SESSION_LOGS/2026-11-29_2015_final-clean-baseline-checkpoint.md`
+- **Added (Local-Only Gitignored, Never Commit):** `.local-signing/cairn-release.keystore` (`2,734` B), `.local-signing/.env.release-signing` (`chmod 600`)
+- **Deleted:** `bun.lock` (`179,333` B, local SHA-256 `0aef9eaa...` / upstream `46832a4e...`)
+- **Moved:** `0` in final session (`56` moved previously in `cdbb6f95`)
+
+### B. Cumulative Summary Since Pre-Cleanup `1feaf906` Baseline
+- **Added (`23` tracked + `2` gitignored local signing files):** `package-lock.json`, `7` `docs/CURRENT_*.md`, `docs/archive/INDEX.md`, `11` root `AI_*.md`, `3` `AI_SESSION_LOGS/*.md` (plus `.local-signing/*` gitignored).
+- **Changed (`17` files):** `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/README.md`, `docs/DESIGN_TOKENS.md`, `docs/FUTURE_AI_PLAYBOOK.md`, `docs/SESSION_HANDOFF.md`, `docs/COHESION_PROGRESS.md`, `docs/FEATURE_AND_IDEA_LEDGER.md`, `docs/ANDROID_COMPLETENESS.md`, `docs/CHUNK_4_REFERENCE.md`, `docs/PHONE_TEST_LIST.md`, `docs/HARDENING.md`, `scripts/package_deliverables.py`, `scripts/build_native_signed_apk.sh`, `public/downloads/mirrors.json`, `.gitignore`.
+- **Moved (`56` archived files, 56/56 SHA-256 verified):** All paths logged in `docs/archive/INDEX.md`.
+- **Deleted (`48` files):** `dev-dist/` (`3`), `build_apk_tmp/` (`26`), `native/.kotlin/` (`1`), `app/src/main/assets/web` ZIP bloat (`12`), unreferenced legacy duplicate ZIPs (`5`), and `bun.lock` (`1`).
+
+---
+
+## 3. Final Resolution Status (`OPEN-001` – `OPEN-005`)
+
+| ID | Topic | Final Resolution | Remaining State |
 |---|---|---|---|
-| `OPEN-001` | Release Keystore | Prompt left `[CHOOSE ONE: A. / B. / C.]` unselected; **0** signing changes made | **`NEEDS DECISION` / `BLOCKED`** |
-| `OPEN-002` | Legacy `app/` Root | Staged bloat removed (`12` files) + `package_deliverables.py` fixed; `app/` skeleton & `google-services.json` preserved (used by `app/build.gradle.kts:6`) | **Staged Done** (full removal deferred) |
+| `OPEN-001` | Release Signing (Option B) | Generated one permanent PKCS12 keystore outside `/tmp/` (`.local-signing/cairn-release.keystore`), cert SHA-256 `D9:15:9D:33:C6:C0:A6:3B:00:22:5B:5B:1C:78:40:CE:C4:41:C6:08:FA:DA:EA:B1:37:23:2F:9C:98:4C:E9:72`; `.local-signing/` gitignored; `build_native_signed_apk.sh` refuses auto-regeneration | **Resolved locally** (APK build/signing **`BLOCKED`** without JDK 17/SDK 36) |
+| `OPEN-002` | Legacy `app/` Root | `12` bloat files deleted, `package_deliverables.py` fixed; skeleton + `google-services.json` kept frozen | **Staged Done** (full removal deferred) |
 | `OPEN-003` | Legacy `android/` Root | Kept `android/` and root Capacitor/Gradle files frozen and untouched | **Frozen (`CONFIRMED`)** |
-| `OPEN-004` | Package Manager | Generated `package-lock.json` (`npm` canonical) & verified `npm ci`; kept `bun.lock` temporarily for diff review | **Lockfile Added** (`bun.lock` removal pending review) |
-| `OPEN-005` | Archives & `mirrors.json` | Deleted `5` unreferenced legacy duplicate ZIPs, updated `mirrors.json`, kept active v3.5.0 ZIPs + `.sha256` sidecars | **Resolved** (active ZIP rebuild deferred) |
+| `OPEN-004` | Package Manager (`npm` Sole) | `package-lock.json` kept, `npm ci` documented & verified, `0` Bun refs in runtime/CI/build/release, `bun.lock` deleted | **Resolved (`CONFIRMED`)** |
+| `OPEN-005` | Archives & `mirrors.json` | Deleted `5` unreferenced duplicate ZIPs, updated `mirrors.json`, preserved active v3.5.0 ZIPs + `.sha256` | **Resolved** (active ZIP rebuild deferred) |
 
 ---
 
-## 4. Architecture Roots & Protected Status
+## 4. Final Verification Gate (`CONFIRMED` Green Web vs `BLOCKED` Native)
 
-- **Maintained Roots (`PROTECTED`):** `src/` (Web PWA) & `native/` (Official Kotlin/Compose Android App), plus `tests/`, `.github/workflows/`.
-- **Frozen Roots:** `app/` (skeleton + runtime assets + local `app/google-services.json`), `android/` (disabled Capacitor wrapper), root Gradle/Capacitor config, `bun.lock` (pending diff review).
-- **Protected Files Modified:** **0** (`CONFIRMED` via `diff -rq` against `1feaf906` and `verify:alarm-lock` `7/7 OK`).
-
----
-
-## 5. Final Verification Summary
-
-| Category | Executed / Checked | Result |
-|---|---|---|
-| **Clean Lockfile Install** | `npm ci --no-audit --no-fund` | **PASS (`560` packages, exit `0`)** (`CONFIRMED`) |
-| **Web Alarm Lock** | `npm run verify:alarm-lock` | **7 / 7 PASS** (`CONFIRMED`) |
-| **Web Unit & Parity Tests** | `npm test` (`43` files, `42` suites) | **315 / 315 PASS** (`CONFIRMED`) |
-| **TypeScript Lint / Typecheck** | `npm run lint` (`npx tsc --noEmit`) | **0 errors** (`CONFIRMED`) |
-| **Web Production Build** | `npm run build` (`tsc && vite build`) | **PASS (`22` precache entries)** (`CONFIRMED`) |
-| **Device Reality Static Audit** | `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts` | **23 / 23 PASS, 0 FAIL** (`CONFIRMED`) |
-| **Native Tests / Lint / APKs / Device** | `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`, Room `1->4`, `.scb` SAF, `androidTest`, physical phone QA | **`BLOCKED`** (missing JDK 17, Android SDK 36, `OPEN-001` keystore, Android device/emulator) |
+- **Web / Repo Checks (`CONFIRMED`):** `npm ci` PASS, `verify:alarm-lock` **7/7**, `npm test` **315/315**, `npm run lint` **0 errors**, `npm run build` **PASS**, `expensive-device-reality-audit.test.ts` **23/23**, Markdown link check **0 broken links**, protected-root diff **`0` unexpected diffs**, PKCS12 keystore readable via OpenSSL.
+- **Native Android / Device (`BLOCKED`):** `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`, release APK signing, Room `v1->v4` execution, `androidTest`, and physical-device QA remain **`BLOCKED`** (missing JDK 17, Android SDK 36, Android device/emulator, `schemas/1.json`, `androidTest/`).
 
 ---
 
-## 6. Complete Per-Phase Rollback Plan
+## 5. Exact Rollback Procedure
 
-- **Baseline Reference:** Upstream commit `1feaf9062557009e694567e3ac72534200c5f70c` (`https://github.com/mobinis/Self-care-and-life-changing-v3.git`, note local `bun.lock` & `app/google-services.json` pre-dated cleanup).
-- **Phase 1 Rollback (Docs & Banners):** Remove `docs/CURRENT_*.md` and restore modified `.md` files from `1feaf906`. Verify: `npm run verify:alarm-lock`.
-- **Phase 2 Rollback (Archive Moves):** Move all 56 files in `docs/archive/INDEX.md` back to `Original Path` and verify `sha256sum`.
-- **Phase 3 Rollback (Generated Clutter):** `npm run dev` restores `dev-dist/`; `./native/gradlew` restores `native/.kotlin/`; `git checkout 1feaf906 -- build_apk_tmp/` restores the 26 disabled staging files.
-- **Part 2 Rollback (`OPEN-002`–`OPEN-005`):**
-  - Remove `package-lock.json` (`bun.lock` was never deleted).
-  - Restore `scripts/package_deliverables.py`, `public/downloads/mirrors.json`, the 12 deleted `app/src/main/assets/web` files, and the 5 deleted legacy ZIPs from `1feaf906` (`/tmp/repo-4acb002`). Verify hashes against `AI_CHANGE_LEDGER.md`.
-- **Continuity Rollback:** Delete newly added `AI_*.md` and `AI_SESSION_LOGS/` files if reverting to pre-cleanup workspace.
+- **Rollback to `cdbb6f95` (undo final session only):**
+  1. Restore `.gitignore`, `scripts/build_native_signed_apk.sh`, `README.md`, `docs/CURRENT_*.md`, and `AI_*.md` from commit `cdbb6f95`; remove `AI_SESSION_LOGS/2026-11-29_2015_final-clean-baseline-checkpoint.md`.
+  2. Restore `bun.lock` from `cdbb6f95` (SHA-256 `46832a4e20c832c4288f9244e93f77b547626146ce1e03e079e15ad57f6ead42`) — or restore the local `0aef9eaa...` variant by running `bun install --lockfile-only` / applying its `@babel/*` diff.
+  3. **Do NOT delete `.local-signing/cairn-release.keystore` blindly** once used for any future release APK (`OPEN-001` Option B permanent policy); back it up offline before resetting `.local-signing/` if ever rolling back pre-release.
+- **Full rollback to `1feaf906`:** Revert Phases 1–3 (`docs/archive/INDEX.md` moves, `build_apk_tmp/`, `dev-dist/`, `native/.kotlin/`, 17 deleted ZIPs in `AI_CHANGE_LEDGER.md`, `package-lock.json`, `package_deliverables.py`, `mirrors.json`, and `AI_*` continuity files).

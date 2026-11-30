@@ -21,15 +21,16 @@ Status: **Canonical Current Source of Truth** (`CONFIRMED` from source & filesys
 
 ---
 
-## 2. Signing Configuration & Keystore Risk (`CONFIRMED` / `NEEDS DECISION`)
+## 2. Signing Configuration & Permanent Keystore (`OPEN-001` Option B — `CONFIRMED`)
 
 - **Debug Signing:** `native/debug-only.keystore` (`storePassword = "android"`, `keyAlias = "androiddebugkey"`, `keyPassword = "android"`, V1/V2/V3 enabled) is committed in the repository (`native/app/build.gradle.kts:57-66`).
-- **Release Signing:** `native/app/build.gradle.kts:52-80` activates `signingConfigs.release` only when `RELEASE_KEYSTORE_PATH` (or Gradle `RELEASE_STORE_FILE`) points to an existing keystore file.
-- **Ephemeral Keystore Risk (`DOCUMENTED-CONFLICT` / `NEEDS DECISION`):**
-  - `scripts/build_native_signed_apk.sh:38` hardcodes `KEYSTORE_PATH="/tmp/cairn-release.keystore"`.
-  - `/tmp/cairn-release.keystore` **does not exist** in this environment (`CONFIRMED`).
-  - Any future release APK built with a newly generated `/tmp/cairn-release.keystore` will have a **different signing certificate** than Build #36 (`5f21c4f5e93efdc3ce5e58bb75eae72b8710aa13e5b2a556fe4dc775ad4767df` as `REPORTED` in `mirrors.json`), breaking Android upgrade installs (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`).
-  - A persistent external release keystore policy is **`NEEDS DECISION`**.
+- **Release Signing:** `native/app/build.gradle.kts:52-80` activates `signingConfigs.release` when `RELEASE_KEYSTORE_PATH` (or Gradle `RELEASE_STORE_FILE`) points to an existing keystore file.
+- **Permanent Release Keystore Generated (`OPEN-001` Option B):**
+  - **Location (outside `/tmp/` and gitignored via `.local-signing/` + `*.keystore`):** `/app/applet/.local-signing/cairn-release.keystore` (`PKCS12`, RSA-2048, `keyAlias = cairn_release`, valid `2026-11-30` to `2054-04-17`, `2,734` B, file SHA-256 `baca88eaeefbc2e9bf8f4b11ff31b8025214c3b548b7c5583e1599171807f9c8`).
+  - **Certificate SHA-256 Fingerprint:** `D9:15:9D:33:C6:C0:A6:3B:00:22:5B:5B:1C:78:40:CE:C4:41:C6:08:FA:DA:EA:B1:37:23:2F:9C:98:4C:E9:72` (`d9159d33c6c0a63b00225b5b1c7840cec441c608fadaeab137232f9c984ce972`).
+  - **Credentials Hygiene:** Passwords exist **only** in `/app/applet/.local-signing/.env.release-signing` (`chmod 600`, gitignored by `.local-signing/` and `.env*`). Neither keystore nor passwords are placed in Git.
+  - **Upgrade Compatibility Note (Accepted):** Because Build #36 (`5f21c4f5...` as `REPORTED` historically) used an unpreserved `/tmp` keystore, existing Build #36 release installations may require one-time uninstall/reinstall before upgrading to future release APKs signed with this permanent keystore.
+  - **No Auto-Regeneration:** `scripts/build_native_signed_apk.sh` has been updated to use `.local-signing/cairn-release.keystore` / `RELEASE_KEYSTORE_PATH` and **refuses** to auto-generate a replacement keystore. Building/signing APKs remains **`BLOCKED`** here due to missing JDK 17 & Android SDK 36.
 
 ---
 
