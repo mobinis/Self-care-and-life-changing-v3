@@ -293,11 +293,81 @@ class FeynmanRecallParityTest {
     }
 
     @Test
-    fun nextActionGuidanceAndNextRecallSlotSuggestionWork() {
-        val newly = FeynmanEngine.buildCustomFeynmanTopic("Test Concept")
-        val guidance = FeynmanEngine.getRecallNextActionGuidance(newly, today)
-        assertTrue(guidance.isUrgent)
-        assertTrue(guidance.reviewStatusLabel.contains("Newly captured"))
+    fun learnStackLifecycleAndAllReviewChoicesTransitionDeterministically() {
+        val stack = listOf(
+            LearnItem(id = "ls_new", title = "New Stack", category = "concept", summary = "S", learnedDate = today),
+            LearnItem(id = "ls_fuzzy", title = "Fuzzy Stack", category = "bias", summary = "S", masteryRating = 1, teachBackCount = 1, nextReviewDue = "2026-12-04"),
+            LearnItem(id = "ls_due", title = "Due Stack", category = "communication", summary = "S", masteryRating = 2, teachBackCount = 1, nextReviewDue = today),
+            LearnItem(id = "ls_recalled", title = "Recalled Stack", category = "selfhelp", summary = "S", masteryRating = 2, teachBackCount = 1, nextReviewDue = "2026-12-06"),
+            LearnItem(id = "ls_mastered", title = "Mastered Stack", category = "islamic", summary = "S", masteryRating = 3, teachBackCount = 2, nextReviewDue = "2027-01-30")
+        )
+        val deck = FeynmanEngine.buildFeynmanTopicDeck(
+            learnedItems = emptyList(),
+            learnStack = stack,
+            recallAttempts = emptyList(),
+            localDateStr = today
+        ).associateBy { it.id }
+
+        assertEquals(RecallTopicStatus.NEWLY_CAPTURED, deck.getValue("ls_new").status)
+        assertEquals(RecallTopicStatus.NEEDS_REVIEW, deck.getValue("ls_fuzzy").status)
+        assertEquals(RecallTopicStatus.DUE, deck.getValue("ls_due").status)
+        assertEquals(RecallTopicStatus.RECALLED, deck.getValue("ls_recalled").status)
+        assertEquals(RecallTopicStatus.COMPLETED, deck.getValue("ls_mastered").status)
+
+        // Check all 5 review choices compute expected intervals
+        assertEquals(1, FeynmanEngine.computeSimpleNextReviewDate(FeynmanReviewChoice.SOON, today).intervalDays)
+        assertEquals("2026-12-02", FeynmanEngine.computeSimpleNextReviewDate(FeynmanReviewChoice.TOMORROW, today).nextReviewDate)
+        assertEquals("2026-12-04", FeynmanEngine.computeSimpleNextReviewDate(FeynmanReviewChoice.FEW_DAYS, today).nextReviewDate)
+        assertEquals("2026-12-08", FeynmanEngine.computeSimpleNextReviewDate(FeynmanReviewChoice.NEXT_WEEK, today).nextReviewDate)
+        assertEquals("2026-12-15", FeynmanEngine.computeSimpleNextReviewDate(FeynmanReviewChoice.LATER, today).nextReviewDate)
+
+        // Blank missing piece keeps prior teachBackNote; non-blank replaces it; edit can clear optional prompt/reference
+        val kept = FeynmanEngine.computeUpdatedLearnStackFromRecall(
+            item = stack[1].copy(teachBackNote = "Prior gap"),
+            userAnswer = "New explanation",
+            missingPieceNote = "   ",
+            difficulty = "ok",
+            reviewChoice = FeynmanReviewChoice.FEW_DAYS,
+            nextReviewDate = "2026-12-04",
+            todayStr = today,
+            nowMs = 1000L
+        )
+        assertEquals("Prior gap", kept.teachBackNote)
+        assertEquals(2, kept.masteryRating)
+
+        val clearedLearned = FeynmanEngine.applyLearnedItemEdit(
+            items = listOf(LearnedItem(id = "c1", title = "Title", recallPrompt = "Old prompt", recallAnswer = "Old ref")),
+            topicId = "c1",
+            title = "Title Updated",
+            referenceAnswer = "",
+            promptQuestion = "",
+            nowMs = 2000L
+        )
+        assertNull(clearedLearned.first().recallPrompt)
+        assertNull(clearedLearned.first().recallAnswer)
+    }
+
+    @Test
+    fun nextActionGuidanceCoversAllSixStatusesAndEmptyDeckFallbacks() {
+        assertEquals(emptyList<com.selfcarehero.nativeapp.domain.FeynmanDeckTopic>(), FeynmanEngine.getLowEnergyRecallDeck(emptyList(), 3))
+        assertEquals(emptyList<com.selfcarehero.nativeapp.domain.FeynmanDeckTopic>(), FeynmanEngine.filterFeynmanDeck(emptyList()))
+
+        val emptyCustom = FeynmanEngine.buildCustomFeynmanTopic("   ", null)
+        assertEquals("Untitled topic", emptyCustom.title)
+        assertEquals("custom", emptyCustom.source)
+
+        RecallTopicStatus.entries.forEach { st ->
+            val guidance = FeynmanEngine.getRecallNextActionGuidance(
+                emptyCustom.copy(status = st, nextReviewDate = "2026-11-30"),
+                today
+            )
+            assertTrue(guidance.actionLabel.isNotBlank())
+            assertTrue(guidance.reviewStatusLabel.isNotBlank())
+            assertEquals(
+                st == RecallTopicStatus.NEWLY_CAPTURED || st == RecallTopicStatus.NEEDS_REVIEW || st == RecallTopicStatus.DUE,
+                guidance.isUrgent
+            )
+        }
 
         assertEquals("10:30", FeynmanEngine.suggestNextRecallStartTime(10 * 60 + 11))
         assertEquals("22:00", FeynmanEngine.suggestNextRecallStartTime(23 * 60))
@@ -314,18 +384,37 @@ class FeynmanRecallParityTest {
     }
 
     @Test
-    fun dec013PreservesModelsWithoutAddingIsArchivedToLearnedOrLearnItem() {
+    fun dec013AndNativeUiContractsStayCompliantAcrossFeynmanFiles() {
         val candidates = listOf(
-            File("app/src/main/java/com/selfcarehero/nativeapp/domain/Models.kt"),
-            File("native/app/src/main/java/com/selfcarehero/nativeapp/domain/Models.kt")
+            File("app/src/main/java/com/selfcarehero/nativeapp"),
+            File("native/app/src/main/java/com/selfcarehero/nativeapp")
         )
-        val modelsFile = candidates.firstOrNull { it.exists() }
-        if (modelsFile != null) {
-            val content = modelsFile.readText()
-            val learnBlock = content.substringAfter("data class LearnItem(").substringBefore(")")
-            val learnedBlock = content.substringAfter("data class LearnedItem(").substringBefore(")")
-            assertFalse("DEC-013: LearnItem must not add isArchived", learnBlock.contains("isArchived"))
-            assertFalse("DEC-013: LearnedItem must not add isArchived", learnedBlock.contains("isArchived"))
-        }
+        val ktRoot = candidates.firstOrNull { File(it, "domain/Models.kt").exists() }
+            ?: error("Unable to locate native source root")
+
+        val modelsText = File(ktRoot, "domain/Models.kt").readText()
+        val learnBlock = modelsText.substringAfter("data class LearnItem(").substringBefore(")")
+        val learnedBlock = modelsText.substringAfter("data class LearnedItem(").substringBefore(")")
+        assertFalse("DEC-013: LearnItem must not add isArchived", learnBlock.contains("isArchived"))
+        assertFalse("DEC-013: LearnedItem must not add isArchived", learnedBlock.contains("isArchived"))
+
+        val engineText = File(ktRoot, "domain/FeynmanEngine.kt").readText()
+        assertFalse("FeynmanEngine.kt must remain pure Kotlin", engineText.contains("import android."))
+
+        val sectionText = File(ktRoot, "ui/screens/FeynmanRecallSection.kt").readText()
+        assertFalse("No raw Color(0x...) in FeynmanRecallSection.kt", sectionText.contains("Color(0x"))
+        assertFalse("No raw Color.White in FeynmanRecallSection.kt", sectionText.contains("Color.White"))
+        assertTrue("Edit dialog ID must use rememberSaveable", sectionText.contains("editingTopicId by rememberSaveable"))
+        assertTrue("Low-Energy Full Mode button must call exitLowEnergyMode()", sectionText.contains("viewModel.exitLowEnergyMode()"))
+        assertTrue("Teach-back prompt mode must be exposed up front", sectionText.contains("FeynmanPromptModeId.TEACH_BACK"))
+        assertTrue("Touch targets must stay >= 48.dp", sectionText.contains("48.dp"))
+        assertTrue("TalkBack liveRegion semantics must be present", sectionText.contains("LiveRegionMode.Polite"))
+
+        val growthText = File(ktRoot, "ui/screens/GrowthScreen.kt").readText()
+        assertTrue("GrowthScreen must route GrowthHub.RECALL to FeynmanRecallHubSection", growthText.contains("FeynmanRecallHubSection("))
+
+        val vmText = File(ktRoot, "ui/SanctuaryViewModel.kt").readText()
+        assertTrue("ViewModel must expose exitLowEnergyMode()", vmText.contains("fun exitLowEnergyMode("))
+        assertTrue("ViewModel updateState must guard disk writes cleanly", vmText.contains("Could not save change locally"))
     }
 }

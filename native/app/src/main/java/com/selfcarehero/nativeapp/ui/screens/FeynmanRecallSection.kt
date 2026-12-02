@@ -43,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -75,6 +76,9 @@ import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.theme.CairnFocusOrangeDeep
 import com.selfcarehero.nativeapp.ui.theme.CairnStatusPass
 import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
+import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkEmberText
+import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkOk
+import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkWarn
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.performIfEnabled
 
@@ -87,16 +91,20 @@ fun FeynmanRecallHubSection(
     stateLoadError: String?,
     onOpenBackups: () -> Unit
 ) {
-    val today = remember { DateTimeUtils.todayStr() }
+    val today = DateTimeUtils.todayStr()
     val style = LocalSanctuaryStyle.current
     val haptic = LocalHapticFeedback.current
     val isLowEnergy = appState.lowEnergyMode || appState.mvdModeEnabled == true
+    val isDarkSurface = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val statusPassColor = if (isDarkSurface) InkEmberDarkOk else CairnStatusPass
+    val statusWarnColor = if (isDarkSurface) InkEmberDarkWarn else CairnStatusWarn
+    val statusAlertColor = if (isDarkSurface) InkEmberDarkEmberText else CairnFocusOrangeDeep
 
     var recoveryEpoch by rememberSaveable { mutableIntStateOf(0) }
     var showLowEnergyControls by rememberSaveable { mutableStateOf(false) }
     var showQuickCapture by rememberSaveable { mutableStateOf(false) }
     var showCalibrationDetails by rememberSaveable { mutableStateOf(false) }
-    var editingTopic by remember { mutableStateOf<FeynmanDeckTopic?>(null) }
+    var editingTopicId by rememberSaveable { mutableStateOf<String?>(null) }
 
     var interleaveDeck by rememberSaveable { mutableStateOf(true) }
     var showMoreModes by rememberSaveable { mutableStateOf(false) }
@@ -114,7 +122,7 @@ fun FeynmanRecallHubSection(
     var draftAnswer by rememberSaveable { mutableStateOf("") }
     var missingPieceDraft by rememberSaveable { mutableStateOf("") }
     var revealed by rememberSaveable { mutableStateOf(false) }
-    var difficulty by rememberSaveable { mutableStateOf<String?>("ok") }
+    var difficulty by rememberSaveable { mutableStateOf<String?>(null) }
 
     // 1. Loading state
     if (isStateLoading && stateLoadError == null) {
@@ -325,14 +333,25 @@ fun FeynmanRecallHubSection(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Low-Energy Recall Queue (${visibleDeck.size} priority)",
+                        text = if (fullDeck.isEmpty()) {
+                            "Low-Energy Recall Queue"
+                        } else {
+                            "Low-Energy Recall Queue (${visibleDeck.size} priority)"
+                        },
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.semantics { heading() }
                     )
                     Text(
-                        text = "Showing the 3 highest-priority topics for calm retrieval. One honest sentence is plenty.",
+                        text = when {
+                            fullDeck.isEmpty() ->
+                                "Calm Low-Energy view active. Capture one concept to start gentle retrieval."
+                            visibleDeck.size == 1 ->
+                                "Showing your single highest-priority topic for calm retrieval. One honest sentence is plenty."
+                            else ->
+                                "Showing the ${visibleDeck.size} highest-priority topics for calm retrieval. One honest sentence is plenty."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
@@ -343,10 +362,13 @@ fun FeynmanRecallHubSection(
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                         ) {
-                            Text(if (showLowEnergyControls) "Calm Queue (3)" else "More recall controls", fontSize = 12.sp)
+                            Text(
+                                if (showLowEnergyControls) "Calm Queue (3)" else "More controls (${fullDeck.size})",
+                                fontSize = 12.sp
+                            )
                         }
                         OutlinedButton(
-                            onClick = { viewModel.toggleMvdMode() },
+                            onClick = { viewModel.exitLowEnergyMode() },
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                         ) {
@@ -379,6 +401,7 @@ fun FeynmanRecallHubSection(
                 onClick = {
                     useCustomTopic = !useCustomTopic
                     revealed = false
+                    difficulty = null
                 },
                 modifier = Modifier
                     .heightIn(min = 48.dp)
@@ -398,6 +421,7 @@ fun FeynmanRecallHubSection(
                         missingPieceDraft = ""
                         revealed = false
                         confidence = null
+                        difficulty = null
                     },
                     modifier = Modifier.heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
@@ -429,6 +453,7 @@ fun FeynmanRecallHubSection(
                         missingPieceDraft = ""
                         revealed = false
                         confidence = null
+                        difficulty = null
                         showQuickCapture = false
                     }
                 }
@@ -454,6 +479,13 @@ fun FeynmanRecallHubSection(
                 minLines = 2,
                 modifier = Modifier.fillMaxWidth()
             )
+            if (customTopicTitle.isBlank()) {
+                Text(
+                    text = "Type a custom concept title above to start an immediate retrieval prompt.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         } else {
             // Filters & Search (hidden by default in Low-Energy mode unless expanded)
             if (!isLowEnergy || showLowEnergyControls) {
@@ -610,6 +642,7 @@ fun FeynmanRecallHubSection(
                                     draftAnswer = ""
                                     missingPieceDraft = ""
                                     confidence = null
+                                    difficulty = null
                                 },
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
@@ -639,11 +672,11 @@ fun FeynmanRecallHubSection(
                 FeynmanEngine.getRecallNextActionGuidance(activeTopic, today)
             }
             val statusColor = when (activeTopic.status) {
-                RecallTopicStatus.NEEDS_REVIEW -> CairnFocusOrangeDeep
+                RecallTopicStatus.NEEDS_REVIEW -> statusAlertColor
                 RecallTopicStatus.DUE, RecallTopicStatus.NEWLY_CAPTURED -> MaterialTheme.colorScheme.primary
-                RecallTopicStatus.COMPLETED -> CairnStatusPass
-                RecallTopicStatus.RECALLED -> CairnStatusPass
-                RecallTopicStatus.LEARNING -> CairnStatusWarn
+                RecallTopicStatus.COMPLETED -> statusPassColor
+                RecallTopicStatus.RECALLED -> statusPassColor
+                RecallTopicStatus.LEARNING -> statusWarnColor
             }
 
             HorizontalDivider()
@@ -671,7 +704,7 @@ fun FeynmanRecallHubSection(
                 if (activeTopic.source != "custom") {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(
-                            onClick = { editingTopic = activeTopic },
+                            onClick = { editingTopicId = activeTopic.id },
                             modifier = Modifier
                                 .size(48.dp)
                                 .semantics {
@@ -726,8 +759,18 @@ fun FeynmanRecallHubSection(
                 }
             }
 
-            // 18 Prompt Modes (6 Recommended + 12 More)
-            val modesToShow = if (showMoreModes) FeynmanEngine.FEYNMAN_PROMPT_MODES else FeynmanEngine.RECOMMENDED_FEYNMAN_MODES
+            // 18 Prompt Modes (Core Recommended + 1-tap Teach-back + Expandable More)
+            val coreModes = remember {
+                val teachBack = FeynmanEngine.getFeynmanPromptMode(FeynmanPromptModeId.TEACH_BACK)
+                if (FeynmanEngine.RECOMMENDED_FEYNMAN_MODES.any { it.id == FeynmanPromptModeId.TEACH_BACK }) {
+                    FeynmanEngine.RECOMMENDED_FEYNMAN_MODES
+                } else {
+                    listOf(FeynmanEngine.RECOMMENDED_FEYNMAN_MODES.first(), teachBack) +
+                        FeynmanEngine.RECOMMENDED_FEYNMAN_MODES.drop(1)
+                }
+            }
+            val extraModesCount = (FeynmanEngine.FEYNMAN_PROMPT_MODES.size - coreModes.size).coerceAtLeast(0)
+            val modesToShow = if (showMoreModes) FeynmanEngine.FEYNMAN_PROMPT_MODES else coreModes
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -749,17 +792,19 @@ fun FeynmanRecallHubSection(
                         label = { Text(mode.shortLabel, fontSize = 12.sp) }
                     )
                 }
-                FilterChip(
-                    selected = showMoreModes,
-                    onClick = { showMoreModes = !showMoreModes },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    label = {
-                        Text(
-                            if (showMoreModes) "Fewer modes" else "More modes (+${FeynmanEngine.MORE_FEYNMAN_MODES.size})",
-                            fontSize = 12.sp
-                        )
-                    }
-                )
+                if (extraModesCount > 0) {
+                    FilterChip(
+                        selected = showMoreModes,
+                        onClick = { showMoreModes = !showMoreModes },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        label = {
+                            Text(
+                                if (showMoreModes) "Fewer modes" else "More modes (+$extraModesCount)",
+                                fontSize = 12.sp
+                            )
+                        }
+                    )
+                }
             }
 
             // Retrieval Prompt Card
@@ -889,7 +934,7 @@ fun FeynmanRecallHubSection(
                         }
                         Text("Next move: ${feedback.specificMove}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
                         feedback.confidenceNotice?.let { notice ->
-                            Text(notice, style = MaterialTheme.typography.labelSmall, color = CairnStatusWarn)
+                            Text(notice, style = MaterialTheme.typography.labelSmall, color = statusWarnColor)
                         }
                     }
                 }
@@ -899,6 +944,12 @@ fun FeynmanRecallHubSection(
                         value = missingPieceDraft,
                         onValueChange = { missingPieceDraft = it },
                         label = { Text("Teach-back missing piece (saved to topic note, optional)") },
+                        supportingText = {
+                            Text(
+                                "Refine gaps after comparing. Leave blank to keep existing note.",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        },
                         minLines = 2,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -918,7 +969,7 @@ fun FeynmanRecallHubSection(
                         val isSel = difficulty == id
                         FilterChip(
                             selected = isSel,
-                            onClick = { difficulty = id },
+                            onClick = { difficulty = if (difficulty == id) null else id },
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
@@ -959,6 +1010,7 @@ fun FeynmanRecallHubSection(
                                 missingPieceDraft = ""
                                 revealed = false
                                 confidence = null
+                                difficulty = null
                                 if (nextDueTopic != null) {
                                     selectedTopicId = nextDueTopic.id
                                 }
@@ -1009,8 +1061,8 @@ fun FeynmanRecallHubSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val calColor = when (calibration.status) {
-                    CalibrationStatus.WATCH_ILLUSION_OF_KNOWING -> CairnStatusWarn
-                    CalibrationStatus.WELL_CALIBRATED -> CairnStatusPass
+                    CalibrationStatus.WATCH_ILLUSION_OF_KNOWING -> statusWarnColor
+                    CalibrationStatus.WELL_CALIBRATED -> statusPassColor
                     else -> MaterialTheme.colorScheme.primary
                 }
                 Column(modifier = Modifier.weight(1f)) {
@@ -1071,11 +1123,14 @@ fun FeynmanRecallHubSection(
         }
     }
 
-    // In-Place Topic Edit Modal
+    // In-Place Topic Edit Modal (ID persisted via rememberSaveable across rotation/process death)
+    val editingTopic = remember(editingTopicId, fullDeck) {
+        editingTopicId?.let { id -> fullDeck.firstOrNull { it.id == id } }
+    }
     editingTopic?.let { topic ->
         EditRecallTopicDialog(
             topic = topic,
-            onDismiss = { editingTopic = null },
+            onDismiss = { editingTopicId = null },
             onSave = { title, catId, learnCat, refOrSummary, promptOrWhy ->
                 val ok = viewModel.updateFeynmanTopic(
                     topicId = topic.id,
@@ -1087,7 +1142,7 @@ fun FeynmanRecallHubSection(
                     promptOrWhy = promptOrWhy
                 )
                 if (ok) {
-                    editingTopic = null
+                    editingTopicId = null
                 }
             }
         )
@@ -1287,13 +1342,22 @@ private fun EditRecallTopicDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        listOf("concept", "bias", "communication", "selfhelp").forEach { cat ->
-                            val isSel = learnCategory == cat
+                        val learnStackCategoryChoices = listOf(
+                            "concept" to "Concept",
+                            "bias" to "Cognitive Bias",
+                            "communication" to "Communication",
+                            "selfhelp" to "Self-Help",
+                            "islamic" to "Wisdom",
+                            "affirmation" to "Affirmation",
+                            "custom" to "Custom"
+                        )
+                        learnStackCategoryChoices.forEach { (catId, catLabel) ->
+                            val isSel = learnCategory.equals(catId, ignoreCase = true)
                             FilterChip(
                                 selected = isSel,
-                                onClick = { learnCategory = cat },
+                                onClick = { learnCategory = catId },
                                 modifier = Modifier.heightIn(min = 48.dp),
-                                label = { Text(cat, fontSize = 11.sp) }
+                                label = { Text(catLabel, fontSize = 11.sp) }
                             )
                         }
                     }

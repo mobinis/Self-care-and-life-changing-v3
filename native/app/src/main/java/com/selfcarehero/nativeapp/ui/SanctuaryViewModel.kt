@@ -515,21 +515,25 @@ class SanctuaryViewModel(
         transform: (AppState) -> AppState
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            val current = repository.getCurrentAppStateSync()
-            val next = transform(current)
-            val beforeLvl = XpAndStreakEngine.computeProgression(current.ev).level
-            val afterProg = XpAndStreakEngine.computeProgression(next.ev)
-            repository.persistFullState(next)
-            if (rescheduleAlarms) {
-                scheduler.scheduleAllFromRoom()
-                refreshAlarmHealth()
+            runCatching {
+                val current = repository.getCurrentAppStateSync()
+                val next = transform(current)
+                val beforeLvl = XpAndStreakEngine.computeProgression(current.ev).level
+                val afterProg = XpAndStreakEngine.computeProgression(next.ev)
+                repository.persistFullState(next)
+                if (rescheduleAlarms) {
+                    scheduler.scheduleAllFromRoom()
+                    refreshAlarmHealth()
+                }
+                if (afterProg.level > beforeLvl) {
+                    showToast("🎉 Level Up! You reached Level ${afterProg.level} (${afterProg.rankTitle})!")
+                } else if (toast != null) {
+                    showToast(toast)
+                }
+                sendWidgetUpdateBroadcast()
+            }.onFailure { err ->
+                showToast("Could not save change locally: ${err.message ?: "try again"}")
             }
-            if (afterProg.level > beforeLvl) {
-                showToast("🎉 Level Up! You reached Level ${afterProg.level} (${afterProg.rankTitle})!")
-            } else if (toast != null) {
-                showToast(toast)
-            }
-            sendWidgetUpdateBroadcast()
         }
     }
 
@@ -565,6 +569,12 @@ class SanctuaryViewModel(
         val next = !appState.value.lowEnergyMode
         updateState(toast = if (next) "🔋 Low-Energy Mode Active" else "⚡ Standard Energy Mode") { s ->
             s.copy(lowEnergyMode = next)
+        }
+    }
+
+    fun exitLowEnergyMode() {
+        updateState(toast = "✨ Full Mode Restored") { s ->
+            s.copy(mvdModeEnabled = false, lowEnergyMode = false)
         }
     }
 
@@ -970,6 +980,7 @@ class SanctuaryViewModel(
         val now = System.currentTimeMillis()
         val schedule = FeynmanEngine.computeSimpleNextReviewDate(reviewChoice, today)
         val cleanAnswer = userAnswer.trim()
+        val effectiveDifficulty = difficulty ?: if (reviewChoice == FeynmanReviewChoice.SOON) "hard" else null
         val attempt = RecallAttempt(
             id = "rec_$now",
             topicId = topic.id,
@@ -978,7 +989,7 @@ class SanctuaryViewModel(
             prompt = prompt.trim(),
             userAnswer = cleanAnswer,
             confidence = confidence?.coerceIn(1, 5),
-            difficulty = difficulty,
+            difficulty = effectiveDifficulty,
             createdAt = java.time.Instant.ofEpochMilli(now).toString(),
             nextReviewDate = schedule.nextReviewDate
         )
@@ -991,7 +1002,7 @@ class SanctuaryViewModel(
                     if (li.id == topic.id) {
                         FeynmanEngine.computeUpdatedLearnedItemFromRecall(
                             item = li,
-                            difficulty = difficulty,
+                            difficulty = effectiveDifficulty,
                             reviewChoice = reviewChoice,
                             nextReviewDate = schedule.nextReviewDate,
                             intervalDays = schedule.intervalDays,
@@ -1009,7 +1020,7 @@ class SanctuaryViewModel(
                             item = li,
                             userAnswer = cleanAnswer,
                             missingPieceNote = missingPieceNote,
-                            difficulty = difficulty,
+                            difficulty = effectiveDifficulty,
                             reviewChoice = reviewChoice,
                             nextReviewDate = schedule.nextReviewDate,
                             todayStr = today,

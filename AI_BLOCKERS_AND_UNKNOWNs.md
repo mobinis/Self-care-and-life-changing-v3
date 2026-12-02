@@ -1,6 +1,6 @@
 # AI Blockers and Unknowns — BloomQuest / Cairn
 
-Status: **Verified Blockers & Unknowns Ledger** (Updated 2026-12-01 — Native Android Feynman Recall Parity Code Complete / Uncompiled)  
+Status: **Verified Blockers & Unknowns Ledger** (Updated 2026-12-02 — Native Android Feynman Recall Parity Recovered, Repaired & Code Complete / Uncompiled)  
 Rule: Never convert `BLOCKED`, `UNKNOWN`, `REPORTED`, or `NEEDS DECISION` into `CONFIRMED` or `PASS`.
 
 ---
