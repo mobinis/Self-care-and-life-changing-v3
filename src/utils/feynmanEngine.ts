@@ -1,4 +1,4 @@
-import type { AppState, FeynmanReviewChoice, RecallAttempt } from '../types';
+import type { AppState, FeynmanReviewChoice, LearnedItem, LearnItem, RecallAttempt } from '../types';
 import { DateUtils } from './dateUtils';
 import { isLearnedItemDue } from './spacedRepetitionEngine';
 
@@ -295,6 +295,149 @@ export function computeSimpleNextReviewDate(
   };
 }
 
+export type RecallTopicStatus =
+  | 'newly_captured'
+  | 'needs_review'
+  | 'due'
+  | 'learning'
+  | 'recalled'
+  | 'completed';
+
+export type RecallStatusFilter = 'all' | RecallTopicStatus;
+
+export interface RecallStatusMeta {
+  status: RecallTopicStatus;
+  label: string;
+  shortLabel: string;
+  hint: string;
+}
+
+export const RECALL_STATUS_META: Record<RecallTopicStatus, RecallStatusMeta> = {
+  newly_captured: {
+    status: 'newly_captured',
+    label: 'Newly captured',
+    shortLabel: 'New',
+    hint: 'Captured and ready for your first plain-words explanation.',
+  },
+  needs_review: {
+    status: 'needs_review',
+    label: 'Needs review',
+    shortLabel: 'Needs review',
+    hint: 'Flagged as fuzzy, difficult, or overdue — do a brief fresh recall.',
+  },
+  due: {
+    status: 'due',
+    label: 'Due for recall',
+    shortLabel: 'Due',
+    hint: 'Scheduled for recall today based on your last spacing choice.',
+  },
+  learning: {
+    status: 'learning',
+    label: 'Learning',
+    shortLabel: 'Learning',
+    hint: 'Early practice underway; next check comes up shortly.',
+  },
+  recalled: {
+    status: 'recalled',
+    label: 'Recalled successfully',
+    shortLabel: 'Recalled',
+    hint: 'Explained cleanly with a wider spacing interval ahead.',
+  },
+  completed: {
+    status: 'completed',
+    label: 'Mastered / Completed',
+    shortLabel: 'Mastered',
+    hint: 'Sustained across multiple intervals; soft-archiving without mastery is deferred.',
+  },
+};
+
+export type RecallCaptureCategoryId =
+  | 'concept'
+  | 'bias'
+  | 'communication'
+  | 'selfhelp'
+  | 'reading'
+  | 'video';
+
+export interface RecallCaptureCategoryOption {
+  id: RecallCaptureCategoryId;
+  label: string;
+  pillarId: string;
+  category: string;
+  sourceType: NonNullable<LearnedItem['sourceType']>;
+  emoji: string;
+}
+
+export const RECALL_CAPTURE_CATEGORIES: RecallCaptureCategoryOption[] = [
+  {
+    id: 'concept',
+    label: 'Concept / Idea',
+    pillarId: 'learn',
+    category: 'Concept',
+    sourceType: 'experience',
+    emoji: '💡',
+  },
+  {
+    id: 'bias',
+    label: 'Cognitive Bias',
+    pillarId: 'mind',
+    category: 'Cognitive Bias',
+    sourceType: 'other',
+    emoji: '🧭',
+  },
+  {
+    id: 'communication',
+    label: 'Communication',
+    pillarId: 'faith',
+    category: 'Communication',
+    sourceType: 'experience',
+    emoji: '🗣️',
+  },
+  {
+    id: 'selfhelp',
+    label: 'Habits & Craft',
+    pillarId: 'build',
+    category: 'Habits & Craft',
+    sourceType: 'experience',
+    emoji: '⚙️',
+  },
+  {
+    id: 'reading',
+    label: 'Book / Article',
+    pillarId: 'learn',
+    category: 'Reading Note',
+    sourceType: 'book',
+    emoji: '📖',
+  },
+  {
+    id: 'video',
+    label: 'Video / Talk',
+    pillarId: 'learn',
+    category: 'Video Note',
+    sourceType: 'video',
+    emoji: '🎬',
+  },
+];
+
+export type RecallCategoryFilter =
+  | 'all'
+  | 'concept'
+  | 'bias'
+  | 'communication'
+  | 'selfhelp'
+  | 'reading'
+  | 'other';
+
+export const RECALL_FILTER_CATEGORIES: Array<{ id: RecallCategoryFilter; label: string }> = [
+  { id: 'all', label: 'All types' },
+  { id: 'concept', label: 'Concepts' },
+  { id: 'bias', label: 'Biases' },
+  { id: 'communication', label: 'Communication' },
+  { id: 'selfhelp', label: 'Habits & Craft' },
+  { id: 'reading', label: 'Books & Videos' },
+  { id: 'other', label: 'Other' },
+];
+
 export interface FeynmanDeckTopic {
   id: string;
   title: string;
@@ -309,27 +452,224 @@ export interface FeynmanDeckTopic {
   isDue: boolean;
   attemptCount: number;
   lastAttemptAt?: string;
+  // Optional Batch 3 lifecycle & presentation metadata (non-persisted derived fields)
+  status?: RecallTopicStatus;
+  statusReason?: string;
+  categoryKey?: RecallCategoryFilter;
+  categoryLabel?: string;
+  sourceType?: LearnedItem['sourceType'];
+  sourceTypeLabel?: string;
+  pillarId?: string;
+  lastDifficulty?: 'easy' | 'okay' | 'hard';
+  lastReviewChoice?: FeynmanReviewChoice;
+  masteryLabel?: string;
+  repetitions?: number;
 }
+
+export function normalizeRecallCategoryInfo(
+  rawCategory?: string,
+  sourceType?: LearnedItem['sourceType'],
+  source?: FeynmanDeckTopic['source']
+): { categoryKey: RecallCategoryFilter; categoryLabel: string; sourceTypeLabel: string } {
+  const lower = (rawCategory || '').toLowerCase().trim();
+  const sourceTypeLabel =
+    source === 'learnStack'
+      ? 'Mental model'
+      : sourceType === 'book'
+      ? 'Book note'
+      : sourceType === 'video'
+      ? 'Video note'
+      : sourceType === 'article'
+      ? 'Article note'
+      : sourceType === 'experience'
+      ? 'Experience'
+      : source === 'custom'
+      ? 'Quick topic'
+      : 'Note';
+
+  if (lower === 'bias' || lower.includes('bias')) {
+    return { categoryKey: 'bias', categoryLabel: 'Cognitive Bias', sourceTypeLabel };
+  }
+  if (lower === 'communication' || lower.includes('communicat')) {
+    return { categoryKey: 'communication', categoryLabel: 'Communication', sourceTypeLabel };
+  }
+  if (lower === 'selfhelp' || lower.includes('habit') || lower.includes('stoic') || lower.includes('craft')) {
+    return { categoryKey: 'selfhelp', categoryLabel: 'Habits & Craft', sourceTypeLabel };
+  }
+  if (sourceType === 'book' || sourceType === 'video' || sourceType === 'article' || lower.includes('reading') || lower.includes('video')) {
+    return { categoryKey: 'reading', categoryLabel: rawCategory?.trim() || 'Reading / Media', sourceTypeLabel };
+  }
+  if (lower === 'islamic' || lower === 'affirmation') {
+    return {
+      categoryKey: 'other',
+      categoryLabel: lower === 'islamic' ? 'Spiritual Peace' : 'Affirmations',
+      sourceTypeLabel,
+    };
+  }
+  if (!lower || lower === 'general' || lower === 'concept' || lower === 'wisdom' || lower === 'quick_topic' || lower === 'custom') {
+    return {
+      categoryKey: 'concept',
+      categoryLabel: rawCategory && lower !== 'general' && lower !== 'quick_topic' ? rawCategory : 'Concept',
+      sourceTypeLabel,
+    };
+  }
+  return { categoryKey: 'other', categoryLabel: rawCategory!.trim(), sourceTypeLabel };
+}
+
+export function classifyRecallTopicStatus(input: {
+  source: 'learnedItems' | 'learnStack' | 'custom';
+  isDue: boolean;
+  nextReviewDate: string | null;
+  localDateStr: string;
+  attemptCount: number;
+  lastAttempt?: RecallAttempt;
+  learnedItem?: Pick<LearnedItem, 'repetitions' | 'intervalDays' | 'masteryLevel' | 'lastReviewedAt' | 'lastReviewedDate' | 'reviewCount'>;
+  learnItem?: Pick<LearnItem, 'teachBackCount' | 'reviewCount' | 'lastReviewed' | 'lastTeachBackDate' | 'masteryRating'>;
+}): { status: RecallTopicStatus; reason: string } {
+  const {
+    source,
+    isDue,
+    nextReviewDate,
+    localDateStr,
+    attemptCount,
+    lastAttempt,
+    learnedItem,
+    learnItem,
+  } = input;
+
+  const hasPriorPractice =
+    attemptCount > 0 ||
+    (source === 'learnedItems' &&
+      Boolean(
+        learnedItem &&
+          ((learnedItem.repetitions || 0) > 0 ||
+            (learnedItem.reviewCount || 0) > 0 ||
+            learnedItem.lastReviewedAt ||
+            learnedItem.lastReviewedDate)
+      )) ||
+    (source === 'learnStack' &&
+      Boolean(
+        learnItem &&
+          ((learnItem.teachBackCount || 0) > 0 ||
+            (learnItem.reviewCount || 0) > 0 ||
+            learnItem.lastReviewed ||
+            learnItem.lastTeachBackDate)
+      ));
+
+  if (!hasPriorPractice) {
+    return {
+      status: 'newly_captured',
+      reason: 'Captured recently — no recall explanation logged yet.',
+    };
+  }
+
+  const isCompletedMastered =
+    !isDue &&
+    ((source === 'learnedItems' &&
+      Boolean(
+        learnedItem &&
+          (learnedItem.masteryLevel === 'mastered' ||
+            (learnedItem.repetitions || 0) >= 6 ||
+            (learnedItem.intervalDays || 0) >= 60)
+      )) ||
+      (source === 'learnStack' &&
+        Boolean(learnItem && learnItem.masteryRating === 3 && (learnItem.teachBackCount || 0) >= 2)));
+
+  if (isCompletedMastered) {
+    return {
+      status: 'completed',
+      reason: nextReviewDate
+        ? `Mastered across intervals (next check ${nextReviewDate}).`
+        : 'Marked as mastered.',
+    };
+  }
+
+  const flaggedFuzzy =
+    lastAttempt?.difficulty === 'hard' ||
+    lastAttempt?.nextReviewChoice === 'soon' ||
+    (source === 'learnStack' && learnItem?.masteryRating === 1);
+
+  const isOverdue = Boolean(isDue && nextReviewDate && nextReviewDate < localDateStr);
+
+  if (flaggedFuzzy || isOverdue) {
+    return {
+      status: 'needs_review',
+      reason: isOverdue
+        ? `Overdue since ${nextReviewDate} — refresh in plain words.`
+        : 'Flagged as fuzzy or difficult on last recall.',
+    };
+  }
+
+  if (isDue) {
+    return {
+      status: 'due',
+      reason: nextReviewDate
+        ? `Due for recall (${nextReviewDate}).`
+        : 'Ready for recall today.',
+    };
+  }
+
+  const hasWiderIntervalOrStrongPass =
+    (source === 'learnedItems' &&
+      Boolean(
+        learnedItem &&
+          ((learnedItem.intervalDays || 0) >= 3 ||
+            (learnedItem.repetitions || 0) >= 2 ||
+            learnedItem.masteryLevel === 'retained' ||
+            learnedItem.masteryLevel === 'deep')
+      )) ||
+    (source === 'learnStack' && Boolean(learnItem && (learnItem.masteryRating || 0) >= 2)) ||
+    lastAttempt?.difficulty === 'easy' ||
+    lastAttempt?.nextReviewChoice === 'few_days' ||
+    lastAttempt?.nextReviewChoice === 'next_week' ||
+    lastAttempt?.nextReviewChoice === 'later';
+
+  if (hasWiderIntervalOrStrongPass) {
+    return {
+      status: 'recalled',
+      reason: nextReviewDate
+        ? `Recalled clearly · next check ${nextReviewDate}.`
+        : 'Recalled cleanly.',
+    };
+  }
+
+  return {
+    status: 'learning',
+    reason: nextReviewDate
+      ? `In early practice · next check ${nextReviewDate}.`
+      : 'In early practice.',
+  };
+}
+
+const STATUS_PRIORITY: Record<RecallTopicStatus, number> = {
+  needs_review: 0,
+  due: 1,
+  newly_captured: 2,
+  learning: 3,
+  recalled: 4,
+  completed: 5,
+};
 
 /**
  * Pure deterministic builder uniting canonical learnedItems and learnStack into a single Feynman recall deck.
- * Due items appear first; never mutates AppState or touches reminders/alarms.
+ * Prioritizes needs_review -> due -> newly_captured -> upcoming; never mutates AppState or touches reminders/alarms.
  */
 export function buildFeynmanTopicDeck(
   state: Pick<AppState, 'learnedItems' | 'learnStack' | 'recallAttempts'>,
   localDateStr: string = DateUtils.todayStr()
 ): FeynmanDeckTopic[] {
   const attempts = state.recallAttempts || [];
-  const attemptMeta = new Map<string, { count: number; lastAt?: string }>();
+  const attemptMeta = new Map<string, { count: number; lastAt?: string; lastAttempt?: RecallAttempt }>();
 
   for (const att of attempts) {
     const prev = attemptMeta.get(att.topicId);
     if (!prev) {
-      attemptMeta.set(att.topicId, { count: 1, lastAt: att.createdAt });
+      attemptMeta.set(att.topicId, { count: 1, lastAt: att.createdAt, lastAttempt: att });
     } else {
       prev.count += 1;
-      if (att.createdAt > (prev.lastAt || '')) {
+      if ((att.createdAt || '') >= (prev.lastAt || '')) {
         prev.lastAt = att.createdAt;
+        prev.lastAttempt = att;
       }
     }
   }
@@ -339,6 +679,19 @@ export function buildFeynmanTopicDeck(
   for (const item of state.learnedItems || []) {
     const meta = attemptMeta.get(item.id);
     const reference = (item.recallAnswer || item.keyTakeaway || item.takeaway || '').trim();
+    const isDue = isLearnedItemDue(item, localDateStr);
+    const attemptCount = meta?.count || 0;
+    const { status, reason } = classifyRecallTopicStatus({
+      source: 'learnedItems',
+      isDue,
+      nextReviewDate: item.nextReviewDate || null,
+      localDateStr,
+      attemptCount,
+      lastAttempt: meta?.lastAttempt,
+      learnedItem: item,
+    });
+    const normCat = normalizeRecallCategoryInfo(item.domain || item.category || item.pillarId, item.sourceType, 'learnedItems');
+
     topics.push({
       id: item.id,
       title: item.title,
@@ -348,11 +701,22 @@ export function buildFeynmanTopicDeck(
       referenceAnswer: reference.length > 0 ? reference : null,
       practicalNote: item.sourceTitle ? `Source: ${item.sourceTitle}` : undefined,
       customPrompt: item.recallPrompt?.trim() || undefined,
-      existingExplanation: null,
+      existingExplanation: meta?.lastAttempt?.answer || null,
       nextReviewDate: item.nextReviewDate || null,
-      isDue: isLearnedItemDue(item, localDateStr),
-      attemptCount: meta?.count || 0,
+      isDue,
+      attemptCount,
       lastAttemptAt: meta?.lastAt,
+      status,
+      statusReason: reason,
+      categoryKey: normCat.categoryKey,
+      categoryLabel: normCat.categoryLabel,
+      sourceType: item.sourceType,
+      sourceTypeLabel: normCat.sourceTypeLabel,
+      pillarId: item.pillarId,
+      lastDifficulty: meta?.lastAttempt?.difficulty,
+      lastReviewChoice: meta?.lastAttempt?.nextReviewChoice,
+      masteryLabel: RECALL_STATUS_META[status].shortLabel,
+      repetitions: item.repetitions || 0,
     });
   }
 
@@ -360,6 +724,18 @@ export function buildFeynmanTopicDeck(
     const meta = attemptMeta.get(item.id);
     const reference = (item.summary || '').trim();
     const isDue = !item.nextReviewDue || item.nextReviewDue <= localDateStr;
+    const attemptCount = meta?.count || 0;
+    const { status, reason } = classifyRecallTopicStatus({
+      source: 'learnStack',
+      isDue,
+      nextReviewDate: item.nextReviewDue || null,
+      localDateStr,
+      attemptCount,
+      lastAttempt: meta?.lastAttempt,
+      learnItem: item,
+    });
+    const normCat = normalizeRecallCategoryInfo(item.category, undefined, 'learnStack');
+
     topics.push({
       id: item.id,
       title: item.title,
@@ -372,17 +748,335 @@ export function buildFeynmanTopicDeck(
       existingExplanation: item.userExplanation || item.teachBackNote || null,
       nextReviewDate: item.nextReviewDue || null,
       isDue,
-      attemptCount: meta?.count || 0,
+      attemptCount,
       lastAttemptAt: meta?.lastAt,
+      status,
+      statusReason: reason,
+      categoryKey: normCat.categoryKey,
+      categoryLabel: normCat.categoryLabel,
+      sourceTypeLabel: normCat.sourceTypeLabel,
+      lastDifficulty: meta?.lastAttempt?.difficulty,
+      lastReviewChoice: meta?.lastAttempt?.nextReviewChoice,
+      masteryLabel: RECALL_STATUS_META[status].shortLabel,
+      repetitions: item.teachBackCount || 0,
     });
   }
 
   return topics.sort((a, b) => {
     if (a.isDue !== b.isDue) return a.isDue ? -1 : 1;
+    const pa = STATUS_PRIORITY[a.status || 'due'];
+    const pb = STATUS_PRIORITY[b.status || 'due'];
+    if (pa !== pb) return pa - pb;
     if (a.attemptCount === 0 && b.attemptCount > 0) return -1;
     if (b.attemptCount === 0 && a.attemptCount > 0) return 1;
     return 0;
   });
+}
+
+export function getRecallStatusCounts(
+  topics: FeynmanDeckTopic[]
+): Record<RecallStatusFilter, number> {
+  const counts: Record<RecallStatusFilter, number> = {
+    all: topics.length,
+    newly_captured: 0,
+    needs_review: 0,
+    due: 0,
+    learning: 0,
+    recalled: 0,
+    completed: 0,
+  };
+
+  for (const topic of topics) {
+    const status = topic.status || (topic.isDue ? 'due' : 'recalled');
+    counts[status] += 1;
+  }
+
+  return counts;
+}
+
+export function filterFeynmanDeck(
+  topics: FeynmanDeckTopic[],
+  options: {
+    statusFilter?: RecallStatusFilter;
+    categoryFilter?: RecallCategoryFilter;
+    searchQuery?: string;
+  }
+): FeynmanDeckTopic[] {
+  const statusFilter = options.statusFilter || 'all';
+  const categoryFilter = options.categoryFilter || 'all';
+  const query = (options.searchQuery || '').trim().toLowerCase();
+
+  return topics.filter(topic => {
+    const topicStatus = topic.status || (topic.isDue ? 'due' : 'recalled');
+    if (statusFilter !== 'all' && topicStatus !== statusFilter) return false;
+    if (categoryFilter !== 'all') {
+      const key = topic.categoryKey || normalizeRecallCategoryInfo(topic.category, topic.sourceType, topic.source).categoryKey;
+      if (key !== categoryFilter) return false;
+    }
+    if (query) {
+      const hay = `${topic.title} ${topic.categoryLabel || topic.category} ${topic.referenceAnswer || ''}`.toLowerCase();
+      if (!hay.includes(query)) return false;
+    }
+    return true;
+  });
+}
+
+export function getLowEnergyRecallDeck(
+  topics: FeynmanDeckTopic[],
+  maxItems: number = 3
+): FeynmanDeckTopic[] {
+  if (topics.length === 0) return [];
+  const urgent = topics.filter(t => {
+    const s = t.status || (t.isDue ? 'due' : 'recalled');
+    return s === 'needs_review' || s === 'due' || s === 'newly_captured';
+  });
+  const pool = urgent.length > 0 ? urgent : topics.filter(t => t.status !== 'completed');
+  const source = pool.length > 0 ? pool : topics;
+  return source.slice(0, Math.max(1, maxItems));
+}
+
+export interface RecallNextActionGuidance {
+  actionLabel: string;
+  reviewStatusLabel: string;
+  reason: string;
+  isUrgent: boolean;
+}
+
+export function getRecallNextActionGuidance(
+  topic: FeynmanDeckTopic,
+  todayStr: string = DateUtils.todayStr()
+): RecallNextActionGuidance {
+  const status = topic.status || (topic.isDue ? 'due' : 'recalled');
+  switch (status) {
+    case 'newly_captured':
+      return {
+        actionLabel: 'Explain in 2–3 plain sentences from memory',
+        reviewStatusLabel: 'Newly captured · Never recalled yet',
+        reason: 'Your first teach-back sets the baseline without needing long notes.',
+        isUrgent: true,
+      };
+    case 'needs_review':
+      return {
+        actionLabel: 'Do a brief fresh recall and spot what felt fuzzy',
+        reviewStatusLabel:
+          topic.nextReviewDate && topic.nextReviewDate < todayStr
+            ? `Needs review · Overdue since ${topic.nextReviewDate}`
+            : 'Needs review · Flagged hard / soon',
+        reason: 'Short retrieval now strengthens the weak link before widening spacing.',
+        isUrgent: true,
+      };
+    case 'due':
+      return {
+        actionLabel: 'Teach back in your own words before revealing',
+        reviewStatusLabel: topic.nextReviewDate
+          ? `Due today (${topic.nextReviewDate})`
+          : 'Due for recall',
+        reason: 'Rate confidence 1–5 first, then compare against your saved note.',
+        isUrgent: true,
+      };
+    case 'learning':
+      return {
+        actionLabel: 'Early practice active — jump to a due topic or practice early',
+        reviewStatusLabel: topic.nextReviewDate
+          ? `Learning · Next check ${topic.nextReviewDate}`
+          : 'Learning',
+        reason: 'Scheduled shortly to confirm retention.',
+        isUrgent: false,
+      };
+    case 'completed':
+      return {
+        actionLabel: 'Mastered — keep as reference or refresh anytime',
+        reviewStatusLabel: topic.nextReviewDate
+          ? `Mastered · Long interval (${topic.nextReviewDate})`
+          : 'Mastered',
+        reason: 'Held across multiple reviews; revisit only if needed.',
+        isUrgent: false,
+      };
+    case 'recalled':
+    default:
+      return {
+        actionLabel: 'Recalled — move to next due topic or refine with an example',
+        reviewStatusLabel: topic.nextReviewDate
+          ? `Recalled · Next check ${topic.nextReviewDate}`
+          : 'Recalled',
+        reason: 'Spacing window is active; no urgent review needed today.',
+        isUrgent: false,
+      };
+  }
+}
+
+export function validateQuickCaptureInput(input: {
+  title: string;
+  referenceAnswer?: string;
+  promptQuestion?: string;
+}): { valid: boolean; error: string | null } {
+  const cleanTitle = (input.title || '').trim();
+  if (!cleanTitle) {
+    return { valid: false, error: 'Enter a short concept title to capture.' };
+  }
+  if (cleanTitle.length > 140) {
+    return { valid: false, error: 'Keep the concept title under 140 characters.' };
+  }
+  return { valid: true, error: null };
+}
+
+export function buildQuickCaptureLearnedPayload(
+  input: {
+    id?: string;
+    title: string;
+    categoryId: RecallCaptureCategoryId;
+    referenceAnswer?: string;
+    promptQuestion?: string;
+  },
+  todayStr: string = DateUtils.todayStr()
+): Partial<LearnedItem> & { id: string; title: string; takeaway: string } {
+  const cat =
+    RECALL_CAPTURE_CATEGORIES.find(c => c.id === input.categoryId) || RECALL_CAPTURE_CATEGORIES[0];
+  const cleanTitle = input.title.trim();
+  const cleanRef = (input.referenceAnswer || '').trim();
+  const cleanPrompt = (input.promptQuestion || '').trim();
+  const id = input.id || `learn_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+  return {
+    id,
+    title: cleanTitle,
+    pillarId: cat.pillarId,
+    category: cat.category,
+    domain: cat.category,
+    sourceType: cat.sourceType,
+    emoji: cat.emoji,
+    takeaway: cleanRef,
+    keyTakeaway: cleanRef || undefined,
+    recallAnswer: cleanRef,
+    recallPrompt: cleanPrompt,
+    tags: [],
+    repetitions: 0,
+    easeFactor: 2.5,
+    intervalDays: 1,
+    nextReviewDate: todayStr,
+    masteryLevel: 'seedling',
+    isFavorite: false,
+  };
+}
+
+export function applyLearnStackTopicEdit(
+  learnStack: LearnItem[] = [],
+  topicId: string,
+  updates: {
+    title: string;
+    category?: LearnItem['category'];
+    summary?: string;
+    whyNote?: string;
+  }
+): LearnItem[] {
+  const cleanTitle = updates.title.trim();
+  return learnStack.map(item => {
+    if (item.id !== topicId) return item;
+    return {
+      ...item,
+      title: cleanTitle || item.title,
+      category: updates.category ?? item.category,
+      summary: updates.summary !== undefined ? updates.summary.trim() : item.summary,
+      whyNote: updates.whyNote !== undefined ? updates.whyNote.trim() : item.whyNote,
+    };
+  });
+}
+
+export function buildMasteredLearnedItemUpdates(
+  todayStr: string = DateUtils.todayStr(),
+  currentRepetitions: number = 0
+): Partial<LearnedItem> {
+  return {
+    masteryLevel: 'mastered',
+    repetitions: Math.max(currentRepetitions, 6),
+    intervalDays: 60,
+    nextReviewDate: DateUtils.addDays(todayStr, 60),
+    lastReviewedDate: todayStr,
+    lastReviewedAt: Date.now(),
+  };
+}
+
+export function computeUpdatedLearnStackFromRecall(
+  item: LearnItem,
+  input: {
+    answer?: string;
+    missingPieceNote?: string;
+    difficulty?: 'easy' | 'okay' | 'hard';
+    nextReviewChoice?: FeynmanReviewChoice;
+    nextReviewAt?: string;
+  },
+  todayStr: string = DateUtils.todayStr()
+): LearnItem {
+  const derivedMastery =
+    input.difficulty === 'hard' || input.nextReviewChoice === 'soon'
+      ? 1
+      : input.difficulty === 'easy' &&
+        (input.nextReviewChoice === 'next_week' || input.nextReviewChoice === 'later')
+      ? 3
+      : input.difficulty === 'easy' || input.difficulty === 'okay'
+      ? 2
+      : item.masteryRating;
+
+  return {
+    ...item,
+    userExplanation: input.answer?.trim() ? input.answer.trim() : item.userExplanation,
+    teachBackNote: input.missingPieceNote?.trim()
+      ? input.missingPieceNote.trim()
+      : item.teachBackNote,
+    masteryRating: derivedMastery,
+    teachBackCount: (item.teachBackCount || 0) + 1,
+    lastTeachBackDate: todayStr,
+    nextReviewDue: input.nextReviewAt || item.nextReviewDue,
+  };
+}
+
+export function computeUpdatedLearnedItemFromRecall(
+  item: LearnedItem,
+  input: {
+    difficulty?: 'easy' | 'okay' | 'hard';
+    nextReviewChoice?: FeynmanReviewChoice;
+    nextReviewAt?: string;
+    intervalDays?: number;
+  },
+  todayStr: string = DateUtils.todayStr()
+): LearnedItem {
+  const isLapse = input.difficulty === 'hard' || input.nextReviewChoice === 'soon';
+  const nextReps = isLapse
+    ? Math.max(0, (item.repetitions || 0) - 1)
+    : (item.repetitions || 0) + 1;
+  const nextInterval = input.intervalDays ?? item.intervalDays ?? 1;
+
+  let nextMastery: LearnedItem['masteryLevel'] = 'seedling';
+  if (nextReps >= 6 || nextInterval >= 60) {
+    nextMastery = 'mastered';
+  } else if (nextReps >= 4 || nextInterval >= 21) {
+    nextMastery = 'deep';
+  } else if (nextReps >= 2 || nextInterval >= 6) {
+    nextMastery = 'retained';
+  } else if (nextReps >= 1) {
+    nextMastery = 'familiar';
+  }
+
+  return {
+    ...item,
+    nextReviewDate: input.nextReviewAt || item.nextReviewDate,
+    intervalDays: nextInterval,
+    repetitions: nextReps,
+    masteryLevel: nextMastery,
+    reviewCount: (item.reviewCount ?? item.repetitions ?? 0) + 1,
+    lastReviewedAt: Date.now(),
+    lastReviewedDate: todayStr,
+    updatedAt: Date.now(),
+  };
+}
+
+export function suggestNextRecallStartTime(nowDate: Date = new Date()): string {
+  const totalMinutes = nowDate.getHours() * 60 + nowDate.getMinutes();
+  const rounded = Math.ceil((totalMinutes + 5) / 15) * 15;
+  const clamped = Math.min(rounded, 22 * 60);
+  const hh = String(Math.floor(clamped / 60)).padStart(2, '0');
+  const mm = String(clamped % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
 }
 
 export function buildCustomFeynmanTopic(
@@ -403,6 +1097,10 @@ export function buildCustomFeynmanTopic(
     nextReviewDate: null,
     isDue: true,
     attemptCount: 0,
+    status: 'newly_captured',
+    categoryKey: 'concept',
+    categoryLabel: 'Concept',
+    sourceTypeLabel: 'Quick topic',
   };
 }
 

@@ -2,6 +2,7 @@ package com.selfcarehero.nativeapp
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,6 +58,7 @@ import androidx.navigation.compose.rememberNavController
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.LocalCrashReporter
 import com.selfcarehero.nativeapp.domain.PinLockoutState
+import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
@@ -139,6 +141,7 @@ private fun SanctuaryAppRoot(
     val activeReminders by viewModel.activeReminders.collectAsState()
     val alarmHealth by viewModel.alarmHealth.collectAsState()
     val isUnlocked by viewModel.isUnlocked.collectAsState()
+    val selectedGrowthHub by viewModel.selectedGrowthHub.collectAsState()
     val toastMessage by viewModel.toastMessage.collectAsState()
     val showActionSheet by viewModel.showActionSheet.collectAsState()
     val showQuickAdd by viewModel.showQuickAdd.collectAsState()
@@ -224,9 +227,35 @@ private fun SanctuaryAppRoot(
         val currentRouteStr = backStackEntry?.destination?.route ?: SanctuaryRoute.TODAY.route
         val currentRoute = SanctuaryRoute.entries.firstOrNull { it.route == currentRouteStr } ?: SanctuaryRoute.TODAY
 
-        fun navigateTo(route: SanctuaryRoute, growthHub: GrowthHub? = null) {
+        var navHistoryRaw by rememberSaveable { mutableStateOf("") }
+        val navHistory = TodayNavigationEngine.deserializeNavHistory(navHistoryRaw)
+        val currentDestination = TodayNavigationEngine.normalizeDestination(
+            routeId = currentRoute.route,
+            growthHubId = if (currentRoute == SanctuaryRoute.GROWTH) selectedGrowthHub.id else null
+        )
+        val backPreview = TodayNavigationEngine.resolveBackDestination(navHistory, currentDestination)
+
+        fun navigateTo(
+            route: SanctuaryRoute,
+            growthHub: GrowthHub? = null,
+            recordHistory: Boolean = true
+        ) {
+            val effectiveHub = growthHub ?: if (route == SanctuaryRoute.GROWTH) selectedGrowthHub else null
             if (growthHub != null) {
                 viewModel.selectGrowthHub(growthHub)
+            }
+            val nextDest = TodayNavigationEngine.normalizeDestination(
+                routeId = route.route,
+                growthHubId = effectiveHub?.id
+            )
+            if (currentDestination == nextDest) return
+            if (recordHistory) {
+                val updatedHistory = TodayNavigationEngine.pushNavHistory(
+                    history = navHistory,
+                    from = currentDestination,
+                    to = nextDest
+                )
+                navHistoryRaw = TodayNavigationEngine.serializeNavHistory(updatedHistory)
             }
             if (currentRoute == route) return
             navController.navigate(route.route) {
@@ -236,6 +265,22 @@ private fun SanctuaryAppRoot(
                 launchSingleTop = true
                 restoreState = true
             }
+        }
+
+        fun handleBack() {
+            val resolution = TodayNavigationEngine.resolveBackDestination(navHistory, currentDestination)
+            if (resolution.shouldExitApp || resolution.target == null) return
+            navHistoryRaw = TodayNavigationEngine.serializeNavHistory(resolution.nextHistory)
+            val targetRoute = SanctuaryRoute.entries.firstOrNull { it.route == resolution.target.routeId }
+                ?: SanctuaryRoute.TODAY
+            val targetHub = resolution.target.growthHubId?.let { hubId ->
+                GrowthHub.entries.firstOrNull { it.id == hubId }
+            }
+            navigateTo(route = targetRoute, growthHub = targetHub, recordHistory = false)
+        }
+
+        BackHandler(enabled = !backPreview.shouldExitApp) {
+            handleBack()
         }
 
         LaunchedEffect(pendingRoute, pendingHub, requiresAppLaunchPin) {
@@ -277,14 +322,15 @@ private fun SanctuaryAppRoot(
                 SanctuaryHeaderBar(
                     appState = appState,
                     currentRoute = currentRoute,
+                    selectedGrowthHub = selectedGrowthHub,
                     isDarkMode = isDarkMode,
                     activeReminderCount = activeReminders.size,
-                    onBackToToday = { navigateTo(SanctuaryRoute.TODAY) },
-                    onToggleMvd = { viewModel.toggleMvdMode() },
+                    backButtonLabel = TodayNavigationEngine.getBackButtonLabel(backPreview.target),
+                    onBack = { handleBack() },
+                    onToggleLowEnergyMvd = { viewModel.toggleMvdMode() },
                     onOpenReminders = { navigateTo(SanctuaryRoute.REMINDERS) },
                     onToggleTheme = { viewModel.toggleDarkMode() },
                     onOpenSettings = { navigateTo(SanctuaryRoute.SETTINGS) },
-                    onToggleLowEnergy = { viewModel.toggleLowEnergy() },
                     onOpenBreathPacer = { viewModel.setBreathPacerOpen(true) },
                     onOpenCopilot = { viewModel.setCopilotOpen(true) },
                     onOpenBackupHub = { viewModel.setBackupHubOpen(true) },
@@ -324,14 +370,14 @@ private fun SanctuaryAppRoot(
                             viewModel = viewModel,
                             onNavigate = { route -> navigateTo(route) },
                             onOpenBreathPacer = { viewModel.setBreathPacerOpen(true) },
-                            onBack = { navController.popBackStack() }
+                            onBack = { handleBack() }
                         )
                     }
                     composable(SanctuaryRoute.URGE.route) {
                         UrgeSurfingScreen(
                             viewModel = viewModel,
                             onOpenBreathPacer = { viewModel.setBreathPacerOpen(true) },
-                            onBack = { navController.popBackStack() }
+                            onBack = { handleBack() }
                         )
                     }
                     composable(SanctuaryRoute.TIME_BLOCK.route) {

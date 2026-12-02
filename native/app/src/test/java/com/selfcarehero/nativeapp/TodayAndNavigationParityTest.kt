@@ -1,0 +1,357 @@
+package com.selfcarehero.nativeapp
+
+import com.selfcarehero.nativeapp.domain.AppState
+import com.selfcarehero.nativeapp.domain.BottomNavGroupId
+import com.selfcarehero.nativeapp.domain.CanonicalBlockState
+import com.selfcarehero.nativeapp.domain.JournalEntry
+import com.selfcarehero.nativeapp.domain.LearnedItem
+import com.selfcarehero.nativeapp.domain.LifeSystem
+import com.selfcarehero.nativeapp.domain.NavDestinationRecord
+import com.selfcarehero.nativeapp.domain.NodeItem
+import com.selfcarehero.nativeapp.domain.SystemActionLevel
+import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
+import com.selfcarehero.nativeapp.domain.TimeBlockTask
+import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
+import com.selfcarehero.nativeapp.domain.TodayScheduleStatus
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TodayAndNavigationParityTest {
+
+    private val today = "2026-12-01"
+    private val now1015 = 10 * 60 + 15 // 10:15
+    private val nowMs = 1796148900000L
+
+    @Test
+    fun resolveRouteMetaCoversAllEightRoutesAndTwelveGrowthHubs() {
+        val routes = listOf(
+            "today" to "Cairn",
+            "timeblocking" to "Time Blocking",
+            "insights" to "Insights",
+            "reflect" to "Reflect & Journal",
+            "urge" to "Urge Surfing",
+            "reminders" to "Alarms & Reminders",
+            "settings" to "Settings"
+        )
+        routes.forEach { (routeId, expectedTitle) ->
+            val meta = TodayNavigationEngine.resolveRouteMeta(routeId)
+            assertEquals("Unexpected title for $routeId", expectedTitle, meta.title)
+            assertTrue("Subtitle missing for $routeId", meta.subtitle.isNotBlank())
+        }
+
+        val hubs = listOf(
+            "domains" to "Domains & Skills",
+            "systems" to "Life Systems",
+            "things_learned" to "Things I Learned",
+            "roadmap" to "Roadmap",
+            "mindmap" to "Mind Map",
+            "body" to "Calisthenics & Body",
+            "studio" to "Transformation Studio",
+            "lab" to "Progression Lab",
+            "recall" to "Feynman Recall",
+            "library" to "Library",
+            "exploration" to "Explorations",
+            "compounding" to "Compounding"
+        )
+        assertEquals(12, hubs.size)
+        hubs.forEach { (hubId, expectedTitle) ->
+            val meta = TodayNavigationEngine.resolveRouteMeta("growth", hubId)
+            assertEquals("Unexpected title for growth:$hubId", expectedTitle, meta.title)
+            assertEquals(BottomNavGroupId.GROWTH, meta.navGroup)
+            assertTrue("Subtitle missing for growth:$hubId", meta.subtitle.isNotBlank())
+        }
+    }
+
+    @Test
+    fun bottomNavGroupReturnsNullForSettingsAndRemindersSoHomeNeverFalselyHighlights() {
+        assertEquals(BottomNavGroupId.TODAY, TodayNavigationEngine.resolveBottomNavGroup("today"))
+        assertEquals(BottomNavGroupId.TIME_BLOCK, TodayNavigationEngine.resolveBottomNavGroup("timeblocking"))
+        assertEquals(BottomNavGroupId.GROWTH, TodayNavigationEngine.resolveBottomNavGroup("growth"))
+        assertEquals(BottomNavGroupId.INSIGHTS, TodayNavigationEngine.resolveBottomNavGroup("insights"))
+        assertEquals(BottomNavGroupId.INSIGHTS, TodayNavigationEngine.resolveBottomNavGroup("reflect"))
+        assertEquals(BottomNavGroupId.INSIGHTS, TodayNavigationEngine.resolveBottomNavGroup("urge"))
+
+        assertNull(TodayNavigationEngine.resolveBottomNavGroup("settings"))
+        assertNull(TodayNavigationEngine.resolveBottomNavGroup("reminders"))
+    }
+
+    @Test
+    fun backHistorySupportsMultiStepTraversalDedupBoundAndSaveableSerialization() {
+        var current = NavDestinationRecord("today")
+        var history = emptyList<NavDestinationRecord>()
+
+        fun go(route: String, hub: String? = null) {
+            val next = TodayNavigationEngine.normalizeDestination(route, hub)
+            history = TodayNavigationEngine.pushNavHistory(history, current, next)
+            current = next
+        }
+
+        go("growth", "domains")
+        go("growth", "domains") // duplicate no-op
+        go("growth", "recall")
+        go("settings")
+
+        assertEquals(
+            listOf(
+                NavDestinationRecord("today", null),
+                NavDestinationRecord("growth", "domains"),
+                NavDestinationRecord("growth", "recall")
+            ),
+            history
+        )
+        assertEquals(
+            "Back to Feynman Recall",
+            TodayNavigationEngine.getBackButtonLabel(
+                TodayNavigationEngine.resolveBackDestination(history, current).target
+            )
+        )
+
+        // Round-trip saveable serialization (survives configuration change & process death)
+        val raw = TodayNavigationEngine.serializeNavHistory(history)
+        val restored = TodayNavigationEngine.deserializeNavHistory(raw)
+        assertEquals(history, restored)
+
+        val step1 = TodayNavigationEngine.resolveBackDestination(restored, current)
+        assertFalse(step1.shouldExitApp)
+        assertEquals(NavDestinationRecord("growth", "recall"), step1.target)
+        assertEquals(2, step1.nextHistory.size)
+
+        val step2 = TodayNavigationEngine.resolveBackDestination(step1.nextHistory, step1.target!!)
+        assertFalse(step2.shouldExitApp)
+        assertEquals(NavDestinationRecord("growth", "domains"), step2.target)
+        assertEquals(1, step2.nextHistory.size)
+
+        val step3 = TodayNavigationEngine.resolveBackDestination(step2.nextHistory, step2.target!!)
+        assertFalse(step3.shouldExitApp)
+        assertEquals(NavDestinationRecord("today", null), step3.target)
+        assertTrue(step3.nextHistory.isEmpty())
+
+        val onToday = TodayNavigationEngine.resolveBackDestination(step3.nextHistory, step3.target!!)
+        assertTrue(onToday.shouldExitApp)
+        assertNull(onToday.target)
+
+        // Visiting Today explicitly clears accumulated history
+        val seeded = listOf(NavDestinationRecord("growth", "recall"))
+        val cleared = TodayNavigationEngine.pushNavHistory(
+            seeded,
+            NavDestinationRecord("settings"),
+            NavDestinationRecord("today")
+        )
+        assertTrue(cleared.isEmpty())
+
+        // History is bounded to MAX_NAV_HISTORY = 16
+        var longHistory = emptyList<NavDestinationRecord>()
+        var prev = NavDestinationRecord("today")
+        for (i in 1..25) {
+            val next = if (i % 2 == 0) NavDestinationRecord("insights") else NavDestinationRecord("reflect")
+            longHistory = TodayNavigationEngine.pushNavHistory(longHistory, prev, next)
+            prev = next
+        }
+        assertTrue(longHistory.size <= 16)
+
+        // Empty-history deterministic fallbacks
+        val urgeBack = TodayNavigationEngine.resolveBackDestination(emptyList(), NavDestinationRecord("urge"))
+        assertEquals(NavDestinationRecord("reflect"), urgeBack.target)
+        assertEquals("Back to Reflect & Journal", TodayNavigationEngine.getBackButtonLabel(urgeBack.target))
+
+        val settingsBack = TodayNavigationEngine.resolveBackDestination(emptyList(), NavDestinationRecord("settings"))
+        assertEquals(NavDestinationRecord("today"), settingsBack.target)
+        assertEquals("Back to Home", TodayNavigationEngine.getBackButtonLabel(settingsBack.target))
+    }
+
+    @Test
+    fun buildsAllSixTodayScheduleStatusesWithoutDuplicatingBlocksAcrossBuckets() {
+        // 1. EMPTY
+        val emptyCmd = TodayNavigationEngine.buildTodayCommandCenterState(
+            state = AppState(),
+            todayStr = today,
+            nowMinutes = now1015,
+            nowMs = nowMs
+        )
+        assertEquals(TodayScheduleStatus.EMPTY, emptyCmd.scheduleStatus)
+        assertNull(emptyCmd.nowBlock)
+        assertNull(emptyCmd.nextBlock)
+        assertTrue(emptyCmd.plannedBlocks.isEmpty())
+
+        // 2. ACTIVE (plus UPCOMING, RECOVERY, UNSCHEDULED, COMPLETED, SKIPPED)
+        val activeState = AppState(
+            timeBlocks = listOf(
+                TimeBlockTask(id = "tb_done", title = "Morning meditation", date = today, scheduledTime = "07:00", estimatedDurationMinutes = 15, inTimeline = true, completed = true, outcome = "completed"),
+                TimeBlockTask(id = "tb_skip", title = "Skipped errands", date = today, scheduledTime = "07:30", estimatedDurationMinutes = 15, inTimeline = true, status = "skipped", outcome = "skipped"),
+                TimeBlockTask(id = "tb_missed", title = "Missed standup prep", date = today, scheduledTime = "08:00", estimatedDurationMinutes = 30, inTimeline = true),
+                TimeBlockTask(id = "tb_now", title = "Deep architecture block", date = today, scheduledTime = "10:00", estimatedDurationMinutes = 60, inTimeline = true),
+                TimeBlockTask(id = "tb_next", title = "Midday review", date = today, scheduledTime = "13:00", estimatedDurationMinutes = 30, inTimeline = true),
+                TimeBlockTask(id = "tb_later", title = "Evening wrap-up", date = today, scheduledTime = "19:00", estimatedDurationMinutes = 30, inTimeline = true),
+                TimeBlockTask(id = "tb_pool", title = "Backlog research", date = today, scheduledTime = "", estimatedDurationMinutes = 25, inTimeline = false)
+            ),
+            systems = listOf(
+                LifeSystem(
+                    id = "sys_1",
+                    name = "Deep Engineering System",
+                    status = "active",
+                    minimum = SystemActionLevel(level = "minimum", title = "10m draft")
+                )
+            ),
+            learnedItems = listOf(
+                LearnedItem(id = "li_1", title = "Spaced Retrieval", nextReviewDate = "2026-11-30")
+            ),
+            jr = listOf(JournalEntry(id = "j_1", d = today, m = 4, t = "Steady morning.")),
+            nodes = listOf(
+                NodeItem(id = "pillar_1", p = "0", n = "Build"),
+                NodeItem(id = "hab_1", p = "pillar_1", n = "Hydrate", k = "check")
+            )
+        )
+        val activeCmd = TodayNavigationEngine.buildTodayCommandCenterState(
+            state = activeState,
+            todayStr = today,
+            nowMinutes = now1015,
+            nowMs = nowMs,
+            activeAlertsCount = 2
+        )
+        assertEquals(TodayScheduleStatus.ACTIVE, activeCmd.scheduleStatus)
+        assertEquals("tb_now", activeCmd.nowBlock?.block?.id)
+        assertEquals("tb_next", activeCmd.nextBlock?.block?.id)
+        assertEquals(listOf("tb_later"), activeCmd.plannedBlocks.map { it.block.id })
+        assertEquals(listOf("tb_missed"), activeCmd.recoveryBlocks.map { it.block.id })
+        assertEquals(listOf("tb_pool"), activeCmd.unscheduledBlocks.map { it.block.id })
+        assertEquals(listOf("tb_done"), activeCmd.completedBlocks.map { it.block.id })
+        assertEquals(1, activeCmd.skippedBlocksCount)
+        assertEquals(1, activeCmd.quickStats.activeSystems)
+        assertEquals(1, activeCmd.quickStats.journalTodayCount)
+        assertEquals(2, activeCmd.quickStats.pendingAlerts)
+        assertTrue(activeCmd.dueRecallCount >= 1)
+
+        // Ensure zero overlap between nowBlock, nextBlock, plannedBlocks, completedBlocks
+        val bucketIds = listOfNotNull(activeCmd.nowBlock?.block?.id, activeCmd.nextBlock?.block?.id) +
+            activeCmd.plannedBlocks.map { it.block.id } +
+            activeCmd.completedBlocks.map { it.block.id }
+        assertEquals(bucketIds.size, bucketIds.toSet().size)
+
+        // 3. UPCOMING
+        val upcomingCmd = TodayNavigationEngine.buildTodayCommandCenterState(
+            state = AppState(
+                timeBlocks = listOf(
+                    TimeBlockTask(id = "u_1", title = "Afternoon walk", date = today, scheduledTime = "14:00", estimatedDurationMinutes = 30, inTimeline = true),
+                    TimeBlockTask(id = "u_2", title = "Night journal", date = today, scheduledTime = "20:00", estimatedDurationMinutes = 20, inTimeline = true)
+                )
+            ),
+            todayStr = today,
+            nowMinutes = now1015,
+            nowMs = nowMs
+        )
+        assertEquals(TodayScheduleStatus.UPCOMING, upcomingCmd.scheduleStatus)
+        assertNull(upcomingCmd.nowBlock)
+        assertEquals("u_1", upcomingCmd.nextBlock?.block?.id)
+        assertEquals(listOf("u_2"), upcomingCmd.plannedBlocks.map { it.block.id })
+
+        // 4. RECOVERY_ONLY
+        val recoveryCmd = TodayNavigationEngine.buildTodayCommandCenterState(
+            state = AppState(
+                timeBlocks = listOf(
+                    TimeBlockTask(id = "r_1", title = "Missed check-in", date = today, scheduledTime = "08:00", estimatedDurationMinutes = 30, inTimeline = true),
+                    TimeBlockTask(id = "r_2", title = "Missed reading", date = today, scheduledTime = "09:00", estimatedDurationMinutes = 20, inTimeline = true)
+                )
+            ),
+            todayStr = today,
+            nowMinutes = now1015,
+            nowMs = nowMs
+        )
+        assertEquals(TodayScheduleStatus.RECOVERY_ONLY, recoveryCmd.scheduleStatus)
+        assertEquals("r_1", recoveryCmd.primaryBlock?.block?.id)
+        assertEquals(listOf("r_2"), recoveryCmd.remainingRecoveryBlocks.map { it.block.id })
+
+        // 5. UNSCHEDULED_ONLY
+        val unschedCmd = TodayNavigationEngine.buildTodayCommandCenterState(
+            state = AppState(
+                timeBlocks = listOf(
+                    TimeBlockTask(id = "p_1", title = "Unscheduled prep", date = today, scheduledTime = "", estimatedDurationMinutes = 30, inTimeline = false)
+                )
+            ),
+            todayStr = today,
+            nowMinutes = now1015,
+            nowMs = nowMs
+        )
+        assertEquals(TodayScheduleStatus.UNSCHEDULED_ONLY, unschedCmd.scheduleStatus)
+        assertEquals(1, unschedCmd.unscheduledBlocks.size)
+
+        // 6. ALL_DONE
+        val allDoneCmd = TodayNavigationEngine.buildTodayCommandCenterState(
+            state = AppState(
+                timeBlocks = listOf(
+                    TimeBlockTask(id = "d_1", title = "Morning workout", date = today, scheduledTime = "07:00", estimatedDurationMinutes = 30, inTimeline = true, completed = true, outcome = "completed")
+                )
+            ),
+            todayStr = today,
+            nowMinutes = now1015,
+            nowMs = nowMs
+        )
+        assertEquals(TodayScheduleStatus.ALL_DONE, allDoneCmd.scheduleStatus)
+        assertEquals(1, allDoneCmd.completedBlocks.size)
+        assertTrue(allDoneCmd.stateHeadline.contains("All 1 scheduled block completed"))
+    }
+
+    @Test
+    fun lowEnergyMvdModeCapsHabitsAndCompletingNextBlockMovesItIntoCompletedArchive() {
+        val habits = (1..6).map { i ->
+            NodeItem(
+                id = "h_$i",
+                p = "pillar_1",
+                n = "Habit $i",
+                k = "check",
+                importance = if (i <= 2) "critical" else "low"
+            )
+        }
+        val state = AppState(
+            lowEnergyMode = false,
+            mvdModeEnabled = true,
+            lowEnergyEssentialIds = listOf("h_1", "h_2", "h_3", "h_4", "h_5"),
+            nodes = listOf(NodeItem(id = "pillar_1", p = "0", n = "Vitality")) + habits,
+            timeBlocks = listOf(
+                TimeBlockTask(
+                    id = "tb_focus",
+                    title = "Essential sprint",
+                    date = today,
+                    scheduledTime = "14:00",
+                    estimatedDurationMinutes = 25,
+                    inTimeline = true
+                )
+            )
+        )
+
+        val before = TodayNavigationEngine.buildTodayCommandCenterState(
+            state = state,
+            todayStr = today,
+            nowMinutes = now1015,
+            nowMs = nowMs
+        )
+        assertTrue(before.lowEnergyMode)
+        assertEquals("Low-Energy Mode", before.stateHeadline)
+        assertTrue(before.visibleHabitsCapped.size <= 3)
+        assertEquals(TodayScheduleStatus.UPCOMING, before.scheduleStatus)
+        assertEquals("tb_focus", before.nextBlock?.block?.id)
+
+        // Simulate tapping Complete on nextBlock using real TimeBlockLifecycleEngine transition
+        val completion = TimeBlockLifecycleEngine.completeOrReopenTimeBlock(
+            existingTasks = state.timeBlocks!!,
+            id = "tb_focus",
+            completedIso = "2026-12-01T10:15:00Z"
+        )
+        assertTrue(completion.becameCompleted)
+
+        val after = TodayNavigationEngine.buildTodayCommandCenterState(
+            state = state.copy(timeBlocks = completion.tasks),
+            todayStr = today,
+            nowMinutes = now1015,
+            nowMs = nowMs
+        )
+        assertEquals(TodayScheduleStatus.ALL_DONE, after.scheduleStatus)
+        assertNull(after.nextBlock)
+        assertEquals(1, after.completedBlocks.size)
+        assertEquals(CanonicalBlockState.COMPLETED, after.completedBlocks.first().derived.canonicalState)
+        assertEquals(1, after.quickStats.completedBlocks)
+        assertEquals(0, after.quickStats.openBlocks)
+    }
+}

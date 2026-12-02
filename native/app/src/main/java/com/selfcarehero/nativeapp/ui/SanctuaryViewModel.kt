@@ -63,6 +63,7 @@ import com.selfcarehero.nativeapp.domain.QuickAddGoalParams
 import com.selfcarehero.nativeapp.domain.QuickAddTaskParams
 import com.selfcarehero.nativeapp.domain.QuickAddTimeBlockParams
 import com.selfcarehero.nativeapp.domain.RecallAttempt
+import com.selfcarehero.nativeapp.domain.RecallCaptureCategoryId
 import com.selfcarehero.nativeapp.domain.RelationshipContact
 import com.selfcarehero.nativeapp.domain.RelationshipEngine
 import com.selfcarehero.nativeapp.domain.ReviewPeriodSummary
@@ -88,6 +89,9 @@ import com.selfcarehero.nativeapp.domain.SelfTestInspectorSnapshot
 import com.selfcarehero.nativeapp.domain.SelfTestStatus
 import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
 import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
+import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
+import com.selfcarehero.nativeapp.domain.QuickCreateBlockInput
+import com.selfcarehero.nativeapp.domain.RescheduleTarget
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.MissedBlockAction
 import com.selfcarehero.nativeapp.domain.TimeBlockingAnalytics
@@ -288,31 +292,52 @@ class SanctuaryViewModel(
     private val _crashReport = MutableStateFlow<CrashReportSnapshot?>(null)
     val crashReport: StateFlow<CrashReportSnapshot?> = _crashReport.asStateFlow()
 
+    private val _isStateLoading = MutableStateFlow(true)
+    val isStateLoading: StateFlow<Boolean> = _isStateLoading.asStateFlow()
+
+    private val _stateLoadError = MutableStateFlow<String?>(null)
+    val stateLoadError: StateFlow<String?> = _stateLoadError.asStateFlow()
+
     private var guidedCountdownJob: Job? = null
     private var screenTourDeferred: CompletableDeferred<String>? = null
 
     init {
+        loadInitialState()
+    }
+
+    fun retryLoadState() {
+        loadInitialState()
+    }
+
+    private fun loadInitialState() {
+        val app = getApplication<Application>()
         viewModelScope.launch(Dispatchers.IO) {
-            AlarmChannelManager.recreateDeletedChannelsIfNeeded(application)
-            AlarmChannelManager.ensureChannels(application)
-            AlarmWatchdogWorker.ensureScheduled(application)
-            _preImportRestorePointMs.value = safManager.getPreImportRestorePointTimestamp()
-            val loaded = repository.ensureInitialized()
-            scheduler.runWatchdogReconciliation(source = "app_open")
-            scheduler.scheduleAllFromRoom()
-            refreshAlarmHealthInternal()
-            loadSelfTestStateAndRefreshRebootLog()
-            _selfTestInspector.value = selfTestRunner.inspectLiveScheduleState()
-            // Update comeback bonus check
-            val today = DateTimeUtils.todayStr()
-            if (loaded.lastVisitDate.isNotBlank() && loaded.lastVisitDate != today) {
-                val cb = XpAndStreakEngine.evaluateComebackBonus(loaded.lastVisitDate, today)
-                val updated = loaded.copy(
-                    lastVisitDate = today,
-                    comebackBonus = cb ?: loaded.comebackBonus
-                )
-                repository.persistFullState(updated)
+            _isStateLoading.value = true
+            _stateLoadError.value = null
+            runCatching {
+                AlarmChannelManager.recreateDeletedChannelsIfNeeded(app)
+                AlarmChannelManager.ensureChannels(app)
+                AlarmWatchdogWorker.ensureScheduled(app)
+                _preImportRestorePointMs.value = safManager.getPreImportRestorePointTimestamp()
+                val loaded = repository.ensureInitialized()
+                scheduler.runWatchdogReconciliation(source = "app_open")
+                scheduler.scheduleAllFromRoom()
+                refreshAlarmHealthInternal()
+                loadSelfTestStateAndRefreshRebootLog()
+                _selfTestInspector.value = selfTestRunner.inspectLiveScheduleState()
+                val today = DateTimeUtils.todayStr()
+                if (loaded.lastVisitDate.isNotBlank() && loaded.lastVisitDate != today) {
+                    val cb = XpAndStreakEngine.evaluateComebackBonus(loaded.lastVisitDate, today)
+                    val updated = loaded.copy(
+                        lastVisitDate = today,
+                        comebackBonus = cb ?: loaded.comebackBonus
+                    )
+                    repository.persistFullState(updated)
+                }
+            }.onFailure { err ->
+                _stateLoadError.value = err.message ?: "Unable to restore local workspace state."
             }
+            _isStateLoading.value = false
         }
     }
 
@@ -813,6 +838,124 @@ class SanctuaryViewModel(
         }
     }
 
+    fun quickCaptureFeynmanTopic(
+        title: String,
+        categoryId: RecallCaptureCategoryId = RecallCaptureCategoryId.CONCEPT,
+        referenceAnswer: String = "",
+        promptQuestion: String = ""
+    ): String? {
+        val validation = FeynmanEngine.validateQuickCaptureInput(
+            title = title,
+            referenceAnswer = referenceAnswer,
+            promptQuestion = promptQuestion
+        )
+        if (!validation.valid) {
+            showToast(validation.error ?: "Enter a valid recall topic title")
+            return null
+        }
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        val newItem = FeynmanEngine.buildQuickCaptureLearnedItem(
+            title = title,
+            categoryId = categoryId,
+            referenceAnswer = referenceAnswer,
+            promptQuestion = promptQuestion,
+            todayStr = today,
+            nowMs = now
+        )
+        updateState(
+            rescheduleAlarms = false,
+            toast = "Captured '${newItem.title}' for recall (+10 XP)"
+        ) { s ->
+            s.copy(
+                learnedItems = listOf(newItem) + s.learnedItems.orEmpty(),
+                ev = s.ev + EventRecord(t = now, d = today, n = "feynman_capture_${newItem.id}", c = 1, x = 10),
+                coins = s.coins + 2
+            )
+        }
+        return newItem.id
+    }
+
+    fun updateFeynmanTopic(
+        topicId: String,
+        source: String,
+        title: String,
+        categoryId: RecallCaptureCategoryId? = null,
+        learnStackCategory: String? = null,
+        referenceOrSummary: String = "",
+        promptOrWhy: String = ""
+    ): Boolean {
+        val validation = FeynmanEngine.validateQuickCaptureInput(
+            title = title,
+            referenceAnswer = referenceOrSummary,
+            promptQuestion = promptOrWhy
+        )
+        if (!validation.valid) {
+            showToast(validation.error ?: "Enter a valid recall topic title")
+            return false
+        }
+        val now = System.currentTimeMillis()
+        updateState(
+            rescheduleAlarms = false,
+            toast = "Updated recall topic '${title.trim()}'"
+        ) { s ->
+            when (source) {
+                "learnedItems" -> s.copy(
+                    learnedItems = FeynmanEngine.applyLearnedItemEdit(
+                        items = s.learnedItems.orEmpty(),
+                        topicId = topicId,
+                        title = title,
+                        categoryId = categoryId,
+                        referenceAnswer = referenceOrSummary,
+                        promptQuestion = promptOrWhy,
+                        nowMs = now
+                    )
+                )
+                "learnStack" -> s.copy(
+                    learnStack = FeynmanEngine.applyLearnStackTopicEdit(
+                        learnStack = s.learnStack,
+                        topicId = topicId,
+                        title = title,
+                        category = learnStackCategory,
+                        summary = referenceOrSummary,
+                        whyNote = promptOrWhy
+                    )
+                )
+                else -> s
+            }
+        }
+        return true
+    }
+
+    fun markFeynmanTopicMastered(topic: FeynmanDeckTopic) {
+        if (topic.source == "custom") return
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        updateState(
+            rescheduleAlarms = false,
+            toast = "💎 Marked '${topic.title}' as Mastered (+15 XP)"
+        ) { s ->
+            val nextLearned = if (topic.source == "learnedItems") {
+                s.learnedItems.orEmpty().map { li ->
+                    if (li.id == topic.id) FeynmanEngine.buildMasteredLearnedItem(li, today, now) else li
+                }
+            } else s.learnedItems
+
+            val nextLearnStack = if (topic.source == "learnStack") {
+                s.learnStack.map { li ->
+                    if (li.id == topic.id) FeynmanEngine.buildMasteredLearnItem(li, today, now) else li
+                }
+            } else s.learnStack
+
+            s.copy(
+                learnedItems = nextLearned,
+                learnStack = nextLearnStack,
+                ev = s.ev + EventRecord(t = now, d = today, n = "feynman_mastered_${topic.id}", c = 1, x = 15),
+                coins = s.coins + 2
+            )
+        }
+    }
+
     fun recordFeynmanRecallAttempt(
         topic: FeynmanDeckTopic,
         modeId: FeynmanPromptModeId,
@@ -820,7 +963,8 @@ class SanctuaryViewModel(
         userAnswer: String,
         confidence: Int?,
         difficulty: String?,
-        reviewChoice: FeynmanReviewChoice
+        reviewChoice: FeynmanReviewChoice,
+        missingPieceNote: String? = null
     ) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
@@ -845,12 +989,14 @@ class SanctuaryViewModel(
             val updatedLearned = if (topic.source == "learnedItems") {
                 s.learnedItems.orEmpty().map { li ->
                     if (li.id == topic.id) {
-                        li.copy(
+                        FeynmanEngine.computeUpdatedLearnedItemFromRecall(
+                            item = li,
+                            difficulty = difficulty,
+                            reviewChoice = reviewChoice,
                             nextReviewDate = schedule.nextReviewDate,
-                            lastReviewedAt = now,
-                            lastReviewedDate = today,
-                            reviewCount = (li.reviewCount ?: 0) + 1,
-                            updatedAt = now
+                            intervalDays = schedule.intervalDays,
+                            todayStr = today,
+                            nowMs = now
                         )
                     } else li
                 }
@@ -859,13 +1005,15 @@ class SanctuaryViewModel(
             val updatedLearnStack = if (topic.source == "learnStack") {
                 s.learnStack.map { li ->
                     if (li.id == topic.id) {
-                        li.copy(
-                            nextReviewDue = schedule.nextReviewDate,
-                            teachBackCount = (li.teachBackCount ?: 0) + 1,
-                            lastTeachBackDate = today,
-                            userExplanation = cleanAnswer.ifBlank { li.userExplanation },
-                            reviewCount = (li.reviewCount ?: 0) + 1,
-                            lastReviewed = now
+                        FeynmanEngine.computeUpdatedLearnStackFromRecall(
+                            item = li,
+                            userAnswer = cleanAnswer,
+                            missingPieceNote = missingPieceNote,
+                            difficulty = difficulty,
+                            reviewChoice = reviewChoice,
+                            nextReviewDate = schedule.nextReviewDate,
+                            todayStr = today,
+                            nowMs = now
                         )
                     } else li
                 }
@@ -1046,10 +1194,147 @@ class SanctuaryViewModel(
     }
 
     fun deleteTimeBlock(blockId: String) {
-        updateState(rescheduleAlarms = true, toast = "Block deleted") { s ->
+        updateState(rescheduleAlarms = true, toast = "Block removed") { s ->
             val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
             val nextTasks = tbState.tasks.filterNot { it.id == blockId }
             TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), s)
+        }
+    }
+
+    fun quickCreateTimeBlock(
+        input: QuickCreateBlockInput,
+        currentMinutes: Int = DateTimeUtils.parseTimeMinutes(DateTimeUtils.nowTimeStr())
+    ) {
+        val cleanTitle = input.title.trim()
+        if (cleanTitle.isEmpty()) {
+            showToast("Enter a block title before adding")
+            return
+        }
+        val today = DateTimeUtils.todayStr()
+        val nowMs = System.currentTimeMillis()
+        val res = TimeBlockLifecycleEngine.createTimeBlockTask(
+            existingTasks = TimeBlockingEngine.syncTimeBlockingFromAppState(appState.value).tasks,
+            input = input.copy(title = cleanTitle),
+            todayStr = today,
+            nowMinutes = currentMinutes,
+            nowMs = nowMs
+        )
+        val shouldRescheduleAlarms = res.created.inTimeline &&
+            (res.created.reminderEnabled == true || res.created.hardAlarmEnabled == true)
+        val slotSuffix = if (res.created.inTimeline && res.created.scheduledTime.isNotBlank()) {
+            " at ${res.created.scheduledTime}"
+        } else {
+            " to Unscheduled pool"
+        }
+        updateState(
+            rescheduleAlarms = shouldRescheduleAlarms,
+            toast = "Added '${res.created.title}'$slotSuffix (+5 XP)"
+        ) { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val liveRes = TimeBlockLifecycleEngine.createTimeBlockTask(
+                existingTasks = tbState.tasks,
+                input = input.copy(title = cleanTitle),
+                todayStr = today,
+                nowMinutes = currentMinutes,
+                nowMs = nowMs
+            )
+            val synced = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = liveRes.tasks), s, nowMs)
+            synced.copy(ev = synced.ev + EventRecord(t = nowMs, d = today, n = liveRes.created.id, c = 1, x = 5))
+        }
+    }
+
+    fun startTimeBlock(blockId: String) {
+        val today = DateTimeUtils.todayStr()
+        val nowTime = DateTimeUtils.nowTimeStr()
+        val nowMs = System.currentTimeMillis()
+        updateState(rescheduleAlarms = false, toast = "Block started") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val nextTasks = TimeBlockLifecycleEngine.startTimeBlock(
+                tasks = tbState.tasks,
+                blockId = blockId,
+                nowTimeStr = nowTime,
+                todayStr = today
+            )
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), s, nowMs)
+        }
+    }
+
+    fun pauseTimeBlock(blockId: String, reason: String = "Paused calmly") {
+        val nowMs = System.currentTimeMillis()
+        updateState(rescheduleAlarms = false, toast = "Block paused — history preserved") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val nextTasks = TimeBlockLifecycleEngine.pauseTimeBlock(tbState.tasks, blockId, reason)
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), s, nowMs)
+        }
+    }
+
+    fun resumeTimeBlock(blockId: String) {
+        val today = DateTimeUtils.todayStr()
+        val nowTime = DateTimeUtils.nowTimeStr()
+        val nowMs = System.currentTimeMillis()
+        updateState(rescheduleAlarms = false, toast = "Resumed block") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val nextTasks = TimeBlockLifecycleEngine.resumeTimeBlock(
+                tasks = tbState.tasks,
+                blockId = blockId,
+                nowTimeStr = nowTime,
+                todayStr = today
+            )
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), s, nowMs)
+        }
+    }
+
+    fun toggleCompleteTimeBlock(blockId: String) {
+        val today = DateTimeUtils.todayStr()
+        val nowMs = System.currentTimeMillis()
+        val nowIso = java.time.Instant.ofEpochMilli(nowMs).toString()
+        val currentBlock = TimeBlockingEngine.syncTimeBlockingFromAppState(appState.value).tasks.firstOrNull { it.id == blockId }
+        val willComplete = currentBlock != null && !(currentBlock.completed || currentBlock.status == "done" || currentBlock.outcome == "completed")
+        if (willComplete) {
+            scheduler.clearPendingSnooze(blockId)
+        }
+        updateState(
+            rescheduleAlarms = true,
+            toast = if (willComplete) "Block completed (+15 XP, +2 🪙)" else "Block reopened"
+        ) { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val toggled = TimeBlockLifecycleEngine.completeOrReopenTimeBlock(tbState.tasks, blockId, nowIso)
+            val synced = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = toggled.tasks), s, nowMs)
+            if (toggled.becameCompleted) {
+                synced.copy(
+                    ev = synced.ev + EventRecord(t = nowMs, d = today, n = "tb_done_$blockId", c = 1, x = 15),
+                    coins = synced.coins + 2
+                )
+            } else {
+                synced
+            }
+        }
+    }
+
+    fun skipTimeBlock(blockId: String, reason: String = "Skipped intentionally; history preserved") {
+        val nowMs = System.currentTimeMillis()
+        scheduler.clearPendingSnooze(blockId)
+        updateState(rescheduleAlarms = true, toast = "Block skipped — history preserved") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val nextTasks = TimeBlockLifecycleEngine.skipTimeBlock(tbState.tasks, blockId, reason)
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), s, nowMs)
+        }
+    }
+
+    fun rescheduleTimeBlock(blockId: String, target: RescheduleTarget) {
+        val nowMs = System.currentTimeMillis()
+        val label = when (target) {
+            is RescheduleTarget.Tomorrow -> "Moved block to tomorrow"
+            is RescheduleTarget.Unscheduled -> "Moved block to Unscheduled pool"
+            is RescheduleTarget.Recover15m -> "Switched to 15m recovery block"
+            is RescheduleTarget.NextFree -> "Placed into next open slot"
+            is RescheduleTarget.OffsetMinutes -> if (target.offsetMinutes >= 0) "Shifted +${target.offsetMinutes}m" else "Shifted ${target.offsetMinutes}m"
+            is RescheduleTarget.Time -> "Rescheduled to ${target.startTime}"
+        }
+        updateState(rescheduleAlarms = true, toast = label) { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val nextTasks = TimeBlockLifecycleEngine.rescheduleTimeBlock(tbState.tasks, blockId, target)
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), s, nowMs)
         }
     }
 

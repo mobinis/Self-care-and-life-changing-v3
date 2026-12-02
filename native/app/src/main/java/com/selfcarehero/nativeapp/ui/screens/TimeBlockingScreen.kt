@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -67,6 +69,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +81,7 @@ import com.selfcarehero.nativeapp.domain.CircadianConfig
 import com.selfcarehero.nativeapp.domain.CircadianPhase
 import com.selfcarehero.nativeapp.domain.CircadianSleepEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.TimeBlockingAnalytics
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
@@ -98,6 +103,8 @@ fun TimeBlockingScreen(
     modifier: Modifier = Modifier
 ) {
     val appState by viewModel.appState.collectAsState()
+    val isStateLoading by viewModel.isStateLoading.collectAsState()
+    val stateLoadError by viewModel.stateLoadError.collectAsState()
     val today = remember { DateTimeUtils.todayStr() }
     var selectedDate by rememberSaveable { mutableStateOf(today) }
     var mainTab by rememberSaveable { mutableStateOf("today") } // today | timeline | review | week
@@ -107,10 +114,10 @@ fun TimeBlockingScreen(
     var categoryFilter by rememberSaveable { mutableStateOf("all") }
 
     // Search & filters
-    var agendaQuery by remember { mutableStateOf("") }
-    var agendaStatus by remember { mutableStateOf("all") }
-    var backlogQuery by remember { mutableStateOf("") }
-    var showIdeasDrawer by remember { mutableStateOf(false) }
+    var agendaQuery by rememberSaveable { mutableStateOf("") }
+    var agendaStatus by rememberSaveable { mutableStateOf("all") }
+    var backlogQuery by rememberSaveable { mutableStateOf("") }
+    var showIdeasDrawer by rememberSaveable { mutableStateOf(false) }
 
     // Live device clock minutes (auto-ticks every 30s)
     var currentMinutes by remember { mutableIntStateOf(LocalTime.now().let { it.hour * 60 + it.minute }) }
@@ -121,11 +128,12 @@ fun TimeBlockingScreen(
         }
     }
 
-    // Modal states
+    // Modal & transient recovery states
     var editingBlock by remember { mutableStateOf<TimeBlockTask?>(null) }
     var showBlockDialog by remember { mutableStateOf(false) }
     var createDefaultTime by remember { mutableStateOf("09:00") }
     var checkInTarget by remember { mutableStateOf<TimeBlockTask?>(null) }
+    var deletedUndoBlock by remember { mutableStateOf<TimeBlockTask?>(null) }
     var showSplitDialog by remember { mutableStateOf(false) }
     var showUnplannedDialog by remember { mutableStateOf(false) }
     var showShutdownDialog by remember { mutableStateOf(false) }
@@ -173,13 +181,20 @@ fun TimeBlockingScreen(
     val backlogPool = remember(tbState.tasks, backlogQuery) {
         TimeBlockingEngine.filterBacklogPool(tbState.tasks, query = backlogQuery, category = "all")
     }
-    val agendaVm = remember(appState, selectedDate, currentMinutes, today) {
-        TimeBlockingAnalytics.buildTimeBlockAgendaViewModel(
-            appState = appState,
-            selectedDate = selectedDate,
-            currentMinutes = if (selectedDate == today) currentMinutes else 0,
-            todayStr = today
-        )
+    val isLowEnergy = appState.lowEnergyMode || appState.mvdModeEnabled == true
+    val filteredAllTasks = remember(tbState.tasks, categoryFilter) {
+        if (categoryFilter == "all") tbState.tasks else tbState.tasks.filter { it.category == categoryFilter }
+    }
+    val hierarchicalResult = remember(filteredAllTasks, selectedDate, currentMinutes, today, isLowEnergy) {
+        runCatching {
+            TimeBlockLifecycleEngine.buildHierarchicalDayTimeline(
+                tasks = filteredAllTasks,
+                selectedDate = selectedDate,
+                todayStr = today,
+                nowMinutes = if (selectedDate == today) currentMinutes else DateTimeUtils.parseTimeMinutes(DateTimeUtils.nowTimeStr()),
+                lowEnergyMode = isLowEnergy
+            )
+        }
     }
     val dayOverview = remember(tbState, selectedDate) {
         TimeBlockingAnalytics.computeDayTimeSpentOverview(
@@ -218,6 +233,90 @@ fun TimeBlockingScreen(
         contentPadding = PaddingValues(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // 0. Loading / Error / Recovery / Undo States
+        if (isStateLoading && appState.timeBlocks == null) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                        Text("Loading offline schedule state...", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+
+        if (stateLoadError != null || hierarchicalResult.isFailure) {
+            val errMsg = stateLoadError ?: hierarchicalResult.exceptionOrNull()?.message ?: "Unable to render timeline state."
+            item {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Default.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                            Text("Schedule Recovery Needed", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer)
+                        }
+                        Text(errMsg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { viewModel.retryLoadState() },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text("Retry") }
+                            OutlinedButton(
+                                onClick = {
+                                    selectedDate = today
+                                    categoryFilter = "all"
+                                    agendaQuery = ""
+                                    backlogQuery = ""
+                                },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text("Reset View") }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (deletedUndoBlock != null) {
+            item {
+                val undoTarget = deletedUndoBlock!!
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Removed '${undoTarget.title}'",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = {
+                                viewModel.saveTimeBlock(undoTarget)
+                                deletedUndoBlock = null
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Undo") }
+                    }
+                }
+            }
+        }
         // 1. Header & Date Navigator + Clock Sync + Settings
         item {
             Surface(
@@ -304,10 +403,20 @@ fun TimeBlockingScreen(
                         Button(
                             onClick = {
                                 editingBlock = null
-                                createDefaultTime = DateTimeUtils.formatMinutesToTime(((currentMinutes / 15) * 15).coerceIn(360, 1380))
+                                val nextSlot = TimeBlockLifecycleEngine.findNextFreeTimeSlot(
+                                    tasks = tbState.tasks,
+                                    selectedDate = selectedDate,
+                                    durationMinutes = 30,
+                                    todayStr = today,
+                                    nowMinutes = currentMinutes,
+                                    startHour = tbState.settings.startHour,
+                                    endHour = tbState.settings.endHour
+                                )
+                                createDefaultTime = nextSlot?.startTime
+                                    ?: DateTimeUtils.formatMinutesToTime(((currentMinutes / 15) * 15).coerceIn(360, 1380))
                                 showBlockDialog = true
                             },
-                            modifier = Modifier.heightIn(min = 44.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -315,13 +424,21 @@ fun TimeBlockingScreen(
                             Text("Add Block", fontSize = 12.sp)
                         }
                         FilterChip(
+                            selected = isLowEnergy,
+                            onClick = { viewModel.toggleLowEnergy() },
+                            leadingIcon = { Icon(Icons.Default.BatterySaver, contentDescription = null, modifier = Modifier.size(15.dp)) },
+                            label = { Text(if (isLowEnergy) "Low-Energy ON" else "Low-Energy", fontSize = 11.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                        FilterChip(
                             selected = tbState.autoBufferEnabled,
                             onClick = { viewModel.toggleTimeBlockingAutoBuffer() },
-                            label = { Text(if (tbState.autoBufferEnabled) "Buffer ON" else "Buffer OFF", fontSize = 11.sp) }
+                            label = { Text(if (tbState.autoBufferEnabled) "Buffer ON" else "Buffer OFF", fontSize = 11.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                         OutlinedButton(
                             onClick = { showSplitDialog = true },
-                            modifier = Modifier.heightIn(min = 44.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -330,7 +447,7 @@ fun TimeBlockingScreen(
                         }
                         OutlinedButton(
                             onClick = { showUnplannedDialog = true },
-                            modifier = Modifier.heightIn(min = 44.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Icon(Icons.Default.Timer, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -339,7 +456,7 @@ fun TimeBlockingScreen(
                         }
                         OutlinedButton(
                             onClick = { showShutdownDialog = true },
-                            modifier = Modifier.heightIn(min = 44.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Icon(Icons.Default.Bedtime, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -436,39 +553,67 @@ fun TimeBlockingScreen(
         // 4. Main Tab Body
         when (mainTab) {
             "today" -> {
-                item {
-                    TimeBlockingTodayAgendaSection(
-                        agenda = agendaVm,
-                        appState = appState,
-                        categoryMap = categoryMap,
-                        backlogQuery = backlogQuery,
-                        onBacklogQueryChange = { backlogQuery = it },
-                        onStartFocus = { viewModel.openFocusSession(it.id) },
-                        onCheckIn = { checkInTarget = it },
-                        onEditBlock = { editingBlock = it; showBlockDialog = true },
-                        onCreateAtSlot = { slotTime ->
-                            editingBlock = null
-                            createDefaultTime = slotTime
-                            showBlockDialog = true
-                        },
-                        onAutoFitBacklog = { item ->
-                            val dur = item.estimatedDurationMinutes.coerceAtLeast(15)
-                            val slot = TimeBlockingEngine.findNextFreeSlot(connectedDayBlocks, dur)
-                            val start = slot?.first ?: "16:00"
-                            val end = slot?.second ?: DateTimeUtils.calculateEndTime(start, dur)
-                            viewModel.saveTimeBlock(
-                                item.copy(
-                                    date = selectedDate,
-                                    scheduledTime = start,
-                                    plannedEndTime = end,
-                                    inTimeline = true
+                val timeline = hierarchicalResult.getOrNull()
+                if (timeline != null) {
+                    item {
+                        TimeBlockingTodayAgendaSection(
+                            timeline = timeline,
+                            appState = appState,
+                            categoryMap = categoryMap,
+                            categoryFilter = categoryFilter,
+                            backlogQuery = backlogQuery,
+                            onBacklogQueryChange = { backlogQuery = it },
+                            onClearCategoryFilter = { categoryFilter = "all" },
+                            onToggleLowEnergy = { viewModel.toggleLowEnergy() },
+                            onQuickCreate = { input ->
+                                viewModel.quickCreateTimeBlock(input, currentMinutes)
+                            },
+                            onStartBlock = { blockId -> viewModel.startTimeBlock(blockId) },
+                            onPauseBlock = { blockId -> viewModel.pauseTimeBlock(blockId) },
+                            onResumeBlock = { blockId -> viewModel.resumeTimeBlock(blockId) },
+                            onToggleComplete = { blockId -> viewModel.toggleCompleteTimeBlock(blockId) },
+                            onSkipBlock = { blockId -> viewModel.skipTimeBlock(blockId) },
+                            onRescheduleBlock = { blockId, target ->
+                                val adjustedTarget = when (target) {
+                                    is com.selfcarehero.nativeapp.domain.RescheduleTarget.NextFree -> target.copy(
+                                        nowMinutes = currentMinutes,
+                                        todayStr = today,
+                                        startHour = tbState.settings.startHour,
+                                        endHour = tbState.settings.endHour
+                                    )
+                                    is com.selfcarehero.nativeapp.domain.RescheduleTarget.Recover15m -> target.copy(
+                                        todayStr = today,
+                                        nowMinutes = currentMinutes
+                                    )
+                                    else -> target
+                                }
+                                viewModel.rescheduleTimeBlock(blockId, adjustedTarget)
+                            },
+                            onStartFocus = { viewModel.openFocusSession(it.id) },
+                            onCheckIn = { checkInTarget = it },
+                            onEditBlock = { editingBlock = it; showBlockDialog = true },
+                            onCreateAtSlot = { slotTime ->
+                                editingBlock = null
+                                createDefaultTime = slotTime
+                                showBlockDialog = true
+                            },
+                            onOpenCreateNew = {
+                                editingBlock = null
+                                val nextSlot = TimeBlockLifecycleEngine.findNextFreeTimeSlot(
+                                    tasks = tbState.tasks,
+                                    selectedDate = selectedDate,
+                                    durationMinutes = 30,
+                                    todayStr = today,
+                                    nowMinutes = currentMinutes,
+                                    startHour = tbState.settings.startHour,
+                                    endHour = tbState.settings.endHour
                                 )
-                            )
-                        },
-                        onMissedDecision = { blockId, action ->
-                            viewModel.applyMissedTimeBlockDecision(blockId, action, currentMinutes)
-                        }
-                    )
+                                createDefaultTime = nextSlot?.startTime
+                                    ?: DateTimeUtils.formatMinutesToTime(((currentMinutes / 15) * 15).coerceIn(360, 1380))
+                                showBlockDialog = true
+                            }
+                        )
+                    }
                 }
             }
 
@@ -785,10 +930,27 @@ fun TimeBlockingScreen(
             initialBlock = editingBlock,
             defaultDate = selectedDate,
             defaultStartTime = createDefaultTime,
+            todayStr = today,
+            currentMinutes = currentMinutes,
+            startHour = tbState.settings.startHour,
+            endHour = tbState.settings.endHour,
             categories = tbState.categories,
-            existingDayBlocks = connectedDayBlocks,
+            allTasks = tbState.tasks,
+            systems = appState.systems.orEmpty(),
             onDismiss = { showBlockDialog = false; editingBlock = null },
-            onSave = { viewModel.saveTimeBlock(it) }
+            onSave = { viewModel.saveTimeBlock(it) },
+            onStartBlock = { viewModel.startTimeBlock(it) },
+            onPauseBlock = { viewModel.pauseTimeBlock(it) },
+            onResumeBlock = { viewModel.resumeTimeBlock(it) },
+            onToggleComplete = { viewModel.toggleCompleteTimeBlock(it) },
+            onSkipBlock = { viewModel.skipTimeBlock(it) },
+            onRescheduleBlock = { id, target -> viewModel.rescheduleTimeBlock(id, target) },
+            onOpenFocus = { viewModel.openFocusSession(it.id) },
+            onOpenCheckIn = { checkInTarget = it },
+            onDeleteBlock = { removed ->
+                deletedUndoBlock = removed
+                viewModel.deleteTimeBlock(removed.id)
+            }
         )
     }
 

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,8 +47,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -105,7 +108,9 @@ fun QuickActionSpeedDialSheet(
 
             Button(
                 onClick = { onDismiss(); onOpenQuickAdd() },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -118,39 +123,53 @@ fun QuickActionSpeedDialSheet(
             }
 
             val gridItems = listOf(
-                Triple("Alarm Health", "10s test & 1-tap fixes") { onOpenAlarmHealth() },
                 Triple("Time Block", "Plan schedule slots") { onNavigate(SanctuaryRoute.TIME_BLOCK, null) },
-                Triple("Log Workout", "Calisthenics & reps") { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.BODY) },
-                Triple("Reflect & Journal", "Mood & weekly review") { onNavigate(SanctuaryRoute.REFLECT, null) },
-                Triple("Breath Pacer", "Cyclic Sigh, Resonance & Box") { onOpenBreathPacer() },
-                Triple("Urge Surfing", "Ride wave & pause") { onNavigate(SanctuaryRoute.URGE, null) },
+                Triple("Life Systems", "Minimum & recovery plans") { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.SYSTEMS) },
+                Triple("Feynman Recall", "Active recall practice") { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.RECALL) },
+                Triple("Domains & Skills", "Practice & skill trees") { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.DOMAINS) },
                 Triple("Focus Timer", "Live Pomodoro sprint") { onOpenFocusTimer() },
-                Triple("Offline Copilot", "Local smart tools") { onOpenCopilot() },
+                Triple("Reflect & Journal", "Mood & weekly review") { onNavigate(SanctuaryRoute.REFLECT, null) },
+                Triple("Offline Copilot", "Schedule & XP helper") { onOpenCopilot() },
+                Triple("Breath Pacer", "Cyclic Sigh & Box") { onOpenBreathPacer() },
+                Triple("Alarm Health", "10s test & 1-tap fixes") { onOpenAlarmHealth() },
+                Triple("Urge Surfing", "Ride wave & pause") { onNavigate(SanctuaryRoute.URGE, null) },
+                Triple("Log Workout", "Calisthenics & reps") { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.BODY) },
                 Triple("Alarms & Alerts", "Hard & adaptive rules") { onNavigate(SanctuaryRoute.REMINDERS, null) },
-                Triple("Backup & Sync", "SAF JSON & AES token") { onOpenBackupHub() },
+                Triple("Backup & Sync", "SAF .scb & JSON") { onOpenBackupHub() },
                 Triple("Settings", "Theme, PIN & MVD") { onNavigate(SanctuaryRoute.SETTINGS, null) }
             )
 
-            gridItems.chunked(2).forEach { pair ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    pair.forEach { (title, sub, action) ->
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable {
-                                    onDismiss()
-                                    action()
-                                },
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                                Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                gridItems.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        pair.forEach { (title, sub, action) ->
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 56.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable(role = Role.Button) {
+                                        onDismiss()
+                                        action()
+                                    }
+                                    .semantics(mergeDescendants = true) {
+                                        role = Role.Button
+                                        contentDescription = "$title: $sub"
+                                    },
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                                    Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
                     }
@@ -436,6 +455,7 @@ fun UniversalQuickAddDialog(
     )
     var kind by remember { mutableStateOf("task") }
     var title by remember { mutableStateOf("") }
+    var titleError by remember { mutableStateOf<String?>(null) }
     var category by remember { mutableStateOf("build") }
     var startTime by remember { mutableStateOf("10:00") }
     var durationStr by remember { mutableStateOf("30") }
@@ -469,8 +489,13 @@ fun UniversalQuickAddDialog(
                 }
                 OutlinedTextField(
                     value = title,
-                    onValueChange = { title = it },
+                    onValueChange = {
+                        title = it
+                        if (titleError != null && it.isNotBlank()) titleError = null
+                    },
                     label = { Text("Title") },
+                    isError = titleError != null,
+                    supportingText = titleError?.let { err -> { Text(err) } },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -509,15 +534,27 @@ fun UniversalQuickAddDialog(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) { Text("Cancel") }
                     Button(
                         onClick = {
-                            if (title.isNotBlank()) {
-                                onCreate(kind, title.trim(), category, durationStr.toIntOrNull() ?: 30, startTime.ifBlank { "10:00" }, today)
+                            if (title.isBlank()) {
+                                titleError = "Enter a short title before saving."
+                            } else {
+                                onCreate(
+                                    kind,
+                                    title.trim(),
+                                    category,
+                                    (durationStr.toIntOrNull() ?: 30).coerceIn(5, 480),
+                                    startTime.ifBlank { "10:00" },
+                                    today
+                                )
                                 onDismiss()
                             }
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) { Text("Create") }
                 }
             }

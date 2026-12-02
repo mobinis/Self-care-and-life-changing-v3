@@ -110,6 +110,10 @@ import {
   parseLocalDateTime
 } from '../utils/horizonPlanningEngine';
 import { deleteNodeSubtree } from '../utils/betaViewModels';
+import {
+  computeUpdatedLearnedItemFromRecall,
+  computeUpdatedLearnStackFromRecall,
+} from '../utils/feynmanEngine';
 
 export type NavigationTab = 'today' | 'timeblocking' | 'body' | 'workout' | 'growth' | 'systems' | 'mindmap' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio' | 'settings' | 'things_learned';
 
@@ -2021,28 +2025,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
     setState(prev => {
       const nextAttempts = [attempt, ...(prev.recallAttempts || [])].slice(0, 500);
-      const nextLearnStack = (prev.learnStack || []).map(item => {
-        if (item.id !== input.topicId) return item;
-        return {
-          ...item,
-          userExplanation: input.answer?.trim() ? input.answer : item.userExplanation,
-          teachBackCount: (item.teachBackCount || 0) + 1,
-          lastTeachBackDate: today,
-          nextReviewDue: input.nextReviewAt || item.nextReviewDue,
-        };
-      });
-      const nextLearnedItems = (prev.learnedItems || []).map(item => {
-        if (item.id !== input.topicId) return item;
-        return {
-          ...item,
-          nextReviewDate: input.nextReviewAt || item.nextReviewDate,
-          intervalDays: input.intervalDays ?? item.intervalDays,
-          reviewCount: (item.reviewCount ?? item.repetitions ?? 0) + 1,
-          lastReviewedAt: Date.now(),
-          lastReviewedDate: today,
-          updatedAt: Date.now(),
-        };
-      });
+      const nextLearnStack = (prev.learnStack || []).map(item =>
+        item.id === input.topicId
+          ? computeUpdatedLearnStackFromRecall(item, input, today)
+          : item
+      );
+      const nextLearnedItems = (prev.learnedItems || []).map(item =>
+        item.id === input.topicId
+          ? computeUpdatedLearnedItemFromRecall(item, input, today)
+          : item
+      );
       return {
         ...prev,
         recallAttempts: nextAttempts,

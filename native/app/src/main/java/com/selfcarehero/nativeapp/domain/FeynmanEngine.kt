@@ -79,7 +79,139 @@ data class FeynmanDeckTopic(
     val nextReviewDate: String? = null,
     val isDue: Boolean,
     val attemptCount: Int,
-    val lastAttemptAt: String? = null
+    val lastAttemptAt: String? = null,
+    // Derived Native Batch 3 recall lifecycle & presentation metadata
+    val status: RecallTopicStatus = RecallTopicStatus.DUE,
+    val statusReason: String = "",
+    val categoryKey: RecallCategoryFilter = RecallCategoryFilter.CONCEPT,
+    val categoryLabel: String = "Concept",
+    val sourceType: String? = null,
+    val sourceTypeLabel: String = "Note",
+    val pillarId: String? = null,
+    val lastDifficulty: String? = null,
+    val masteryLabel: String = "Due",
+    val repetitions: Int = 0,
+    val teachBackNote: String? = null
+)
+
+enum class RecallTopicStatus(
+    val id: String,
+    val label: String,
+    val shortLabel: String,
+    val hint: String,
+    val priority: Int
+) {
+    NEWLY_CAPTURED(
+        id = "newly_captured",
+        label = "Newly captured",
+        shortLabel = "New",
+        hint = "Recently captured — write a brief plain-language recall attempt.",
+        priority = 2
+    ),
+    NEEDS_REVIEW(
+        id = "needs_review",
+        label = "Needs review",
+        shortLabel = "Needs review",
+        hint = "Overdue or marked fuzzy/hard — refresh briefly soon.",
+        priority = 0
+    ),
+    DUE(
+        id = "due",
+        label = "Due for recall",
+        shortLabel = "Due",
+        hint = "Ready for active recall today.",
+        priority = 1
+    ),
+    LEARNING(
+        id = "learning",
+        label = "Learning",
+        shortLabel = "Learning",
+        hint = "In early practice — next check is scheduled shortly.",
+        priority = 3
+    ),
+    RECALLED(
+        id = "recalled",
+        label = "Recalled",
+        shortLabel = "Recalled",
+        hint = "Recalled cleanly with spacing active.",
+        priority = 4
+    ),
+    COMPLETED(
+        id = "completed",
+        label = "Mastered / Completed",
+        shortLabel = "Mastered",
+        hint = "Held across reviews or marked mastered.",
+        priority = 5
+    )
+}
+
+enum class RecallStatusFilter(val id: String, val label: String) {
+    ALL("all", "All"),
+    NEWLY_CAPTURED("newly_captured", "New"),
+    DUE("due", "Due"),
+    NEEDS_REVIEW("needs_review", "Needs review"),
+    LEARNING("learning", "Learning"),
+    RECALLED("recalled", "Recalled"),
+    COMPLETED("completed", "Mastered");
+
+    fun matches(status: RecallTopicStatus): Boolean = when (this) {
+        ALL -> true
+        NEWLY_CAPTURED -> status == RecallTopicStatus.NEWLY_CAPTURED
+        DUE -> status == RecallTopicStatus.DUE
+        NEEDS_REVIEW -> status == RecallTopicStatus.NEEDS_REVIEW
+        LEARNING -> status == RecallTopicStatus.LEARNING
+        RECALLED -> status == RecallTopicStatus.RECALLED
+        COMPLETED -> status == RecallTopicStatus.COMPLETED
+    }
+}
+
+enum class RecallCaptureCategoryId(
+    val id: String,
+    val label: String,
+    val pillarId: String,
+    val category: String,
+    val sourceType: String,
+    val emoji: String
+) {
+    CONCEPT("concept", "Concept / Idea", "learn", "Concept", "experience", "💡"),
+    BIAS("bias", "Cognitive Bias", "mind", "Cognitive Bias", "other", "🧭"),
+    COMMUNICATION("communication", "Communication", "faith", "Communication", "experience", "🗣️"),
+    SELFHELP("selfhelp", "Habits & Craft", "build", "Habits & Craft", "experience", "⚙️"),
+    READING("reading", "Book / Article", "learn", "Reading Note", "book", "📖"),
+    VIDEO("video", "Video / Talk", "learn", "Video Note", "video", "🎬")
+}
+
+enum class RecallCategoryFilter(val id: String, val label: String) {
+    ALL("all", "All types"),
+    CONCEPT("concept", "Concepts"),
+    BIAS("bias", "Biases"),
+    COMMUNICATION("communication", "Communication"),
+    SELFHELP("selfhelp", "Habits & Craft"),
+    READING("reading", "Books & Videos"),
+    OTHER("other", "Other")
+}
+
+data class RecallCategoryInfo(
+    val categoryKey: RecallCategoryFilter,
+    val categoryLabel: String,
+    val sourceTypeLabel: String
+)
+
+data class RecallStatusClassification(
+    val status: RecallTopicStatus,
+    val reason: String
+)
+
+data class RecallNextActionGuidance(
+    val actionLabel: String,
+    val reviewStatusLabel: String,
+    val reason: String,
+    val isUrgent: Boolean
+)
+
+data class RecallValidationResult(
+    val valid: Boolean,
+    val error: String? = null
 )
 
 enum class CalibrationStatus(val id: String) {
@@ -339,6 +471,182 @@ object FeynmanEngine {
         )
     }
 
+    fun normalizeRecallCategoryInfo(
+        rawCategory: String?,
+        sourceType: String?,
+        source: String?
+    ): RecallCategoryInfo {
+        val lower = rawCategory.orEmpty().trim().lowercase()
+        val sourceTypeLabel = when {
+            source == "learnStack" -> "Mental model"
+            sourceType == "book" -> "Book note"
+            sourceType == "video" -> "Video note"
+            sourceType == "article" -> "Article note"
+            sourceType == "experience" -> "Experience"
+            source == "custom" -> "Quick topic"
+            else -> "Note"
+        }
+
+        if (lower == "bias" || lower.contains("bias")) {
+            return RecallCategoryInfo(RecallCategoryFilter.BIAS, "Cognitive Bias", sourceTypeLabel)
+        }
+        if (lower == "communication" || lower.contains("communicat")) {
+            return RecallCategoryInfo(RecallCategoryFilter.COMMUNICATION, "Communication", sourceTypeLabel)
+        }
+        if (lower == "selfhelp" || lower.contains("habit") || lower.contains("stoic") || lower.contains("craft")) {
+            return RecallCategoryInfo(RecallCategoryFilter.SELFHELP, "Habits & Craft", sourceTypeLabel)
+        }
+        if (
+            sourceType == "book" ||
+            sourceType == "video" ||
+            sourceType == "article" ||
+            lower.contains("reading") ||
+            lower.contains("video")
+        ) {
+            val clean = rawCategory?.trim()?.takeIf { it.isNotEmpty() } ?: "Reading / Media"
+            return RecallCategoryInfo(RecallCategoryFilter.READING, clean, sourceTypeLabel)
+        }
+        if (lower == "islamic" || lower == "affirmation") {
+            return RecallCategoryInfo(
+                RecallCategoryFilter.OTHER,
+                if (lower == "islamic") "Spiritual Peace" else "Affirmations",
+                sourceTypeLabel
+            )
+        }
+        if (
+            lower.isEmpty() ||
+            lower == "general" ||
+            lower == "concept" ||
+            lower == "wisdom" ||
+            lower == "quick_topic" ||
+            lower == "custom"
+        ) {
+            val clean = if (
+                !rawCategory.isNullOrBlank() &&
+                lower != "general" &&
+                lower != "quick_topic" &&
+                lower != "custom"
+            ) rawCategory.trim() else "Concept"
+            return RecallCategoryInfo(RecallCategoryFilter.CONCEPT, clean, sourceTypeLabel)
+        }
+        return RecallCategoryInfo(RecallCategoryFilter.OTHER, rawCategory!!.trim(), sourceTypeLabel)
+    }
+
+    fun classifyRecallTopicStatus(
+        source: String,
+        isDue: Boolean,
+        nextReviewDate: String?,
+        localDateStr: String,
+        attemptCount: Int,
+        lastAttempt: RecallAttempt? = null,
+        learnedItem: LearnedItem? = null,
+        learnItem: LearnItem? = null
+    ): RecallStatusClassification {
+        val hasPriorPractice = attemptCount > 0 ||
+            (source == "learnedItems" && learnedItem != null && (
+                learnedItem.repetitions > 0 ||
+                    (learnedItem.reviewCount ?: 0) > 0 ||
+                    learnedItem.lastReviewedAt != null ||
+                    !learnedItem.lastReviewedDate.isNullOrBlank()
+                )) ||
+            (source == "learnStack" && learnItem != null && (
+                (learnItem.teachBackCount ?: 0) > 0 ||
+                    (learnItem.reviewCount ?: 0) > 0 ||
+                    learnItem.lastReviewed != null ||
+                    !learnItem.lastTeachBackDate.isNullOrBlank()
+                ))
+
+        if (!hasPriorPractice) {
+            return RecallStatusClassification(
+                status = RecallTopicStatus.NEWLY_CAPTURED,
+                reason = "Captured recently — no recall explanation logged yet."
+            )
+        }
+
+        val isCompletedMastered = !isDue && (
+            (source == "learnedItems" && learnedItem != null && (
+                learnedItem.masteryLevel == "mastered" ||
+                    learnedItem.repetitions >= 6 ||
+                    learnedItem.intervalDays >= 60
+                )) ||
+                (source == "learnStack" && learnItem != null &&
+                    learnItem.masteryRating == 3 && (learnItem.teachBackCount ?: 0) >= 2)
+            )
+
+        if (isCompletedMastered) {
+            return RecallStatusClassification(
+                status = RecallTopicStatus.COMPLETED,
+                reason = if (!nextReviewDate.isNullOrBlank()) {
+                    "Mastered across intervals (next check $nextReviewDate)."
+                } else {
+                    "Marked as mastered."
+                }
+            )
+        }
+
+        val soonThreshold = DateTimeUtils.addDays(localDateStr, 1)
+        val scheduledSoon = !nextReviewDate.isNullOrBlank() &&
+            lastAttempt?.nextReviewDate == soonThreshold &&
+            lastAttempt.difficulty == "hard"
+        val flaggedFuzzy = lastAttempt?.difficulty == "hard" ||
+            scheduledSoon ||
+            (source == "learnStack" && learnItem?.masteryRating == 1)
+
+        val isOverdue = isDue && !nextReviewDate.isNullOrBlank() && nextReviewDate < localDateStr
+
+        if (flaggedFuzzy || isOverdue) {
+            return RecallStatusClassification(
+                status = RecallTopicStatus.NEEDS_REVIEW,
+                reason = if (isOverdue) {
+                    "Overdue since $nextReviewDate — refresh in plain words."
+                } else {
+                    "Flagged as fuzzy or difficult on last recall."
+                }
+            )
+        }
+
+        if (isDue) {
+            return RecallStatusClassification(
+                status = RecallTopicStatus.DUE,
+                reason = if (!nextReviewDate.isNullOrBlank()) {
+                    "Due for recall ($nextReviewDate)."
+                } else {
+                    "Ready for recall today."
+                }
+            )
+        }
+
+        val hasWiderIntervalOrStrongPass =
+            (source == "learnedItems" && learnedItem != null && (
+                learnedItem.intervalDays >= 3 ||
+                    learnedItem.repetitions >= 2 ||
+                    learnedItem.masteryLevel == "retained" ||
+                    learnedItem.masteryLevel == "deep"
+                )) ||
+                (source == "learnStack" && learnItem != null && (learnItem.masteryRating ?: 0) >= 2) ||
+                lastAttempt?.difficulty == "easy"
+
+        if (hasWiderIntervalOrStrongPass) {
+            return RecallStatusClassification(
+                status = RecallTopicStatus.RECALLED,
+                reason = if (!nextReviewDate.isNullOrBlank()) {
+                    "Recalled clearly • next check $nextReviewDate."
+                } else {
+                    "Recalled cleanly."
+                }
+            )
+        }
+
+        return RecallStatusClassification(
+            status = RecallTopicStatus.LEARNING,
+            reason = if (!nextReviewDate.isNullOrBlank()) {
+                "In early practice • next check $nextReviewDate."
+            } else {
+                "In early practice."
+            }
+        )
+    }
+
     fun buildFeynmanTopicDeck(
         learnedItems: List<LearnedItem>,
         learnStack: List<LearnItem>,
@@ -346,13 +654,13 @@ object FeynmanEngine {
         localDateStr: String = DateTimeUtils.todayStr()
     ): List<FeynmanDeckTopic> {
         val attemptCounts = mutableMapOf<String, Int>()
-        val latestAttempt = mutableMapOf<String, String>()
+        val latestAttempt = mutableMapOf<String, RecallAttempt>()
 
         for (att in recallAttempts) {
             attemptCounts[att.topicId] = (attemptCounts[att.topicId] ?: 0) + 1
-            val prev = latestAttempt[att.topicId].orEmpty()
-            if (att.createdAt > prev) {
-                latestAttempt[att.topicId] = att.createdAt
+            val prev = latestAttempt[att.topicId]
+            if (prev == null || att.createdAt >= prev.createdAt) {
+                latestAttempt[att.topicId] = att
             }
         }
 
@@ -360,6 +668,23 @@ object FeynmanEngine {
 
         for (item in learnedItems) {
             val reference = (item.recallAnswer ?: item.keyTakeaway ?: item.takeaway).trim()
+            val isDue = SpacedRepetitionEngine.isLearnedItemDue(item, localDateStr)
+            val attemptCount = attemptCounts[item.id] ?: 0
+            val lastAtt = latestAttempt[item.id]
+            val classified = classifyRecallTopicStatus(
+                source = "learnedItems",
+                isDue = isDue,
+                nextReviewDate = item.nextReviewDate.ifBlank { null },
+                localDateStr = localDateStr,
+                attemptCount = attemptCount,
+                lastAttempt = lastAtt,
+                learnedItem = item
+            )
+            val normCat = normalizeRecallCategoryInfo(
+                rawCategory = item.domain ?: item.category ?: item.pillarId,
+                sourceType = item.sourceType,
+                source = "learnedItems"
+            )
             topics.add(
                 FeynmanDeckTopic(
                     id = item.id,
@@ -370,11 +695,21 @@ object FeynmanEngine {
                     referenceAnswer = reference.ifBlank { null },
                     practicalNote = item.sourceTitle?.takeIf { it.isNotBlank() }?.let { "Source: $it" },
                     customPrompt = item.recallPrompt?.trim()?.takeIf { it.isNotBlank() },
-                    existingExplanation = null,
+                    existingExplanation = lastAtt?.userAnswer?.takeIf { it.isNotBlank() },
                     nextReviewDate = item.nextReviewDate.ifBlank { null },
-                    isDue = SpacedRepetitionEngine.isLearnedItemDue(item, localDateStr),
-                    attemptCount = attemptCounts[item.id] ?: 0,
-                    lastAttemptAt = latestAttempt[item.id]
+                    isDue = isDue,
+                    attemptCount = attemptCount,
+                    lastAttemptAt = lastAtt?.createdAt,
+                    status = classified.status,
+                    statusReason = classified.reason,
+                    categoryKey = normCat.categoryKey,
+                    categoryLabel = normCat.categoryLabel,
+                    sourceType = item.sourceType,
+                    sourceTypeLabel = normCat.sourceTypeLabel,
+                    pillarId = item.pillarId,
+                    lastDifficulty = lastAtt?.difficulty,
+                    masteryLabel = classified.status.shortLabel,
+                    repetitions = item.repetitions
                 )
             )
         }
@@ -382,6 +717,22 @@ object FeynmanEngine {
         for (item in learnStack) {
             val reference = item.summary.trim()
             val isDue = item.nextReviewDue.isNullOrBlank() || item.nextReviewDue <= localDateStr
+            val attemptCount = attemptCounts[item.id] ?: 0
+            val lastAtt = latestAttempt[item.id]
+            val classified = classifyRecallTopicStatus(
+                source = "learnStack",
+                isDue = isDue,
+                nextReviewDate = item.nextReviewDue?.ifBlank { null },
+                localDateStr = localDateStr,
+                attemptCount = attemptCount,
+                lastAttempt = lastAtt,
+                learnItem = item
+            )
+            val normCat = normalizeRecallCategoryInfo(
+                rawCategory = item.category,
+                sourceType = null,
+                source = "learnStack"
+            )
             topics.add(
                 FeynmanDeckTopic(
                     id = item.id,
@@ -395,8 +746,17 @@ object FeynmanEngine {
                     existingExplanation = (item.userExplanation ?: item.teachBackNote)?.takeIf { it.isNotBlank() },
                     nextReviewDate = item.nextReviewDue?.ifBlank { null },
                     isDue = isDue,
-                    attemptCount = attemptCounts[item.id] ?: 0,
-                    lastAttemptAt = latestAttempt[item.id]
+                    attemptCount = attemptCount,
+                    lastAttemptAt = lastAtt?.createdAt,
+                    status = classified.status,
+                    statusReason = classified.reason,
+                    categoryKey = normCat.categoryKey,
+                    categoryLabel = normCat.categoryLabel,
+                    sourceTypeLabel = normCat.sourceTypeLabel,
+                    lastDifficulty = lastAtt?.difficulty,
+                    masteryLabel = classified.status.shortLabel,
+                    repetitions = item.teachBackCount ?: 0,
+                    teachBackNote = item.teachBackNote?.trim()?.takeIf { it.isNotBlank() }
                 )
             )
         }
@@ -404,12 +764,347 @@ object FeynmanEngine {
         return topics.sortedWith(
             Comparator { a, b ->
                 if (a.isDue != b.isDue) return@Comparator if (a.isDue) -1 else 1
+                val pa = a.status.priority
+                val pb = b.status.priority
+                if (pa != pb) return@Comparator pa - pb
                 val aUnpracticed = a.attemptCount == 0
                 val bUnpracticed = b.attemptCount == 0
                 if (aUnpracticed != bUnpracticed) return@Comparator if (aUnpracticed) -1 else 1
                 0
             }
         )
+    }
+
+    fun getRecallStatusCounts(topics: List<FeynmanDeckTopic>): Map<RecallStatusFilter, Int> {
+        val counts = linkedMapOf(
+            RecallStatusFilter.ALL to topics.size,
+            RecallStatusFilter.NEWLY_CAPTURED to 0,
+            RecallStatusFilter.DUE to 0,
+            RecallStatusFilter.NEEDS_REVIEW to 0,
+            RecallStatusFilter.LEARNING to 0,
+            RecallStatusFilter.RECALLED to 0,
+            RecallStatusFilter.COMPLETED to 0
+        )
+        for (topic in topics) {
+            val key = when (topic.status) {
+                RecallTopicStatus.NEWLY_CAPTURED -> RecallStatusFilter.NEWLY_CAPTURED
+                RecallTopicStatus.DUE -> RecallStatusFilter.DUE
+                RecallTopicStatus.NEEDS_REVIEW -> RecallStatusFilter.NEEDS_REVIEW
+                RecallTopicStatus.LEARNING -> RecallStatusFilter.LEARNING
+                RecallTopicStatus.RECALLED -> RecallStatusFilter.RECALLED
+                RecallTopicStatus.COMPLETED -> RecallStatusFilter.COMPLETED
+            }
+            counts[key] = (counts[key] ?: 0) + 1
+        }
+        return counts
+    }
+
+    fun filterFeynmanDeck(
+        topics: List<FeynmanDeckTopic>,
+        statusFilter: RecallStatusFilter = RecallStatusFilter.ALL,
+        categoryFilter: RecallCategoryFilter = RecallCategoryFilter.ALL,
+        searchQuery: String = ""
+    ): List<FeynmanDeckTopic> {
+        val cleanQuery = searchQuery.trim().lowercase()
+        return topics.filter { topic ->
+            if (!statusFilter.matches(topic.status)) return@filter false
+            if (categoryFilter != RecallCategoryFilter.ALL && topic.categoryKey != categoryFilter) {
+                return@filter false
+            }
+            if (cleanQuery.isNotEmpty()) {
+                val hay = "${topic.title} ${topic.categoryLabel} ${topic.referenceAnswer.orEmpty()} ${topic.customPrompt.orEmpty()}"
+                    .lowercase()
+                if (!hay.contains(cleanQuery)) return@filter false
+            }
+            true
+        }
+    }
+
+    fun getLowEnergyRecallDeck(
+        topics: List<FeynmanDeckTopic>,
+        maxItems: Int = 3
+    ): List<FeynmanDeckTopic> {
+        if (topics.isEmpty()) return emptyList()
+        val urgent = topics.filter {
+            it.status == RecallTopicStatus.NEEDS_REVIEW ||
+                it.status == RecallTopicStatus.DUE ||
+                it.status == RecallTopicStatus.NEWLY_CAPTURED
+        }
+        val pool = if (urgent.isNotEmpty()) {
+            urgent
+        } else {
+            topics.filter { it.status != RecallTopicStatus.COMPLETED }.ifEmpty { topics }
+        }
+        return pool.take(maxOf(1, maxItems))
+    }
+
+    fun getRecallNextActionGuidance(
+        topic: FeynmanDeckTopic,
+        todayStr: String = DateTimeUtils.todayStr()
+    ): RecallNextActionGuidance {
+        return when (topic.status) {
+            RecallTopicStatus.NEWLY_CAPTURED -> RecallNextActionGuidance(
+                actionLabel = "Explain in 2–3 plain sentences from memory",
+                reviewStatusLabel = "Newly captured • Never recalled yet",
+                reason = "Your first teach-back sets the baseline without needing long notes.",
+                isUrgent = true
+            )
+            RecallTopicStatus.NEEDS_REVIEW -> RecallNextActionGuidance(
+                actionLabel = "Do a brief fresh recall and spot what felt fuzzy",
+                reviewStatusLabel = if (!topic.nextReviewDate.isNullOrBlank() && topic.nextReviewDate < todayStr) {
+                    "Needs review • Overdue since ${topic.nextReviewDate}"
+                } else {
+                    "Needs review • Flagged hard / soon"
+                },
+                reason = "Short retrieval now strengthens the weak link before widening spacing.",
+                isUrgent = true
+            )
+            RecallTopicStatus.DUE -> RecallNextActionGuidance(
+                actionLabel = "Teach back in your own words before revealing",
+                reviewStatusLabel = if (!topic.nextReviewDate.isNullOrBlank()) {
+                    "Due today (${topic.nextReviewDate})"
+                } else {
+                    "Due for recall"
+                },
+                reason = "Rate confidence 1–5 first, then compare against your saved note.",
+                isUrgent = true
+            )
+            RecallTopicStatus.LEARNING -> RecallNextActionGuidance(
+                actionLabel = "Early practice active — jump to a due topic or practice early",
+                reviewStatusLabel = if (!topic.nextReviewDate.isNullOrBlank()) {
+                    "Learning • Next check ${topic.nextReviewDate}"
+                } else {
+                    "Learning"
+                },
+                reason = "Scheduled shortly to confirm retention.",
+                isUrgent = false
+            )
+            RecallTopicStatus.COMPLETED -> RecallNextActionGuidance(
+                actionLabel = "Mastered — keep as reference or refresh anytime",
+                reviewStatusLabel = if (!topic.nextReviewDate.isNullOrBlank()) {
+                    "Mastered • Long interval (${topic.nextReviewDate})"
+                } else {
+                    "Mastered"
+                },
+                reason = "Held across multiple reviews; revisit only if needed.",
+                isUrgent = false
+            )
+            RecallTopicStatus.RECALLED -> RecallNextActionGuidance(
+                actionLabel = "Recalled — move to next due topic or refine with an example",
+                reviewStatusLabel = if (!topic.nextReviewDate.isNullOrBlank()) {
+                    "Recalled • Next check ${topic.nextReviewDate}"
+                } else {
+                    "Recalled"
+                },
+                reason = "Spacing window is active; no urgent review needed today.",
+                isUrgent = false
+            )
+        }
+    }
+
+    fun validateQuickCaptureInput(
+        title: String,
+        referenceAnswer: String? = null,
+        promptQuestion: String? = null
+    ): RecallValidationResult {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty()) {
+            return RecallValidationResult(valid = false, error = "Enter a short concept title to capture.")
+        }
+        if (cleanTitle.length > 140) {
+            return RecallValidationResult(valid = false, error = "Keep the concept title under 140 characters.")
+        }
+        return RecallValidationResult(valid = true, error = null)
+    }
+
+    fun buildQuickCaptureLearnedItem(
+        title: String,
+        categoryId: RecallCaptureCategoryId = RecallCaptureCategoryId.CONCEPT,
+        referenceAnswer: String? = null,
+        promptQuestion: String? = null,
+        todayStr: String = DateTimeUtils.todayStr(),
+        nowMs: Long = System.currentTimeMillis(),
+        id: String? = null
+    ): LearnedItem {
+        val cleanTitle = title.trim()
+        val cleanRef = referenceAnswer.orEmpty().trim()
+        val cleanPrompt = promptQuestion.orEmpty().trim()
+        return LearnedItem(
+            id = id ?: "li_${nowMs}_${cleanTitle.hashCode().toUInt()}",
+            title = cleanTitle,
+            pillarId = categoryId.pillarId,
+            category = categoryId.category,
+            domain = categoryId.category,
+            takeaway = cleanRef,
+            keyTakeaway = cleanRef.takeIf { it.isNotEmpty() },
+            sourceType = categoryId.sourceType,
+            emoji = categoryId.emoji,
+            recallPrompt = cleanPrompt.takeIf { it.isNotEmpty() },
+            recallAnswer = cleanRef.takeIf { it.isNotEmpty() },
+            repetitions = 0,
+            easeFactor = 2.5,
+            intervalDays = 1,
+            nextReviewDate = todayStr,
+            masteryLevel = "seedling",
+            isFavorite = false,
+            createdAt = nowMs,
+            updatedAt = nowMs
+        )
+    }
+
+    fun applyLearnedItemEdit(
+        items: List<LearnedItem>,
+        topicId: String,
+        title: String,
+        categoryId: RecallCaptureCategoryId? = null,
+        referenceAnswer: String? = null,
+        promptQuestion: String? = null,
+        nowMs: Long = System.currentTimeMillis()
+    ): List<LearnedItem> {
+        val cleanTitle = title.trim()
+        return items.map { item ->
+            if (item.id != topicId) item
+            else {
+                val cleanRef = referenceAnswer?.trim()
+                val cleanPrompt = promptQuestion?.trim()
+                item.copy(
+                    title = if (cleanTitle.isNotEmpty()) cleanTitle else item.title,
+                    pillarId = categoryId?.pillarId ?: item.pillarId,
+                    category = categoryId?.category ?: item.category,
+                    domain = categoryId?.category ?: item.domain,
+                    sourceType = categoryId?.sourceType ?: item.sourceType,
+                    emoji = categoryId?.emoji ?: item.emoji,
+                    takeaway = cleanRef ?: item.takeaway,
+                    keyTakeaway = if (cleanRef != null) cleanRef.takeIf { it.isNotEmpty() } else item.keyTakeaway,
+                    recallAnswer = if (cleanRef != null) cleanRef.takeIf { it.isNotEmpty() } else item.recallAnswer,
+                    recallPrompt = if (cleanPrompt != null) cleanPrompt.takeIf { it.isNotEmpty() } else item.recallPrompt,
+                    updatedAt = nowMs
+                )
+            }
+        }
+    }
+
+    fun applyLearnStackTopicEdit(
+        learnStack: List<LearnItem>,
+        topicId: String,
+        title: String,
+        category: String? = null,
+        summary: String? = null,
+        whyNote: String? = null
+    ): List<LearnItem> {
+        val cleanTitle = title.trim()
+        return learnStack.map { item ->
+            if (item.id != topicId) item
+            else item.copy(
+                title = if (cleanTitle.isNotEmpty()) cleanTitle else item.title,
+                category = category?.trim()?.ifBlank { item.category } ?: item.category,
+                summary = summary?.trim() ?: item.summary,
+                whyNote = whyNote?.trim() ?: item.whyNote
+            )
+        }
+    }
+
+    fun buildMasteredLearnedItem(
+        item: LearnedItem,
+        todayStr: String = DateTimeUtils.todayStr(),
+        nowMs: Long = System.currentTimeMillis()
+    ): LearnedItem {
+        return item.copy(
+            masteryLevel = "mastered",
+            repetitions = maxOf(item.repetitions, 6),
+            intervalDays = maxOf(item.intervalDays, 60),
+            nextReviewDate = DateTimeUtils.addDays(todayStr, 60),
+            lastReviewedDate = todayStr,
+            lastReviewedAt = nowMs,
+            updatedAt = nowMs
+        )
+    }
+
+    fun buildMasteredLearnItem(
+        item: LearnItem,
+        todayStr: String = DateTimeUtils.todayStr(),
+        nowMs: Long = System.currentTimeMillis()
+    ): LearnItem {
+        return item.copy(
+            masteryRating = 3,
+            teachBackCount = maxOf(item.teachBackCount ?: 0, 2),
+            lastTeachBackDate = todayStr,
+            lastReviewed = nowMs,
+            reviewCount = (item.reviewCount ?: 0) + 1,
+            nextReviewDue = DateTimeUtils.addDays(todayStr, 60)
+        )
+    }
+
+    fun computeUpdatedLearnedItemFromRecall(
+        item: LearnedItem,
+        difficulty: String?,
+        reviewChoice: FeynmanReviewChoice?,
+        nextReviewDate: String?,
+        intervalDays: Int?,
+        todayStr: String = DateTimeUtils.todayStr(),
+        nowMs: Long = System.currentTimeMillis()
+    ): LearnedItem {
+        val isLapse = difficulty == "hard" || reviewChoice == FeynmanReviewChoice.SOON
+        val nextReps = if (isLapse) maxOf(0, item.repetitions - 1) else item.repetitions + 1
+        val nextInterval = maxOf(1, intervalDays ?: reviewChoice?.intervalDays ?: item.intervalDays)
+        val nextMastery = when {
+            nextReps >= 6 || nextInterval >= 60 -> "mastered"
+            nextReps >= 4 || nextInterval >= 21 -> "deep"
+            nextReps >= 2 || nextInterval >= 6 -> "retained"
+            nextReps >= 1 -> "familiar"
+            else -> "seedling"
+        }
+        return item.copy(
+            nextReviewDate = nextReviewDate ?: item.nextReviewDate,
+            intervalDays = nextInterval,
+            repetitions = nextReps,
+            masteryLevel = nextMastery,
+            reviewCount = (item.reviewCount ?: item.repetitions) + 1,
+            lastReviewedAt = nowMs,
+            lastReviewedDate = todayStr,
+            updatedAt = nowMs
+        )
+    }
+
+    fun computeUpdatedLearnStackFromRecall(
+        item: LearnItem,
+        userAnswer: String?,
+        missingPieceNote: String?,
+        difficulty: String?,
+        reviewChoice: FeynmanReviewChoice?,
+        nextReviewDate: String?,
+        todayStr: String = DateTimeUtils.todayStr(),
+        nowMs: Long = System.currentTimeMillis()
+    ): LearnItem {
+        val derivedMastery = when {
+            difficulty == "hard" || reviewChoice == FeynmanReviewChoice.SOON -> 1
+            difficulty == "easy" &&
+                (reviewChoice == FeynmanReviewChoice.NEXT_WEEK || reviewChoice == FeynmanReviewChoice.LATER) -> 3
+            difficulty == "easy" || difficulty == "ok" -> 2
+            else -> item.masteryRating
+        }
+        val cleanAnswer = userAnswer.orEmpty().trim()
+        val cleanMissing = missingPieceNote.orEmpty().trim()
+        return item.copy(
+            userExplanation = cleanAnswer.ifBlank { item.userExplanation },
+            teachBackNote = cleanMissing.ifBlank { item.teachBackNote },
+            masteryRating = derivedMastery,
+            teachBackCount = (item.teachBackCount ?: 0) + 1,
+            lastTeachBackDate = todayStr,
+            nextReviewDue = nextReviewDate ?: item.nextReviewDue,
+            reviewCount = (item.reviewCount ?: 0) + 1,
+            lastReviewed = nowMs
+        )
+    }
+
+    fun suggestNextRecallStartTime(
+        nowMinutes: Int = DateTimeUtils.parseTimeMinutes(DateTimeUtils.nowTimeStr())
+    ): String {
+        val rounded = ((nowMinutes + 5 + 14) / 15) * 15
+        val clamped = minOf(rounded, 22 * 60)
+        val hh = (clamped / 60).toString().padStart(2, '0')
+        val mm = (clamped % 60).toString().padStart(2, '0')
+        return "$hh:$mm"
     }
 
     fun buildCustomFeynmanTopic(
@@ -434,7 +1129,13 @@ object FeynmanEngine {
             referenceAnswer = cleanRef.ifBlank { null },
             nextReviewDate = null,
             isDue = true,
-            attemptCount = 0
+            attemptCount = 0,
+            status = RecallTopicStatus.NEWLY_CAPTURED,
+            statusReason = "Custom topic ready for immediate retrieval.",
+            categoryKey = RecallCategoryFilter.CONCEPT,
+            categoryLabel = "Concept",
+            sourceTypeLabel = "Quick topic",
+            masteryLabel = RecallTopicStatus.NEWLY_CAPTURED.shortLabel
         )
     }
 

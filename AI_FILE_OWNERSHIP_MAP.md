@@ -1,6 +1,6 @@
 # AI File Ownership Map — BloomQuest / Cairn
 
-Updated: 2026-12-01 (Post-Batch-2 Today & Navigation Web Slice)
+Updated: 2026-12-01 (Post-Native Android Feynman Recall Parity Implementation)
 
 ---
 
@@ -8,9 +8,9 @@ Updated: 2026-12-01 (Post-Batch-2 Today & Navigation Web Slice)
 
 | Path | Role | Owner / Authority |
 |---|---|---|
-| `src/` (incl. 7 alarm-locked files, `types/index.ts`, `services/storagePersistence.ts`, `config.ts`, `context/AppContext.tsx`) + Batch 1 Time Blocking (`src/utils/timeBlockLifecycle.ts`, `src/components/timeblocking/{TimeBlockEditSheet,BetaTimeBlockAgenda,TimeBlockingView}.tsx`) + Batch 2 Today & Navigation (`src/utils/todayNavigation.ts`, `src/App.tsx`, `src/components/{HeaderBar,BottomNav,ActionSheet}.tsx`, `src/screens/TodayScreen.tsx`) | Maintained Web PWA (`React 19`, `TS`, `Vite 6`, `Tailwind v4`, `STORAGE_VERSION = 23`) | Web Maintainer / Alarm Lock |
-| `native/` (incl. `alarms/`, `data/`, `domain/`, `ui/`, `widget/`, `importexport/`, `schemas/{2,3,4}.json`, `src/test/`, `AndroidManifest.xml`, `build.gradle.kts`, `debug-only.keystore`) | Official Native Android App (`io.github.mobinis.cairn`, `versionCode = 36`, `versionName = "3.5.0"`) | Native Android Maintainer |
-| `tests/` (`*.test.ts` x45 incl. `tests/timeblocking-remodel-batch1.test.ts` & `tests/today-nav-remodel-batch2.test.ts`, `tests/audit/expensive-device-reality-audit.test.ts`) | Web unit/parity suites (`329` tests) & static device audit (`23` assertions) | Verification Suite |
+| `src/` (incl. 7 alarm-locked files, `types/index.ts`, `services/storagePersistence.ts`, `config.ts`) + Batch 1 Time Blocking (`src/utils/timeBlockLifecycle.ts`, `src/components/timeblocking/{TimeBlockEditSheet,BetaTimeBlockAgenda,TimeBlockingView}.tsx`) + Batch 2 Today & Navigation (`src/utils/todayNavigation.ts`, `src/App.tsx`, `src/components/{HeaderBar,BottomNav,ActionSheet}.tsx`, `src/screens/TodayScreen.tsx`) + Batch 3 Feynman Recall (`src/utils/feynmanEngine.ts`, `src/context/AppContext.tsx` `recordRecallAttempt`, `src/components/recall/BetaFeynmanLoop.tsx`, `src/screens/LearnScreen.tsx`) | Maintained Web PWA (`React 19`, `TS`, `Vite 6`, `Tailwind v4`, `STORAGE_VERSION = 23`) | Web Maintainer / Alarm Lock |
+| `native/` (incl. protected `alarms/`, `data/`, `widget/`, `importexport/`, `schemas/{2,3,4}.json`, `AndroidManifest.xml`, `build.gradle.kts`, `debug-only.keystore`, plus Native Time Blocking `domain/TimeBlockLifecycleEngine.kt`, `TimeBlockLifecycleParityTest.kt`, `SanctuaryViewModel.kt`, `TimeBlocking{Modals,ReviewAndWeek,Screen}.kt`, Native Today/Nav `domain/TodayNavigationEngine.kt`, `TodayAndNavigationParityTest.kt`, `AppShellChrome.kt`, `GlobalModals.kt`, `MainActivity.kt`, `TodayScreen.kt`, and Native Feynman Recall `domain/FeynmanEngine.kt`, `FeynmanRecallParityTest.kt`, `ui/screens/FeynmanRecallSection.kt`, `GrowthScreen.kt`) | Official Native Android App (`io.github.mobinis.cairn`, `versionCode = 36`, `versionName = "3.5.0"`) | Native Android Maintainer |
+| `tests/` (`*.test.ts` x46 incl. `tests/timeblocking-remodel-batch1.test.ts`, `tests/today-nav-remodel-batch2.test.ts`, `tests/feynman-recall-remodel-batch3.test.ts`, `tests/audit/expensive-device-reality-audit.test.ts`) | Web unit/parity suites (`334` tests) & static device audit (`23` assertions) | Verification Suite |
 | `.github/workflows/` (`web.yml`, `native.yml`, `build-apk.yml`) | CI definitions (`web.yml` runs `npm ci`, backed by `package-lock.json`; `build-apk.yml` disabled) | CI / Release Owner |
 | `scripts/` (`verify-alarm-lock.mjs`, `build_native_signed_apk.sh`, `build_real_apk.sh`, `generate-icons.js`, `package_deliverables.py`) | Build & verification scripts (`package_deliverables.py` stopped writing to `app/`; `build_native_signed_apk.sh` enforces `.local-signing/` without auto-regeneration) | Build / Release Owner |
 | `package.json`, `package-lock.json`, `tsconfig.json`, `vite.config.ts`, `server.js`, `index.html`, `metadata.json`, `.env.example`, `.gitignore` | Web manifests, canonical npm lockfile (`package-lock.json`), PWA build config, download server, gitignore (incl. `.local-signing/`) | Web Build & Server |
