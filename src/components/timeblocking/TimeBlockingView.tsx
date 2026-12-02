@@ -126,12 +126,16 @@ export const TimeBlockingView: React.FC = () => {
     saveJournalEntry,
     setActiveTab: setGlobalActiveTab,
     triggerAlarmModal,
-    updateTimeBlocks
+    updateTimeBlocks,
+    mvdModeEnabled,
+    toggleLowEnergy
   } = useApp();
 
+  const isLowEnergy = Boolean(mvdModeEnabled || appState.lowEnergyMode);
   const [state, setState] = useState<TimeBlockingState>(() => loadTimeBlockingState(appState));
   const [selectedDate, setSelectedDate] = useState<string>(getTodayStr());
   const [activeTab, setActiveTab] = useState<MainViewTab>('today');
+  const [isToolsDrawerOpen, setIsToolsDrawerOpen] = useState<boolean>(false);
   const [isTaskDrawerOpen, setIsTaskDrawerOpen] = useState<boolean>(true);
   const [isScheduleSettingsOpen, setIsScheduleSettingsOpen] = useState<boolean>(false);
   const [isTagModalOpen, setIsTagModalOpen] = useState<boolean>(false);
@@ -1231,12 +1235,18 @@ export const TimeBlockingView: React.FC = () => {
     <div className="flex flex-col gap-4 w-full">
       {/* 1. View Controls & Date Stepper */}
       <div className="p-3 sm:p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-3">
-        {/* Tier 1: Single-Row Scrollable View Switcher + Compact Sync */}
+        {/* Tier 1: Single-Row Scrollable View Switcher + Compact Tools/Sync */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
-          {/* Segmented View Switcher: Horizontal swipe strip on phone, wrapped bar on larger screens */}
-          <div className="flex items-center gap-1 overflow-x-auto sm:flex-wrap scrollbar-none bg-[var(--surface-sunken)] p-1 rounded-lg border border-[var(--line)] max-w-full">
+          {/* Segmented View Switcher */}
+          <div
+            role="tablist"
+            aria-label="Time blocking views"
+            className="flex items-center gap-1 overflow-x-auto sm:flex-wrap scrollbar-none bg-[var(--surface-sunken)] p-1 rounded-lg border border-[var(--line)] max-w-full"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'today'}
               onClick={() => {
                 soundManager.playChime('click');
                 setActiveTab('today');
@@ -1253,6 +1263,8 @@ export const TimeBlockingView: React.FC = () => {
 
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'timeline'}
               onClick={() => {
                 soundManager.playChime('click');
                 setActiveTab('timeline');
@@ -1269,6 +1281,8 @@ export const TimeBlockingView: React.FC = () => {
 
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'review'}
               onClick={() => {
                 soundManager.playChime('click');
                 setActiveTab('review');
@@ -1285,6 +1299,8 @@ export const TimeBlockingView: React.FC = () => {
 
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'week'}
               onClick={() => {
                 soundManager.playChime('click');
                 setActiveTab('week');
@@ -1300,56 +1316,77 @@ export const TimeBlockingView: React.FC = () => {
             </button>
           </div>
 
-          {/* Action CTAs: Compact Sync Toggle & Add Block */}
-          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                const nextState = !isSyncWithSystem;
-                setIsSyncWithSystem(nextState);
-                if (nextState) {
-                  handleForceSyncWithSystem();
-                } else {
-                  soundManager.playChime('click');
-                  showToast('Timeline live clock sync paused');
-                }
-              }}
-              className={`px-3 py-2 min-h-[44px] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors border whitespace-nowrap tabular-nums ${
-                isSyncWithSystem
-                  ? 'bg-[var(--surface-sunken)] border-[var(--ok)] text-[var(--ok)] font-semibold'
-                  : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
-              }`}
-              title="Force timeline refresh and sort chronologically based on live system clock"
-            >
-              <span className={`w-2 h-2 rounded-full ${isSyncWithSystem ? 'bg-[var(--ok)]' : 'bg-[var(--text-2)]'}`} />
-              <span>Sync {isSyncWithSystem ? `(${systemClockTimeStr})` : 'Off'}</span>
-            </button>
-
-            {activeTab === 'timeline' && (
+          {/* Action CTAs: Clean Tools Disclosure on Today tab; Sync + Add Block on Timeline */}
+          <div className="flex items-center justify-end gap-2 shrink-0">
+            {activeTab === 'today' && !isLowEnergy && (
               <button
                 type="button"
                 onClick={() => {
                   soundManager.playChime('click');
-                  const nowMins = getReliableCurrentMinutes();
-                  const startH = Math.floor(nowMins / 60);
-                  const startM = Math.floor((nowMins % 60) / 5) * 5;
-                  const timeStr = `${String(startH).padStart(2, '0')}:${String(startM).padStart(2, '0')}`;
-                  setNewTaskSlot(timeStr);
-                  setNewTaskEndTime(calculateEndTime(timeStr, newTaskDuration));
-                  setNewTaskDate(selectedDate);
-                  setIsNewTaskModalOpen(true);
+                  setIsToolsDrawerOpen(prev => !prev);
                 }}
-                className="px-3.5 py-2 min-h-[44px] rounded-lg bg-[var(--ember)] hover:opacity-90 text-xs font-semibold text-white flex items-center gap-1.5 transition-opacity whitespace-nowrap"
+                aria-expanded={isToolsDrawerOpen}
+                className={`px-3 py-2 min-h-[44px] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors border whitespace-nowrap ${
+                  isToolsDrawerOpen
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] font-semibold'
+                    : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
+                }`}
               >
-                <Plus className="w-4 h-4 stroke-[2]" />
-                <span>Add Block</span>
+                <SlidersHorizontal className="w-3.5 h-3.5 stroke-[1.75]" />
+                <span>Tools</span>
               </button>
+            )}
+
+            {activeTab === 'timeline' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextState = !isSyncWithSystem;
+                    setIsSyncWithSystem(nextState);
+                    if (nextState) {
+                      handleForceSyncWithSystem();
+                    } else {
+                      soundManager.playChime('click');
+                      showToast('Timeline live clock sync paused');
+                    }
+                  }}
+                  className={`px-3 py-2 min-h-[44px] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors border whitespace-nowrap tabular-nums ${
+                    isSyncWithSystem
+                      ? 'bg-[var(--surface-sunken)] border-[var(--ok)] text-[var(--ok)] font-semibold'
+                      : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
+                  }`}
+                  title="Force timeline refresh and sort chronologically based on live system clock"
+                >
+                  <span className={`w-2 h-2 rounded-full ${isSyncWithSystem ? 'bg-[var(--ok)]' : 'bg-[var(--text-2)]'}`} />
+                  <span>Sync {isSyncWithSystem ? `(${systemClockTimeStr})` : 'Off'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playChime('click');
+                    const nowMins = getReliableCurrentMinutes();
+                    const startH = Math.floor(nowMins / 60);
+                    const startM = Math.floor((nowMins % 60) / 5) * 5;
+                    const timeStr = `${String(startH).padStart(2, '0')}:${String(startM).padStart(2, '0')}`;
+                    setNewTaskSlot(timeStr);
+                    setNewTaskEndTime(calculateEndTime(timeStr, newTaskDuration));
+                    setNewTaskDate(selectedDate);
+                    setIsNewTaskModalOpen(true);
+                  }}
+                  className="px-3.5 py-2 min-h-[44px] rounded-lg bg-[var(--ember)] hover:opacity-90 text-xs font-semibold text-white flex items-center gap-1.5 transition-opacity whitespace-nowrap"
+                >
+                  <Plus className="w-4 h-4 stroke-[2]" />
+                  <span>Add Block</span>
+                </button>
+              </>
             )}
           </div>
         </div>
 
-        {/* Tier 2: Date Stepper (timeline only — Today agenda owns its own date stepper), Category Filter & Secondary Tools */}
-        {activeTab !== 'week' && activeTab !== 'review' && (
+        {/* Tier 2: Date Stepper (timeline only), Category Filter & Secondary Tools (shown in Timeline or when Tools expanded in Today) */}
+        {(activeTab === 'timeline' || (activeTab === 'today' && isToolsDrawerOpen && !isLowEnergy)) && (
           <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-[var(--line)]">
             {/* Date Stepper Controls (Timeline mode) */}
             {activeTab === 'timeline' && (
@@ -1781,8 +1818,8 @@ export const TimeBlockingView: React.FC = () => {
         </div>
         )}
 
-        {/* 3. Mandatory Pending Check-Ins Banner (Per Spec Priority 1: Accountability Queue) */}
-        {pendingCheckInTasks.length > 0 && (
+        {/* 3. Mandatory Pending Check-Ins Banner (shown on non-Today tabs; Today handles recovery inline) */}
+        {activeTab !== 'today' && pendingCheckInTasks.length > 0 && (
           <div className="p-3.5 rounded-xl bg-[var(--ember-soft)] border border-[var(--ember)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
               <Bell className="w-4 h-4 stroke-[1.75] text-[var(--ember-text)] shrink-0 mt-0.5" />
@@ -1825,6 +1862,8 @@ export const TimeBlockingView: React.FC = () => {
             }));
           }}
           onOpenFocusSession={handleStartFocus}
+          lowEnergyMode={isLowEnergy}
+          onToggleLowEnergy={toggleLowEnergy}
         />
       )}
 
@@ -1898,7 +1937,8 @@ export const TimeBlockingView: React.FC = () => {
         />
       )}
 
-      {/* 5. Utility Footbar: JSON Backup, Test Alert & Tag Manager */}
+      {/* 5. Utility Footbar: JSON Backup, Test Alert & Tag Manager (collapsed behind Tools on Today tab) */}
+      {(activeTab !== 'today' || (isToolsDrawerOpen && !isLowEnergy)) && (
       <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -1955,6 +1995,7 @@ export const TimeBlockingView: React.FC = () => {
           </button>
         </div>
       </div>
+      )}
 
       {/* MODAL 1: Custom Time & Duration Editor Modal */}
       {isEditCustomTimeOpen && editingTask && (

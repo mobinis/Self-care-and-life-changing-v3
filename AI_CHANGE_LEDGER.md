@@ -147,8 +147,70 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
 ### 3. `OPEN-004` — Sole Canonical `npm` & `bun.lock` Deletion
 - Confirmed `0` references to `bun`, `bun.lock`, or `bunx` across `src/`, `native/`, `tests/`, `.github/`, `scripts/`, `package.json`, `server.js`, `vite.config.ts`, `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`.
 - **Deleted:** `/bun.lock` (`179,333` B; local pre-deletion SHA-256 `0aef9eaac45002a9ffc7028aa09f38d02d6bc78daa1c89fb7ecd41f577bc1db1`; upstream `cdbb6f95`/`1feaf906` SHA-256 `46832a4e20c832c4288f9244e93f77b547626146ce1e03e079e15ad57f6ead42`).
-- **Kept:** `package-lock.json` (`176,897` B, SHA-256 `2562b47649866465fd240c89f4a5dee319e5702385155d87198c8b4f52139e70`).
-- **Updated:** `README.md` (`npm ci` setup instruction), `docs/CURRENT_{TESTING,ANDROID_RELEASE,REPOSITORY_STRUCTURE,KNOWN_LIMITATIONS}.md`, all `AI_*.md`, and added `AI_SESSION_LOGS/2026-11-29_2015_final-clean-baseline-checkpoint.md`.
 - **Rollback path for `bun.lock`:** Restore upstream `cdbb6f95` `bun.lock` (`git checkout cdbb6f95 -- bun.lock`, SHA-256 `46832a4e...`) or regenerate locally with Bun (`bun install --lockfile-only`).
 
+---
 
+## Session 2026-12-01 (Part 1) — Batch 1: Time Blocking Vertical Slice (Web PWA)
+
+- **Clean baseline preservation:** Archived pre-edit baseline outside workspace at `/tmp/cairn-clean-baseline-2026-12-01.tar.gz` (`93M`, SHA-256 `5247511de897dd1e24f47aabfe98e4428e7461ee926e8a0da8a5d4f970e8b8b5`). Verified `origin/main` advanced to `f97a299eb274408dc26403b63867d92dea617e24`.
+- **Web (`src/` & `tests/`) changes (`COMPLETE` on Web):**
+  - Created `src/utils/timeBlockLifecycle.ts` (pure canonical 6-state derivation, hierarchical timeline builder, non-cascading `start/pause/resume/complete/skip/reschedule/recover_15m`, next-gap finder).
+  - Created `src/components/timeblocking/TimeBlockEditSheet.tsx` (unified create/edit phone bottom-sheet with timeline vs unscheduled pool, presets, direct lifecycle controls, quick reschedule, optional System/Practice/Cue linking, 2-step delete confirmation).
+  - Updated `src/components/timeblocking/BetaTimeBlockAgenda.tsx` & `src/components/timeblocking/TimeBlockingView.tsx` (hierarchical timeline, 1-row Quick Add, Needs recovery shelf, collapsible Completed & Skipped archive, global Low-Energy wiring, de-duplicated Check-In banner & Tools disclosure).
+  - Created `tests/timeblocking-remodel-batch1.test.ts` (6 tests covering all 6 states, hierarchy, quick add, full lifecycle, AppState/backup compatibility, and Ink & Ember invariants).
+- **Post-edit verification:** `npm test` `321/321` PASS, `npm run verify:alarm-lock` `7/7`, `tests/audit/expensive-device-reality-audit.test.ts` `23/23`, `compile_applet` PASS, `lint_applet` (`tsc --noEmit`) `0` errors, headless Chromium (`playwright-cli`) Round 1 & Round 2 PASS (`0` console errors/warnings, mobile `390x844` `scrollWidth <= clientWidth: true`), Markdown check `60` files / `82` links / `0` broken.
+- **Checkpoint archive:** `/tmp/cairn-batch1-timeblocking-2026-12-01.tar.gz` (SHA-256 `8c09c93c1ed6d1ee66ea841697ab2dca9001f72eaeb62f98cd423b2b85d4a44a`).
+- **Correction / Audit note:** That session did not update the durable root `AI_*` files or `AI_SESSION_LOGS/` immediately after finishing Batch 1; reconciled chronologically in Part 2 below. Also note `native/` Kotlin/Compose parity for Batch 1 remains `NOT_STARTED` / `DEFERRED` (and `BLOCKED` locally for build/device testing).
+
+---
+
+## Session 2026-12-01 (Part 2) — Create & Enforce `AI_CORE_OPERATING_RULES.md` + Continuity Reconciliation
+
+- **Created:** `/AI_CORE_OPERATING_RULES.md` (mandatory #1 permanent operating rules file, Sections 1–14).
+- **Linked & Updated Continuity Layer:**
+  - Updated `AI_PROJECT_CONTRACT.md` (§1.10 mandatory pre-read order + §3 roadmap), `docs/README.md` (§2 Root Cross-Session Continuity Layer), `AI_CURRENT_STATE.md`, `AI_CHANGE_LEDGER.md`, `AI_DECISION_LOG.md` (`DEC-011`, `OPEN-007`), `AI_BLOCKERS_AND_UNKNOWNs.md`, `AI_TEST_EVIDENCE.md`, `AI_FILE_OWNERSHIP_MAP.md`.
+  - Created `AI_SESSION_LOGS/2026-12-01_0135_core-operating-rules-and-batch1-handoff.md`.
+- **Workspace Reality Verified:** Confirmed `/app/applet/.local-signing/` is currently absent on disk (do not auto-regenerate under Rule 5/Rule 9), and `bun.lock` (`103,268` B) is present on disk (`npm` + `package-lock.json` remains canonical under `DEC-009`).
+- **Intentionally Unchanged:** All 7 `verify:alarm-lock` files, `native/`, `android/`, `app/`, `src/services/storagePersistence.ts`, backup/import codecs, and Batch 2 (`Today & Navigation` — not started).
+
+---
+
+## Session 2026-12-01 (Part 3) — Batch 2: Today & Navigation Vertical Slice (Web PWA)
+
+- **Scope & Strategy:** Implemented **Batch 2 (`Today & Navigation`)** on Web (`src/` + `tests/`), preserving Batch 1 & Clean Baseline backups untouched (`/tmp/cairn-batch1-timeblocking-2026-12-01.tar.gz`, `/tmp/cairn-clean-baseline-2026-12-01.tar.gz`).
+- **Files Created (`2`):**
+  - `src/utils/todayNavigation.ts` — Pure decoupled module exporting `resolveScreenMeta` (all 19 `NavigationTab` titles/subtitles), `resolveBottomNavGroup` (returns `null` on `settings`), `pushNavHistory`, `resolveBackTab`, `getBackButtonLabel`, and `buildTodayCommandCenterModel` (composing `selectTodayLayers` + Batch 1 `buildHierarchicalDayTimeline`).
+  - `tests/today-nav-remodel-batch2.test.ts` — 8 `node:test` unit & wiring tests covering all 19 route titles, bottom-nav group resolution, multi-step history back behavior, all 6 Today schedule statuses (`active`, `upcoming`, `recovery_only`, `unscheduled_only`, `all_done`, `empty`), and component wiring contracts.
+- **Files Modified (`6`):**
+  - `src/App.tsx` — Added tracked `navHistory` stack + `handleNavigateBack`, multi-modal `Escape` closing, and `onBack`/`backTargetTab`/`onOpenBreathPacer` wiring to `HeaderBar`.
+  - `src/components/HeaderBar.tsx` — Uses `resolveScreenMeta(activeTab)` for accurate sub-screen titles (`Feynman Recall`, `Mind Map`, `Library · Books`, `Calisthenics & Body`, etc.), history-aware Back label, `Escape` closing + `role="menu"`/`menuitem` on overflow menu, `Breath Pacer (4-4-4-4)` shortcut, and refined notification badge placement.
+  - `src/components/BottomNav.tsx` — Uses `resolveBottomNavGroup(activeTab)`, accessible `--ember` / `--ember-text` active styling, absolute top indicator bar so all 4 icons share an identical vertical baseline, and `--surface` ring on the `56dp` center `+` CTA.
+  - `src/components/ActionSheet.tsx` — Wired previously ignored `onOpenFocusTimer` prop to **Focus Timer**, connected Reminders & Cues, added full-width Downloads & Backups Hub row, and enabled responsive `sm:items-center` dialog framing.
+  - `src/components/systems/TodaysSystemCard.tsx` — Replaced pill badges with typographic `·` separators and wrapped `Condition check` buttons (`flex-wrap`) so labels never slice mid-character on desktop or mobile edges.
+  - `src/screens/TodayScreen.tsx` — Wired live 30s `nowMinutes` + `buildTodayCommandCenterModel` + canonical Batch 1 lifecycle persistence (`updateTimeBlocks` with `completeOrReopenTimeBlock` / `startTimeBlock` / `pauseTimeBlock` / `resumeTimeBlock` / `rescheduleTimeBlock`, fixing the prior dead `completeTimeBlock`-only path for `state.timeBlocks`), calm compact MVD bar, responsive 1-col mobile / 2-col wide desktop grid, 6-state Immediate Context card, Secondary Recovery strip, Due Recall, Next Cue, and 6-tile Quick Access with tabular counts.
+- **Browser Critique & Fix Loop (`playwright-cli` Round 1 -> Fix -> Round 2):**
+  - **Round 1 Bug Found & Fixed Immediately:** Fixed missing closing layout `</div>` tags in `TodayScreen.tsx`, fixed `state.jr` field name caught by `tsc`, fixed clipped `"Illness / Pause"` / `"Short on time"` horizontal edge truncation (`flex-wrap` in `TodaysSystemCard.tsx`), fixed active-tab vertical icon shift in `BottomNav.tsx` (`absolute top-0.5`), and refined `HeaderBar.tsx` bell badge offset.
+  - **Round 2 Passed:** Desktop (`1440x900`) & Mobile Dark (`390x844`) verified zero console errors/warnings, `scrollWidth === innerWidth`, BottomNav height `69px <= 127px` (15% cap), live Create Block -> Today Active -> Complete -> Persist across `reload`, Focus Timer launch via `+` Speed Dial, `Escape` dismissal, and `Feynman Recall` -> `Time Blocking` multi-step Back.
+- **Verification After Final Edit:** `npm test` **`329/329` PASS**, `npm run verify:alarm-lock` **`7/7` OK**, `tests/audit/expensive-device-reality-audit.test.ts` **`23/23` PASS**, `compile_applet` **PASS**, `lint_applet` **`0` errors**.
+- **Intentionally Unchanged & Deferred:** All 7 `verify:alarm-lock` protected files, `src/services/storagePersistence.ts` (`STORAGE_VERSION = 23`), backup/import codecs, PIN security, frozen `app/` & `android/`, `.local-signing/` policy, and `native/` Kotlin/Compose parity (`TodayScreen.kt`, `AppShellChrome.kt`, `MainActivity.kt`, deferred under `OPEN-007`).
+
+---
+
+## Session 2026-12-01 (Part 4) — Batch 2 Scope Audit, Layered Separation & Final Verification
+
+- **Scope Correction (`TodaysSystemCard.tsx` Reverted):** Discovered `src/components/systems/TodaysSystemCard.tsx` carried an unrequested Batch 2 edit against the strict exclusion `"Do not implement Life Systems changes"`. Restored `src/components/systems/TodaysSystemCard.tsx` byte-identical to upstream `f97a299` via `/tmp/repo-verify`, leaving **zero** modified Life Systems files.
+- **Completed Batch 2 Refinements (`src/` & `tests/`):**
+  - `src/utils/todayNavigation.ts` — Explicitly exposes **`nowBlock`** (`Happening now`), **`nextBlock`** (`Next`), **`plannedBlocks`** (`Planned today`), and **`completedBlocks`** (`Completed today`) alongside recovery/unscheduled slices with defensive sorting guards (`toMinutes` fallbacks and safe array filtering).
+  - `src/screens/TodayScreen.tsx` — Structured Immediate Context into distinct scannable layers (**Happening now** with `Pause`/`Complete`/Friction, **Next** with `Start`/`Resume`/`Complete`, **Planned today** with remaining blocks + 1-tap `Complete` + `See more in Agenda`, **Completed today** expandable `Completed today · N done` with `Reopen`), grouped optional secondary cards inside collapsible **`More for today`** (`aria-expanded`), unified duplicate Low-Energy/MVD status banners into one `Low-Energy / Minimum Viable Day` banner (`isMvdOrLowEnergy`), added `isHydrating` loading guard (`Loading your day...`), `try/catch` plan-computation error recovery UI (`Could not load today's plan` + `Retry` + `Open Backups & Settings`), and explicit empty states in Today's Practices & Growth Snapshot.
+  - `src/components/HeaderBar.tsx` — Removed duplicate overflow menu toggle (`Low-Energy Mode` + `Minimum Viable Day`), keeping one unified **`Low-Energy / MVD`** (`toggleMvdMode`) item.
+  - `tests/today-nav-remodel-batch2.test.ts` — Verified `nowBlock`/`nextBlock`/`plannedBlocks`/`completedBlocks` separation and completion transitions, loading/error invariants, and `HeaderBar` MVD deduplication (`8/8` tests pass).
+- **Post-Final-Edit Verification (`CONFIRMED`):**
+  - Focused 5-file regression: **`35 / 35` PASS**.
+  - Full unit suite (`npm test`): **`329 / 329` PASS** (`45` suites).
+  - Alarm lock (`npm run verify:alarm-lock`): **`7 / 7` OK**.
+  - Device reality audit (`npx --yes tsx --test tests/audit/expensive-device-reality-audit.test.ts`): **`23 / 23` PASS**.
+  - `compile_applet` (`vite build`): **PASS**; `lint_applet` (`tsc --noEmit`): **`0` errors**.
+  - Mobile Chromium (`playwright-cli`, `390×844` against restarted dev server): `b2-final-today-390.png`, `b2-final-today-layers-390.png`, `b2-final-nav-back-390.png` — **`0` console errors**, **`0` warnings**, `scrollWidth === 390`, `BottomNav` height `69px` (`8.2%` <= `15%`), **`0` buttons `< 44px`**, real UI block creation + Start + Complete + `reload()` IndexedDB persistence, `More for today` + `Focus Timer` + `Escape`, multi-step Back (`Time Blocking -> Urge Surfing -> Back to Time Blocking -> Back to Insights -> Back to Home`), and single `Low-Energy / MVD` menuitem verified.
+- **Note on Prior `/tmp/` Tarballs:** Verified `/tmp/cairn-clean-baseline-2026-12-01.tar.gz` and `/tmp/cairn-batch1-timeblocking-2026-12-01.tar.gz` were no longer present in `/tmp/` after container cleanup; created fresh Batch 2 snapshot `/tmp/cairn-batch2-today-nav-2026-12-01.tar.gz` after documentation closure.
+- **Next Batch:** `Batch 3 — Feynman Recall` (`NOT_STARTED`).

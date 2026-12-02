@@ -1,10 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useApp } from '../context/AppContext';
+import { useApp, type NavigationTab } from '../context/AppContext';
 import {
   Moon,
   Sun,
   Lock,
-  Zap,
   Bell,
   Layers,
   Bot,
@@ -13,21 +12,28 @@ import {
   ChevronLeft,
   Settings,
   Shield,
-  Smartphone
+  Smartphone,
+  Wind
 } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
+import { getBackButtonLabel, resolveScreenMeta } from '../utils/todayNavigation';
 
 interface HeaderBarProps {
-  // Optional extension props
+  onBack?: () => void;
+  backTargetTab?: NavigationTab;
+  onOpenBreathPacer?: () => void;
 }
 
-export const HeaderBar: React.FC<HeaderBarProps> = () => {
+export const HeaderBar: React.FC<HeaderBarProps> = ({
+  onBack,
+  backTargetTab = 'today',
+  onOpenBreathPacer
+}) => {
   const {
     state,
     activeTab,
     setActiveTab,
     toggleTheme,
-    toggleLowEnergy,
     mvdModeEnabled,
     toggleMvdMode,
     lockNow,
@@ -42,73 +48,40 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // Close menu when clicking outside
+  // Close menu when clicking outside or pressing Escape
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setIsMenuOpen(false);
       }
     };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsMenuOpen(false);
+      }
+    };
     if (isMenuOpen) {
       document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('keydown', handleEscape);
     }
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
   }, [isMenuOpen]);
 
-  const getScreenMeta = (): { title: string; subtitle: string } => {
-    switch (activeTab) {
-      case 'timeblocking':
-        return {
-          title: 'Time Blocking',
-          subtitle: 'Planned vs actual timeline'
-        };
-      case 'growth':
-      case 'systems':
-      case 'mindmap':
-      case 'things_learned':
-      case 'skills':
-      case 'learn':
-      case 'books':
-      case 'videos':
-      case 'studio':
-      case 'body':
-      case 'workout':
-        return {
-          title: 'Life Systems',
-          subtitle: 'Methods, practices & learning'
-        };
-      case 'reflect':
-      case 'journal':
-        return {
-          title: 'Reflect & Journal',
-          subtitle: 'Daily notes, reviews & logs'
-        };
-      case 'insights':
-      case 'stats':
-        return {
-          title: 'Insights',
-          subtitle: 'Trends, progression & alarms'
-        };
-      case 'urge':
-        return {
-          title: 'Urge Surfing',
-          subtitle: 'Wave timer & recovery log'
-        };
-      case 'settings':
-        return {
-          title: 'Settings',
-          subtitle: 'Appearance, backups & controls'
-        };
-      default:
-        return {
-          title: 'Cairn',
-          subtitle: 'Personal practice workspace'
-        };
+  const isTodayScreen = activeTab === 'today';
+  const screenMeta = resolveScreenMeta(activeTab);
+  const backLabel = getBackButtonLabel(backTargetTab);
+
+  const handleBack = () => {
+    soundManager.playChime('click');
+    if (onBack) {
+      onBack();
+    } else {
+      setActiveTab('today');
     }
   };
-
-  const isTodayScreen = activeTab === 'today';
-  const screenMeta = getScreenMeta();
 
   return (
     <header className="relative z-30 flex items-center justify-between gap-3 px-3 py-2.5 sm:px-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] transition-colors">
@@ -123,12 +96,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <button
             type="button"
-            onClick={() => {
-              soundManager.playChime('click');
-              setActiveTab('today');
-            }}
-            aria-label="Back to Home"
-            title="Return to Home"
+            onClick={handleBack}
+            aria-label={backLabel}
+            title={backLabel}
             className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] text-[var(--text-2)] hover:text-[var(--text)] transition-colors flex items-center justify-center shrink-0"
           >
             <ChevronLeft className="w-5 h-5 stroke-[1.75]" />
@@ -182,14 +152,18 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
             setIsReminderModalOpen(true);
           }}
           title="Reminders & cues"
-          aria-label="Notifications"
+          aria-label={
+            activeReminders.length > 0
+              ? `Notifications (${activeReminders.length} active)`
+              : 'Notifications'
+          }
           className="relative min-w-[44px] min-h-[44px] w-11 h-11 rounded-[10px] bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] hover:border-[var(--line-strong)] transition-colors flex items-center justify-center shrink-0"
         >
           <Bell className="w-4 h-4 stroke-[1.75]" />
           {activeReminders.length > 0 && (
             <span
-              className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-[var(--ember)] text-white text-[10px] font-medium tabular-nums flex items-center justify-center"
-              aria-label={`${activeReminders.length} active reminders`}
+              className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--ember)] text-white text-[10px] font-medium tabular-nums flex items-center justify-center"
+              aria-hidden="true"
             >
               {activeReminders.length > 9 ? '9+' : activeReminders.length}
             </span>
@@ -240,6 +214,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
             title="More options"
             aria-label="More Options"
             aria-expanded={isMenuOpen}
+            aria-haspopup="menu"
             className={`min-w-[44px] min-h-[44px] w-11 h-11 rounded-[10px] border transition-colors flex items-center justify-center shrink-0 ${
               isMenuOpen
                 ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
@@ -250,9 +225,13 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
           </button>
 
           {isMenuOpen && (
-            <div className="absolute right-0 top-12 w-64 p-2 rounded-2xl bg-[var(--surface-raised)] border border-[var(--line-strong)] z-50 animate-fade-in flex flex-col gap-1">
+            <div
+              role="menu"
+              aria-label="Tools and Settings"
+              className="absolute right-0 top-12 w-64 max-w-[calc(100vw-24px)] p-2 rounded-2xl bg-[var(--surface-raised)] border border-[var(--line-strong)] z-50 animate-fade-in flex flex-col gap-1"
+            >
               <div className="px-3 py-1.5 text-[12px] font-medium text-[var(--text-2)] flex items-center justify-between border-b border-[var(--line)]">
-                <span>Tools & Settings</span>
+                <span>Tools &amp; Settings</span>
                 <button
                   type="button"
                   onClick={() => setIsMenuOpen(false)}
@@ -265,6 +244,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
 
               <button
                 type="button"
+                role="menuitem"
                 onClick={() => {
                   soundManager.playChime('click');
                   setActiveTab('settings');
@@ -274,15 +254,16 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
               >
                 <Settings className="w-4 h-4 stroke-[1.75] text-[var(--text-2)] shrink-0" />
                 <div className="flex-1 min-w-0">
-                  <div>Settings & Controls</div>
+                  <div>Settings &amp; Controls</div>
                   <div className="text-[11px] font-normal text-[var(--text-2)] truncate">
-                    Appearance, backups & defaults
+                    Appearance, backups &amp; defaults
                   </div>
                 </div>
               </button>
 
               <button
                 type="button"
+                role="menuitem"
                 onClick={() => {
                   soundManager.playChime('click');
                   toggleMvdMode();
@@ -292,40 +273,45 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
               >
                 <Shield
                   className={`w-4 h-4 stroke-[1.75] shrink-0 ${
-                    mvdModeEnabled ? 'text-[var(--ember-text)]' : 'text-[var(--text-2)]'
+                    mvdModeEnabled || state.lowEnergyMode ? 'text-[var(--ember-text)]' : 'text-[var(--text-2)]'
                   }`}
                 />
                 <div className="flex-1 min-w-0">
-                  <div>{mvdModeEnabled ? 'Exit Minimum Viable Day' : 'Minimum Viable Day'}</div>
+                  <div>
+                    {mvdModeEnabled || state.lowEnergyMode
+                      ? 'Exit Low-Energy / MVD'
+                      : 'Low-Energy / MVD Mode'}
+                  </div>
                   <div className="text-[11px] font-normal text-[var(--text-2)] truncate">
-                    Focus on essential practices only
+                    Essential items &amp; smaller daily actions
                   </div>
                 </div>
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  toggleLowEnergy();
-                  setIsMenuOpen(false);
-                }}
-                className="min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-left text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-sunken)] transition-colors"
-              >
-                <Zap
-                  className={`w-4 h-4 stroke-[1.75] shrink-0 ${
-                    state.lowEnergyMode ? 'text-[var(--ember-text)]' : 'text-[var(--text-2)]'
-                  }`}
-                />
-                <div className="flex-1 min-w-0">
-                  <div>{state.lowEnergyMode ? 'Disable Low-Energy' : 'Low-Energy Mode'}</div>
-                  <div className="text-[11px] font-normal text-[var(--text-2)] truncate">
-                    Switch to smaller daily actions
+              {onOpenBreathPacer && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    soundManager.playChime('click');
+                    setIsMenuOpen(false);
+                    onOpenBreathPacer();
+                  }}
+                  className="min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-left text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-sunken)] transition-colors"
+                >
+                  <Wind className="w-4 h-4 stroke-[1.75] text-[var(--text-2)] shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <div>Breath Pacer (4-4-4-4)</div>
+                    <div className="text-[11px] font-normal text-[var(--text-2)] truncate">
+                      Guided breathing reset
+                    </div>
                   </div>
-                </div>
-              </button>
+                </button>
+              )}
 
               <button
                 type="button"
+                role="menuitem"
                 onClick={() => {
                   soundManager.playChime('click');
                   setIsCopilotOpen(true);
@@ -337,13 +323,14 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
                 <div className="flex-1 min-w-0">
                   <div>Offline Assistant</div>
                   <div className="text-[11px] font-normal text-[var(--text-2)] truncate">
-                    Local schedule & note lookup
+                    Local schedule &amp; note lookup
                   </div>
                 </div>
               </button>
 
               <button
                 type="button"
+                role="menuitem"
                 onClick={() => {
                   soundManager.playChime('click');
                   setIsExportModalOpen(true);
@@ -353,15 +340,16 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
               >
                 <Smartphone className="w-4 h-4 stroke-[1.75] text-[var(--text-2)] shrink-0" />
                 <div className="flex-1 min-w-0">
-                  <div>Android APK & Export</div>
+                  <div>Android APK &amp; Export</div>
                   <div className="text-[11px] font-normal text-[var(--text-2)] truncate">
-                    Build status, ZIP & backups
+                    Build status, ZIP &amp; backups
                   </div>
                 </div>
               </button>
 
               <button
                 type="button"
+                role="menuitem"
                 onClick={() => {
                   soundManager.playChime('click');
                   setIsVariantModalOpen(true);
@@ -381,6 +369,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
               {state.pinLockEnabled && (
                 <button
                   type="button"
+                  role="menuitem"
                   onClick={() => {
                     setIsMenuOpen(false);
                     lockNow();
@@ -398,3 +387,4 @@ export const HeaderBar: React.FC<HeaderBarProps> = () => {
     </header>
   );
 };
+

@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { AppProvider, useApp } from './context/AppContext';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { AppProvider, useApp, type NavigationTab } from './context/AppContext';
 import { HeaderBar } from './components/HeaderBar';
 import { BottomNav } from './components/BottomNav';
 import { ActionSheet } from './components/ActionSheet';
@@ -22,6 +22,7 @@ import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 import { HighPriorityAlarmModal } from './components/reminders/HighPriorityAlarmModal';
 import { Lock } from 'lucide-react';
 import { soundManager } from './utils/soundHaptics';
+import { pushNavHistory, resolveBackTab } from './utils/todayNavigation';
 
 const FullAppPinLock: React.FC = () => {
   const { unlockWithPin } = useApp();
@@ -126,6 +127,32 @@ const AppContent: React.FC = () => {
   const [isBreathPacerOpen, setIsBreathPacerOpen] = useState(false);
   const [isFocusSessionOpen, setIsFocusSessionOpen] = useState(false);
 
+  // Track recent navigation transitions for truthful multi-step Back behavior
+  const [navHistory, setNavHistory] = useState<NavigationTab[]>([]);
+  const prevTabRef = useRef<NavigationTab>(activeTab);
+  const isPoppingBackRef = useRef(false);
+
+  useEffect(() => {
+    const previous = prevTabRef.current;
+    if (previous !== activeTab) {
+      if (isPoppingBackRef.current) {
+        isPoppingBackRef.current = false;
+      } else {
+        setNavHistory(prev => pushNavHistory(prev, previous, activeTab));
+      }
+      prevTabRef.current = activeTab;
+    }
+  }, [activeTab]);
+
+  const handleNavigateBack = useCallback(() => {
+    const { targetTab, nextHistory } = resolveBackTab(navHistory, activeTab);
+    isPoppingBackRef.current = true;
+    setNavHistory(nextHistory);
+    setActiveTab(targetTab);
+  }, [navHistory, activeTab, setActiveTab]);
+
+  const { targetTab: backTargetTab } = resolveBackTab(navHistory, activeTab);
+
   // Sync Android system bar light/dark theme cleanly inside native WebView APK
   useEffect(() => {
     try {
@@ -135,7 +162,7 @@ const AppContent: React.FC = () => {
     }
   }, [state.isDarkMode]);
 
-  // Native Android hardware Back button handler: close top modal or navigate back to Home tab before exiting
+  // Native Android hardware Back button handler: close top modal or navigate back step before exiting
   useEffect(() => {
     (window as any).__bloomQuestHandleBack = (): 'handled' | 'exit' => {
       if (isFocusSessionOpen) {
@@ -171,7 +198,7 @@ const AppContent: React.FC = () => {
         return 'handled';
       }
       if (activeTab !== 'today') {
-        setActiveTab('today');
+        handleNavigateBack();
         return 'handled';
       }
       return 'exit';
@@ -189,7 +216,7 @@ const AppContent: React.FC = () => {
     isExportModalOpen,
     isVariantModalOpen,
     activeTab,
-    setActiveTab,
+    handleNavigateBack,
     setIsActionSheetOpen,
     setIsQuickAddOpen,
     setIsReminderModalOpen,
@@ -198,9 +225,45 @@ const AppContent: React.FC = () => {
     setIsVariantModalOpen
   ]);
 
-  // Global Keyboard Shortcut: Pressing 'q' or 'Ctrl+K' when outside input fields triggers Quick Add
+  // Global Keyboard Shortcuts: 'q' / 'Ctrl+K' -> Quick Add, 'Escape' -> close topmost modal
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (isFocusSessionOpen) {
+          setIsFocusSessionOpen(false);
+          return;
+        }
+        if (isBreathPacerOpen) {
+          setIsBreathPacerOpen(false);
+          return;
+        }
+        if (isQuickAddOpen) {
+          setIsQuickAddOpen(false);
+          return;
+        }
+        if (isActionSheetOpen) {
+          setIsActionSheetOpen(false);
+          return;
+        }
+        if (isReminderModalOpen) {
+          setIsReminderModalOpen(false);
+          return;
+        }
+        if (isCopilotOpen) {
+          setIsCopilotOpen(false);
+          return;
+        }
+        if (isExportModalOpen) {
+          setIsExportModalOpen(false);
+          return;
+        }
+        if (isVariantModalOpen) {
+          setIsVariantModalOpen(false);
+          return;
+        }
+        return;
+      }
+
       const activeTag = document.activeElement?.tagName?.toLowerCase();
       const isInput = activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select';
       if (isInput) return;
@@ -214,7 +277,23 @@ const AppContent: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [openQuickAdd]);
+  }, [
+    openQuickAdd,
+    isFocusSessionOpen,
+    isBreathPacerOpen,
+    isQuickAddOpen,
+    isActionSheetOpen,
+    isReminderModalOpen,
+    isCopilotOpen,
+    isExportModalOpen,
+    isVariantModalOpen,
+    setIsQuickAddOpen,
+    setIsActionSheetOpen,
+    setIsReminderModalOpen,
+    setIsCopilotOpen,
+    setIsExportModalOpen,
+    setIsVariantModalOpen
+  ]);
 
   if (state.pinLockEnabled && state.lockAppLaunch && !isUnlocked) {
     return <FullAppPinLock />;
@@ -233,7 +312,11 @@ const AppContent: React.FC = () => {
         } mx-auto px-3 py-3 sm:px-5 sm:py-4 flex flex-col gap-4`}
       >
         {/* Header Bar */}
-        <HeaderBar />
+        <HeaderBar
+          onBack={handleNavigateBack}
+          backTargetTab={backTargetTab}
+          onOpenBreathPacer={() => setIsBreathPacerOpen(true)}
+        />
 
         {/* Active Screen */}
         <main>

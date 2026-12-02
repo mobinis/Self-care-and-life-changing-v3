@@ -15,7 +15,7 @@ Status: **Canonical Standing Contract** (`CONFIRMED` from `Cross-Session AI Hand
 7. **Package Identity & Signing Continuity:** `applicationId = "io.github.mobinis.cairn"`, `namespace = "com.selfcarehero.nativeapp"`, `versionName = "3.5.0"`, `versionCode = 36`. Never change app identity or generate an unapproved release signing key.
 8. **Pure Native Android Only (`native/`):** Never package `dist/`, `app/`, `android/`, Capacitor, or `WebView` into a native APK.
 9. **Approval & Distribution Gates:** Do not delete/move/archive files without an approved inventory, and do not commit, push, press Sync, publish, or upload APKs without explicit authorization.
-10. **Mandatory Continuity:** Every AI session must read all `AI_*` files + latest `AI_SESSION_LOGS/` first, reconcile against live repository state, and write a complete session report before finishing.
+10. **Mandatory Continuity:** Every AI session must read [`AI_CORE_OPERATING_RULES.md`](AI_CORE_OPERATING_RULES.md) **first**, followed by all `AI_*` files + the latest entry in `AI_SESSION_LOGS/`, reconcile against live repository state, and write a complete session report and journal update before finishing.
 
 ---
 
@@ -34,4 +34,4 @@ Status: **Canonical Standing Contract** (`CONFIRMED` from `Cross-Session AI Hand
 
 ## 3. Authorized Roadmap Order (Post-Cleanup Gate)
 
-`CLEANUP COMPLETE` -> **Clean baseline review (STOP GATE)** -> Remodeling requirements & IA -> Time Blocking -> Today/navigation -> Feynman Recall -> Mind Map -> Life Systems -> UI cohesion/accessibility/parity -> Regression & device verification -> Plugin Phase 0 -> Plugin runtime phases.
+`CLEANUP COMPLETE (f97a299)` -> **Clean baseline & `AI_CORE_OPERATING_RULES.md` enforced** -> **Batch 1: Time Blocking (`src/` Web PWA `COMPLETE`, `native/` Android parity `NOT_STARTED` / `DEFERRED`)** -> **Batch 2: Today & Navigation (`NOT_STARTED`)** -> Feynman Recall -> Mind Map -> Life Systems -> UI cohesion/accessibility/parity (`src/` + `native/`) -> Regression & device verification -> Plugin Phase 0 -> Plugin runtime phases.

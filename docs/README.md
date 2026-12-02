@@ -22,6 +22,7 @@ Start with the **Canonical Current Source-of-Truth (`docs/CURRENT_*`)** document
 
 ## 2. Root Cross-Session Continuity Layer
 
+- [`../AI_CORE_OPERATING_RULES.md`](../AI_CORE_OPERATING_RULES.md) — **mandatory permanent operating rules (read FIRST before every session)**
 - [`../AI_PROJECT_CONTRACT.md`](../AI_PROJECT_CONTRACT.md) — permanent rules & prohibitions
 - [`../AI_CURRENT_STATE.md`](../AI_CURRENT_STATE.md) — verified repository snapshot
 - [`../AI_PROTECTED_BOUNDARIES.md`](../AI_PROTECTED_BOUNDARIES.md) — alarm, data, migration, identity & signing boundaries

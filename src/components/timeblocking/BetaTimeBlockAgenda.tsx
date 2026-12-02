@@ -1,39 +1,51 @@
-import React, { useState, useMemo } from 'react';
-import {
-  TimeBlockTask,
-  CategoryTag,
-} from '../../types';
+import React, { useState, useMemo, useEffect } from 'react';
+import type { TimeBlockTask, CategoryTag } from '../../types';
 import { useApp } from '../../context/AppContext';
 import {
   Clock,
   Plus,
   Check,
   RotateCcw,
-  AlertTriangle,
   Play,
   Pause,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   Calendar,
   X,
   Edit3,
   Trash2,
   ArrowRight,
   Coffee,
-  Bell
+  Bell,
+  SkipForward,
+  Inbox,
+  BatteryLow,
 } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 import { DateUtils } from '../../utils/dateUtils';
 import {
   buildTimeBlockAgendaViewModel,
   applyMissedBlockDecision,
-  TimeBlockViewModel,
-  AgendaBufferSlot,
-  MissedBlockDecision,
-  BetaBlockStatus,
+  type MissedBlockDecision,
+  type BetaBlockStatus,
 } from '../../utils/betaViewModels';
-import { calculateEndTime, parseTimeMinutes } from '../../utils/timeBlockingEngine';
+import { calculateEndTime } from '../../utils/timeBlockingEngine';
 import { computeCircadianWindows, evaluateCircadianStatus } from '../../utils/circadianSleep';
+import {
+  buildHierarchicalDayTimeline,
+  createTimeBlockTask,
+  startTimeBlock,
+  pauseTimeBlock,
+  resumeTimeBlock,
+  completeOrReopenTimeBlock,
+  skipTimeBlock,
+  rescheduleTimeBlock,
+  type CanonicalBlockState,
+  type RescheduleTarget,
+} from '../../utils/timeBlockLifecycle';
+import { TimeBlockEditSheet } from './TimeBlockEditSheet';
 
 interface BetaTimeBlockAgendaProps {
   selectedDate: string;
@@ -44,9 +56,11 @@ interface BetaTimeBlockAgendaProps {
   onOpenFocusSession?: (task: TimeBlockTask) => void;
   onOpenCheckIn?: (task: TimeBlockTask) => void;
   onOpenTimelineView?: () => void;
+  lowEnergyMode?: boolean;
+  onToggleLowEnergy?: () => void;
 }
 
-const DURATION_PRESETS = [5, 15, 25, 45, 60];
+const QUICK_DURATIONS = [15, 25, 45];
 
 export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
   selectedDate,
@@ -55,49 +69,110 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
   categories,
   onUpdateTasks,
   onOpenFocusSession,
-  onOpenCheckIn,
-  onOpenTimelineView,
+  lowEnergyMode: lowEnergyProp,
+  onToggleLowEnergy,
 }) => {
-  const { state: appState, showToast, awardXp, awardCoins } = useApp();
+  const {
+    state: appState,
+    mvdModeEnabled,
+    toggleLowEnergy,
+    showToast,
+    awardXp,
+    awardCoins,
+  } = useApp();
 
-  // Local state for Quick Add / Edit Block Modal
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [newTitle, setNewTitle] = useState('');
-  const [newStartTime, setNewStartTime] = useState('09:00');
-  const [newDuration, setNewDuration] = useState(25);
-  const [isCustomDuration, setIsCustomDuration] = useState(false);
-  const [newCategory, setNewCategory] = useState<string>('deep-work');
-  const [newEnergy, setNewEnergy] = useState<'low' | 'medium' | 'high'>('medium');
-  const [newNotes, setNewNotes] = useState('');
-  const [newLinkedSystemId, setNewLinkedSystemId] = useState<string>('');
-  const [newLinkedEntityId, setNewLinkedEntityId] = useState<string>('');
-  const [newLinkedReminderId, setNewLinkedReminderId] = useState<string>('');
-  const [showAdvancedFields, setShowAdvancedFields] = useState(false);
+  const isLowEnergy =
+    typeof lowEnergyProp === 'boolean'
+      ? lowEnergyProp
+      : Boolean(mvdModeEnabled || appState.lowEnergyMode);
 
-  // Active missed-plan decision surface & expansion
-  const [activeDecisionBlockId, setActiveDecisionBlockId] = useState<string | null>(null);
-  const [showAllLateBlocks, setShowAllLateBlocks] = useState(false);
+  const handleToggleLowEnergyMode = () => {
+    soundManager.playChime('click');
+    if (onToggleLowEnergy) {
+      onToggleLowEnergy();
+    } else {
+      toggleLowEnergy();
+    }
+    showToast(
+      isLowEnergy
+        ? 'Standard day view restored'
+        : 'Low-energy mode active — showing only essential blocks'
+    );
+  };
 
-  // Block editing & undo delete state
+  // Live minute tracker for accurate Now / Up Next / Missed state transitions
+  const [nowMinutes, setNowMinutes] = useState<number>(() => {
+    const d = new Date();
+    return d.getHours() * 60 + d.getMinutes();
+  });
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      const d = new Date();
+      setNowMinutes(d.getHours() * 60 + d.getMinutes());
+    }, 30000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Minimal-friction inline quick-add state
+  const [quickTitle, setQuickTitle] = useState('');
+  const [quickDuration, setQuickDuration] = useState<number>(25);
+  const [quickPlacement, setQuickPlacement] = useState<'next_free' | 'now' | 'unscheduled'>('next_free');
+
+  // Unified Bottom-Sheet Create / Edit modal state
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [editingBlock, setEditingBlock] = useState<TimeBlockTask | null>(null);
+  const [sheetPresetStartTime, setSheetPresetStartTime] = useState('09:00');
+  const [sheetPresetDuration, setSheetPresetDuration] = useState(25);
+  const [sheetPresetUnscheduled, setSheetPresetUnscheduled] = useState(false);
+
+  // Disclosure & Undo states
+  const [showAllRecovery, setShowAllRecovery] = useState(false);
+  const [showLowEnergyExtras, setShowLowEnergyExtras] = useState(false);
+  const [showArchiveSection, setShowArchiveSection] = useState(false);
   const [lastDeletedBlock, setLastDeletedBlock] = useState<TimeBlockTask | null>(null);
 
   const todayStr = DateUtils.todayStr();
   const isToday = selectedDate === todayStr;
 
-  // Build pure chronological agenda view model from AppState
+  // Keep existing view model selector synced with live tasks prop for metadata lookups
   const agendaVm = useMemo(() => {
-    return buildTimeBlockAgendaViewModel(appState, selectedDate);
-  }, [appState, selectedDate, tasks]);
+    return buildTimeBlockAgendaViewModel(
+      { ...appState, timeBlocks: tasks },
+      selectedDate,
+      nowMinutes
+    );
+  }, [appState, tasks, selectedDate, nowMinutes]);
+
+  const linkedMetaById = useMemo(() => {
+    const map = new Map<string, { linkedLabel?: string; linkedReminderLabel?: string }>();
+    for (const item of agendaVm.items) {
+      map.set(item.block.id, {
+        linkedLabel: item.linkedLabel,
+        linkedReminderLabel: item.linkedReminderLabel,
+      });
+    }
+    return map;
+  }, [agendaVm.items]);
+
+  // Hierarchical 6-state day timeline model
+  const dayModel = useMemo(() => {
+    return buildHierarchicalDayTimeline(tasks, {
+      selectedDate,
+      todayStr,
+      nowMinutes,
+      lowEnergyMode: isLowEnergy,
+    });
+  }, [tasks, selectedDate, todayStr, nowMinutes, isLowEnergy]);
 
   const circadianBanner = useMemo(() => {
-    if (!isToday) return null;
+    if (!isToday || isLowEnergy) return null;
     const bed = appState.circadianConfig?.bedTimeStr || '23:00';
     const wake = appState.circadianConfig?.wakeTimeStr || '07:00';
     const status = evaluateCircadianStatus(DateUtils.nowTimeStr(), bed, wake);
     const windows = computeCircadianWindows(bed, wake);
     return { status, windows };
-  }, [isToday, appState.circadianConfig]);
+  }, [isToday, isLowEnergy, appState.circadianConfig]);
 
   // 7-day phone day strip centered around selectedDate (-2 .. +4 days)
   const dayStripDates = useMemo(() => {
@@ -116,7 +191,6 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
     });
   }, [selectedDate, todayStr]);
 
-  // Read-only reminder choices for optional block reference
   const readOnlyReminderOptions = useMemo(() => {
     const opts: Array<{ id: string; label: string }> = [];
     for (const r of appState.rm || []) {
@@ -143,7 +217,24 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
     [appState.nodes]
   );
 
-  // Navigate calendar days
+  const dateHeading = useMemo(() => {
+    try {
+      const parts = selectedDate.split('-');
+      if (parts.length === 3) {
+        const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+        return d.toLocaleDateString(undefined, {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+        });
+      }
+    } catch {
+      // fallback
+    }
+    return selectedDate;
+  }, [selectedDate]);
+
+  // Day navigation
   const handlePrevDay = () => {
     soundManager.playChime('click');
     onDateChange(DateUtils.addDays(selectedDate, -1));
@@ -159,364 +250,474 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
     onDateChange(todayStr);
   };
 
-  // 1-Tap Toggle Complete
+  // Lifecycle action handlers
   const handleToggleComplete = (block: TimeBlockTask) => {
     soundManager.playChime('success');
-    const isNowDone = !block.completed;
-    const nowIso = new Date().toISOString();
-
-    const updated = tasks.map(t => {
-      if (t.id === block.id) {
-        return {
-          ...t,
-          completed: isNowDone,
-          status: isNowDone ? ('done' as BetaBlockStatus) : ('planned' as BetaBlockStatus),
-          outcome: isNowDone ? ('completed' as const) : undefined,
-          completedAt: isNowDone ? nowIso : undefined,
-          updatedAt: nowIso,
-        };
-      }
-      return t;
-    });
-
-    onUpdateTasks(updated);
-    if (isNowDone) {
+    const { tasks: nextTasks, becameCompleted } = completeOrReopenTimeBlock(tasks, block.id);
+    onUpdateTasks(nextTasks);
+    if (becameCompleted) {
       awardXp(15, `Completed time block: ${block.title}`);
       awardCoins(2);
-      showToast(`✓ Completed: "${block.title}" (+15 XP)`);
+      showToast(`Completed "${block.title}" (+15 XP)`);
     } else {
-      showToast(`Reopened: "${block.title}"`);
+      showToast(`Reopened "${block.title}"`);
     }
   };
 
-  // Start / Continue Block
-  const handleStartOrContinue = (block: TimeBlockTask) => {
+  const handleStartBlock = (block: TimeBlockTask, openFocus = false) => {
     soundManager.playChime('click');
-    const nowIso = new Date().toISOString();
-    const updated = tasks.map(t => {
-      if (t.id === block.id) {
-        return {
-          ...t,
-          status: 'inProgress' as const,
-          outcome: undefined,
-          actualStartTime: t.actualStartTime || `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`,
-          updatedAt: nowIso,
-        };
-      }
-      return t;
+    const updated = startTimeBlock(tasks, block.id, {
+      nowTimeStr: DateUtils.nowTimeStr(),
+      todayStr,
     });
     onUpdateTasks(updated);
-
-    if (onOpenFocusSession) {
-      onOpenFocusSession(block);
+    const updatedTarget = updated.find(t => t.id === block.id) || block;
+    if (openFocus && onOpenFocusSession) {
+      onOpenFocusSession(updatedTarget);
     } else {
-      showToast(`Started: "${block.title}"`);
+      showToast(`Active: "${block.title}"`);
     }
   };
 
-  // Apply Missed Block Decision (non-cascading, preserves history)
+  const handlePauseBlock = (block: TimeBlockTask) => {
+    soundManager.playChime('click');
+    const updated = pauseTimeBlock(tasks, block.id, 'Paused calmly');
+    onUpdateTasks(updated);
+    showToast(`Paused "${block.title}"`);
+  };
+
+  const handleResumeBlock = (block: TimeBlockTask) => {
+    soundManager.playChime('click');
+    const updated = resumeTimeBlock(tasks, block.id, {
+      nowTimeStr: DateUtils.nowTimeStr(),
+      todayStr,
+    });
+    onUpdateTasks(updated);
+    showToast(`Resumed "${block.title}"`);
+  };
+
+  const handleSkipBlock = (block: TimeBlockTask) => {
+    soundManager.playChime('click');
+    const updated = skipTimeBlock(tasks, block.id);
+    onUpdateTasks(updated);
+    showToast(`Skipped "${block.title}" (history preserved)`);
+  };
+
+  const handleReschedule = (block: TimeBlockTask, target: RescheduleTarget) => {
+    soundManager.playChime('click');
+    const updated = rescheduleTimeBlock(tasks, block.id, {
+      ...target,
+      ...(target.mode === 'next_free' ? { nowMinutes, todayStr } : {}),
+    });
+    onUpdateTasks(updated);
+    const nextItem = updated.find(t => t.id === block.id);
+    if (target.mode === 'unscheduled') {
+      showToast(`Moved "${block.title}" to Unscheduled Pool`);
+    } else if (target.mode === 'tomorrow') {
+      showToast(`Moved "${block.title}" to tomorrow`);
+    } else if (target.mode === 'recover_15m') {
+      showToast(`Recovery started for "${block.title}" (15m)`);
+    } else {
+      showToast(
+        `Scheduled "${block.title}" at ${nextItem?.scheduledTime || 'next slot'}`
+      );
+    }
+  };
+
   const handleMissedDecision = (blockId: string, decision: MissedBlockDecision) => {
     soundManager.playChime('click');
     const updated = applyMissedBlockDecision(tasks, blockId, decision, {
       todayStr,
       tomorrowStr: DateUtils.addDays(todayStr, 1),
+      newStartTime: decision === 'recover' ? DateUtils.nowTimeStr() : undefined,
     });
     onUpdateTasks(updated);
-    setActiveDecisionBlockId(null);
 
     const labels: Record<MissedBlockDecision, string> = {
       later: 'Rescheduled for later today',
       tomorrow: 'Moved to tomorrow morning',
-      recover: 'Switched to 15-minute recovery version',
+      recover: 'Switched to 15-minute recovery step',
       skip: 'Skipped for today (history preserved)',
       pause: 'Paused calmly without penalty',
     };
-    showToast(`✓ ${labels[decision]}`);
+    showToast(labels[decision]);
   };
 
-  const openCreateModal = (presetStartTime?: string, presetDuration = 25) => {
+  // Minimal-friction 1-row quick create
+  const handleQuickCreateSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickTitle.trim()) return;
+    soundManager.playChime('success');
+
+    const { tasks: nextTasks, created } = createTimeBlockTask(tasks, {
+      title: quickTitle.trim(),
+      date: selectedDate,
+      durationMinutes: quickDuration,
+      placement: quickPlacement,
+      nowMinutes,
+      todayStr,
+    });
+    onUpdateTasks(nextTasks);
+    awardXp(5, 'Created time block');
+    setQuickTitle('');
+
+    if (!created.inTimeline) {
+      showToast(`Added "${created.title}" to Unscheduled Pool`);
+    } else if (quickPlacement === 'now') {
+      showToast(`Started "${created.title}" now (${created.estimatedDurationMinutes}m)`);
+    } else {
+      showToast(`Scheduled "${created.title}" at ${created.scheduledTime} (${created.estimatedDurationMinutes}m)`);
+    }
+  };
+
+  // Modal helpers
+  const openCreateSheet = (presetStartTime?: string, presetDuration = 25, unscheduled = false) => {
+    soundManager.playChime('click');
     setEditingBlock(null);
-    setNewTitle('');
     if (presetStartTime) {
-      setNewStartTime(presetStartTime);
+      setSheetPresetStartTime(presetStartTime);
     } else {
       const now = new Date();
       const h = String(now.getHours()).padStart(2, '0');
       const m = now.getMinutes() >= 30 ? '30' : '00';
-      setNewStartTime(`${h}:${m}`);
+      setSheetPresetStartTime(`${h}:${m}`);
     }
-    setNewDuration(presetDuration);
-    setIsCustomDuration(!DURATION_PRESETS.includes(presetDuration));
-    setNewCategory('deep-work');
-    setNewEnergy('medium');
-    setNewNotes('');
-    setNewLinkedSystemId('');
-    setNewLinkedEntityId('');
-    setNewLinkedReminderId('');
-    setShowAdvancedFields(false);
-    setIsAddModalOpen(true);
+    setSheetPresetDuration(presetDuration);
+    setSheetPresetUnscheduled(unscheduled);
+    setIsSheetOpen(true);
   };
 
-  const openEditModal = (block: TimeBlockTask) => {
+  const openEditSheet = (block: TimeBlockTask) => {
     soundManager.playChime('click');
-    const dur = Math.max(5, block.actualDurationMinutes || block.estimatedDurationMinutes || 25);
     setEditingBlock(block);
-    setNewTitle(block.title);
-    setNewStartTime(block.scheduledTime || '09:00');
-    setNewDuration(dur);
-    setIsCustomDuration(!DURATION_PRESETS.includes(dur));
-    setNewCategory(block.category || 'deep-work');
-    setNewEnergy((block.energy as 'low' | 'medium' | 'high') || 'medium');
-    setNewNotes(block.notes || '');
-    setNewLinkedSystemId(block.linkedSystemId || '');
-    setNewLinkedEntityId(block.linkedEntityId || '');
-    setNewLinkedReminderId(block.linkedReminderId || '');
-    setShowAdvancedFields(
-      Boolean(
-        block.notes ||
-          block.linkedSystemId ||
-          block.linkedEntityId ||
-          block.linkedReminderId ||
-          (block.energy && block.energy !== 'medium')
-      )
-    );
-    setIsAddModalOpen(true);
+    setIsSheetOpen(true);
   };
 
-  // Quick Add or Edit Block submission
-  const handleCreateOrSaveBlock = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle.trim()) return;
-
+  const handleSaveSheet = (payload: {
+    title: string;
+    date: string;
+    scheduledTime: string;
+    inTimeline: boolean;
+    durationMinutes: number;
+    category: string;
+    energy: 'low' | 'medium' | 'high';
+    notes: string;
+    linkedSystemId: string;
+    linkedEntityId: string;
+    linkedReminderId: string;
+  }) => {
     soundManager.playChime('success');
     const nowIso = new Date().toISOString();
-    const duration = Math.max(5, newDuration);
-    const endTime = calculateEndTime(newStartTime, duration);
+    const endTime = payload.inTimeline
+      ? calculateEndTime(payload.scheduledTime || '09:00', payload.durationMinutes)
+      : undefined;
 
     if (editingBlock) {
       const updated = tasks.map(t => {
         if (t.id !== editingBlock.id) return t;
         return {
           ...t,
-          title: newTitle.trim(),
-          scheduledTime: newStartTime,
+          title: payload.title,
+          date: payload.date,
+          inTimeline: payload.inTimeline,
+          scheduledTime: payload.inTimeline ? payload.scheduledTime : '',
           plannedEndTime: endTime,
-          category: newCategory,
-          energy: newEnergy,
-          estimatedDurationMinutes: duration,
-          actualDurationMinutes: duration,
-          notes: newNotes.trim() || undefined,
-          linkedSystemId: newLinkedSystemId || undefined,
-          linkedEntityId: !newLinkedSystemId && newLinkedEntityId ? newLinkedEntityId : undefined,
-          linkedReminderId: newLinkedReminderId || undefined,
+          category: payload.category,
+          energy: payload.energy,
+          estimatedDurationMinutes: payload.durationMinutes,
+          actualDurationMinutes: payload.durationMinutes,
+          notes: payload.notes.trim() || undefined,
+          linkedSystemId: payload.linkedSystemId || undefined,
+          linkedEntityId:
+            !payload.linkedSystemId && payload.linkedEntityId ? payload.linkedEntityId : undefined,
+          linkedReminderId: payload.linkedReminderId || undefined,
           updatedAt: nowIso,
         };
       });
       onUpdateTasks(updated);
-      showToast(`✓ Updated: "${newTitle.trim()}" (${newStartTime}, ${duration}m)`);
+      showToast(
+        payload.inTimeline
+          ? `Updated "${payload.title}" (${payload.scheduledTime}, ${payload.durationMinutes}m)`
+          : `Updated "${payload.title}" (Unscheduled)`
+      );
     } else {
       const newBlock: TimeBlockTask = {
-        id: `tb_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-        title: newTitle.trim(),
-        date: selectedDate,
-        scheduledTime: newStartTime,
+        id: `tb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        title: payload.title,
+        date: payload.date,
+        scheduledTime: payload.inTimeline ? payload.scheduledTime : '',
         plannedEndTime: endTime,
-        inTimeline: true,
-        category: newCategory,
-        energy: newEnergy,
-        estimatedDurationMinutes: duration,
-        actualDurationMinutes: duration,
-        status: 'planned',
+        inTimeline: payload.inTimeline,
+        category: payload.category,
+        energy: payload.energy,
+        estimatedDurationMinutes: payload.durationMinutes,
+        actualDurationMinutes: payload.durationMinutes,
+        status: 'planned' as BetaBlockStatus,
         completed: false,
-        notes: newNotes.trim() || undefined,
-        linkedSystemId: newLinkedSystemId || undefined,
-        linkedEntityId: !newLinkedSystemId && newLinkedEntityId ? newLinkedEntityId : undefined,
-        linkedReminderId: newLinkedReminderId || undefined,
+        completedAt: null,
+        notes: payload.notes.trim() || undefined,
+        linkedSystemId: payload.linkedSystemId || undefined,
+        linkedEntityId:
+          !payload.linkedSystemId && payload.linkedEntityId ? payload.linkedEntityId : undefined,
+        linkedReminderId: payload.linkedReminderId || undefined,
         createdAt: nowIso,
         updatedAt: nowIso,
       };
-
       onUpdateTasks([...tasks, newBlock]);
-      awardXp(5, 'Created scheduled time block');
-      showToast(`✓ Scheduled: "${newTitle.trim()}" at ${newStartTime} (${duration}m)`);
+      awardXp(5, 'Created time block');
+      showToast(
+        payload.inTimeline
+          ? `Scheduled "${payload.title}" at ${payload.scheduledTime} (${payload.durationMinutes}m)`
+          : `Added "${payload.title}" to Unscheduled Pool`
+      );
     }
 
     setEditingBlock(null);
-    setNewTitle('');
-    setNewNotes('');
-    setNewLinkedSystemId('');
-    setNewLinkedEntityId('');
-    setNewLinkedReminderId('');
-    setShowAdvancedFields(false);
-    setIsAddModalOpen(false);
+    setIsSheetOpen(false);
   };
 
-  // Delete Block with Undo support
   const handleDeleteBlock = (blockId: string) => {
     soundManager.playChime('click');
     const deleted = tasks.find(t => t.id === blockId) || null;
-    const updated = tasks.filter(t => t.id !== blockId);
-    onUpdateTasks(updated);
+    onUpdateTasks(tasks.filter(t => t.id !== blockId));
     if (deleted) {
       setLastDeletedBlock(deleted);
     }
+    setEditingBlock(null);
+    setIsSheetOpen(false);
     showToast('Block removed — tap Undo if needed');
   };
 
   const handleUndoDelete = () => {
     if (!lastDeletedBlock) return;
     soundManager.playChime('success');
-    const exists = tasks.some(t => t.id === lastDeletedBlock.id);
-    if (!exists) {
+    if (!tasks.some(t => t.id === lastDeletedBlock.id)) {
       onUpdateTasks([...tasks, lastDeletedBlock]);
     }
-    showToast(`✓ Restored: "${lastDeletedBlock.title}"`);
+    showToast(`Restored "${lastDeletedBlock.title}"`);
     setLastDeletedBlock(null);
   };
 
-  // Format header date title
-  const dateHeading = useMemo(() => {
-    try {
-      const parts = selectedDate.split('-');
-      if (parts.length === 3) {
-        const d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
-        return d.toLocaleDateString(undefined, {
-          weekday: 'short',
-          month: 'short',
-          day: 'numeric',
-        });
-      }
-    } catch {
-      // fallback
+  const handleSheetLifecycleAction = (
+    block: TimeBlockTask,
+    action: 'start' | 'pause' | 'resume' | 'complete' | 'skip' | 'delete'
+  ) => {
+    if (action === 'delete') {
+      handleDeleteBlock(block.id);
+      return;
     }
-    return selectedDate;
-  }, [selectedDate]);
+    if (action === 'start') {
+      handleStartBlock(block, false);
+    } else if (action === 'pause') {
+      handlePauseBlock(block);
+    } else if (action === 'resume') {
+      handleResumeBlock(block);
+    } else if (action === 'complete') {
+      handleToggleComplete(block);
+    } else if (action === 'skip') {
+      handleSkipBlock(block);
+    }
+    setEditingBlock(null);
+    setIsSheetOpen(false);
+  };
+
+  // Helper for semantic Ink & Ember state badge styling (text + icon + surface, never hue-only)
+  const renderStateBadge = (state: CanonicalBlockState, isPaused: boolean, isNext: boolean) => {
+    if (state === 'active') {
+      return (
+        <span className="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-[var(--ember)] text-white shrink-0">
+          Active
+        </span>
+      );
+    }
+    if (state === 'missed') {
+      return (
+        <span className="px-2 py-0.5 rounded-lg text-[11px] font-medium bg-[var(--ember-soft)] text-[var(--warn)] border border-[var(--warn)]/35 shrink-0">
+          {isPaused ? 'Missed · Paused' : 'Missed'}
+        </span>
+      );
+    }
+    if (state === 'completed') {
+      return (
+        <span className="px-2 py-0.5 rounded-lg text-[11px] font-medium bg-[var(--surface)] text-[var(--ok)] border border-[var(--ok)]/35 shrink-0">
+          Completed
+        </span>
+      );
+    }
+    if (state === 'skipped') {
+      return (
+        <span className="px-2 py-0.5 rounded-lg text-[11px] font-medium bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)] shrink-0">
+          Skipped
+        </span>
+      );
+    }
+    if (state === 'unscheduled') {
+      return (
+        <span className="px-2 py-0.5 rounded-lg text-[11px] font-medium bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)] shrink-0">
+          {isPaused ? 'Unscheduled · Paused' : 'Unscheduled'}
+        </span>
+      );
+    }
+    return (
+      <span className="px-2 py-0.5 rounded-lg text-[11px] font-medium bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)] shrink-0">
+        {isPaused ? 'Scheduled · Paused' : isNext ? 'Up Next' : 'Scheduled'}
+      </span>
+    );
+  };
+
+  const editingDerived = editingBlock
+    ? dayModel.timelineEntries.find(e => e.block.id === editingBlock.id)?.derived ||
+      dayModel.unscheduledBlocks.find(u => u.block.id === editingBlock.id)?.derived ||
+      dayModel.archiveBlocks.find(a => a.block.id === editingBlock.id)?.derived
+    : undefined;
+
+  const showFullTimeline = !isLowEnergy || showLowEnergyExtras;
 
   return (
-    <div className="flex flex-col gap-4 w-full max-w-3xl mx-auto pb-12">
-      {/* 1. Header Bar: Date Navigation & Quick Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
-        {/* Date Selector */}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handlePrevDay}
-            aria-label="Previous day"
-            className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] hover:border-[var(--line-strong)] flex items-center justify-center transition-colors"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
+    <div className="flex flex-col gap-4 w-full pb-12">
+      {/* 1. CONSOLIDATED DAY HEADER & MODE CONTROLS */}
+      <div className="flex flex-col gap-3 p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {/* Date Stepper + Stats */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handlePrevDay}
+              aria-label="Previous day"
+              className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] hover:border-[var(--line-strong)] flex items-center justify-center transition-colors"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
 
-          <div className="flex flex-col px-1">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col px-1">
               <span className="text-base sm:text-lg font-semibold text-[var(--text)] tracking-tight">
                 {isToday ? `${dateHeading} · Today` : dateHeading}
               </span>
+              <div className="text-xs text-[var(--text-2)] flex items-center gap-1.5 flex-wrap tabular-nums">
+                <span>{dayModel.counts.completed} done</span>
+                <span aria-hidden="true">·</span>
+                <span>{dayModel.counts.totalActionable} remaining</span>
+                <span aria-hidden="true">·</span>
+                <span>{dayModel.counts.remainingPlannedMinutes}m planned</span>
+              </div>
             </div>
-            <div className="text-xs text-[var(--text-2)] flex items-center gap-2 font-medium tabular-nums">
-              <span>{agendaVm.completedCount} of {agendaVm.totalCount} completed</span>
-              <span>•</span>
-              <span>{agendaVm.plannedMinutes} min planned</span>
-            </div>
+
+            <button
+              type="button"
+              onClick={handleNextDay}
+              aria-label="Next day"
+              className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] hover:border-[var(--line-strong)] flex items-center justify-center transition-colors"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+
+            {!isToday && (
+              <button
+                type="button"
+                onClick={handleGoToday}
+                className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)] transition-colors"
+              >
+                Today
+              </button>
+            )}
           </div>
 
-          <button
-            type="button"
-            onClick={handleNextDay}
-            aria-label="Next day"
-            className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] hover:border-[var(--line-strong)] flex items-center justify-center transition-colors"
-          >
-            <ChevronRight className="w-5 h-5" />
-          </button>
-
-          {!isToday && (
+          {/* Right Controls: Low-Energy Toggle + Detailed Add CTA */}
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
             <button
               type="button"
-              onClick={handleGoToday}
-              className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)] transition-colors ml-1"
+              onClick={handleToggleLowEnergyMode}
+              aria-pressed={isLowEnergy}
+              aria-label={isLowEnergy ? 'Turn off low-energy mode' : 'Turn on low-energy mode'}
+              className={`min-h-[44px] px-3 py-2 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                isLowEnergy
+                  ? 'bg-[var(--ember-soft)] border-[var(--warn)]/50 text-[var(--warn)] font-semibold'
+                  : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
+              }`}
             >
-              Today
+              <BatteryLow className="w-4 h-4 shrink-0" />
+              <span>{isLowEnergy ? 'Low-Energy: On' : 'Low-Energy'}</span>
             </button>
-          )}
-        </div>
 
-        {/* Action Buttons: Add Block & Switch to Timeline */}
-        <div className="flex items-center gap-2 shrink-0">
-          {onOpenTimelineView && (
             <button
               type="button"
-              onClick={onOpenTimelineView}
-              className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)] flex items-center gap-1.5 transition-colors"
-              title="Open visual 24h timeline grid"
+              onClick={() => openCreateSheet()}
+              aria-label="Add detailed time block"
+              className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] hover:opacity-90 text-xs font-semibold flex items-center gap-1.5 transition-opacity whitespace-nowrap"
             >
-              <Calendar className="w-4 h-4 text-[var(--ember-text)]" />
-              <span>Timeline view</span>
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <span>Add Block</span>
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              soundManager.playChime('click');
-              openCreateModal();
-            }}
-            aria-label="Add time block"
-            className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] hover:opacity-90 text-xs font-semibold flex items-center gap-1.5 transition-opacity"
-          >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
-            <span>Add Block</span>
-          </button>
+          </div>
         </div>
-      </div>
 
-      {/* 1B. Phone 7-Day Horizontal Scroller */}
-      <div
-        className="grid grid-cols-7 gap-1 px-1"
-        role="group"
-        aria-label="Choose day"
-      >
-        {dayStripDates.map(day => (
-          <button
-            key={day.dateStr}
-            type="button"
-            onClick={() => {
-              soundManager.playChime('click');
-              onDateChange(day.dateStr);
-            }}
-            aria-pressed={day.isSelected}
-            aria-label={`${day.dateStr}${day.isToday ? ' (Today)' : ''}`}
-            className={`min-h-[48px] py-1.5 rounded-lg border flex flex-col items-center justify-center gap-0.5 transition-colors ${
-              day.isSelected
-                ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
-                : day.isToday
-                ? 'bg-[var(--ember-soft)] border-[var(--ember)]/40 text-[var(--ember-text)]'
-                : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
-            }`}
+        {/* 7-Day Scroller (hidden when Low-Energy collapses extra choices) */}
+        {!isLowEnergy && (
+          <div
+            className="grid grid-cols-7 gap-1 pt-1"
+            role="group"
+            aria-label="Choose day"
           >
-            <span className="text-[10px] font-semibold uppercase opacity-80 leading-none">
-              {day.weekdayShort}
-            </span>
-            <span className="text-xs font-bold tabular-nums leading-none mt-0.5">
-              {day.dayNum}
-            </span>
-          </button>
-        ))}
-      </div>
+            {dayStripDates.map(day => (
+              <button
+                key={day.dateStr}
+                type="button"
+                onClick={() => {
+                  soundManager.playChime('click');
+                  onDateChange(day.dateStr);
+                }}
+                aria-pressed={day.isSelected}
+                aria-label={`${day.dateStr}${day.isToday ? ' (Today)' : ''}`}
+                className={`min-h-[48px] py-1.5 rounded-lg border flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                  day.isSelected
+                    ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
+                    : day.isToday
+                    ? 'bg-[var(--ember-soft)] border-[var(--ember)]/40 text-[var(--ember-text)]'
+                    : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
+                }`}
+              >
+                <span className="text-[10px] font-semibold uppercase opacity-80 leading-none">
+                  {day.weekdayShort}
+                </span>
+                <span className="text-xs font-bold tabular-nums leading-none mt-0.5">
+                  {day.dayNum}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
 
-      {/* Compact Chronobiology Timing Strip (Today only) */}
-      {circadianBanner && (
-        <div className="px-3.5 py-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-between gap-2 flex-wrap text-[11px]">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="font-semibold text-[var(--ember-text)] shrink-0">
+        {/* Quiet Chronobiology Line */}
+        {circadianBanner && (
+          <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between gap-2 flex-wrap text-xs text-[var(--text-2)]">
+            <span className="font-medium text-[var(--ember-text)]">
               {circadianBanner.status.zoneTitle}
             </span>
-            <span className="text-[var(--text-2)] truncate">
-              · Peak {circadianBanner.windows.peakCognitiveStart}–{circadianBanner.windows.peakCognitiveEnd}
+            <span className="font-mono tabular-nums text-[11px]">
+              Peak {circadianBanner.windows.peakCognitiveStart}–{circadianBanner.windows.peakCognitiveEnd} · Wind-down {circadianBanner.windows.windDownStartTime}
             </span>
           </div>
-          <span className="font-mono tabular-nums text-[var(--text-2)] shrink-0">
-            Dip {circadianBanner.windows.postPrandialDipStart}–{circadianBanner.windows.postPrandialDipEnd} · Wind-down {circadianBanner.windows.windDownStartTime}
-          </span>
+        )}
+      </div>
+
+      {/* Calm Low-Energy Mode Summary Banner */}
+      {isLowEnergy && (
+        <div className="px-4 py-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-between gap-3 flex-wrap">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-[var(--text)]">
+              Low-Energy Mode · Fewer visible choices
+            </p>
+            <p className="text-xs text-[var(--text-2)] mt-0.5">
+              Showing only what matters next and gentle recovery steps.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowLowEnergyExtras(prev => !prev)}
+            className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] whitespace-nowrap"
+          >
+            {showLowEnergyExtras ? 'Hide full list' : 'Show rest of day'}
+          </button>
         </div>
       )}
 
@@ -550,676 +751,761 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
         </div>
       )}
 
-      {/* 2. HERO CARD: Current or Next Actionable Block */}
-      {agendaVm.currentOrNext && (
-        <div
+      {/* 2. FOCAL ANCHOR: Happening Now / Up Next */}
+      {dayModel.focalBlock && (
+        <section
+          aria-label="Current or next block"
           className={`p-4 sm:p-5 rounded-xl border transition-colors ${
-            agendaVm.currentOrNext.isCurrent
+            dayModel.focalBlock.derived.canonicalState === 'active'
               ? 'bg-[var(--ember-soft)] border-[var(--ember)]/50'
               : 'bg-[var(--surface)] border-[var(--line)]'
           }`}
         >
-          <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-            <span
-              className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider flex items-center gap-1.5 ${
-                agendaVm.currentOrNext.isCurrent
-                  ? 'bg-[var(--ember)] text-white'
-                  : 'bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)]'
-              }`}
-            >
-              <Clock className="w-3 h-3" />
-              <span>{agendaVm.currentOrNext.isCurrent ? 'Happening Now' : 'Up Next'}</span>
-            </span>
+          {(() => {
+            const focal = dayModel.focalBlock!;
+            const isFocalActive = focal.derived.canonicalState === 'active';
+            const isFocalPaused = focal.derived.isPaused;
+            const meta = linkedMetaById.get(focal.block.id);
 
-            <span className="text-xs font-mono tabular-nums font-semibold text-[var(--ember-text)]">
-              {agendaVm.currentOrNext.block.scheduledTime} – {agendaVm.currentOrNext.block.plannedEndTime || calculateEndTime(agendaVm.currentOrNext.block.scheduledTime || '09:00', agendaVm.currentOrNext.durationMinutes)}
-              <span className="text-[var(--text-2)] ml-1 font-sans">({agendaVm.currentOrNext.durationMinutes} min)</span>
-            </span>
-          </div>
+            return (
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    {renderStateBadge(
+                      focal.derived.canonicalState,
+                      isFocalPaused,
+                      focal.derived.isNext
+                    )}
+                    <span className="text-xs font-medium text-[var(--text-2)]">
+                      {isFocalActive
+                        ? 'Happening Now'
+                        : isFocalPaused
+                        ? 'Paused · Ready when you are'
+                        : 'Next on Schedule'}
+                    </span>
+                  </div>
 
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              <h3 className="text-base sm:text-lg font-semibold text-[var(--text)] tracking-tight leading-snug">
-                {agendaVm.currentOrNext.block.title}
-              </h3>
-
-              {/* Linked Label (System / Practice / Reminder) */}
-              <div className="flex items-center gap-2 mt-1 flex-wrap text-xs text-[var(--text-2)]">
-                {agendaVm.currentOrNext.linkedLabel && (
-                  <span className="px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] border border-[var(--line)] text-[11px] font-semibold text-[var(--text)]">
-                    {agendaVm.currentOrNext.linkedLabel}
+                  <span className="text-xs font-mono tabular-nums font-semibold text-[var(--ember-text)]">
+                    {focal.derived.timeRangeLabel} · {focal.derived.durationMinutes}m
                   </span>
-                )}
-                {agendaVm.currentOrNext.linkedReminderLabel && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] border border-[var(--danger)]/30 text-[11px] font-semibold text-[var(--danger)]">
-                    <Bell className="w-3 h-3" />
-                    <span>{agendaVm.currentOrNext.linkedReminderLabel}</span>
-                  </span>
-                )}
-                {agendaVm.currentOrNext.block.category && (
-                  <span className="capitalize">{agendaVm.currentOrNext.block.category}</span>
-                )}
-              </div>
-            </div>
+                </div>
 
-            {/* Primary Action Button */}
-            <div className="flex items-center gap-2 shrink-0">
-              {agendaVm.currentOrNext.status !== 'done' && (
-                <button
-                  type="button"
-                  onClick={() => handleToggleComplete(agendaVm.currentOrNext!.block)}
-                  aria-label={`Mark "${agendaVm.currentOrNext.block.title}" done`}
-                  className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--ok)] text-[var(--text-2)] hover:text-[var(--ok)] flex items-center justify-center transition-colors"
-                  title="Mark done"
-                >
-                  <Check className="w-5 h-5 stroke-[2.5]" />
-                </button>
-              )}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-base sm:text-lg font-semibold tracking-tight leading-snug">
+                      <button
+                        type="button"
+                        onClick={() => openEditSheet(focal.block)}
+                        className="text-left group min-h-[44px] flex items-center text-[var(--text)] hover:text-[var(--ember-text)] transition-colors"
+                      >
+                        {focal.block.title}
+                      </button>
+                    </h3>
 
-              <button
-                type="button"
-                onClick={() => {
-                  if (agendaVm.currentOrNext!.status === 'done') {
-                    handleToggleComplete(agendaVm.currentOrNext!.block);
-                  } else {
-                    handleStartOrContinue(agendaVm.currentOrNext!.block);
-                  }
-                }}
-                className={`min-h-[44px] px-4 py-2.5 rounded-lg font-semibold text-xs uppercase tracking-wider flex items-center gap-1.5 transition-opacity hover:opacity-90 ${
-                  agendaVm.currentOrNext.isCurrent
-                    ? 'bg-[var(--ember)] text-white'
-                    : 'bg-[var(--primary)] text-[var(--on-primary)]'
-                }`}
-              >
-                {agendaVm.currentOrNext.isCurrent ? <Play className="w-4 h-4 fill-current" /> : <ArrowRight className="w-4 h-4 stroke-[2.5]" />}
-                <span>
-                  {agendaVm.currentOrNext.primaryAction === 'continue'
-                    ? 'Continue'
-                    : agendaVm.currentOrNext.primaryAction === 'start'
-                    ? 'Start now'
-                    : agendaVm.currentOrNext.primaryAction === 'recover'
-                    ? 'Recover'
-                    : 'Review'}
-                </span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 3. LATE / MISSED BLOCK DECISION NOTICE (Compassionate & Non-Cascading) */}
-      {agendaVm.lateBlocks.length > 0 && (
-        <div className="p-4 rounded-xl bg-[var(--ember-soft)] border border-[var(--warn)]/40 flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-[var(--warn)] shrink-0" />
-              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--warn)] tabular-nums">
-                Recovery option available ({agendaVm.lateBlocks.length} block{agendaVm.lateBlocks.length > 1 ? 's' : ''})
-              </span>
-            </div>
-            <span className="text-[11px] text-[var(--text-2)]">
-              No pressure — adjust calmly without cascading your schedule
-            </span>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            {(showAllLateBlocks ? agendaVm.lateBlocks : agendaVm.lateBlocks.slice(0, 2)).map(lateItem => {
-              const isOpen = activeDecisionBlockId === lateItem.block.id;
-              return (
-                <div
-                  key={lateItem.block.id}
-                  className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="text-xs font-semibold text-[var(--text)] block truncate">
-                        {lateItem.block.title}
-                      </span>
-                      <span className="text-[11px] text-[var(--text-2)] font-mono tabular-nums">
-                        Scheduled {lateItem.block.scheduledTime} ({lateItem.durationMinutes}m)
-                      </span>
+                    <div className="flex items-center gap-2 mt-0.5 flex-wrap text-xs text-[var(--text-2)]">
+                      {focal.block.category && (
+                        <span className="capitalize">{focal.block.category.replace('-', ' ')}</span>
+                      )}
+                      {meta?.linkedLabel && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-[var(--text)] font-medium">{meta.linkedLabel}</span>
+                        </>
+                      )}
+                      {meta?.linkedReminderLabel && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1 text-[var(--ember-text)]">
+                            <Bell className="w-3 h-3" />
+                            <span>{meta.linkedReminderLabel}</span>
+                          </span>
+                        </>
+                      )}
                     </div>
+                  </div>
+
+                  {/* Direct Focal Controls */}
+                  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleComplete(focal.block)}
+                      aria-label={`Complete "${focal.block.title}"`}
+                      className="min-h-[44px] px-2.5 sm:px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--ok)] text-xs font-medium text-[var(--text)] hover:text-[var(--ok)] flex items-center gap-1.5 transition-colors"
+                    >
+                      <Check className="w-4 h-4" />
+                      <span>Complete</span>
+                    </button>
+
+                    {isFocalPaused ? (
+                      <button
+                        type="button"
+                        onClick={() => handleResumeBlock(focal.block)}
+                        className="min-h-[44px] px-3.5 sm:px-4 py-2 rounded-lg bg-[var(--ember)] text-white hover:opacity-90 font-semibold text-xs flex items-center gap-1.5 transition-opacity"
+                      >
+                        <Play className="w-4 h-4 fill-current" />
+                        <span>Resume</span>
+                      </button>
+                    ) : isFocalActive ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handlePauseBlock(focal.block)}
+                          className="min-h-[44px] px-2.5 sm:px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text)] hover:border-[var(--line-strong)] flex items-center gap-1.5 transition-colors"
+                        >
+                          <Pause className="w-4 h-4" />
+                          <span>Pause</span>
+                        </button>
+                        {onOpenFocusSession && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenFocusSession(focal.block)}
+                            className="min-h-[44px] px-3.5 sm:px-4 py-2 rounded-lg bg-[var(--ember)] text-white hover:opacity-90 font-semibold text-xs flex items-center gap-1.5 transition-opacity"
+                          >
+                            <Clock className="w-4 h-4" />
+                            <span>Timer</span>
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleStartBlock(focal.block, false)}
+                        className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] hover:opacity-90 font-semibold text-xs flex items-center gap-1.5 transition-opacity"
+                      >
+                        <Play className="w-4 h-4 fill-current" />
+                        <span>Start</span>
+                      </button>
+                    )}
 
                     <button
                       type="button"
-                      onClick={() => setActiveDecisionBlockId(isOpen ? null : lateItem.block.id)}
-                      className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text)] hover:border-[var(--line-strong)] transition-colors shrink-0"
+                      onClick={() => openEditSheet(focal.block)}
+                      aria-label={`Edit focal block "${focal.block.title}"`}
+                      className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center"
                     >
-                      {isOpen ? 'Close' : 'Choose option'}
+                      <Edit3 className="w-4 h-4" />
                     </button>
                   </div>
-
-                  {/* Decision Surface */}
-                  {isOpen && (
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 pt-2 border-t border-[var(--line)]">
-                      <button
-                        type="button"
-                        onClick={() => handleMissedDecision(lateItem.block.id, 'later')}
-                        className="min-h-[44px] p-2 rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-[11px] font-semibold text-[var(--text)] flex flex-col items-center justify-center text-center transition-colors"
-                      >
-                        <Clock className="w-3.5 h-3.5 text-[var(--warn)] mb-0.5" />
-                        <span>Later today</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleMissedDecision(lateItem.block.id, 'tomorrow')}
-                        className="min-h-[44px] p-2 rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-[11px] font-semibold text-[var(--text)] flex flex-col items-center justify-center text-center transition-colors"
-                      >
-                        <Calendar className="w-3.5 h-3.5 text-[var(--cat-mind)] mb-0.5" />
-                        <span>Tomorrow</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleMissedDecision(lateItem.block.id, 'recover')}
-                        className="min-h-[44px] p-2 rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-[11px] font-semibold text-[var(--text)] flex flex-col items-center justify-center text-center transition-colors"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5 text-[var(--ok)] mb-0.5" />
-                        <span>15m Recovery</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleMissedDecision(lateItem.block.id, 'skip')}
-                        className="min-h-[44px] p-2 rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-[11px] font-semibold text-[var(--text-2)] flex flex-col items-center justify-center text-center transition-colors"
-                      >
-                        <X className="w-3.5 h-3.5 text-[var(--text-2)] mb-0.5" />
-                        <span>Skip block</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleMissedDecision(lateItem.block.id, 'pause')}
-                        className="min-h-[44px] p-2 rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-[11px] font-semibold text-[var(--danger)] flex flex-col items-center justify-center text-center transition-colors"
-                      >
-                        <Pause className="w-3.5 h-3.5 text-[var(--danger)] mb-0.5" />
-                        <span>Pause/Rest</span>
-                      </button>
-                    </div>
-                  )}
                 </div>
-              );
-            })}
-            {agendaVm.lateBlocks.length > 2 && (
+
+                {dayModel.upNextAfterFocal && (
+                  <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between gap-2 text-xs text-[var(--text-2)]">
+                    <span className="truncate">
+                      After this: <strong className="font-medium text-[var(--text)]">{dayModel.upNextAfterFocal.block.title}</strong>
+                    </span>
+                    <span className="font-mono tabular-nums shrink-0">
+                      {dayModel.upNextAfterFocal.block.scheduledTime}
+                    </span>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </section>
+      )}
+
+      {/* 3. MINIMAL-FRICTION QUICK ADD BAR */}
+      <form
+        onSubmit={handleQuickCreateSubmit}
+        className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-2.5"
+      >
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            value={quickTitle}
+            onChange={e => setQuickTitle(e.target.value)}
+            aria-label="Quick add time block title"
+            placeholder="Quick add a block..."
+            className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-sm text-[var(--text)] placeholder-[var(--text-2)] focus:outline-hidden focus:border-[var(--ember)]"
+          />
+          <button
+            type="submit"
+            disabled={!quickTitle.trim()}
+            className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] disabled:opacity-45 text-xs font-semibold flex items-center gap-1.5 shrink-0 whitespace-nowrap"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Quick Add</span>
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          {/* Duration Presets */}
+          <div className="flex items-center gap-1" role="group" aria-label="Quick duration">
+            {QUICK_DURATIONS.map(mins => (
+              <button
+                key={mins}
+                type="button"
+                onClick={() => setQuickDuration(mins)}
+                aria-pressed={quickDuration === mins}
+                className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-medium font-mono tabular-nums border transition-colors ${
+                  quickDuration === mins
+                    ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)] font-semibold'
+                    : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
+                }`}
+              >
+                {mins}m
+              </button>
+            ))}
+          </div>
+
+          {/* Placement Choice */}
+          <div className="flex items-center gap-1" role="group" aria-label="Quick placement">
+            {(
+              [
+                { id: 'next_free', label: 'Next gap' },
+                { id: 'now', label: 'Now' },
+                { id: 'unscheduled', label: 'Unscheduled' },
+              ] as const
+            ).map(opt => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setQuickPlacement(opt.id)}
+                aria-pressed={quickPlacement === opt.id}
+                className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap ${
+                  quickPlacement === opt.id
+                    ? 'bg-[var(--ember-soft)] border-[var(--ember)]/40 text-[var(--ember-text)] font-semibold'
+                    : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </form>
+
+      {/* 4. RECOVERY SHELF (Non-Punitive Missed / Paused Blocks) */}
+      {dayModel.recoveryBlocks.length > 0 && (
+        <section
+          aria-label="Needs recovery"
+          className="p-4 rounded-xl bg-[var(--ember-soft)] border border-[var(--warn)]/40 flex flex-col gap-3"
+        >
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-xs font-semibold text-[var(--warn)] tabular-nums">
+              Needs recovery ({dayModel.recoveryBlocks.length})
+            </span>
+            <span className="text-xs text-[var(--text-2)]">
+              Adjust one block calmly without shifting your whole day
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            {(showAllRecovery
+              ? dayModel.recoveryBlocks
+              : dayModel.recoveryBlocks.slice(0, isLowEnergy ? 2 : 4)
+            ).map(item => (
+              <div
+                key={item.block.id}
+                className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {renderStateBadge(
+                      item.derived.canonicalState,
+                      item.derived.isPaused,
+                      false
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => openEditSheet(item.block)}
+                      className="text-sm font-semibold text-[var(--text)] hover:text-[var(--ember-text)] text-left truncate"
+                    >
+                      {item.block.title}
+                    </button>
+                  </div>
+                  <div className="text-xs text-[var(--text-2)] font-mono tabular-nums mt-0.5">
+                    {item.derived.timeRangeLabel} · {item.derived.durationMinutes}m
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                  {item.derived.isPaused ? (
+                    <button
+                      type="button"
+                      onClick={() => handleResumeBlock(item.block)}
+                      className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold"
+                    >
+                      Resume
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleMissedDecision(item.block.id, 'recover')}
+                      className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold whitespace-nowrap"
+                    >
+                      15m Recover
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleReschedule(item.block, { mode: 'next_free', dateStr: selectedDate })
+                    }
+                    className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] hover:border-[var(--line-strong)] whitespace-nowrap"
+                  >
+                    Next free
+                  </button>
+
+                  {!isLowEnergy && (
+                    <button
+                      type="button"
+                      onClick={() => handleMissedDecision(item.block.id, 'tomorrow')}
+                      className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] hover:border-[var(--line-strong)] whitespace-nowrap"
+                    >
+                      Tomorrow
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => handleSkipBlock(item.block)}
+                    className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] whitespace-nowrap"
+                  >
+                    Skip
+                  </button>
+                </div>
+              </div>
+            ))}
+
+            {dayModel.recoveryBlocks.length > (isLowEnergy ? 2 : 4) && (
               <button
                 type="button"
-                onClick={() => setShowAllLateBlocks(prev => !prev)}
-                className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--warn)]/40 text-xs font-semibold text-[var(--warn)] self-start"
+                onClick={() => setShowAllRecovery(prev => !prev)}
+                className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--warn)]/40 text-xs font-semibold text-[var(--warn)] self-start"
               >
-                {showAllLateBlocks
+                {showAllRecovery
                   ? 'Show fewer recovery blocks'
-                  : `Show all ${agendaVm.lateBlocks.length} recovery blocks`}
+                  : `Show all ${dayModel.recoveryBlocks.length} recovery blocks`}
               </button>
             )}
           </div>
-        </div>
+        </section>
       )}
 
-      {/* 4. CHRONOLOGICAL TODAY AGENDA LIST WITH OPEN BUFFERS */}
-      <div className="flex flex-col gap-2.5">
-        <div className="flex items-center justify-between px-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-2)]">
-            Chronological Agenda
-          </span>
-          <span className="text-[11px] text-[var(--text-2)] tabular-nums">
-            {agendaVm.items.length} block{agendaVm.items.length === 1 ? '' : 's'} scheduled
-          </span>
-        </div>
-
-        {agendaVm.items.length === 0 ? (
-          <div className="p-8 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-center flex flex-col items-center justify-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-[var(--ember-text)]">
-              <Clock className="w-6 h-6" />
-            </div>
-            <div>
-              <h4 className="text-sm font-semibold text-[var(--text)]">No blocks scheduled for {dateHeading}</h4>
-              <p className="text-xs text-[var(--text-2)] max-w-sm mt-0.5">
-                Add 1 or 2 high-priority blocks to build momentum without overfilling your day.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => openCreateModal()}
-              className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold flex items-center gap-1.5 mt-1"
-            >
-              <Plus className="w-4 h-4 stroke-[2.5]" />
-              <span>Add first block</span>
-            </button>
+      {/* 5. HIERARCHICAL CHRONOLOGICAL TIMELINE (Morning / Afternoon / Evening) */}
+      {showFullTimeline && (
+        <section aria-label="Day timeline" className="flex flex-col gap-3">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-2)]">
+              Timeline
+            </h2>
+            <span className="text-xs text-[var(--text-2)] tabular-nums">
+              {dayModel.timelineEntries.length} active or scheduled
+            </span>
           </div>
-        ) : (
+
+          {dayModel.timelineEntries.length === 0 ? (
+            <div className="p-6 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-center flex flex-col items-center gap-2.5">
+              <div className="w-11 h-11 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-[var(--ember-text)]">
+                <Clock className="w-5 h-5" />
+              </div>
+              <div>
+                <h4 className="text-sm font-semibold text-[var(--text)]">
+                  No blocks scheduled for {dateHeading}
+                </h4>
+                <p className="text-xs text-[var(--text-2)] max-w-sm mt-0.5">
+                  Use Quick Add above or pick a time with Add Block.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openCreateSheet()}
+                className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold flex items-center gap-1.5 mt-1"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add first block</span>
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {dayModel.timelinePeriods.map(group => (
+                <div key={group.key} className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-xs font-semibold text-[var(--text-2)]">
+                      {group.label}
+                    </span>
+                    <span className="text-[11px] text-[var(--text-2)] tabular-nums">
+                      {group.entries.length} block{group.entries.length === 1 ? '' : 's'}
+                    </span>
+                  </div>
+
+                  {group.entries.map(item => {
+                    const isActive = item.derived.canonicalState === 'active';
+                    const isPaused = item.derived.isPaused;
+                    const isMissed = item.derived.canonicalState === 'missed';
+                    const meta = linkedMetaById.get(item.block.id);
+
+                    return (
+                      <React.Fragment key={item.block.id}>
+                        {/* Open Buffer Gap */}
+                        {item.gapBeforeMinutes >= 15 && item.gapStartTime && !isLowEnergy && (
+                          <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-[var(--surface-sunken)] border border-dashed border-[var(--line)] text-xs text-[var(--text-2)]">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <Coffee className="w-3.5 h-3.5 text-[var(--ok)] shrink-0" />
+                              <span className="truncate tabular-nums">
+                                {item.gapBeforeMinutes}m open · {item.gapStartTime} – {item.block.scheduledTime}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openCreateSheet(
+                                  item.gapStartTime || '12:00',
+                                  Math.min(45, item.gapBeforeMinutes)
+                                )
+                              }
+                              className="min-h-[44px] px-2.5 text-xs font-semibold text-[var(--ember-text)] hover:underline flex items-center gap-1 shrink-0"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Fill gap</span>
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Scheduled / Active / Missed Row */}
+                        <div
+                          className={`p-3.5 rounded-xl border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+                            isActive
+                              ? 'bg-[var(--surface)] border-[var(--ember)]'
+                              : isMissed || isPaused
+                              ? 'bg-[var(--surface-sunken)] border-[var(--warn)]/40'
+                              : 'bg-[var(--surface)] border-[var(--line)] hover:border-[var(--line-strong)]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleComplete(item.block)}
+                              aria-label={`Mark "${item.block.title}" completed`}
+                              className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-transparent hover:border-[var(--ok)] hover:text-[var(--ok)] flex items-center justify-center shrink-0 transition-colors"
+                            >
+                              <Check className="w-4 h-4 stroke-[2.5]" />
+                            </button>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-xs font-mono tabular-nums font-semibold text-[var(--ember-text)] shrink-0">
+                                  {item.block.scheduledTime}
+                                </span>
+
+                                <button
+                                  type="button"
+                                  onClick={() => openEditSheet(item.block)}
+                                  className="text-sm font-semibold text-[var(--text)] hover:text-[var(--ember-text)] text-left truncate"
+                                >
+                                  {item.block.title}
+                                </button>
+
+                                {renderStateBadge(
+                                  item.derived.canonicalState,
+                                  isPaused,
+                                  item.derived.isNext
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-2 mt-0.5 text-xs text-[var(--text-2)] flex-wrap tabular-nums">
+                                <span>{item.derived.durationMinutes}m</span>
+                                {item.block.category && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="capitalize">{item.block.category.replace('-', ' ')}</span>
+                                  </>
+                                )}
+                                {meta?.linkedLabel && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="text-[var(--text)] font-medium truncate max-w-[160px]">
+                                      {meta.linkedLabel}
+                                    </span>
+                                  </>
+                                )}
+                                {meta?.linkedReminderLabel && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="text-[var(--ember-text)] inline-flex items-center gap-0.5">
+                                      <Bell className="w-3 h-3" />
+                                      <span>Cue</span>
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Row Actions */}
+                          <div className="flex items-center gap-1 shrink-0 self-end sm:self-center">
+                            {isPaused ? (
+                              <button
+                                type="button"
+                                onClick={() => handleResumeBlock(item.block)}
+                                aria-label={`Resume ${item.block.title}`}
+                                className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--ember)] text-white text-xs font-semibold flex items-center gap-1"
+                              >
+                                <Play className="w-3.5 h-3.5 fill-current" />
+                                <span>Resume</span>
+                              </button>
+                            ) : isActive ? (
+                              <button
+                                type="button"
+                                onClick={() => handlePauseBlock(item.block)}
+                                aria-label={`Pause ${item.block.title}`}
+                                className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] flex items-center gap-1"
+                              >
+                                <Pause className="w-3.5 h-3.5" />
+                                <span>Pause</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleStartBlock(item.block, false)}
+                                aria-label={`Start ${item.block.title}`}
+                                className="min-h-[44px] min-w-[44px] rounded-lg text-[var(--text-2)] hover:text-[var(--ember-text)] flex items-center justify-center transition-colors"
+                                title="Start block"
+                              >
+                                <Play className="w-4 h-4" />
+                              </button>
+                            )}
+
+                            {!isLowEnergy && (
+                              <button
+                                type="button"
+                                onClick={() => handleSkipBlock(item.block)}
+                                aria-label={`Skip ${item.block.title}`}
+                                className="min-h-[44px] min-w-[44px] rounded-lg text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center transition-colors"
+                                title="Skip block"
+                              >
+                                <SkipForward className="w-4 h-4" />
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => openEditSheet(item.block)}
+                              aria-label={`Edit block ${item.block.title}`}
+                              className="min-h-[44px] min-w-[44px] rounded-lg text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center transition-colors"
+                              title="Edit or reschedule"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+
+                            {!isLowEnergy && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteBlock(item.block.id)}
+                                aria-label={`Delete block ${item.block.title}`}
+                                className="min-h-[44px] min-w-[44px] rounded-lg text-[var(--text-2)] hover:text-[var(--danger)] flex items-center justify-center transition-colors"
+                                title="Delete block"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </React.Fragment>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 6. UNSCHEDULED POOL SECTION */}
+      {showFullTimeline && dayModel.unscheduledBlocks.length > 0 && (
+        <section aria-label="Unscheduled blocks" className="flex flex-col gap-2">
+          <div className="flex items-center justify-between px-1">
+            <div className="flex items-center gap-1.5">
+              <Inbox className="w-4 h-4 text-[var(--text-2)]" />
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-2)]">
+                Unscheduled Pool
+              </h2>
+            </div>
+            <span className="text-xs text-[var(--text-2)] tabular-nums">
+              {dayModel.unscheduledBlocks.length} unscheduled
+            </span>
+          </div>
+
           <div className="flex flex-col gap-2">
-            {agendaVm.items.map((item, idx) => {
-              const isDone = item.status === 'done';
-              const isInProgress = item.status === 'inProgress' || item.isCurrent;
-              const isPaused = item.status === 'paused';
-              const isSkipped = item.status === 'skipped';
+            {dayModel.unscheduledBlocks.map(item => (
+              <div
+                key={item.block.id}
+                className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+              >
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleComplete(item.block)}
+                    aria-label={`Complete unscheduled block "${item.block.title}"`}
+                    className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-transparent hover:border-[var(--ok)] hover:text-[var(--ok)] flex items-center justify-center shrink-0"
+                  >
+                    <Check className="w-4 h-4 stroke-[2.5]" />
+                  </button>
 
-              // Check if there is an open buffer right before this item
-              const prevItem = idx > 0 ? agendaVm.items[idx - 1] : null;
-              const hasBufferBefore = prevItem && item.startMinute - prevItem.endMinute >= 15;
-              const bufferMinutes = prevItem ? item.startMinute - prevItem.endMinute : 0;
-
-              return (
-                <React.Fragment key={item.block.id}>
-                  {/* Open Buffer Slot (Free / Breathing Space) */}
-                  {hasBufferBefore && (
-                    <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--surface-sunken)] border border-dashed border-[var(--line)] text-[11px] text-[var(--text-2)]">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <Coffee className="w-3.5 h-3.5 text-[var(--ok)] shrink-0" />
-                        <span className="font-medium truncate tabular-nums">
-                          {bufferMinutes} min open buffer ({prevItem.block.plannedEndTime || '–'} – {item.block.scheduledTime})
-                        </span>
-                      </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <button
                         type="button"
-                        onClick={() => {
-                          soundManager.playChime('click');
-                          openCreateModal(prevItem.block.plannedEndTime || '12:00', Math.min(25, bufferMinutes));
-                        }}
-                        className="min-h-[44px] px-2 text-xs font-semibold text-[var(--ember-text)] hover:underline flex items-center gap-0.5 shrink-0"
+                        onClick={() => openEditSheet(item.block)}
+                        className="text-sm font-semibold text-[var(--text)] hover:text-[var(--ember-text)] text-left truncate"
                       >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add in buffer</span>
+                        {item.block.title}
                       </button>
+                      {renderStateBadge('unscheduled', item.derived.isPaused, false)}
                     </div>
-                  )}
+                    <div className="text-xs text-[var(--text-2)] tabular-nums mt-0.5">
+                      {item.derived.durationMinutes}m · Flexible slot
+                    </div>
+                  </div>
+                </div>
 
-                  {/* Block Row */}
-                  <div
-                    className={`p-3.5 rounded-xl border transition-colors flex items-center justify-between gap-3 ${
-                      isDone
-                        ? 'bg-[var(--surface-sunken)] border-[var(--line)] opacity-75'
-                        : isInProgress
-                        ? 'bg-[var(--surface)] border-[var(--ember)]'
-                        : isPaused
-                        ? 'bg-[var(--surface-sunken)] border-[var(--danger)]/40'
-                        : 'bg-[var(--surface)] border-[var(--line)] hover:border-[var(--line-strong)]'
-                    }`}
+                <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleReschedule(item.block, { mode: 'next_free', dateStr: selectedDate })
+                    }
+                    className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--ember)] text-xs font-semibold text-[var(--ember-text)] flex items-center gap-1 whitespace-nowrap"
                   >
-                    {/* Time Badge + Checkbox + Title */}
+                    <Calendar className="w-3.5 h-3.5" />
+                    <span>Schedule gap</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => openEditSheet(item.block)}
+                    aria-label={`Edit unscheduled block ${item.block.title}`}
+                    className="min-h-[44px] min-w-[44px] rounded-lg text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center"
+                  >
+                    <Edit3 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 7. COMPLETED & SKIPPED ARCHIVE (Collapsible) */}
+      {dayModel.archiveBlocks.length > 0 && (
+        <section aria-label="Completed and skipped blocks" className="flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={() => setShowArchiveSection(prev => !prev)}
+            aria-expanded={showArchiveSection}
+            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-between gap-2 text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)]"
+          >
+            <span className="tabular-nums">
+              Completed &amp; Skipped ({dayModel.counts.completed} completed · {dayModel.counts.skipped} skipped)
+            </span>
+            {showArchiveSection ? (
+              <ChevronUp className="w-4 h-4" />
+            ) : (
+              <ChevronDown className="w-4 h-4" />
+            )}
+          </button>
+
+          {showArchiveSection && (
+            <div className="flex flex-col gap-2">
+              {dayModel.archiveBlocks.map(item => {
+                const isSkipped = item.derived.canonicalState === 'skipped';
+                return (
+                  <div
+                    key={item.block.id}
+                    className="p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-between gap-3"
+                  >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
-                      {/* Checkbox (>=44px phone tap target) */}
                       <button
                         type="button"
                         onClick={() => handleToggleComplete(item.block)}
-                        aria-label={`Toggle completion for ${item.block.title}`}
-                        className={`min-w-[44px] min-h-[44px] w-11 h-11 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
-                          isDone
-                            ? 'bg-[var(--ok)] border-[var(--ok)] text-white'
-                            : 'bg-[var(--surface-sunken)] border-[var(--line)] text-transparent hover:border-[var(--ok)]'
+                        aria-label={`Reopen ${item.block.title}`}
+                        className={`min-w-[44px] min-h-[44px] w-11 h-11 rounded-lg border flex items-center justify-center shrink-0 ${
+                          isSkipped
+                            ? 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)]'
+                            : 'bg-[var(--ok)] border-[var(--ok)] text-white'
                         }`}
                       >
-                        <Check className="w-4 h-4 stroke-[3]" />
+                        {isSkipped ? (
+                          <SkipForward className="w-4 h-4" />
+                        ) : (
+                          <Check className="w-4 h-4 stroke-[2.5]" />
+                        )}
                       </button>
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
+                          {item.block.scheduledTime && (
+                            <span className="text-xs font-mono tabular-nums text-[var(--text-2)]">
+                              {item.block.scheduledTime}
+                            </span>
+                          )}
                           <span
-                            className={`text-xs font-mono tabular-nums font-bold shrink-0 ${
-                              isDone ? 'text-[var(--text-2)]' : 'text-[var(--ember-text)]'
-                            }`}
-                          >
-                            {item.block.scheduledTime}
-                          </span>
-
-                          <span
-                            className={`text-xs font-semibold truncate leading-tight ${
-                              isDone ? 'line-through text-[var(--text-2)]' : 'text-[var(--text)]'
+                            className={`text-sm font-medium truncate ${
+                              isSkipped
+                                ? 'text-[var(--text-2)]'
+                                : 'line-through text-[var(--text-2)]'
                             }`}
                           >
                             {item.block.title}
                           </span>
-
-                          {/* Status Badge */}
-                          {isInProgress && (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase bg-[var(--ember)] text-white">
-                              Active
-                            </span>
-                          )}
-                          {isPaused && (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[var(--surface-sunken)] text-[var(--danger)] border border-[var(--danger)]/30">
-                              Paused
-                            </span>
-                          )}
-                          {isSkipped && (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)]">
-                              Skipped
-                            </span>
-                          )}
+                          {renderStateBadge(item.derived.canonicalState, false, false)}
                         </div>
-
-                        {/* Metadata row: Duration + Linked entities */}
-                        <div className="flex items-center gap-2 mt-0.5 text-[10px] text-[var(--text-2)] flex-wrap tabular-nums">
-                          <span>{item.durationMinutes} min</span>
-                          {item.linkedLabel && (
-                            <>
-                              <span>•</span>
-                              <span className="text-[var(--text)] font-medium truncate max-w-[150px]">
-                                {item.linkedLabel}
-                              </span>
-                            </>
-                          )}
-                          {item.linkedReminderLabel && (
-                            <>
-                              <span>•</span>
-                              <span className="text-[var(--danger)] font-medium inline-flex items-center gap-0.5">
-                                <Bell className="w-2.5 h-2.5" /> Alert
-                              </span>
-                            </>
-                          )}
+                        <div className="text-xs text-[var(--text-2)] tabular-nums mt-0.5">
+                          {item.derived.durationMinutes}m
                         </div>
                       </div>
                     </div>
 
-                    {/* Actions: Start, Edit, Delete */}
-                    <div className="flex items-center gap-1 shrink-0">
-                      {!isDone && (
-                        <button
-                          type="button"
-                          onClick={() => handleStartOrContinue(item.block)}
-                          aria-label={`Start focus for ${item.block.title}`}
-                          className="min-h-[44px] min-w-[44px] rounded-lg text-[var(--text-2)] hover:text-[var(--ember-text)] flex items-center justify-center transition-colors"
-                          title="Start focus"
-                        >
-                          <Play className="w-4 h-4" />
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(item.block)}
-                        aria-label={`Edit block ${item.block.title}`}
-                        className="min-h-[44px] min-w-[44px] rounded-lg text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center transition-colors"
-                        title="Edit block"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteBlock(item.block.id)}
-                        aria-label={`Delete block ${item.block.title}`}
-                        className="min-h-[44px] min-w-[44px] rounded-lg text-[var(--text-2)] hover:text-[var(--danger)] flex items-center justify-center transition-colors"
-                        title="Delete block"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                </React.Fragment>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* 5. ADD / EDIT BLOCK MODAL (Bottom sheet on phones, centered dialog on desktop) */}
-      {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/55">
-          <div className="relative w-full max-w-md bg-[var(--surface)] border border-[var(--line-strong)] rounded-t-2xl sm:rounded-xl p-5 flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
-            <div className="w-10 h-1 bg-[var(--line-strong)] rounded-full mx-auto sm:hidden shrink-0" />
-            <div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-[var(--ember-soft)] text-[var(--ember-text)] flex items-center justify-center">
-                  <Clock className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-[var(--text)]">
-                    {editingBlock ? 'Edit Time Block' : 'Schedule Time Block'}
-                  </h3>
-                  <p className="text-[11px] text-[var(--text-2)]">Set title, start time &amp; duration</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingBlock(null);
-                  setIsAddModalOpen(false);
-                }}
-                aria-label="Close dialog"
-                className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text)]"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateOrSaveBlock} className="flex flex-col gap-3.5">
-              {/* Field 1: Title */}
-              <div>
-                <label className="text-xs font-semibold text-[var(--text-2)] block mb-1">
-                  Block Title *
-                </label>
-                <input
-                  type="text"
-                  required
-                  autoFocus
-                  value={newTitle}
-                  onChange={e => setNewTitle(e.target.value)}
-                  placeholder="e.g. Deep work on core feature, Read chapter 4"
-                  className="w-full min-h-[44px] px-3 py-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-sm sm:text-xs text-[var(--text)] focus:outline-hidden focus:border-[var(--ember)]"
-                />
-              </div>
-
-              {/* Field 2: Start Time */}
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-xs font-semibold text-[var(--text-2)] block mb-1">
-                    Start Time
-                  </label>
-                  <input
-                    type="time"
-                    value={newStartTime}
-                    onChange={e => setNewStartTime(e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-sm sm:text-xs text-[var(--text)] font-mono tabular-nums"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-[var(--text-2)] block mb-1">
-                    Calculated End
-                  </label>
-                  <div className="min-h-[44px] flex items-center px-3 py-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-mono tabular-nums text-[var(--text-2)]">
-                    {calculateEndTime(newStartTime, newDuration)}
-                  </div>
-                </div>
-              </div>
-
-              {/* Field 3: Duration Presets */}
-              <div>
-                <label className="text-xs font-semibold text-[var(--text-2)] block mb-1.5">
-                  Duration (Minutes)
-                </label>
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-                  {DURATION_PRESETS.map(mins => (
                     <button
-                      key={mins}
                       type="button"
-                      onClick={() => {
-                        setNewDuration(mins);
-                        setIsCustomDuration(false);
-                      }}
-                      className={`min-h-[44px] px-2 py-1.5 rounded-lg text-xs font-semibold font-mono tabular-nums transition-colors flex items-center justify-center ${
-                        newDuration === mins && !isCustomDuration
-                          ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                          : 'bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
-                      }`}
+                      onClick={() =>
+                        handleReschedule(item.block, {
+                          mode: item.block.scheduledTime ? 'time' : 'unscheduled',
+                          startTime: item.block.scheduledTime || '09:00',
+                        })
+                      }
+                      className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] shrink-0"
                     >
-                      {mins}m
+                      Restore
                     </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => setIsCustomDuration(true)}
-                    className={`min-h-[44px] px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center ${
-                      isCustomDuration
-                        ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                        : 'bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)]'
-                    }`}
-                  >
-                    Custom
-                  </button>
-                </div>
-
-                {isCustomDuration && (
-                  <input
-                    type="number"
-                    min="5"
-                    max="480"
-                    step="5"
-                    value={newDuration}
-                    onChange={e => setNewDuration(parseInt(e.target.value) || 25)}
-                    className="w-full min-h-[44px] mt-2 px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] font-mono tabular-nums"
-                    placeholder="Duration in minutes"
-                  />
-                )}
-              </div>
-
-              {/* Optional Links & Advanced Fields Toggle */}
-              <div>
-                <button
-                  type="button"
-                  onClick={() => setShowAdvancedFields(prev => !prev)}
-                  className="min-h-[44px] text-xs text-[var(--ember-text)] hover:underline font-semibold flex items-center gap-1"
-                >
-                  <span>{showAdvancedFields ? 'Hide extra fields' : '+ Link system, cue, energy & notes'}</span>
-                </button>
-
-                {showAdvancedFields && (
-                  <div className="flex flex-col gap-3 mt-1 p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)]">
-                    <div>
-                      <label className="text-[11px] font-semibold text-[var(--text-2)] block mb-1">
-                        Energy Level
-                      </label>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {(['low', 'medium', 'high'] as const).map(lvl => (
-                          <button
-                            key={lvl}
-                            type="button"
-                            onClick={() => setNewEnergy(lvl)}
-                            className={`min-h-[44px] py-2 rounded-lg text-xs font-semibold capitalize transition-colors ${
-                              newEnergy === lvl
-                                ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                                : 'bg-[var(--surface)] text-[var(--text-2)] border border-[var(--line)]'
-                            }`}
-                          >
-                            {lvl}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {activeSystems.length > 0 && (
-                      <div>
-                        <label
-                          htmlFor="tb-link-system"
-                          className="text-[11px] font-semibold text-[var(--text-2)] block mb-1"
-                        >
-                          Link Life System (optional)
-                        </label>
-                        <select
-                          id="tb-link-system"
-                          value={newLinkedSystemId}
-                          onChange={e => setNewLinkedSystemId(e.target.value)}
-                          className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)]"
-                        >
-                          <option value="">None</option>
-                          {activeSystems.map(sys => (
-                            <option key={sys.id} value={sys.id}>
-                              {sys.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-
-                    {!newLinkedSystemId && practiceOptions.length > 0 && (
-                      <div>
-                        <label
-                          htmlFor="tb-link-practice"
-                          className="text-[11px] font-semibold text-[var(--text-2)] block mb-1"
-                        >
-                          Link Practice (optional)
-                        </label>
-                        <select
-                          id="tb-link-practice"
-                          value={newLinkedEntityId}
-                          onChange={e => setNewLinkedEntityId(e.target.value)}
-                          className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)]"
-                        >
-                          <option value="">None</option>
-                          {practiceOptions.map(node => (
-                            <option key={node.id} value={node.id}>
-                              {node.n}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-
-                    {readOnlyReminderOptions.length > 0 && (
-                      <div>
-                        <label
-                          htmlFor="tb-link-reminder"
-                          className="text-[11px] font-semibold text-[var(--text-2)] block mb-1"
-                        >
-                          Reference Existing Cue (read-only)
-                        </label>
-                        <select
-                          id="tb-link-reminder"
-                          value={newLinkedReminderId}
-                          onChange={e => setNewLinkedReminderId(e.target.value)}
-                          className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)]"
-                        >
-                          <option value="">None</option>
-                          {readOnlyReminderOptions.map(rem => (
-                            <option key={rem.id} value={rem.id}>
-                              {rem.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-
-                    <div>
-                      <label className="text-[11px] font-semibold text-[var(--text-2)] block mb-1">
-                        Notes / Context
-                      </label>
-                      <input
-                        type="text"
-                        value={newNotes}
-                        onChange={e => setNewNotes(e.target.value)}
-                        placeholder="Context or prep needed"
-                        className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)]"
-                      />
-                    </div>
                   </div>
-                )}
-              </div>
-
-              {/* Form Actions */}
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--line)]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingBlock(null);
-                    setIsAddModalOpen(false);
-                  }}
-                  className="min-h-[44px] px-4 py-2 rounded-lg text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="min-h-[44px] px-5 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] hover:opacity-90 text-xs font-semibold transition-opacity"
-                >
-                  {editingBlock ? 'Update Block' : 'Save Block'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
       )}
+
+      {/* 8. UNIFIED CREATE / EDIT / LIFECYCLE SHEET */}
+      <div className={isSheetOpen ? 'items-end sm:items-center' : 'hidden'}>
+        <TimeBlockEditSheet
+          isOpen={isSheetOpen}
+          editingBlock={editingBlock}
+          canonicalState={editingDerived?.canonicalState}
+          isPaused={editingDerived?.isPaused}
+          selectedDate={selectedDate}
+          presetStartTime={sheetPresetStartTime}
+          presetDuration={sheetPresetDuration}
+          presetUnscheduled={sheetPresetUnscheduled}
+          categories={categories}
+          activeSystems={activeSystems}
+          practiceOptions={practiceOptions}
+          readOnlyReminderOptions={readOnlyReminderOptions}
+          onClose={() => {
+            setEditingBlock(null);
+            setIsSheetOpen(false);
+          }}
+          onSave={handleSaveSheet}
+          onLifecycleAction={handleSheetLifecycleAction}
+          onQuickReschedule={(blk, target) => {
+            handleReschedule(blk, target);
+            setEditingBlock(null);
+            setIsSheetOpen(false);
+          }}
+        />
+      </div>
     </div>
   );
 };
