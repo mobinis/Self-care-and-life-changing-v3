@@ -386,8 +386,10 @@ class FeynmanRecallParityTest {
     @Test
     fun dec013AndNativeUiContractsStayCompliantAcrossFeynmanFiles() {
         val candidates = listOf(
+            File("src/main/java/com/selfcarehero/nativeapp"),
             File("app/src/main/java/com/selfcarehero/nativeapp"),
-            File("native/app/src/main/java/com/selfcarehero/nativeapp")
+            File("native/app/src/main/java/com/selfcarehero/nativeapp"),
+            File("../app/src/main/java/com/selfcarehero/nativeapp")
         )
         val ktRoot = candidates.firstOrNull { File(it, "domain/Models.kt").exists() }
             ?: error("Unable to locate native source root")

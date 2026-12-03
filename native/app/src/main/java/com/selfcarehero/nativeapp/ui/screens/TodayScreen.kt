@@ -1195,7 +1195,8 @@ fun TodayScreen(
                 today = today,
                 viewModel = viewModel,
                 onOpenSystemsHub = { onNavigateGrowth(GrowthHub.SYSTEMS) },
-                onLogFriction = { id, name -> frictionTarget = Triple(id, name, null) }
+                onLogFriction = { id, name -> frictionTarget = Triple(id, name, null) },
+                onOpenTimeBlocking = { onNavigate(SanctuaryRoute.TIME_BLOCK) }
             )
         }
 

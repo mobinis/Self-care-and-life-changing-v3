@@ -1,6 +1,7 @@
 package com.selfcarehero.nativeapp.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -49,8 +51,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -69,6 +74,7 @@ import com.selfcarehero.nativeapp.domain.FocusSessionOutcome
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
+import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -99,7 +105,8 @@ fun QuickActionSpeedDialSheet(
                 Text(
                     text = "Quick Actions",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.semantics { heading() }
                 )
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Default.Close, contentDescription = "Close")
@@ -191,11 +198,17 @@ fun BreathPacerModal(
     var elapsedSec by remember { mutableIntStateOf(0) }
     val protocol = BreathProtocolEngine.getBreathProtocol(selectedTechnique)
 
-    val targetScale = when (stepState.phase) {
-        BreathPhase.INHALE, BreathPhase.TOP_UP_INHALE, BreathPhase.HOLD -> 1.25f
-        BreathPhase.EXHALE, BreathPhase.PAUSE -> 0.85f
+    val style = LocalSanctuaryStyle.current
+    val targetScale = when {
+        style.reducedMotion -> 1.0f
+        stepState.phase == BreathPhase.INHALE || stepState.phase == BreathPhase.TOP_UP_INHALE || stepState.phase == BreathPhase.HOLD -> 1.25f
+        else -> 0.85f
     }
-    val circleScale by animateFloatAsState(targetValue = targetScale, animationSpec = tween(900), label = "breath")
+    val circleScale by animateFloatAsState(
+        targetValue = targetScale,
+        animationSpec = if (style.reducedMotion) snap() else tween(900),
+        label = "breath"
+    )
 
     LaunchedEffect(running, selectedTechnique) {
         while (running) {
@@ -218,12 +231,19 @@ fun BreathPacerModal(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .imePadding()
                     .padding(20.dp)
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(protocol.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                Text(
+                    protocol.label,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { heading() }
+                )
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
@@ -245,7 +265,10 @@ fun BreathPacerModal(
                     modifier = Modifier
                         .size(152.dp)
                         .scale(circleScale)
-                        .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                        .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                        .semantics(mergeDescendants = true) {
+                            liveRegion = LiveRegionMode.Polite
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -275,10 +298,10 @@ fun BreathPacerModal(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = { running = !running }) {
+                    Button(onClick = { running = !running }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text(if (running) "Pause" else "Resume")
                     }
-                    OutlinedButton(onClick = onDismiss) {
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text("Close")
                     }
                 }
@@ -322,12 +345,13 @@ fun FocusSessionModal(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .imePadding()
                     .padding(20.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("Focus Session Timer", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text("Focus Session Timer", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
                 OutlinedTextField(
                     value = sessionTitle,
                     onValueChange = { sessionTitle = it },
@@ -418,7 +442,7 @@ fun FocusSessionModal(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = { running = !running }) {
+                    Button(onClick = { running = !running }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Icon(if (running) Icons.Default.Stop else Icons.Default.PlayArrow, contentDescription = null)
                         Spacer(Modifier.size(6.dp))
                         Text(if (running) "Pause" else "Start")
@@ -427,11 +451,11 @@ fun FocusSessionModal(
                         running = false
                         onFinishFocus(linkedBlockId, completedMins, sessionTitle, targetMinutes, selectedOutcome.id)
                         onDismiss()
-                    }) {
+                    }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text("Save (+${previewRewards.xp} XP)")
                     }
                 }
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text("Cancel")
                 }
             }
@@ -470,11 +494,12 @@ fun UniversalQuickAddDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .imePadding()
                     .padding(20.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Universal Quick Add", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text("Universal Quick Add", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     kinds.forEach { (id, label) ->
                         FilterChip(
@@ -581,6 +606,7 @@ fun OfflineCopilotDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .imePadding()
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -589,7 +615,7 @@ fun OfflineCopilotDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Offline Copilot", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Offline Copilot", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
                     IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Close") }
                 }
                 Surface(
@@ -599,7 +625,7 @@ fun OfflineCopilotDialog(
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(briefing.headline, fontWeight = FontWeight.Bold)
                         Text(briefing.summary, style = MaterialTheme.typography.bodySmall)
-                        Button(onClick = { onDismiss(); onTriggerBriefingAction(briefing) }) {
+                        Button(onClick = { onDismiss(); onTriggerBriefingAction(briefing) }, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text(briefing.suggestedActionLabel)
                         }
                     }
@@ -645,12 +671,15 @@ fun OfflineCopilotDialog(
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
-                    Button(onClick = {
-                        if (input.isNotBlank()) {
-                            onSendPrompt(input)
-                            input = ""
-                        }
-                    }) { Text("Ask") }
+                    Button(
+                        onClick = {
+                            if (input.isNotBlank()) {
+                                onSendPrompt(input)
+                                input = ""
+                            }
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("Ask") }
                 }
             }
         }

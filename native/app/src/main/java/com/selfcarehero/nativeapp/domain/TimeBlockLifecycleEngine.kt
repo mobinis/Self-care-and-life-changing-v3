@@ -165,9 +165,11 @@ object TimeBlockLifecycleEngine {
     }
 
     fun getBlockDurationMinutes(task: TimeBlockTask): Int {
+        val isDone = task.completed || task.status == "done" || task.outcome == "completed" || task.outcome == "overran"
         val raw = when {
-            task.actualDurationMinutes > 0 -> task.actualDurationMinutes
+            isDone && task.actualDurationMinutes > 0 -> task.actualDurationMinutes
             task.estimatedDurationMinutes > 0 -> task.estimatedDurationMinutes
+            task.actualDurationMinutes > 0 -> task.actualDurationMinutes
             else -> 30
         }
         return max(5, raw)

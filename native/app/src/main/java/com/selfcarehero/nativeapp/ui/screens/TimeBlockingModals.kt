@@ -351,7 +351,7 @@ fun CreateOrEditTimeBlockDialog(
                             label = { Text("None", fontSize = 11.sp) },
                             modifier = Modifier.heightIn(min = 48.dp)
                         )
-                        systems.filter { !it.isArchived }.take(6).forEach { sys ->
+                        systems.filter { it.status != "archived" }.take(6).forEach { sys ->
                             FilterChip(
                                 selected = linkedSystemId == sys.id,
                                 onClick = { linkedSystemId = sys.id },

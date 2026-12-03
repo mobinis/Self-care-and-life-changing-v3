@@ -384,7 +384,10 @@ private fun SanctuaryAppRoot(
                         TimeBlockingScreen(viewModel = viewModel)
                     }
                     composable(SanctuaryRoute.GROWTH.route) {
-                        GrowthScreen(viewModel = viewModel)
+                        GrowthScreen(
+                            viewModel = viewModel,
+                            onNavigate = { route -> navigateTo(route) }
+                        )
                     }
                     composable(SanctuaryRoute.INSIGHTS.route) {
                         InsightsScreen(
@@ -491,6 +494,8 @@ private fun SanctuaryAppRoot(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .imePadding()
+                            .verticalScroll(rememberScrollState())
                             .padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -514,14 +519,14 @@ private fun SanctuaryAppRoot(
                                     createEncryptedBackupLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.scb")
                                 },
                                 enabled = hubPassphrase.length >= 6,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                             ) { Text("Export .scb") }
                             OutlinedButton(
                                 onClick = {
                                     openEncryptedBackupLauncher.launch(arrayOf("application/octet-stream", "*/*"))
                                 },
                                 enabled = hubPassphrase.isNotEmpty(),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                             ) { Text("Import .scb") }
                         }
                         HorizontalDivider()
@@ -530,19 +535,19 @@ private fun SanctuaryAppRoot(
                                 onClick = {
                                     createBackupLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.json")
                                 },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                             ) { Text("Export JSON") }
                             OutlinedButton(
                                 onClick = {
                                     openBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                                 },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                             ) { Text("Import JSON") }
                         }
                         if (preImportRestoreMs != null) {
                             OutlinedButton(
                                 onClick = { viewModel.restoreLastPreImportSnapshot() },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             ) { Text("Restore Pre-Import Snapshot") }
                         }
                         if (preview != null) {
@@ -560,14 +565,14 @@ private fun SanctuaryAppRoot(
                                             Text("${diff.label}: ${diff.current} -> ${diff.incoming}", style = MaterialTheme.typography.labelSmall)
                                         }
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Button(onClick = { viewModel.commitPendingImport() }, modifier = Modifier.weight(1f)) { Text("Commit") }
-                                            OutlinedButton(onClick = { viewModel.dismissPendingImport() }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                                            Button(onClick = { viewModel.commitPendingImport() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Commit") }
+                                            OutlinedButton(onClick = { viewModel.dismissPendingImport() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
                                         }
                                     }
                                 }
                             }
                         }
-                        OutlinedButton(onClick = { viewModel.setBackupHubOpen(false) }, modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { viewModel.setBackupHubOpen(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                             Text("Close")
                         }
                     }
@@ -588,6 +593,7 @@ private fun SanctuaryAppRoot(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
                             .padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -626,13 +632,13 @@ private fun SanctuaryAppRoot(
                                     crashClipboard.setText(AnnotatedString(formattedCrash))
                                     viewModel.showToast("Crash log copied")
                                 },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                             ) {
                                 Text("Copy Crash Log")
                             }
                             Button(
                                 onClick = { viewModel.dismissCrashReport() },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                             ) {
                                 Text("Dismiss")
                             }

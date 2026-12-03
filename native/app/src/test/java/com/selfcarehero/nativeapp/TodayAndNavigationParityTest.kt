@@ -335,9 +335,9 @@ class TodayAndNavigationParityTest {
 
         // Simulate tapping Complete on nextBlock using real TimeBlockLifecycleEngine transition
         val completion = TimeBlockLifecycleEngine.completeOrReopenTimeBlock(
-            existingTasks = state.timeBlocks!!,
-            id = "tb_focus",
-            completedIso = "2026-12-01T10:15:00Z"
+            tasks = state.timeBlocks!!,
+            blockId = "tb_focus",
+            nowIso = "2026-12-01T10:15:00Z"
         )
         assertTrue(completion.becameCompleted)
 

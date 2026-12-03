@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,6 +46,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -101,6 +104,7 @@ fun RoutinePlayerModal(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -110,7 +114,12 @@ fun RoutinePlayerModal(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("${routine.icon} ${routine.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "${routine.icon} ${routine.name}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f).semantics { heading() }
+                    )
                     IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Close") }
                 }
 
@@ -161,7 +170,7 @@ fun RoutinePlayerModal(
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = { running = !running }, modifier = Modifier.weight(1f)) {
+                    OutlinedButton(onClick = { running = !running }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                         Icon(if (running) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
                         Text(if (running) "Pause" else "Resume")
@@ -175,7 +184,7 @@ fun RoutinePlayerModal(
                                 onDismiss()
                             }
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Default.SkipNext, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
@@ -221,6 +230,7 @@ fun FrictionLogModalDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .imePadding()
                     .padding(18.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -230,7 +240,12 @@ fun FrictionLogModalDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("🌊 Friction & Compassion Log", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "🌊 Friction & Compassion Log",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f).semantics { heading() }
+                    )
                     IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Close") }
                 }
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
@@ -262,7 +277,7 @@ fun FrictionLogModalDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("Switch to MVD Essentials today?", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            OutlinedButton(onClick = onEnableMvd) { Text("Enable MVD", fontSize = 11.sp) }
+                            OutlinedButton(onClick = onEnableMvd, modifier = Modifier.heightIn(min = 48.dp)) { Text("Enable MVD", fontSize = 11.sp) }
                         }
                     }
                 }
@@ -273,13 +288,13 @@ fun FrictionLogModalDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
                     Button(
                         onClick = {
                             onSubmit(selectedReason, note)
                             onDismiss()
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) { Text("Log Friction") }
                 }
             }
@@ -301,6 +316,7 @@ fun EditDailyChecklistModalDialog(
     var creating by remember { mutableStateOf(false) }
 
     var name by remember { mutableStateOf("") }
+    var nameError by remember { mutableStateOf<String?>(null) }
     var emoji by remember { mutableStateOf("✨") }
     var parentId by remember { mutableStateOf(pillars.firstOrNull()?.id ?: "body") }
     var kind by remember { mutableStateOf("check") }
@@ -309,6 +325,7 @@ fun EditDailyChecklistModalDialog(
     var anchor by remember { mutableStateOf("") }
 
     fun loadForm(node: NodeItem?) {
+        nameError = null
         if (node == null) {
             name = ""
             emoji = "✨"
@@ -339,6 +356,7 @@ fun EditDailyChecklistModalDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .imePadding()
                     .heightIn(max = 580.dp)
                     .padding(16.dp)
                     .verticalScroll(rememberScrollState()),
@@ -349,7 +367,12 @@ fun EditDailyChecklistModalDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("⚙️ Customize Daily Checklist", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "⚙️ Customize Daily Checklist",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f).semantics { heading() }
+                    )
                     IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Close") }
                 }
 
@@ -369,7 +392,7 @@ fun EditDailyChecklistModalDialog(
                             loadForm(null)
                             creating = true
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
@@ -383,7 +406,18 @@ fun EditDailyChecklistModalDialog(
                             Text(if (creating) "New Habit" else "Edit Habit", fontWeight = FontWeight.Bold)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedTextField(value = emoji, onValueChange = { emoji = it.take(4) }, label = { Text("Icon") }, modifier = Modifier.weight(0.3f), singleLine = true)
-                                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Habit Name") }, modifier = Modifier.weight(0.7f), singleLine = true)
+                                OutlinedTextField(
+                                    value = name,
+                                    onValueChange = {
+                                        name = it
+                                        if (nameError != null && it.isNotBlank()) nameError = null
+                                    },
+                                    label = { Text("Habit Name") },
+                                    isError = nameError != null,
+                                    supportingText = nameError?.let { err -> { Text(err) } },
+                                    modifier = Modifier.weight(0.7f),
+                                    singleLine = true
+                                )
                             }
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf("check", "count", "step", "quit").forEach { k ->
@@ -411,10 +445,12 @@ fun EditDailyChecklistModalDialog(
                             }
                             OutlinedTextField(value = anchor, onValueChange = { anchor = it }, label = { Text("If-Then Anchor (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { creating = false; editing = null }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                                OutlinedButton(onClick = { creating = false; editing = null }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
                                 Button(
                                     onClick = {
-                                        if (name.isNotBlank()) {
+                                        if (name.isBlank()) {
+                                            nameError = "Enter a habit name."
+                                        } else {
                                             val base = editing ?: NodeItem(id = "h_${System.currentTimeMillis()}", nature = "habit")
                                             onUpsertHabit(
                                                 base.copy(
@@ -431,7 +467,7 @@ fun EditDailyChecklistModalDialog(
                                             editing = null
                                         }
                                     },
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                 ) { Text("Save") }
                             }
                         }
@@ -470,6 +506,7 @@ fun FutureHorizonEditorDialog(
     onSave: (FutureHorizonPlan) -> Unit
 ) {
     var title by remember { mutableStateOf(initialPlan?.title.orEmpty()) }
+    var titleError by remember { mutableStateOf<String?>(null) }
     var startDate by remember { mutableStateOf(initialPlan?.startDate?.ifBlank { DateTimeUtils.daysFromNowStr(7) } ?: DateTimeUtils.daysFromNowStr(7)) }
     var startTime by remember { mutableStateOf(initialPlan?.startTime ?: "09:00") }
     var location by remember { mutableStateOf(initialPlan?.location.orEmpty()) }
@@ -492,12 +529,29 @@ fun FutureHorizonEditorDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .imePadding()
                     .padding(18.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("🧭 Future Horizon Plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Event / Trip / Milestone Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text(
+                    "🧭 Future Horizon Plan",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() }
+                )
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = {
+                        title = it
+                        if (titleError != null && it.isNotBlank()) titleError = null
+                    },
+                    label = { Text("Event / Trip / Milestone Title") },
+                    isError = titleError != null,
+                    supportingText = titleError?.let { err -> { Text(err) } },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = startDate, onValueChange = { startDate = it }, label = { Text("YYYY-MM-DD") }, singleLine = true, modifier = Modifier.weight(1f))
                     OutlinedTextField(value = startTime, onValueChange = { startTime = it }, label = { Text("HH:mm") }, singleLine = true, modifier = Modifier.weight(0.7f))
@@ -511,7 +565,7 @@ fun FutureHorizonEditorDialog(
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
-                    FilterChip(selected = hardAlarm, onClick = { hardAlarm = !hardAlarm }, label = { Text(if (hardAlarm) "🚨 Hard" else "🔔 Normal") })
+                    FilterChip(selected = hardAlarm, onClick = { hardAlarm = !hardAlarm }, label = { Text(if (hardAlarm) "🚨 Hard" else "🔔 Normal") }, modifier = Modifier.heightIn(min = 48.dp))
                 }
                 OutlinedTextField(
                     value = checklistRaw,
@@ -533,10 +587,12 @@ fun FutureHorizonEditorDialog(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
                     Button(
                         onClick = {
-                            if (title.isNotBlank()) {
+                            if (title.isBlank()) {
+                                titleError = "Enter a plan title."
+                            } else {
                                 val now = System.currentTimeMillis()
                                 val items = checklistRaw.lines().map { it.trim() }.filter { it.isNotBlank() }
                                     .mapIndexed { i, text -> FutureChecklistItem(id = "chk_${now}_$i", text = text, completed = false) }
@@ -566,7 +622,7 @@ fun FutureHorizonEditorDialog(
                                 onDismiss()
                             }
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) { Text("Save Plan") }
                 }
             }
@@ -587,13 +643,29 @@ fun CreateContractDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-            Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("📜 Sign Habit Contract", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "📜 Sign Habit Contract",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() }
+                )
                 Text("Stake Carrot Coins (max $maxCoins) and double them on completion!", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (habits.isEmpty()) {
+                    Text("Add at least one habit before signing a habit contract.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
                 habits.take(5).forEach { h ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .clickable { selectedHabit = h }
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -607,14 +679,15 @@ fun CreateContractDialog(
                     OutlinedTextField(value = daysStr, onValueChange = { daysStr = it.filter { c -> c.isDigit() } }, label = { Text("Days (3–30)") }, modifier = Modifier.weight(1f), singleLine = true)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
                     Button(
                         onClick = {
                             val h = selectedHabit ?: return@Button
                             onCreate(h.id, h.n, stakeStr.toIntOrNull() ?: 10, daysStr.toIntOrNull() ?: 7)
                             onDismiss()
                         },
-                        modifier = Modifier.weight(1f)
+                        enabled = selectedHabit != null,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) { Text("Stake & Sign") }
                 }
             }

@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,9 +48,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -106,7 +114,12 @@ fun RemindersScreen(
                 Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column {
-                            Text("⏰ Alarms, Reminders & Reliability", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(
+                                "⏰ Alarms, Reminders & Reliability",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.semantics { heading() }
+                            )
                             Text(
                                 "${alarmsInRoom.count { it.enabled }} active Room schedules • ${activeReminders.size} adaptive alerts",
                                 style = MaterialTheme.typography.labelSmall,
@@ -122,10 +135,17 @@ fun RemindersScreen(
                             "feed" to "Adaptive (${activeReminders.size})",
                             "horizon" to "Future Plans (${appState.futureHorizonPlans.orEmpty().size})"
                         ).forEach { (id, label) ->
+                            val active = subTab == id
                             FilterChip(
-                                selected = subTab == id,
+                                selected = active,
                                 onClick = { viewModel.selectRemindersSubTab(id) },
-                                label = { Text(label, fontSize = 11.sp) }
+                                label = { Text(label, fontSize = 11.sp, maxLines = 1) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .semantics {
+                                        role = Role.Tab
+                                        selected = active
+                                    }
                             )
                         }
                     }
@@ -169,7 +189,7 @@ fun RemindersScreen(
                         }
                         Button(
                             onClick = { viewModel.updateAdaptiveSettings(allowHard, defaultMode, quietStart, quietEnd) },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         ) { Text("Save Global Alarm Settings") }
                     }
                 }
@@ -223,7 +243,11 @@ fun RemindersScreen(
                         HorizontalDivider()
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("QUICK / MED / PRAYER ALERTS (${appState.rm.size})", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                            OutlinedButton(onClick = { showCreateQuickAlert = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                            OutlinedButton(
+                                onClick = { showCreateQuickAlert = true },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
                                 Text("+ Quick Alert", fontSize = 11.sp)
                             }
                         }
@@ -271,10 +295,10 @@ fun RemindersScreen(
                                     }
                                     Text(rem.message, style = MaterialTheme.typography.bodySmall)
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedButton(onClick = { viewModel.snoozeAdaptiveReminder(rem.id, 30) }, modifier = Modifier.weight(1f)) {
+                                        OutlinedButton(onClick = { viewModel.snoozeAdaptiveReminder(rem.id, 30) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                                             Text("Snooze 30m", fontSize = 11.sp)
                                         }
-                                        Button(onClick = { viewModel.dismissAdaptiveReminderToday(rem.id) }, modifier = Modifier.weight(1f)) {
+                                        Button(onClick = { viewModel.dismissAdaptiveReminderToday(rem.id) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                                             Text("Dismiss Today", fontSize = 11.sp)
                                         }
                                     }
@@ -318,9 +342,15 @@ fun RemindersScreen(
                                         }
                                     }
                                     plan.checklistItems.forEach { chk ->
-                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable {
-                                            viewModel.toggleFutureChecklistItem(plan.id, chk.id)
-                                        }) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .clickable {
+                                                    viewModel.toggleFutureChecklistItem(plan.id, chk.id)
+                                                }
+                                        ) {
                                             Checkbox(checked = chk.completed, onCheckedChange = { viewModel.toggleFutureChecklistItem(plan.id, chk.id) })
                                             Text(chk.text, style = MaterialTheme.typography.bodySmall)
                                         }
@@ -363,21 +393,45 @@ fun RemindersScreen(
     }
 
     if (showCreateQuickAlert) {
-        var name by remember { mutableStateOf("") }
-        var time by remember { mutableStateOf("08:00") }
-        var type by remember { mutableStateOf("medicine") }
-        var pillsStr by remember { mutableStateOf("30") }
-        var treatAsHardAlarm by remember { mutableStateOf(false) }
+        var name by rememberSaveable { mutableStateOf("") }
+        var nameError by remember { mutableStateOf<String?>(null) }
+        var time by rememberSaveable { mutableStateOf("08:00") }
+        var type by rememberSaveable { mutableStateOf("medicine") }
+        var pillsStr by rememberSaveable { mutableStateOf("30") }
+        var treatAsHardAlarm by rememberSaveable { mutableStateOf(false) }
         Dialog(onDismissRequest = { showCreateQuickAlert = false }) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-                Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("New Quick / Medicine Alert", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .imePadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "New Quick / Medicine Alert",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() }
+                    )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("medicine" to "💊 Medicine", "prayer" to "🕌 Prayer", "custom" to "🔔 Custom").forEach { (id, lbl) ->
                             FilterChip(selected = type == id, onClick = { type = id }, label = { Text(lbl, fontSize = 11.sp) })
                         }
                     }
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Alert Label") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = {
+                            name = it
+                            if (nameError != null && it.isNotBlank()) nameError = null
+                        },
+                        label = { Text("Alert Label") },
+                        isError = nameError != null,
+                        supportingText = nameError?.let { err -> { Text(err) } },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     OutlinedTextField(value = time, onValueChange = { time = it }, label = { Text("Time HH:mm") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (type == "medicine") {
                         OutlinedTextField(value = pillsStr, onValueChange = { pillsStr = it.filter(Char::isDigit) }, label = { Text("Starting Pill Count") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -394,10 +448,12 @@ fun RemindersScreen(
                         Switch(checked = treatAsHardAlarm, onCheckedChange = { treatAsHardAlarm = it })
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { showCreateQuickAlert = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        OutlinedButton(onClick = { showCreateQuickAlert = false }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
                         Button(
                             onClick = {
-                                if (name.isNotBlank()) {
+                                if (name.isBlank()) {
+                                    nameError = "Enter an alert label."
+                                } else {
                                     viewModel.addQuickAlert(
                                         AlertItem(
                                             id = "alt_${System.currentTimeMillis()}",
@@ -414,7 +470,7 @@ fun RemindersScreen(
                                     showCreateQuickAlert = false
                                 }
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         ) { Text("Save") }
                     }
                 }
@@ -423,17 +479,41 @@ fun RemindersScreen(
     }
 
     if (showCreateHorizon) {
-        var title by remember { mutableStateOf("") }
-        var startDate by remember { mutableStateOf(DateTimeUtils.addDays(DateTimeUtils.todayStr(), 7)) }
-        var startTime by remember { mutableStateOf("09:00") }
-        var offsetDays by remember { mutableStateOf("1") }
-        var hard by remember { mutableStateOf(false) }
-        var checkText by remember { mutableStateOf("") }
+        var title by rememberSaveable { mutableStateOf("") }
+        var titleError by remember { mutableStateOf<String?>(null) }
+        var startDate by rememberSaveable { mutableStateOf(DateTimeUtils.addDays(DateTimeUtils.todayStr(), 7)) }
+        var startTime by rememberSaveable { mutableStateOf("09:00") }
+        var offsetDays by rememberSaveable { mutableStateOf("1") }
+        var hard by rememberSaveable { mutableStateOf(false) }
+        var checkText by rememberSaveable { mutableStateOf("") }
         Dialog(onDismissRequest = { showCreateHorizon = false }) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-                Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("New Future Horizon Plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Event / Milestone Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .imePadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "New Future Horizon Plan",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = {
+                            title = it
+                            if (titleError != null && it.isNotBlank()) titleError = null
+                        },
+                        label = { Text("Event / Milestone Title") },
+                        isError = titleError != null,
+                        supportingText = titleError?.let { err -> { Text(err) } },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(value = startDate, onValueChange = { startDate = it }, label = { Text("Date YYYY-MM-DD") }, singleLine = true, modifier = Modifier.weight(1.1f))
                         OutlinedTextField(value = startTime, onValueChange = { startTime = it }, label = { Text("Time HH:mm") }, singleLine = true, modifier = Modifier.weight(0.9f))
@@ -445,10 +525,12 @@ fun RemindersScreen(
                         Switch(checked = hard, onCheckedChange = { hard = it })
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { showCreateHorizon = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        OutlinedButton(onClick = { showCreateHorizon = false }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
                         Button(
                             onClick = {
-                                if (title.isNotBlank()) {
+                                if (title.isBlank()) {
+                                    titleError = "Enter an event title."
+                                } else {
                                     val now = System.currentTimeMillis()
                                     viewModel.addFutureHorizonPlan(
                                         FutureHorizonPlan(
@@ -475,7 +557,7 @@ fun RemindersScreen(
                                     showCreateHorizon = false
                                 }
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         ) { Text("Save Plan") }
                     }
                 }
@@ -495,14 +577,15 @@ private fun MultiDayAlarmDialog(
     onPickRingtone: (android.net.Uri, (String) -> Unit) -> Unit,
     onSave: (MultiDayAlarm) -> Unit
 ) {
-    var label by remember { mutableStateOf(initial?.label ?: "") }
-    var message by remember { mutableStateOf(initial?.customMessage ?: "") }
-    var timesText by remember { mutableStateOf(initial?.times?.joinToString(", ") ?: "08:00") }
-    var intervalStr by remember { mutableStateOf((initial?.intervalDays ?: 1).toString()) }
-    var deliveryMode by remember { mutableStateOf(initial?.deliveryMode ?: "hard") }
-    var vibration by remember { mutableStateOf(initial?.vibrationPattern ?: "pulse") }
-    var soundPreset by remember { mutableStateOf(BuiltInSoundPreset.fromKey(initial?.soundPreset).key) }
-    var customAudioUrl by remember { mutableStateOf(initial?.customAudioUrl ?: "") }
+    var label by rememberSaveable(initial?.id) { mutableStateOf(initial?.label ?: "") }
+    var labelError by remember { mutableStateOf<String?>(null) }
+    var message by rememberSaveable(initial?.id) { mutableStateOf(initial?.customMessage ?: "") }
+    var timesText by rememberSaveable(initial?.id) { mutableStateOf(initial?.times?.joinToString(", ") ?: "08:00") }
+    var intervalStr by rememberSaveable(initial?.id) { mutableStateOf((initial?.intervalDays ?: 1).toString()) }
+    var deliveryMode by rememberSaveable(initial?.id) { mutableStateOf(initial?.deliveryMode ?: "hard") }
+    var vibration by rememberSaveable(initial?.id) { mutableStateOf(initial?.vibrationPattern ?: "pulse") }
+    var soundPreset by rememberSaveable(initial?.id) { mutableStateOf(BuiltInSoundPreset.fromKey(initial?.soundPreset).key) }
+    var customAudioUrl by rememberSaveable(initial?.id) { mutableStateOf(initial?.customAudioUrl ?: "") }
     var isPreviewing by remember { mutableStateOf(false) }
     var selectedDays by remember { mutableStateOf(initial?.daysOfWeek?.toSet() ?: setOf(0, 1, 2, 3, 4, 5, 6)) }
 
@@ -532,11 +615,31 @@ private fun MultiDayAlarmDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .padding(18.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(if (initial == null) "New Multi-Day Alarm" else "Edit Alarm", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Alarm Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text(
+                    if (initial == null) "New Multi-Day Alarm" else "Edit Alarm",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() }
+                )
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = {
+                        label = it
+                        if (labelError != null && it.isNotBlank()) labelError = null
+                    },
+                    label = { Text("Alarm Title") },
+                    isError = labelError != null,
+                    supportingText = labelError?.let { err -> { Text(err) } },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 OutlinedTextField(value = timesText, onValueChange = { timesText = it }, label = { Text("Times HH:mm (comma-separated)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = intervalStr, onValueChange = { intervalStr = it.filter(Char::isDigit) }, label = { Text("Repeat Interval (days)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
@@ -601,7 +704,7 @@ private fun MultiDayAlarmDialog(
 
                 OutlinedButton(
                     onClick = { audioLauncher.launch(arrayOf("audio/*")) },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Default.LibraryMusic, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
@@ -620,7 +723,7 @@ private fun MultiDayAlarmDialog(
                                 onPreviewSound(soundPreset, effectiveCustom)
                             }
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
                         Icon(if (isPreviewing) Icons.Default.Stop else Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
@@ -635,7 +738,7 @@ private fun MultiDayAlarmDialog(
                                     onStopPreview()
                                 }
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         ) {
                             Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
                             Spacer(Modifier.width(4.dp))
@@ -647,10 +750,12 @@ private fun MultiDayAlarmDialog(
                 OutlinedTextField(value = message, onValueChange = { message = it }, label = { Text("Reminder Message (optional)") }, modifier = Modifier.fillMaxWidth())
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
                     Button(
                         onClick = {
-                            if (label.isNotBlank()) {
+                            if (label.isBlank()) {
+                                labelError = "Enter an alarm title."
+                            } else {
                                 val parsedTimes = timesText.split(",").map { it.trim() }.filter { it.matches(Regex("\\d{2}:\\d{2}")) }
                                     .ifEmpty { listOf("08:00") }
                                 onSave(
@@ -672,7 +777,7 @@ private fun MultiDayAlarmDialog(
                                 )
                             }
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) { Text("Save Alarm") }
                 }
             }

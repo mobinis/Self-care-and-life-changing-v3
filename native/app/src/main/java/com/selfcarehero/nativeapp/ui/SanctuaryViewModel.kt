@@ -56,6 +56,8 @@ import com.selfcarehero.nativeapp.domain.LearnedItem
 import com.selfcarehero.nativeapp.domain.LifeSystem
 import com.selfcarehero.nativeapp.domain.LifeSystemEngine
 import com.selfcarehero.nativeapp.domain.MeasurableTarget
+import com.selfcarehero.nativeapp.domain.MindMapEngine
+import com.selfcarehero.nativeapp.domain.MindMapUndoSnapshot
 import com.selfcarehero.nativeapp.domain.MultiDayAlarm
 import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.OfflineCopilotEngine
@@ -297,6 +299,9 @@ class SanctuaryViewModel(
 
     private val _stateLoadError = MutableStateFlow<String?>(null)
     val stateLoadError: StateFlow<String?> = _stateLoadError.asStateFlow()
+
+    private val _mindMapUndoStack = MutableStateFlow<List<MindMapUndoSnapshot>>(emptyList())
+    val mindMapUndoStack: StateFlow<List<MindMapUndoSnapshot>> = _mindMapUndoStack.asStateFlow()
 
     private var guidedCountdownJob: Job? = null
     private var screenTourDeferred: CompletableDeferred<String>? = null
@@ -689,6 +694,222 @@ class SanctuaryViewModel(
     fun archiveNodeItem(nodeId: String, archived: Boolean) {
         updateState(toast = if (archived) "Archived item" else "Restored item") { s ->
             s.copy(nodes = s.nodes.map { if (it.id == nodeId) it.copy(isArchived = archived) else it })
+        }
+    }
+
+    private fun pushMindMapUndo(label: String, state: AppState) {
+        val snap = MindMapUndoSnapshot(
+            label = label,
+            nodes = state.nodes,
+            habitStacks = state.habitStacks
+        )
+        _mindMapUndoStack.value = (_mindMapUndoStack.value + snap).takeLast(12)
+    }
+
+    fun undoLastMindMapChange() {
+        val stack = _mindMapUndoStack.value
+        val last = stack.lastOrNull() ?: return
+        _mindMapUndoStack.value = stack.dropLast(1)
+        updateState(toast = "Undid: ${last.label}") { s ->
+            s.copy(nodes = last.nodes, habitStacks = last.habitStacks)
+        }
+    }
+
+    fun createMindMapRootPillar(
+        title: String,
+        emoji: String = "🌿",
+        colorHex: String? = null,
+        description: String? = null
+    ): String? {
+        val current = appState.value
+        val now = System.currentTimeMillis()
+        val (_, created) = MindMapEngine.createRootPillar(
+            nodes = current.nodes,
+            title = title,
+            emoji = emoji,
+            colorHex = colorHex,
+            description = description,
+            nowMs = now
+        )
+        if (created == null) {
+            showToast(MindMapEngine.validateNodeTitle(title).error ?: "Enter a valid pillar name")
+            return null
+        }
+        pushMindMapUndo("Create '${created.n}'", current)
+        updateState(toast = "Created pillar '${created.n}'") { s ->
+            if (s.nodes.any { it.id == created.id }) s else s.copy(nodes = s.nodes + created)
+        }
+        return created.id
+    }
+
+    fun addMindMapChildNode(
+        parentId: String,
+        title: String,
+        emoji: String = "🌱",
+        nature: String = "skill",
+        importance: String = "medium",
+        routineTime: String = "anytime",
+        whyLearn: String? = null,
+        note: String? = null,
+        ifThenAnchor: String? = null,
+        masteryLevel: Int = 3
+    ): String? {
+        val current = appState.value
+        val now = System.currentTimeMillis()
+        val (_, created) = MindMapEngine.addChildNode(
+            nodes = current.nodes,
+            parentId = parentId,
+            title = title,
+            emoji = emoji,
+            nature = nature,
+            importance = importance,
+            routineTime = routineTime,
+            whyLearn = whyLearn,
+            note = note,
+            ifThenAnchor = ifThenAnchor,
+            masteryLevel = masteryLevel,
+            nowMs = now
+        )
+        if (created == null) {
+            showToast(MindMapEngine.validateNodeTitle(title).error ?: "Could not add child node")
+            return null
+        }
+        pushMindMapUndo("Add '${created.n}'", current)
+        updateState(toast = "Added '${created.n}' to Mind Map") { s ->
+            if (s.nodes.any { it.id == created.id }) s else s.copy(nodes = s.nodes + created)
+        }
+        return created.id
+    }
+
+    fun updateMindMapNodeDetails(
+        nodeId: String,
+        title: String,
+        emoji: String,
+        nature: String,
+        importance: String,
+        routineTime: String,
+        note: String,
+        whyLearn: String,
+        lifeBenefits: String,
+        targetDeadline: String,
+        ifThenAnchor: String,
+        masteryLevel: Int,
+        colorHex: String? = null
+    ): Boolean {
+        val validation = MindMapEngine.validateNodeTitle(title)
+        if (!validation.valid) {
+            showToast(validation.error ?: "Enter a valid node title")
+            return false
+        }
+        pushMindMapUndo("Edit '${title.trim()}'", appState.value)
+        updateState(toast = "Updated '${title.trim()}'") { s ->
+            val (nextNodes, _) = MindMapEngine.updateNodeDetails(
+                nodes = s.nodes,
+                nodeId = nodeId,
+                title = title,
+                emoji = emoji,
+                nature = nature,
+                importance = importance,
+                routineTime = routineTime,
+                note = note,
+                whyLearn = whyLearn,
+                lifeBenefits = lifeBenefits,
+                targetDeadline = targetDeadline,
+                ifThenAnchor = ifThenAnchor,
+                masteryLevel = masteryLevel,
+                colorHex = colorHex,
+                updateTextFields = true
+            )
+            s.copy(nodes = nextNodes)
+        }
+        return true
+    }
+
+    fun moveMindMapNode(nodeId: String, newParentId: String): Boolean {
+        val current = appState.value
+        val check = MindMapEngine.canMoveNodeToParent(current.nodes, nodeId, newParentId)
+        if (!check.valid) {
+            showToast(check.error ?: "Cannot move node there")
+            return false
+        }
+        val movedLabel = current.nodes.firstOrNull { it.id == nodeId }?.n ?: "node"
+        val destLabel = if (newParentId == "0") {
+            "Top-level Pillar"
+        } else {
+            current.nodes.firstOrNull { it.id == newParentId }?.n ?: "parent"
+        }
+        pushMindMapUndo("Move '$movedLabel'", current)
+        updateState(toast = "Moved '$movedLabel' under $destLabel") { s ->
+            val (nextNodes, result) = MindMapEngine.moveNodeToParent(s.nodes, nodeId, newParentId)
+            if (result.valid) s.copy(nodes = nextNodes) else s
+        }
+        return true
+    }
+
+    fun reorderMindMapSibling(nodeId: String, direction: String) {
+        val current = appState.value
+        val nextPreview = MindMapEngine.reorderSibling(current.nodes, nodeId, direction)
+        if (nextPreview == current.nodes) return
+        pushMindMapUndo("Reorder node", current)
+        updateState(toast = "Reordered Mind Map branch") { s ->
+            s.copy(nodes = MindMapEngine.reorderSibling(s.nodes, nodeId, direction))
+        }
+    }
+
+    fun createMindMapRelationship(sourceId: String, targetId: String, relationLabel: String): Boolean {
+        val current = appState.value
+        val (_, validation) = MindMapEngine.createRelationship(
+            nodes = current.nodes,
+            existingLinks = current.habitStacks,
+            sourceId = sourceId,
+            targetId = targetId,
+            relationLabel = relationLabel
+        )
+        if (!validation.valid) {
+            showToast(validation.error ?: "Could not link nodes")
+            return false
+        }
+        val srcName = current.nodes.firstOrNull { it.id == sourceId }?.n ?: "Node"
+        val dstName = current.nodes.firstOrNull { it.id == targetId }?.n ?: "Node"
+        pushMindMapUndo("Link '$srcName' → '$dstName'", current)
+        updateState(toast = "Linked '$srcName' → '$dstName'") { s ->
+            val (nextLinks, res) = MindMapEngine.createRelationship(
+                nodes = s.nodes,
+                existingLinks = s.habitStacks,
+                sourceId = sourceId,
+                targetId = targetId,
+                relationLabel = relationLabel
+            )
+            if (res.valid) s.copy(habitStacks = nextLinks) else s
+        }
+        return true
+    }
+
+    fun removeMindMapRelationship(sourceId: String, targetId: String) {
+        val current = appState.value
+        pushMindMapUndo("Remove relationship", current)
+        updateState(toast = "Removed relationship link") { s ->
+            s.copy(habitStacks = MindMapEngine.removeRelationship(s.habitStacks, sourceId, targetId))
+        }
+    }
+
+    fun archiveMindMapSubtree(nodeId: String, archived: Boolean) {
+        val current = appState.value
+        val label = current.nodes.firstOrNull { it.id == nodeId }?.n ?: "branch"
+        pushMindMapUndo(if (archived) "Archive '$label'" else "Restore '$label'", current)
+        updateState(toast = if (archived) "Archived '$label' (undoable)" else "Restored '$label'") { s ->
+            val (nextNodes, _) = MindMapEngine.archiveNodeSubtree(s.nodes, nodeId, archived)
+            s.copy(nodes = nextNodes)
+        }
+    }
+
+    fun deleteMindMapSubtree(nodeId: String) {
+        val current = appState.value
+        val label = current.nodes.firstOrNull { it.id == nodeId }?.n ?: "branch"
+        pushMindMapUndo("Delete '$label'", current)
+        updateState(toast = "Deleted '$label' — tap Undo to restore") { s ->
+            val res = MindMapEngine.deleteNodeSubtree(s.nodes, s.habitStacks, nodeId)
+            s.copy(nodes = res.nodes, habitStacks = res.habitStacks)
         }
     }
 
@@ -2237,6 +2458,157 @@ class SanctuaryViewModel(
                 }
             }
         }
+    }
+
+    fun restoreLifeSystem(systemId: String) {
+        val now = System.currentTimeMillis()
+        updateState(toast = "System restored") { s ->
+            s.copy(
+                systems = s.systems.orEmpty().map { sys ->
+                    if (sys.id == systemId) {
+                        sys.copy(status = "active", pausedReason = null, pausedNote = null, isVisibleToday = true, updatedAt = now)
+                    } else sys
+                }
+            )
+        }
+    }
+
+    fun toggleLifeSystemVisibleToday(systemId: String) {
+        val now = System.currentTimeMillis()
+        updateState { s ->
+            val target = s.systems.orEmpty().firstOrNull { it.id == systemId } ?: return@updateState s
+            val nextVisible = !target.isVisibleToday
+            showToast(if (nextVisible) "'${target.name}' shown on Today" else "'${target.name}' hidden from Today")
+            s.copy(
+                systems = s.systems.orEmpty().map { sys ->
+                    if (sys.id == systemId) sys.copy(isVisibleToday = nextVisible, updatedAt = now) else sys
+                }
+            )
+        }
+    }
+
+    fun recordLifeSystemReview(
+        systemId: String,
+        updatedMinTitle: String? = null,
+        updatedTrigger: String? = null,
+        updatedRecoveryAction: String? = null,
+        nextPrompt: String? = null
+    ) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        updateState(toast = "Saved system review (+15 XP)") { s ->
+            val nextSystems = s.systems.orEmpty().map { sys ->
+                if (sys.id == systemId) {
+                    LifeSystemEngine.applySystemReviewUpdate(
+                        system = sys,
+                        updatedMinTitle = updatedMinTitle,
+                        updatedTrigger = updatedTrigger,
+                        updatedRecoveryAction = updatedRecoveryAction,
+                        nextPrompt = nextPrompt,
+                        todayStr = today,
+                        nowMs = now
+                    )
+                } else sys
+            }
+            s.copy(
+                systems = nextSystems,
+                ev = s.ev + EventRecord(t = now, d = today, n = "sys_review_$systemId", c = 1, x = 15),
+                coins = s.coins + 3
+            )
+        }
+    }
+
+    fun completeWeeklySystemsReviewSession(
+        reviewedSystemIds: List<String>,
+        winsText: String,
+        frictionNotes: String,
+        commitmentsText: String = ""
+    ) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        val weekStart = LifeSystemEngine.getWeekMondayForDate(today)
+        val weekEnd = DateTimeUtils.addDays(weekStart, 6)
+        updateState(toast = "Weekly Life Systems review logged (+25 XP)") { s ->
+            val reviewedSet = reviewedSystemIds.toSet()
+            val nextSystems = s.systems.orEmpty().map { sys ->
+                if (sys.id in reviewedSet || (reviewedSet.isEmpty() && sys.status == "active")) {
+                    LifeSystemEngine.applySystemReviewUpdate(system = sys, todayStr = today, nowMs = now)
+                } else sys
+            }
+            val entry = WeeklyReviewEntry(
+                id = "sys_wkrev_$now",
+                periodType = "weekly",
+                weekStartDate = weekStart,
+                weekEndDate = weekEnd,
+                completedAt = now,
+                winsText = winsText.trim().ifBlank { "Reviewed active Life Systems rhythm." },
+                frictionTags = listOf("life_systems"),
+                frictionNotes = frictionNotes.trim(),
+                xpAwarded = 25,
+                nextPeriodCommitments = commitmentsText.trim().takeIf { it.isNotEmpty() },
+                coinsAwarded = 5
+            )
+            s.copy(
+                systems = nextSystems,
+                weeklyReviews = s.weeklyReviews + entry,
+                ev = s.ev + EventRecord(t = now, d = today, n = "sys_weekly_review", c = 1, x = 25),
+                coins = s.coins + 5
+            )
+        }
+    }
+
+    fun scheduleLifeSystemTimeBlock(
+        systemId: String,
+        dateStr: String,
+        placement: com.selfcarehero.nativeapp.domain.QuickPlacement,
+        scheduledTimeOverride: String? = null,
+        durationMinutes: Int = 25
+    ): String? {
+        val sys = appState.value.systems.orEmpty().firstOrNull { it.id == systemId } ?: return null
+        val today = DateTimeUtils.todayStr()
+        val nowMs = System.currentTimeMillis()
+        val nowMinutes = DateTimeUtils.parseTimeMinutes(DateTimeUtils.nowTimeStr())
+        val input = LifeSystemEngine.buildSuggestedTimeBlockInput(
+            system = sys,
+            targetDateStr = dateStr.ifBlank { today },
+            placement = placement,
+            scheduledTimeOverride = scheduledTimeOverride,
+            durationMinutes = durationMinutes
+        )
+        val preview = TimeBlockLifecycleEngine.createTimeBlockTask(
+            existingTasks = TimeBlockingEngine.syncTimeBlockingFromAppState(appState.value).tasks,
+            input = input,
+            todayStr = today,
+            nowMinutes = nowMinutes,
+            nowMs = nowMs
+        )
+        val slotLabel = if (preview.created.inTimeline && preview.created.scheduledTime.isNotBlank()) {
+            "at ${preview.created.scheduledTime} (${preview.created.date})"
+        } else {
+            "to Time Blocking pool"
+        }
+        // Keep alarms untouched unless user explicitly adds a reminder in Time Blocking
+        updateState(rescheduleAlarms = false, toast = "Scheduled '${sys.name}' $slotLabel") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val liveRes = TimeBlockLifecycleEngine.createTimeBlockTask(
+                existingTasks = tbState.tasks,
+                input = input,
+                todayStr = today,
+                nowMinutes = nowMinutes,
+                nowMs = nowMs
+            )
+            val synced = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = liveRes.tasks), s, nowMs)
+            val updatedSystems = synced.systems.orEmpty().map { item ->
+                if (item.id == systemId) {
+                    item.copy(
+                        linkedTimeBlockIds = (item.linkedTimeBlockIds + liveRes.created.id).distinct(),
+                        updatedAt = nowMs
+                    )
+                } else item
+            }
+            synced.copy(systems = updatedSystems)
+        }
+        return preview.created.id
     }
 
     // === UNIVERSAL QUICK ADD ===

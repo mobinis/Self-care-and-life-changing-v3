@@ -736,4 +736,200 @@ object LifeSystemEngine {
         "What single small adjustment would make next week easier?",
         "What counts as enough during a hard week?"
     )
+
+    data class LifeSystemValidation(
+        val valid: Boolean,
+        val nameError: String? = null,
+        val minError: String? = null,
+        val stdError: String? = null
+    )
+
+    data class DailySystemsCheckInSummary(
+        val totalActiveToday: Int,
+        val keptAliveToday: Int,
+        val standardDoneToday: Int,
+        val remainingCount: Int,
+        val recoveryCount: Int,
+        val pausedTodayCount: Int,
+        val allKeptAlive: Boolean
+    )
+
+    fun validateLifeSystemDraft(
+        name: String,
+        minTitle: String,
+        stdTitle: String
+    ): LifeSystemValidation {
+        val cleanName = name.trim()
+        val cleanMin = minTitle.trim()
+        val cleanStd = stdTitle.trim()
+        val nameErr = when {
+            cleanName.isEmpty() -> "Enter a Life System name."
+            cleanName.length > 80 -> "System name must be 80 characters or less."
+            else -> null
+        }
+        val minErr = when {
+            cleanMin.isEmpty() -> "Enter a minimum hard-day action."
+            cleanMin.length > 140 -> "Minimum action must be 140 characters or less."
+            else -> null
+        }
+        val stdErr = when {
+            cleanStd.isEmpty() -> "Enter a standard normal-day action."
+            cleanStd.length > 140 -> "Standard action must be 140 characters or less."
+            else -> null
+        }
+        return LifeSystemValidation(
+            valid = nameErr == null && minErr == null && stdErr == null,
+            nameError = nameErr,
+            minError = minErr,
+            stdError = stdErr
+        )
+    }
+
+    fun formatActiveWeekdaysSummary(activeWeekdays: List<Int>?): String {
+        val normalized = activeWeekdays?.filter { it in 0..6 }?.distinct()?.sorted().orEmpty()
+        if (normalized.isEmpty() || normalized.size == 7) return "Daily"
+        if (normalized == listOf(1, 2, 3, 4, 5)) return "Weekdays"
+        if (normalized == listOf(0, 6)) return "Weekends"
+        val names = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+        return normalized.joinToString(", ") { names[it] }
+    }
+
+    fun computeNextReviewDate(
+        cadence: String,
+        todayStr: String = DateTimeUtils.todayStr()
+    ): String {
+        val daysAhead = if (cadence == "monthly") 28 else 7
+        return DateTimeUtils.addDays(todayStr, daysAhead)
+    }
+
+    fun isReviewDue(
+        system: LifeSystem,
+        todayStr: String = DateTimeUtils.todayStr(),
+        nowMs: Long = System.currentTimeMillis()
+    ): Boolean {
+        if (system.status != "active") return false
+        val next = system.nextReviewDate?.trim()
+        if (!next.isNullOrEmpty()) {
+            return next <= todayStr
+        }
+        val last = system.lastReviewedAt ?: return true
+        val thresholdDays = if (system.reviewCadence == "monthly") 28L else 7L
+        val elapsedDays = (nowMs - last) / 86_400_000L
+        return elapsedDays >= thresholdDays
+    }
+
+    fun applySystemReviewUpdate(
+        system: LifeSystem,
+        updatedMinTitle: String? = null,
+        updatedTrigger: String? = null,
+        updatedRecoveryAction: String? = null,
+        nextPrompt: String? = null,
+        todayStr: String = DateTimeUtils.todayStr(),
+        nowMs: Long = System.currentTimeMillis()
+    ): LifeSystem {
+        val nextMin = updatedMinTitle?.trim()?.takeIf { it.isNotEmpty() }?.let { title ->
+            system.minimum.copy(title = title)
+        } ?: system.minimum
+        return system.copy(
+            minimum = nextMin,
+            trigger = if (updatedTrigger != null) updatedTrigger.trim().takeIf { it.isNotEmpty() } else system.trigger,
+            recoveryAction = if (updatedRecoveryAction != null) updatedRecoveryAction.trim().takeIf { it.isNotEmpty() } else system.recoveryAction,
+            weeklyReviewPrompt = if (nextPrompt != null) nextPrompt.trim().takeIf { it.isNotEmpty() } else system.weeklyReviewPrompt,
+            lastReviewedAt = nowMs,
+            nextReviewDate = computeNextReviewDate(system.reviewCadence, todayStr),
+            updatedAt = nowMs
+        )
+    }
+
+    fun computeDailySystemsCheckIn(
+        systems: List<LifeSystem>,
+        state: AppState,
+        todayStr: String = DateTimeUtils.todayStr(),
+        isLowEnergy: Boolean = false,
+        isMvd: Boolean = false,
+        currentTime: String = DateTimeUtils.nowTimeStr()
+    ): DailySystemsCheckInSummary {
+        val summaries = computeAllSystemSummaries(
+            systems = systems,
+            state = state,
+            targetDateStr = todayStr,
+            isLowEnergy = isLowEnergy,
+            isMvd = isMvd,
+            currentTime = currentTime
+        )
+        val activeToday = systems.filter { it.status == "active" && isSystemActiveOnDate(it, todayStr) }
+        val pausedToday = systems.count { it.status == "paused" && it.isVisibleToday }
+        val keptAlive = activeToday.count { sys ->
+            when (summaries[sys.id]?.status) {
+                SystemComputedStatus.MINIMUM_KEPT_ALIVE,
+                SystemComputedStatus.STANDARD_COMPLETED,
+                SystemComputedStatus.STRETCH_AVAILABLE -> true
+                else -> false
+            }
+        }
+        val standardDone = activeToday.count { sys ->
+            when (summaries[sys.id]?.status) {
+                SystemComputedStatus.STANDARD_COMPLETED,
+                SystemComputedStatus.STRETCH_AVAILABLE -> true
+                else -> false
+            }
+        }
+        val recoveryCount = activeToday.count { sys ->
+            summaries[sys.id]?.status == SystemComputedStatus.RECOVERY_AVAILABLE ||
+                summaries[sys.id]?.status == SystemComputedStatus.NEEDS_ADJUSTMENT
+        }
+        val remaining = (activeToday.size - keptAlive).coerceAtLeast(0)
+        return DailySystemsCheckInSummary(
+            totalActiveToday = activeToday.size,
+            keptAliveToday = keptAlive,
+            standardDoneToday = standardDone,
+            remainingCount = remaining,
+            recoveryCount = recoveryCount,
+            pausedTodayCount = pausedToday,
+            allKeptAlive = activeToday.isNotEmpty() && remaining == 0
+        )
+    }
+
+    fun buildSuggestedTimeBlockInput(
+        system: LifeSystem,
+        targetDateStr: String = DateTimeUtils.todayStr(),
+        placement: QuickPlacement? = null,
+        scheduledTimeOverride: String? = null,
+        durationMinutes: Int = 25
+    ): QuickCreateBlockInput {
+        val defaultSlot = when (system.preferredTime) {
+            "morning" -> "08:30"
+            "afternoon" -> "14:00"
+            "evening" -> "19:30"
+            else -> null
+        }
+        val resolvedStart = scheduledTimeOverride?.trim()?.takeIf { it.matches(Regex("^\\d{2}:\\d{2}$")) }
+            ?: defaultSlot
+        val resolvedPlacement = placement ?: when {
+            resolvedStart != null -> QuickPlacement.SPECIFIC_TIME
+            else -> QuickPlacement.NEXT_FREE
+        }
+        val areaLower = system.area?.trim()?.lowercase().orEmpty()
+        val category = when {
+            areaLower.contains("learn") || areaLower.contains("study") -> "study"
+            areaLower.contains("body") || areaLower.contains("health") || areaLower.contains("move") -> "fitness"
+            areaLower.contains("care") || areaLower.contains("rest") -> "recovery"
+            areaLower.contains("work") || areaLower.contains("build") -> "deep-work"
+            else -> "wellness"
+        }
+        val cleanAction = system.standard.title.trim().ifBlank { system.minimum.title }
+        return QuickCreateBlockInput(
+            title = "${system.icon} ${system.name}: $cleanAction".take(90),
+            date = targetDateStr,
+            durationMinutes = durationMinutes.coerceIn(10, 180),
+            placement = resolvedPlacement,
+            startTime = if (resolvedPlacement == QuickPlacement.SPECIFIC_TIME) resolvedStart else null,
+            category = category,
+            energy = if (durationMinutes <= 15) "low" else "medium",
+            notes = "Minimum fallback: ${system.minimum.title}",
+            linkedSystemId = system.id,
+            reminderEnabled = false,
+            hardAlarmEnabled = false
+        )
+    }
 }

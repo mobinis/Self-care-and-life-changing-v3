@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -67,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -86,6 +88,8 @@ import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.TimeBlockingAnalytics
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.theme.CairnInkLight
+import com.selfcarehero.nativeapp.ui.theme.CairnPaperDarkInk
 import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
 import com.selfcarehero.nativeapp.ui.theme.CairnTimeAlertRed
 import com.selfcarehero.nativeapp.ui.theme.parseHexColorOrNull
@@ -1097,6 +1101,14 @@ private fun GoogleCalendarGridCompose(
                             color = if (isDone) blockColor.copy(alpha = 0.22f) else blockColor.copy(alpha = 0.86f),
                             border = BorderStroke(1.dp, blockColor)
                         ) {
+                            val blockInkColor = if (isDone) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else if (blockColor.luminance() > 0.45f) {
+                                CairnInkLight
+                            } else {
+                                CairnPaperDarkInk
+                            }
+                            val blockActionMinSize = if (blockH >= 48.dp) 48.dp else 32.dp
                             Row(
                                 modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 3.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1107,7 +1119,7 @@ private fun GoogleCalendarGridCompose(
                                         text = "${lb.task.scheduledTime} ${lb.task.title}",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isDone) MaterialTheme.colorScheme.onSurface else Color.White,
+                                        color = blockInkColor,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
@@ -1116,16 +1128,22 @@ private fun GoogleCalendarGridCompose(
                                         Text(
                                             text = "${lb.task.estimatedDurationMinutes}m ${if (lb.task.hardAlarmEnabled == true) "🔥" else ""}",
                                             fontSize = 9.sp,
-                                            color = if (isDone) MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.88f)
+                                            color = if (isDone) MaterialTheme.colorScheme.onSurfaceVariant else blockInkColor.copy(alpha = 0.88f)
                                         )
                                     }
                                 }
                                 Row {
-                                    IconButton(onClick = { onEditTask(lb.task) }, modifier = Modifier.size(22.dp)) {
-                                        Icon(Icons.Default.Edit, contentDescription = "Edit", tint = if (isDone) MaterialTheme.colorScheme.onSurface else Color.White, modifier = Modifier.size(13.dp))
+                                    IconButton(
+                                        onClick = { onEditTask(lb.task) },
+                                        modifier = Modifier.sizeIn(minWidth = blockActionMinSize, minHeight = blockActionMinSize)
+                                    ) {
+                                        Icon(Icons.Default.Edit, contentDescription = "Edit block ${lb.task.title}", tint = blockInkColor, modifier = Modifier.size(14.dp))
                                     }
-                                    IconButton(onClick = { onStartFocus(lb.task) }, modifier = Modifier.size(22.dp)) {
-                                        Icon(Icons.Default.PlayArrow, contentDescription = "Focus", tint = if (isDone) MaterialTheme.colorScheme.onSurface else Color.White, modifier = Modifier.size(14.dp))
+                                    IconButton(
+                                        onClick = { onStartFocus(lb.task) },
+                                        modifier = Modifier.sizeIn(minWidth = blockActionMinSize, minHeight = blockActionMinSize)
+                                    ) {
+                                        Icon(Icons.Default.PlayArrow, contentDescription = "Start focus on ${lb.task.title}", tint = blockInkColor, modifier = Modifier.size(15.dp))
                                     }
                                 }
                             }
@@ -1140,7 +1158,7 @@ private fun GoogleCalendarGridCompose(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(color = CairnTimeAlertRed, shape = RoundedCornerShape(4.dp)) {
-                                Text("NOW", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                                Text("NOW", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = CairnPaperDarkInk, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
                             }
                             Box(modifier = Modifier.weight(1f).height(2.dp).background(CairnTimeAlertRed))
                         }
@@ -1300,8 +1318,8 @@ private fun CalendarSubViewSection(
                                 color = if (dIso == selectedDate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
                             ) {
                                 Column(modifier = Modifier.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("${date.dayOfMonth}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (dIso == selectedDate) Color.White else MaterialTheme.colorScheme.onSurface)
-                                    Text(if (count > 0) "${count}b" else "·", fontSize = 9.sp, color = if (dIso == selectedDate) Color.White else MaterialTheme.colorScheme.primary)
+                                    Text("${date.dayOfMonth}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (dIso == selectedDate) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                                    Text(if (count > 0) "${count}b" else "·", fontSize = 9.sp, color = if (dIso == selectedDate) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary)
                                 }
                             }
                         }
@@ -1384,7 +1402,7 @@ private fun TimeBlockingWeeklyHeatmapCard(tasks: List<TimeBlockTask>, selectedDa
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = alpha)),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (mins > 0) Text("${mins}", fontSize = 8.sp, color = if (alpha > 0.5f) Color.White else MaterialTheme.colorScheme.onSurface)
+                        if (mins > 0) Text("${mins}", fontSize = 8.sp, color = if (alpha > 0.5f) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }
@@ -1406,8 +1424,8 @@ fun MetricMiniPill(label: String, value: String, modifier: Modifier = Modifier) 
 private fun IdeaPullRow(title: String, minutes: Int, onAutoSchedule: (String) -> Unit) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        OutlinedButton(onClick = { onAutoSchedule(title) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
-            Text("Schedule ${minutes}m", fontSize = 10.sp)
+        OutlinedButton(onClick = { onAutoSchedule(title) }, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
+            Text("Schedule ${minutes}m", fontSize = 11.sp)
         }
     }
 }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,7 +45,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
@@ -97,26 +105,54 @@ fun InsightsScreen(
         // 1. Header + Horizon Filter + Quick Screen Jumps
         item {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Insights & Resilience Analytics", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = "Insights & Resilience Analytics",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.semantics { heading() }
+                    )
                     Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(7 to "7d", 14 to "14d", 30 to "30d", 90 to "90d", 365 to "All").forEach { (d, label) ->
-                            FilterChip(selected = horizonDays == d, onClick = { horizonDays = d }, label = { Text(label, fontSize = 11.sp) })
+                            val active = horizonDays == d
+                            FilterChip(
+                                selected = active,
+                                onClick = { horizonDays = d },
+                                label = { Text(label, fontSize = 11.sp, maxLines = 1) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .semantics {
+                                        role = Role.Tab
+                                        selected = active
+                                    }
+                            )
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { onNavigate(SanctuaryRoute.REFLECT) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
-                            Text("Reflect", fontSize = 11.sp)
+                        OutlinedButton(
+                            onClick = { onNavigate(SanctuaryRoute.REFLECT) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                        ) {
+                            Text("Reflect", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        OutlinedButton(onClick = { onNavigate(SanctuaryRoute.URGE) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
-                            Text("Urges", fontSize = 11.sp)
+                        OutlinedButton(
+                            onClick = { onNavigate(SanctuaryRoute.URGE) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                        ) {
+                            Text("Urges", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        OutlinedButton(onClick = { onNavigate(SanctuaryRoute.REMINDERS) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
-                            Text("Alarms", fontSize = 11.sp)
+                        OutlinedButton(
+                            onClick = { onNavigate(SanctuaryRoute.REMINDERS) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                        ) {
+                            Text("Alarms", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -177,7 +213,18 @@ fun InsightsScreen(
                     "deep" to "Mood & Skills",
                     "execution" to "Planned vs Actual"
                 ).forEach { (id, label) ->
-                    FilterChip(selected = subTab == id, onClick = { subTab = id }, label = { Text(label, fontSize = 11.sp) })
+                    val active = subTab == id
+                    FilterChip(
+                        selected = active,
+                        onClick = { subTab = id },
+                        label = { Text(label, fontSize = 11.sp, maxLines = 1) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .semantics {
+                                role = Role.Tab
+                                selected = active
+                            }
+                    )
                 }
             }
         }
@@ -188,6 +235,12 @@ fun InsightsScreen(
                 val primaryColor = MaterialTheme.colorScheme.primary
                 val guideColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
                 val weakestAxis = radar.dimensions.minByOrNull { it.score }
+                val ringPath = remember { Path() }
+                val dataPath = remember { Path() }
+                val radarSummary = remember(radar) {
+                    "5-axis pillar balance radar. Dominant: ${radar.dominantAxis}. Symmetry ${radar.overallSymmetryScore}%. " +
+                        radar.dimensions.joinToString(", ") { "${it.label} ${it.score} out of 100" }
+                }
 
                 SanctuarySectionCard(title = "5-AXIS PILLAR BALANCE RADAR") {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -196,14 +249,18 @@ fun InsightsScreen(
                     }
 
                     Box(modifier = Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
-                        Canvas(modifier = Modifier.size(210.dp)) {
+                        Canvas(
+                            modifier = Modifier
+                                .size(210.dp)
+                                .semantics { contentDescription = radarSummary }
+                        ) {
                             val center = Offset(size.width / 2f, size.height / 2f)
                             val radius = min(size.width, size.height) * 0.42f
                             val count = radar.dimensions.size.coerceAtLeast(3)
 
                             // Concentric pentagon rings
                             listOf(0.25f, 0.5f, 0.75f, 1.0f).forEach { scale ->
-                                val ringPath = Path()
+                                ringPath.reset()
                                 for (i in 0 until count) {
                                     val angle = (i * 2.0 * PI / count) - PI / 2.0
                                     val pt = Offset(
@@ -231,7 +288,7 @@ fun InsightsScreen(
                             }
 
                             // Data polygon (zero-baseline floor 0.03f so unlogged axes stay near origin)
-                            val dataPath = Path()
+                            dataPath.reset()
                             radar.dimensions.forEachIndexed { idx, dim ->
                                 val frac = (dim.score / 100f).coerceIn(0.03f, 1f)
                                 val angle = (idx * 2.0 * PI / count) - PI / 2.0
@@ -272,7 +329,8 @@ fun InsightsScreen(
                                     onClick = {
                                         viewModel.selectGrowthHub(GrowthHub.DOMAINS)
                                         onNavigate(SanctuaryRoute.GROWTH)
-                                    }
+                                    },
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
                                     Text("Rebalance Focus", fontSize = 11.sp)
                                 }
@@ -304,9 +362,12 @@ fun InsightsScreen(
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(32.dp)
+                                            .height(34.dp)
                                             .clip(RoundedCornerShape(8.dp))
-                                            .background(cellColor),
+                                            .background(cellColor)
+                                            .semantics(mergeDescendants = true) {
+                                                contentDescription = "${day.date}, consistency intensity ${day.intensity} of 3"
+                                            },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
@@ -384,24 +445,59 @@ fun InsightsScreen(
                         val maxMins = max(60, execution.dailySeries.maxOfOrNull { max(it.plannedMinutes, it.actualMinutes) } ?: 60)
                         val primaryColor = MaterialTheme.colorScheme.primary
                         val outlineColor = MaterialTheme.colorScheme.outline
-                        Canvas(modifier = Modifier.fillMaxWidth().height(110.dp)) {
-                            val cols = execution.dailySeries.size.coerceAtLeast(1)
-                            val colW = size.width / cols
-                            execution.dailySeries.forEachIndexed { idx, pt ->
-                                val x = idx * colW + colW * 0.15f
-                                val w = colW * 0.32f
-                                val pH = (pt.plannedMinutes.toFloat() / maxMins) * size.height * 0.9f
-                                val aH = (pt.actualMinutes.toFloat() / maxMins) * size.height * 0.9f
-                                drawRect(
-                                    color = outlineColor,
-                                    topLeft = Offset(x, size.height - pH),
-                                    size = androidx.compose.ui.geometry.Size(w, pH)
-                                )
-                                drawRect(
-                                    color = primaryColor,
-                                    topLeft = Offset(x + w + 2f, size.height - aH),
-                                    size = androidx.compose.ui.geometry.Size(w, aH)
-                                )
+                        if (execution.totalPlannedMinutes == 0 && execution.totalActualMinutes == 0) {
+                            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        "No time blocks logged in this window yet. Plan blocks in Time Blocking to compare planned vs actual execution.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    OutlinedButton(
+                                        onClick = { onNavigate(SanctuaryRoute.TIME_BLOCK) },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Text("Open Time Blocking")
+                                    }
+                                }
+                            }
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(modifier = Modifier.size(10.dp).background(outlineColor, RoundedCornerShape(2.dp)))
+                                    Text("Planned", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(modifier = Modifier.size(10.dp).background(primaryColor, RoundedCornerShape(2.dp)))
+                                    Text("Actual Completed", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(110.dp)
+                                    .semantics {
+                                        contentDescription = "Planned versus actual execution bar chart over $horizonDays days: ${execution.totalPlannedMinutes} minutes planned, ${execution.totalActualMinutes} minutes actual, ${execution.completionRatePercent}% completion."
+                                    }
+                            ) {
+                                val cols = execution.dailySeries.size.coerceAtLeast(1)
+                                val colW = size.width / cols
+                                execution.dailySeries.forEachIndexed { idx, pt ->
+                                    val x = idx * colW + colW * 0.15f
+                                    val w = colW * 0.32f
+                                    val pH = (pt.plannedMinutes.toFloat() / maxMins) * size.height * 0.9f
+                                    val aH = (pt.actualMinutes.toFloat() / maxMins) * size.height * 0.9f
+                                    drawRect(
+                                        color = outlineColor,
+                                        topLeft = Offset(x, size.height - pH),
+                                        size = androidx.compose.ui.geometry.Size(w, pH)
+                                    )
+                                    drawRect(
+                                        color = primaryColor,
+                                        topLeft = Offset(x + w + 2f, size.height - aH),
+                                        size = androidx.compose.ui.geometry.Size(w, aH)
+                                    )
+                                }
                             }
                         }
                     }

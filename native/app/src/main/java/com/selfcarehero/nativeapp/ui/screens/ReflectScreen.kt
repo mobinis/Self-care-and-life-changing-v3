@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -41,9 +42,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -116,9 +125,9 @@ fun ReflectScreen(
     var reviewWizardType by remember { mutableStateOf<String?>(null) }
     var reviewPinGateFor by remember { mutableStateOf<String?>(null) }
 
-    var deedTarget by remember { mutableStateOf("others") }
-    var deedText by remember { mutableStateOf("") }
-    var recallIdx by remember { mutableIntStateOf(0) }
+    var deedTarget by rememberSaveable { mutableStateOf("others") }
+    var deedText by rememberSaveable { mutableStateOf("") }
+    var recallIdx by rememberSaveable { mutableIntStateOf(0) }
 
     val moods = listOf(
         Triple(0, "😞", "Difficult"),
@@ -143,7 +152,18 @@ fun ReflectScreen(
                         "recall" to "Recall Deck",
                         "kindness" to "Kindness"
                     ).forEach { (id, label) ->
-                        FilterChip(selected = subTab == id, onClick = { subTab = id }, label = { Text(label, fontSize = 11.sp) })
+                        val active = subTab == id
+                        FilterChip(
+                            selected = active,
+                            onClick = { subTab = id },
+                            label = { Text(label, fontSize = 11.sp, maxLines = 1) },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .semantics {
+                                    role = Role.Tab
+                                    selected = active
+                                }
+                        )
                     }
                 }
             }
@@ -155,18 +175,28 @@ fun ReflectScreen(
                     SanctuarySectionCard(title = "DAILY MOOD CHECK-IN") {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             moods.forEach { (lvl, em, lbl) ->
+                                val isMoodSelected = mood == lvl
                                 Surface(
-                                    modifier = Modifier.weight(1f).heightIn(min = 56.dp).clickable {
-                                        mood = lvl
-                                        viewModel.saveJournalEntry("Mood check-in: $lbl", lvl, listOf("#mood_checkin"))
-                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 56.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable(role = Role.RadioButton) {
+                                            mood = lvl
+                                            viewModel.saveJournalEntry("Mood check-in: $lbl", lvl, listOf("#mood_checkin"))
+                                        }
+                                        .semantics(mergeDescendants = true) {
+                                            role = Role.RadioButton
+                                            selected = isMoodSelected
+                                            contentDescription = "Mood $lbl"
+                                        },
                                     shape = RoundedCornerShape(14.dp),
-                                    color = if (mood == lvl) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                    border = BorderStroke(1.dp, if (mood == lvl) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                                    color = if (isMoodSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                    border = BorderStroke(1.dp, if (isMoodSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
                                 ) {
                                     Column(modifier = Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(em, fontSize = 20.sp)
-                                        Text(lbl, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text(lbl, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -271,6 +301,7 @@ fun ReflectScreen(
                                                         }
                                                     }
                                                 },
+                                                modifier = Modifier.heightIn(min = 48.dp),
                                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                                             ) {
                                                 Text("Insert Reframe", fontSize = 11.sp)
@@ -288,8 +319,12 @@ fun ReflectScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = onOpenBreathPacer, modifier = Modifier.weight(1f)) { Text("Breath Pacer") }
-                            OutlinedButton(onClick = { onNavigate(SanctuaryRoute.URGE) }, modifier = Modifier.weight(1f)) { Text("Urge Surfing") }
+                            OutlinedButton(onClick = onOpenBreathPacer, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                Text("Breath Pacer", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            OutlinedButton(onClick = { onNavigate(SanctuaryRoute.URGE) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                Text("Urge Surfing", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                         Button(
                             onClick = {
@@ -301,7 +336,7 @@ fun ReflectScreen(
                                 }
                             },
                             enabled = entryText.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         ) {
                             Text("Save Reflection (+20 XP, +2 coins)")
                         }
@@ -322,7 +357,10 @@ fun ReflectScreen(
                                         }
                                         Text(j.t, style = MaterialTheme.typography.bodySmall)
                                         if (!j.timeBlockingSessionDate.isNullOrBlank()) {
-                                            OutlinedButton(onClick = { onNavigate(SanctuaryRoute.TIME_BLOCK) }) {
+                                            OutlinedButton(
+                                                onClick = { onNavigate(SanctuaryRoute.TIME_BLOCK) },
+                                                modifier = Modifier.heightIn(min = 48.dp)
+                                            ) {
                                                 Text("Open Time Block (${j.timeBlockingSessionDate})", fontSize = 11.sp)
                                             }
                                         }
@@ -349,8 +387,8 @@ fun ReflectScreen(
                                         reviewWizardType = "weekly"
                                     }
                                 },
-                                modifier = Modifier.weight(1f)
-                            ) { Text("Start Weekly Review") }
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text("Start Weekly Review", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             OutlinedButton(
                                 onClick = {
                                     if (appState.pinLockEnabled && appState.lockReviews == true && !isUnlocked && appState.pinHash.isNotBlank()) {
@@ -359,8 +397,8 @@ fun ReflectScreen(
                                         reviewWizardType = "monthly"
                                     }
                                 },
-                                modifier = Modifier.weight(1f)
-                            ) { Text("Monthly Audit") }
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text("Monthly Audit", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                         HorizontalDivider()
                         val clipboard = LocalClipboardManager.current
@@ -380,7 +418,8 @@ fun ReflectScreen(
                                                 clipboard.setText(AnnotatedString(md))
                                                 viewModel.showToast("Copied review Markdown to clipboard")
                                             },
-                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                                            modifier = Modifier.heightIn(min = 48.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                         ) { Text("Copy MD", fontSize = 11.sp) }
                                     }
                                     Text("Vitality: ${rev.vitalityRating ?: "-"}/5 • Wins: ${rev.winsText}", style = MaterialTheme.typography.bodySmall)
@@ -399,7 +438,10 @@ fun ReflectScreen(
                         FRANKLIN_VIRTUES.forEach { v ->
                             val isOn = todayVirtues[v.key] == true
                             Surface(
-                                modifier = Modifier.fillMaxWidth().clickable { viewModel.toggleVirtue(v.key) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 56.dp)
+                                    .clickable { viewModel.toggleVirtue(v.key) },
                                 shape = RoundedCornerShape(14.dp),
                                 color = if (isOn) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                                 border = BorderStroke(1.dp, if (isOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
@@ -434,14 +476,14 @@ fun ReflectScreen(
                                 Text(current.question, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().padding(14.dp))
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                OutlinedButton(onClick = { recallIdx = (recallIdx + 1) % prompts.size }, modifier = Modifier.weight(1f)) {
-                                    Text("Next Prompt")
+                                OutlinedButton(onClick = { recallIdx = (recallIdx + 1) % prompts.size }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                    Text("Next Prompt", maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 Button(onClick = {
                                     entryText = "${current.question}\n\n"
                                     subTab = "journal"
-                                }, modifier = Modifier.weight(1f)) {
-                                    Text("Answer in Journal")
+                                }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                    Text("Answer in Journal", maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -453,8 +495,8 @@ fun ReflectScreen(
                 item {
                     SanctuarySectionCard(title = "KINDNESS & GOOD DEEDS") {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = deedTarget == "others", onClick = { deedTarget = "others" }, label = { Text("For Others") })
-                            FilterChip(selected = deedTarget == "self", onClick = { deedTarget = "self" }, label = { Text("For Self") })
+                            FilterChip(selected = deedTarget == "others", onClick = { deedTarget = "others" }, label = { Text("For Others") }, modifier = Modifier.heightIn(min = 48.dp))
+                            FilterChip(selected = deedTarget == "self", onClick = { deedTarget = "self" }, label = { Text("For Self") }, modifier = Modifier.heightIn(min = 48.dp))
                         }
                         OutlinedTextField(value = deedText, onValueChange = { deedText = it }, label = { Text("Describe the kind action...") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                         Button(
@@ -465,7 +507,7 @@ fun ReflectScreen(
                                 }
                             },
                             enabled = deedText.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         ) { Text("Record Good Deed (+15 XP)") }
                         appState.goodDeeds.take(6).forEach { gd ->
                             Text("• [${gd.d} • ${gd.target}] ${gd.text}", style = MaterialTheme.typography.bodySmall)
@@ -531,13 +573,18 @@ private fun ReviewWizardDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .padding(18.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
                     text = "${periodType.replaceFirstChar { it.uppercase() }} Review (Step $step/4)",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.semantics { heading() }
                 )
                 when (step) {
                     1 -> {
@@ -556,7 +603,7 @@ private fun ReviewWizardDialog(
                                 FilterChip(selected = on, onClick = { selectedTags = if (on) selectedTags - t else selectedTags + t }, label = { Text(t, fontSize = 11.sp) })
                             }
                         }
-                        OutlinedButton(onClick = { showSystemPrompts = !showSystemPrompts }, modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { showSystemPrompts = !showSystemPrompts }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                             Text(if (showSystemPrompts) "Hide Life System Prompts" else "Show Life System Reflection Prompts")
                         }
                         if (showSystemPrompts) {
@@ -581,7 +628,7 @@ private fun ReviewWizardDialog(
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { if (step > 1) step-- else onDismiss() }, modifier = Modifier.weight(1f)) {
+                    OutlinedButton(onClick = { if (step > 1) step-- else onDismiss() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                         Text(if (step > 1) "Back" else "Cancel")
                     }
                     Button(
@@ -589,7 +636,7 @@ private fun ReviewWizardDialog(
                             if (step < 4) step++
                             else onComplete(wins.ifBlank { "Steady period progress" }, selectedTags, frictionNotes, vitality, commitments)
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) { Text(if (step < 4) "Next" else "Seal & Earn") }
                 }
             }
