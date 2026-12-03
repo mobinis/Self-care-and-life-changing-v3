@@ -113,7 +113,8 @@ import { getReliableCurrentMinutes } from '../../utils/networkTime';
 import { TimeReviewPanel, TimeWeekPanel } from './TimeBlockingReviewAndWeek';
 import { BetaTimeBlockAgenda } from './BetaTimeBlockAgenda';
 
-type MainViewTab = 'today' | 'timeline' | 'review' | 'week';
+type MainViewTab = 'now' | 'plan' | 'review';
+type ReviewScopeTab = 'day' | 'week';
 
 export const TimeBlockingView: React.FC = () => {
   const {
@@ -134,7 +135,8 @@ export const TimeBlockingView: React.FC = () => {
   const isLowEnergy = Boolean(mvdModeEnabled || appState.lowEnergyMode);
   const [state, setState] = useState<TimeBlockingState>(() => loadTimeBlockingState(appState));
   const [selectedDate, setSelectedDate] = useState<string>(getTodayStr());
-  const [activeTab, setActiveTab] = useState<MainViewTab>('today');
+  const [activeTab, setActiveTab] = useState<MainViewTab>('now');
+  const [reviewScope, setReviewScope] = useState<ReviewScopeTab>('day');
   const [isToolsDrawerOpen, setIsToolsDrawerOpen] = useState<boolean>(false);
   const [isTaskDrawerOpen, setIsTaskDrawerOpen] = useState<boolean>(true);
   const [isScheduleSettingsOpen, setIsScheduleSettingsOpen] = useState<boolean>(false);
@@ -1246,37 +1248,37 @@ export const TimeBlockingView: React.FC = () => {
             <button
               type="button"
               role="tab"
-              aria-selected={activeTab === 'today'}
+              aria-selected={activeTab === 'now'}
               onClick={() => {
                 soundManager.playChime('click');
-                setActiveTab('today');
+                setActiveTab('now');
               }}
               className={`px-3 py-2 min-h-[44px] rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 ${
-                activeTab === 'today'
+                activeTab === 'now'
                   ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
                   : 'text-[var(--text-2)] hover:text-[var(--text)]'
               }`}
             >
               <List className="w-3.5 h-3.5 stroke-[1.75]" />
-              <span>Today</span>
+              <span>Now</span>
             </button>
 
             <button
               type="button"
               role="tab"
-              aria-selected={activeTab === 'timeline'}
+              aria-selected={activeTab === 'plan'}
               onClick={() => {
                 soundManager.playChime('click');
-                setActiveTab('timeline');
+                setActiveTab('plan');
               }}
               className={`px-3 py-2 min-h-[44px] rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 ${
-                activeTab === 'timeline'
+                activeTab === 'plan'
                   ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
                   : 'text-[var(--text-2)] hover:text-[var(--text)]'
               }`}
             >
               <CalendarIcon className="w-3.5 h-3.5 stroke-[1.75]" />
-              <span>Timeline</span>
+              <span>Plan</span>
             </button>
 
             <button
@@ -1296,48 +1298,46 @@ export const TimeBlockingView: React.FC = () => {
               <BarChart3 className="w-3.5 h-3.5 stroke-[1.75]" />
               <span>Review</span>
             </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'week'}
-              onClick={() => {
-                soundManager.playChime('click');
-                setActiveTab('week');
-              }}
-              className={`px-3 py-2 min-h-[44px] rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 ${
-                activeTab === 'week'
-                  ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
-                  : 'text-[var(--text-2)] hover:text-[var(--text)]'
-              }`}
-            >
-              <CalendarIcon className="w-3.5 h-3.5 stroke-[1.75]" />
-              <span>Week</span>
-            </button>
           </div>
 
-          {/* Action CTAs: Clean Tools Disclosure on Today tab; Sync + Add Block on Timeline */}
+          {/* Action CTAs: Log past time + Tools Disclosure on Now tab; Sync + Add Block on Plan */}
           <div className="flex items-center justify-end gap-2 shrink-0">
-            {activeTab === 'today' && !isLowEnergy && (
-              <button
-                type="button"
-                onClick={() => {
-                  soundManager.playChime('click');
-                  setIsToolsDrawerOpen(prev => !prev);
-                }}
-                aria-expanded={isToolsDrawerOpen}
-                className={`px-3 py-2 min-h-[44px] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors border whitespace-nowrap ${
-                  isToolsDrawerOpen
-                    ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] font-semibold'
-                    : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
-                }`}
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5 stroke-[1.75]" />
-                <span>Tools</span>
-              </button>
+            {activeTab === 'now' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playChime('click');
+                    setIsUnplannedModalOpen(true);
+                  }}
+                  className="px-3 py-2 min-h-[44px] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors border border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text)] hover:border-[var(--line-strong)] whitespace-nowrap"
+                >
+                  <Clock className="w-3.5 h-3.5 stroke-[1.75]" />
+                  <span>Log past time</span>
+                </button>
+
+                {!isLowEnergy && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundManager.playChime('click');
+                      setIsToolsDrawerOpen(prev => !prev);
+                    }}
+                    aria-expanded={isToolsDrawerOpen}
+                    className={`px-3 py-2 min-h-[44px] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors border whitespace-nowrap ${
+                      isToolsDrawerOpen
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] font-semibold'
+                        : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5 stroke-[1.75]" />
+                    <span>Tools</span>
+                  </button>
+                )}
+              </>
             )}
 
-            {activeTab === 'timeline' && (
+            {activeTab === 'plan' && (
               <>
                 <button
                   type="button"
@@ -1348,7 +1348,7 @@ export const TimeBlockingView: React.FC = () => {
                       handleForceSyncWithSystem();
                     } else {
                       soundManager.playChime('click');
-                      showToast('Timeline live clock sync paused');
+                      showToast('Plan live clock sync paused');
                     }
                   }}
                   className={`px-3 py-2 min-h-[44px] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors border whitespace-nowrap tabular-nums ${
@@ -1385,11 +1385,20 @@ export const TimeBlockingView: React.FC = () => {
           </div>
         </div>
 
-        {/* Tier 2: Date Stepper (timeline only), Category Filter & Secondary Tools (shown in Timeline or when Tools expanded in Today) */}
-        {(activeTab === 'timeline' || (activeTab === 'today' && isToolsDrawerOpen && !isLowEnergy)) && (
+        {/* Hybrid Mode Subtitle */}
+        <p className="text-[11px] text-[var(--text-2)] px-1">
+          {activeTab === 'now'
+            ? 'Now-first Practice Rail · One focal action at a time'
+            : activeTab === 'plan'
+            ? 'Flexible Day Rail · Shape today without pressure'
+            : 'Honest Review Ledger · Planned vs. what actually happened'}
+        </p>
+
+        {/* Tier 2: Date Stepper (Plan only), Category Filter & Secondary Tools (shown in Plan or when Tools expanded in Now) */}
+        {(activeTab === 'plan' || (activeTab === 'now' && isToolsDrawerOpen && !isLowEnergy)) && (
           <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-[var(--line)]">
-            {/* Date Stepper Controls (Timeline mode) */}
-            {activeTab === 'timeline' && (
+            {/* Date Stepper Controls (Plan mode) */}
+            {activeTab === 'plan' && (
               <div className="flex items-center gap-1 bg-[var(--surface-sunken)] p-1 rounded-lg border border-[var(--line)] shrink-0">
                 <button
                   type="button"
@@ -1762,8 +1771,8 @@ export const TimeBlockingView: React.FC = () => {
           </div>
         )}
 
-        {/* 2. Unified Planned vs Actual Summary Strip with Unplanned Logging (shown for non-agenda timeline views) */}
-        {activeTab === 'timeline' && (
+        {/* 2. Unified Planned vs Actual Summary Strip with Unplanned Logging (shown on Plan view) */}
+        {activeTab === 'plan' && (
         <div className="p-3 sm:p-3.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
           {/* Left: Planned vs Actual Metric Lockup */}
           <div className="flex items-center gap-3">
@@ -1818,8 +1827,8 @@ export const TimeBlockingView: React.FC = () => {
         </div>
         )}
 
-        {/* 3. Mandatory Pending Check-Ins Banner (shown on non-Today tabs; Today handles recovery inline) */}
-        {activeTab !== 'today' && pendingCheckInTasks.length > 0 && (
+        {/* 3. Mandatory Pending Check-Ins Banner (shown on Plan and Review; Now handles recovery inline) */}
+        {activeTab !== 'now' && pendingCheckInTasks.length > 0 && (
           <div className="p-3.5 rounded-xl bg-[var(--ember-soft)] border border-[var(--ember)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
               <Bell className="w-4 h-4 stroke-[1.75] text-[var(--ember-text)] shrink-0 mt-0.5" />
@@ -1848,8 +1857,8 @@ export const TimeBlockingView: React.FC = () => {
         )}
       </div>
 
-      {/* 2. TAB 1: GOOGLE CALENDAR TIMEBLOCKING GRID OR HOURLY CARDS OR PHONE VIEWS */}
-      {activeTab === 'today' && (
+      {/* 2. TAB 1: NOW — Single focal action, calm recovery, and next-in-day */}
+      {activeTab === 'now' && (
         <BetaTimeBlockAgenda
           selectedDate={selectedDate}
           onDateChange={setSelectedDate}
@@ -1862,12 +1871,14 @@ export const TimeBlockingView: React.FC = () => {
             }));
           }}
           onOpenFocusSession={handleStartFocus}
+          onOpenTimelineView={() => setActiveTab('plan')}
           lowEnergyMode={isLowEnergy}
           onToggleLowEnergy={toggleLowEnergy}
         />
       )}
 
-      {activeTab === 'timeline' && (
+      {/* 3. TAB 2: PLAN — Day schedule grid */}
+      {activeTab === 'plan' && (
         <GoogleCalendarTimeGrid
           tasks={sortTimeBlockTasksChronologically(state.tasks)}
           selectedDate={selectedDate}
@@ -1889,56 +1900,112 @@ export const TimeBlockingView: React.FC = () => {
         />
       )}
 
+      {/* 4. TAB 3: REVIEW — Day Summary + Week & 28-Day Patterns */}
       {activeTab === 'review' && (
-        <TimeReviewPanel
-          selectedDate={selectedDate}
-          tasks={state.tasks}
-          unplannedLogs={state.unplannedTimeLogs || []}
-          categories={state.categories}
-          settings={currentSettings}
-          wholeDayNote={wholeDayNoteInput}
-          isWholeDayNoteSaved={isWholeSessionNoteSaved}
-          shutdownReport={state.shutdownReports?.find(r => r.date === selectedDate)}
-          onChangeWholeDayNote={setWholeDayNoteInput}
-          onSaveWholeDayNote={handleSaveWholeSessionNote}
-          onOpenCheckIn={task => openBlockCheckInModal(task)}
-          onOpenUnplannedModal={() => setIsUnplannedModalOpen(true)}
-          onDeleteUnplannedLog={handleDeleteUnplannedTime}
-          onUpdateSettings={next => setState(prev => ({ ...prev, settings: next }))}
-          onAddCategory={cat => handleCreateCategory(new Event('submit') as any)}
-          onRenameCategory={(catId, name) => {
-            const updated = renameCategory(state, catId, name);
-            setState(updated);
-          }}
-          onToggleArchiveCategory={(catId, archived) => {
-            const updated = archiveCategory(state, catId, archived);
-            setState(updated);
-          }}
-          onOpenShutdownModal={() => setIsShutdownModalOpen(true)}
-        />
+        <div className="flex flex-col gap-3">
+          <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
+            <div
+              role="tablist"
+              aria-label="Review scope"
+              className="flex items-center gap-1 bg-[var(--surface-sunken)] p-1 rounded-lg border border-[var(--line)]"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={reviewScope === 'day'}
+                onClick={() => {
+                  soundManager.playChime('click');
+                  setReviewScope('day');
+                }}
+                className={`px-3 py-2 min-h-[44px] rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                  reviewScope === 'day'
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
+                    : 'text-[var(--text-2)] hover:text-[var(--text)]'
+                }`}
+              >
+                Day Summary
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={reviewScope === 'week'}
+                onClick={() => {
+                  soundManager.playChime('click');
+                  setReviewScope('week');
+                }}
+                className={`px-3 py-2 min-h-[44px] rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                  reviewScope === 'week'
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
+                    : 'text-[var(--text-2)] hover:text-[var(--text)]'
+                }`}
+              >
+                Week & 28-Day Patterns
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playChime('click');
+                setIsUnplannedModalOpen(true);
+              }}
+              className="px-3 py-2 min-h-[44px] rounded-lg border border-[var(--line)] bg-[var(--surface-sunken)] text-xs font-medium text-[var(--text)] hover:border-[var(--line-strong)] flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <Clock className="w-3.5 h-3.5 stroke-[1.75]" />
+              <span>Log past time</span>
+            </button>
+          </div>
+
+          {reviewScope === 'day' ? (
+            <TimeReviewPanel
+              selectedDate={selectedDate}
+              tasks={state.tasks}
+              unplannedLogs={state.unplannedTimeLogs || []}
+              categories={state.categories}
+              settings={currentSettings}
+              wholeDayNote={wholeDayNoteInput}
+              isWholeDayNoteSaved={isWholeSessionNoteSaved}
+              shutdownReport={state.shutdownReports?.find(r => r.date === selectedDate)}
+              onChangeWholeDayNote={setWholeDayNoteInput}
+              onSaveWholeDayNote={handleSaveWholeSessionNote}
+              onOpenCheckIn={task => openBlockCheckInModal(task)}
+              onOpenUnplannedModal={() => setIsUnplannedModalOpen(true)}
+              onDeleteUnplannedLog={handleDeleteUnplannedTime}
+              onUpdateSettings={next => setState(prev => ({ ...prev, settings: next }))}
+              onAddCategory={cat => handleCreateCategory(new Event('submit') as any)}
+              onRenameCategory={(catId, name) => {
+                const updated = renameCategory(state, catId, name);
+                setState(updated);
+              }}
+              onToggleArchiveCategory={(catId, archived) => {
+                const updated = archiveCategory(state, catId, archived);
+                setState(updated);
+              }}
+              onOpenShutdownModal={() => setIsShutdownModalOpen(true)}
+            />
+          ) : (
+            <TimeWeekPanel
+              selectedDate={selectedDate}
+              tasks={state.tasks}
+              unplannedLogs={state.unplannedTimeLogs || []}
+              categories={state.categories}
+              settings={currentSettings}
+              onSelectDateAndSwitchToToday={dateStr => {
+                setSelectedDate(dateStr);
+                setActiveTab('now');
+              }}
+              onShiftWeek={delta => {
+                const d = parseDateISO(selectedDate);
+                d.setDate(d.getDate() + delta);
+                setSelectedDate(formatDateISO(d));
+              }}
+            />
+          )}
+        </div>
       )}
 
-      {activeTab === 'week' && (
-        <TimeWeekPanel
-          selectedDate={selectedDate}
-          tasks={state.tasks}
-          unplannedLogs={state.unplannedTimeLogs || []}
-          categories={state.categories}
-          settings={currentSettings}
-          onSelectDateAndSwitchToToday={dateStr => {
-            setSelectedDate(dateStr);
-            setActiveTab('today');
-          }}
-          onShiftWeek={delta => {
-            const d = parseDateISO(selectedDate);
-            d.setDate(d.getDate() + delta);
-            setSelectedDate(formatDateISO(d));
-          }}
-        />
-      )}
-
-      {/* 5. Utility Footbar: JSON Backup, Test Alert & Tag Manager (collapsed behind Tools on Today tab) */}
-      {(activeTab !== 'today' || (isToolsDrawerOpen && !isLowEnergy)) && (
+      {/* 5. Utility Footbar: JSON Backup, Test Alert & Tag Manager (collapsed behind Tools on Now tab) */}
+      {(activeTab !== 'now' || (isToolsDrawerOpen && !isLowEnergy)) && (
       <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-2">
           <button

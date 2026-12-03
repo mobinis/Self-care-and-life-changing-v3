@@ -26,6 +26,46 @@ enum class QuickPlacement {
     UNSCHEDULED
 }
 
+enum class TimeBlockingMode(val id: String, val label: String) {
+    NOW("now", "Now"),
+    PLAN("plan", "Plan"),
+    REVIEW("review", "Review")
+}
+
+enum class NowPrimaryActionKind {
+    START,
+    PAUSE,
+    RESUME,
+    COMPLETE,
+    SCHEDULE_FIRST,
+    CLEAR_FILTER
+}
+
+data class NowPrimaryAction(
+    val kind: NowPrimaryActionKind,
+    val label: String,
+    val blockId: String? = null
+)
+
+data class PlannedVsElapsedSummary(
+    val plannedMinutes: Int,
+    val elapsedMinutes: Int,
+    val remainingMinutes: Int,
+    val displayLabel: String
+)
+
+enum class CalmRecoveryChoiceId {
+    RECOVER_15M,
+    NEXT_FREE,
+    SKIP
+}
+
+data class CalmRecoveryChoice(
+    val id: CalmRecoveryChoiceId,
+    val label: String,
+    val accessibilityHint: String
+)
+
 data class DerivedBlockStateInfo(
     val canonicalState: CanonicalBlockState,
     val isPaused: Boolean,
@@ -956,4 +996,102 @@ object TimeBlockLifecycleEngine {
             }
         }
     }
+
+    fun normalizeMode(raw: String?): TimeBlockingMode = when (raw?.trim()?.lowercase()) {
+        "now", "today" -> TimeBlockingMode.NOW
+        "plan", "timeline" -> TimeBlockingMode.PLAN
+        "review", "week" -> TimeBlockingMode.REVIEW
+        else -> TimeBlockingMode.NOW
+    }
+
+    fun deriveNowPrimaryAction(
+        focal: TimelineAgendaEntry?,
+        hasCategoryFilter: Boolean
+    ): NowPrimaryAction {
+        if (focal == null) {
+            return if (hasCategoryFilter) {
+                NowPrimaryAction(NowPrimaryActionKind.CLEAR_FILTER, "Show All Categories", null)
+            } else {
+                NowPrimaryAction(NowPrimaryActionKind.SCHEDULE_FIRST, "Schedule First Block", null)
+            }
+        }
+        val derived = focal.derived
+        val blockId = focal.block.id
+        return when {
+            derived.isPaused -> NowPrimaryAction(NowPrimaryActionKind.RESUME, "Resume", blockId)
+            derived.canonicalState == CanonicalBlockState.ACTIVE -> NowPrimaryAction(NowPrimaryActionKind.COMPLETE, "Finish", blockId)
+            else -> NowPrimaryAction(NowPrimaryActionKind.START, "Start", blockId)
+        }
+    }
+
+    fun computePlannedVsElapsed(
+        block: TimeBlockTask,
+        nowMinutes: Int,
+        isToday: Boolean
+    ): PlannedVsElapsedSummary {
+        val planned = if (block.estimatedDurationMinutes > 0) {
+            block.estimatedDurationMinutes.coerceAtLeast(5)
+        } else {
+            getBlockDurationMinutes(block)
+        }
+        val recordedActual = block.actualDurationMinutes
+        val elapsed = when {
+            block.completed || block.status == "done" || block.outcome == "completed" || block.outcome == "overran" -> {
+                if (recordedActual > 0) recordedActual else planned
+            }
+            block.status == "paused" -> {
+                val startMin = block.actualStartTime?.takeIf { it.isNotBlank() }?.let { DateTimeUtils.parseTimeMinutes(it) }
+                val endMin = block.actualEndTime?.takeIf { it.isNotBlank() }?.let { DateTimeUtils.parseTimeMinutes(it) }
+                when {
+                    startMin != null && endMin != null && endMin >= startMin -> (endMin - startMin).coerceIn(0, planned * 2)
+                    recordedActual > 0 && recordedActual != planned && recordedActual != 30 -> recordedActual.coerceIn(0, planned * 2)
+                    else -> 0
+                }
+            }
+            block.status == "inProgress" -> {
+                val startMin = block.actualStartTime
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { DateTimeUtils.parseTimeMinutes(it) }
+                    ?: block.scheduledTime.takeIf { it.isNotBlank() }?.let { DateTimeUtils.parseTimeMinutes(it) }
+                if (isToday && startMin != null) (nowMinutes - startMin).coerceIn(0, planned * 2) else 0
+            }
+            isToday && block.inTimeline && block.scheduledTime.isNotBlank() -> {
+                val startMin = DateTimeUtils.parseTimeMinutes(block.scheduledTime)
+                val endMin = block.plannedEndTime?.takeIf { it.isNotBlank() }
+                    ?.let { DateTimeUtils.parseTimeMinutes(it) }
+                    ?: (startMin + planned)
+                if (nowMinutes in startMin until endMin) {
+                    (nowMinutes - startMin).coerceAtLeast(0)
+                } else {
+                    0
+                }
+            }
+            else -> 0
+        }
+        val remaining = (planned - elapsed).coerceAtLeast(0)
+        return PlannedVsElapsedSummary(
+            plannedMinutes = planned,
+            elapsedMinutes = elapsed,
+            remainingMinutes = remaining,
+            displayLabel = "${elapsed}m elapsed · ${planned}m planned"
+        )
+    }
+
+    fun calmRecoveryChoices(isPaused: Boolean): List<CalmRecoveryChoice> = listOf(
+        CalmRecoveryChoice(
+            id = CalmRecoveryChoiceId.RECOVER_15M,
+            label = if (isPaused) "Resume" else "Recover 15m",
+            accessibilityHint = if (isPaused) "Resume paused block" else "Start a calm 15-minute recovery step"
+        ),
+        CalmRecoveryChoice(
+            id = CalmRecoveryChoiceId.NEXT_FREE,
+            label = "Move slot",
+            accessibilityHint = "Move to the next open slot without shifting later blocks"
+        ),
+        CalmRecoveryChoice(
+            id = CalmRecoveryChoiceId.SKIP,
+            label = "Let go",
+            accessibilityHint = "Skip without guilt or cascading changes"
+        )
+    )
 }

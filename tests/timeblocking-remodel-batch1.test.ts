@@ -273,3 +273,22 @@ test('6. Remodeled Time Blocking UI modules uphold Ink & Ember and mobile access
     assert.ok(src.includes('tabular-nums'), `${rel} must use tabular-nums`);
   }
 });
+
+test('7. Time Blocking Slice 1 web preview aligns with native Now / Plan / Review architecture', () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const viewSrc = fs.readFileSync(path.join(root, 'src/components/timeblocking/TimeBlockingView.tsx'), 'utf8');
+  const agendaSrc = fs.readFileSync(path.join(root, 'src/components/timeblocking/BetaTimeBlockAgenda.tsx'), 'utf8');
+  assert.ok(viewSrc.includes("type MainViewTab = 'now' | 'plan' | 'review'"));
+  assert.ok(viewSrc.includes('reviewScope'));
+  assert.ok(viewSrc.includes('Day Summary'));
+  assert.ok(viewSrc.includes('Week & 28-Day Patterns'));
+  assert.ok(viewSrc.includes('Log past time'));
+  assert.ok(viewSrc.includes('Now-first Practice Rail'));
+  assert.ok(viewSrc.includes('Flexible Day Rail'));
+  assert.ok(viewSrc.includes('Honest Review Ledger'));
+  assert.ok(agendaSrc.includes('Active Session Focus'));
+  assert.ok(agendaSrc.includes('Finish'));
+  assert.ok(agendaSrc.includes('Recover 15m'));
+  assert.ok(agendaSrc.includes('Move slot'));
+  assert.ok(agendaSrc.includes('Let go'));
+});

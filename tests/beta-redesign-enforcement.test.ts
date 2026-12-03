@@ -339,14 +339,16 @@ describe('Track 2 & Track 3: Phone-First UI Invariants, Calm Motion & Agenda Lin
     );
   });
 
-  it('10. Time Blocking overhaul enforces 4-tab clarity, real Focus elapsedMinutes saving, and zero Test Alarm slop', () => {
+  it('10. Time Blocking overhaul enforces 3-tab Now/Plan/Review clarity, real Focus elapsedMinutes saving, and zero Test Alarm slop', () => {
     const tbSrc = readSrc('src/components/timeblocking/TimeBlockingView.tsx');
     const gridSrc = readSrc('src/components/timeblocking/GoogleCalendarTimeGrid.tsx');
     const focusSrc = readSrc('src/components/timeblocking/FocusSessionModal.tsx');
 
-    for (const tab of ["'today'", "'timeline'", "'review'", "'week'"]) {
+    for (const tab of ["'now'", "'plan'", "'review'"]) {
       assert.ok(tbSrc.includes(tab), `TimeBlockingView must expose the ${tab} tab`);
     }
+    assert.ok(tbSrc.includes('Day Summary') && tbSrc.includes('Week & 28-Day Patterns'), 'TimeBlockingView Review tab must consolidate Day Summary and Week & 28-Day Patterns');
+    assert.ok(tbSrc.includes('Log past time'), 'TimeBlockingView must expose Log past time entry point');
     assert.equal(/phone-stream|phone-stack|handleTestAlarm|onTestAlarm/.test(tbSrc), false, 'TimeBlockingView must not contain redundant stream/stack or Test Alarm handlers');
     assert.equal(/Test Alarm|onTestAlarm/.test(gridSrc), false, 'GoogleCalendarTimeGrid must not contain Test Alarm button');
     assert.equal(/animate-pulse|animate-bounce/.test(focusSrc), false, 'FocusSessionModal must not contain decorative pulse slop');

@@ -376,3 +376,79 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
 - **Batch 7 Status:** **`PARTIAL`** (non-device native & web verification `COMPLETE`; Release APK signing & device QA `BLOCKED`).
 - **Exact Next Step / Proposed Next Feature Batch:** Restore `.local-signing/` offline & run physical-device/emulator QA to close remaining Batch 7 blockers; **Next Proposed Feature Batch: `Batch 8 — Native Work/Rest Timer and Visual/Feature Debt Review`** (`.bloomplugin` and visual drag-and-drop builder remain `DEFERRED`).
 
+
+---
+
+## Session 2026-12-02 (Part 12) — Batch 7 Recovery & Live Re-Verification (`PARTIAL`)
+
+- **Recovery State Inspected Before Running Builds (`CONFIRMED`):**
+  - Workspace path: `/app/applet`; `.git` absent; no running Gradle/lint/Java processes.
+  - Prior container's `/usr/lib/jvm`, `/opt/android-sdk`, `/root/.gradle`, and gitignored `native/app/build/` were absent after repo import/container reset; `.local-signing/` and `native/.local-signing/` absent; `/dev/kvm` absent.
+  - Protected files untouched (`verify:alarm-lock` `7/7`, `SettingsScreen.kt` anchors `5/5`, `native/app/build.gradle.kts` & `AndroidManifest.xml` untouched). (`/bun.lock` was deleted earlier during Turn 1 npm normalization per `DEC-009`.)
+- **Toolchain Provisioning (`CONFIRMED` in Container, Zero `native/local.properties`):**
+  - Re-provisioned OpenJDK `17.0.21.1` (`/usr/lib/jvm/java-17-openjdk-amd64`) and Android SDK 36 (`/opt/android-sdk`: `platform-tools`, `platforms;android-36`, `build-tools;36.0.0`, `35.0.0`, `34.0.0`) via env vars (`JAVA_HOME`, `ANDROID_HOME`).
+- **Batch 7 Checks Executed Live (`CONFIRMED` vs `BLOCKED`):**
+  - `./native/gradlew -p native testDebugUnitTest --no-daemon --max-workers=2 --console=plain`: **`158 / 158` PASS across `30` suites** (`0` fail, `0` err, `0` skip; `BUILD SUCCESSFUL in 5m 7s`).
+  - `./native/gradlew -p native lintDebug --no-daemon --max-workers=1 --console=plain`: **PASS — `0` errors, `85` warnings** (`BUILD SUCCESSFUL in 4m 34s`).
+  - `./native/gradlew -p native assembleDebug --no-daemon --max-workers=2 --console=plain`: **PASS** (`BUILD SUCCESSFUL in 3m 13s`) -> `native/app/build/outputs/apk/debug/app-debug.apk` (`22,747,225` bytes, SHA-256 `90ded23e5bd83dc4007874bc5c8c1e0a7d45ed6a08ae03a85e204f7e671166d4`), verified via `apksigner` (`v2=true`, `v3=true`, cert SHA-256 `1d7d2ecb97ab4b799cac1259369c9e98368cb41d273d252423350983bd99fe48`) and `aapt2 dump badging` (`io.github.mobinis.cairn`, `versionCode='36'`, `versionName='3.5.0'`, `compileSdkVersion='36'`, `targetSdkVersion:'36'`, `application-label:'Cairn'`, `launchable-activity='com.selfcarehero.nativeapp.MainActivity'`).
+  - `npm run verify:alarm-lock` (`7/7`), `npm run lint` & `lint_applet` (`0` errors), `npm run build` & `compile_applet` (PASS), `npm test` (`334/334`), `npx --yes tsx --test tests/audit/expensive-device-reality-audit.test.ts` (`23/23`), pure Kotlin domain engine check (`0` `android.*`/`androidx.*` imports across 5 engines), `GET /api/apk-status` (`debugApkAvailable: true`, `apkAvailable: false`).
+  - **Blocked (`NOT RUN` locally):** `assembleRelease` (`.local-signing/` absent), `RoomMigrationContractTest` `v1 -> v2` (`1.json` absent), emulator/physical-device QA (`adb devices -l` = `0`, `/dev/kvm` absent, `androidTest/` absent).
+- **Session Log:** `AI_SESSION_LOGS/2026-12-02_2118_batch7-recovery-and-verification.md`.
+
+---
+
+## Session 2026-12-02 (Part 13) — Batch 7 Live Re-Check & Batch 8 Decision Gates / Migration Gate (`NEEDS_DECISION`)
+
+- **Recovery State Re-Verified Live (`CONFIRMED`):**
+  - Workspace path `/app/applet`; `.git` absent (`NO_GIT`); zero active Gradle/Java processes; `.local-signing/` and `native/local.properties` absent; `adb devices -l` = `0`; `/dev/kvm` absent (`NO_KVM`).
+  - Existing Debug APK `native/app/build/outputs/apk/debug/app-debug.apk` (`22,747,225` bytes, SHA-256 `90ded23e5bd83dc4007874bc5c8c1e0a7d45ed6a08ae03a85e204f7e671166d4`) verified live via `apksigner verify --print-certs --verbose` (`v2=true`, `v3=true`, cert `1d7d2ecb97ab4b799cac1259369c9e98368cb41d273d252423350983bd99fe48`) and `aapt2 dump badging` (`io.github.mobinis.cairn`, `versionCode='36'`, `versionName='3.5.0'`, `compileSdkVersion='36'`, `targetSdkVersion='36'`).
+  - Re-ran Web & boundary suite live on unchanged codebase: `npm run verify:alarm-lock` (`7/7` OK), `npm test` (`334/334` PASS), `npm run lint` (`0` errors), `npm run build` (PASS), `npx --yes tsx --test tests/audit/expensive-device-reality-audit.test.ts` (`23/23` PASS).
+- **Batch 8 Codebase Inspection & Decision-Gate Resolution (`CONFIRMED`):**
+  - Read both attached Batch 8 specs (`Batch_8_Deep_Design_Review_728097f6.md` & `Batch_8_Specification__Transformation__Challenge_H_22928da4.md`) and inspected `AppDatabase.kt`, `Entities.kt`, `SanctuaryRepository.kt`, `SettingsDataStore.kt`, `Models.kt`, `PinSecurityAndBackupEngine.kt`, `LifeSystemEngine.kt`, `RelationshipEngine.kt`, `AlarmChannelManager.kt`, `NativeAlarmScheduler.kt`, `SanctuaryViewModel.kt`, `TodayScreen.kt`, `GrowthScreen.kt`, `LifeSystemsSection.kt`, `GlobalModals.kt`, `RoomMigrationContractTest.kt`, `PinSecurityBackupMigrationTest.kt`, `LifeSystemsParityTest.kt`, `LifeSystemPolicyTest.kt`, and Web counterparts (`src/types/index.ts`, `src/utils/backupRestore.ts`, `src/screens/TodayScreen.tsx`, `src/screens/GrowthScreen.tsx`).
+  - Authored `docs/BATCH8_MIGRATION_AND_DESIGN_PROPOSAL.md` answering Decision Gates `Q1–Q10` strictly from verified source code and presenting `OPEN-008` (`NEEDS_DECISION`) Compatibility & Migration Proposal (Option A `AppState` v25 in `state_vault` + `SettingsDataStore` `capacity_mode` + `BackupEngine` v25 & Web `STORAGE_VERSION` 25, zero Room SQL DDL change [Recommended] vs Option B Room v5 SQL tables + `MIGRATION_4_5` + `AppState` v25).
+- **Zero Source / Protected Changes:** Made **0** edits to `native/`, `src/`, `tests/`, `alarms/`, `data/`, `Models.kt`, `PinSecurityAndBackupEngine.kt`, `SettingsDataStore.kt`, `AndroidManifest.xml`, `build.gradle.kts`, or signing config.
+- **Session Log:** `AI_SESSION_LOGS/2026-12-02_2305_batch8-decision-gates-and-migration-proposal.md`.
+
+---
+
+## Session 2026-12-03 (Part 14) — Dedicated Time Blocking Redesign Slice 1: `Now / Plan / Review` IA (`PARTIAL`)
+
+- **Inspection & Scope Gate (`CONFIRMED`, `NO_MIGRATION_REQUIRED`):**
+  - Created `docs/TIME_BLOCKING_INSPECTION.md` answering architecture questions `Q1–Q10` directly from native Kotlin & Web source and confirming Slice 1 requires **no Room/Models/DataStore/backup schema changes**.
+- **Native Android Changes (`native/`, implemented first):**
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/domain/TimeBlockLifecycleEngine.kt` (pure Kotlin, `0` `android.*`/`androidx.*` imports): Added `TimeBlockingMode` (`NOW`, `PLAN`, `REVIEW`), `NowPrimaryActionKind`, `NowPrimaryAction`, `PlannedVsElapsedSummary`, `CalmRecoveryChoiceId`, `CalmRecoveryChoice`, `normalizeMode`, `deriveNowPrimaryAction`, `computePlannedVsElapsed` (handles `estimatedDurationMinutes` vs default `actualDurationMinutes = 30`), and `calmRecoveryChoices`.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingReviewAndWeek.kt`: Replaced `TimeBlockingTodayAgendaSection` with `TimeBlockingNowSection`, `CompactNowAgendaRow`, and `TimeBlockingPlanSection` (`rememberSaveable`, strict Now card hierarchy, single primary CTA, `"Log past time"`, `"Details & options"` disclosure, warm amber `CairnStatusWarn` recovery & `CanonicalStatePill`/`HierarchicalTimelineBlockCard`, `"Day Plan"` vs `"Calendar Grid"` tabs, `"Flexible & Unscheduled"`, `"Resolved Today"`, `"Day Summary | Week & 28-Day Patterns"` under `Review`, and `"Open Day in Now"`).
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingScreen.kt`: Consolidated 4-tab switcher (`Today | Timeline | Review | Week`) into 3 tabs (`Now | Plan | Review` with `Role.Tab`, `48.dp`, `MaterialTheme.colorScheme.onPrimary`), normalized legacy tab IDs via `normalizeMode`, and wired `TimeBlockingNowSection`, `TimeBlockingPlanSection`, and `TimeBlockingReviewTabSection`.
+  - `native/app/src/test/java/com/selfcarehero/nativeapp/TimeBlockLifecycleParityTest.kt`: Added 4 Slice 1 domain & Compose UI contract tests (total `9` tests in suite).
+- **Web Preview & Test Alignment (`src/` & `tests/`):**
+  - `src/components/timeblocking/TimeBlockingView.tsx`: Consolidated 4 tabs (`'today' | 'timeline' | 'review' | 'week'`) into 3 tabs (`'now' | 'plan' | 'review'`), added `reviewScope` (`'day' | 'week'`) toggling `Day Summary` and `Week & 28-Day Patterns`, added `"Log past time"` CTAs, and routed `"Open Day in Now"` / timeline CTA to `'now'` / `'plan'` without exposing any Slices 2–5 or Batch 8 features.
+  - `tests/beta-redesign-enforcement.test.ts` & `tests/timeblocking-remodel-batch1.test.ts`: Updated tab assertions to `'now' | 'plan' | 'review'` + added Slice 1 alignment test.
+- **Verification Executed Live (`CONFIRMED` vs `BLOCKED`):**
+  - Native: `./native/gradlew -p native testDebugUnitTest --no-daemon --max-workers=2 --console=plain` (**`162/162` PASS across `30` suites**, `:app:compileDebugKotlin` `0` errors), `lintDebug` (**`0` errors, `85` warnings**), `assembleDebug` (`native/app/build/outputs/apk/debug/app-debug.apk`, `22,779,991` bytes, SHA-256 `797870a0ba24bdeb728ee85c98eb2451f0ad59abc6d46e8fc2feacb5582ad72c`, verified via `apksigner` & `aapt2`).
+  - Web & Boundary: `verify:alarm-lock` (**`7/7` OK**), `npm test` (**`335/335` PASS**, `46` suites), `npm run lint` / `lint_applet` (**`0` errors**), `npm run build` / `compile_applet` (**PASS**), `tests/audit/expensive-device-reality-audit.test.ts` (**`23/23` PASS**), `.local-signing/` & `native/local.properties` absent, all protected boundaries untouched.
+  - Blocked: Release APK signing (`assembleRelease` — `.local-signing/` absent) and emulator/physical-device QA (`0` ADB devices, `/dev/kvm` absent).
+  - Deferred: Time Blocking Slices 2–5, Batch 8 (`Transformation`, `Challenge`, `Learning`, `Exploration`), advanced multi-reminders, and `.bloomplugin`.
+- **Session Log:** `AI_SESSION_LOGS/2026-12-03_1506_time-blocking-slice1-now-plan-review.md`.
+
+---
+
+## Session 2026-12-03 (Part 15) — Time Blocking Slice 1 Hybrid Visual Direction Refinement (`PARTIAL`)
+
+- **Reference Spec & Design Attachment:**
+  - Read attached `Dedicated_Batch__Time_Blocking_Usability_and_Track__2__e93cb91a.md` (`369` lines) and `time-blocking-redesign-options__1__1262654a.html` (visual direction board only; zero static markup copied).
+- **Native Android Refinements (`native/`, Slice 1 ONLY):**
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/domain/TimeBlockLifecycleEngine.kt`: Updated active focal primary CTA label (`"Complete"` -> **`"Finish"`**), and updated `calmRecoveryChoices` (`"15m step"` -> **`"Recover 15m"`**, `"Move to free slot"` -> **`"Move slot"`**, keeping `"Let go"`).
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingReviewAndWeek.kt`: Added distinct hybrid visual hierarchy framing (`"ACTIVE SESSION FOCUS"` with primary-accent surface container when running, `"NOW-FIRST PRACTICE RAIL · UP NEXT / PAUSED / DAY COMPLETE / OPEN DAY"`, `"CALM RECOVERY · NON-CASCADING"`, `"FLEXIBLE DAY RAIL · DAY PLAN"`, `"HONEST REVIEW LEDGER · WHAT HAPPENED"`), added explicit completed-day card with `"Open Review Ledger"` (`onOpenReview`), surfaced `"Move +30m"`, `"Move slot"`, `"Recover 15m"`, `"Finish"`, and `"Let go"` inside focal disclosure and `HierarchicalTimelineBlockCard`. Zero raw colors or `FontWeight.Black`.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingScreen.kt`: Added hybrid visual direction subtitle below the `Now | Plan | Review` switcher, wired `onOpenReview = { mainTab = TimeBlockingMode.REVIEW.id }` to `TimeBlockingNowSection`, and tidied line 851 indentation.
+  - `native/app/src/test/java/com/selfcarehero/nativeapp/TimeBlockLifecycleParityTest.kt`: Updated label assertions (`"Finish"`, `"Recover 15m"`, `"Move slot"`), added `slice1EmptyCompletedMissedActiveAndRecoveryTimelineStatesAreDeterministic`, and added Slice 1 hybrid hierarchy checks (total `10` tests).
+- **Web Preview Parity Alignment (`src/` & `tests/`):**
+  - `src/components/timeblocking/BetaTimeBlockAgenda.tsx` & `src/components/timeblocking/TimeBlockingView.tsx`: Aligned focal/recovery labels (`Active Session Focus · Happening Now`, `Now-first Practice Rail`, `Flexible Day Rail`, `Honest Review Ledger`, `Finish`, `Recover 15m`, `Move slot`, `Let go`).
+  - `tests/timeblocking-remodel-batch1.test.ts`: Added assertions for hybrid visual direction & clear action labels.
+- **Verification Executed Live (`CONFIRMED` vs `BLOCKED`):**
+  - Native: Focused `TimeBlockLifecycleParityTest` (`10/10`) + full `./native/gradlew -p native testDebugUnitTest --no-daemon --max-workers=2 --console=plain` (**`163/163` PASS across `30` suites**), `lintDebug` (**`0` errors, `85` warnings**), `assembleDebug` (`native/app/build/outputs/apk/debug/app-debug.apk`, `24,767,847` bytes, SHA-256 `2ef632fb8017126d3804f6a931d27185ea69d17c8fdce8e4323679c7ee8ba300`, verified via `apksigner` & `aapt2`).
+  - Web & Boundary: `compile_applet` (PASS), `lint_applet` (`0` errors), `npm run verify:alarm-lock` (**`7/7` OK**), `npm test` (**`335/335` PASS**, `46` suites), `.local-signing/` & `native/local.properties` absent, all protected boundaries untouched.
+  - Blocked: Release APK signing (`.local-signing/` absent) and emulator/physical-device QA (`adb` absent / `0` devices, `/dev/kvm` absent).
+  - Deferred: Time Blocking Slices 2–5, Batch 8, advanced multi-reminders, and `.bloomplugin`.
+- **Session Log:** `AI_SESSION_LOGS/2026-12-03_0836_time-blocking-slice1-hybrid-direction.md`.
+
+

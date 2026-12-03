@@ -778,10 +778,10 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                     )}
                     <span className="text-xs font-medium text-[var(--text-2)]">
                       {isFocalActive
-                        ? 'Happening Now'
+                        ? 'Active Session Focus · Happening Now'
                         : isFocalPaused
-                        ? 'Paused · Ready when you are'
-                        : 'Next on Schedule'}
+                        ? 'Now-first Practice Rail · Paused'
+                        : 'Now-first Practice Rail · Up Next'}
                     </span>
                   </div>
 
@@ -829,11 +829,11 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                     <button
                       type="button"
                       onClick={() => handleToggleComplete(focal.block)}
-                      aria-label={`Complete "${focal.block.title}"`}
+                      aria-label={`Finish "${focal.block.title}"`}
                       className="min-h-[44px] px-2.5 sm:px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--ok)] text-xs font-medium text-[var(--text)] hover:text-[var(--ok)] flex items-center gap-1.5 transition-colors"
                     >
                       <Check className="w-4 h-4" />
-                      <span>Complete</span>
+                      <span>Finish</span>
                     </button>
 
                     {isFocalPaused ? (
@@ -1034,7 +1034,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                       onClick={() => handleMissedDecision(item.block.id, 'recover')}
                       className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold whitespace-nowrap"
                     >
-                      15m Recover
+                      Recover 15m
                     </button>
                   )}
 
@@ -1045,7 +1045,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                     }
                     className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] hover:border-[var(--line-strong)] whitespace-nowrap"
                   >
-                    Next free
+                    Move slot
                   </button>
 
                   {!isLowEnergy && (
@@ -1063,7 +1063,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                     onClick={() => handleSkipBlock(item.block)}
                     className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] whitespace-nowrap"
                   >
-                    Skip
+                    Let go
                   </button>
                 </div>
               </div>

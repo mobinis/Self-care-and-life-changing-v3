@@ -2,14 +2,17 @@ package com.selfcarehero.nativeapp
 
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BackupEngine
+import com.selfcarehero.nativeapp.domain.CalmRecoveryChoiceId
 import com.selfcarehero.nativeapp.domain.CanonicalBlockState
 import com.selfcarehero.nativeapp.domain.DayPeriodKey
+import com.selfcarehero.nativeapp.domain.NowPrimaryActionKind
 import com.selfcarehero.nativeapp.domain.QuickCreateBlockInput
 import com.selfcarehero.nativeapp.domain.QuickPlacement
 import com.selfcarehero.nativeapp.domain.RescheduleTarget
 import com.selfcarehero.nativeapp.domain.SanctuaryJson
 import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
+import com.selfcarehero.nativeapp.domain.TimeBlockingMode
 import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,8 +20,20 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class TimeBlockLifecycleParityTest {
+
+    private fun resolveNativeAppDir(): File {
+        val candidates = listOf(
+            File("app"),
+            File("native/app"),
+            File("../app")
+        )
+        return candidates.firstOrNull {
+            File(it, "src/main/AndroidManifest.xml").exists()
+        } ?: error("Unable to locate native/app directory from working dir=${File("").absolutePath}")
+    }
 
     private val today = "2026-12-01"
     private val now1015 = 10 * 60 + 15 // 10:15
@@ -263,5 +278,208 @@ class TimeBlockLifecycleParityTest {
         assertEquals("interrupted", rt.outcome)
         assertEquals("sys_1", rt.linkedSystemId)
         assertEquals("low", TimeBlockLifecycleEngine.energyFromTags(rt.tags))
+    }
+
+    @Test
+    fun slice1NormalizeModeMapsLegacyAndCanonicalTabsToNowPlanReview() {
+        assertEquals(TimeBlockingMode.NOW, TimeBlockLifecycleEngine.normalizeMode("now"))
+        assertEquals(TimeBlockingMode.NOW, TimeBlockLifecycleEngine.normalizeMode("today"))
+        assertEquals(TimeBlockingMode.NOW, TimeBlockLifecycleEngine.normalizeMode("  TODAY "))
+        assertEquals(TimeBlockingMode.PLAN, TimeBlockLifecycleEngine.normalizeMode("plan"))
+        assertEquals(TimeBlockingMode.PLAN, TimeBlockLifecycleEngine.normalizeMode("timeline"))
+        assertEquals(TimeBlockingMode.REVIEW, TimeBlockLifecycleEngine.normalizeMode("review"))
+        assertEquals(TimeBlockingMode.REVIEW, TimeBlockLifecycleEngine.normalizeMode("week"))
+        assertEquals(TimeBlockingMode.NOW, TimeBlockLifecycleEngine.normalizeMode("unknown"))
+        assertEquals(TimeBlockingMode.NOW, TimeBlockLifecycleEngine.normalizeMode(null))
+    }
+
+    @Test
+    fun slice1DeriveNowPrimaryActionEnforcesOneClearPrimaryCta() {
+        val activeTask = TimeBlockTask(
+            id = "act_1",
+            title = "Deep draft",
+            date = today,
+            scheduledTime = "10:00",
+            estimatedDurationMinutes = 45,
+            inTimeline = true,
+            status = "inProgress"
+        )
+        val pausedTask = TimeBlockTask(
+            id = "pause_1",
+            title = "Paused research",
+            date = today,
+            scheduledTime = "10:00",
+            estimatedDurationMinutes = 45,
+            inTimeline = true,
+            status = "paused"
+        )
+        val scheduledTask = TimeBlockTask(
+            id = "sched_1",
+            title = "Afternoon sync",
+            date = today,
+            scheduledTime = "14:00",
+            estimatedDurationMinutes = 30,
+            inTimeline = true
+        )
+
+        val activeTimeline = TimeBlockLifecycleEngine.buildHierarchicalDayTimeline(listOf(activeTask), today, today, now1015)
+        val activeAction = TimeBlockLifecycleEngine.deriveNowPrimaryAction(activeTimeline.focalBlock, hasCategoryFilter = false)
+        assertEquals(NowPrimaryActionKind.COMPLETE, activeAction.kind)
+        assertEquals("Finish", activeAction.label)
+        assertEquals("act_1", activeAction.blockId)
+
+        val pausedEntry = TimeBlockLifecycleEngine.buildHierarchicalDayTimeline(listOf(pausedTask), today, today, now1015).recoveryBlocks.first()
+        val pausedAction = TimeBlockLifecycleEngine.deriveNowPrimaryAction(pausedEntry, hasCategoryFilter = false)
+        assertEquals(NowPrimaryActionKind.RESUME, pausedAction.kind)
+        assertEquals("Resume", pausedAction.label)
+        assertEquals("pause_1", pausedAction.blockId)
+
+        val schedTimeline = TimeBlockLifecycleEngine.buildHierarchicalDayTimeline(listOf(scheduledTask), today, today, now1015)
+        val schedAction = TimeBlockLifecycleEngine.deriveNowPrimaryAction(schedTimeline.focalBlock, hasCategoryFilter = false)
+        assertEquals(NowPrimaryActionKind.START, schedAction.kind)
+        assertEquals("Start", schedAction.label)
+        assertEquals("sched_1", schedAction.blockId)
+
+        val emptyFiltered = TimeBlockLifecycleEngine.deriveNowPrimaryAction(null, hasCategoryFilter = true)
+        assertEquals(NowPrimaryActionKind.CLEAR_FILTER, emptyFiltered.kind)
+        assertNull(emptyFiltered.blockId)
+
+        val emptyOpen = TimeBlockLifecycleEngine.deriveNowPrimaryAction(null, hasCategoryFilter = false)
+        assertEquals(NowPrimaryActionKind.SCHEDULE_FIRST, emptyOpen.kind)
+        assertNull(emptyOpen.blockId)
+    }
+
+    @Test
+    fun slice1ComputePlannedVsElapsedAndCalmRecoveryChoices() {
+        val scheduled = TimeBlockTask(
+            id = "tb_sched",
+            title = "Write spec",
+            date = today,
+            scheduledTime = "14:00",
+            estimatedDurationMinutes = 45,
+            inTimeline = true
+        )
+        val schedSummary = TimeBlockLifecycleEngine.computePlannedVsElapsed(scheduled, now1015, isToday = true)
+        assertEquals(0, schedSummary.elapsedMinutes)
+        assertEquals(45, schedSummary.plannedMinutes)
+        assertEquals(45, schedSummary.remainingMinutes)
+        assertEquals("0m elapsed · 45m planned", schedSummary.displayLabel)
+
+        val active = TimeBlockTask(
+            id = "tb_act",
+            title = "Focus block",
+            date = today,
+            scheduledTime = "10:00",
+            estimatedDurationMinutes = 60,
+            inTimeline = true,
+            status = "inProgress",
+            actualStartTime = "10:00"
+        )
+        val activeSummary = TimeBlockLifecycleEngine.computePlannedVsElapsed(active, now1015, isToday = true)
+        assertEquals(15, activeSummary.elapsedMinutes)
+        assertEquals(60, activeSummary.plannedMinutes)
+        assertEquals(45, activeSummary.remainingMinutes)
+        assertEquals("15m elapsed · 60m planned", activeSummary.displayLabel)
+
+        val completed = TimeBlockTask(
+            id = "tb_done",
+            title = "Done block",
+            date = today,
+            scheduledTime = "08:00",
+            estimatedDurationMinutes = 30,
+            actualDurationMinutes = 25,
+            inTimeline = true,
+            completed = true,
+            outcome = "completed"
+        )
+        val doneSummary = TimeBlockLifecycleEngine.computePlannedVsElapsed(completed, now1015, isToday = true)
+        assertEquals(25, doneSummary.elapsedMinutes)
+        assertEquals(30, doneSummary.plannedMinutes)
+
+        val missedChoices = TimeBlockLifecycleEngine.calmRecoveryChoices(isPaused = false)
+        assertEquals(
+            listOf(CalmRecoveryChoiceId.RECOVER_15M, CalmRecoveryChoiceId.NEXT_FREE, CalmRecoveryChoiceId.SKIP),
+            missedChoices.map { it.id }
+        )
+        assertEquals(listOf("Recover 15m", "Move slot", "Let go"), missedChoices.map { it.label })
+
+        val pausedChoices = TimeBlockLifecycleEngine.calmRecoveryChoices(isPaused = true)
+        assertEquals(listOf("Resume", "Move slot", "Let go"), pausedChoices.map { it.label })
+    }
+
+    @Test
+    fun slice1EmptyCompletedMissedActiveAndRecoveryTimelineStatesAreDeterministic() {
+        // 1. Empty state
+        val emptyTimeline = TimeBlockLifecycleEngine.buildHierarchicalDayTimeline(emptyList(), today, today, now1015)
+        assertNull(emptyTimeline.focalBlock)
+        assertTrue(emptyTimeline.recoveryBlocks.isEmpty())
+        assertEquals(0, emptyTimeline.counts.completed)
+        assertEquals(0, emptyTimeline.counts.totalActionable)
+
+        // 2. Completed day state
+        val doneOnly = listOf(
+            TimeBlockTask(id = "d1", title = "Walk", date = today, scheduledTime = "08:00", estimatedDurationMinutes = 20, inTimeline = true, completed = true)
+        )
+        val completedTimeline = TimeBlockLifecycleEngine.buildHierarchicalDayTimeline(doneOnly, today, today, now1015)
+        assertNull(completedTimeline.focalBlock)
+        assertTrue(completedTimeline.recoveryBlocks.isEmpty())
+        assertEquals(1, completedTimeline.counts.completed)
+
+        // 3. Missed & paused recovery state without active focal block
+        val missedOnly = listOf(
+            TimeBlockTask(id = "m1", title = "Missed task", date = today, scheduledTime = "08:00", estimatedDurationMinutes = 30, inTimeline = true),
+            TimeBlockTask(id = "p1", title = "Paused task", date = today, scheduledTime = "13:00", estimatedDurationMinutes = 30, inTimeline = true, status = "paused")
+        )
+        val recoveryTimeline = TimeBlockLifecycleEngine.buildHierarchicalDayTimeline(missedOnly, today, today, now1015)
+        assertEquals(2, recoveryTimeline.recoveryBlocks.size)
+        assertTrue(recoveryTimeline.recoveryBlocks.any { it.derived.canonicalState == CanonicalBlockState.MISSED })
+        assertTrue(recoveryTimeline.recoveryBlocks.any { it.derived.isPaused })
+    }
+
+    @Test
+    fun slice1UiContractsEnforceNowPlanReviewCalmAmberMissedAndSingleCta() {
+        val screenFile = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingScreen.kt")
+        val reviewAndWeekFile = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingReviewAndWeek.kt")
+        assertTrue(screenFile.exists())
+        assertTrue(reviewAndWeekFile.exists())
+
+        val screenSrc = screenFile.readText()
+        val rwSrc = reviewAndWeekFile.readText()
+
+        // Consolidated 3-tab Now / Plan / Review architecture + Hybrid Visual Direction labels
+        assertTrue(screenSrc.contains("TimeBlockingMode.entries"))
+        assertTrue(screenSrc.contains("TimeBlockingNowSection("))
+        assertTrue(screenSrc.contains("TimeBlockingPlanSection("))
+        assertTrue(screenSrc.contains("TimeBlockingReviewTabSection("))
+        assertTrue(screenSrc.contains("Role.Tab"))
+        assertTrue(screenSrc.contains("Now-first Practice Rail"))
+        assertTrue(screenSrc.contains("Flexible Day Rail"))
+        assertTrue(screenSrc.contains("Honest Review Ledger"))
+
+        // Now focal card hierarchy, progressive disclosure & past-time + recovery + completed state entry points
+        assertTrue(rwSrc.contains("fun TimeBlockingNowSection("))
+        assertTrue(rwSrc.contains("fun TimeBlockingPlanSection("))
+        assertTrue(rwSrc.contains("ACTIVE SESSION FOCUS"))
+        assertTrue(rwSrc.contains("NOW-FIRST PRACTICE RAIL"))
+        assertTrue(rwSrc.contains("FLEXIBLE DAY RAIL"))
+        assertTrue(rwSrc.contains("HONEST REVIEW LEDGER"))
+        assertTrue(rwSrc.contains("CALM RECOVERY"))
+        assertTrue(rwSrc.contains("Log past time"))
+        assertTrue(rwSrc.contains("Details & options"))
+        assertTrue(rwSrc.contains("Open Review Ledger"))
+        assertTrue(rwSrc.contains("Move +30m"))
+        assertTrue(rwSrc.contains("Recover 15m"))
+        assertTrue(rwSrc.contains("Day Summary"))
+        assertTrue(rwSrc.contains("Week & 28-Day Patterns"))
+        assertTrue(rwSrc.contains("Open Day in Now"))
+
+        // Missed/paused block styling must use calm warm amber (CairnStatusWarn) rather than punitive CairnTimeAlertRed
+        val canonicalPillBlock = rwSrc.substringAfter("fun CanonicalStatePill(").substringBefore("private fun HierarchicalTimelineBlockCard(")
+        assertTrue(canonicalPillBlock.contains("CairnStatusWarn"))
+        assertFalse(canonicalPillBlock.contains("CairnTimeAlertRed"))
+
+        val blockCardHeader = rwSrc.substringAfter("private fun HierarchicalTimelineBlockCard(").substringBefore("CanonicalStatePill(derived = derived)")
+        assertTrue(blockCardHeader.contains("CairnStatusWarn"))
+        assertFalse(blockCardHeader.contains("CairnTimeAlertRed"))
     }
 }

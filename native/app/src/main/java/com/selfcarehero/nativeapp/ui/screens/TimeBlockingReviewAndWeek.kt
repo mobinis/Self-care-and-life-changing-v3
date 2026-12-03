@@ -63,8 +63,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -75,12 +78,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.AllocationSegment
 import com.selfcarehero.nativeapp.domain.AppState
+import com.selfcarehero.nativeapp.domain.CalmRecoveryChoiceId
 import com.selfcarehero.nativeapp.domain.CanonicalBlockState
 import com.selfcarehero.nativeapp.domain.CategoryTag
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.DayTimeSpentOverview
 import com.selfcarehero.nativeapp.domain.DerivedBlockStateInfo
 import com.selfcarehero.nativeapp.domain.HierarchicalDayTimeline
+import com.selfcarehero.nativeapp.domain.NowPrimaryActionKind
 import com.selfcarehero.nativeapp.domain.QuickCreateBlockInput
 import com.selfcarehero.nativeapp.domain.QuickPlacement
 import com.selfcarehero.nativeapp.domain.RescheduleTarget
@@ -100,13 +105,12 @@ import kotlin.math.max
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TimeBlockingTodayAgendaSection(
+fun TimeBlockingNowSection(
     timeline: HierarchicalDayTimeline,
+    nowMinutes: Int,
     appState: AppState,
     categoryMap: Map<String, CategoryTag>,
     categoryFilter: String,
-    backlogQuery: String,
-    onBacklogQueryChange: (String) -> Unit,
     onClearCategoryFilter: () -> Unit,
     onToggleLowEnergy: () -> Unit,
     onQuickCreate: (QuickCreateBlockInput) -> Unit,
@@ -117,10 +121,11 @@ fun TimeBlockingTodayAgendaSection(
     onSkipBlock: (String) -> Unit,
     onRescheduleBlock: (String, RescheduleTarget) -> Unit,
     onStartFocus: (TimeBlockTask) -> Unit,
-    onCheckIn: (TimeBlockTask) -> Unit,
     onEditBlock: (TimeBlockTask) -> Unit,
-    onCreateAtSlot: (String) -> Unit,
-    onOpenCreateNew: () -> Unit
+    onOpenCreateNew: () -> Unit,
+    onOpenUnplannedLog: () -> Unit,
+    onOpenPlan: () -> Unit,
+    onOpenReview: () -> Unit = {}
 ) {
     val systemMap = remember(appState.systems) { appState.systems.orEmpty().associateBy { it.id } }
     val essentialIds = remember(appState.lowEnergyEssentialIds, appState.mvdEssentialTaskIds) {
@@ -131,82 +136,138 @@ fun TimeBlockingTodayAgendaSection(
     var quickDuration by rememberSaveable { mutableIntStateOf(25) }
     var quickPlacement by rememberSaveable { mutableStateOf("next_free") }
     var quickError by remember { mutableStateOf<String?>(null) }
+    var showQuickOptions by rememberSaveable { mutableStateOf(false) }
 
+    var showFocalDetails by rememberSaveable { mutableStateOf(false) }
     var showAllRecovery by rememberSaveable { mutableStateOf(false) }
-    var showFullTimelineInLowEnergy by rememberSaveable { mutableStateOf(false) }
-    var showArchiveSection by rememberSaveable { mutableStateOf(false) }
+
+    val focal = timeline.focalBlock
+    val primaryAction = remember(focal, categoryFilter) {
+        TimeBlockLifecycleEngine.deriveNowPrimaryAction(
+            focal = focal,
+            hasCategoryFilter = categoryFilter != "all"
+        )
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // 0. Low-Energy Mode Banner (when active)
+        // 0. Calm Low-Energy Mode Banner (when active)
         if (timeline.lowEnergyMode) {
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 border = BorderStroke(1.dp, CairnStatusPass)
             ) {
-                Column(
+                Row(
                     modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Default.BatterySaver, contentDescription = null, tint = CairnStatusPass, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.BatterySaver, contentDescription = null, tint = CairnStatusPass, modifier = Modifier.size(18.dp))
+                        Column {
                             Text(
                                 text = "Low-Energy Mode · ${timeline.counts.totalActionable} remaining",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold
                             )
+                            Text(
+                                text = "Calm essentials prioritized without pressure.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        OutlinedButton(
-                            onClick = onToggleLowEnergy,
-                            modifier = Modifier.heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                        ) { Text("Standard View", fontSize = 11.sp) }
                     }
-                    Text(
-                        text = "Showing only calm priorities right now. Secondary blocks remain safely scheduled without cascades.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    OutlinedButton(
+                        onClick = onToggleLowEnergy,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) { Text("Standard", fontSize = 11.sp) }
                 }
             }
         }
 
-        // 1. Focal Happening Now / Next On Schedule Card
-        val focal = timeline.focalBlock
+        // 1. Focal "NOW" Card — Hybrid Direction: Active Session Focus when running, Now-first Practice Rail otherwise
+        val isFocalActive = focal?.derived?.canonicalState == CanonicalBlockState.ACTIVE && !focal.derived.isPaused
+        val isFocalPaused = focal?.derived?.isPaused == true
+        val hasResolvedBlocks = timeline.counts.completed + timeline.counts.skipped > 0
         val focalHeader = when {
-            focal?.derived?.canonicalState == CanonicalBlockState.ACTIVE -> "HAPPENING NOW"
-            focal != null -> "UP NEXT ON SCHEDULE"
-            else -> "TODAY FOCUS"
+            isFocalActive -> "ACTIVE SESSION FOCUS"
+            isFocalPaused -> "NOW-FIRST PRACTICE RAIL · PAUSED"
+            focal != null -> "NOW-FIRST PRACTICE RAIL · UP NEXT"
+            hasResolvedBlocks && timeline.recoveryBlocks.isEmpty() -> "NOW-FIRST PRACTICE RAIL · DAY COMPLETE"
+            hasResolvedBlocks -> "NOW-FIRST PRACTICE RAIL · RECOVERY"
+            else -> "NOW-FIRST PRACTICE RAIL · OPEN DAY"
         }
         SanctuarySectionCard(title = focalHeader) {
             if (focal == null) {
                 if (categoryFilter != "all") {
                     Text(
-                        text = "No active or scheduled blocks match the selected category filter on ${DateTimeUtils.getDayLabel(timeline.selectedDate)}.",
+                        text = "No active or scheduled blocks match the selected category on ${DateTimeUtils.getDayLabel(timeline.selectedDate)}.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedButton(
+                    Button(
                         onClick = onClearCategoryFilter,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    ) { Text("Show All Categories") }
-                } else {
-                    val emptyMsg = if (timeline.counts.completed + timeline.counts.skipped > 0) {
-                        "All scheduled blocks for ${DateTimeUtils.getDayLabel(timeline.selectedDate)} are resolved. Add a new block or pull from Unscheduled below."
-                    } else {
-                        "Your day timeline for ${DateTimeUtils.getDayLabel(timeline.selectedDate)} is clear. Add a block below or pick a template."
+                    ) { Text(primaryAction.label) }
+                } else if (hasResolvedBlocks) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                        border = BorderStroke(1.dp, CairnStatusPass.copy(alpha = 0.65f))
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.Check,
+                                contentDescription = "Day completed",
+                                tint = CairnStatusPass,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "Planned blocks resolved for ${DateTimeUtils.getDayLabel(timeline.selectedDate)}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Finished ${timeline.counts.completed} block(s)" +
+                                        if (timeline.counts.skipped > 0) " · ${timeline.counts.skipped} let go" else "" +
+                                        ". Review what worked or record any unscheduled time.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
+                    Button(
+                        onClick = onOpenReview,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) { Text("Open Review Ledger", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = onOpenUnplannedLog,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Log past time", fontSize = 12.sp) }
+                        OutlinedButton(
+                            onClick = onOpenCreateNew,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Add Block", fontSize = 12.sp) }
+                        OutlinedButton(
+                            onClick = onOpenPlan,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Open Plan", fontSize = 12.sp) }
+                    }
+                } else {
                     Text(
-                        text = emptyMsg,
+                        text = "Your ${DateTimeUtils.getDayLabel(timeline.selectedDate)} is open. Schedule your first block or log time you already spent.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -216,7 +277,17 @@ fun TimeBlockingTodayAgendaSection(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Schedule First Block")
+                        Text(primaryAction.label)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = onOpenUnplannedLog,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Log past time", fontSize = 12.sp) }
+                        OutlinedButton(
+                            onClick = onOpenPlan,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Open Plan", fontSize = 12.sp) }
                     }
                 }
             } else {
@@ -225,145 +296,216 @@ fun TimeBlockingTodayAgendaSection(
                 val cat = categoryMap[block.category]
                 val energyBadge = TimeBlockingEngine.getEnergyBadge(block.tags.orEmpty(), block.category)
                 val linkedSys = block.linkedSystemId?.let { systemMap[it] }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CanonicalStatePill(derived = derived)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "${derived.timeRangeLabel} · ${derived.durationMinutes}m",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (block.hardAlarmEnabled == true) {
-                            Icon(Icons.Default.Alarm, contentDescription = "Hard alarm enabled", tint = CairnTimeAlertRed, modifier = Modifier.size(16.dp))
-                        } else if (block.reminderEnabled == true) {
-                            Icon(Icons.Default.Notifications, contentDescription = "Reminder enabled", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
-                        }
-                    }
-                }
-
-                Text(
-                    text = "${cat?.icon ?: "📌"} ${block.title}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { heading() }
-                )
-
-                Text(
-                    text = "${energyBadge.icon} ${energyBadge.label} · ${cat?.name ?: block.category}" +
-                        if (linkedSys != null) " · ${linkedSys.icon} ${linkedSys.name}" else "",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                if (!block.notes.isNullOrBlank()) {
-                    Text(
-                        text = block.notes,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                val elapsedSummary = remember(block, nowMinutes, timeline.isToday) {
+                    TimeBlockLifecycleEngine.computePlannedVsElapsed(
+                        block = block,
+                        nowMinutes = nowMinutes,
+                        isToday = timeline.isToday
                     )
                 }
 
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth()
+                val focalSurfaceColor = if (isFocalActive) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                }
+                val focalBorder = if (isFocalActive) {
+                    BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                } else {
+                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = focalSurfaceColor,
+                    border = focalBorder
                 ) {
-                    when {
-                        derived.isPaused -> {
-                            Button(
-                                onClick = { onResumeBlock(block.id) },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                            ) {
-                                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Resume", fontSize = 12.sp)
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        // Step A: Current State
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CanonicalStatePill(derived = derived)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = derived.timeRangeLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (block.hardAlarmEnabled == true) {
+                                    Icon(Icons.Default.Alarm, contentDescription = "Hard alarm enabled", tint = CairnTimeAlertRed, modifier = Modifier.size(16.dp))
+                                } else if (block.reminderEnabled == true) {
+                                    Icon(Icons.Default.Notifications, contentDescription = "Reminder enabled", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
+                                }
                             }
                         }
-                        derived.canonicalState == CanonicalBlockState.ACTIVE -> {
-                            Button(
-                                onClick = { onToggleComplete(block.id) },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                            ) {
-                                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Complete", fontSize = 12.sp)
+
+                        // Step B: Planned vs Elapsed Readout
+                        Text(
+                            text = elapsedSummary.displayLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+
+                        // Step C: Activity Title
+                        Text(
+                            text = "${cat?.icon ?: "📌"} ${block.title}",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.semantics { heading() }
+                        )
+
+                        Text(
+                            text = "${energyBadge.icon} ${energyBadge.label} · ${cat?.name ?: block.category}" +
+                                if (linkedSys != null) " · ${linkedSys.icon} ${linkedSys.name}" else "",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        // Step D: ONE Primary Action (Start / Resume / Finish)
+                        Button(
+                            onClick = {
+                                when (primaryAction.kind) {
+                                    NowPrimaryActionKind.START -> onStartBlock(block.id)
+                                    NowPrimaryActionKind.RESUME -> onResumeBlock(block.id)
+                                    NowPrimaryActionKind.COMPLETE -> onToggleComplete(block.id)
+                                    NowPrimaryActionKind.PAUSE -> onPauseBlock(block.id)
+                                    NowPrimaryActionKind.SCHEDULE_FIRST -> onOpenCreateNew()
+                                    NowPrimaryActionKind.CLEAR_FILTER -> onClearCategoryFilter()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) {
+                            val primaryIcon = when (primaryAction.kind) {
+                                NowPrimaryActionKind.COMPLETE -> Icons.Default.Check
+                                NowPrimaryActionKind.PAUSE -> Icons.Default.Pause
+                                NowPrimaryActionKind.SCHEDULE_FIRST -> Icons.Default.Add
+                                else -> Icons.Default.PlayArrow
+                            }
+                            Icon(primaryIcon, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(primaryAction.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        }
+
+                        // Step E: Quiet Secondary Actions + "Details & options" Progressive Disclosure
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (isFocalActive) {
+                                OutlinedButton(
+                                    onClick = { onPauseBlock(block.id) },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Icon(Icons.Default.Pause, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Pause", fontSize = 12.sp)
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = { onStartFocus(block) },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Icon(Icons.Default.Timer, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Focus", fontSize = 12.sp)
+                                }
                             }
                             OutlinedButton(
-                                onClick = { onPauseBlock(block.id) },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Icon(Icons.Default.Pause, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Pause", fontSize = 12.sp)
+                                onClick = onOpenUnplannedLog,
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                            ) { Text("Log past time", fontSize = 12.sp) }
+                        }
+
+                        OutlinedButton(
+                            onClick = { showFocalDetails = !showFocalDetails },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                if (showFocalDetails) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (showFocalDetails) "Hide details & options" else "Details & options", fontSize = 12.sp)
+                        }
+
+                        if (showFocalDetails) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (!block.notes.isNullOrBlank()) {
+                                    Text(
+                                        text = block.notes,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    if (isFocalActive) {
+                                        OutlinedButton(
+                                            onClick = { onStartFocus(block) },
+                                            modifier = Modifier.heightIn(min = 48.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                        ) { Text("Focus view", fontSize = 11.sp) }
+                                    } else {
+                                        OutlinedButton(
+                                            onClick = { onToggleComplete(block.id) },
+                                            modifier = Modifier.heightIn(min = 48.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                        ) { Text("Finish", fontSize = 11.sp) }
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onRescheduleBlock(block.id, RescheduleTarget.OffsetMinutes(30, DateTimeUtils.todayStr())) },
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    ) { Text("Move +30m", fontSize = 11.sp) }
+                                    OutlinedButton(
+                                        onClick = {
+                                            onRescheduleBlock(
+                                                block.id,
+                                                RescheduleTarget.NextFree(dateStr = timeline.selectedDate, todayStr = DateTimeUtils.todayStr())
+                                            )
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    ) { Text("Move slot", fontSize = 11.sp) }
+                                    OutlinedButton(
+                                        onClick = {
+                                            onRescheduleBlock(
+                                                block.id,
+                                                RescheduleTarget.Recover15m(todayStr = DateTimeUtils.todayStr())
+                                            )
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    ) { Text("Recover 15m", fontSize = 11.sp) }
+                                    OutlinedButton(
+                                        onClick = { onSkipBlock(block.id) },
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    ) { Text("Let go", fontSize = 11.sp) }
+                                    OutlinedButton(
+                                        onClick = { onEditBlock(block) },
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    ) { Text("Edit block", fontSize = 11.sp) }
+                                }
                             }
                         }
-                        else -> {
-                            Button(
-                                onClick = { onStartBlock(block.id) },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                            ) {
-                                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Start", fontSize = 12.sp)
-                            }
-                            OutlinedButton(
-                                onClick = { onToggleComplete(block.id) },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Complete", fontSize = 12.sp)
-                            }
-                        }
-                    }
-
-                    OutlinedButton(
-                        onClick = { onStartFocus(block) },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Icon(Icons.Default.Timer, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Timer", fontSize = 12.sp)
-                    }
-
-                    OutlinedButton(
-                        onClick = { onSkipBlock(block.id) },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Icon(Icons.Default.SkipNext, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Skip", fontSize = 12.sp)
-                    }
-
-                    OutlinedButton(
-                        onClick = { onRescheduleBlock(block.id, RescheduleTarget.OffsetMinutes(30, DateTimeUtils.todayStr())) },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                    ) { Text("+30m", fontSize = 12.sp) }
-
-                    OutlinedButton(
-                        onClick = { onEditBlock(block) },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit active block", modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Edit", fontSize = 12.sp)
                     }
                 }
 
@@ -373,10 +515,11 @@ fun TimeBlockingTodayAgendaSection(
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .clickable { onEditBlock(afterNext.block) }
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -395,8 +538,151 @@ fun TimeBlockingTodayAgendaSection(
             }
         }
 
-        // 2. Quick Add Bar
-        SanctuarySectionCard(title = "QUICK ADD BLOCK") {
+        // 2. Calm 3-Choice Recovery Shelf (strictly non-cascading, warm amber tone)
+        if (timeline.recoveryBlocks.isNotEmpty()) {
+            val recoveryLimit = if (showAllRecovery) timeline.recoveryBlocks.size else if (timeline.lowEnergyMode) 2 else 3
+            val shownRecovery = timeline.recoveryBlocks.take(recoveryLimit)
+            SanctuarySectionCard(title = "CALM RECOVERY (${timeline.recoveryBlocks.size}) · NON-CASCADING") {
+                Text(
+                    text = "Plans shifted. Pick a calm 15m recovery step, move to an open window, or let it go without pushing later blocks.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                shownRecovery.forEach { entry ->
+                    val block = entry.block
+                    val derived = entry.derived
+                    val choices = TimeBlockLifecycleEngine.calmRecoveryChoices(derived.isPaused)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, CairnStatusWarn.copy(alpha = 0.65f))
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                CanonicalStatePill(derived = derived)
+                                Text(
+                                    text = "${derived.timeRangeLabel} · ${derived.durationMinutes}m",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = block.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                choices.forEach { choice ->
+                                    val onChoiceClick: () -> Unit = {
+                                        when (choice.id) {
+                                            CalmRecoveryChoiceId.RECOVER_15M -> {
+                                                if (derived.isPaused) {
+                                                    onResumeBlock(block.id)
+                                                } else {
+                                                    onRescheduleBlock(
+                                                        block.id,
+                                                        RescheduleTarget.Recover15m(todayStr = DateTimeUtils.todayStr())
+                                                    )
+                                                }
+                                            }
+                                            CalmRecoveryChoiceId.NEXT_FREE -> {
+                                                onRescheduleBlock(
+                                                    block.id,
+                                                    RescheduleTarget.NextFree(dateStr = timeline.selectedDate, todayStr = DateTimeUtils.todayStr())
+                                                )
+                                            }
+                                            CalmRecoveryChoiceId.SKIP -> onSkipBlock(block.id)
+                                        }
+                                    }
+                                    if (choice.id == CalmRecoveryChoiceId.RECOVER_15M) {
+                                        Button(
+                                            onClick = onChoiceClick,
+                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                                        ) { Text(choice.label, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                    } else {
+                                        OutlinedButton(
+                                            onClick = onChoiceClick,
+                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                                        ) { Text(choice.label, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (timeline.recoveryBlocks.size > recoveryLimit || (showAllRecovery && timeline.recoveryBlocks.size > 3)) {
+                    OutlinedButton(
+                        onClick = { showAllRecovery = !showAllRecovery },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) {
+                        Text(
+                            if (showAllRecovery) "Show fewer"
+                            else "Show all ${timeline.recoveryBlocks.size} items"
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3. Compact Upcoming Schedule Preview (keeps Now quiet; links cleanly to Plan)
+        val remainingEntries = timeline.timelineEntries.filter { entry ->
+            entry.block.id != focal?.block?.id &&
+                entry.derived.canonicalState != CanonicalBlockState.MISSED &&
+                !entry.derived.isPaused
+        }
+        val visibleUpcoming = if (timeline.lowEnergyMode) {
+            remainingEntries.filter { TimeBlockLifecycleEngine.isLowEnergyPriorityBlock(it.block, essentialIds) }.take(3)
+        } else {
+            remainingEntries.take(4)
+        }
+        SanctuarySectionCard(
+            title = "NEXT IN YOUR DAY (${remainingEntries.size})",
+            actionLabel = "Full Plan",
+            onAction = onOpenPlan
+        ) {
+            if (visibleUpcoming.isEmpty()) {
+                Text(
+                    text = if (remainingEntries.isEmpty()) {
+                        "No other scheduled blocks waiting today. Use Plan to map upcoming blocks or flexible ideas."
+                    } else {
+                        "Essentials complete — switch to Full Plan to view optional blocks."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                visibleUpcoming.forEach { entry ->
+                    CompactNowAgendaRow(
+                        entry = entry,
+                        category = categoryMap[entry.block.category],
+                        onStartBlock = { onStartBlock(entry.block.id) },
+                        onEditBlock = { onEditBlock(entry.block) }
+                    )
+                }
+                if (remainingEntries.size > visibleUpcoming.size) {
+                    OutlinedButton(
+                        onClick = onOpenPlan,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) { Text("View all ${remainingEntries.size} remaining in Plan") }
+                }
+            }
+        }
+
+        // 4. Low-Friction Quick Add Bar (Progressive Options Disclosure)
+        SanctuarySectionCard(
+            title = "QUICK ADD TO TODAY",
+            actionLabel = if (showQuickOptions) "Simple" else "Options",
+            onAction = { showQuickOptions = !showQuickOptions }
+        ) {
             OutlinedTextField(
                 value = quickTitle,
                 onValueChange = {
@@ -415,29 +701,31 @@ fun TimeBlockingTodayAgendaSection(
                     fontWeight = FontWeight.SemiBold
                 )
             }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                listOf(15, 25, 45, 60).forEach { mins ->
-                    FilterChip(
-                        selected = quickDuration == mins,
-                        onClick = { quickDuration = mins },
-                        label = { Text("${mins}m", fontSize = 11.sp) },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    )
-                }
-                listOf(
-                    "next_free" to "Next slot",
-                    "now" to "Start now",
-                    "unscheduled" to "Unscheduled"
-                ).forEach { (key, lbl) ->
-                    FilterChip(
-                        selected = quickPlacement == key,
-                        onClick = { quickPlacement = key },
-                        label = { Text(lbl, fontSize = 11.sp) },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    )
+            if (showQuickOptions) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(15, 25, 45, 60).forEach { mins ->
+                        FilterChip(
+                            selected = quickDuration == mins,
+                            onClick = { quickDuration = mins },
+                            label = { Text("${mins}m", fontSize = 11.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+                    listOf(
+                        "next_free" to "Next slot",
+                        "now" to "Start now",
+                        "unscheduled" to "Flexible"
+                    ).forEach { (key, lbl) ->
+                        FilterChip(
+                            selected = quickPlacement == key,
+                            onClick = { quickPlacement = key },
+                            label = { Text(lbl, fontSize = 11.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -469,7 +757,7 @@ fun TimeBlockingTodayAgendaSection(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Quick Add")
+                    Text("Add (${quickDuration}m)")
                 }
                 OutlinedButton(
                     onClick = onOpenCreateNew,
@@ -477,242 +765,232 @@ fun TimeBlockingTodayAgendaSection(
                 ) { Text("Full Options") }
             }
         }
+    }
+}
 
-        // 3. Needs Recovery Shelf (Missed & Paused blocks — strictly non-cascading)
-        if (timeline.recoveryBlocks.isNotEmpty()) {
-            val recoveryLimit = if (showAllRecovery) timeline.recoveryBlocks.size else if (timeline.lowEnergyMode) 2 else 4
-            val shownRecovery = timeline.recoveryBlocks.take(recoveryLimit)
-            SanctuarySectionCard(title = "NEEDS RECOVERY (${timeline.recoveryBlocks.size}) · NON-CASCADING") {
+@Composable
+private fun CompactNowAgendaRow(
+    entry: TimelineAgendaEntry,
+    category: CategoryTag?,
+    onStartBlock: () -> Unit,
+    onEditBlock: () -> Unit
+) {
+    val block = entry.block
+    val derived = entry.derived
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClick = onEditBlock)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Missed or paused windows never shift the rest of your day automatically. Recover, resume, move, or skip cleanly:",
+                    text = "${derived.timeRangeLabel} · ${derived.durationMinutes}m",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                shownRecovery.forEach { entry ->
-                    val block = entry.block
-                    val derived = entry.derived
+                Text(
+                    text = "${category?.icon ?: "📌"} ${block.title}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            OutlinedButton(
+                onClick = onStartBlock,
+                modifier = Modifier.heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+            ) { Text("Start", fontSize = 11.sp) }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TimeBlockingPlanSection(
+    timeline: HierarchicalDayTimeline,
+    appState: AppState,
+    categoryMap: Map<String, CategoryTag>,
+    categoryFilter: String,
+    backlogQuery: String,
+    onBacklogQueryChange: (String) -> Unit,
+    onClearCategoryFilter: () -> Unit,
+    onStartBlock: (String) -> Unit,
+    onPauseBlock: (String) -> Unit,
+    onResumeBlock: (String) -> Unit,
+    onToggleComplete: (String) -> Unit,
+    onSkipBlock: (String) -> Unit,
+    onRescheduleBlock: (String, RescheduleTarget) -> Unit,
+    onStartFocus: (TimeBlockTask) -> Unit,
+    onEditBlock: (TimeBlockTask) -> Unit,
+    onCreateAtSlot: (String) -> Unit,
+    onOpenCreateNew: () -> Unit,
+    onOpenSplitRange: () -> Unit,
+    visualViewsContent: @Composable () -> Unit
+) {
+    val systemMap = remember(appState.systems) { appState.systems.orEmpty().associateBy { it.id } }
+    var planSubMode by rememberSaveable { mutableStateOf("agenda") } // agenda | grid
+    var showArchiveSection by rememberSaveable { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Plan Sub-Mode Switcher (Structured Day Agenda vs Visual Calendar Grid)
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf("agenda" to "Day Plan", "grid" to "Calendar Grid").forEach { (id, label) ->
+                    val selectedTab = planSubMode == id
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                CanonicalStatePill(derived = derived)
-                                Text(
-                                    text = "${derived.timeRangeLabel} · ${derived.durationMinutes}m",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selectedTab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { planSubMode = id }
+                            .semantics {
+                                role = Role.Tab
+                                selected = selectedTab
                             }
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                             Text(
-                                text = block.title,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selectedTab) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                if (derived.isPaused) {
-                                    Button(
-                                        onClick = { onResumeBlock(block.id) },
-                                        modifier = Modifier.heightIn(min = 48.dp),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                    ) { Text("Resume", fontSize = 11.sp) }
-                                } else {
-                                    Button(
-                                        onClick = {
-                                            onRescheduleBlock(
-                                                block.id,
-                                                RescheduleTarget.Recover15m(todayStr = DateTimeUtils.todayStr())
-                                            )
-                                        },
-                                        modifier = Modifier.heightIn(min = 48.dp),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                    ) { Text("15m Recover", fontSize = 11.sp) }
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                        onRescheduleBlock(
-                                            block.id,
-                                            RescheduleTarget.NextFree(dateStr = timeline.selectedDate, todayStr = DateTimeUtils.todayStr())
-                                        )
-                                    },
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                ) { Text("Next Free", fontSize = 11.sp) }
-                                if (!timeline.lowEnergyMode) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            onRescheduleBlock(block.id, RescheduleTarget.Tomorrow(todayStr = DateTimeUtils.todayStr()))
-                                        },
-                                        modifier = Modifier.heightIn(min = 48.dp),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                    ) { Text("Tomorrow", fontSize = 11.sp) }
-                                }
-                                OutlinedButton(
-                                    onClick = { onSkipBlock(block.id) },
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                ) { Text("Skip", fontSize = 11.sp) }
-                                OutlinedButton(
-                                    onClick = { onCheckIn(block) },
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                ) { Text("Did It", fontSize = 11.sp) }
-                            }
                         }
-                    }
-                }
-                if (timeline.recoveryBlocks.size > recoveryLimit || showAllRecovery && timeline.recoveryBlocks.size > 4) {
-                    OutlinedButton(
-                        onClick = { showAllRecovery = !showAllRecovery },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    ) {
-                        Text(
-                            if (showAllRecovery) "Show fewer recovery items"
-                            else "Show all ${timeline.recoveryBlocks.size} recovery items"
-                        )
                     }
                 }
             }
         }
 
-        // 4. Hierarchical Day Timeline (Morning / Afternoon / Evening + Open Transition Gaps)
-        val remainingHours = formatMinsShort(timeline.counts.remainingPlannedMinutes)
-        SanctuarySectionCard(
-            title = "DAY TIMELINE (${timeline.timelineEntries.size} · $remainingHours remaining)"
-        ) {
-            if (timeline.timelineEntries.isEmpty()) {
-                Text(
-                    text = if (categoryFilter != "all") {
-                        "No timeline blocks in this category."
-                    } else {
-                        "No pending timeline blocks left for ${DateTimeUtils.getDayLabel(timeline.selectedDate)}."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else if (timeline.lowEnergyMode && !showFullTimelineInLowEnergy) {
-                val essentialEntries = timeline.timelineEntries.filter {
-                    TimeBlockLifecycleEngine.isLowEnergyPriorityBlock(it.block, essentialIds)
+        if (planSubMode == "grid") {
+            visualViewsContent()
+        } else {
+            val remainingHours = formatMinsShort(timeline.counts.remainingPlannedMinutes)
+            SanctuarySectionCard(
+                title = "FLEXIBLE DAY RAIL · DAY PLAN (${timeline.timelineEntries.size} · $remainingHours remaining)",
+                actionLabel = "+ Add Block",
+                onAction = onOpenCreateNew
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = onOpenSplitRange,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) { Text("Split Range", fontSize = 12.sp) }
+                    if (categoryFilter != "all") {
+                        OutlinedButton(
+                            onClick = onClearCategoryFilter,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Show All Categories", fontSize = 12.sp) }
+                    }
                 }
-                if (essentialEntries.isNotEmpty()) {
+
+                if (timeline.timelineEntries.isEmpty()) {
                     Text(
-                        text = "Calm essentials (${essentialEntries.size} prioritized):",
-                        style = MaterialTheme.typography.labelSmall,
+                        text = if (categoryFilter != "all") {
+                            "No planned blocks match this category filter."
+                        } else {
+                            "No blocks scheduled for ${DateTimeUtils.getDayLabel(timeline.selectedDate)} yet. Add one or auto-fit from Flexible blocks below."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    essentialEntries.forEach { entry ->
-                        HierarchicalTimelineBlockCard(
-                            entry = entry,
-                            category = categoryMap[entry.block.category],
-                            linkedSystemName = entry.block.linkedSystemId?.let { systemMap[it]?.let { s -> "${s.icon} ${s.name}" } },
-                            onStartBlock = onStartBlock,
-                            onPauseBlock = onPauseBlock,
-                            onResumeBlock = onResumeBlock,
-                            onToggleComplete = onToggleComplete,
-                            onSkipBlock = onSkipBlock,
-                            onRescheduleOffset30 = {
-                                onRescheduleBlock(entry.block.id, RescheduleTarget.OffsetMinutes(30, DateTimeUtils.todayStr()))
-                            },
-                            onStartFocus = { onStartFocus(entry.block) },
-                            onEditBlock = { onEditBlock(entry.block) }
-                        )
-                    }
-                }
-                OutlinedButton(
-                    onClick = { showFullTimelineInLowEnergy = true },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) {
-                    Icon(Icons.Default.ExpandMore, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Show full day timeline (${timeline.timelineEntries.size})")
-                }
-            } else {
-                if (timeline.lowEnergyMode) {
-                    OutlinedButton(
-                        onClick = { showFullTimelineInLowEnergy = false },
+                    Button(
+                        onClick = onOpenCreateNew,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
-                        Icon(Icons.Default.ExpandLess, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Collapse to calm essentials")
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Schedule First Block")
                     }
-                }
-                timeline.timelinePeriods.forEach { periodGroup ->
-                    val periodMins = periodGroup.entries.sumOf { it.derived.durationMinutes }
-                    Text(
-                        text = "${periodGroup.label.uppercase()} · ${periodGroup.entries.size} (${formatMinsShort(periodMins)})",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 4.dp).semantics { heading() }
-                    )
-                    periodGroup.entries.forEach { entry ->
-                        if (entry.gapBeforeMinutes >= 15 && entry.gapStartTime != null) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .clickable { onCreateAtSlot(entry.gapStartTime) }
-                                    .semantics {
-                                        contentDescription = "Open ${entry.gapBeforeMinutes} minute window at ${entry.gapStartTime}. Tap to add block."
-                                    }
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                } else {
+                    timeline.timelinePeriods.forEach { periodGroup ->
+                        val periodMins = periodGroup.entries.sumOf { it.derived.durationMinutes }
+                        Text(
+                            text = "${periodGroup.label.uppercase()} · ${periodGroup.entries.size} (${formatMinsShort(periodMins)})",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 4.dp).semantics { heading() }
+                        )
+                        periodGroup.entries.forEach { entry ->
+                            if (entry.gapBeforeMinutes >= 15 && entry.gapStartTime != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .clickable { onCreateAtSlot(entry.gapStartTime) }
+                                        .semantics {
+                                            contentDescription = "Open ${entry.gapBeforeMinutes} minute window at ${entry.gapStartTime}. Tap to add block."
+                                        }
                                 ) {
-                                    Text(
-                                        text = "${entry.gapStartTime} · ${entry.gapBeforeMinutes}m open gap",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = "+ Fill slot",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "${entry.gapStartTime} · ${entry.gapBeforeMinutes}m open window",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = "+ Fill window",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
                                 }
                             }
+                            HierarchicalTimelineBlockCard(
+                                entry = entry,
+                                category = categoryMap[entry.block.category],
+                                linkedSystemName = entry.block.linkedSystemId?.let { systemMap[it]?.let { s -> "${s.icon} ${s.name}" } },
+                                onStartBlock = onStartBlock,
+                                onPauseBlock = onPauseBlock,
+                                onResumeBlock = onResumeBlock,
+                                onToggleComplete = onToggleComplete,
+                                onSkipBlock = onSkipBlock,
+                                onRescheduleOffset30 = {
+                                    onRescheduleBlock(entry.block.id, RescheduleTarget.OffsetMinutes(30, DateTimeUtils.todayStr()))
+                                },
+                                onStartFocus = { onStartFocus(entry.block) },
+                                onEditBlock = { onEditBlock(entry.block) }
+                            )
                         }
-                        HierarchicalTimelineBlockCard(
-                            entry = entry,
-                            category = categoryMap[entry.block.category],
-                            linkedSystemName = entry.block.linkedSystemId?.let { systemMap[it]?.let { s -> "${s.icon} ${s.name}" } },
-                            onStartBlock = onStartBlock,
-                            onPauseBlock = onPauseBlock,
-                            onResumeBlock = onResumeBlock,
-                            onToggleComplete = onToggleComplete,
-                            onSkipBlock = onSkipBlock,
-                            onRescheduleOffset30 = {
-                                onRescheduleBlock(entry.block.id, RescheduleTarget.OffsetMinutes(30, DateTimeUtils.todayStr()))
-                            },
-                            onStartFocus = { onStartFocus(entry.block) },
-                            onEditBlock = { onEditBlock(entry.block) }
-                        )
                     }
                 }
             }
         }
 
-        // 5. Unscheduled Pool
-        SanctuarySectionCard(title = "UNSCHEDULED POOL (${timeline.unscheduledBlocks.size})") {
+        // Flexible & Unscheduled Pool
+        SanctuarySectionCard(title = "FLEXIBLE & UNSCHEDULED (${timeline.unscheduledBlocks.size})") {
             OutlinedTextField(
                 value = backlogQuery,
                 onValueChange = onBacklogQueryChange,
-                placeholder = { Text("Search unscheduled blocks...") },
+                placeholder = { Text("Search flexible blocks...") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -721,7 +999,7 @@ fun TimeBlockingTodayAgendaSection(
             }
             if (shown.isEmpty()) {
                 Text(
-                    text = if (backlogQuery.isNotBlank()) "No unscheduled blocks match '$backlogQuery'." else "Unscheduled pool is clear.",
+                    text = if (backlogQuery.isNotBlank()) "No flexible blocks match '$backlogQuery'." else "No flexible blocks waiting — everything is placed.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -770,18 +1048,13 @@ fun TimeBlockingTodayAgendaSection(
                                 ) {
                                     Icon(Icons.Default.AutoFixHigh, contentDescription = null, modifier = Modifier.size(14.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Auto-Fit", fontSize = 11.sp)
+                                    Text("Place in Day", fontSize = 11.sp)
                                 }
                                 OutlinedButton(
                                     onClick = { onStartBlock(block.id) },
                                     modifier = Modifier.heightIn(min = 48.dp),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                 ) { Text("Start Now", fontSize = 11.sp) }
-                                OutlinedButton(
-                                    onClick = { onToggleComplete(block.id) },
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                ) { Text("Complete", fontSize = 11.sp) }
                                 OutlinedButton(
                                     onClick = { onEditBlock(block) },
                                     modifier = Modifier.heightIn(min = 48.dp),
@@ -794,15 +1067,15 @@ fun TimeBlockingTodayAgendaSection(
             }
         }
 
-        // 6. Collapsible Completed & Skipped Archive
+        // Collapsible Completed & Skipped Archive
         if (timeline.archiveBlocks.isNotEmpty()) {
             SanctuarySectionCard(
-                title = "COMPLETED & SKIPPED ARCHIVE (${timeline.archiveBlocks.size})",
+                title = "RESOLVED TODAY (${timeline.archiveBlocks.size})",
                 actionLabel = if (showArchiveSection) "Hide" else "Show",
                 onAction = { showArchiveSection = !showArchiveSection }
             ) {
                 Text(
-                    text = "Completed: ${timeline.counts.completed} · Skipped: ${timeline.counts.skipped}",
+                    text = "Completed: ${timeline.counts.completed} · Let go / Skipped: ${timeline.counts.skipped}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -877,7 +1150,7 @@ fun CanonicalStatePill(derived: DerivedBlockStateInfo) {
         derived.canonicalState == CanonicalBlockState.COMPLETED ->
             Triple(CairnStatusPass.copy(alpha = 0.16f), CairnStatusPass, Icons.Default.Check)
         derived.canonicalState == CanonicalBlockState.MISSED ->
-            Triple(CairnTimeAlertRed.copy(alpha = 0.15f), CairnTimeAlertRed, Icons.Default.WarningAmber)
+            Triple(CairnStatusWarn.copy(alpha = 0.16f), CairnStatusWarn, Icons.Default.WarningAmber)
         derived.isPaused ->
             Triple(CairnStatusWarn.copy(alpha = 0.18f), CairnStatusWarn, Icons.Default.Pause)
         derived.canonicalState == CanonicalBlockState.SKIPPED ->
@@ -929,7 +1202,7 @@ private fun HierarchicalTimelineBlockCard(
     val energyBadge = TimeBlockingEngine.getEnergyBadge(block.tags.orEmpty(), block.category)
     val borderColor = when {
         derived.canonicalState == CanonicalBlockState.ACTIVE -> MaterialTheme.colorScheme.primary
-        derived.canonicalState == CanonicalBlockState.MISSED -> CairnTimeAlertRed
+        derived.canonicalState == CanonicalBlockState.MISSED -> CairnStatusWarn
         else -> MaterialTheme.colorScheme.outline
     }
 
@@ -993,7 +1266,7 @@ private fun HierarchicalTimelineBlockCard(
                             onClick = { onToggleComplete(block.id) },
                             modifier = Modifier.heightIn(min = 48.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                        ) { Text("Complete", fontSize = 11.sp) }
+                        ) { Text("Finish", fontSize = 11.sp) }
                         OutlinedButton(
                             onClick = { onPauseBlock(block.id) },
                             modifier = Modifier.heightIn(min = 48.dp),
@@ -1010,7 +1283,7 @@ private fun HierarchicalTimelineBlockCard(
                             onClick = { onToggleComplete(block.id) },
                             modifier = Modifier.heightIn(min = 48.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                        ) { Text("Done", fontSize = 11.sp) }
+                        ) { Text("Finish", fontSize = 11.sp) }
                     }
                 }
                 OutlinedButton(
@@ -1022,12 +1295,12 @@ private fun HierarchicalTimelineBlockCard(
                     onClick = onRescheduleOffset30,
                     modifier = Modifier.heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                ) { Text("+30m", fontSize = 11.sp) }
+                ) { Text("Move +30m", fontSize = 11.sp) }
                 OutlinedButton(
                     onClick = { onSkipBlock(block.id) },
                     modifier = Modifier.heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                ) { Text("Skip", fontSize = 11.sp) }
+                ) { Text("Let go", fontSize = 11.sp) }
                 OutlinedButton(
                     onClick = onEditBlock,
                     modifier = Modifier.heightIn(min = 48.dp),
@@ -1044,16 +1317,22 @@ fun TimeBlockingReviewTabSection(
     selectedDate: String,
     tbState: TimeBlockingState,
     dayOverview: DayTimeSpentOverview,
+    weeklyOverview: WeeklyTimeOverview,
+    pendingCheckIns: List<TimeBlockTask>,
     allocationSegments: List<AllocationSegment>,
     dayNoteDraft: String,
     onDayNoteDraftChange: (String) -> Unit,
     onSaveDayNote: () -> Unit,
+    onOpenUnplannedLog: () -> Unit,
+    onOpenCheckIn: (TimeBlockTask) -> Unit,
     onOpenShutdown: () -> Unit,
     onUpdateSettings: (TimeBlockingSettings) -> Unit,
     onAddCategory: (name: String, icon: String, hex: String) -> Unit,
     onRenameCategory: (id: String, name: String) -> Unit,
-    onArchiveCategory: (id: String, archived: Boolean) -> Unit
+    onArchiveCategory: (id: String, archived: Boolean) -> Unit,
+    onJumpToNowDate: (String) -> Unit
 ) {
+    var reviewScope by rememberSaveable { mutableStateOf("day") } // day | week
     var selectedSegment by remember(selectedDate) { mutableStateOf<AllocationSegment?>(null) }
     var showCategoryManager by remember { mutableStateOf(false) }
     var newCatName by remember { mutableStateOf("") }
@@ -1062,6 +1341,98 @@ fun TimeBlockingReviewTabSection(
     var renameDraft by remember { mutableStateOf("") }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Day Summary vs Week & 28-Day Patterns Toggle (consolidated under Review)
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("day" to "Day Summary", "week" to "Week & 28-Day Patterns").forEach { (id, label) ->
+                    val selectedTab = reviewScope == id
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selectedTab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { reviewScope = id }
+                            .semantics {
+                                role = Role.Tab
+                                selected = selectedTab
+                            }
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selectedTab) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (reviewScope == "week") {
+            TimeBlockingWeekTabSection(
+                selectedDate = selectedDate,
+                weeklyOverview = weeklyOverview,
+                onJumpToTodayDate = onJumpToNowDate
+            )
+        } else {
+        // 0. Honest Review Ledger: What Actually Happened Today
+        SanctuarySectionCard(title = "HONEST REVIEW LEDGER · WHAT HAPPENED") {
+            Text(
+                text = "Planned ${formatMinsShort(dayOverview.plannedMinutes)} · Logged ${formatMinsShort(dayOverview.totalMinutesSpent)} total (${formatMinsShort(dayOverview.unplannedMinutesDeduplicated)} unplanned net).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(
+                onClick = onOpenUnplannedLog,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Log past time")
+            }
+            if (pendingCheckIns.isNotEmpty()) {
+                HorizontalDivider()
+                Text(
+                    text = "${pendingCheckIns.size} finished block(s) awaiting check-in:",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                pendingCheckIns.take(4).forEach { pending ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${pending.scheduledTime} · ${pending.title}",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        OutlinedButton(
+                            onClick = { onOpenCheckIn(pending) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) { Text("Check In", fontSize = 11.sp) }
+                    }
+                }
+            }
+        }
+
         // 1. Where Your Day Went (24h Allocation Strip)
         SanctuarySectionCard(title = "WHERE YOUR DAY WENT (24H ALLOCATION)") {
             Text(
@@ -1345,6 +1716,7 @@ fun TimeBlockingReviewTabSection(
                 Text("Run Evening Shutdown & Rollover")
             }
         }
+        }
     }
 }
 
@@ -1487,9 +1859,9 @@ fun TimeBlockingWeekTabSection(
                         }
                         Button(
                             onClick = { onJumpToTodayDate(inspectedCell.date) },
-                            modifier = Modifier.heightIn(min = 44.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                        ) { Text("Open Day in Today", fontSize = 11.sp) }
+                        ) { Text("Open Day in Now", fontSize = 11.sp) }
                     }
                 }
             }

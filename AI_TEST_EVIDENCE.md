@@ -1,38 +1,37 @@
 # AI Test Evidence — BloomQuest / Cairn
 
-Verified: 2026-12-02 (Batch 7 `PARTIAL` — Native Compile, `158/158` Unit Tests, `lintDebug`, Debug APK & Web Regression Verified; Release Signing & Device QA Remain `BLOCKED`)
+Verified: 2026-12-03 (Time Blocking Redesign **Slice 1** Hybrid Visual Direction Verified Live: `:app:compileDebugKotlin` `0` errors, `:app:testDebugUnitTest` **`163/163` PASS** across `30` suites, `:app:lintDebug` **`0` errors / `85` warnings**, Debug APK `2ef632fb8017126d3804f6a931d27185ea69d17c8fdce8e4323679c7ee8ba300` `apksigner`+`aapt2` verified, `verify:alarm-lock` **`7/7`**, `npm test` **`335/335`**, `lint_applet` **`0`** errors, `compile_applet` PASS; `adb` not found / `NO_KVM`, `.local-signing/` absent)
 
 ---
 
 ## 1. Environment Reality
 
-- **Host OS & Node:** Linux x64, Node, npm (canonical), Python `3`, `node_modules/` installed. `.git` is absent inside `/app/applet`.
-- **Java / Android SDK (`CONFIRMED` in Container):**
+- **Host OS & Node:** Debian 12 x64, Node, npm (canonical; `/bun.lock` removed), Python `3`, `node_modules/` installed. `.git` is absent inside `/app/applet`.
+- **Java / Android SDK (`CONFIRMED` Provisioned in Container):**
   - OpenJDK `17.0.21.1` (`/usr/lib/jvm/java-17-openjdk-amd64`)
   - Android SDK (`/opt/android-sdk`: `platforms;android-36`, `build-tools;36.0.0`, `build-tools;35.0.0`, `build-tools;34.0.0`, `platform-tools`)
   - Gradle `8.10.2` wrapper cached in `/root/.gradle` (env-passed; `native/local.properties` intentionally NOT created).
 - **Android Devices / Emulators & Keystore (`BLOCKED`):**
-  - `adb devices -l`: **`0` attached devices** (`adb kill-server` executed cleanly).
+  - `adb devices -l`: **`0` attached devices** (`List of devices attached` empty).
   - `/dev/kvm`: **absent** (no hardware emulator).
   - `native/app/src/androidTest/`: **absent**.
   - `.local-signing/` and `native/.local-signing/`: **absent** (no permanent release keystore locally).
 
 ---
 
-## 2. Executed Commands & Observed Outputs (`CONFIRMED`, Post-Batch 7 Integration Fixes)
+## 2. Executed Commands & Observed Outputs (`CONFIRMED`, Time Blocking Slice 1 Live Verification)
 
 ### A. Native Android (`native/`) Build, Unit Tests, Lint & APK Verification
 
 | Command / Check | Scope | Observed Result | Status |
 |---|---|---|---|
-| `./native/gradlew -p native :app:compileDebugKotlin --no-daemon` | Full Kotlin debug source compilation | **PASS** (`0` errors; 2 existing deprecation warnings on `Icons.Filled.DriveFileMove` in `MindMapSection.kt:1011,1446`) | `CONFIRMED` |
-| `./native/gradlew -p native testDebugUnitTest --no-daemon` | All `30` JUnit 4 suites in `native/app/src/test/` | **`158 / 158` PASS, `0` failures, `0` errors, `0` skipped** (see suite breakdown below) | `CONFIRMED` |
-| `./native/gradlew -p native lintDebug --no-daemon` | Android Lint across `native/` (`lint-results-debug.txt` `28K`, `.html` `245K`, `.xml` `83K`) | **PASS — `0` errors, `85` warnings** (`51` `GradleDependency`, `13` `ObsoleteSdkInt`, `5` `UnusedAttribute`, `3` `UnusedResources`, `3` `AndroidGradlePluginVersion`, `2` `QueryPermissionsNeeded`, `2` `InlinedApi`, `2` `HardcodedText` in `widget_self_care_hero.xml`, `1` `UsableSpace`, `1` `RedundantLabel`, `1` `Overdraw`) | `CONFIRMED` |
-| `./native/gradlew -p native assembleDebug --no-daemon` | Native Debug APK assembly (`native/app/build/outputs/apk/debug/app-debug.apk`, `22M`) | **PASS** (`BUILD SUCCESSFUL in 4m 12s`; SHA-256: `7cda45d6b4fadf5d5c503ef7b91e3e0f338d437d39ad048f8efe9f5988bd731b`) | `CONFIRMED` |
+| `./native/gradlew -p native testDebugUnitTest --no-daemon --max-workers=2 --console=plain` | Full Kotlin debug compilation + all `30` JUnit 4 suites in `native/app/src/test/` (preceded by focused `TimeBlockLifecycleParityTest` run) | **`163 / 163` PASS, `0` failures, `0` errors, `0` skipped** (`BUILD SUCCESSFUL in 1m 12s`; `:app:compileDebugKotlin` `0` errors/warnings) | `CONFIRMED` |
+| `./native/gradlew -p native lintDebug --no-daemon --max-workers=1 --console=plain` | Android Lint across `native/` (`native/app/build/reports/lint-results-debug.{html,xml}`) | **PASS — `0` errors, `85` warnings** (`BUILD SUCCESSFUL in 4m 44s`) | `CONFIRMED` |
+| `./native/gradlew -p native assembleDebug --no-daemon --max-workers=2 --console=plain` | Native Debug APK assembly (`native/app/build/outputs/apk/debug/app-debug.apk`, `24,767,847` bytes) | **PASS** (`BUILD SUCCESSFUL in 1m 18s`; SHA-256: `2ef632fb8017126d3804f6a931d27185ea69d17c8fdce8e4323679c7ee8ba300`) | `CONFIRMED` |
 | `apksigner verify --print-certs --verbose native/app/build/outputs/apk/debug/app-debug.apk` | APK signature scheme & debug cert verification | **Verifies** (`v2=true`, `v3=true`; Signer #1 `CN=SelfCareHero Debug, O=SelfCareHero, C=US`; cert SHA-256 `1d7d2ecb97ab4b799cac1259369c9e98368cb41d273d252423350983bd99fe48`) | `CONFIRMED` |
-| `aapt2 dump badging native/app/build/outputs/apk/debug/app-debug.apk` | APK package identity, SDK targets, launcher & permissions | **PASS**: `name='io.github.mobinis.cairn'`, `versionCode='36'`, `versionName='3.5.0'`, `compileSdkVersion='36'`, `targetSdkVersion:'36'`, `application-label:'Cairn'`, `launchable-activity='com.selfcarehero.nativeapp.MainActivity'`, `13` expected permissions (`0` `INTERNET`, `0` `SYSTEM_ALERT_WINDOW`) | `CONFIRMED` |
+| `aapt2 dump badging native/app/build/outputs/apk/debug/app-debug.apk` | APK package identity, SDK targets & permissions | **PASS**: `name='io.github.mobinis.cairn'`, `versionCode='36'`, `versionName='3.5.0'`, `compileSdkVersion='36'`, `minSdkVersion:'26'`, `targetSdkVersion:'36'` | `CONFIRMED` |
 
-**`testDebugUnitTest` Suite Breakdown (`158 / 158` across `30` suites):**
+**`testDebugUnitTest` Suite Breakdown (`163 / 163` across `30` suites):**
 - `AdaptiveReminderAndAlarmMathTest`: `13`
 - `AlarmEventAndDiagnosticTest`: `3`
 - `AlarmInstanceStateMachineTest`: `5`
@@ -57,7 +56,7 @@ Verified: 2026-12-02 (Batch 7 `PARTIAL` — Native Compile, `158/158` Unit Tests
 - `ScienceEnginesParityTest`: `9`
 - `SelfTestEngineAndReportTest`: `9`
 - `SkeletonSanityTest`: `2`
-- `TimeBlockLifecycleParityTest`: `5`
+- `TimeBlockLifecycleParityTest`: `10` (5 existing + 5 Slice 1 & hybrid direction tests)
 - `TimeBlockingEngineTest`: `5`
 - `TimeBlockingOverhaulAndCircadianTest`: `5`
 - `TodayAndNavigationParityTest`: `5`
@@ -69,11 +68,10 @@ Verified: 2026-12-02 (Batch 7 `PARTIAL` — Native Compile, `158/158` Unit Tests
 | Command / Check | Scope | Observed Result | Status |
 |---|---|---|---|
 | `npm run verify:alarm-lock` | 7 protected alarm/bridge/media files (`scripts/verify-alarm-lock.mjs`) | **`7 / 7` OK** (`[ALARM-LOCK OK]`, `exit 0`) | `CONFIRMED` |
-| `npm test` | `46` Web test files (`166` TAP subtests) | **`334 / 334` PASS, `0` fail, `0` skipped** (`exit 0`) | `CONFIRMED` |
-| `npm run lint` (`npx tsc --noEmit`) & `lint_applet` | Project-wide TypeScript static typecheck | **`0` errors** (`exit 0`) | `CONFIRMED` |
-| `npm run build` (`tsc && vite build`) & `compile_applet` | Production Web & Workbox PWA build (`2,374` modules, `vite v6.4.6`, PWA `22` entries `4678.98 KiB`) | **PASS** | `CONFIRMED` |
-| `npx --yes tsx --test tests/audit/expensive-device-reality-audit.test.ts` | Device reality static audit (`23` checks, `4` suites) | **`23 / 23` PASS, `0` fail** (`exit 0`) | `CONFIRMED` |
-| Pure Kotlin & Protected Boundary Check | `MindMapEngine`, `LifeSystemEngine`, `FeynmanEngine`, `TimeBlockLifecycleEngine`, `TimeBlockingEngine`, `SettingsScreen` anchors, protected `stat` mtimes (`build.gradle.kts`, `AndroidManifest.xml`, `Models.kt`, `PinSecurityAndBackupEngine.kt`, `SettingsScreen.kt`, `SelfTestSection.kt`, `AppDatabase.kt`, `SanctuaryRepository.kt`, `AlarmReceiver.kt`, `BootReceiver.kt`), `.local-signing/` & `native/local.properties` absence | **`0` `android.*`/`androidx.*` imports in pure engines; all `SettingsScreen` anchors & protected `stat` mtimes 100% untouched; `.local-signing/` and `native/local.properties` absent** | `CONFIRMED` |
+| `npm test` | `46` Web test files (`167` TAP subtests) | **`335 / 335` PASS, `0` fail, `0` skipped** (`exit 0`, `14105.5ms`) | `CONFIRMED` |
+| `lint_applet` (`bun x tsc --noEmit`) | Project-wide TypeScript static typecheck | **`0` errors** (`exit 0`) | `CONFIRMED` |
+| `compile_applet` | Production Web & Workbox PWA build | **PASS** | `CONFIRMED` |
+| Pure Kotlin & Protected Boundary Check | `TimeBlockLifecycleEngine.kt` (`0` `android.*`/`androidx.*` imports), `domain/` (`1` pre-existing `android.content.Context` in `LocalCrashReporter.kt` only), `.local-signing/` & `native/local.properties` absent, protected alarm/manifest/Room/Models/SettingsDataStore files untouched | **Verified (`0` violations)** | `CONFIRMED` |
 
 ---
 

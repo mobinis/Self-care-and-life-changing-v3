@@ -71,7 +71,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -87,6 +91,7 @@ import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.TimeBlockingAnalytics
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
+import com.selfcarehero.nativeapp.domain.TimeBlockingMode
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.theme.CairnInkLight
 import com.selfcarehero.nativeapp.ui.theme.CairnPaperDarkInk
@@ -111,11 +116,13 @@ fun TimeBlockingScreen(
     val stateLoadError by viewModel.stateLoadError.collectAsState()
     val today = remember { DateTimeUtils.todayStr() }
     var selectedDate by rememberSaveable { mutableStateOf(today) }
-    var mainTab by rememberSaveable { mutableStateOf("today") } // today | timeline | review | week
+    var mainTab by rememberSaveable { mutableStateOf("now") } // now | plan | review
+    val activeMode = remember(mainTab) { TimeBlockLifecycleEngine.normalizeMode(mainTab) }
     var timelineStyle by rememberSaveable(appState.activeTimeBlockingViewStyle) {
         mutableStateOf(appState.activeTimeBlockingViewStyle ?: "grid") // grid | stream | stack | cards | 3day | month | schedule
     }
     var categoryFilter by rememberSaveable { mutableStateOf("all") }
+    var showCategoryFilterStrip by rememberSaveable { mutableStateOf(false) }
 
     // Search & filters
     var agendaQuery by rememberSaveable { mutableStateOf("") }
@@ -182,9 +189,6 @@ fun TimeBlockingScreen(
             if (selectedDate == today) currentMinutes >= endM else selectedDate < today
         }
     }
-    val backlogPool = remember(tbState.tasks, backlogQuery) {
-        TimeBlockingEngine.filterBacklogPool(tbState.tasks, query = backlogQuery, category = "all")
-    }
     val isLowEnergy = appState.lowEnergyMode || appState.mvdModeEnabled == true
     val filteredAllTasks = remember(tbState.tasks, categoryFilter) {
         if (categoryFilter == "all") tbState.tasks else tbState.tasks.filter { it.category == categoryFilter }
@@ -230,6 +234,22 @@ fun TimeBlockingScreen(
     }
     val crossAppIdeas = remember(appState.roadmapGoals, appState.bookResources, appState.videoResources, appState.jr) {
         TimeBlockingAnalytics.collectCrossAppBlockIdeas(appState)
+    }
+
+    val openCreateBlockModal = {
+        editingBlock = null
+        val nextSlot = TimeBlockLifecycleEngine.findNextFreeTimeSlot(
+            tasks = tbState.tasks,
+            selectedDate = selectedDate,
+            durationMinutes = 30,
+            todayStr = today,
+            nowMinutes = currentMinutes,
+            startHour = tbState.settings.startHour,
+            endHour = tbState.settings.endHour
+        )
+        createDefaultTime = nextSlot?.startTime
+            ?: DateTimeUtils.formatMinutesToTime(((currentMinutes / 15) * 15).coerceIn(360, 1380))
+        showBlockDialog = true
     }
 
     LazyColumn(
@@ -321,7 +341,8 @@ fun TimeBlockingScreen(
                 }
             }
         }
-        // 1. Header & Date Navigator + Clock Sync + Settings
+
+        // 1. Calm Header: Date Navigator + Live Clock + Schedule Window Settings + Quiet Summary
         item {
             Surface(
                 shape = RoundedCornerShape(22.dp),
@@ -334,13 +355,19 @@ fun TimeBlockingScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             IconButton(
-                                onClick = { selectedDate = DateTimeUtils.addDays(selectedDate, -1) }
+                                onClick = { selectedDate = DateTimeUtils.addDays(selectedDate, -1) },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous Day") }
                             Column {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(DateTimeUtils.getDayLabel(selectedDate), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        DateTimeUtils.getDayLabel(selectedDate),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.semantics { heading() }
+                                    )
                                     if (selectedDate == today) {
                                         Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                                             Text(
@@ -356,7 +383,8 @@ fun TimeBlockingScreen(
                                 Text(selectedDate, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             IconButton(
-                                onClick = { selectedDate = DateTimeUtils.addDays(selectedDate, 1) }
+                                onClick = { selectedDate = DateTimeUtils.addDays(selectedDate, 1) },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next Day") }
                         }
 
@@ -364,19 +392,22 @@ fun TimeBlockingScreen(
                             if (selectedDate != today) {
                                 OutlinedButton(
                                     onClick = { selectedDate = today },
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                 ) { Text("Today", fontSize = 11.sp) }
                             }
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.clickable {
-                                    currentMinutes = LocalTime.now().let { it.hour * 60 + it.minute }
-                                    viewModel.showToast("Clock synced & timeline sorted")
-                                }
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clickable {
+                                        currentMinutes = LocalTime.now().let { it.hour * 60 + it.minute }
+                                        viewModel.showToast("Clock synced & timeline sorted")
+                                    }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
@@ -388,123 +419,48 @@ fun TimeBlockingScreen(
                                     )
                                 }
                             }
-                            IconButton(onClick = { showScheduleSettings = true }) {
+                            IconButton(
+                                onClick = { showScheduleSettings = true },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
                                 Icon(Icons.Default.Tune, contentDescription = "Schedule Window & Tracking")
                             }
                         }
                     }
 
-                    // Daily Summary Ribbon
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MetricMiniPill("Focus", "${metrics.focusScore}%", Modifier.weight(1f))
-                        MetricMiniPill("Done", "${metrics.completedHours}/${metrics.estimatedHours}h", Modifier.weight(1f))
-                        MetricMiniPill("Blocks", "${metrics.completedTasks}/${metrics.scheduledTasks}", Modifier.weight(1f))
-                        MetricMiniPill("Unplanned", "${dayUnplannedLogs.sumOf { it.durationMinutes }}m", Modifier.weight(1f))
-                    }
-
-                    // Primary Actions Row
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Button(
-                            onClick = {
-                                editingBlock = null
-                                val nextSlot = TimeBlockLifecycleEngine.findNextFreeTimeSlot(
-                                    tasks = tbState.tasks,
-                                    selectedDate = selectedDate,
-                                    durationMinutes = 30,
-                                    todayStr = today,
-                                    nowMinutes = currentMinutes,
-                                    startHour = tbState.settings.startHour,
-                                    endHour = tbState.settings.endHour
-                                )
-                                createDefaultTime = nextSlot?.startTime
-                                    ?: DateTimeUtils.formatMinutesToTime(((currentMinutes / 15) * 15).coerceIn(360, 1380))
-                                showBlockDialog = true
-                            },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Add Block", fontSize = 12.sp)
-                        }
-                        FilterChip(
-                            selected = isLowEnergy,
-                            onClick = { viewModel.toggleLowEnergy() },
-                            leadingIcon = { Icon(Icons.Default.BatterySaver, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                            label = { Text(if (isLowEnergy) "Low-Energy ON" else "Low-Energy", fontSize = 11.sp) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${metrics.completedTasks}/${metrics.scheduledTasks} blocks · ${metrics.completedHours}/${metrics.estimatedHours}h · ${metrics.focusScore}% focus",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        FilterChip(
-                            selected = tbState.autoBufferEnabled,
-                            onClick = { viewModel.toggleTimeBlockingAutoBuffer() },
-                            label = { Text(if (tbState.autoBufferEnabled) "Buffer ON" else "Buffer OFF", fontSize = 11.sp) },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                        OutlinedButton(
-                            onClick = { showSplitDialog = true },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Split Range", fontSize = 11.sp)
-                        }
-                        OutlinedButton(
-                            onClick = { showUnplannedDialog = true },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Icon(Icons.Default.Timer, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Log Unplanned", fontSize = 11.sp)
-                        }
-                        OutlinedButton(
-                            onClick = { showShutdownDialog = true },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Icon(Icons.Default.Bedtime, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Shutdown", fontSize = 11.sp)
-                        }
-                    }
-                }
-            }
-        }
-
-        // 2. Mandatory Pending Check-In Queue Banner
-        if (pendingCheckIns.isNotEmpty()) {
-            item {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary)
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Default.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                            Text(
-                                "${pendingCheckIns.size} Finished Block Check-In(s) Pending",
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.labelLarge
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            FilterChip(
+                                selected = isLowEnergy,
+                                onClick = { viewModel.toggleLowEnergy() },
+                                leadingIcon = { Icon(Icons.Default.BatterySaver, contentDescription = null, modifier = Modifier.size(15.dp)) },
+                                label = { Text(if (isLowEnergy) "Low-Energy ON" else "Low-Energy", fontSize = 11.sp) },
+                                modifier = Modifier.heightIn(min = 48.dp)
                             )
-                        }
-                        pendingCheckIns.take(2).forEach { pending ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    "${pending.scheduledTime} ${pending.title}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.weight(1f)
+                            if (activeMode != TimeBlockingMode.REVIEW) {
+                                FilterChip(
+                                    selected = showCategoryFilterStrip || categoryFilter != "all",
+                                    onClick = { showCategoryFilterStrip = !showCategoryFilterStrip },
+                                    label = {
+                                        Text(
+                                            if (categoryFilter == "all") "Filter" else (categoryMap[categoryFilter]?.name ?: "Filtered"),
+                                            fontSize = 11.sp
+                                        )
+                                    },
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 )
-                                Button(
-                                    onClick = { checkInTarget = pending },
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                ) { Text("Check In", fontSize = 11.sp) }
                             }
                         }
                     }
@@ -512,27 +468,60 @@ fun TimeBlockingScreen(
             }
         }
 
-        // 3. 4-Tab Architecture Switcher (Today | Timeline | Review | Week) & Category Filter
+        // 2. 3-Mode Information Architecture Switcher (Now | Plan | Review) & Collapsible Category Filter
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
-                    listOf(
-                        "today" to "Today",
-                        "timeline" to "Timeline",
-                        "review" to "Review",
-                        "week" to "Week"
-                    ).forEach { (id, label) ->
-                        FilterChip(
-                            selected = mainTab == id || (mainTab !in listOf("today", "timeline", "review", "week") && id == "timeline"),
-                            onClick = { mainTab = id },
-                            label = { Text(label, fontSize = 12.sp) }
+                    Column(modifier = Modifier.fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            TimeBlockingMode.entries.forEach { mode ->
+                                val isSelected = activeMode == mode
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { mainTab = mode.id }
+                                        .semantics {
+                                            role = Role.Tab
+                                            selected = isSelected
+                                        }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) {
+                                        Text(
+                                            text = mode.label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        val modeSubtitle = when (activeMode) {
+                            TimeBlockingMode.NOW -> "Now-first Practice Rail · One focal action at a time"
+                            TimeBlockingMode.PLAN -> "Flexible Day Rail · Shape today without pressure"
+                            TimeBlockingMode.REVIEW -> "Honest Review Ledger · Planned vs. what actually happened"
+                        }
+                        Text(
+                            text = modeSubtitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                 }
-                if (mainTab == "today" || mainTab == "timeline" || mainTab !in listOf("today", "timeline", "review", "week")) {
+
+                if ((showCategoryFilterStrip || categoryFilter != "all") && activeMode != TimeBlockingMode.REVIEW) {
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -540,13 +529,15 @@ fun TimeBlockingScreen(
                         FilterChip(
                             selected = categoryFilter == "all",
                             onClick = { categoryFilter = "all" },
-                            label = { Text("All Categories", fontSize = 11.sp) }
+                            label = { Text("All Categories", fontSize = 11.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                         tbState.categories.filter { it.isArchived != true }.forEach { cat ->
                             FilterChip(
                                 selected = categoryFilter == cat.id,
                                 onClick = { categoryFilter = cat.id },
-                                label = { Text("${cat.icon} ${cat.name}", fontSize = 11.sp) }
+                                label = { Text("${cat.icon} ${cat.name}", fontSize = 11.sp) },
+                                modifier = Modifier.heightIn(min = 48.dp)
                             )
                         }
                     }
@@ -554,19 +545,18 @@ fun TimeBlockingScreen(
             }
         }
 
-        // 4. Main Tab Body
-        when (mainTab) {
-            "today" -> {
+        // 3. Main Mode Body (Now | Plan | Review)
+        when (activeMode) {
+            TimeBlockingMode.NOW -> {
                 val timeline = hierarchicalResult.getOrNull()
                 if (timeline != null) {
                     item {
-                        TimeBlockingTodayAgendaSection(
+                        TimeBlockingNowSection(
                             timeline = timeline,
+                            nowMinutes = currentMinutes,
                             appState = appState,
                             categoryMap = categoryMap,
                             categoryFilter = categoryFilter,
-                            backlogQuery = backlogQuery,
-                            onBacklogQueryChange = { backlogQuery = it },
                             onClearCategoryFilter = { categoryFilter = "all" },
                             onToggleLowEnergy = { viewModel.toggleLowEnergy() },
                             onQuickCreate = { input ->
@@ -594,67 +584,17 @@ fun TimeBlockingScreen(
                                 viewModel.rescheduleTimeBlock(blockId, adjustedTarget)
                             },
                             onStartFocus = { viewModel.openFocusSession(it.id) },
-                            onCheckIn = { checkInTarget = it },
                             onEditBlock = { editingBlock = it; showBlockDialog = true },
-                            onCreateAtSlot = { slotTime ->
-                                editingBlock = null
-                                createDefaultTime = slotTime
-                                showBlockDialog = true
-                            },
-                            onOpenCreateNew = {
-                                editingBlock = null
-                                val nextSlot = TimeBlockLifecycleEngine.findNextFreeTimeSlot(
-                                    tasks = tbState.tasks,
-                                    selectedDate = selectedDate,
-                                    durationMinutes = 30,
-                                    todayStr = today,
-                                    nowMinutes = currentMinutes,
-                                    startHour = tbState.settings.startHour,
-                                    endHour = tbState.settings.endHour
-                                )
-                                createDefaultTime = nextSlot?.startTime
-                                    ?: DateTimeUtils.formatMinutesToTime(((currentMinutes / 15) * 15).coerceIn(360, 1380))
-                                showBlockDialog = true
-                            }
+                            onOpenCreateNew = openCreateBlockModal,
+                            onOpenUnplannedLog = { showUnplannedDialog = true },
+                            onOpenPlan = { mainTab = TimeBlockingMode.PLAN.id },
+                            onOpenReview = { mainTab = TimeBlockingMode.REVIEW.id }
                         )
                     }
                 }
             }
 
-            "review" -> {
-                item {
-                    TimeBlockingReviewTabSection(
-                        selectedDate = selectedDate,
-                        tbState = tbState,
-                        dayOverview = dayOverview,
-                        allocationSegments = allocationSegments,
-                        dayNoteDraft = dayNoteDraft,
-                        onDayNoteDraftChange = { dayNoteDraft = it },
-                        onSaveDayNote = { viewModel.syncWholeSessionDayNote(selectedDate, dayNoteDraft) },
-                        onOpenShutdown = { showShutdownDialog = true },
-                        onUpdateSettings = { viewModel.updateTimeBlockingSettings(it) },
-                        onAddCategory = { n, icon, hex -> viewModel.addCustomCategory(n, icon, hex) },
-                        onRenameCategory = { id, newName -> viewModel.renameCustomCategory(id, newName) },
-                        onArchiveCategory = { id, archived -> viewModel.archiveCustomCategory(id, archived) }
-                    )
-                }
-            }
-
-            "week" -> {
-                item {
-                    TimeBlockingWeekTabSection(
-                        selectedDate = selectedDate,
-                        weeklyOverview = weeklyOverview,
-                        onJumpToTodayDate = { targetDate ->
-                            selectedDate = targetDate
-                            mainTab = "today"
-                        }
-                    )
-                }
-            }
-
-            else -> {
-                // Timeline tab: Circadian Phase Banner + Cognitive Load Guardrail + Hourly/Calendar Views
+            TimeBlockingMode.PLAN -> {
                 if (circadianConfig.enabled) {
                     item {
                         Surface(
@@ -701,207 +641,186 @@ fun TimeBlockingScreen(
                     }
                 }
 
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        listOf(
-                            "grid" to "Hourly Grid",
-                            "stream" to "Stream",
-                            "stack" to "Stack",
-                            "cards" to "Cards",
-                            "3day" to "3-Day",
-                            "month" to "Month",
-                            "schedule" to "Schedule"
-                        ).forEach { (id, label) ->
-                            FilterChip(selected = timelineStyle == id, onClick = { timelineStyle = id }, label = { Text(label, fontSize = 11.sp) })
-                        }
-                    }
-                }
-
-                when (timelineStyle) {
-                    "grid" -> item {
-                        GoogleCalendarGridCompose(
-                            tasks = timelineTasks,
-                            selectedDate = selectedDate,
-                            isToday = selectedDate == today,
-                            currentMinutes = currentMinutes,
-                            startHour = tbState.settings.startHour,
-                            endHour = tbState.settings.endHour,
+                val timeline = hierarchicalResult.getOrNull()
+                if (timeline != null) {
+                    item {
+                        TimeBlockingPlanSection(
+                            timeline = timeline,
+                            appState = appState,
                             categoryMap = categoryMap,
-                            onSelectTask = { checkInTarget = it },
-                            onEditTask = { editingBlock = it; showBlockDialog = true },
-                            onQuickCreateAtTime = { timeStr ->
+                            categoryFilter = categoryFilter,
+                            backlogQuery = backlogQuery,
+                            onBacklogQueryChange = { backlogQuery = it },
+                            onClearCategoryFilter = { categoryFilter = "all" },
+                            onStartBlock = { blockId -> viewModel.startTimeBlock(blockId) },
+                            onPauseBlock = { blockId -> viewModel.pauseTimeBlock(blockId) },
+                            onResumeBlock = { blockId -> viewModel.resumeTimeBlock(blockId) },
+                            onToggleComplete = { blockId -> viewModel.toggleCompleteTimeBlock(blockId) },
+                            onSkipBlock = { blockId -> viewModel.skipTimeBlock(blockId) },
+                            onRescheduleBlock = { blockId, target ->
+                                val adjustedTarget = when (target) {
+                                    is com.selfcarehero.nativeapp.domain.RescheduleTarget.NextFree -> target.copy(
+                                        nowMinutes = currentMinutes,
+                                        todayStr = today,
+                                        startHour = tbState.settings.startHour,
+                                        endHour = tbState.settings.endHour
+                                    )
+                                    is com.selfcarehero.nativeapp.domain.RescheduleTarget.Recover15m -> target.copy(
+                                        todayStr = today,
+                                        nowMinutes = currentMinutes
+                                    )
+                                    else -> target
+                                }
+                                viewModel.rescheduleTimeBlock(blockId, adjustedTarget)
+                            },
+                            onStartFocus = { viewModel.openFocusSession(it.id) },
+                            onEditBlock = { editingBlock = it; showBlockDialog = true },
+                            onCreateAtSlot = { slotTime ->
                                 editingBlock = null
-                                createDefaultTime = timeStr
+                                createDefaultTime = slotTime
                                 showBlockDialog = true
                             },
-                            onStartFocus = { viewModel.openFocusSession(it.id) }
-                        )
-                    }
-                    "stream" -> item {
-                        SanctuarySectionCard(title = "CHRONO STREAM & FREE GAPS") {
-                            if (timelineTasks.isEmpty()) {
-                                Text("No blocks scheduled on timeline.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            timelineTasks.forEach { block ->
-                                TimeBlockRowCard(
-                                    block = block,
-                                    category = categoryMap[block.category],
-                                    onCheckIn = { checkInTarget = block },
-                                    onEdit = { editingBlock = block; showBlockDialog = true },
-                                    onFocus = { viewModel.openFocusSession(block.id) },
-                                    onAdjustMinutes = { delta ->
-                                        val nextDur = (block.estimatedDurationMinutes + delta).coerceIn(10, 360)
-                                        val nextEnd = DateTimeUtils.calculateEndTime(block.scheduledTime, nextDur)
-                                        viewModel.saveTimeBlock(block.copy(estimatedDurationMinutes = nextDur, plannedEndTime = nextEnd))
-                                    },
-                                    onSendToPool = {
-                                        viewModel.saveTimeBlock(block.copy(inTimeline = false, scheduledTime = "", plannedEndTime = null))
-                                    },
-                                    onDelete = { viewModel.deleteTimeBlock(block.id) }
-                                )
-                            }
-                            if (dayGaps.isNotEmpty()) {
-                                HorizontalDivider()
-                                Text("OPEN SLOTS (${dayGaps.size})", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                dayGaps.take(5).forEach { gap ->
+                            onOpenCreateNew = openCreateBlockModal,
+                            onOpenSplitRange = { showSplitDialog = true },
+                            visualViewsContent = {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth().clickable {
-                                            editingBlock = null
-                                            createDefaultTime = gap.startTime
-                                            showBlockDialog = true
-                                        }.padding(vertical = 4.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Text("${gap.startTime}–${gap.endTime} (${gap.durationMinutes}m free)", style = MaterialTheme.typography.bodySmall)
-                                        Text("+ Fill", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                        listOf(
+                                            "grid" to "Hourly Grid",
+                                            "stream" to "Stream",
+                                            "stack" to "Stack",
+                                            "cards" to "Cards",
+                                            "3day" to "3-Day",
+                                            "month" to "Month",
+                                            "schedule" to "Schedule"
+                                        ).forEach { (id, label) ->
+                                            FilterChip(
+                                                selected = timelineStyle == id,
+                                                onClick = { timelineStyle = id },
+                                                label = { Text(label, fontSize = 11.sp) },
+                                                modifier = Modifier.heightIn(min = 48.dp)
+                                            )
+                                        }
+                                    }
+
+                                    when (timelineStyle) {
+                                        "grid" -> GoogleCalendarGridCompose(
+                                            tasks = timelineTasks,
+                                            selectedDate = selectedDate,
+                                            isToday = selectedDate == today,
+                                            currentMinutes = currentMinutes,
+                                            startHour = tbState.settings.startHour,
+                                            endHour = tbState.settings.endHour,
+                                            categoryMap = categoryMap,
+                                            onSelectTask = { checkInTarget = it },
+                                            onEditTask = { editingBlock = it; showBlockDialog = true },
+                                            onQuickCreateAtTime = { timeStr ->
+                                                editingBlock = null
+                                                createDefaultTime = timeStr
+                                                showBlockDialog = true
+                                            },
+                                            onStartFocus = { viewModel.openFocusSession(it.id) }
+                                        )
+                                        "stream" -> SanctuarySectionCard(title = "CHRONO STREAM & FREE GAPS") {
+                                            if (timelineTasks.isEmpty()) {
+                                                Text("No blocks scheduled on timeline.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            timelineTasks.forEach { block ->
+                                                TimeBlockRowCard(
+                                                    block = block,
+                                                    category = categoryMap[block.category],
+                                                    onCheckIn = { checkInTarget = block },
+                                                    onEdit = { editingBlock = block; showBlockDialog = true },
+                                                    onFocus = { viewModel.openFocusSession(block.id) },
+                                                    onAdjustMinutes = { delta ->
+                                                        val nextDur = (block.estimatedDurationMinutes + delta).coerceIn(10, 360)
+                                                        val nextEnd = DateTimeUtils.calculateEndTime(block.scheduledTime, nextDur)
+                                                        viewModel.saveTimeBlock(block.copy(estimatedDurationMinutes = nextDur, plannedEndTime = nextEnd))
+                                                    },
+                                                    onSendToPool = {
+                                                        viewModel.saveTimeBlock(block.copy(inTimeline = false, scheduledTime = "", plannedEndTime = null))
+                                                    },
+                                                    onDelete = { viewModel.deleteTimeBlock(block.id) }
+                                                )
+                                            }
+                                            if (dayGaps.isNotEmpty()) {
+                                                HorizontalDivider()
+                                                Text("OPEN SLOTS (${dayGaps.size})", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                dayGaps.take(5).forEach { gap ->
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
+                                                            editingBlock = null
+                                                            createDefaultTime = gap.startTime
+                                                            showBlockDialog = true
+                                                        }.padding(vertical = 8.dp),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text("${gap.startTime}–${gap.endTime} (${gap.durationMinutes}m free)", style = MaterialTheme.typography.bodySmall)
+                                                        Text("+ Fill", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        "3day", "month", "schedule" -> CalendarSubViewSection(
+                                            subView = timelineStyle,
+                                            selectedDate = selectedDate,
+                                            tasks = tbState.tasks,
+                                            categoryMap = categoryMap,
+                                            agendaQuery = agendaQuery,
+                                            agendaStatus = agendaStatus,
+                                            onAgendaQueryChange = { agendaQuery = it },
+                                            onAgendaStatusChange = { agendaStatus = it },
+                                            onSelectDate = { selectedDate = it },
+                                            onCheckIn = { checkInTarget = it }
+                                        )
+                                        else -> SanctuarySectionCard(title = if (timelineStyle == "stack") "PHONE STACK (${timelineTasks.size})" else "EXECUTION CARDS (${timelineTasks.size})") {
+                                            if (timelineTasks.isEmpty()) {
+                                                Text("Tap '+ Add Block' to add blocks to your day.", style = MaterialTheme.typography.bodySmall)
+                                            } else {
+                                                timelineTasks.forEach { block ->
+                                                    TimeBlockRowCard(
+                                                        block = block,
+                                                        category = categoryMap[block.category],
+                                                        onCheckIn = { checkInTarget = block },
+                                                        onEdit = { editingBlock = block; showBlockDialog = true },
+                                                        onFocus = { viewModel.openFocusSession(block.id) },
+                                                        onAdjustMinutes = { delta ->
+                                                            val nextDur = (block.estimatedDurationMinutes + delta).coerceIn(10, 360)
+                                                            val nextEnd = DateTimeUtils.calculateEndTime(block.scheduledTime, nextDur)
+                                                            viewModel.saveTimeBlock(block.copy(estimatedDurationMinutes = nextDur, plannedEndTime = nextEnd))
+                                                        },
+                                                        onSendToPool = {
+                                                            viewModel.saveTimeBlock(block.copy(inTimeline = false, scheduledTime = "", plannedEndTime = null))
+                                                        },
+                                                        onDelete = { viewModel.deleteTimeBlock(block.id) }
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
-                        }
-                    }
-                    "3day", "month", "schedule" -> item {
-                        CalendarSubViewSection(
-                            subView = timelineStyle,
-                            selectedDate = selectedDate,
-                            tasks = tbState.tasks,
-                            categoryMap = categoryMap,
-                            agendaQuery = agendaQuery,
-                            agendaStatus = agendaStatus,
-                            onAgendaQueryChange = { agendaQuery = it },
-                            onAgendaStatusChange = { agendaStatus = it },
-                            onSelectDate = { selectedDate = it },
-                            onCheckIn = { checkInTarget = it }
                         )
                     }
-                    else -> item {
-                        SanctuarySectionCard(title = if (timelineStyle == "stack") "PHONE STACK (${timelineTasks.size})" else "EXECUTION CARDS (${timelineTasks.size})") {
-                            if (timelineTasks.isEmpty()) {
-                                Text("Tap '+ Add Block' to add blocks to your day.", style = MaterialTheme.typography.bodySmall)
-                            } else {
-                                timelineTasks.forEach { block ->
-                                    TimeBlockRowCard(
-                                        block = block,
-                                        category = categoryMap[block.category],
-                                        onCheckIn = { checkInTarget = block },
-                                        onEdit = { editingBlock = block; showBlockDialog = true },
-                                        onFocus = { viewModel.openFocusSession(block.id) },
-                                        onAdjustMinutes = { delta ->
-                                            val nextDur = (block.estimatedDurationMinutes + delta).coerceIn(10, 360)
-                                            val nextEnd = DateTimeUtils.calculateEndTime(block.scheduledTime, nextDur)
-                                            viewModel.saveTimeBlock(block.copy(estimatedDurationMinutes = nextDur, plannedEndTime = nextEnd))
-                                        },
-                                        onSendToPool = {
-                                            viewModel.saveTimeBlock(block.copy(inTimeline = false, scheduledTime = "", plannedEndTime = null))
-                                        },
-                                        onDelete = { viewModel.deleteTimeBlock(block.id) }
-                                    )
-                                }
-                            }
-                        }
-                    }
                 }
-            }
-        }
 
-        // 5. Unplanned Time Logs List (if any today)
-        if (dayUnplannedLogs.isNotEmpty() && mainTab != "week") {
-            item {
-                SanctuarySectionCard(title = "UNPLANNED INTERVALS LOGGED TODAY (${dayUnplannedLogs.size})") {
-                    dayUnplannedLogs.forEach { log ->
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("${log.startTime}–${log.endTime} • ${log.title}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
-                                if (log.hasConflictWithPlanned == true) {
-                                    Text("Overlaps planned block", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                                }
-                            }
-                            Text("${log.durationMinutes}m", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-        }
-
-        // 6. Cross-App Pulled Ideas & Unscheduled Backlog (Timeline tab)
-        if (mainTab == "timeline" || mainTab !in listOf("today", "timeline", "review", "week")) {
-            item {
-                SanctuarySectionCard(
-                    title = "BACKLOG POOL (${backlogPool.size}) & PULLED IDEAS (${crossAppIdeas.size})",
-                    actionLabel = if (showIdeasDrawer) "Hide Ideas" else "Pull Ideas",
-                    onAction = { showIdeasDrawer = !showIdeasDrawer }
-                ) {
-                    OutlinedTextField(
-                        value = backlogQuery,
-                        onValueChange = { backlogQuery = it },
-                        placeholder = { Text("Search backlog...") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (backlogPool.isEmpty()) {
-                        Text("Backlog pool empty — everything is placed!", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        backlogPool.take(6).forEach { item ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(item.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
-                                    Text("${item.estimatedDurationMinutes}m • ${item.category}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                        val dur = item.estimatedDurationMinutes.coerceAtLeast(15)
-                                        val slot = TimeBlockingEngine.findNextFreeSlot(connectedDayBlocks, dur)
-                                        val start = slot?.first ?: "16:00"
-                                        val end = slot?.second ?: DateTimeUtils.calculateEndTime(start, dur)
-                                        viewModel.saveTimeBlock(
-                                            item.copy(
-                                                date = selectedDate,
-                                                scheduledTime = start,
-                                                plannedEndTime = end,
-                                                inTimeline = true
-                                            )
-                                        )
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                ) {
-                                    Icon(Icons.Default.AutoFixHigh, contentDescription = null, modifier = Modifier.size(14.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Auto-Fit", fontSize = 11.sp)
-                                }
-                            }
-                        }
-                    }
-
-                    if (showIdeasDrawer) {
-                        HorizontalDivider()
-                        Text("PULLED FROM GOALS, BOOKS, VIDEOS & JOURNAL", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                        if (crossAppIdeas.isEmpty()) {
+                item {
+                    SanctuarySectionCard(
+                        title = "PULLED IDEAS FROM GOALS & LIBRARY (${crossAppIdeas.size})",
+                        actionLabel = if (showIdeasDrawer) "Hide Ideas" else "Pull Ideas",
+                        onAction = { showIdeasDrawer = !showIdeasDrawer }
+                    ) {
+                        if (!showIdeasDrawer) {
+                            Text(
+                                text = "Pull quick time blocks directly from your Goals, Books, Videos, or Reflect notes.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else if (crossAppIdeas.isEmpty()) {
                             Text("Add active Goals, Books, Videos, or Journal entries to pull quick blocks here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
                             crossAppIdeas.take(8).forEach { idea ->
@@ -920,6 +839,51 @@ fun TimeBlockingScreen(
                                             inTimeline = true
                                         )
                                     )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            TimeBlockingMode.REVIEW -> {
+                item {
+                    TimeBlockingReviewTabSection(
+                        selectedDate = selectedDate,
+                        tbState = tbState,
+                        dayOverview = dayOverview,
+                        weeklyOverview = weeklyOverview,
+                        pendingCheckIns = pendingCheckIns,
+                        allocationSegments = allocationSegments,
+                        dayNoteDraft = dayNoteDraft,
+                        onDayNoteDraftChange = { dayNoteDraft = it },
+                        onSaveDayNote = { viewModel.syncWholeSessionDayNote(selectedDate, dayNoteDraft) },
+                        onOpenUnplannedLog = { showUnplannedDialog = true },
+                        onOpenCheckIn = { checkInTarget = it },
+                        onOpenShutdown = { showShutdownDialog = true },
+                        onUpdateSettings = { viewModel.updateTimeBlockingSettings(it) },
+                        onAddCategory = { n, icon, hex -> viewModel.addCustomCategory(n, icon, hex) },
+                        onRenameCategory = { id, newName -> viewModel.renameCustomCategory(id, newName) },
+                        onArchiveCategory = { id, archived -> viewModel.archiveCustomCategory(id, archived) },
+                        onJumpToNowDate = { targetDate ->
+                            selectedDate = targetDate
+                            mainTab = TimeBlockingMode.NOW.id
+                        }
+                    )
+                }
+
+                if (dayUnplannedLogs.isNotEmpty()) {
+                    item {
+                        SanctuarySectionCard(title = "LOGGED PAST / UNPLANNED TIME (${dayUnplannedLogs.size})") {
+                            dayUnplannedLogs.forEach { log ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("${log.startTime}–${log.endTime} • ${log.title}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                                        if (log.hasConflictWithPlanned == true) {
+                                            Text("Overlaps planned block", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                        }
+                                    }
+                                    Text("${log.durationMinutes}m", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
