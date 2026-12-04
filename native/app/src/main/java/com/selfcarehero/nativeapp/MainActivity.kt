@@ -455,13 +455,29 @@ private fun SanctuaryAppRoot(
             val linkedTitle = focusLinkedBlockId?.let { id ->
                 appState.timeBlocks.orEmpty().firstOrNull { it.id == id }?.title
             } ?: "Deep Focus Sprint"
+            val tbSettings = appState.timeBlockingSettings
             FocusSessionModal(
                 initialTitle = linkedTitle,
                 linkedBlockId = focusLinkedBlockId,
                 onDismiss = { viewModel.closeFocusSession() },
                 onFinishFocus = { blockId, mins, title, targetMins, outcome ->
                     viewModel.completeFocusSession(blockId, mins, title, targetMins, outcome)
-                }
+                },
+                activeTimer = appState.activeTimeBlockTimer,
+                shortRestDefaultMinutes = tbSettings?.shortRestMinutes ?: 5,
+                longRestDefaultMinutes = tbSettings?.longRestMinutes ?: 15,
+                onStartPersisted = { blockId, title, targetMins ->
+                    viewModel.startPersistedTimer(blockId = blockId, title = title, targetMinutes = targetMins)
+                },
+                onPausePersisted = { viewModel.pausePersistedTimer() },
+                onResumePersisted = { viewModel.resumePersistedTimer() },
+                onStartRestPersisted = { restKind, restMins -> viewModel.startPersistedTimerRest(restKind, restMins) },
+                onResumeWorkFromRest = { viewModel.resumeWorkFromRest() },
+                onExtendPersisted = { extraMins -> viewModel.extendPersistedTimer(extraMins) },
+                onSwitchSmallerPersisted = { smallerMins, smallerTitle -> viewModel.switchTimerToSmallerVersion(smallerMins, smallerTitle) },
+                onLogInterruptionPersisted = { reason, pause -> viewModel.logTimerInterruption(reason, pause) },
+                onFinishPersisted = { outcome, notes -> viewModel.finishPersistedTimer(outcome, notes) },
+                onCancelPersisted = { viewModel.cancelPersistedTimer() }
             )
         }
 

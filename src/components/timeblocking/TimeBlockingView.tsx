@@ -8,7 +8,11 @@ import {
   TimeBlockExecutionOutcome,
   UnplannedTimeLog,
   TimeBlockingDaySession,
-  AdvancedReminder
+  AdvancedReminder,
+  PastTimePrecision,
+  PastTimePeriod,
+  PastTimeOrigin,
+  PastTimeOutcome
 } from '../../types';
 import {
   loadTimeBlockingState,
@@ -42,7 +46,15 @@ import {
   sortTimeBlockTasksChronologically,
   addCustomCategory,
   archiveCategory,
-  renameCategory
+  renameCategory,
+  DEFAULT_PAST_TIME_FRICTION_TAGS,
+  formatPastTimePeriodLabel,
+  isValidHHMM,
+  normalizePastTimeLog,
+  validatePastTimeLogDraft,
+  upsertPastTimeLog,
+  resolvePastTimeLinkStatus,
+  type PastTimeLogDraft
 } from '../../utils/timeBlockingEngine';
 import { useApp } from '../../context/AppContext';
 import {
@@ -254,14 +266,29 @@ export const TimeBlockingView: React.FC = () => {
   const [checkInNewCatName, setCheckInNewCatName] = useState('');
   const [checkInNewCatIcon, setCheckInNewCatIcon] = useState('•');
 
-  // Section 1.4: Unplanned Time Log State
+  // Section 1.4: Past-Time / Unplanned Time Log State (Slice 2 Create + Edit)
   const [isUnplannedModalOpen, setIsUnplannedModalOpen] = useState<boolean>(false);
-  const [unplannedStartTime, setUnplannedStartTime] = useState<string>('14:00');
-  const [unplannedEndTime, setUnplannedEndTime] = useState<string>('17:00');
-  const [unplannedDurationMinutes, setUnplannedDurationMinutes] = useState<number>(180); // 3 hours per master prompt
-  const [unplannedTitle, setUnplannedTitle] = useState<string>('Unplanned exploration & reflective break');
-  const [unplannedCategory, setUnplannedCategory] = useState<string>('personal');
-  const [unplannedNotes, setUnplannedNotes] = useState<string>('Logged retrospectively. Fully accounted without altering planned blocks.');
+  const [editingPastLogId, setEditingPastLogId] = useState<string | null>(null);
+  const [unplannedPrecision, setUnplannedPrecision] = useState<PastTimePrecision>('approximate');
+  const [unplannedPeriod, setUnplannedPeriod] = useState<PastTimePeriod>('anytime');
+  const [unplannedStartTime, setUnplannedStartTime] = useState<string>('');
+  const [unplannedEndTime, setUnplannedEndTime] = useState<string>('');
+  const [unplannedDurationMinutes, setUnplannedDurationMinutes] = useState<number>(30);
+  const [unplannedTitle, setUnplannedTitle] = useState<string>('');
+  const [unplannedCategory, setUnplannedCategory] = useState<string>('admin');
+  const [unplannedOrigin, setUnplannedOrigin] = useState<PastTimeOrigin>('unscheduled');
+  const [unplannedLinkedBlockId, setUnplannedLinkedBlockId] = useState<string>('');
+  const [unplannedLinkedTaskId, setUnplannedLinkedTaskId] = useState<string>('');
+  const [unplannedWhatWasDone, setUnplannedWhatWasDone] = useState<string>('');
+  const [unplannedOutcome, setUnplannedOutcome] = useState<PastTimeOutcome>('completed');
+  const [unplannedPartialPercent, setUnplannedPartialPercent] = useState<string>('');
+  const [unplannedInterrupted, setUnplannedInterrupted] = useState<boolean>(false);
+  const [unplannedFrictionTags, setUnplannedFrictionTags] = useState<string[]>([]);
+  const [unplannedFrictionReason, setUnplannedFrictionReason] = useState<string>('');
+  const [unplannedNextAdjustment, setUnplannedNextAdjustment] = useState<string>('');
+  const [unplannedNotes, setUnplannedNotes] = useState<string>('');
+  const [unplannedValidationError, setUnplannedValidationError] = useState<string | null>(null);
+  const lastPastSubmitRef = useRef<{ key: string; at: number } | null>(null);
 
   // Section 1.5: Whole-Session / Day Reflection Note State connected to Journal
   const [wholeDayNoteInput, setWholeDayNoteInput] = useState<string>('');
@@ -910,43 +937,167 @@ export const TimeBlockingView: React.FC = () => {
     showToast(nextVal ? `Hard Alarm active for "${task.title}"` : `Chime only for "${task.title}"`);
   };
 
-  // Section 1.4: Save Unplanned Time Log
-  const handleSaveUnplannedTime = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!unplannedTitle.trim()) return;
-    soundManager.playChime('success');
+  const openCreatePastTimeModal = (prelinkedBlock?: TimeBlockTask) => {
+    setEditingPastLogId(null);
+    setUnplannedValidationError(null);
+    if (prelinkedBlock) {
+      setUnplannedTitle(prelinkedBlock.title);
+      setUnplannedCategory(prelinkedBlock.category || 'admin');
+      setUnplannedPrecision('approximate');
+      setUnplannedPeriod('anytime');
+      setUnplannedStartTime(isValidHHMM(prelinkedBlock.scheduledTime) ? prelinkedBlock.scheduledTime : '');
+      setUnplannedEndTime(
+        prelinkedBlock.plannedEndTime && isValidHHMM(prelinkedBlock.plannedEndTime)
+          ? prelinkedBlock.plannedEndTime
+          : ''
+      );
+      setUnplannedDurationMinutes(Math.min(1440, Math.max(5, prelinkedBlock.estimatedDurationMinutes || 30)));
+      setUnplannedOrigin('planned');
+      setUnplannedLinkedBlockId(prelinkedBlock.id);
+      setUnplannedLinkedTaskId('');
+    } else {
+      setUnplannedTitle('');
+      setUnplannedCategory('admin');
+      setUnplannedPrecision('approximate');
+      setUnplannedPeriod('anytime');
+      setUnplannedStartTime('');
+      setUnplannedEndTime('');
+      setUnplannedDurationMinutes(30);
+      setUnplannedOrigin('unscheduled');
+      setUnplannedLinkedBlockId('');
+      setUnplannedLinkedTaskId('');
+    }
+    setUnplannedWhatWasDone('');
+    setUnplannedOutcome('completed');
+    setUnplannedPartialPercent('');
+    setUnplannedInterrupted(false);
+    setUnplannedFrictionTags([]);
+    setUnplannedFrictionReason('');
+    setUnplannedNextAdjustment('');
+    setUnplannedNotes('');
+    setIsUnplannedModalOpen(true);
+  };
 
-    const overlap = checkUnplannedTimeOverlap(
-      {
-        date: selectedDate,
-        startTime: unplannedStartTime,
-        endTime: unplannedEndTime,
-        durationMinutes: unplannedDurationMinutes
-      },
-      state.tasks
+  const openEditPastTimeModal = (rawLog: UnplannedTimeLog) => {
+    const log = normalizePastTimeLog(rawLog, selectedDate);
+    setEditingPastLogId(log.id);
+    setUnplannedValidationError(null);
+    setUnplannedTitle(log.title);
+    setUnplannedCategory(log.category || 'admin');
+    setUnplannedPrecision(log.timePrecision || 'approximate');
+    setUnplannedPeriod(log.timePeriod || 'anytime');
+    setUnplannedStartTime(isValidHHMM(log.startTime) ? log.startTime : '');
+    setUnplannedEndTime(isValidHHMM(log.endTime) ? log.endTime : '');
+    setUnplannedDurationMinutes(Math.min(1440, Math.max(5, log.durationMinutes || 30)));
+    setUnplannedOrigin(log.origin || 'unscheduled');
+    setUnplannedLinkedBlockId(log.linkedBlockId || '');
+    setUnplannedLinkedTaskId(log.linkedTaskId || '');
+    setUnplannedWhatWasDone(log.whatWasDone || '');
+    setUnplannedOutcome(log.outcome || 'completed');
+    setUnplannedPartialPercent(
+      log.partialCompletionPercent !== undefined ? String(log.partialCompletionPercent) : ''
     );
+    setUnplannedInterrupted(Boolean(log.interrupted));
+    setUnplannedFrictionTags(log.frictionTags || []);
+    setUnplannedFrictionReason(log.frictionReason || '');
+    setUnplannedNextAdjustment(log.nextAdjustment || '');
+    setUnplannedNotes(log.notes || '');
+    setIsUnplannedModalOpen(true);
+  };
 
-    const newLog: UnplannedTimeLog = {
-      id: `unplanned_${Date.now()}`,
+  // Section 1.4: Save Past-Time / Unplanned Time Log (non-destructive, Slice 2)
+  const handleSaveUnplannedTime = (e?: React.FormEvent) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    const partialNum =
+      unplannedPartialPercent.trim().length > 0 ? Number(unplannedPartialPercent.trim()) : undefined;
+
+    const draft: PastTimeLogDraft = {
+      existingLogId: editingPastLogId || undefined,
       date: selectedDate,
-      startTime: unplannedStartTime,
-      endTime: unplannedEndTime,
-      durationMinutes: unplannedDurationMinutes,
-      title: unplannedTitle.trim(),
+      title: unplannedTitle,
       category: unplannedCategory,
-      notes: unplannedNotes.trim(),
-      createdAt: new Date().toISOString(),
-      hasConflictWithPlanned: overlap.hasConflict,
-      conflictDetails: overlap.conflictMessage
+      timePrecision: unplannedPrecision,
+      startTime: unplannedPrecision === 'exact' ? unplannedStartTime : '',
+      endTime: unplannedPrecision === 'exact' ? unplannedEndTime : '',
+      timePeriod: unplannedPrecision === 'approximate' ? unplannedPeriod : 'anytime',
+      durationMinutes: unplannedDurationMinutes,
+      origin: unplannedOrigin,
+      linkedBlockId: unplannedOrigin === 'planned' ? unplannedLinkedBlockId || undefined : undefined,
+      linkedTaskId: unplannedOrigin === 'existing_task' ? unplannedLinkedTaskId || undefined : undefined,
+      whatWasDone: unplannedWhatWasDone.trim() || undefined,
+      outcome: unplannedOutcome,
+      partialCompletionPercent:
+        (unplannedOutcome === 'partly_done' || unplannedOutcome === 'interrupted') &&
+        partialNum !== undefined &&
+        !Number.isNaN(partialNum)
+          ? partialNum
+          : undefined,
+      interrupted: unplannedInterrupted,
+      frictionTags: unplannedFrictionTags,
+      frictionReason: unplannedFrictionReason.trim() || undefined,
+      nextAdjustment: unplannedNextAdjustment.trim() || undefined,
+      notes: unplannedNotes.trim() || undefined
     };
 
-    setState(prev => ({
-      ...prev,
-      unplannedTimeLogs: [newLog, ...(prev.unplannedTimeLogs || [])]
-    }));
+    const err = validatePastTimeLogDraft(draft);
+    if (err) {
+      setUnplannedValidationError(err);
+      return;
+    }
 
-    awardXp(15, 'Recorded unplanned time');
-    showToast(`Recorded ${(unplannedDurationMinutes / 60).toFixed(1)}h of unplanned time (${unplannedTitle.trim()})`);
+    const nowMs = Date.now();
+    const submitKey = [
+      draft.existingLogId || 'new',
+      draft.date,
+      draft.title.trim().toLowerCase(),
+      draft.timePrecision,
+      draft.startTime.trim(),
+      draft.endTime.trim(),
+      String(draft.durationMinutes),
+      draft.origin,
+      draft.linkedBlockId || '',
+      draft.linkedTaskId || '',
+      draft.outcome
+    ].join('|');
+
+    if (
+      !draft.existingLogId &&
+      lastPastSubmitRef.current &&
+      lastPastSubmitRef.current.key === submitKey &&
+      nowMs - lastPastSubmitRef.current.at < 900
+    ) {
+      return;
+    }
+    lastPastSubmitRef.current = { key: submitKey, at: nowMs };
+
+    soundManager.playChime('success');
+    const nowIso = new Date(nowMs).toISOString();
+
+    setState(prev => {
+      const { logs } = upsertPastTimeLog(
+        prev.unplannedTimeLogs || [],
+        draft,
+        prev.tasks,
+        getTodayStr(),
+        nowIso,
+        nowMs
+      );
+      return {
+        ...prev,
+        unplannedTimeLogs: logs
+      };
+    });
+
+    if (!editingPastLogId) {
+      awardXp(15, 'Recorded past time log');
+    }
+    showToast(
+      editingPastLogId
+        ? `Updated past time log (${unplannedTitle.trim()})`
+        : `Recorded ${unplannedDurationMinutes}m of past time (${unplannedTitle.trim()})`
+    );
+    setUnplannedValidationError(null);
+    setEditingPastLogId(null);
     setIsUnplannedModalOpen(false);
   };
 
@@ -956,7 +1107,7 @@ export const TimeBlockingView: React.FC = () => {
       ...prev,
       unplannedTimeLogs: (prev.unplannedTimeLogs || []).filter(u => u.id !== id)
     }));
-    showToast('Unplanned time record removed');
+    showToast('Past time record removed');
   };
 
   // Section 1.5: Save Whole-Session / Day Reflection Note connected to Journal
@@ -1308,7 +1459,7 @@ export const TimeBlockingView: React.FC = () => {
                   type="button"
                   onClick={() => {
                     soundManager.playChime('click');
-                    setIsUnplannedModalOpen(true);
+                    openCreatePastTimeModal();
                   }}
                   className="px-3 py-2 min-h-[44px] rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors border border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text)] hover:border-[var(--line-strong)] whitespace-nowrap"
                 >
@@ -1509,7 +1660,7 @@ export const TimeBlockingView: React.FC = () => {
                   type="button"
                   onClick={() => {
                     soundManager.playChime('click');
-                    setIsUnplannedModalOpen(true);
+                    openCreatePastTimeModal();
                   }}
                   aria-label="Log unplanned time"
                   className="px-3 py-1.5 min-h-[44px] rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-xs font-medium text-[var(--ember-text)] hover:text-[var(--text)] flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
@@ -1872,6 +2023,7 @@ export const TimeBlockingView: React.FC = () => {
           }}
           onOpenFocusSession={handleStartFocus}
           onOpenTimelineView={() => setActiveTab('plan')}
+          onOpenPastLogForBlock={block => openCreatePastTimeModal(block)}
           lowEnergyMode={isLowEnergy}
           onToggleLowEnergy={toggleLowEnergy}
         />
@@ -1947,7 +2099,7 @@ export const TimeBlockingView: React.FC = () => {
               type="button"
               onClick={() => {
                 soundManager.playChime('click');
-                setIsUnplannedModalOpen(true);
+                openCreatePastTimeModal();
               }}
               className="px-3 py-2 min-h-[44px] rounded-lg border border-[var(--line)] bg-[var(--surface-sunken)] text-xs font-medium text-[var(--text)] hover:border-[var(--line-strong)] flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
@@ -1961,6 +2113,8 @@ export const TimeBlockingView: React.FC = () => {
               selectedDate={selectedDate}
               tasks={state.tasks}
               unplannedLogs={state.unplannedTimeLogs || []}
+              connectedTasks={appState.connectedTasks || []}
+              nodes={appState.nodes || []}
               categories={state.categories}
               settings={currentSettings}
               wholeDayNote={wholeDayNoteInput}
@@ -1969,7 +2123,8 @@ export const TimeBlockingView: React.FC = () => {
               onChangeWholeDayNote={setWholeDayNoteInput}
               onSaveWholeDayNote={handleSaveWholeSessionNote}
               onOpenCheckIn={task => openBlockCheckInModal(task)}
-              onOpenUnplannedModal={() => setIsUnplannedModalOpen(true)}
+              onOpenUnplannedModal={() => openCreatePastTimeModal()}
+              onEditUnplannedLog={log => openEditPastTimeModal(log)}
               onDeleteUnplannedLog={handleDeleteUnplannedTime}
               onUpdateSettings={next => setState(prev => ({ ...prev, settings: next }))}
               onAddCategory={cat => handleCreateCategory(new Event('submit') as any)}
@@ -3402,158 +3557,577 @@ export const TimeBlockingView: React.FC = () => {
         </div>
       )}
 
-      {/* === MODAL 3: LOG UNPLANNED TIME (Per Spec Priority 1) === */}
-      {isUnplannedModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
-          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl bg-[var(--surface)] border border-[var(--line)] p-5 flex flex-col gap-4">
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-lg bg-[var(--ember-soft)] text-[var(--ember-text)] flex items-center justify-center shrink-0">
-                  <Zap className="w-4 h-4 stroke-[1.75]" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-[var(--text)]">
-                    Log Unplanned Time
-                  </h3>
-                  <p className="text-[11px] text-[var(--text-2)]">
-                    Retrospectively track unplanned activities side-by-side with your planned day
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsUnplannedModalOpen(false)}
-                className="min-w-[44px] min-h-[44px] rounded-lg hover:bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center"
-                aria-label="Close unplanned time modal"
-              >
-                <X className="w-5 h-5 stroke-[1.75]" />
-              </button>
-            </div>
+      {/* === MODAL 3: PAST-TIME LOGGING CREATE / EDIT (Slice 2) === */}
+      {isUnplannedModalOpen && (() => {
+        const editingLog = editingPastLogId
+          ? (state.unplannedTimeLogs || []).find(l => l.id === editingPastLogId)
+          : undefined;
+        const sameDayPlanned = sortTimeBlockTasksChronologically(
+          state.tasks.filter(t => t.date === selectedDate && t.inTimeline)
+        );
+        const existingTaskOptions = [
+          ...state.tasks.filter(t => !t.inTimeline).slice(0, 10).map(t => ({
+            id: t.id,
+            label: `Unscheduled block: ${t.title}`,
+            cat: t.category
+          })),
+          ...(appState.connectedTasks || []).filter(t => t.status !== 'done').slice(0, 10).map(t => ({
+            id: t.id,
+            label: `Task: ${t.title}`,
+            cat: 'deep-work'
+          })),
+          ...(appState.nodes || []).filter(n => !n.isArchived && n.n).slice(0, 8).map(n => ({
+            id: n.id,
+            label: `Practice: ${n.n}`,
+            cat: 'health'
+          }))
+        ];
+        const linkCheck = resolvePastTimeLinkStatus(
+          {
+            id: editingLog?.id || 'draft',
+            date: selectedDate,
+            startTime: '',
+            endTime: '',
+            durationMinutes: unplannedDurationMinutes,
+            title: unplannedTitle,
+            category: unplannedCategory,
+            createdAt: editingLog?.createdAt || '',
+            origin: unplannedOrigin,
+            linkedBlockId: unplannedOrigin === 'planned' ? unplannedLinkedBlockId || undefined : undefined,
+            linkedTaskId: unplannedOrigin === 'existing_task' ? unplannedLinkedTaskId || undefined : undefined
+          },
+          state.tasks,
+          appState.connectedTasks || [],
+          appState.nodes || []
+        );
 
-            {/* Title & Category */}
-            <div className="flex flex-col gap-2.5">
+        const conflict =
+          unplannedPrecision === 'exact' && isValidHHMM(unplannedStartTime)
+            ? checkUnplannedTimeOverlap(
+                {
+                  date: selectedDate,
+                  startTime: unplannedStartTime.trim(),
+                  endTime: unplannedEndTime.trim(),
+                  durationMinutes: unplannedDurationMinutes
+                },
+                state.tasks
+              )
+            : { hasOverlap: false, hasConflict: false, conflictDetails: '' };
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60">
+            <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-xl bg-[var(--surface)] border border-[var(--line)] p-5 flex flex-col gap-3.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-lg bg-[var(--ember-soft)] text-[var(--ember-text)] flex items-center justify-center shrink-0">
+                    <Clock className="w-4 h-4 stroke-[1.75]" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-semibold text-[var(--text)]">
+                      {editingPastLogId ? 'Edit Past Time Log' : 'Log Past Time'}
+                    </h3>
+                    <p className="text-[11px] text-[var(--text-2)]">
+                      Record what actually happened on {selectedDate} without changing planned blocks
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsUnplannedModalOpen(false);
+                    setEditingPastLogId(null);
+                    setUnplannedValidationError(null);
+                  }}
+                  className="min-w-[44px] min-h-[44px] rounded-lg hover:bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center"
+                  aria-label="Close past time modal"
+                >
+                  <X className="w-5 h-5 stroke-[1.75]" />
+                </button>
+              </div>
+
+              {/* Title */}
               <div>
                 <label className="text-[11px] font-semibold text-[var(--text-2)] block">
-                  Activity Title:
+                  What happened? *
                 </label>
                 <input
                   type="text"
                   value={unplannedTitle}
-                  onChange={e => setUnplannedTitle(e.target.value)}
-                  placeholder="e.g. Unscheduled client emergency call"
+                  onChange={e => {
+                    setUnplannedTitle(e.target.value);
+                    setUnplannedValidationError(null);
+                  }}
+                  placeholder="e.g. Client call, deep reading, recovery walk"
                   className="w-full mt-1 py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] outline-none min-h-[44px]"
                 />
               </div>
 
-              <div>
-                <label className="text-[11px] font-semibold text-[var(--text-2)] block">
-                  Category:
-                </label>
-                <select
-                  value={unplannedCategory}
-                  onChange={e => setUnplannedCategory(e.target.value)}
-                  className="w-full mt-1 py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] outline-none min-h-[44px]"
-                >
-                  {state.categories.map(c => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
+              {/* Time Precision */}
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[11px] font-semibold text-[var(--text-2)]">
+                  Time precision
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { id: 'approximate', label: 'Approximate window' },
+                      { id: 'exact', label: 'Exact times' }
+                    ] as const
+                  ).map(opt => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setUnplannedPrecision(opt.id);
+                        setUnplannedValidationError(null);
+                        if (opt.id === 'exact' && !unplannedStartTime) {
+                          setUnplannedStartTime('14:00');
+                          setUnplannedEndTime(calculateEndTime('14:00', unplannedDurationMinutes || 30));
+                        }
+                      }}
+                      aria-pressed={unplannedPrecision === opt.id}
+                      className={`min-h-[44px] px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                        unplannedPrecision === opt.id
+                          ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] font-semibold'
+                          : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
                   ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Start and End Times */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="text-[11px] font-semibold text-[var(--text-2)] block">
-                  Start Time:
-                </label>
-                <input
-                  type="time"
-                  value={unplannedStartTime}
-                  onChange={e => setUnplannedStartTime(e.target.value)}
-                  className="w-full mt-1 py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] font-mono font-semibold text-xs text-[var(--text)] outline-none min-h-[44px]"
-                />
-              </div>
-
-              <div>
-                <label className="text-[11px] font-semibold text-[var(--text-2)] block">
-                  End Time:
-                </label>
-                <input
-                  type="time"
-                  value={unplannedEndTime}
-                  onChange={e => setUnplannedEndTime(e.target.value)}
-                  className="w-full mt-1 py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] font-mono font-semibold text-xs text-[var(--text)] outline-none min-h-[44px]"
-                />
-              </div>
-            </div>
-
-            {/* Overlap Detection Warning Box (Per Spec Priority 1) */}
-            {(() => {
-              const conflict = checkUnplannedTimeOverlap(
-                unplannedStartTime,
-                unplannedEndTime,
-                timelineTasks
-              );
-              if (conflict.hasOverlap) {
-                return (
-                  <div className="p-3 rounded-xl bg-[var(--ember-soft)] border border-[var(--warn)]/30 text-[11px] text-[var(--warn)] flex items-start gap-2">
-                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 stroke-[1.75]" />
-                    <div>
-                      <span className="font-semibold">Schedule Overlap Detected:</span>
-                      <p className="mt-0.5">{conflict.conflictDetails}</p>
-                      <p className="text-[10px] text-[var(--text-2)] mt-1">
-                        Logged side-by-side without double-counting planned hours.
-                      </p>
-                    </div>
-                  </div>
-                );
-              }
-              return (
-                <div className="p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--ok)]/30 text-[11px] text-[var(--ok)] flex items-center gap-1.5">
-                  <Check className="w-3.5 h-3.5 stroke-[2] shrink-0" />
-                  <span>No conflict with existing planned schedule blocks.</span>
                 </div>
-              );
-            })()}
 
-            {/* Unplanned Notes */}
-            <div>
-              <label className="text-[11px] font-semibold text-[var(--text-2)] block">
-                Unplanned Time Notes & Context:
+                {unplannedPrecision === 'approximate' ? (
+                  <div className="flex flex-col gap-1.5 pt-1">
+                    <div className="flex flex-wrap gap-1.5">
+                      {(['morning', 'afternoon', 'evening', 'night', 'anytime'] as const).map(p => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => setUnplannedPeriod(p)}
+                          aria-pressed={unplannedPeriod === p}
+                          className={`min-h-[44px] px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                            unplannedPeriod === p
+                              ? 'bg-[var(--ember-soft)] border-[var(--ember)] text-[var(--ember-text)] font-semibold'
+                              : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)]'
+                          }`}
+                        >
+                          {formatPastTimePeriodLabel(p)}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-[var(--text-2)]">
+                      Counts toward daily totals without fabricating clock timestamps on your 24h bar.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2 pt-1">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-[11px] font-semibold text-[var(--text-2)] block">
+                          Start (HH:mm)
+                        </label>
+                        <input
+                          type="time"
+                          value={unplannedStartTime}
+                          onChange={e => {
+                            const nextStart = e.target.value;
+                            setUnplannedStartTime(nextStart);
+                            setUnplannedValidationError(null);
+                            if (isValidHHMM(nextStart) && isValidHHMM(unplannedEndTime)) {
+                              const diff = parseTimeMinutes(unplannedEndTime) - parseTimeMinutes(nextStart);
+                              if (diff >= 5) setUnplannedDurationMinutes(Math.min(1440, diff));
+                            }
+                          }}
+                          className="w-full mt-1 py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] font-mono font-semibold text-xs text-[var(--text)] outline-none min-h-[44px] tabular-nums"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-semibold text-[var(--text-2)] block">
+                          End (HH:mm)
+                        </label>
+                        <input
+                          type="time"
+                          value={unplannedEndTime}
+                          onChange={e => {
+                            const nextEnd = e.target.value;
+                            setUnplannedEndTime(nextEnd);
+                            setUnplannedValidationError(null);
+                            if (isValidHHMM(unplannedStartTime) && isValidHHMM(nextEnd)) {
+                              const diff = parseTimeMinutes(nextEnd) - parseTimeMinutes(unplannedStartTime);
+                              if (diff >= 5) setUnplannedDurationMinutes(Math.min(1440, diff));
+                            }
+                          }}
+                          className="w-full mt-1 py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] font-mono font-semibold text-xs text-[var(--text)] outline-none min-h-[44px] tabular-nums"
+                        />
+                      </div>
+                    </div>
+
+                    {conflict.hasOverlap && (
+                      <div className="p-2.5 rounded-lg bg-[var(--ember-soft)] border border-[var(--warn)]/40 text-[11px] text-[var(--warn)] flex items-start gap-2">
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 stroke-[1.75]" />
+                        <span>{conflict.conflictDetails}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Duration */}
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[11px] font-semibold text-[var(--text-2)]">
+                  Duration spent (minutes: 5–1440)
+                </label>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[15, 30, 45, 60, 90].map(preset => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        setUnplannedDurationMinutes(preset);
+                        setUnplannedValidationError(null);
+                        if (unplannedPrecision === 'exact' && isValidHHMM(unplannedStartTime)) {
+                          setUnplannedEndTime(calculateEndTime(unplannedStartTime, preset));
+                        }
+                      }}
+                      aria-pressed={unplannedDurationMinutes === preset}
+                      className={`min-h-[44px] px-3 py-1.5 rounded-lg border text-xs font-mono tabular-nums ${
+                        unplannedDurationMinutes === preset
+                          ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] font-semibold'
+                          : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)]'
+                      }`}
+                    >
+                      {preset}m
+                    </button>
+                  ))}
+                  <input
+                    type="number"
+                    min={5}
+                    max={1440}
+                    value={unplannedDurationMinutes || ''}
+                    onChange={e => {
+                      setUnplannedDurationMinutes(Number(e.target.value) || 0);
+                      setUnplannedValidationError(null);
+                    }}
+                    className="w-24 py-2 px-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] font-mono text-xs text-[var(--text)] outline-none min-h-[44px] tabular-nums"
+                  />
+                </div>
+              </div>
+
+              {/* Origin & Non-Destructive Linkage */}
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[11px] font-semibold text-[var(--text-2)]">
+                  Origin (non-destructive)
+                </span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { id: 'unscheduled', label: 'Unscheduled' },
+                      { id: 'planned', label: 'Planned block' },
+                      { id: 'existing_task', label: 'Existing task' }
+                    ] as const
+                  ).map(opt => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setUnplannedOrigin(opt.id);
+                        if (opt.id !== 'planned') setUnplannedLinkedBlockId('');
+                        if (opt.id !== 'existing_task') setUnplannedLinkedTaskId('');
+                      }}
+                      aria-pressed={unplannedOrigin === opt.id}
+                      className={`min-h-[44px] px-2.5 py-1.5 rounded-lg border text-xs font-medium ${
+                        unplannedOrigin === opt.id
+                          ? 'bg-[var(--ember-soft)] border-[var(--ember)] text-[var(--ember-text)] font-semibold'
+                          : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                {unplannedOrigin === 'planned' && (
+                  <div className="flex flex-col gap-1">
+                    <select
+                      value={unplannedLinkedBlockId}
+                      onChange={e => {
+                        const id = e.target.value;
+                        setUnplannedLinkedBlockId(id);
+                        const match = sameDayPlanned.find(b => b.id === id);
+                        if (match && !unplannedTitle.trim()) setUnplannedTitle(match.title);
+                        if (match && unplannedCategory === 'admin') setUnplannedCategory(match.category);
+                      }}
+                      className="w-full py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] outline-none min-h-[44px]"
+                    >
+                      <option value="">Select planned block on {selectedDate} (optional)</option>
+                      {sameDayPlanned.map(b => (
+                        <option key={b.id} value={b.id}>
+                          {b.scheduledTime} · {b.title}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[10px] text-[var(--text-2)]">
+                      Links for honest review only — original planned block timing stays untouched.
+                    </p>
+                  </div>
+                )}
+
+                {unplannedOrigin === 'existing_task' && (
+                  <select
+                    value={unplannedLinkedTaskId}
+                    onChange={e => {
+                      const id = e.target.value;
+                      setUnplannedLinkedTaskId(id);
+                      const opt = existingTaskOptions.find(o => o.id === id);
+                      if (opt && !unplannedTitle.trim()) {
+                        setUnplannedTitle(opt.label.split(': ').slice(1).join(': '));
+                      }
+                    }}
+                    className="w-full py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] outline-none min-h-[44px]"
+                  >
+                    <option value="">Select backlog task or practice (optional)</option>
+                    {existingTaskOptions.map(o => (
+                      <option key={o.id} value={o.id}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                {linkCheck.isOrphaned && (
+                  <div className="p-2.5 rounded-lg bg-[var(--ember-soft)] border border-[var(--warn)]/40 text-[11px] text-[var(--warn)]">
+                    Original item removed — past log history preserved.
+                  </div>
+                )}
+              </div>
+
+              {/* Outcome & Completion % */}
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[11px] font-semibold text-[var(--text-2)]">Outcome</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      ['completed', 'Completed'],
+                      ['partly_done', 'Partly done'],
+                      ['interrupted', 'Interrupted'],
+                      ['overran', 'Overran'],
+                      ['blocked', 'Blocked'],
+                      ['replaced', 'Replaced'],
+                      ['abandoned', 'Abandoned']
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        setUnplannedOutcome(id);
+                        if (id === 'interrupted') setUnplannedInterrupted(true);
+                      }}
+                      aria-pressed={unplannedOutcome === id}
+                      className={`min-h-[44px] px-3 py-1.5 rounded-lg border text-xs font-medium ${
+                        unplannedOutcome === id
+                          ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] font-semibold'
+                          : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {(unplannedOutcome === 'partly_done' || unplannedOutcome === 'interrupted') && (
+                  <div className="flex items-center gap-1.5 pt-1 flex-wrap">
+                    <span className="text-[11px] text-[var(--text-2)]">Completion:</span>
+                    {['25', '50', '75'].map(pct => (
+                      <button
+                        key={pct}
+                        type="button"
+                        onClick={() => setUnplannedPartialPercent(pct)}
+                        aria-pressed={unplannedPartialPercent === pct}
+                        className={`min-h-[44px] px-3 py-1.5 rounded-lg border text-xs font-mono tabular-nums ${
+                          unplannedPartialPercent === pct
+                            ? 'bg-[var(--ember-soft)] border-[var(--ember)] text-[var(--ember-text)] font-semibold'
+                            : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)]'
+                        }`}
+                      >
+                        {pct}%
+                      </button>
+                    ))}
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={unplannedPartialPercent}
+                      onChange={e => setUnplannedPartialPercent(e.target.value)}
+                      placeholder="0–100%"
+                      className="w-20 py-2 px-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] font-mono text-xs text-[var(--text)] outline-none min-h-[44px] tabular-nums"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Execution Details & Friction */}
+              <div>
+                <label className="text-[11px] font-semibold text-[var(--text-2)] block">
+                  What was actually done (optional)
+                </label>
+                <input
+                  type="text"
+                  value={unplannedWhatWasDone}
+                  onChange={e => setUnplannedWhatWasDone(e.target.value)}
+                  placeholder="Concrete progress or outcome achieved"
+                  className="w-full mt-1 py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] outline-none min-h-[44px]"
+                />
+              </div>
+
+              <label className="min-h-[44px] flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] cursor-pointer">
+                <span className="text-xs font-medium text-[var(--text)]">Interrupted or derailed?</span>
+                <input
+                  type="checkbox"
+                  checked={unplannedInterrupted}
+                  onChange={e => setUnplannedInterrupted(e.target.checked)}
+                  className="w-4 h-4 accent-[var(--primary)]"
+                />
               </label>
-              <textarea
-                value={unplannedNotes}
-                onChange={e => setUnplannedNotes(e.target.value)}
-                placeholder="What prompted this unplanned work? How should this be budgeted in the future?"
-                rows={2}
-                className="w-full mt-1 py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] outline-none focus:border-[var(--primary)]"
-              />
-            </div>
 
-            {/* Actions */}
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--line)]">
-              <button
-                type="button"
-                onClick={() => setIsUnplannedModalOpen(false)}
-                className="px-3.5 py-2 min-h-[44px] rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] text-xs font-semibold text-[var(--text-2)] border border-[var(--line)]"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveUnplannedTime}
-                className="px-4 py-2 min-h-[44px] rounded-lg bg-[var(--ember)] hover:opacity-90 text-xs font-semibold text-white flex items-center gap-1.5 transition-opacity"
-              >
-                <CheckCircle2 className="w-4 h-4 stroke-[1.75]" />
-                <span>Save Unplanned Time Log</span>
-              </button>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[11px] font-semibold text-[var(--text-2)]">
+                  Friction tags (optional)
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {DEFAULT_PAST_TIME_FRICTION_TAGS.map(tag => {
+                    const active = unplannedFrictionTags.includes(tag.id);
+                    return (
+                      <button
+                        key={tag.id}
+                        type="button"
+                        onClick={() =>
+                          setUnplannedFrictionTags(prev =>
+                            active ? prev.filter(id => id !== tag.id) : [...prev, tag.id]
+                          )
+                        }
+                        aria-pressed={active}
+                        className={`min-h-[44px] px-3 py-1.5 rounded-lg border text-xs font-medium ${
+                          active
+                            ? 'bg-[var(--ember-soft)] border-[var(--ember)] text-[var(--ember-text)] font-semibold'
+                            : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)]'
+                        }`}
+                      >
+                        {tag.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="text-[11px] font-semibold text-[var(--text-2)] block">
+                    What got in the way? (optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={unplannedFrictionReason}
+                    onChange={e => setUnplannedFrictionReason(e.target.value)}
+                    placeholder="Root cause or blocker"
+                    className="w-full mt-1 py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] outline-none min-h-[44px]"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[var(--text-2)] block">
+                    Next adjustment (optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={unplannedNextAdjustment}
+                    onChange={e => setUnplannedNextAdjustment(e.target.value)}
+                    placeholder="Calm adjustment for next time"
+                    className="w-full mt-1 py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] outline-none min-h-[44px]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="text-[11px] font-semibold text-[var(--text-2)] block">
+                    Category
+                  </label>
+                  <select
+                    value={unplannedCategory}
+                    onChange={e => setUnplannedCategory(e.target.value)}
+                    className="w-full mt-1 py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] outline-none min-h-[44px]"
+                  >
+                    {state.categories
+                      .filter(c => !c.isArchived)
+                      .map(c => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[var(--text-2)] block">
+                    Notes (optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={unplannedNotes}
+                    onChange={e => setUnplannedNotes(e.target.value)}
+                    placeholder="Additional context"
+                    className="w-full mt-1 py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] outline-none min-h-[44px]"
+                  />
+                </div>
+              </div>
+
+              {editingLog?.editHistory && editingLog.editHistory.length > 0 && (
+                <div className="p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-1">
+                  <span className="text-[11px] font-semibold text-[var(--text)]">
+                    Edit history ({editingLog.editHistory.length})
+                  </span>
+                  {editingLog.editHistory
+                    .slice(-4)
+                    .reverse()
+                    .map((entry, idx) => (
+                      <p key={idx} className="text-[10px] text-[var(--text-2)] tabular-nums">
+                        {entry.editedAt.slice(0, 16).replace('T', ' ')} · {entry.summary}
+                      </p>
+                    ))}
+                </div>
+              )}
+
+              {unplannedValidationError && (
+                <div className="p-2.5 rounded-lg bg-[var(--ember-soft)] border border-[var(--danger)]/40 text-xs text-[var(--danger)] font-medium">
+                  {unplannedValidationError}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--line)]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsUnplannedModalOpen(false);
+                    setEditingPastLogId(null);
+                    setUnplannedValidationError(null);
+                  }}
+                  className="px-3.5 py-2 min-h-[44px] rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] text-xs font-semibold text-[var(--text-2)] border border-[var(--line)]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveUnplannedTime()}
+                  className="px-4 py-2 min-h-[44px] rounded-lg bg-[var(--ember)] hover:opacity-90 text-xs font-semibold text-white flex items-center gap-1.5 transition-opacity"
+                >
+                  <CheckCircle2 className="w-4 h-4 stroke-[1.75]" />
+                  <span>{editingPastLogId ? 'Update Past Time Log' : 'Save Past Time Log'}</span>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 };

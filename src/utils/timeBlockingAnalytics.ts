@@ -10,6 +10,7 @@ import {
   DEFAULT_CATEGORY_REGISTRY,
   formatDateISO,
   getWeekDays,
+  isValidHHMM,
   parseDateISO,
   parseTimeMinutes,
   sortTimeBlockTasksChronologically,
@@ -81,11 +82,13 @@ function resolveBlockInterval(task: TimeBlockTask): Interval {
   return { start, end: Math.max(start + 5, end) };
 }
 
-function resolveUnplannedInterval(log: UnplannedTimeLog): Interval {
-  const start = parseTimeMinutes(log.startTime || '12:00');
+export function resolveUnplannedIntervalOrNull(log: UnplannedTimeLog): Interval | null {
+  if (log.timePrecision === 'approximate') return null;
+  if (!isValidHHMM(log.startTime)) return null;
+  const start = parseTimeMinutes(log.startTime.trim());
   const end =
-    log.endTime && log.endTime !== log.startTime
-      ? parseTimeMinutes(log.endTime)
+    log.endTime && isValidHHMM(log.endTime) && log.endTime.trim() !== log.startTime.trim()
+      ? parseTimeMinutes(log.endTime.trim())
       : start + Math.max(5, log.durationMinutes || 30);
   return { start, end: Math.max(start + 5, end) };
 }
@@ -266,15 +269,19 @@ export function computeDayTimeSpentOverview(
   let unplannedOverlapMinutes = 0;
 
   for (const log of dayUnplanned) {
-    const iv = resolveUnplannedInterval(log);
-    const rawDur = Math.max(5, log.durationMinutes || iv.end - iv.start);
+    const iv = resolveUnplannedIntervalOrNull(log);
+    const rawDur = iv
+      ? Math.max(Math.max(5, log.durationMinutes || 0), iv.end - iv.start)
+      : Math.max(5, log.durationMinutes || 30);
     unplannedRawMinutes += rawDur;
 
     let overlap = 0;
-    for (const cIv of mergedCompleted) {
-      const maxS = Math.max(iv.start, cIv.start);
-      const minE = Math.min(iv.end, cIv.end);
-      if (minE > maxS) overlap += minE - maxS;
+    if (iv) {
+      for (const cIv of mergedCompleted) {
+        const maxS = Math.max(iv.start, cIv.start);
+        const minE = Math.min(iv.end, cIv.end);
+        if (minE > maxS) overlap += minE - maxS;
+      }
     }
     const clampedOverlap = Math.min(rawDur, overlap);
     unplannedOverlapMinutes += clampedOverlap;
@@ -282,10 +289,12 @@ export function computeDayTimeSpentOverview(
     const netLogMins = Math.max(0, rawDur - clampedOverlap);
     ensureCat(log.category || 'personal').unplannedMinutes += netLogMins;
 
-    const clampedStart = Math.max(windowStartMin, Math.min(windowEndMin, iv.start));
-    const clampedEnd = Math.max(windowStartMin, Math.min(windowEndMin, iv.end));
-    if (clampedEnd > clampedStart) {
-      allOccupiedInWindowIntervals.push({ start: clampedStart, end: clampedEnd });
+    if (iv) {
+      const clampedStart = Math.max(windowStartMin, Math.min(windowEndMin, iv.start));
+      const clampedEnd = Math.max(windowStartMin, Math.min(windowEndMin, iv.end));
+      if (clampedEnd > clampedStart) {
+        allOccupiedInWindowIntervals.push({ start: clampedStart, end: clampedEnd });
+      }
     }
   }
 
@@ -402,7 +411,8 @@ export function buildDayAllocationSegments(
 
   for (const u of unplannedLogs || []) {
     if (u.date !== dateStr) continue;
-    const iv = resolveUnplannedInterval(u);
+    const iv = resolveUnplannedIntervalOrNull(u);
+    if (!iv) continue;
     const start = Math.max(winStart, iv.start);
     const end = Math.min(winEnd, iv.end);
     if (end <= start) continue;

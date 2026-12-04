@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -53,18 +55,24 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.CanonicalBlockState
 import com.selfcarehero.nativeapp.domain.CategoryTag
+import com.selfcarehero.nativeapp.domain.ConnectedTask
 import com.selfcarehero.nativeapp.domain.ConsecutiveBlockSegmentInput
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.LifeSystem
+import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.RescheduleTarget
 import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
+import com.selfcarehero.nativeapp.domain.UnplannedTimeLog
+import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -89,7 +97,9 @@ fun CreateOrEditTimeBlockDialog(
     onRescheduleBlock: ((String, RescheduleTarget) -> Unit)? = null,
     onOpenFocus: ((TimeBlockTask) -> Unit)? = null,
     onOpenCheckIn: ((TimeBlockTask) -> Unit)? = null,
-    onDeleteBlock: ((TimeBlockTask) -> Unit)? = null
+    onDeleteBlock: ((TimeBlockTask) -> Unit)? = null,
+    onDuplicateBlock: ((TimeBlockTask) -> Unit)? = null,
+    onPauseOrRetirePlan: ((blockId: String, action: String) -> Unit)? = null
 ) {
     val blockKey = initialBlock?.id ?: "new"
     var title by rememberSaveable(blockKey) { mutableStateOf(initialBlock?.title ?: "") }
@@ -102,19 +112,62 @@ fun CreateOrEditTimeBlockDialog(
     var dateStr by rememberSaveable(blockKey) {
         mutableStateOf(initialBlock?.date?.takeIf { it.isNotBlank() } ?: defaultDate)
     }
+    var placementMode by rememberSaveable(blockKey) {
+        mutableStateOf(
+            when {
+                initialBlock?.isFlexible == true -> "flexible"
+                initialBlock?.inTimeline == false -> "unscheduled"
+                else -> "exact"
+            }
+        )
+    }
     var startTime by rememberSaveable(blockKey) {
         mutableStateOf(initialBlock?.scheduledTime?.takeIf { it.isNotBlank() } ?: defaultStartTime)
+    }
+    var windowStart by rememberSaveable(blockKey) {
+        mutableStateOf(initialBlock?.windowStart?.takeIf { it.isNotBlank() } ?: "09:00")
+    }
+    var windowEnd by rememberSaveable(blockKey) {
+        mutableStateOf(initialBlock?.windowEnd?.takeIf { it.isNotBlank() } ?: "12:00")
     }
     var durationStr by rememberSaveable(blockKey) {
         mutableStateOf((initialBlock?.estimatedDurationMinutes ?: 30).toString())
     }
-    var inTimeline by rememberSaveable(blockKey) { mutableStateOf(initialBlock?.inTimeline ?: true) }
+    var bufferMinutes by rememberSaveable(blockKey) { mutableStateOf(initialBlock?.bufferMinutes ?: 0) }
+    var origin by rememberSaveable(blockKey) {
+        mutableStateOf(initialBlock?.origin?.takeIf { it.isNotBlank() } ?: "scheduled")
+    }
+    var isProtectedRecovery by rememberSaveable(blockKey) {
+        mutableStateOf(initialBlock?.isProtectedRecovery == true)
+    }
+    var showVariantsEditor by rememberSaveable(blockKey) {
+        mutableStateOf(
+            !initialBlock?.minimumTitle.isNullOrBlank() ||
+                initialBlock?.minimumDurationMinutes != null ||
+                !initialBlock?.stretchTitle.isNullOrBlank() ||
+                initialBlock?.stretchDurationMinutes != null
+        )
+    }
+    var activeScopeVariant by rememberSaveable(blockKey) {
+        mutableStateOf(initialBlock?.activeScopeVariant ?: "standard")
+    }
+    var minimumTitle by rememberSaveable(blockKey) { mutableStateOf(initialBlock?.minimumTitle ?: "") }
+    var minimumDurationStr by rememberSaveable(blockKey) {
+        mutableStateOf(initialBlock?.minimumDurationMinutes?.toString() ?: "")
+    }
+    var stretchTitle by rememberSaveable(blockKey) { mutableStateOf(initialBlock?.stretchTitle ?: "") }
+    var stretchDurationStr by rememberSaveable(blockKey) {
+        mutableStateOf(initialBlock?.stretchDurationMinutes?.toString() ?: "")
+    }
     var notes by rememberSaveable(blockKey) { mutableStateOf(initialBlock?.notes ?: "") }
     var linkedSystemId by rememberSaveable(blockKey) { mutableStateOf(initialBlock?.linkedSystemId ?: "") }
     var reminderEnabled by rememberSaveable(blockKey) { mutableStateOf(initialBlock?.reminderEnabled ?: true) }
     var hardAlarmEnabled by rememberSaveable(blockKey) { mutableStateOf(initialBlock?.hardAlarmEnabled ?: false) }
     var validationError by remember(blockKey) { mutableStateOf<String?>(null) }
     var confirmDelete by remember(blockKey) { mutableStateOf(false) }
+
+    val inTimeline = placementMode != "unscheduled"
+    val isFlexible = placementMode == "flexible"
 
     val derivedInitial = remember(initialBlock, todayStr, currentMinutes) {
         initialBlock?.let {
@@ -128,11 +181,26 @@ fun CreateOrEditTimeBlockDialog(
     }
 
     val parsedDuration = durationStr.toIntOrNull()
-    val endsAtLabel = remember(inTimeline, startTime, parsedDuration) {
-        if (!inTimeline || parsedDuration == null || parsedDuration < 5) {
+    val endsAtLabel = remember(placementMode, startTime, parsedDuration) {
+        if (placementMode != "exact" || parsedDuration == null || parsedDuration < 5) {
             null
         } else if (TimeBlockLifecycleEngine.validateTimeBlockDraft("ok", true, startTime, parsedDuration) == null) {
             DateTimeUtils.calculateEndTime(startTime.trim(), parsedDuration)
+        } else {
+            null
+        }
+    }
+
+    val conflictReport = remember(allTasks, dateStr, placementMode, startTime, parsedDuration, bufferMinutes, initialBlock?.id) {
+        if (placementMode == "exact" && TimeBlockLifecycleEngine.isValidHHMM(startTime) && (parsedDuration ?: 0) >= 5) {
+            TimeBlockLifecycleEngine.detectBlockDraftConflicts(
+                tasks = allTasks,
+                candidateDate = dateStr.ifBlank { defaultDate },
+                candidateStartTime = startTime.trim(),
+                candidateDurationMinutes = parsedDuration ?: 30,
+                candidateBufferMinutes = bufferMinutes,
+                excludeBlockId = initialBlock?.id
+            )
         } else {
             null
         }
@@ -147,6 +215,7 @@ fun CreateOrEditTimeBlockDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .imePadding()
                     .padding(18.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -212,22 +281,22 @@ fun CreateOrEditTimeBlockDialog(
                 )
 
                 Text("Placement", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    FilterChip(
-                        selected = inTimeline,
-                        onClick = { inTimeline = true; validationError = null },
-                        label = { Text("Timeline Slot", fontSize = 12.sp) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    )
-                    FilterChip(
-                        selected = !inTimeline,
-                        onClick = { inTimeline = false; validationError = null },
-                        label = { Text("Unscheduled Pool", fontSize = 12.sp) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf(
+                        "exact" to "Exact Slot",
+                        "flexible" to "Flexible Window",
+                        "unscheduled" to "Unscheduled Pool"
+                    ).forEach { (id, lbl) ->
+                        FilterChip(
+                            selected = placementMode == id,
+                            onClick = { placementMode = id; validationError = null },
+                            label = { Text(lbl, fontSize = 11.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
                 }
 
-                if (inTimeline) {
+                if (placementMode == "exact") {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = dateStr,
@@ -246,11 +315,32 @@ fun CreateOrEditTimeBlockDialog(
                     }
                     if (endsAtLabel != null) {
                         Text(
-                            text = "Planned window: ${startTime.trim()} - $endsAtLabel",
+                            text = "Planned slot: ${startTime.trim()} - $endsAtLabel" +
+                                if (bufferMinutes > 0) " (+${bufferMinutes}m buffer)" else "",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold
                         )
+                    }
+
+                    if (conflictReport != null && (conflictReport.hasOverlap || conflictReport.hasBufferCollision)) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            border = BorderStroke(1.dp, CairnStatusWarn)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.WarningAmber, contentDescription = null, tint = CairnStatusWarn, modifier = Modifier.size(18.dp))
+                                Text(
+                                    text = "${conflictReport.explanation}. Adjust time, tap Next Free Slot, or save intentionally.",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
                     }
 
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -290,6 +380,35 @@ fun CreateOrEditTimeBlockDialog(
                         Spacer(Modifier.width(6.dp))
                         Text("Find Next Free Slot")
                     }
+                } else if (placementMode == "flexible") {
+                    OutlinedTextField(
+                        value = dateStr,
+                        onValueChange = { dateStr = it; validationError = null },
+                        label = { Text("Date YYYY-MM-DD") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = windowStart,
+                            onValueChange = { windowStart = it; validationError = null },
+                            label = { Text("Window start") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = windowEnd,
+                            onValueChange = { windowEnd = it; validationError = null },
+                            label = { Text("Window end") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Text(
+                        text = "Flexible windows stay fluid inside $windowStart–$windowEnd without pinning to an exact minute.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
                 OutlinedTextField(
@@ -310,6 +429,111 @@ fun CreateOrEditTimeBlockDialog(
                             label = { Text("${m}m", fontSize = 11.sp) },
                             modifier = Modifier.heightIn(min = 48.dp)
                         )
+                    }
+                }
+
+                Text("Transition Buffer After Block", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0, 5, 10, 15, 30).forEach { buf ->
+                        FilterChip(
+                            selected = bufferMinutes == buf,
+                            onClick = { bufferMinutes = buf },
+                            label = { Text(if (buf == 0) "No buffer" else "+${buf}m", fontSize = 11.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+                }
+
+                Text("Origin", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        "scheduled" to "Scheduled",
+                        "unscheduled" to "Unscheduled",
+                        "recovery" to "Recovery",
+                        "spontaneous" to "Spontaneous"
+                    ).forEach { (id, lbl) ->
+                        FilterChip(
+                            selected = origin == id,
+                            onClick = { origin = id },
+                            label = { Text(lbl, fontSize = 11.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Protected Recovery Space", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Guarded breathing room on timeline", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(
+                        checked = isProtectedRecovery,
+                        onCheckedChange = { isProtectedRecovery = it },
+                        modifier = Modifier.semantics {
+                            contentDescription = "Protected Recovery Space"
+                            stateDescription = if (isProtectedRecovery) "On" else "Off"
+                        }
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = { showVariantsEditor = !showVariantsEditor },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Text(if (showVariantsEditor) "Hide Min / Std / Stretch Scope" else "Configure Min / Std / Stretch Scope", fontSize = 12.sp)
+                }
+
+                if (showVariantsEditor) {
+                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Active Scope Variant", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("minimum" to "Min", "standard" to "Standard", "stretch" to "Stretch").forEach { (k, lbl) ->
+                                    FilterChip(
+                                        selected = activeScopeVariant == k,
+                                        onClick = { activeScopeVariant = k },
+                                        label = { Text(lbl, fontSize = 11.sp) },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    )
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = minimumTitle,
+                                    onValueChange = { minimumTitle = it },
+                                    label = { Text("Minimum step title") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1.4f)
+                                )
+                                OutlinedTextField(
+                                    value = minimumDurationStr,
+                                    onValueChange = { minimumDurationStr = it.filter { ch -> ch.isDigit() }.take(3) },
+                                    label = { Text("Min m") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(0.6f)
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = stretchTitle,
+                                    onValueChange = { stretchTitle = it },
+                                    label = { Text("Stretch step title") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1.4f)
+                                )
+                                OutlinedTextField(
+                                    value = stretchDurationStr,
+                                    onValueChange = { stretchDurationStr = it.filter { ch -> ch.isDigit() }.take(3) },
+                                    label = { Text("Stretch m") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(0.6f)
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -547,6 +771,27 @@ fun CreateOrEditTimeBlockDialog(
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                                 ) { Text("Move to Pool", fontSize = 11.sp) }
                             }
+                            onDuplicateBlock?.let { dupCb ->
+                                OutlinedButton(
+                                    onClick = { dupCb(initialBlock); onDismiss() },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) { Text("Duplicate", fontSize = 11.sp) }
+                            }
+
+                            onPauseOrRetirePlan?.let { prCb ->
+                                OutlinedButton(
+                                    onClick = { prCb(initialBlock.id, "pause"); onDismiss() },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) { Text("Pause Plan", fontSize = 11.sp) }
+
+                                OutlinedButton(
+                                    onClick = { prCb(initialBlock.id, "retire"); onDismiss() },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) { Text("Retire Plan", fontSize = 11.sp) }
+                            }
                         }
                     }
 
@@ -589,9 +834,14 @@ fun CreateOrEditTimeBlockDialog(
                         onClick = {
                             val dur = durationStr.toIntOrNull()
                             val cleanStart = startTime.trim()
+                            val validateExact = placementMode == "exact"
+                            if (placementMode == "flexible" && (!TimeBlockLifecycleEngine.isValidHHMM(windowStart) || !TimeBlockLifecycleEngine.isValidHHMM(windowEnd))) {
+                                validationError = "Enter valid HH:mm flexible window bounds (e.g. 09:00 and 12:00)."
+                                return@Button
+                            }
                             val error = TimeBlockLifecycleEngine.validateTimeBlockDraft(
                                 title = title,
-                                inTimeline = inTimeline,
+                                inTimeline = validateExact,
                                 scheduledTime = cleanStart,
                                 durationMinutes = dur
                             )
@@ -600,14 +850,14 @@ fun CreateOrEditTimeBlockDialog(
                                 return@Button
                             }
                             val safeDur = dur!!.coerceIn(5, 480)
-                            val plannedEnd = if (inTimeline) DateTimeUtils.calculateEndTime(cleanStart, safeDur) else null
+                            val plannedEnd = if (validateExact) DateTimeUtils.calculateEndTime(cleanStart, safeDur) else null
                             val nextTags = TimeBlockLifecycleEngine.withEnergyTag(initialBlock?.tags, energy)
                             val block = (initialBlock ?: TimeBlockTask(id = "tb_${System.currentTimeMillis()}")).copy(
                                 title = title.trim(),
                                 category = category,
                                 estimatedDurationMinutes = safeDur,
                                 actualDurationMinutes = initialBlock?.actualDurationMinutes?.takeIf { it > 0 } ?: safeDur,
-                                scheduledTime = if (inTimeline) cleanStart else "",
+                                scheduledTime = if (validateExact) cleanStart else "",
                                 plannedEndTime = plannedEnd,
                                 date = dateStr.trim().ifBlank { defaultDate },
                                 inTimeline = inTimeline,
@@ -615,7 +865,20 @@ fun CreateOrEditTimeBlockDialog(
                                 linkedSystemId = linkedSystemId.takeIf { it.isNotBlank() },
                                 tags = nextTags.takeIf { it.isNotEmpty() },
                                 reminderEnabled = reminderEnabled,
-                                hardAlarmEnabled = hardAlarmEnabled
+                                hardAlarmEnabled = hardAlarmEnabled,
+                                isFlexible = if (isFlexible) true else null,
+                                windowStart = if (isFlexible) windowStart.trim() else null,
+                                windowEnd = if (isFlexible) windowEnd.trim() else null,
+                                origin = origin,
+                                bufferMinutes = bufferMinutes.takeIf { it > 0 },
+                                isProtectedRecovery = if (isProtectedRecovery) true else null,
+                                standardTitle = title.trim(),
+                                standardDurationMinutes = safeDur,
+                                minimumTitle = minimumTitle.trim().ifBlank { null },
+                                minimumDurationMinutes = minimumDurationStr.toIntOrNull()?.coerceIn(5, 240),
+                                stretchTitle = stretchTitle.trim().ifBlank { null },
+                                stretchDurationMinutes = stretchDurationStr.toIntOrNull()?.coerceIn(5, 480),
+                                activeScopeVariant = activeScopeVariant
                             )
                             onSave(block)
                             onDismiss()
@@ -846,23 +1109,160 @@ fun UnplannedTimeLogDialog(
     dateStr: String,
     plannedTasks: List<TimeBlockTask>,
     categories: List<CategoryTag>,
+    initialLog: UnplannedTimeLog? = null,
+    initialOriginBlockId: String? = null,
+    connectedTasks: List<ConnectedTask> = emptyList(),
+    nodes: List<NodeItem> = emptyList(),
     onDismiss: () -> Unit,
-    onSave: (startTime: String, endTime: String, title: String, category: String, notes: String?) -> Unit
+    onSave: (startTime: String, endTime: String, title: String, category: String, notes: String?) -> Unit = { _, _, _, _, _ -> },
+    onSaveDraft: ((TimeBlockLifecycleEngine.PastTimeLogDraft) -> Unit)? = null,
+    onDelete: ((String) -> Unit)? = null
 ) {
-    var title by remember { mutableStateOf("") }
-    var startTime by remember { mutableStateOf("14:00") }
-    var endTime by remember { mutableStateOf("14:30") }
-    var category by remember { mutableStateOf("admin") }
-    var notes by remember { mutableStateOf("") }
+    val logKey = "${initialLog?.id ?: "new"}|${initialOriginBlockId ?: ""}|$dateStr"
+    val prelinkedBlock = remember(initialOriginBlockId, plannedTasks) {
+        initialOriginBlockId?.let { id -> plannedTasks.firstOrNull { it.id == id } }
+    }
+    val initialNormalized = remember(initialLog, dateStr) {
+        initialLog?.let { TimeBlockLifecycleEngine.normalizePastTimeLog(it, todayStr = dateStr) }
+    }
+    val isEditing = initialNormalized != null
 
-    val overlap = remember(dateStr, startTime, endTime, plannedTasks) {
-        TimeBlockingEngine.checkUnplannedTimeOverlap(
-            date = dateStr,
-            startTime = startTime.ifBlank { "14:00" },
-            endTime = endTime.ifBlank { "14:30" },
-            durationMinutes = 30,
-            plannedTasks = plannedTasks
+    var title by rememberSaveable(logKey) {
+        mutableStateOf(initialNormalized?.title ?: prelinkedBlock?.title ?: "")
+    }
+    var timePrecision by rememberSaveable(logKey) {
+        mutableStateOf(initialNormalized?.timePrecision ?: "approximate")
+    }
+    var timePeriod by rememberSaveable(logKey) {
+        mutableStateOf(initialNormalized?.timePeriod ?: "anytime")
+    }
+    var durationStr by rememberSaveable(logKey) {
+        mutableStateOf(
+            (initialNormalized?.durationMinutes ?: prelinkedBlock?.estimatedDurationMinutes ?: 30)
+                .coerceIn(5, 1440)
+                .toString()
         )
+    }
+    var startTime by rememberSaveable(logKey) {
+        mutableStateOf(
+            initialNormalized?.startTime?.takeIf { TimeBlockLifecycleEngine.isValidHHMM(it) }
+                ?: prelinkedBlock?.scheduledTime?.takeIf { TimeBlockLifecycleEngine.isValidHHMM(it) }
+                ?: ""
+        )
+    }
+    var endTime by rememberSaveable(logKey) {
+        mutableStateOf(
+            initialNormalized?.endTime?.takeIf { TimeBlockLifecycleEngine.isValidHHMM(it) }
+                ?: prelinkedBlock?.plannedEndTime?.takeIf { TimeBlockLifecycleEngine.isValidHHMM(it) }
+                ?: ""
+        )
+    }
+    var origin by rememberSaveable(logKey) {
+        mutableStateOf(
+            initialNormalized?.origin
+                ?: if (prelinkedBlock != null) "planned" else "unscheduled"
+        )
+    }
+    var linkedBlockId by rememberSaveable(logKey) {
+        mutableStateOf(initialNormalized?.linkedBlockId ?: prelinkedBlock?.id ?: "")
+    }
+    var linkedTaskId by rememberSaveable(logKey) {
+        mutableStateOf(initialNormalized?.linkedTaskId ?: "")
+    }
+    var whatWasDone by rememberSaveable(logKey) {
+        mutableStateOf(initialNormalized?.whatWasDone ?: "")
+    }
+    var outcome by rememberSaveable(logKey) {
+        mutableStateOf(initialNormalized?.outcome ?: "completed")
+    }
+    var partialPercentStr by rememberSaveable(logKey) {
+        mutableStateOf(initialNormalized?.partialCompletionPercent?.toString() ?: "")
+    }
+    var interrupted by rememberSaveable(logKey) {
+        mutableStateOf(initialNormalized?.interrupted == true)
+    }
+    var frictionTagsCsv by rememberSaveable(logKey) {
+        mutableStateOf(initialNormalized?.frictionTags.orEmpty().joinToString(","))
+    }
+    var frictionReason by rememberSaveable(logKey) {
+        mutableStateOf(initialNormalized?.frictionReason ?: "")
+    }
+    var nextAdjustment by rememberSaveable(logKey) {
+        mutableStateOf(initialNormalized?.nextAdjustment ?: "")
+    }
+    var category by rememberSaveable(logKey) {
+        mutableStateOf(
+            initialNormalized?.category?.ifBlank { null }
+                ?: prelinkedBlock?.category?.ifBlank { null }
+                ?: "admin"
+        )
+    }
+    var notes by rememberSaveable(logKey) {
+        mutableStateOf(initialNormalized?.notes ?: "")
+    }
+    var energyBefore by rememberSaveable(logKey) {
+        mutableStateOf(initialNormalized?.energyBefore ?: "")
+    }
+    var energyAfter by rememberSaveable(logKey) {
+        mutableStateOf(initialNormalized?.energyAfter ?: "")
+    }
+    var validationError by remember(logKey) { mutableStateOf<String?>(null) }
+    var confirmDelete by remember(logKey) { mutableStateOf(false) }
+
+    val selectedFrictionTags = remember(frictionTagsCsv) {
+        frictionTagsCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+    val parsedDuration = durationStr.trim().toIntOrNull() ?: 0
+
+    val sameDayPlannedBlocks = remember(plannedTasks, dateStr) {
+        TimeBlockingEngine.sortTimeBlockTasksChronologically(
+            plannedTasks.filter { it.date == dateStr && it.inTimeline }
+        )
+    }
+    val existingTaskOptions = remember(plannedTasks, connectedTasks, nodes) {
+        val list = mutableListOf<Triple<String, String, String>>() // id, label, categoryHint
+        plannedTasks.filter { !it.inTimeline }.take(12).forEach { b ->
+            list.add(Triple(b.id, "Unscheduled block: ${b.title}", b.category))
+        }
+        connectedTasks.filter { it.status != "done" }.take(12).forEach { t ->
+            list.add(Triple(t.id, "Task: ${t.title}", "deep-work"))
+        }
+        nodes.filter { it.isArchived != true && it.n.isNotBlank() }.take(10).forEach { n ->
+            list.add(Triple(n.id, "Practice: ${n.n}", "health"))
+        }
+        list
+    }
+
+    val linkResolution = remember(initialNormalized, origin, linkedBlockId, linkedTaskId, plannedTasks, connectedTasks, nodes) {
+        val probe = UnplannedTimeLog(
+            origin = origin,
+            linkedBlockId = linkedBlockId.ifBlank { null },
+            linkedTaskId = linkedTaskId.ifBlank { null }
+        )
+        TimeBlockLifecycleEngine.resolvePastTimeLinkStatus(
+            log = probe,
+            blocks = plannedTasks,
+            tasks = connectedTasks,
+            nodes = nodes
+        )
+    }
+
+    val overlap = remember(dateStr, timePrecision, startTime, endTime, parsedDuration, plannedTasks) {
+        if (timePrecision == "exact" && TimeBlockLifecycleEngine.isValidHHMM(startTime)) {
+            TimeBlockingEngine.checkUnplannedTimeOverlap(
+                date = dateStr,
+                startTime = startTime.trim(),
+                endTime = endTime.trim(),
+                durationMinutes = parsedDuration.coerceIn(5, 1440),
+                plannedTasks = plannedTasks
+            )
+        } else {
+            TimeBlockingEngine.checkUnplannedTimeOverlap(
+                date = dateStr,
+                startTime = "",
+                plannedTasks = emptyList()
+            )
+        }
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -874,42 +1274,526 @@ fun UnplannedTimeLogDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .imePadding()
                     .padding(18.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("⏱️ Log Unplanned Time", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("What happened?") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = startTime, onValueChange = { startTime = it }, label = { Text("Start HH:mm") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = endTime, onValueChange = { endTime = it }, label = { Text("End HH:mm") }, singleLine = true, modifier = Modifier.weight(1f))
+                Text(
+                    text = if (isEditing) "Edit Past Time Log" else "Log Past Time",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Text(
+                    text = "Record what actually happened on ${DateTimeUtils.getDayLabel(dateStr)} without modifying planned blocks.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = {
+                        title = it
+                        validationError = null
+                    },
+                    label = { Text("What happened? *") },
+                    placeholder = { Text("e.g., Client call, deep reading, walk") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // Precision Toggle: Approximate Window vs Exact Times
+                Text("Time precision", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf(
+                        "approximate" to "Approximate window",
+                        "exact" to "Exact times"
+                    ).forEach { (id, label) ->
+                        FilterChip(
+                            selected = timePrecision == id,
+                            onClick = {
+                                timePrecision = id
+                                validationError = null
+                                if (id == "exact" && startTime.isBlank()) {
+                                    startTime = "14:00"
+                                    endTime = DateTimeUtils.calculateEndTime("14:00", (durationStr.toIntOrNull() ?: 30).coerceIn(5, 1440))
+                                }
+                            },
+                            label = { Text(label, fontSize = 12.sp) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        )
+                    }
                 }
-                if (overlap.hasOverlap) {
-                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                        Row(modifier = Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                            Text(overlap.conflictMessage, style = MaterialTheme.typography.bodySmall)
+
+                if (timePrecision == "approximate") {
+                    Text("Time of day", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("morning", "afternoon", "evening", "night", "anytime").forEach { period ->
+                            FilterChip(
+                                selected = timePeriod == period,
+                                onClick = { timePeriod = period },
+                                label = { Text(TimeBlockLifecycleEngine.formatPastTimePeriodLabel(period), fontSize = 11.sp) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Counts toward daily time totals without fabricating clock timestamps on your timeline.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = startTime,
+                            onValueChange = { raw ->
+                                startTime = raw
+                                validationError = null
+                                val endClean = endTime.trim()
+                                if (TimeBlockLifecycleEngine.isValidHHMM(raw) && TimeBlockLifecycleEngine.isValidHHMM(endClean)) {
+                                    val sM = DateTimeUtils.parseTimeMinutes(raw.trim())
+                                    val eM = DateTimeUtils.parseTimeMinutes(endClean)
+                                    if (eM > sM) {
+                                        durationStr = (eM - sM).coerceIn(5, 1440).toString()
+                                    }
+                                }
+                            },
+                            label = { Text("Start HH:mm") },
+                            placeholder = { Text("14:00") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = endTime,
+                            onValueChange = { raw ->
+                                endTime = raw
+                                validationError = null
+                                val startClean = startTime.trim()
+                                if (TimeBlockLifecycleEngine.isValidHHMM(startClean) && TimeBlockLifecycleEngine.isValidHHMM(raw)) {
+                                    val sM = DateTimeUtils.parseTimeMinutes(startClean)
+                                    val eM = DateTimeUtils.parseTimeMinutes(raw.trim())
+                                    if (eM > sM) {
+                                        durationStr = (eM - sM).coerceIn(5, 1440).toString()
+                                    }
+                                }
+                            },
+                            label = { Text("End HH:mm") },
+                            placeholder = { Text("14:30") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (overlap.hasOverlap) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            border = BorderStroke(1.dp, CairnStatusWarn)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.WarningAmber, contentDescription = null, tint = CairnStatusWarn)
+                                Text(overlap.conflictMessage, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    categories.filter { it.isArchived != true }.take(6).forEach { cat ->
-                        FilterChip(selected = category == cat.id, onClick = { category = cat.id }, label = { Text("${cat.icon} ${cat.id}", fontSize = 11.sp) })
+
+                // Duration Presets & Exact Minutes Input
+                Text("Duration spent (minutes)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(15, 30, 45, 60, 90).forEach { preset ->
+                        FilterChip(
+                            selected = durationStr.trim() == preset.toString(),
+                            onClick = {
+                                durationStr = preset.toString()
+                                validationError = null
+                                if (timePrecision == "exact" && TimeBlockLifecycleEngine.isValidHHMM(startTime)) {
+                                    endTime = DateTimeUtils.calculateEndTime(startTime.trim(), preset)
+                                }
+                            },
+                            label = { Text("${preset}m", fontSize = 11.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
                     }
                 }
-                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = durationStr,
+                    onValueChange = {
+                        durationStr = it.filter { ch -> ch.isDigit() }.take(4)
+                        validationError = null
+                    },
+                    label = { Text("Minutes (5–1440)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // Origin & Non-Destructive Linkage
+                Text("Where this time came from", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(
+                        "unscheduled" to "Unscheduled",
+                        "planned" to "Planned block",
+                        "existing_task" to "Existing task"
+                    ).forEach { (id, label) ->
+                        FilterChip(
+                            selected = origin == id,
+                            onClick = {
+                                origin = id
+                                if (id == "unscheduled") {
+                                    linkedBlockId = ""
+                                    linkedTaskId = ""
+                                } else if (id == "planned") {
+                                    linkedTaskId = ""
+                                } else {
+                                    linkedBlockId = ""
+                                }
+                            },
+                            label = { Text(label, fontSize = 11.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+                }
+
+                if (origin == "planned") {
+                    Text(
+                        text = "Links for honest review only — original planned block timing stays untouched.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (sameDayPlannedBlocks.isEmpty()) {
+                        Text(
+                            text = "No scheduled blocks on ${DateTimeUtils.getDayLabel(dateStr)}.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            sameDayPlannedBlocks.take(10).forEach { block ->
+                                FilterChip(
+                                    selected = linkedBlockId == block.id,
+                                    onClick = {
+                                        linkedBlockId = block.id
+                                        if (title.isBlank()) title = block.title
+                                        if (category == "admin" && block.category.isNotBlank()) category = block.category
+                                    },
+                                    label = {
+                                        Text(
+                                            text = "${block.scheduledTime} ${block.title}",
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                )
+                            }
+                        }
+                    }
+                } else if (origin == "existing_task") {
+                    if (existingTaskOptions.isEmpty()) {
+                        Text(
+                            text = "No backlog tasks or open practices found to link.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            existingTaskOptions.take(10).forEach { (id, label, catHint) ->
+                                FilterChip(
+                                    selected = linkedTaskId == id,
+                                    onClick = {
+                                        linkedTaskId = id
+                                        if (title.isBlank()) {
+                                            title = label.substringAfter(": ").trim()
+                                        }
+                                        if (category == "admin" && catHint.isNotBlank()) {
+                                            category = catHint
+                                        }
+                                    },
+                                    label = { Text(label, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (linkResolution.isOrphaned) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        border = BorderStroke(1.dp, CairnStatusWarn)
+                    ) {
+                        Text(
+                            text = "Original item removed — past log history preserved.",
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.fillMaxWidth().padding(10.dp)
+                        )
+                    }
+                }
+
+                // Outcome & Partial Progress
+                Text("Outcome", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(
+                        "completed" to "Completed",
+                        "partly_done" to "Partly done",
+                        "interrupted" to "Interrupted",
+                        "overran" to "Overran",
+                        "blocked" to "Blocked",
+                        "replaced" to "Replaced",
+                        "abandoned" to "Abandoned"
+                    ).forEach { (id, label) ->
+                        FilterChip(
+                            selected = outcome == id,
+                            onClick = {
+                                outcome = id
+                                if (id == "interrupted") interrupted = true
+                            },
+                            label = { Text(label, fontSize = 11.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+                }
+
+                if (outcome == "partly_done" || outcome == "interrupted") {
+                    Text("Completion estimate (%)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        listOf("25", "50", "75").forEach { pct ->
+                            FilterChip(
+                                selected = partialPercentStr.trim() == pct,
+                                onClick = { partialPercentStr = pct },
+                                label = { Text("${pct}%", fontSize = 11.sp) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            )
+                        }
+                        OutlinedTextField(
+                            value = partialPercentStr,
+                            onValueChange = { partialPercentStr = it.filter { ch -> ch.isDigit() }.take(3) },
+                            label = { Text("0–100%") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = whatWasDone,
+                    onValueChange = { whatWasDone = it },
+                    label = { Text("What was actually done (optional)") },
+                    placeholder = { Text("Concrete progress, milestone, or deliverable") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Interrupted or derailed?", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    Switch(
+                        checked = interrupted,
+                        onCheckedChange = { interrupted = it },
+                        modifier = Modifier.semantics {
+                            contentDescription = "Interrupted or derailed"
+                            stateDescription = if (interrupted) "Yes" else "No"
+                        }
+                    )
+                }
+
+                Text("Friction tags (optional)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TimeBlockLifecycleEngine.DEFAULT_FRICTION_TAGS.forEach { (tagId, tagLabel) ->
+                        val active = tagId in selectedFrictionTags
+                        FilterChip(
+                            selected = active,
+                            onClick = {
+                                val next = if (active) selectedFrictionTags - tagId else selectedFrictionTags + tagId
+                                frictionTagsCsv = next.joinToString(",")
+                            },
+                            label = { Text(tagLabel, fontSize = 11.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = frictionReason,
+                    onValueChange = { frictionReason = it },
+                    label = { Text("What got in the way? (optional)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = nextAdjustment,
+                    onValueChange = { nextAdjustment = it },
+                    label = { Text("Next adjustment (optional)") },
+                    placeholder = { Text("e.g., Silence notifications before deep blocks") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text("Category", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    categories.filter { it.isArchived != true }.take(8).forEach { cat ->
+                        FilterChip(
+                            selected = category == cat.id,
+                            onClick = { category = cat.id },
+                            label = { Text("${cat.icon} ${cat.name}", fontSize = 11.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Additional notes (optional)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text("Energy check-in before (optional, non-clinical)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("" to "Skip", "low" to "Low", "steady" to "Steady", "high" to "High", "prefer_not_to_say" to "Prefer not to say").forEach { (id, lbl) ->
+                        FilterChip(
+                            selected = energyBefore == id,
+                            onClick = { energyBefore = id },
+                            label = { Text(lbl, fontSize = 11.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+                }
+                Text("Energy check-in after (optional)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("" to "Skip", "low" to "Low", "steady" to "Steady", "high" to "High", "prefer_not_to_say" to "Prefer not to say").forEach { (id, lbl) ->
+                        FilterChip(
+                            selected = energyAfter == id,
+                            onClick = { energyAfter = id },
+                            label = { Text(lbl, fontSize = 11.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+                }
+
+                val historyEntries = initialNormalized?.editHistory.orEmpty()
+                if (historyEntries.isNotEmpty()) {
+                    HorizontalDivider()
+                    Text(
+                        text = "Edit history (${historyEntries.size})",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    historyEntries.takeLast(5).reversed().forEach { entry ->
+                        Text(
+                            text = "${entry.editedAt.take(16).replace("T", " ")} · ${entry.summary}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                if (validationError != null) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.errorContainer
+                    ) {
+                        Text(
+                            text = validationError!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.fillMaxWidth().padding(10.dp)
+                        )
+                    }
+                }
+
+                if (initialNormalized != null && onDelete != null) {
+                    if (!confirmDelete) {
+                        OutlinedButton(
+                            onClick = { confirmDelete = true },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Delete past log")
+                        }
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(
+                                onClick = { confirmDelete = false },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text("Keep") }
+                            Button(
+                                onClick = {
+                                    onDelete(initialNormalized.id)
+                                    onDismiss()
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text("Confirm Delete") }
+                        }
+                    }
+                }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) { Text("Cancel") }
                     Button(
                         onClick = {
-                            if (title.isNotBlank()) {
-                                onSave(startTime.ifBlank { "14:00" }, endTime.ifBlank { "14:30" }, title.trim(), category, notes)
+                            val draft = TimeBlockLifecycleEngine.PastTimeLogDraft(
+                                existingLogId = initialNormalized?.id,
+                                date = dateStr,
+                                title = title.trim(),
+                                category = category,
+                                timePrecision = timePrecision,
+                                startTime = if (timePrecision == "exact") startTime.trim() else "",
+                                endTime = if (timePrecision == "exact") endTime.trim() else "",
+                                timePeriod = if (timePrecision == "approximate") timePeriod else "anytime",
+                                durationMinutes = durationStr.trim().toIntOrNull() ?: 0,
+                                origin = origin,
+                                linkedBlockId = if (origin == "planned") linkedBlockId.ifBlank { null } else null,
+                                linkedTaskId = if (origin == "existing_task") linkedTaskId.ifBlank { null } else null,
+                                whatWasDone = whatWasDone.trim().ifBlank { null },
+                                outcome = outcome,
+                                partialCompletionPercent = if (outcome == "partly_done" || outcome == "interrupted") {
+                                    partialPercentStr.trim().toIntOrNull()
+                                } else {
+                                    null
+                                },
+                                interrupted = interrupted,
+                                frictionTags = selectedFrictionTags.toList(),
+                                frictionReason = frictionReason.trim().ifBlank { null },
+                                nextAdjustment = nextAdjustment.trim().ifBlank { null },
+                                notes = notes.trim().ifBlank { null },
+                                energyBefore = energyBefore.ifBlank { null },
+                                energyAfter = energyAfter.ifBlank { null }
+                            )
+                            val err = TimeBlockLifecycleEngine.validatePastTimeLogDraft(draft)
+                            if (err != null) {
+                                validationError = err
+                            } else {
+                                if (onSaveDraft != null) {
+                                    onSaveDraft(draft)
+                                } else {
+                                    onSave(
+                                        draft.startTime,
+                                        draft.endTime,
+                                        draft.title,
+                                        draft.category,
+                                        draft.notes
+                                    )
+                                }
                                 onDismiss()
                             }
                         },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Save Log") }
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) { Text(if (isEditing) "Update Log" else "Save Log") }
                 }
             }
         }

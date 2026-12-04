@@ -6,14 +6,21 @@ import {
   computeWeeklyTimeOverview,
   collectCrossAppBlockIdeas,
   formatMinutesReadable,
-  evaluateCognitiveLoad
+  evaluateCognitiveLoad,
+  resolveUnplannedIntervalOrNull
 } from '../src/utils/timeBlockingAnalytics';
 import {
   DEFAULT_CATEGORY_REGISTRY,
   syncTimeBlockingFromAppState,
-  syncTimeBlockingToAppState
+  syncTimeBlockingToAppState,
+  formatPastTimeWindowLabel,
+  normalizePastTimeLogs,
+  validatePastTimeLogDraft,
+  upsertPastTimeLog,
+  resolvePastTimeLinkStatus
 } from '../src/utils/timeBlockingEngine';
 import { SeedData } from '../src/data/seedData';
+import { storagePersistence, STORAGE_VERSION } from '../src/services/storagePersistence';
 import type { TimeBlockTask, UnplannedTimeLog } from '../src/types';
 
 describe('Time Blocking Overhaul: Analytics, Overlap Math & Settings Persistence', () => {
@@ -242,6 +249,134 @@ describe('Time Blocking Overhaul: Analytics, Overlap Math & Settings Persistence
     assert.equal(result.longContinuousBlocks.length, 2, 'both blocks exceed 90m ultradian limit');
     assert.equal(result.longContinuousBlocks[0].title, 'Deep Architecture Writing');
     assert.ok(result.scienceNote.includes('Anders Ericsson'), 'science note should cite deliberate practice capacity limit');
+  });
+
+  it('7. Slice 2 Past-Time Logging supports approximate vs exact, immutable planned link, edit history, orphan status, and v25 migration', () => {
+    const plannedBlock: TimeBlockTask = {
+      id: 'tb_planned_slice2',
+      title: 'Deep Design Block',
+      category: 'deep-work',
+      estimatedDurationMinutes: 60,
+      actualDurationMinutes: 60,
+      scheduledTime: '09:00',
+      plannedEndTime: '10:00',
+      date: dateStr,
+      inTimeline: true,
+      notes: 'Leave untouched'
+    };
+    const snapshotBefore = JSON.stringify(plannedBlock);
+
+    const draft = {
+      date: dateStr,
+      title: 'Client triage & architecture sketch',
+      category: 'admin',
+      timePrecision: 'approximate' as const,
+      startTime: '',
+      endTime: '',
+      timePeriod: 'morning' as const,
+      durationMinutes: 45,
+      origin: 'planned' as const,
+      linkedBlockId: plannedBlock.id,
+      whatWasDone: 'Finished sketch and triage',
+      outcome: 'partly_done' as const,
+      partialCompletionPercent: 60,
+      interrupted: true,
+      frictionTags: ['urgent_request'],
+      frictionReason: 'Urgent Slack ping',
+      nextAdjustment: 'Enable DND during morning focus'
+    };
+
+    assert.equal(validatePastTimeLogDraft(draft), null);
+
+    const { logs: afterCreate, saved: created } = upsertPastTimeLog(
+      [],
+      draft,
+      [plannedBlock],
+      dateStr,
+      '2026-11-23T11:30:00Z',
+      1763897400000
+    );
+
+    assert.equal(created.startTime, '');
+    assert.equal(created.endTime, '');
+    assert.equal(created.timePrecision, 'approximate');
+    assert.equal(created.timePeriod, 'morning');
+    assert.equal(formatPastTimeWindowLabel(created), '~Morning (~45m)');
+    assert.equal(created.partialCompletionPercent, 60);
+    assert.equal(JSON.stringify(plannedBlock), snapshotBefore);
+
+    assert.equal(resolveUnplannedIntervalOrNull(created), null, 'Approximate log must not fabricate 09:00/12:00 interval');
+
+    const overview = computeDayTimeSpentOverview(
+      [plannedBlock],
+      afterCreate,
+      DEFAULT_CATEGORY_REGISTRY,
+      dateStr,
+      { startHour: 6, endHour: 22, slotInterval: 60 }
+    );
+    assert.equal(overview.unplannedRawMinutes, 45);
+    assert.equal(overview.unplannedNetMinutes, 45);
+    assert.equal(overview.totalTrackedMinutes, 45);
+
+    const segments = buildDayAllocationSegments(
+      [plannedBlock],
+      afterCreate,
+      DEFAULT_CATEGORY_REGISTRY,
+      dateStr,
+      6,
+      22
+    );
+    assert.equal(segments.some(s => s.kind === 'unplanned'), false);
+
+    const { logs: afterEdit, saved: updated } = upsertPastTimeLog(
+      afterCreate,
+      {
+        ...draft,
+        existingLogId: created.id,
+        durationMinutes: 50,
+        outcome: 'completed'
+      },
+      [plannedBlock],
+      dateStr,
+      '2026-11-23T12:15:00Z',
+      1763900100000
+    );
+    assert.equal(afterEdit.length, 1);
+    assert.equal(updated.createdAt, '2026-11-23T11:30:00Z');
+    assert.equal(updated.updatedAt, '2026-11-23T12:15:00Z');
+    assert.equal(updated.editHistory?.length, 1);
+
+    const liveLink = resolvePastTimeLinkStatus(updated, [plannedBlock]);
+    assert.equal(liveLink.isOrphaned, false);
+    const orphanLink = resolvePastTimeLinkStatus(updated, []);
+    assert.equal(orphanLink.isOrphaned, true);
+    assert.equal(orphanLink.displayLabel, 'Original item removed');
+
+    // Schema v25 idempotent migration & normalization
+    const legacy = {
+      ...SeedData.createInitialState(),
+      v: 24,
+      unplannedTimeLogs: [
+        {
+          id: 'leg_1',
+          date: dateStr,
+          startTime: '',
+          endTime: '',
+          durationMinutes: -10,
+          title: 'Walk',
+          category: 'health',
+          createdAt: '2026-11-23T10:00:00Z'
+        }
+      ]
+    };
+    const once = storagePersistence.ensureCompleteSchema(legacy);
+    const twice = storagePersistence.ensureCompleteSchema(once);
+    assert.equal(STORAGE_VERSION, 25);
+    assert.equal(once.v, 25);
+    assert.deepEqual(once.unplannedTimeLogs, twice.unplannedTimeLogs);
+    assert.equal(once.unplannedTimeLogs?.[0].timePrecision, 'approximate');
+    assert.equal(once.unplannedTimeLogs?.[0].durationMinutes, 30);
+    assert.equal(normalizePastTimeLogs([], dateStr).length, 0);
   });
 });
 

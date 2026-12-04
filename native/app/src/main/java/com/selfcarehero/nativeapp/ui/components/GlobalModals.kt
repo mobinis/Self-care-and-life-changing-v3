@@ -22,9 +22,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
@@ -44,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -63,6 +67,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.selfcarehero.nativeapp.domain.ActiveTimeBlockTimerSession
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BreathPhase
 import com.selfcarehero.nativeapp.domain.BreathProtocolEngine
@@ -71,9 +76,12 @@ import com.selfcarehero.nativeapp.domain.CopilotRecommendation
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.FocusSessionEngine
 import com.selfcarehero.nativeapp.domain.FocusSessionOutcome
+import com.selfcarehero.nativeapp.domain.TimeBlockTimerEngine
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
+import com.selfcarehero.nativeapp.ui.theme.CairnStatusPass
+import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.delay
 
@@ -316,7 +324,20 @@ fun FocusSessionModal(
     initialTitle: String = "Deep Focus Sprint",
     linkedBlockId: String?,
     onDismiss: () -> Unit,
-    onFinishFocus: (blockId: String?, actualMinutes: Int, title: String, targetMinutes: Int, outcome: String) -> Unit
+    onFinishFocus: (blockId: String?, actualMinutes: Int, title: String, targetMinutes: Int, outcome: String) -> Unit,
+    activeTimer: ActiveTimeBlockTimerSession? = null,
+    shortRestDefaultMinutes: Int = 5,
+    longRestDefaultMinutes: Int = 15,
+    onStartPersisted: ((blockId: String?, title: String, targetMinutes: Int) -> Unit)? = null,
+    onPausePersisted: (() -> Unit)? = null,
+    onResumePersisted: (() -> Unit)? = null,
+    onStartRestPersisted: ((restKind: String, restMinutes: Int) -> Unit)? = null,
+    onResumeWorkFromRest: (() -> Unit)? = null,
+    onExtendPersisted: ((extraMinutes: Int) -> Unit)? = null,
+    onSwitchSmallerPersisted: ((smallerMinutes: Int, smallerTitle: String?) -> Unit)? = null,
+    onLogInterruptionPersisted: ((reason: String, pauseTimer: Boolean) -> Unit)? = null,
+    onFinishPersisted: ((outcomeOverride: String?, notes: String?) -> Unit)? = null,
+    onCancelPersisted: (() -> Unit)? = null
 ) {
     val presets = XpAndStreakEngine.FOCUS_PRESET_CONFIGS.values.toList()
     var selectedPresetKey by remember { mutableStateOf("pomodoro") }
@@ -325,14 +346,28 @@ fun FocusSessionModal(
     var running by remember { mutableStateOf(false) }
     var sessionTitle by remember { mutableStateOf(initialTitle) }
     var selectedOutcome by remember { mutableStateOf(FocusSessionOutcome.COMPLETED) }
+    var customRestMinutesStr by remember { mutableStateOf("10") }
+    var showInterruptionBox by remember { mutableStateOf(false) }
+    var interruptionNote by remember { mutableStateOf("") }
+    var sessionNotes by remember { mutableStateOf(activeTimer?.notes ?: "") }
+    var nowEpochMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
-    LaunchedEffect(running) {
-        while (running && remainingSeconds > 0) {
-            delay(1000L)
-            remainingSeconds--
-        }
-        if (running && remainingSeconds == 0) {
-            running = false
+    val activePersisted = activeTimer?.takeIf { it.phase != "ended" }
+
+    LaunchedEffect(running, activePersisted?.sessionId, activePersisted?.phase) {
+        if (activePersisted != null) {
+            while (true) {
+                nowEpochMs = System.currentTimeMillis()
+                delay(1000L)
+            }
+        } else {
+            while (running && remainingSeconds > 0) {
+                delay(1000L)
+                remainingSeconds--
+            }
+            if (running && remainingSeconds == 0) {
+                running = false
+            }
         }
     }
 
@@ -351,114 +386,341 @@ fun FocusSessionModal(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("Focus Session Timer", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-                OutlinedTextField(
-                    value = sessionTitle,
-                    onValueChange = { sessionTitle = it },
-                    label = { Text("Focus Objective") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    presets.forEach { p ->
-                        FilterChip(
-                            selected = selectedPresetKey == p.key,
-                            onClick = {
-                                if (!running) {
-                                    selectedPresetKey = p.key
-                                    targetMinutes = p.minutes
-                                    remainingSeconds = p.minutes * 60
-                                }
-                            },
-                            label = { Text("${p.label} (${p.minutes}m)", fontSize = 11.sp) }
-                        )
-                    }
-                }
-                val mins = remainingSeconds / 60
-                val secs = remainingSeconds % 60
                 Text(
-                    text = "%02d:%02d".format(mins, secs),
-                    style = MaterialTheme.typography.displaySmall,
+                    "Work & Rest Timer",
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
+                    modifier = Modifier.semantics { heading() }
                 )
-                val completedMins = ((targetMinutes * 60 - remainingSeconds) / 60).coerceAtLeast(1)
-                val previewComparison = FocusSessionEngine.computePlannedVsActualComparison(
-                    plannedDurationMinutes = targetMinutes,
-                    actualDurationMinutes = completedMins,
-                    outcome = selectedOutcome.id
-                )
-                val previewRewards = FocusSessionEngine.calculateFocusRewards(completedMins, selectedOutcome)
-                Text(
-                    text = "Planned ${targetMinutes}m • Elapsed ${completedMins}m (${previewComparison.differenceLabel})",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-                val breakRec = remember(completedMins) {
-                    FocusSessionEngine.getRestorativeBreakRecommendation(completedMins)
-                }
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
+
+                if (activePersisted != null && onFinishPersisted != null) {
+                    val snap = remember(activePersisted, nowEpochMs) {
+                        TimeBlockTimerEngine.computeSnapshot(activePersisted, nowEpochMs)
+                    }
+                    if (activePersisted.recoveredFromRestart) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            border = BorderStroke(1.dp, CairnStatusWarn),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Recovered persisted session cleanly after restart.",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = activePersisted.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "${snap.phaseLabel} · ${activePersisted.activeVariant.replaceFirstChar { it.uppercase() }} scope",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (snap.phase == "paused") CairnStatusWarn else MaterialTheme.colorScheme.primary
+                    )
+
+                    Text(
+                        text = snap.formattedRemaining,
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (snap.phase == "paused") CairnStatusWarn else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+
+                    // Strictly separate Work | Paused | Rest | Total readouts
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TimerMetricBox("Work", snap.formattedWork, Modifier.weight(1f))
+                        TimerMetricBox("Paused", snap.formattedPaused, Modifier.weight(1f))
+                        TimerMetricBox("Rest", snap.formattedRest, Modifier.weight(1f))
+                        TimerMetricBox("Total", snap.formattedTotal, Modifier.weight(1f))
+                    }
+                    Text(
+                        text = "Paused time is excluded from work totals. Extensions only happen when tapped.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        when (snap.phase) {
+                            "paused" -> Button(
+                                onClick = { onResumePersisted?.invoke() },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.PlayArrow, contentDescription = null)
+                                Spacer(Modifier.width(4.dp))
+                                Text("Resume")
+                            }
+                            "short_rest", "long_rest", "custom_rest" -> Button(
+                                onClick = { onResumeWorkFromRest?.invoke() },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.PlayArrow, contentDescription = null)
+                                Spacer(Modifier.width(4.dp))
+                                Text("Back to Work")
+                            }
+                            else -> Button(
+                                onClick = { onPausePersisted?.invoke() },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.Pause, contentDescription = null)
+                                Spacer(Modifier.width(4.dp))
+                                Text("Pause")
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                onFinishPersisted("completed", sessionNotes.ifBlank { null })
+                                onDismiss()
+                            },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Finish") }
+                    }
+
+                    Text("Explicit Extensions & Scope", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(5, 10, 15).forEach { ext ->
+                            OutlinedButton(
+                                onClick = { onExtendPersisted?.invoke(ext) },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) { Text("+${ext}m", fontSize = 11.sp) }
+                        }
+                        OutlinedButton(
+                            onClick = { onSwitchSmallerPersisted?.invoke(15, null) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) { Text("Smaller 15m step", fontSize = 11.sp) }
+                    }
+
+                    Text("Rest Intervals", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { onStartRestPersisted?.invoke("short_rest", shortRestDefaultMinutes) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        ) { Text("Short (${shortRestDefaultMinutes}m)", fontSize = 11.sp) }
+                        OutlinedButton(
+                            onClick = { onStartRestPersisted?.invoke("long_rest", longRestDefaultMinutes) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        ) { Text("Long (${longRestDefaultMinutes}m)", fontSize = 11.sp) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = customRestMinutesStr,
+                            onValueChange = { customRestMinutesStr = it.filter { ch -> ch.isDigit() }.take(2) },
+                            label = { Text("Custom rest min") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val mins = (customRestMinutesStr.toIntOrNull() ?: 10).coerceIn(1, 90)
+                                onStartRestPersisted?.invoke("custom_rest", mins)
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Start Rest") }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { showInterruptionBox = !showInterruptionBox },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Interruption (${activePersisted.interruptionsCount})", fontSize = 11.sp) }
+                        OutlinedButton(
+                            onClick = {
+                                onFinishPersisted("partly_done", sessionNotes.ifBlank { null })
+                                onDismiss()
+                            },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Finish Early", fontSize = 11.sp) }
+                    }
+
+                    if (showInterruptionBox) {
+                        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("Call / Message", "Context switch", "Need reset").forEach { tag ->
+                                    FilterChip(
+                                        selected = interruptionNote == tag,
+                                        onClick = { interruptionNote = tag },
+                                        label = { Text(tag, fontSize = 11.sp) },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    )
+                                }
+                            }
+                            OutlinedTextField(
+                                value = interruptionNote,
+                                onValueChange = { interruptionNote = it },
+                                label = { Text("What interrupted?") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = {
+                                    onLogInterruptionPersisted?.invoke(interruptionNote.ifBlank { "External interruption" }, true)
+                                    interruptionNote = ""
+                                    showInterruptionBox = false
+                                },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            ) { Text("Log & Pause Timer") }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = sessionNotes,
+                        onValueChange = { sessionNotes = it },
+                        label = { Text("Session note (optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = {
+                                onCancelPersisted?.invoke()
+                                onDismiss()
+                            },
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Cancel Session") }
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Keep Running") }
+                    }
+                } else {
+                    OutlinedTextField(
+                        value = sessionTitle,
+                        onValueChange = { sessionTitle = it },
+                        label = { Text("Focus Objective") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = "Recovery Break: ${breakRec.title}",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                        Text(
-                            text = breakRec.guidance,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = breakRec.citation,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        presets.forEach { p ->
+                            FilterChip(
+                                selected = selectedPresetKey == p.key,
+                                onClick = {
+                                    if (!running) {
+                                        selectedPresetKey = p.key
+                                        targetMinutes = p.minutes
+                                        remainingSeconds = p.minutes * 60
+                                    }
+                                },
+                                label = { Text("${p.label} (${p.minutes}m)", fontSize = 11.sp) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            )
+                        }
                     }
-                }
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
-                ) {
-                    FocusSessionOutcome.entries.forEach { outcome ->
-                        FilterChip(
-                            selected = selectedOutcome == outcome,
-                            onClick = { selectedOutcome = outcome },
-                            label = { Text(outcome.label, fontSize = 11.sp) }
-                        )
+                    val mins = remainingSeconds / 60
+                    val secs = remainingSeconds % 60
+                    Text(
+                        text = "%02d:%02d".format(mins, secs),
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    val completedMins = ((targetMinutes * 60 - remainingSeconds) / 60).coerceAtLeast(1)
+                    val previewComparison = FocusSessionEngine.computePlannedVsActualComparison(
+                        plannedDurationMinutes = targetMinutes,
+                        actualDurationMinutes = completedMins,
+                        outcome = selectedOutcome.id
+                    )
+                    val previewRewards = FocusSessionEngine.calculateFocusRewards(completedMins, selectedOutcome)
+                    Text(
+                        text = "Planned ${targetMinutes}m • Elapsed ${completedMins}m (${previewComparison.differenceLabel})",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    val breakRec = remember(completedMins) {
+                        FocusSessionEngine.getRestorativeBreakRecommendation(completedMins)
                     }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = { running = !running }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Icon(if (running) Icons.Default.Stop else Icons.Default.PlayArrow, contentDescription = null)
-                        Spacer(Modifier.size(6.dp))
-                        Text(if (running) "Pause" else "Start")
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = "Recovery Break: ${breakRec.title}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = CairnStatusPass
+                            )
+                            Text(
+                                text = breakRec.guidance,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
-                    OutlinedButton(onClick = {
-                        running = false
-                        onFinishFocus(linkedBlockId, completedMins, sessionTitle, targetMinutes, selectedOutcome.id)
-                        onDismiss()
-                    }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Save (+${previewRewards.xp} XP)")
+                    if (onStartPersisted != null) {
+                        Button(
+                            onClick = { onStartPersisted(linkedBlockId, sessionTitle, targetMinutes) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null)
+                            Spacer(Modifier.size(6.dp))
+                            Text("Start Persisted Timer (${targetMinutes}m)")
+                        }
+                    } else {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                        ) {
+                            FocusSessionOutcome.entries.forEach { outcome ->
+                                FilterChip(
+                                    selected = selectedOutcome == outcome,
+                                    onClick = { selectedOutcome = outcome },
+                                    label = { Text(outcome.label, fontSize = 11.sp) }
+                                )
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(onClick = { running = !running }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Icon(if (running) Icons.Default.Stop else Icons.Default.PlayArrow, contentDescription = null)
+                                Spacer(Modifier.size(6.dp))
+                                Text(if (running) "Pause" else "Start")
+                            }
+                            OutlinedButton(onClick = {
+                                running = false
+                                onFinishFocus(linkedBlockId, completedMins, sessionTitle, targetMinutes, selectedOutcome.id)
+                                onDismiss()
+                            }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text("Save (+${previewRewards.xp} XP)")
+                            }
+                        }
                     }
-                }
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text("Cancel")
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text("Close")
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TimerMetricBox(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier, shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+        Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
         }
     }
 }

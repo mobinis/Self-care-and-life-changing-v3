@@ -12,7 +12,11 @@ import com.selfcarehero.nativeapp.domain.RescheduleTarget
 import com.selfcarehero.nativeapp.domain.SanctuaryJson
 import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
+import com.selfcarehero.nativeapp.domain.TimeBlockingAnalytics
+import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingMode
+import com.selfcarehero.nativeapp.domain.TimeBlockingState
+import com.selfcarehero.nativeapp.domain.UnplannedTimeLog
 import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -481,5 +485,131 @@ class TimeBlockLifecycleParityTest {
         val blockCardHeader = rwSrc.substringAfter("private fun HierarchicalTimelineBlockCard(").substringBefore("CanonicalStatePill(derived = derived)")
         assertTrue(blockCardHeader.contains("CairnStatusWarn"))
         assertFalse(blockCardHeader.contains("CairnTimeAlertRed"))
+    }
+
+    @Test
+    fun slice2PastTimeLoggingSupportsExactAndApproximateNonDestructiveLinkageEditHistoryAndOrphans() {
+        val today = "2026-12-03"
+        val plannedBlock = TimeBlockTask(
+            id = "tb_planned_1",
+            title = "Write Architecture Spec",
+            category = "deep-work",
+            estimatedDurationMinutes = 60,
+            scheduledTime = "09:00",
+            plannedEndTime = "10:00",
+            date = today,
+            inTimeline = true,
+            notes = "Original block note"
+        )
+        val originalCopy = plannedBlock.copy()
+
+        // 1. Approximate past log with no fake 09:00/12:00 timestamps, non-destructively linked to planned block
+        val approxDraft = TimeBlockLifecycleEngine.PastTimeLogDraft(
+            date = today,
+            title = "Drafted Architecture Spec (interrupted)",
+            category = "deep-work",
+            timePrecision = "approximate",
+            timePeriod = "afternoon",
+            durationMinutes = 40,
+            origin = "planned",
+            linkedBlockId = plannedBlock.id,
+            whatWasDone = "Finished core schema & migration section",
+            outcome = "partly_done",
+            partialCompletionPercent = 65,
+            interrupted = true,
+            frictionTags = listOf("urgent_request", "context_switch"),
+            frictionReason = "Urgent team question",
+            nextAdjustment = "Silence chat during afternoon deep blocks"
+        )
+        assertNull(TimeBlockLifecycleEngine.validatePastTimeLogDraft(approxDraft))
+
+        val (logsAfterCreate, approxLog) = TimeBlockLifecycleEngine.upsertPastTimeLog(
+            existingLogs = emptyList(),
+            draft = approxDraft,
+            plannedTasks = listOf(plannedBlock),
+            todayStr = today,
+            nowIso = "2026-12-03T16:10:00Z",
+            nowMs = 1764778200000L
+        )
+        assertEquals("", approxLog.startTime)
+        assertEquals("", approxLog.endTime)
+        assertEquals("approximate", approxLog.timePrecision)
+        assertEquals("afternoon", approxLog.timePeriod)
+        assertEquals("~Afternoon (~40m)", TimeBlockLifecycleEngine.formatPastTimeWindowLabel(approxLog))
+        assertEquals(65, approxLog.partialCompletionPercent)
+        assertEquals(false, approxLog.hasConflictWithPlanned)
+        assertEquals(originalCopy, plannedBlock) // strict immutability
+
+        // Approximate log must NOT invent 09:00 or overlap planned blocks, yet counts toward daily total
+        assertFalse(
+            TimeBlockingEngine.checkUnplannedTimeOverlap(
+                date = today,
+                startTime = approxLog.startTime,
+                endTime = approxLog.endTime,
+                durationMinutes = approxLog.durationMinutes,
+                plannedTasks = listOf(plannedBlock)
+            ).hasOverlap
+        )
+        assertNull(TimeBlockingAnalytics.resolveLogIntervalOrNull(approxLog))
+
+        val tbState = TimeBlockingState(tasks = listOf(plannedBlock), unplannedTimeLogs = logsAfterCreate)
+        val dayOverview = TimeBlockingAnalytics.computeDayTimeSpentOverview(tbState, today)
+        assertEquals(40, dayOverview.unplannedMinutesRaw)
+        assertEquals(40, dayOverview.unplannedMinutesDeduplicated)
+        assertEquals(40, dayOverview.totalMinutesSpent)
+
+        val segments = TimeBlockingAnalytics.buildDayAllocationSegments(tbState, today)
+        assertFalse(segments.any { it.kind == "unplanned" }) // no fake pinned block on 24h bar
+
+        // 2. Edit appends audit entry & updatedAt while preserving createdAt
+        val editDraft = approxDraft.copy(
+            existingLogId = approxLog.id,
+            durationMinutes = 55,
+            outcome = "overran"
+        )
+        val (logsAfterEdit, editedLog) = TimeBlockLifecycleEngine.upsertPastTimeLog(
+            existingLogs = logsAfterCreate,
+            draft = editDraft,
+            plannedTasks = listOf(plannedBlock),
+            todayStr = today,
+            nowIso = "2026-12-03T18:00:00Z",
+            nowMs = 1764784800000L
+        )
+        assertEquals(1, logsAfterEdit.size)
+        assertEquals("2026-12-03T16:10:00Z", editedLog.createdAt)
+        assertEquals("2026-12-03T18:00:00Z", editedLog.updatedAt)
+        assertEquals(1, editedLog.editHistory?.size)
+        assertTrue(editedLog.editHistory!!.first().summary.contains("40m"))
+
+        // 3. Orphan resolution preserves history calmly when linked item is deleted
+        val linkLive = TimeBlockLifecycleEngine.resolvePastTimeLinkStatus(editedLog, listOf(plannedBlock))
+        assertFalse(linkLive.isOrphaned)
+        assertTrue(linkLive.displayLabel.contains("Write Architecture Spec"))
+
+        val linkOrphaned = TimeBlockLifecycleEngine.resolvePastTimeLinkStatus(editedLog, emptyList())
+        assertTrue(linkOrphaned.isOrphaned)
+        assertEquals("Original item removed", linkOrphaned.displayLabel)
+
+        // 4. Validation catches invalid exact HH:mm and end <= start cleanly
+        assertNotNull(
+            TimeBlockLifecycleEngine.validatePastTimeLogDraft(
+                approxDraft.copy(timePrecision = "exact", startTime = "invalid", endTime = "10:00")
+            )
+        )
+        assertNotNull(
+            TimeBlockLifecycleEngine.validatePastTimeLogDraft(
+                approxDraft.copy(timePrecision = "exact", startTime = "15:00", endTime = "14:00")
+            )
+        )
+
+        // 5. Slice 2 UI & ViewModel wiring checks
+        val modalsSrc = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingModals.kt").readText()
+        val rwSrc = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingReviewAndWeek.kt").readText()
+        val screenSrc = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingScreen.kt").readText()
+        assertTrue(modalsSrc.contains("Approximate window"))
+        assertTrue(modalsSrc.contains("Original item removed"))
+        assertTrue(rwSrc.contains("formatPastTimeWindowLabel"))
+        assertTrue(rwSrc.contains("resolvePastTimeLinkStatus"))
+        assertTrue(screenSrc.contains("savePastTimeLog"))
     }
 }

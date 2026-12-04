@@ -36,7 +36,7 @@ import { DateUtils } from '../utils/dateUtils';
 import { DEFAULT_ADAPTIVE_REMINDER_SETTINGS } from '../utils/adaptiveReminderEngine';
 import { createInitialTransformationDomains } from '../services/relationshipEngine';
 
-export const STORAGE_VERSION = 23;
+export const STORAGE_VERSION = 25;
 
 export const SeedData = {
   getInitialRewards(): RewardItem[] {

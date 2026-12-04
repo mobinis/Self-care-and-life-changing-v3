@@ -451,4 +451,92 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
   - Deferred: Time Blocking Slices 2–5, Batch 8, advanced multi-reminders, and `.bloomplugin`.
 - **Session Log:** `AI_SESSION_LOGS/2026-12-03_0836_time-blocking-slice1-hybrid-direction.md`.
 
+---
+
+## Session 2026-12-03 (Part 16) — Recovery & Time Blocking Slice 2 Data & Migration Gate (`NEEDS_DECISION` / `OPEN-009`)
+
+- **Recovery State Inspected Live (`CONFIRMED`):**
+  - Workspace `/app/applet`; `.git` absent (`NO_GIT`); `.local-signing/` and `native/local.properties` absent; zero `/tmp/` archives from earlier sessions; container reset cleared `/usr/lib/jvm`, `/opt/android-sdk`, and `native/app/build/`.
+  - Confirmed cleanly at Time Blocking Slice 1 baseline with **0** Batch 8 or partial Slice 2 code/schema edits across `native/` and `src/`.
+  - Verified live in current container on unchanged code: `npm run verify:alarm-lock` (**`7/7` OK**), `npm run lint` (**`0` errors**), `npm test` (**`335/335` PASS**, `46` suites), `npm run build` (**PASS**, `2,381` modules / `22` precache entries), `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts` (**`23/23` PASS**).
+- **Slice 2 Data & Migration Gate Evaluation (`NEEDS_DECISION` / `OPEN-009`):**
+  - Inspected `Models.kt`, `Entities.kt`, `AppDatabase.kt`, `SanctuaryRepository.kt`, `PinSecurityAndBackupEngine.kt`, `DateTimeUtils.kt`, `TimeBlockingEngine.kt`, `TimeBlockingAnalytics.kt`, `SanctuaryViewModel.kt`, `TimeBlockingModals.kt`, `TimeBlockingReviewAndWeek.kt`, `TimeBlockingScreen.kt`, `TimeBlockLifecycleParityTest.kt`, `TimeBlockingOverhaulAndCircadianTest.kt`, `src/types/index.ts`, `src/utils/backupRestore.ts`, `src/services/storagePersistence.ts`, `src/components/timeblocking/TimeBlockingView.tsx`, `AI_PROTECTED_BOUNDARIES.md`, and `docs/TIME_BLOCKING_INSPECTION.md`.
+  - Confirmed Slice 2 (`Past-Time Logging`) requires typed extensions on `UnplannedTimeLog` (`timePrecision`, `timePeriod`, `origin`, `linkedBlockId`, `linkedTaskId`, `whatWasDone`, `outcome`, `partialCompletionPercent`, `interrupted`, `frictionTags`, `frictionReason`, `nextAdjustment`, `updatedAt`, `editHistory`) across protected `Models.kt`, `src/types/index.ts`, `BackupEngine`, `storagePersistence.ts`, and `backupRestore.ts` (Option A [Recommended] inside encrypted `state_vault` v25, zero Room SQL DDL) or Room v5 `past_time_logs` + `MIGRATION_4_5` (Option B), plus fixing silent `09:00`/`12:00` timestamp fabrication for approximate logs in both Native & Web analytics.
+  - **Stopped before any schema, model, backup, or UI edits.** Authored `docs/TIME_BLOCKING_SLICE2_MIGRATION_PROPOSAL.md` (`OPEN-009`).
+- **Zero Source / Protected Edits:** `0` changes to `native/`, `src/`, `tests/`, `alarms/`, `data/`, `Models.kt`, `PinSecurityAndBackupEngine.kt`, `SettingsDataStore.kt`, `AndroidManifest.xml`, `build.gradle.kts`, or signing config.
+- **Session Log:** `AI_SESSION_LOGS/2026-12-03_2015_slice2-migration-gate-stop.md`.
+
+
+---
+
+## Session 2026-12-03 (Part 17) — Phase 8 Time Blocking Close-Out & Full Live Verification (`COMPLETE` for Slice 1 Verification; `BLOCKED` for Release Signing / Device QA)
+
+- **Workspace & Attachment Recovery Audit (`CONFIRMED`):**
+  - Read attached V2 visual & handoff authority (`time-blocking-phase8-visual-v2__1__d4a1b3b4.html`, `Next-Session_Handoff__Phase_8_Time_Blocking__2__b36ac774.md`).
+  - Confirmed `/app/applet` has **no `.git`**, **no `.local-signing/`**, **no `native/local.properties`**, and **no `/tmp/` tarballs**.
+  - Verified **zero** partial Batch 8 or Slice 2 code/schema edits (`grep` for `PracticeRecord|TransformationExperiment|CapacityMode|PastTimeEditEntry|timePrecision|TODO|FIXME` = `NONE_FOUND`) and **zero** theme contract violations (`Color.White`, `Color.Black`, `Color(0x...)`, `FontWeight.Black` outside `ui/theme/` = `CLEAN_THEME_CONTRACT`).
+  - Confirmed Slice 1 (`TimeBlockLifecycleEngine.kt`, `TimeBlockingScreen.kt`, `TimeBlockingReviewAndWeek.kt`, `TimeBlockLifecycleParityTest.kt`, `TimeBlockingView.tsx`, `BetaTimeBlockAgenda.tsx`, Web tests) is cleanly preserved and aligned with the V2 direction (`1 · Now | 2 · Plan | 3 · Review`, compact real block cards, no default giant empty calendar, no overlapping blocks, no preview-only behavior), with zero new features started during close-out.
+- **Native Toolchain Provisioning & Live Verification (`CONFIRMED` Without Creating `native/local.properties`):**
+  - Provisioned OpenJDK `17.0.21.1` (`/usr/lib/jvm/java-17-openjdk-amd64`) and Android SDK 36 (`/opt/android-sdk`: `platforms;android-36`, `build-tools;36.0.0`, `build-tools;34.0.0`, `platform-tools`), passing `JAVA_HOME` and `ANDROID_HOME` strictly via shell env vars.
+  - `./native/gradlew -p native testDebugUnitTest --no-daemon --max-workers=2 --console=plain`: **`163 / 163` PASS across `30` suites** (`0` failures, `0` errors, `0` skipped; incl. `TimeBlockLifecycleParityTest` `10/10`, `NativeIdentityContractTest` `10/10`, `PinSecurityBackupMigrationTest` `7/7`, `RoomMigrationContractTest` `2/2`, `WholeAppPolishContractTest` `5/5`).
+  - `./native/gradlew -p native lintDebug --no-daemon --max-workers=1 --console=plain`: **PASS — `0` errors, `85` warnings** (`lint-results-debug.xml`).
+  - `./native/gradlew -p native assembleDebug --no-daemon --max-workers=2 --console=plain`: **PASS** -> `native/app/build/outputs/apk/debug/app-debug.apk` (**`22,779,981` bytes**, SHA-256 **`8be1dec8c07c46113b430a263920031c787da24ef60571f78cb09d59d9b92344`**).
+  - `apksigner verify --print-certs --verbose`: **`Verifies`**, `v2=true`, `v3=true`, Signer `CN=SelfCareHero Debug, O=SelfCareHero, C=US`, cert SHA-256 `1d7d2ecb97ab4b799cac1259369c9e98368cb41d273d252423350983bd99fe48`.
+  - `aapt2 dump badging` & `unzip -l`: Package `io.github.mobinis.cairn`, `versionCode='36'`, `versionName='3.5.0'`, `compileSdkVersion='36'`, `targetSdkVersion:'36'`, `application-label:'Cairn'`, `CLEAN_PURE_NATIVE_APK` (`0` web assets), `0` `INTERNET`, `0` `SYSTEM_ALERT_WINDOW`.
+- **Web & Protected Boundary Live Verification (`CONFIRMED`):**
+  - `npm run verify:alarm-lock`: **`7 / 7` OK** (`[ALARM-LOCK OK]`).
+  - `npm run lint` (`tsc --noEmit`): **`0` errors**.
+  - `npm test`: **`335 / 335` PASS** across `46` suites (`167` TAP subtests, `0` fail, `0` skipped).
+  - `npm run build` (`vite build`): **PASS** (`22` PWA precache entries, `4682.00 KiB`).
+  - `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts`: **`23 / 23` PASS** across `4` suites.
+  - Protected boundary audit confirmed `alarms/*` (Direct Boot, `HardAlarmActivity`, `AlarmRingingService`, `AlarmReceiver`, `BootReceiver`), Room v4 schema/migrations/DAOs, `.scb` backup/import, PIN security, `AndroidManifest.xml`, `native/app/build.gradle.kts`, namespace `com.selfcarehero.nativeapp`, and application ID `io.github.mobinis.cairn` remain completely intact.
+- **Explicit Blocked / Partial / Deferred Status (`CONFIRMED`):**
+  - **Blocked:** Release APK build & signing (`.local-signing/` absent), emulator/physical device runtime QA (`adb devices -l` = `0`, `/dev/kvm` absent, `androidTest/` absent), and `RoomMigrationContractTest` `v1 -> v2` (`schemas/1.json` absent).
+  - **Needs Decision / Deferred:** Slice 2 Past-Time Logging (`OPEN-009` in `docs/TIME_BLOCKING_SLICE2_MIGRATION_PROPOSAL.md`), Slices 3–5, Batch 8 (`OPEN-008`), Transformation, Challenge Hub, Learning Hub, Exploration, advanced reminders, `DEC-013` soft-archive `isArchived`, and `.bloomplugin` / visual builder.
+- **Session Log:** `AI_SESSION_LOGS/2026-12-03_2047_phase8-time-blocking-closeout-verified.md`.
+
+
+---
+
+## Session 2026-12-03 (Part 18) — Time Blocking Slice 2: Past-Time Logging (`DEC-020` Option A) (`PARTIAL` — Live Verified Build/Test; Device QA `BLOCKED`)
+
+- **Approved Gate & Strict Scope (`DEC-020` / Option A):**
+  - User approved **Option A** (`docs/TIME_BLOCKING_SLICE2_MIGRATION_PROPOSAL.md` — additive `UnplannedTimeLog` + `PastTimeEditEntry` inside encrypted `state_vault` with `STORAGE_VERSION = 25`, keeping Room `AppDatabase` at `version = 4` and leaving `Entities.kt`, `SanctuaryDao.kt`, `SanctuaryRepository.kt`, `AppDatabase.kt`, `schemas/{2,3,4}.json`, `alarms/*`, Direct Boot, `SettingsDataStore.kt`, `AndroidManifest.xml`, `build.gradle.kts`, signing, Slices 3–5, Batch 8, and `.bloomplugin` untouched).
+- **Native Android Implementation (`native/` — 11 Kotlin files):**
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/domain/Models.kt`: Added `PastTimeEditEntry` and additive nullable Slice 2 fields on `UnplannedTimeLog` (`timePrecision`, `timePeriod`, `origin`, `linkedBlockId`, `linkedTaskId`, `whatWasDone`, `outcome`, `partialCompletionPercent`, `interrupted`, `frictionTags`, `frictionReason`, `nextAdjustment`, `updatedAt`, `editHistory`).
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/domain/TimeBlockLifecycleEngine.kt`: Added Slice 2 constants (`PAST_TIME_*`, `DEFAULT_FRICTION_TAGS`, `MAX_PAST_TIME_EDIT_HISTORY = 20`), `PastTimeLogDraft`, `PastTimeLinkResolution`, `isValidHHMM`, `formatPastTime*`, `validatePastTimeLogDraft`, `normalizePastTimeLog`, `normalizePastTimeLogs`, `upsertPastTimeLog`, and `resolvePastTimeLinkStatus`.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/domain/TimeBlockingEngine.kt`: Guarded `checkUnplannedTimeOverlap` to return non-overlapping when `!isValidHHMM(startTime)`.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/domain/TimeBlockingAnalytics.kt`: Added `resolveLogIntervalOrNull`, updating `computeDayTimeSpentOverview` and `buildDayAllocationSegments` so approximate logs contribute `durationMinutes` with zero fabricated `09:00` clock spans.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/domain/PinSecurityAndBackupEngine.kt`: Bumped `BackupEngine.STORAGE_VERSION = 25` and added idempotent `migrateToV24` / `migrateToV25` calling `normalizePastTimeLogs`.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt`: Added `savePastTimeLog(draft)` (`900ms` duplicate-tap guard, validation toast, strict `tbState.tasks` immutability), delegated `logUnplannedTime`, and preserved/verified `deleteUnplannedTimeLog(logId)`.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingModals.kt`: Upgraded `UnplannedTimeLogDialog` to full Create + Edit modal (`rememberSaveable`, `.imePadding()`, `.verticalScroll()`, `>= 48.dp` targets, TalkBack semantics, exact vs approximate precision, period chips, HH:mm overlap notice, explicit duration presets/input, origin + planned-block / backlog-task / non-archived-practice pickers, orphan banner `"Original item removed"`, outcome + conditional partial completion %, `whatWasDone`, `interrupted` `Switch`, friction tags/reason, `nextAdjustment`, `notes`, read-only `editHistory`, inline delete confirmation, and inline `validationError`). Fixed `!it.isArchived` (`NodeItem`) and lint condition warning.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingReviewAndWeek.kt` & `TimeBlockingScreen.kt`: Added `"Log what actually happened"` in Calm Recovery, upgraded Honest Review Ledger past-time cards (`formatPastTimeWindowLabel`, `resolvePastTimeLinkStatus`, outcome/partial %, friction, `nextAdjustment`, edit history summary, `Edit log` + inline confirm `Delete`), unpinned approximate-log note under `WHERE YOUR DAY WENT`, removed legacy `"– • title"` fallback, and wired Create/Edit/Delete from `Now`, `Recovery`, and `Review`.
+  - `native/app/src/test/java/com/selfcarehero/nativeapp/PinSecurityBackupMigrationTest.kt` & `TimeBlockLifecycleParityTest.kt`: Added `schemaMigrationV24ToV25PreservesLegacyPastLogsIdempotentlyAndScales1000Records` and `slice2PastTimeLoggingSupportsExactAndApproximateNonDestructiveLinkageEditHistoryAndOrphans`.
+- **Web Preview & Test Alignment (`src/` & `tests/` — 10 files):**
+  - `src/types/index.ts`, `src/data/seedData.ts` (`STORAGE_VERSION = 25`), `src/services/storagePersistence.ts` (`STORAGE_VERSION = 25` + `migrateToV25`), `src/utils/timeBlockingEngine.ts`, `src/utils/timeBlockingAnalytics.ts` (`resolveUnplannedIntervalOrNull`), `src/components/timeblocking/BetaTimeBlockAgenda.tsx`, `src/components/timeblocking/TimeBlockingReviewAndWeek.tsx`, `src/components/timeblocking/TimeBlockingView.tsx` (fixed `!n.isArchived`), `tests/bq-032-things-i-learned-sm2.test.ts`, and `tests/timeblocking-overhaul.test.ts` (Test 7).
+- **Live Verification Executed After Final Code Edit (`CONFIRMED`):**
+  - `./native/gradlew -p native testDebugUnitTest --no-daemon`: **`165 / 165` PASS across `30` suites** (`0` failures, `0` errors, `0` skipped; `1m 16s`).
+  - `./native/gradlew -p native lintDebug --no-daemon`: **PASS — `0` errors, `85` warnings** (`0` issues in Slice 2 files; `4m 46s`).
+  - `./native/gradlew -p native assembleDebug --no-daemon`: **PASS** -> `native/app/build/outputs/apk/debug/app-debug.apk` (**`24,820,356` bytes**, SHA-256 **`47ad128da4f349e78eb9e9f1ad26615f40db6d7914ee4b6aba8e673b3646ddc7`**; `apksigner` `Verifies` `v2=true, v3=true` cert `1d7d2ecb97ab4b799cac1259369c9e98368cb41d273d252423350983bd99fe48`; `aapt2` `io.github.mobinis.cairn` `versionCode='36'` `versionName='3.5.0'` `minSdk='26'` `targetSdk='36'`; `0` web assets).
+  - `npm run verify:alarm-lock` (**`7/7` OK**), `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts` (**`23/23` PASS**), `npm test` (**`336/336` PASS** across `46` suites, `0` fail, `0` skipped), `npm run lint` (**`0` errors**), `npm run build` (**PASS**, `2,381` modules, `22` PWA precache entries).
+  - Protected boundary check: `native/local.properties` absent, `.local-signing/` absent, Room `AppDatabase` version `4`, `0` theme contract violations.
+- **Session Log:** `AI_SESSION_LOGS/2026-12-03_2125_time-blocking-slice2-past-time-logging.md`.
+
+---
+
+## Session 2026-12-03 (Part 19) — Time Blocking Complete One-Pass Native Parity & Verification (`CONFIRMED`)
+
+- **Scope & Delivery:**
+  - Completed all elements of the full Time Blocking specification across Android Jetpack Compose (`native/app`):
+    - **Now / Plan / Review Information Architecture:** Active session focus banner, live interval work/rest timer (`TimeBlockTimerEngine`), non-cascading recovery adaptation controls (`Adapt min step`, `Pause plan`, `Retire plan`), and honest past-time logging without fake timestamps.
+    - **Wave Horizon & 24h Radial Dial:** Switched default timeline style to `"stream"`, wired `WaveDialCanvasSwitcher` hosting `EnergyWaveHorizonTimeline` and `RadialDialFocusArcSection` with seamless midnight-crossing splitting via `TimeBlockLifecycleEngine.buildWaveAndDialProjection`.
+    - **Objective Non-Shaming Metrics:** Replaced arbitrary percentage focus scores with objective planned vs actual block metrics (`"${completedTasks}/${scheduledTasks} blocks · ${completedHours}/${estimatedHours}h planned"`), state distribution counts, friction tallies, and energy check-in transitions (`before -> after`).
+    - **Settings & Future Planning:** Added future-day planning bar (`Today`, `Tomorrow`, `+2d`, `+3d`), `Copy Day -> Next`, custom chapter naming (`First Chapter`, `Middle Chapter`, `Late Chapter`), ambient day-light wash toggle, and rest interval presets.
+- **Compilation & Verification (`CONFIRMED`):**
+  - Resolved KDoc parser reference issue in `TimeBlockLifecycleEngine.kt`, nullable boolean comparison in `TimeBlockingAnalytics.kt`, and `DayPeriodKey` property access in `TimeBlockingWaveAndDial.kt`.
+  - `:app:compileDebugKotlin` and `:app:kspDebugKotlin`: **PASS** with zero errors.
+  - `:app:testDebugUnitTest`: **PASS** across all suites.
+  - `:app:assembleDebug`: **PASS** -> `native/app/build/outputs/apk/debug/app-debug.apk` (`24MB`, verified via `apksigner` with `v2=true, v3=true`).
+  - Web tests & integrity: `verify:alarm-lock` **7/7 OK**, `npm test` **336/336 PASS**, `npm run lint` **0 errors**, `npm run build` **PASS**.
+- **Session Log:** `AI_SESSION_LOGS/2026-12-03_2245_time-blocking-one-pass-complete.md`.
 

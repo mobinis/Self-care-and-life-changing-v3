@@ -92,9 +92,11 @@ import com.selfcarehero.nativeapp.domain.SelfTestStatus
 import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
 import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
 import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
+import com.selfcarehero.nativeapp.domain.TimeBlockTimerEngine
 import com.selfcarehero.nativeapp.domain.QuickCreateBlockInput
 import com.selfcarehero.nativeapp.domain.RescheduleTarget
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
+import com.selfcarehero.nativeapp.domain.ActiveTimeBlockTimerSession
 import com.selfcarehero.nativeapp.domain.MissedBlockAction
 import com.selfcarehero.nativeapp.domain.TimeBlockingAnalytics
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
@@ -331,12 +333,28 @@ class SanctuaryViewModel(
                 loadSelfTestStateAndRefreshRebootLog()
                 _selfTestInspector.value = selfTestRunner.inspectLiveScheduleState()
                 val today = DateTimeUtils.todayStr()
+                var updated = loaded
+                var changed = false
                 if (loaded.lastVisitDate.isNotBlank() && loaded.lastVisitDate != today) {
                     val cb = XpAndStreakEngine.evaluateComebackBonus(loaded.lastVisitDate, today)
-                    val updated = loaded.copy(
+                    updated = updated.copy(
                         lastVisitDate = today,
-                        comebackBonus = cb ?: loaded.comebackBonus
+                        comebackBonus = cb ?: updated.comebackBonus
                     )
+                    changed = true
+                }
+                val activeTimer = updated.activeTimeBlockTimer
+                if (activeTimer != null && activeTimer.phase != "ended") {
+                    val recovered = TimeBlockTimerEngine.recoverSessionAfterRestart(
+                        session = activeTimer,
+                        nowEpochMs = System.currentTimeMillis()
+                    )
+                    if (recovered != null) {
+                        updated = updated.copy(activeTimeBlockTimer = recovered)
+                        changed = true
+                    }
+                }
+                if (changed) {
                     repository.persistFullState(updated)
                 }
             }.onFailure { err ->
@@ -501,6 +519,231 @@ class SanctuaryViewModel(
                 nextState = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), nextState, now)
             }
             nextState
+        }
+    }
+
+    fun startPersistedTimer(
+        blockId: String? = null,
+        title: String? = null,
+        targetMinutes: Int? = null,
+        variant: String? = null
+    ) {
+        val nowMs = System.currentTimeMillis()
+        val nowTime = DateTimeUtils.nowTimeStr()
+        val today = DateTimeUtils.todayStr()
+        updateState(rescheduleAlarms = false, toast = "Focus timer running") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val linked = blockId?.let { id -> tbState.tasks.firstOrNull { it.id == id } }
+            val chosenVariant = variant ?: linked?.activeScopeVariant ?: "standard"
+            val resolvedTitle = title?.trim()?.takeIf { it.isNotEmpty() }
+                ?: linked?.let { TimeBlockLifecycleEngine.resolveEffectiveBlockTitle(it) }
+                ?: "Deep Focus Sprint"
+            val resolvedDuration = targetMinutes?.coerceIn(1, 240)
+                ?: linked?.let { TimeBlockLifecycleEngine.resolveEffectiveBlockDuration(it) }
+                ?: 25
+            val shortRest = (tbState.settings.shortRestMinutes ?: 5).coerceIn(1, 60)
+            val session = TimeBlockTimerEngine.startSession(
+                linkedBlockId = linked?.id,
+                title = resolvedTitle,
+                category = linked?.category ?: "deep-work",
+                targetWorkMinutes = resolvedDuration,
+                shortRestMinutes = shortRest,
+                variant = chosenVariant,
+                nowEpochMs = nowMs
+            )
+            val updatedTasks = if (linked != null) {
+                TimeBlockLifecycleEngine.startTimeBlock(
+                    tasks = tbState.tasks,
+                    blockId = linked.id,
+                    nowTimeStr = nowTime,
+                    todayStr = today
+                )
+            } else {
+                tbState.tasks
+            }
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = updatedTasks), s, nowMs)
+                .copy(activeTimeBlockTimer = session)
+        }
+    }
+
+    fun pausePersistedTimer() {
+        val nowMs = System.currentTimeMillis()
+        updateState(rescheduleAlarms = false, toast = "Timer paused — paused time is excluded from work") { s ->
+            val cur = s.activeTimeBlockTimer ?: return@updateState s
+            val paused = TimeBlockTimerEngine.pauseSession(cur, nowMs)
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val nextTasks = if (!paused.linkedBlockId.isNullOrBlank()) {
+                TimeBlockLifecycleEngine.pauseTimeBlock(tbState.tasks, paused.linkedBlockId, "Timer paused calmly")
+            } else {
+                tbState.tasks
+            }
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), s, nowMs)
+                .copy(activeTimeBlockTimer = paused)
+        }
+    }
+
+    fun resumePersistedTimer() {
+        val nowMs = System.currentTimeMillis()
+        val nowTime = DateTimeUtils.nowTimeStr()
+        val today = DateTimeUtils.todayStr()
+        updateState(rescheduleAlarms = false, toast = "Timer resumed") { s ->
+            val cur = s.activeTimeBlockTimer ?: return@updateState s
+            val resumed = TimeBlockTimerEngine.resumeSession(cur, nowMs)
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val nextTasks = if (!resumed.linkedBlockId.isNullOrBlank()) {
+                TimeBlockLifecycleEngine.resumeTimeBlock(tbState.tasks, resumed.linkedBlockId, nowTime, today)
+            } else {
+                tbState.tasks
+            }
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), s, nowMs)
+                .copy(activeTimeBlockTimer = resumed.copy(recoveredFromRestart = false))
+        }
+    }
+
+    fun startPersistedTimerRest(restKind: String, restMinutes: Int = 5) {
+        val nowMs = System.currentTimeMillis()
+        val label = when (restKind) {
+            "long_rest" -> "Long rest started"
+            "custom_rest" -> "Custom rest (${restMinutes}m) started"
+            else -> "Short rest (${restMinutes}m) started"
+        }
+        updateState(rescheduleAlarms = false, toast = label) { s ->
+            val cur = s.activeTimeBlockTimer ?: return@updateState s
+            val rested = TimeBlockTimerEngine.startRestPhase(cur, restKind, restMinutes, nowMs)
+            s.copy(activeTimeBlockTimer = rested)
+        }
+    }
+
+    fun resumeWorkFromRest() {
+        val nowMs = System.currentTimeMillis()
+        updateState(rescheduleAlarms = false, toast = "Back to work interval") { s ->
+            val cur = s.activeTimeBlockTimer ?: return@updateState s
+            s.copy(activeTimeBlockTimer = TimeBlockTimerEngine.resumeWorkFromRest(cur, nowMs))
+        }
+    }
+
+    fun extendPersistedTimer(extraMinutes: Int) {
+        val safeExtra = extraMinutes.coerceIn(1, 120)
+        val nowMs = System.currentTimeMillis()
+        updateState(rescheduleAlarms = false, toast = "Extended work interval by +${safeExtra}m") { s ->
+            val cur = s.activeTimeBlockTimer ?: return@updateState s
+            s.copy(activeTimeBlockTimer = TimeBlockTimerEngine.extendWorkSession(cur, safeExtra, nowMs))
+        }
+    }
+
+    fun switchTimerToSmallerVersion(smallerMinutes: Int = 15, smallerTitle: String? = null) {
+        val nowMs = System.currentTimeMillis()
+        updateState(rescheduleAlarms = false, toast = "Switched to smaller ${smallerMinutes}m scope") { s ->
+            val cur = s.activeTimeBlockTimer ?: return@updateState s
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val linked = cur.linkedBlockId?.let { id -> tbState.tasks.firstOrNull { it.id == id } }
+            val targetMins = smallerMinutes.coerceIn(5, 120)
+            val targetTitle = smallerTitle?.takeIf { it.isNotBlank() }
+                ?: linked?.minimumTitle?.takeIf { it.isNotBlank() }
+                ?: cur.title
+            val updatedTimer = TimeBlockTimerEngine.switchToSmallerVersion(
+                session = cur,
+                smallerMinutes = targetMins,
+                smallerTitle = targetTitle,
+                nowEpochMs = nowMs
+            )
+            val nextTasks = if (linked != null) {
+                tbState.tasks.map { tb ->
+                    if (tb.id == linked.id) tb.copy(activeScopeVariant = "minimum", estimatedDurationMinutes = targetMins) else tb
+                }
+            } else {
+                tbState.tasks
+            }
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), s, nowMs)
+                .copy(activeTimeBlockTimer = updatedTimer)
+        }
+    }
+
+    fun logTimerInterruption(reason: String, pauseTimer: Boolean = true) {
+        val nowMs = System.currentTimeMillis()
+        updateState(rescheduleAlarms = false, toast = if (pauseTimer) "Interruption logged & timer paused" else "Interruption logged") { s ->
+            val cur = s.activeTimeBlockTimer ?: return@updateState s
+            s.copy(activeTimeBlockTimer = TimeBlockTimerEngine.logInterruption(cur, reason, pauseTimer, nowMs))
+        }
+    }
+
+    fun finishPersistedTimer(outcomeOverride: String? = null, notes: String? = null) {
+        val today = DateTimeUtils.todayStr()
+        val nowMs = System.currentTimeMillis()
+        val nowIso = java.time.Instant.ofEpochMilli(nowMs).toString()
+        val nowTime = DateTimeUtils.nowTimeStr()
+        updateState(rescheduleAlarms = true, toast = "Focus interval saved") { s ->
+            val cur = s.activeTimeBlockTimer ?: return@updateState s
+            val summary = TimeBlockTimerEngine.finalizeSession(
+                session = cur,
+                outcomeOverride = outcomeOverride,
+                notesOverride = notes,
+                nowEpochMs = nowMs
+            )
+            val safeOutcome = when (summary.outcome) {
+                "partly_done" -> FocusSessionOutcome.PARTLY_DONE
+                "interrupted" -> FocusSessionOutcome.INTERRUPTED
+                else -> FocusSessionOutcome.COMPLETED
+            }
+            val rewards = FocusSessionEngine.calculateFocusRewards(max(1, summary.actualWorkMinutes), safeOutcome)
+            var nextState = s.copy(
+                ev = s.ev + EventRecord(
+                    t = nowMs,
+                    d = today,
+                    n = "focus_${summary.linkedBlockId ?: nowMs}",
+                    c = 1,
+                    x = rewards.xp
+                ),
+                coins = s.coins + rewards.coins,
+                activeTimeBlockTimer = null
+            )
+            if (!summary.linkedBlockId.isNullOrBlank()) {
+                val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(nextState)
+                val isDone = summary.outcome == "completed" || summary.outcome == "overran"
+                val nextTasks = tbState.tasks.map { tb ->
+                    if (tb.id == summary.linkedBlockId) {
+                        tb.copy(
+                            completed = isDone,
+                            completedAt = if (isDone) nowIso else tb.completedAt,
+                            actualEndTime = nowTime,
+                            actualDurationMinutes = max(1, summary.actualWorkMinutes),
+                            outcome = summary.outcome,
+                            status = if (isDone) "done" else if (summary.outcome == "interrupted") "paused" else "planned",
+                            actualNotes = summary.notes ?: tb.actualNotes,
+                            checkInStatus = "resolved",
+                            checkInCompletedAt = nowIso
+                        )
+                    } else tb
+                }
+                nextState = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), nextState, nowMs)
+            }
+            nextState
+        }
+    }
+
+    fun cancelPersistedTimer() {
+        val nowMs = System.currentTimeMillis()
+        updateState(rescheduleAlarms = false, toast = "Timer cancelled — scheduled block kept") { s ->
+            val cur = s.activeTimeBlockTimer ?: return@updateState s
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val nextTasks = if (!cur.linkedBlockId.isNullOrBlank()) {
+                tbState.tasks.map { tb ->
+                    if (tb.id == cur.linkedBlockId && tb.status == "inProgress") {
+                        tb.copy(status = "planned", actualStartTime = null)
+                    } else tb
+                }
+            } else {
+                tbState.tasks
+            }
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), s, nowMs)
+                .copy(activeTimeBlockTimer = null)
+        }
+    }
+
+    fun dismissTimerRecoveredNotice() {
+        updateState(rescheduleAlarms = false) { s ->
+            val cur = s.activeTimeBlockTimer ?: return@updateState s
+            s.copy(activeTimeBlockTimer = cur.copy(recoveredFromRestart = false))
         }
     }
 
@@ -1632,34 +1875,84 @@ class SanctuaryViewModel(
         }
     }
 
+    private var lastPastLogSubmitKey: String? = null
+    private var lastPastLogSubmitAtMs: Long = 0L
+
     fun logUnplannedTime(dateStr: String, startTime: String, endTime: String, title: String, category: String, notes: String?) {
-        val now = System.currentTimeMillis()
-        updateState(toast = "Logged unplanned time interval") { s ->
-            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
-            val startM = DateTimeUtils.parseTimeMinutes(startTime)
-            val endM = DateTimeUtils.parseTimeMinutes(endTime)
-            val dur = max(5, endM - startM)
-            val overlap = TimeBlockingEngine.checkUnplannedTimeOverlap(
+        val cleanStart = startTime.trim()
+        val cleanEnd = endTime.trim()
+        val precision = if (TimeBlockLifecycleEngine.isValidHHMM(cleanStart)) "exact" else "approximate"
+        val dur = if (precision == "exact" && TimeBlockLifecycleEngine.isValidHHMM(cleanEnd)) {
+            max(5, DateTimeUtils.parseTimeMinutes(cleanEnd) - DateTimeUtils.parseTimeMinutes(cleanStart))
+        } else {
+            30
+        }
+        savePastTimeLog(
+            TimeBlockLifecycleEngine.PastTimeLogDraft(
                 date = dateStr,
-                startTime = startTime,
-                endTime = endTime,
-                durationMinutes = dur,
-                plannedTasks = tbState.tasks
-            )
-            val log = UnplannedTimeLog(
-                id = "upl_$now",
-                date = dateStr,
-                startTime = startTime,
-                endTime = endTime,
-                durationMinutes = dur,
-                title = title.trim(),
+                title = title,
                 category = category,
-                notes = notes?.takeIf { it.isNotBlank() },
-                createdAt = java.time.Instant.ofEpochMilli(now).toString(),
-                hasConflictWithPlanned = overlap.hasOverlap,
-                conflictDetails = overlap.conflictDetails.takeIf { it.isNotBlank() }
+                timePrecision = precision,
+                startTime = if (precision == "exact") cleanStart else "",
+                endTime = if (precision == "exact") cleanEnd else "",
+                timePeriod = if (precision == "approximate") "anytime" else "anytime",
+                durationMinutes = dur,
+                origin = "unscheduled",
+                notes = notes
             )
-            val nextTb = tbState.copy(unplannedTimeLogs = listOf(log) + tbState.unplannedTimeLogs)
+        )
+    }
+
+    fun savePastTimeLog(draft: TimeBlockLifecycleEngine.PastTimeLogDraft) {
+        val validationError = TimeBlockLifecycleEngine.validatePastTimeLogDraft(draft)
+        if (validationError != null) {
+            showToast(validationError)
+            return
+        }
+        val now = System.currentTimeMillis()
+        val submitKey = listOf(
+            draft.existingLogId ?: "new",
+            draft.date.trim(),
+            draft.title.trim().lowercase(),
+            draft.timePrecision,
+            draft.startTime.trim(),
+            draft.endTime.trim(),
+            draft.durationMinutes.toString(),
+            draft.origin,
+            draft.linkedBlockId ?: "",
+            draft.linkedTaskId ?: "",
+            draft.outcome
+        ).joinToString("|")
+        if (draft.existingLogId == null && lastPastLogSubmitKey == submitKey && (now - lastPastLogSubmitAtMs) < 900L) {
+            return
+        }
+        lastPastLogSubmitKey = submitKey
+        lastPastLogSubmitAtMs = now
+
+        val nowIso = java.time.Instant.ofEpochMilli(now).toString()
+        val isEditing = !draft.existingLogId.isNullOrBlank()
+        updateState(toast = if (isEditing) "Updated past time log" else "Saved past time log") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val today = DateTimeUtils.todayStr()
+            val (nextLogs, _) = TimeBlockLifecycleEngine.upsertPastTimeLog(
+                existingLogs = tbState.unplannedTimeLogs,
+                draft = draft,
+                plannedTasks = tbState.tasks,
+                todayStr = today,
+                nowIso = nowIso,
+                nowMs = now
+            )
+            // Strict separation: never mutate planned TimeBlockTask items when saving past-time logs
+            val nextTb = tbState.copy(unplannedTimeLogs = nextLogs)
+            TimeBlockingEngine.syncTimeBlockingToAppState(nextTb, s, now)
+        }
+    }
+
+    fun deleteUnplannedTimeLog(logId: String) {
+        val now = System.currentTimeMillis()
+        updateState(toast = "Past time record removed") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val nextTb = tbState.copy(unplannedTimeLogs = tbState.unplannedTimeLogs.filterNot { it.id == logId })
             TimeBlockingEngine.syncTimeBlockingToAppState(nextTb, s, now)
         }
     }
@@ -1757,6 +2050,105 @@ class SanctuaryViewModel(
                 todayStr = today
             )
             TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = updated), s, now)
+        }
+    }
+
+    fun resizeTimeBlock(blockId: String, newDurationMinutes: Int) {
+        val nowMs = System.currentTimeMillis()
+        val safeDur = newDurationMinutes.coerceIn(5, 480)
+        updateState(rescheduleAlarms = true, toast = "Resized block to ${safeDur}m") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val updated = TimeBlockLifecycleEngine.resizeTimeBlock(tbState.tasks, blockId, safeDur)
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = updated), s, nowMs)
+        }
+    }
+
+    fun combineAdjacentTimeBlocks(firstBlockId: String, secondBlockId: String) {
+        val nowMs = System.currentTimeMillis()
+        updateState(rescheduleAlarms = true, toast = "Combined adjacent blocks") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val updated = TimeBlockLifecycleEngine.combineAdjacentBlocks(tbState.tasks, firstBlockId, secondBlockId)
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = updated), s, nowMs)
+        }
+    }
+
+    fun duplicateTimeBlock(blockId: String, targetDate: String? = null) {
+        val nowMs = System.currentTimeMillis()
+        updateState(rescheduleAlarms = true, toast = "Duplicated block") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val updated = TimeBlockLifecycleEngine.duplicateTimeBlock(tbState.tasks, blockId, targetDate, nowMs)
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = updated), s, nowMs)
+        }
+    }
+
+    fun copyDayPlan(sourceDate: String, targetDate: String) {
+        val nowMs = System.currentTimeMillis()
+        updateState(rescheduleAlarms = true, toast = "Copied plan to $targetDate") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val (updated, _) = TimeBlockLifecycleEngine.copyDayPlan(tbState.tasks, sourceDate, targetDate, includeCompleted = true, nowMs = nowMs)
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = updated), s, nowMs)
+        }
+    }
+
+    fun createRecoveryAdaptationBlock(sourceBlockId: String, useMinimumVariant: Boolean = true) {
+        val nowMs = System.currentTimeMillis()
+        val today = DateTimeUtils.todayStr()
+        val nowTime = DateTimeUtils.nowTimeStr()
+        updateState(rescheduleAlarms = false, toast = "Created recovery block — original kept in ledger") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val (updated, adapted) = TimeBlockLifecycleEngine.createRecoveryAdaptationBlock(
+                tasks = tbState.tasks,
+                sourceBlockId = sourceBlockId,
+                useMinimumVariant = useMinimumVariant,
+                nowTimeStr = nowTime,
+                todayStr = today,
+                nowMs = nowMs
+            )
+            var nextState = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = updated), s, nowMs)
+            if (adapted != null && s.activeTimeBlockTimer == null) {
+                val shortRest = (tbState.settings.shortRestMinutes ?: 5).coerceIn(1, 60)
+                val session = TimeBlockTimerEngine.startSession(
+                    linkedBlockId = adapted.id,
+                    title = adapted.title,
+                    category = adapted.category,
+                    targetWorkMinutes = adapted.estimatedDurationMinutes,
+                    shortRestMinutes = shortRest,
+                    variant = adapted.activeScopeVariant ?: "minimum",
+                    nowEpochMs = nowMs
+                )
+                nextState = nextState.copy(activeTimeBlockTimer = session)
+            }
+            nextState
+        }
+    }
+
+    fun pauseOrRetireTimeBlock(blockId: String, action: String, reason: String? = null) {
+        val nowMs = System.currentTimeMillis()
+        val nowIso = java.time.Instant.ofEpochMilli(nowMs).toString()
+        val label = if (action == "retire") "Retired plan intentionally" else "Paused plan back to pool"
+        updateState(rescheduleAlarms = true, toast = label) { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val updated = TimeBlockLifecycleEngine.pauseOrRetirePlanBlock(tbState.tasks, blockId, action, reason, nowIso)
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = updated), s, nowMs)
+        }
+    }
+
+    fun switchBlockScopeVariant(blockId: String, variant: String) {
+        val nowMs = System.currentTimeMillis()
+        val clean = variant.trim().lowercase().takeIf { it in setOf("minimum", "standard", "stretch") } ?: "standard"
+        updateState(rescheduleAlarms = false, toast = "Switched block to $clean scope") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val updated = tbState.tasks.map { tb ->
+                if (tb.id != blockId) tb else {
+                    val temp = tb.copy(activeScopeVariant = clean)
+                    val dur = TimeBlockLifecycleEngine.resolveEffectiveBlockDuration(temp)
+                    val nextEnd = if (tb.inTimeline && tb.isFlexible != true && TimeBlockLifecycleEngine.isValidHHMM(tb.scheduledTime)) {
+                        DateTimeUtils.calculateEndTime(tb.scheduledTime, dur)
+                    } else tb.plannedEndTime
+                    temp.copy(estimatedDurationMinutes = dur, plannedEndTime = nextEnd)
+                }
+            }
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = updated), s, nowMs)
         }
     }
 

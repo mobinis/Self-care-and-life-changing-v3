@@ -76,7 +76,8 @@ data class DerivedBlockStateInfo(
     val endMinute: Int,
     val durationMinutes: Int,
     val stateLabel: String,
-    val timeRangeLabel: String
+    val timeRangeLabel: String,
+    val displayStateKey: String = "planned" // planned | ready | active | paused | completed | partial | missed | interrupted | recovered | cancelled | flexible | retired
 )
 
 data class TimelineAgendaEntry(
@@ -216,11 +217,22 @@ object TimeBlockLifecycleEngine {
     }
 
     fun getDayPeriodForMinute(startMinute: Int): DayPeriodKey {
+        val norm = ((startMinute % 1440) + 1440) % 1440
         return when {
-            startMinute < 12 * 60 -> DayPeriodKey.MORNING
-            startMinute < 17 * 60 -> DayPeriodKey.AFTERNOON
+            norm < 12 * 60 -> DayPeriodKey.MORNING
+            norm < 17 * 60 -> DayPeriodKey.AFTERNOON
             else -> DayPeriodKey.EVENING
         }
+    }
+
+    fun resolveChapterLabel(key: DayPeriodKey, settings: TimeBlockingSettings? = null): String {
+        val map = settings?.chapterLabels.orEmpty()
+        val lookup = when (key) {
+            DayPeriodKey.MORNING -> map["morning"]
+            DayPeriodKey.AFTERNOON -> map["afternoon"]
+            DayPeriodKey.EVENING -> map["evening"]
+        }
+        return lookup?.trim()?.takeIf { it.isNotEmpty() } ?: key.label
     }
 
     fun energyFromTags(tags: List<String>?): String? {
@@ -266,6 +278,23 @@ object TimeBlockLifecycleEngine {
         return null
     }
 
+    fun resolveEffectiveBlockTitle(task: TimeBlockTask): String {
+        return when (task.activeScopeVariant) {
+            "minimum" -> task.minimumTitle?.takeIf { it.isNotBlank() } ?: task.title
+            "stretch" -> task.stretchTitle?.takeIf { it.isNotBlank() } ?: task.title
+            else -> task.standardTitle?.takeIf { it.isNotBlank() } ?: task.title
+        }
+    }
+
+    fun resolveEffectiveBlockDuration(task: TimeBlockTask): Int {
+        val variantDur = when (task.activeScopeVariant) {
+            "minimum" -> task.minimumDurationMinutes
+            "stretch" -> task.stretchDurationMinutes
+            else -> task.standardDurationMinutes
+        }
+        return if (variantDur != null && variantDur > 0) variantDur else getBlockDurationMinutes(task)
+    }
+
     fun deriveCanonicalBlockState(
         task: TimeBlockTask,
         todayStr: String = DateTimeUtils.todayStr(),
@@ -277,29 +306,63 @@ object TimeBlockLifecycleEngine {
         val isPastDay = blockDate < todayStr
 
         val durationMinutes = getBlockDurationMinutes(task)
-        val hasScheduleSlot = task.inTimeline && task.scheduledTime.isNotBlank()
-        val startMinute = if (hasScheduleSlot) DateTimeUtils.parseTimeMinutes(task.scheduledTime) else 0
-        val rawEndMinute = if (hasScheduleSlot && !task.plannedEndTime.isNullOrBlank()) {
-            DateTimeUtils.parseTimeMinutes(task.plannedEndTime)
-        } else {
-            startMinute + durationMinutes
+        val hasExactSlot = task.inTimeline && task.scheduledTime.isNotBlank() && task.isFlexible != true
+        val hasFlexWindow = task.isFlexible == true && !task.windowStart.isNullOrBlank()
+        val effectiveTimeStr = when {
+            hasExactSlot -> task.scheduledTime.trim()
+            hasFlexWindow -> task.windowStart!!.trim()
+            else -> ""
         }
-        val endMinute = if (hasScheduleSlot) max(startMinute + 5, rawEndMinute) else 0
-        val endTimeLabel = if (hasScheduleSlot) {
-            task.plannedEndTime?.takeIf { it.isNotBlank() }
-                ?: DateTimeUtils.calculateEndTime(task.scheduledTime, durationMinutes)
-        } else {
-            ""
-        }
-        val timeRangeLabel = if (hasScheduleSlot) "${task.scheduledTime} - $endTimeLabel" else "Unscheduled"
+        val hasTimelinePlacement = hasExactSlot || (task.inTimeline && hasFlexWindow)
 
-        val isDone = task.completed || task.status == "done" || task.outcome == "completed" || task.outcome == "overran"
-        val isSkipped = !isDone && (task.status == "skipped" || task.outcome == "skipped")
-        val isPaused = !isDone && !isSkipped && (
+        val startMinute = if (hasTimelinePlacement && isValidHHMM(effectiveTimeStr)) {
+            DateTimeUtils.parseTimeMinutes(effectiveTimeStr)
+        } else 0
+        val parsedEndRaw = when {
+            hasExactSlot && !task.plannedEndTime.isNullOrBlank() && isValidHHMM(task.plannedEndTime) ->
+                DateTimeUtils.parseTimeMinutes(task.plannedEndTime.trim())
+            hasFlexWindow && !task.windowEnd.isNullOrBlank() && isValidHHMM(task.windowEnd) ->
+                DateTimeUtils.parseTimeMinutes(task.windowEnd.trim())
+            hasTimelinePlacement -> startMinute + durationMinutes
+            else -> 0
+        }
+        val unwrappedEnd = if (hasTimelinePlacement) {
+            if (parsedEndRaw <= startMinute && (hasExactSlot || !task.windowEnd.isNullOrBlank())) {
+                // Midnight-crossing block or window (e.g., 23:30 to 00:30)
+                parsedEndRaw + 1440
+            } else {
+                max(startMinute + 5, parsedEndRaw)
+            }
+        } else 0
+
+        val endTimeLabel = when {
+            hasFlexWindow -> task.windowEnd?.takeIf { isValidHHMM(it) } ?: DateTimeUtils.calculateEndTime(effectiveTimeStr, durationMinutes)
+            hasExactSlot -> task.plannedEndTime?.takeIf { it.isNotBlank() } ?: DateTimeUtils.calculateEndTime(effectiveTimeStr, durationMinutes)
+            else -> ""
+        }
+        val timeRangeLabel = when {
+            hasFlexWindow -> "Flexible $effectiveTimeStr–$endTimeLabel (${durationMinutes}m)"
+            hasExactSlot -> "$effectiveTimeStr - $endTimeLabel"
+            else -> "Unscheduled"
+        }
+
+        val isRetired = !task.retiredAt.isNullOrBlank() || task.status == "retired"
+        val isCancelled = !isRetired && (task.status == "cancelled" || task.outcome == "cancelled" || task.outcome == "abandoned")
+        val isPartial = !isRetired && !isCancelled && !task.completed && task.outcome == "partly_done" && task.status != "inProgress"
+        val isDone = !isRetired && !isCancelled && (task.completed || task.status == "done" || task.outcome == "completed" || task.outcome == "overran")
+        val isSkipped = !isDone && !isRetired && !isCancelled && (task.status == "skipped" || task.outcome == "skipped")
+        val isInterrupted = !isDone && !isSkipped && !isRetired && !isCancelled && task.outcome == "interrupted" && task.status != "paused"
+        val isPaused = !isDone && !isSkipped && !isRetired && !isCancelled && (
             task.status == "paused" || task.outcome == "interrupted" || task.outcome == "blocked"
         )
+        val isRecovered = !task.adaptedFromBlockId.isNullOrBlank() || task.outcome == "recovered" || task.origin == "recovery"
 
         if (isDone) {
+            val label = when {
+                isRecovered -> "Recovered · Completed"
+                task.outcome == "overran" -> "Completed (Overran)"
+                else -> "Completed"
+            }
             return DerivedBlockStateInfo(
                 canonicalState = CanonicalBlockState.COMPLETED,
                 isPaused = false,
@@ -307,10 +370,59 @@ object TimeBlockLifecycleEngine {
                 isNext = false,
                 isLate = false,
                 startMinute = startMinute,
-                endMinute = endMinute,
+                endMinute = unwrappedEnd,
                 durationMinutes = durationMinutes,
-                stateLabel = "Completed",
-                timeRangeLabel = timeRangeLabel
+                stateLabel = label,
+                timeRangeLabel = timeRangeLabel,
+                displayStateKey = if (isRecovered) "recovered" else "completed"
+            )
+        }
+
+        if (isPartial) {
+            return DerivedBlockStateInfo(
+                canonicalState = CanonicalBlockState.COMPLETED,
+                isPaused = false,
+                isCurrentWindow = false,
+                isNext = false,
+                isLate = false,
+                startMinute = startMinute,
+                endMinute = unwrappedEnd,
+                durationMinutes = durationMinutes,
+                stateLabel = "Partial",
+                timeRangeLabel = timeRangeLabel,
+                displayStateKey = "partial"
+            )
+        }
+
+        if (isRetired) {
+            return DerivedBlockStateInfo(
+                canonicalState = CanonicalBlockState.SKIPPED,
+                isPaused = false,
+                isCurrentWindow = false,
+                isNext = false,
+                isLate = false,
+                startMinute = startMinute,
+                endMinute = unwrappedEnd,
+                durationMinutes = durationMinutes,
+                stateLabel = "Retired",
+                timeRangeLabel = timeRangeLabel,
+                displayStateKey = "retired"
+            )
+        }
+
+        if (isCancelled) {
+            return DerivedBlockStateInfo(
+                canonicalState = CanonicalBlockState.SKIPPED,
+                isPaused = false,
+                isCurrentWindow = false,
+                isNext = false,
+                isLate = false,
+                startMinute = startMinute,
+                endMinute = unwrappedEnd,
+                durationMinutes = durationMinutes,
+                stateLabel = "Cancelled",
+                timeRangeLabel = timeRangeLabel,
+                displayStateKey = "cancelled"
             )
         }
 
@@ -322,14 +434,15 @@ object TimeBlockLifecycleEngine {
                 isNext = false,
                 isLate = false,
                 startMinute = startMinute,
-                endMinute = endMinute,
+                endMinute = unwrappedEnd,
                 durationMinutes = durationMinutes,
                 stateLabel = "Skipped",
-                timeRangeLabel = timeRangeLabel
+                timeRangeLabel = timeRangeLabel,
+                displayStateKey = "cancelled"
             )
         }
 
-        if (!hasScheduleSlot) {
+        if (!hasTimelinePlacement) {
             return DerivedBlockStateInfo(
                 canonicalState = CanonicalBlockState.UNSCHEDULED,
                 isPaused = isPaused,
@@ -339,17 +452,30 @@ object TimeBlockLifecycleEngine {
                 startMinute = 0,
                 endMinute = 0,
                 durationMinutes = durationMinutes,
-                stateLabel = if (isPaused) "Unscheduled · Paused" else "Unscheduled",
-                timeRangeLabel = "No time set"
+                stateLabel = when {
+                    isPaused -> "Paused · Flexible"
+                    hasFlexWindow -> "Flexible window"
+                    else -> "Unscheduled"
+                },
+                timeRangeLabel = if (hasFlexWindow) timeRangeLabel else "No time set",
+                displayStateKey = when {
+                    isPaused -> "paused"
+                    hasFlexWindow -> "flexible"
+                    else -> "flexible"
+                }
             )
         }
 
-        val isInTimeWindow = isToday && nowMinutes in startMinute until endMinute
+        val isInTimeWindow = !hasFlexWindow && isToday && nowMinutes in startMinute until unwrappedEnd
         val isExplicitlyActive = task.status == "inProgress" && !isPaused
-        val isPastScheduledEnd = (isToday && nowMinutes >= endMinute) || isPastDay
+        val isPastScheduledEnd = (isToday && nowMinutes >= unwrappedEnd) || isPastDay
 
         if (isExplicitlyActive || (isInTimeWindow && !isPaused)) {
-            val activeLabel = if (isExplicitlyActive && !isInTimeWindow) "Active · Timer running" else "Active"
+            val activeLabel = when {
+                isRecovered && isExplicitlyActive -> "Active · Recovery"
+                isExplicitlyActive && !isInTimeWindow -> "Active · Timer running"
+                else -> "Active"
+            }
             return DerivedBlockStateInfo(
                 canonicalState = CanonicalBlockState.ACTIVE,
                 isPaused = false,
@@ -357,14 +483,15 @@ object TimeBlockLifecycleEngine {
                 isNext = false,
                 isLate = false,
                 startMinute = startMinute,
-                endMinute = endMinute,
+                endMinute = unwrappedEnd,
                 durationMinutes = durationMinutes,
                 stateLabel = activeLabel,
-                timeRangeLabel = timeRangeLabel
+                timeRangeLabel = timeRangeLabel,
+                displayStateKey = "active"
             )
         }
 
-        if (isPastScheduledEnd) {
+        if (isPastScheduledEnd && !hasFlexWindow) {
             return DerivedBlockStateInfo(
                 canonicalState = CanonicalBlockState.MISSED,
                 isPaused = isPaused,
@@ -372,13 +499,23 @@ object TimeBlockLifecycleEngine {
                 isNext = false,
                 isLate = true,
                 startMinute = startMinute,
-                endMinute = endMinute,
+                endMinute = unwrappedEnd,
                 durationMinutes = durationMinutes,
-                stateLabel = if (isPaused) "Missed · Paused" else "Missed",
-                timeRangeLabel = timeRangeLabel
+                stateLabel = when {
+                    isInterrupted -> "Interrupted"
+                    isPaused -> "Missed · Paused"
+                    else -> "Missed"
+                },
+                timeRangeLabel = timeRangeLabel,
+                displayStateKey = when {
+                    isInterrupted -> "interrupted"
+                    isPaused -> "paused"
+                    else -> "missed"
+                }
             )
         }
 
+        val isReadyNow = isToday && !hasFlexWindow && !isPaused && (startMinute - nowMinutes) in 0..15
         return DerivedBlockStateInfo(
             canonicalState = CanonicalBlockState.SCHEDULED,
             isPaused = isPaused,
@@ -386,10 +523,25 @@ object TimeBlockLifecycleEngine {
             isNext = false,
             isLate = false,
             startMinute = startMinute,
-            endMinute = endMinute,
+            endMinute = unwrappedEnd,
             durationMinutes = durationMinutes,
-            stateLabel = if (isPaused) "Scheduled · Paused" else "Scheduled",
-            timeRangeLabel = timeRangeLabel
+            stateLabel = when {
+                isInterrupted -> "Interrupted"
+                isPaused -> "Paused"
+                hasFlexWindow -> "Flexible window"
+                isRecovered -> "Recovered"
+                isReadyNow -> "Ready"
+                else -> "Planned"
+            },
+            timeRangeLabel = timeRangeLabel,
+            displayStateKey = when {
+                isInterrupted -> "interrupted"
+                isPaused -> "paused"
+                hasFlexWindow -> "flexible"
+                isRecovered -> "recovered"
+                isReadyNow -> "ready"
+                else -> "planned"
+            }
         )
     }
 
@@ -460,16 +612,23 @@ object TimeBlockLifecycleEngine {
         selectedDate: String = DateTimeUtils.todayStr(),
         todayStr: String = DateTimeUtils.todayStr(),
         nowMinutes: Int = DateTimeUtils.parseTimeMinutes(DateTimeUtils.nowTimeStr()),
-        lowEnergyMode: Boolean = false
+        lowEnergyMode: Boolean = false,
+        settings: TimeBlockingSettings? = null
     ): HierarchicalDayTimeline {
         val isToday = selectedDate == todayStr
         val isPastDay = selectedDate < todayStr
 
         val dayTasks = tasks.filter { (it.date.ifBlank { selectedDate }) == selectedDate }
-        val scheduledRaw = TimeBlockingEngine.sortTimeBlockTasksChronologically(
-            dayTasks.filter { it.inTimeline && it.scheduledTime.isNotBlank() }
-        )
-        val unscheduledRaw = dayTasks.filter { !it.inTimeline || it.scheduledTime.isBlank() }
+        val scheduledRaw = dayTasks.filter {
+            (it.inTimeline && it.scheduledTime.isNotBlank()) ||
+                (it.inTimeline && it.isFlexible == true && !it.windowStart.isNullOrBlank())
+        }.sortedBy {
+            val keyTime = if (it.isFlexible == true && !it.windowStart.isNullOrBlank()) it.windowStart else it.scheduledTime
+            DateTimeUtils.parseTimeMinutes(keyTime.ifBlank { "09:00" })
+        }
+        val unscheduledRaw = dayTasks.filter {
+            !it.inTimeline || (it.scheduledTime.isBlank() && !(it.isFlexible == true && !it.windowStart.isNullOrBlank()))
+        }
 
         val scheduledDerived = scheduledRaw.map { block ->
             UnscheduledAgendaItem(
@@ -558,7 +717,7 @@ object TimeBlockLifecycleEngine {
             .map { key ->
                 DayPeriodGroup(
                     key = key,
-                    label = key.label,
+                    label = resolveChapterLabel(key, settings),
                     entries = timelineEntries.filter { it.period == key }
                 )
             }
@@ -1094,4 +1253,944 @@ object TimeBlockLifecycleEngine {
             accessibilityHint = "Skip without guilt or cascading changes"
         )
     )
+
+    // === SLICE 2: PAST-TIME LOGGING PURE DOMAIN HELPERS ===
+
+    private val ISO_DATE_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
+
+    val PAST_TIME_PRECISIONS = setOf("exact", "approximate")
+    val PAST_TIME_PERIODS = setOf("morning", "afternoon", "evening", "night", "anytime")
+    val PAST_TIME_ORIGINS = setOf("planned", "unscheduled", "existing_task")
+    val PAST_TIME_OUTCOMES = setOf(
+        "completed",
+        "partly_done",
+        "interrupted",
+        "overran",
+        "blocked",
+        "replaced",
+        "abandoned"
+    )
+    val DEFAULT_FRICTION_TAGS = listOf(
+        "distraction" to "Distraction",
+        "fatigue" to "Low energy",
+        "urgent_request" to "Urgent request",
+        "unclear_scope" to "Unclear scope",
+        "overestimated" to "Underestimated time",
+        "context_switch" to "Context switch"
+    )
+    const val MAX_PAST_TIME_EDIT_HISTORY = 20
+
+    data class PastTimeLogDraft(
+        val existingLogId: String? = null,
+        val date: String = "",
+        val title: String = "",
+        val category: String = "admin",
+        val timePrecision: String = "approximate",
+        val startTime: String = "",
+        val endTime: String = "",
+        val timePeriod: String = "anytime",
+        val durationMinutes: Int = 30,
+        val origin: String = "unscheduled",
+        val linkedBlockId: String? = null,
+        val linkedTaskId: String? = null,
+        val whatWasDone: String? = null,
+        val outcome: String = "completed",
+        val partialCompletionPercent: Int? = null,
+        val interrupted: Boolean = false,
+        val frictionTags: List<String> = emptyList(),
+        val frictionReason: String? = null,
+        val nextAdjustment: String? = null,
+        val notes: String? = null,
+        val energyBefore: String? = null,
+        val energyAfter: String? = null
+    )
+
+    data class PastTimeLinkResolution(
+        val origin: String,
+        val displayLabel: String,
+        val isOrphaned: Boolean
+    )
+
+    fun isValidHHMM(raw: String?): Boolean {
+        return !raw.isNullOrBlank() && HH_MM_REGEX.matches(raw.trim())
+    }
+
+    fun formatPastTimePeriodLabel(period: String?): String = when (period?.trim()?.lowercase()) {
+        "morning" -> "Morning"
+        "afternoon" -> "Afternoon"
+        "evening" -> "Evening"
+        "night" -> "Night"
+        else -> "Anytime"
+    }
+
+    fun formatPastTimeOutcomeLabel(outcome: String?): String = when (outcome?.trim()?.lowercase()) {
+        "completed" -> "Completed"
+        "partly_done" -> "Partly done"
+        "interrupted" -> "Interrupted"
+        "overran" -> "Overran"
+        "blocked" -> "Blocked"
+        "replaced" -> "Replaced"
+        "abandoned" -> "Abandoned"
+        else -> "Logged"
+    }
+
+    fun formatPastTimeOriginLabel(origin: String?): String = when (origin?.trim()?.lowercase()) {
+        "planned" -> "Planned block"
+        "existing_task" -> "Existing task"
+        else -> "Unscheduled"
+    }
+
+    fun formatPastTimeWindowLabel(log: UnplannedTimeLog): String {
+        val isApprox = log.timePrecision == "approximate" || !isValidHHMM(log.startTime)
+        return if (!isApprox && isValidHHMM(log.endTime)) {
+            "${log.startTime.trim()}–${log.endTime.trim()}"
+        } else if (!isApprox) {
+            "${log.startTime.trim()} (~${max(5, log.durationMinutes)}m)"
+        } else {
+            "~${formatPastTimePeriodLabel(log.timePeriod)} (~${max(5, log.durationMinutes)}m)"
+        }
+    }
+
+    fun validatePastTimeLogDraft(draft: PastTimeLogDraft): String? {
+        if (draft.title.trim().isEmpty()) {
+            return "Enter what you worked on before saving."
+        }
+        if (draft.durationMinutes !in 5..1440) {
+            return "Duration must be between 5 and 1,440 minutes."
+        }
+        val precision = draft.timePrecision.trim().lowercase()
+        if (precision == "exact") {
+            val cleanStart = draft.startTime.trim()
+            val cleanEnd = draft.endTime.trim()
+            if (!isValidHHMM(cleanStart)) {
+                return "Enter a valid start time in HH:mm format (or switch to Approximate)."
+            }
+            if (cleanEnd.isNotEmpty() && !isValidHHMM(cleanEnd)) {
+                return "Enter a valid end time in HH:mm format."
+            }
+            if (cleanEnd.isNotEmpty()) {
+                val startM = DateTimeUtils.parseTimeMinutes(cleanStart)
+                val endM = DateTimeUtils.parseTimeMinutes(cleanEnd)
+                if (endM <= startM) {
+                    return "End time must be later than start time."
+                }
+            }
+        }
+        val partial = draft.partialCompletionPercent
+        if (partial != null && partial !in 0..100) {
+            return "Completion percentage must be between 0% and 100%."
+        }
+        return null
+    }
+
+    fun normalizePastTimeLog(
+        log: UnplannedTimeLog,
+        todayStr: String = DateTimeUtils.todayStr(),
+        fallbackId: String? = null
+    ): UnplannedTimeLog {
+        val cleanId = log.id.trim().ifBlank { fallbackId ?: "upl_norm" }
+        val cleanDate = log.date.trim().takeIf { ISO_DATE_REGEX.matches(it) } ?: todayStr
+        val cleanTitle = log.title.trim().ifBlank { "Past session" }
+        val cleanCategory = log.category.trim().ifBlank { "admin" }
+        val requestedPrecision = log.timePrecision?.trim()?.lowercase()
+        val hasValidStart = isValidHHMM(log.startTime)
+
+        val resolvedPrecision = when (requestedPrecision) {
+            "exact" -> if (hasValidStart) "exact" else "approximate"
+            "approximate" -> "approximate"
+            else -> if (hasValidStart) "exact" else "approximate"
+        }
+
+        val normalizedPeriod = log.timePeriod?.trim()?.lowercase()?.takeIf { it in PAST_TIME_PERIODS }
+        val finalStart: String
+        val finalEnd: String
+        val finalDuration: Int
+        val finalPeriod: String?
+        val finalHasConflict: Boolean?
+        val finalConflictDetails: String?
+
+        if (resolvedPrecision == "approximate") {
+            finalStart = ""
+            finalEnd = ""
+            finalDuration = (if (log.durationMinutes > 0) log.durationMinutes else 30).coerceIn(5, 1440)
+            finalPeriod = normalizedPeriod ?: "anytime"
+            finalHasConflict = false
+            finalConflictDetails = null
+        } else {
+            val cleanStart = log.startTime.trim()
+            val startM = DateTimeUtils.parseTimeMinutes(cleanStart)
+            val cleanEndRaw = log.endTime.trim()
+            if (isValidHHMM(cleanEndRaw) && DateTimeUtils.parseTimeMinutes(cleanEndRaw) > startM) {
+                val endM = DateTimeUtils.parseTimeMinutes(cleanEndRaw)
+                finalStart = cleanStart
+                finalEnd = cleanEndRaw
+                finalDuration = if (log.durationMinutes in 5..1440) {
+                    log.durationMinutes
+                } else {
+                    (endM - startM).coerceIn(5, 1440)
+                }
+            } else {
+                finalDuration = (if (log.durationMinutes > 0) log.durationMinutes else 30).coerceIn(5, 1440)
+                finalStart = cleanStart
+                finalEnd = formatMinutesToHHMM(min(23 * 60 + 59, startM + finalDuration))
+            }
+            finalPeriod = normalizedPeriod
+            finalHasConflict = log.hasConflictWithPlanned
+            finalConflictDetails = log.conflictDetails?.trim()?.takeIf { it.isNotEmpty() }
+        }
+
+        val resolvedOrigin = log.origin?.trim()?.lowercase()?.takeIf { it in PAST_TIME_ORIGINS }
+            ?: when {
+                !log.linkedBlockId.isNullOrBlank() -> "planned"
+                !log.linkedTaskId.isNullOrBlank() -> "existing_task"
+                else -> "unscheduled"
+            }
+
+        val resolvedOutcome = log.outcome?.trim()?.lowercase()?.takeIf { it in PAST_TIME_OUTCOMES }
+        val resolvedPartial = log.partialCompletionPercent?.coerceIn(0, 100)
+        val resolvedTags = log.frictionTags
+            .orEmpty()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .takeIf { it.isNotEmpty() }
+        val resolvedHistory = log.editHistory
+            .orEmpty()
+            .takeLast(MAX_PAST_TIME_EDIT_HISTORY)
+            .takeIf { it.isNotEmpty() }
+
+        return log.copy(
+            id = cleanId,
+            date = cleanDate,
+            startTime = finalStart,
+            endTime = finalEnd,
+            durationMinutes = finalDuration,
+            title = cleanTitle,
+            category = cleanCategory,
+            notes = log.notes?.trim()?.takeIf { it.isNotEmpty() },
+            hasConflictWithPlanned = finalHasConflict,
+            conflictDetails = finalConflictDetails,
+            timePrecision = resolvedPrecision,
+            timePeriod = finalPeriod,
+            origin = resolvedOrigin,
+            linkedBlockId = if (resolvedOrigin == "planned") log.linkedBlockId?.trim()?.takeIf { it.isNotEmpty() } else null,
+            linkedTaskId = if (resolvedOrigin == "existing_task") log.linkedTaskId?.trim()?.takeIf { it.isNotEmpty() } else null,
+            whatWasDone = log.whatWasDone?.trim()?.takeIf { it.isNotEmpty() },
+            outcome = resolvedOutcome,
+            partialCompletionPercent = resolvedPartial,
+            interrupted = log.interrupted,
+            frictionTags = resolvedTags,
+            frictionReason = log.frictionReason?.trim()?.takeIf { it.isNotEmpty() },
+            nextAdjustment = log.nextAdjustment?.trim()?.takeIf { it.isNotEmpty() },
+            updatedAt = log.updatedAt?.trim()?.takeIf { it.isNotEmpty() },
+            editHistory = resolvedHistory,
+            energyBefore = log.energyBefore?.trim()?.lowercase()?.takeIf { it in setOf("low", "steady", "high", "prefer_not_to_say") },
+            energyAfter = log.energyAfter?.trim()?.lowercase()?.takeIf { it in setOf("low", "steady", "high", "prefer_not_to_say") }
+        )
+    }
+
+    fun normalizePastTimeLogs(
+        logs: List<UnplannedTimeLog>,
+        todayStr: String = DateTimeUtils.todayStr()
+    ): List<UnplannedTimeLog> {
+        if (logs.isEmpty()) return emptyList()
+        val byId = LinkedHashMap<String, UnplannedTimeLog>(logs.size)
+        logs.forEachIndexed { index, raw ->
+            val norm = normalizePastTimeLog(
+                log = raw,
+                todayStr = todayStr,
+                fallbackId = "upl_legacy_$index"
+            )
+            val existing = byId[norm.id]
+            if (existing == null) {
+                byId[norm.id] = norm
+            } else {
+                val existingStamp = existing.updatedAt ?: existing.createdAt
+                val candidateStamp = norm.updatedAt ?: norm.createdAt
+                if (candidateStamp > existingStamp) {
+                    byId[norm.id] = norm
+                }
+            }
+        }
+        return byId.values.toList()
+    }
+
+    fun upsertPastTimeLog(
+        existingLogs: List<UnplannedTimeLog>,
+        draft: PastTimeLogDraft,
+        plannedTasks: List<TimeBlockTask>,
+        todayStr: String = DateTimeUtils.todayStr(),
+        nowIso: String,
+        nowMs: Long
+    ): Pair<List<UnplannedTimeLog>, UnplannedTimeLog> {
+        val precision = if (draft.timePrecision.trim().lowercase() == "exact" && isValidHHMM(draft.startTime)) {
+            "exact"
+        } else {
+            "approximate"
+        }
+
+        val resolvedDuration = if (precision == "exact") {
+            val sMin = DateTimeUtils.parseTimeMinutes(draft.startTime.trim())
+            val endClean = draft.endTime.trim()
+            if (isValidHHMM(endClean) && DateTimeUtils.parseTimeMinutes(endClean) > sMin) {
+                if (draft.durationMinutes in 5..1440) draft.durationMinutes else (DateTimeUtils.parseTimeMinutes(endClean) - sMin).coerceIn(5, 1440)
+            } else {
+                draft.durationMinutes.coerceIn(5, 1440)
+            }
+        } else {
+            draft.durationMinutes.coerceIn(5, 1440)
+        }
+
+        val resolvedStart = if (precision == "exact") draft.startTime.trim() else ""
+        val resolvedEnd = if (precision == "exact") {
+            val sMin = DateTimeUtils.parseTimeMinutes(resolvedStart)
+            val endClean = draft.endTime.trim()
+            if (isValidHHMM(endClean) && DateTimeUtils.parseTimeMinutes(endClean) > sMin) {
+                endClean
+            } else {
+                formatMinutesToHHMM(min(23 * 60 + 59, sMin + resolvedDuration))
+            }
+        } else {
+            ""
+        }
+
+        val overlap = if (precision == "exact") {
+            TimeBlockingEngine.checkUnplannedTimeOverlap(
+                date = draft.date.ifBlank { todayStr },
+                startTime = resolvedStart,
+                endTime = resolvedEnd,
+                durationMinutes = resolvedDuration,
+                plannedTasks = plannedTasks
+            )
+        } else {
+            null
+        }
+
+        val normalizedOrigin = draft.origin.trim().lowercase().takeIf { it in PAST_TIME_ORIGINS } ?: "unscheduled"
+        val normalizedOutcome = draft.outcome.trim().lowercase().takeIf { it in PAST_TIME_OUTCOMES } ?: "completed"
+        val partialPct = if (normalizedOutcome == "partly_done" || normalizedOutcome == "interrupted") {
+            draft.partialCompletionPercent?.coerceIn(0, 100)
+        } else {
+            null
+        }
+
+        val existing = draft.existingLogId?.let { id -> existingLogs.firstOrNull { it.id == id } }
+        val logId = existing?.id ?: run {
+            var candidate = "upl_$nowMs"
+            val existingIds = existingLogs.mapTo(mutableSetOf()) { it.id }
+            var suffix = 1
+            while (candidate in existingIds) {
+                candidate = "upl_${nowMs}_$suffix"
+                suffix++
+            }
+            candidate
+        }
+
+        val nextHistory = if (existing != null) {
+            val changes = mutableListOf<String>()
+            if (existing.durationMinutes != resolvedDuration) {
+                changes.add("duration ${existing.durationMinutes}m → ${resolvedDuration}m")
+            }
+            if ((existing.outcome ?: "") != normalizedOutcome) {
+                changes.add("outcome ${formatPastTimeOutcomeLabel(existing.outcome)} → ${formatPastTimeOutcomeLabel(normalizedOutcome)}")
+            }
+            val prevWindow = formatPastTimeWindowLabel(existing)
+            val nextPeriodVal = if (precision == "approximate") draft.timePeriod.ifBlank { "anytime" } else null
+            val nextPreview = UnplannedTimeLog(
+                startTime = resolvedStart,
+                endTime = resolvedEnd,
+                durationMinutes = resolvedDuration,
+                timePrecision = precision,
+                timePeriod = nextPeriodVal
+            )
+            val nextWindow = formatPastTimeWindowLabel(nextPreview)
+            if (prevWindow != nextWindow) {
+                changes.add("window $prevWindow → $nextWindow")
+            }
+            if (existing.title.trim() != draft.title.trim()) {
+                changes.add("title updated")
+            }
+            val summary = if (changes.isNotEmpty()) changes.joinToString("; ") else "Edited past log details"
+            val entry = PastTimeEditEntry(
+                editedAt = nowIso,
+                summary = summary,
+                previousDurationMinutes = existing.durationMinutes,
+                previousOutcome = existing.outcome
+            )
+            (existing.editHistory.orEmpty() + entry).takeLast(MAX_PAST_TIME_EDIT_HISTORY)
+        } else {
+            null
+        }
+
+        val built = normalizePastTimeLog(
+            UnplannedTimeLog(
+                id = logId,
+                date = draft.date.ifBlank { todayStr },
+                startTime = resolvedStart,
+                endTime = resolvedEnd,
+                durationMinutes = resolvedDuration,
+                title = draft.title.trim(),
+                category = draft.category.ifBlank { "admin" },
+                notes = draft.notes?.trim()?.takeIf { it.isNotEmpty() },
+                createdAt = existing?.createdAt?.ifBlank { nowIso } ?: nowIso,
+                hasConflictWithPlanned = if (precision == "exact") overlap?.hasOverlap == true else false,
+                conflictDetails = if (precision == "exact") overlap?.conflictDetails?.takeIf { it.isNotEmpty() } else null,
+                timePrecision = precision,
+                timePeriod = if (precision == "approximate") draft.timePeriod.trim().lowercase().takeIf { it in PAST_TIME_PERIODS } ?: "anytime" else null,
+                origin = normalizedOrigin,
+                linkedBlockId = if (normalizedOrigin == "planned") draft.linkedBlockId?.takeIf { it.isNotBlank() } else null,
+                linkedTaskId = if (normalizedOrigin == "existing_task") draft.linkedTaskId?.takeIf { it.isNotBlank() } else null,
+                whatWasDone = draft.whatWasDone?.trim()?.takeIf { it.isNotEmpty() },
+                outcome = normalizedOutcome,
+                partialCompletionPercent = partialPct,
+                interrupted = draft.interrupted || normalizedOutcome == "interrupted" || draft.frictionTags.isNotEmpty() || !draft.frictionReason.isNullOrBlank(),
+                frictionTags = draft.frictionTags.map { it.trim() }.filter { it.isNotEmpty() }.distinct().takeIf { it.isNotEmpty() },
+                frictionReason = draft.frictionReason?.trim()?.takeIf { it.isNotEmpty() },
+                nextAdjustment = draft.nextAdjustment?.trim()?.takeIf { it.isNotEmpty() },
+                updatedAt = if (existing != null) nowIso else null,
+                editHistory = nextHistory,
+                energyBefore = draft.energyBefore?.trim()?.lowercase()?.takeIf { it in setOf("low", "steady", "high", "prefer_not_to_say") },
+                energyAfter = draft.energyAfter?.trim()?.lowercase()?.takeIf { it in setOf("low", "steady", "high", "prefer_not_to_say") }
+            ),
+            todayStr = todayStr
+        )
+
+        val updatedList = if (existing != null) {
+            existingLogs.map { if (it.id == existing.id) built else it }
+        } else {
+            listOf(built) + existingLogs
+        }
+        return updatedList to built
+    }
+
+    fun resolvePastTimeLinkStatus(
+        log: UnplannedTimeLog,
+        blocks: List<TimeBlockTask>,
+        tasks: List<ConnectedTask> = emptyList(),
+        nodes: List<NodeItem> = emptyList()
+    ): PastTimeLinkResolution {
+        val origin = log.origin?.trim()?.lowercase()
+            ?: when {
+                !log.linkedBlockId.isNullOrBlank() -> "planned"
+                !log.linkedTaskId.isNullOrBlank() -> "existing_task"
+                else -> "unscheduled"
+            }
+
+        return when (origin) {
+            "planned" -> {
+                val blockId = log.linkedBlockId
+                if (blockId.isNullOrBlank()) {
+                    PastTimeLinkResolution(origin, "Planned block", isOrphaned = false)
+                } else {
+                    val found = blocks.firstOrNull { it.id == blockId }
+                    if (found != null) {
+                        val timeHint = found.scheduledTime.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
+                        PastTimeLinkResolution(origin, "Planned: ${found.title}$timeHint", isOrphaned = false)
+                    } else {
+                        PastTimeLinkResolution(origin, "Original item removed", isOrphaned = true)
+                    }
+                }
+            }
+            "existing_task" -> {
+                val taskId = log.linkedTaskId
+                if (taskId.isNullOrBlank()) {
+                    PastTimeLinkResolution(origin, "Existing task", isOrphaned = false)
+                } else {
+                    val foundTask = tasks.firstOrNull { it.id == taskId }
+                    val foundBlock = blocks.firstOrNull { it.id == taskId }
+                    val foundNode = nodes.firstOrNull { it.id == taskId }
+                    val label = foundTask?.title ?: foundBlock?.title ?: foundNode?.n
+                    if (!label.isNullOrBlank()) {
+                        PastTimeLinkResolution(origin, "Task: $label", isOrphaned = false)
+                    } else {
+                        PastTimeLinkResolution(origin, "Original item removed", isOrphaned = true)
+                    }
+                }
+            }
+            else -> PastTimeLinkResolution("unscheduled", "Unscheduled", isOrphaned = false)
+        }
+    }
+
+    // === COMPLETE TIME BLOCKING HELPERS: CONFLICTS, WAVE/DIAL PROJECTION, FUTURE PLANNING, BUFFER & RECOVERY ===
+
+    data class BlockConflictReport(
+        val hasOverlap: Boolean,
+        val hasBufferCollision: Boolean,
+        val directConflicts: List<TimeBlockTask>,
+        val bufferConflicts: List<TimeBlockTask>,
+        val explanation: String
+    )
+
+    data class DialArcSlice(
+        val blockId: String,
+        val title: String,
+        val startMinuteInDay: Int, // 0..1439
+        val endMinuteInDay: Int, // 1..1440
+        val startAngleDeg: Float,
+        val sweepAngleDeg: Float,
+        val displayStateKey: String,
+        val stateLabel: String,
+        val timeRangeLabel: String,
+        val isFlexible: Boolean,
+        val isMidnightContinuation: Boolean,
+        val isProtectedRecovery: Boolean,
+        val categoryColorHex: String?,
+        val accessibleDescription: String
+    )
+
+    data class WaveDialDayProjection(
+        val selectedDate: String,
+        val timeline: HierarchicalDayTimeline,
+        val dialSlices: List<DialArcSlice>,
+        val currentMinuteInDay: Int,
+        val activeCountdownLabel: String?
+    )
+
+    fun detectBlockDraftConflicts(
+        tasks: List<TimeBlockTask>,
+        candidateDate: String,
+        candidateStartTime: String,
+        candidateDurationMinutes: Int,
+        candidateBufferMinutes: Int = 0,
+        excludeBlockId: String? = null
+    ): BlockConflictReport {
+        if (!isValidHHMM(candidateStartTime) || candidateDurationMinutes <= 0) {
+            return BlockConflictReport(false, false, emptyList(), emptyList(), "")
+        }
+        val candStart = DateTimeUtils.parseTimeMinutes(candidateStartTime.trim())
+        val candEnd = candStart + max(5, candidateDurationMinutes)
+        val candBufferedEnd = candEnd + max(0, candidateBufferMinutes)
+
+        val direct = mutableListOf<TimeBlockTask>()
+        val bufferHits = mutableListOf<TimeBlockTask>()
+
+        val prevDate = DateTimeUtils.addDays(candidateDate, -1)
+
+        tasks.forEach { other ->
+            if (other.id == excludeBlockId) return@forEach
+            if (!other.inTimeline || other.isFlexible == true) return@forEach
+            if (other.status in setOf("skipped", "cancelled", "retired")) return@forEach
+            if (!isValidHHMM(other.scheduledTime)) return@forEach
+
+            val otherStartRaw = DateTimeUtils.parseTimeMinutes(other.scheduledTime)
+            val otherDur = getBlockDurationMinutes(other)
+            val otherEndRaw = other.plannedEndTime?.takeIf { isValidHHMM(it) }?.let {
+                val parsed = DateTimeUtils.parseTimeMinutes(it)
+                if (parsed <= otherStartRaw) parsed + 1440 else parsed
+            } ?: (otherStartRaw + otherDur)
+            val otherBufferedEnd = otherEndRaw + max(0, other.bufferMinutes ?: 0)
+
+            val intervalOnTarget: Pair<Int, Int>? = when (other.date) {
+                candidateDate -> otherStartRaw to otherEndRaw
+                prevDate -> if (otherEndRaw > 1440) 0 to (otherEndRaw - 1440) else null
+                else -> null
+            }
+            val bufferedIntervalOnTarget: Pair<Int, Int>? = when (other.date) {
+                candidateDate -> otherStartRaw to otherBufferedEnd
+                prevDate -> if (otherBufferedEnd > 1440) 0 to (otherBufferedEnd - 1440) else null
+                else -> null
+            }
+
+            if (intervalOnTarget != null) {
+                val (os, oe) = intervalOnTarget
+                if (candStart < oe && candEnd > os) {
+                    direct += other
+                    return@forEach
+                }
+            }
+            if (bufferedIntervalOnTarget != null) {
+                val (bs, be) = bufferedIntervalOnTarget
+                if (candStart < be && candBufferedEnd > bs) {
+                    bufferHits += other
+                }
+            }
+        }
+
+        val parts = mutableListOf<String>()
+        if (direct.isNotEmpty()) {
+            val desc = direct.joinToString(", ") { "${it.title} (${it.scheduledTime})" }
+            parts += "Overlaps $desc"
+        }
+        if (bufferHits.isNotEmpty()) {
+            val desc = bufferHits.joinToString(", ") { "${it.title} (${it.scheduledTime})" }
+            parts += "Touches transition buffer near $desc"
+        }
+        return BlockConflictReport(
+            hasOverlap = direct.isNotEmpty(),
+            hasBufferCollision = bufferHits.isNotEmpty(),
+            directConflicts = direct,
+            bufferConflicts = bufferHits,
+            explanation = parts.joinToString(" · ")
+        )
+    }
+
+    /**
+     * Builds the shared Wave + Radial Dial projection from the exact same authoritative block list.
+     * Supports midnight-crossing blocks by splitting startMin..1440 and 0..overflow on day boundary.
+     */
+    fun buildWaveAndDialProjection(
+        tasks: List<TimeBlockTask>,
+        selectedDate: String,
+        todayStr: String = DateTimeUtils.todayStr(),
+        nowMinutes: Int = DateTimeUtils.parseTimeMinutes(DateTimeUtils.nowTimeStr()),
+        lowEnergyMode: Boolean = false,
+        settings: TimeBlockingSettings? = null,
+        categoryMap: Map<String, CategoryTag> = emptyMap()
+    ): WaveDialDayProjection {
+        val timeline = buildHierarchicalDayTimeline(
+            tasks = tasks,
+            selectedDate = selectedDate,
+            todayStr = todayStr,
+            nowMinutes = nowMinutes,
+            lowEnergyMode = lowEnergyMode,
+            settings = settings
+        )
+
+        val dialSlices = mutableListOf<DialArcSlice>()
+
+        fun addSlicesForEntry(
+            block: TimeBlockTask,
+            derived: DerivedBlockStateInfo,
+            startMinInDay: Int,
+            endMinUnwrapped: Int,
+            isCont: Boolean
+        ) {
+            val safeStart = startMinInDay.coerceIn(0, 1439)
+            val safeEnd = endMinUnwrapped.coerceIn(safeStart + 5, 2880)
+            val colorHex = block.color?.takeIf { it.isNotBlank() } ?: categoryMap[block.category]?.hexColor
+            val flex = block.isFlexible == true
+
+            if (safeEnd <= 1440) {
+                val dur = max(5, safeEnd - safeStart)
+                val startDeg = -90f + (safeStart / 1440f) * 360f
+                val sweepDeg = max(4f, (dur / 1440f) * 360f)
+                dialSlices += DialArcSlice(
+                    blockId = block.id,
+                    title = block.title,
+                    startMinuteInDay = safeStart,
+                    endMinuteInDay = safeEnd,
+                    startAngleDeg = startDeg,
+                    sweepAngleDeg = sweepDeg,
+                    displayStateKey = derived.displayStateKey,
+                    stateLabel = derived.stateLabel,
+                    timeRangeLabel = derived.timeRangeLabel,
+                    isFlexible = flex,
+                    isMidnightContinuation = isCont,
+                    isProtectedRecovery = block.isProtectedRecovery == true || block.category == "recovery",
+                    categoryColorHex = colorHex,
+                    accessibleDescription = "${block.title}, ${derived.stateLabel}, ${derived.timeRangeLabel}, ${derived.durationMinutes} minutes"
+                )
+            } else {
+                // First segment: startMin..1440
+                val firstDur = max(5, 1440 - safeStart)
+                val firstStartDeg = -90f + (safeStart / 1440f) * 360f
+                val firstSweep = max(4f, (firstDur / 1440f) * 360f)
+                dialSlices += DialArcSlice(
+                    blockId = block.id,
+                    title = block.title,
+                    startMinuteInDay = safeStart,
+                    endMinuteInDay = 1440,
+                    startAngleDeg = firstStartDeg,
+                    sweepAngleDeg = firstSweep,
+                    displayStateKey = derived.displayStateKey,
+                    stateLabel = derived.stateLabel,
+                    timeRangeLabel = derived.timeRangeLabel,
+                    isFlexible = flex,
+                    isMidnightContinuation = false,
+                    isProtectedRecovery = block.isProtectedRecovery == true || block.category == "recovery",
+                    categoryColorHex = colorHex,
+                    accessibleDescription = "${block.title} (part 1 through midnight), ${derived.timeRangeLabel}"
+                )
+                // Midnight overflow segment: 0..(safeEnd - 1440)
+                val overflowEnd = (safeEnd - 1440).coerceIn(5, 1435)
+                dialSlices += DialArcSlice(
+                    blockId = block.id,
+                    title = "${block.title} (after midnight)",
+                    startMinuteInDay = 0,
+                    endMinuteInDay = overflowEnd,
+                    startAngleDeg = -90f,
+                    sweepAngleDeg = max(4f, (overflowEnd / 1440f) * 360f),
+                    displayStateKey = derived.displayStateKey,
+                    stateLabel = derived.stateLabel,
+                    timeRangeLabel = derived.timeRangeLabel,
+                    isFlexible = flex,
+                    isMidnightContinuation = true,
+                    isProtectedRecovery = block.isProtectedRecovery == true || block.category == "recovery",
+                    categoryColorHex = colorHex,
+                    accessibleDescription = "${block.title} (continuation past midnight), ${derived.timeRangeLabel}"
+                )
+            }
+        }
+
+        timeline.timelineEntries.forEach { entry ->
+            addSlicesForEntry(
+                block = entry.block,
+                derived = entry.derived,
+                startMinInDay = entry.derived.startMinute,
+                endMinUnwrapped = entry.derived.endMinute,
+                isCont = false
+            )
+        }
+
+        // Also include previous day's midnight-crossing blocks spilling into selectedDate
+        val prevDate = DateTimeUtils.addDays(selectedDate, -1)
+        tasks.filter {
+            it.date == prevDate &&
+                it.inTimeline &&
+                it.isFlexible != true &&
+                it.status !in setOf("skipped", "cancelled", "retired") &&
+                isValidHHMM(it.scheduledTime)
+        }.forEach { prevBlock ->
+            val derivedPrev = deriveCanonicalBlockState(prevBlock, todayStr, prevDate, nowMinutes)
+            if (derivedPrev.endMinute > 1440) {
+                val overflowEnd = (derivedPrev.endMinute - 1440).coerceIn(5, 1435)
+                addSlicesForEntry(
+                    block = prevBlock,
+                    derived = derivedPrev,
+                    startMinInDay = 0,
+                    endMinUnwrapped = overflowEnd,
+                    isCont = true
+                )
+            }
+        }
+
+        val activeCountdownLabel = timeline.focalBlock?.let { focal ->
+            val elapsed = computePlannedVsElapsed(focal.block, nowMinutes, selectedDate == todayStr)
+            if (focal.derived.canonicalState == CanonicalBlockState.ACTIVE) {
+                "${elapsed.remainingMinutes}m left of ${elapsed.plannedMinutes}m"
+            } else {
+                "${focal.derived.timeRangeLabel} · ${focal.derived.durationMinutes}m"
+            }
+        }
+
+        return WaveDialDayProjection(
+            selectedDate = selectedDate,
+            timeline = timeline,
+            dialSlices = dialSlices,
+            currentMinuteInDay = nowMinutes.coerceIn(0, 1439),
+            activeCountdownLabel = activeCountdownLabel
+        )
+    }
+
+    fun resizeTimeBlock(
+        tasks: List<TimeBlockTask>,
+        blockId: String,
+        newDurationMinutes: Int
+    ): List<TimeBlockTask> {
+        val safeDur = newDurationMinutes.coerceIn(5, 480)
+        return tasks.map { t ->
+            if (t.id != blockId) t else {
+                val hasSlot = t.inTimeline && t.isFlexible != true && isValidHHMM(t.scheduledTime)
+                val nextEnd = if (hasSlot) DateTimeUtils.calculateEndTime(t.scheduledTime, safeDur) else t.plannedEndTime
+                t.copy(
+                    estimatedDurationMinutes = safeDur,
+                    actualDurationMinutes = safeDur,
+                    plannedEndTime = nextEnd
+                )
+            }
+        }
+    }
+
+    fun combineAdjacentBlocks(
+        tasks: List<TimeBlockTask>,
+        firstBlockId: String,
+        secondBlockId: String
+    ): List<TimeBlockTask> {
+        val first = tasks.firstOrNull { it.id == firstBlockId } ?: return tasks
+        val second = tasks.firstOrNull { it.id == secondBlockId } ?: return tasks
+        if (first.id == second.id) return tasks
+
+        val ordered = listOf(first, second).sortedBy {
+            DateTimeUtils.parseTimeMinutes(it.scheduledTime.ifBlank { "23:59" })
+        }
+        val lead = ordered[0]
+        val tail = ordered[1]
+        val combinedDuration = (getBlockDurationMinutes(lead) + getBlockDurationMinutes(tail)).coerceIn(5, 480)
+        val combinedTitle = if (lead.title.equals(tail.title, ignoreCase = true)) {
+            lead.title
+        } else {
+            "${lead.title} + ${tail.title}"
+        }
+        val combinedNotes = listOfNotNull(
+            lead.notes?.takeIf { it.isNotBlank() },
+            tail.notes?.takeIf { it.isNotBlank() }
+        ).joinToString(" | ").takeIf { it.isNotEmpty() }
+        val combinedEnd = if (lead.inTimeline && isValidHHMM(lead.scheduledTime)) {
+            DateTimeUtils.calculateEndTime(lead.scheduledTime, combinedDuration)
+        } else lead.plannedEndTime
+
+        val merged = lead.copy(
+            title = combinedTitle,
+            estimatedDurationMinutes = combinedDuration,
+            actualDurationMinutes = combinedDuration,
+            plannedEndTime = combinedEnd,
+            notes = combinedNotes,
+            bufferMinutes = tail.bufferMinutes ?: lead.bufferMinutes
+        )
+        return tasks.filterNot { it.id == tail.id }.map { if (it.id == merged.id) merged else it }
+    }
+
+    fun duplicateTimeBlock(
+        tasks: List<TimeBlockTask>,
+        blockId: String,
+        targetDate: String? = null,
+        nowMs: Long = System.currentTimeMillis()
+    ): List<TimeBlockTask> {
+        val source = tasks.firstOrNull { it.id == blockId } ?: return tasks
+        val destDate = targetDate?.takeIf { it.isNotBlank() } ?: source.date
+        val dup = source.copy(
+            id = "tb_${nowMs}_dup_${tasks.size + 1}",
+            date = destDate,
+            completed = false,
+            completedAt = null,
+            actualStartTime = null,
+            actualEndTime = null,
+            actualDurationMinutes = source.estimatedDurationMinutes,
+            status = "planned",
+            outcome = null,
+            checkInStatus = null,
+            checkInCompletedAt = null,
+            retiredAt = null,
+            adaptedFromBlockId = null
+        )
+        return TimeBlockingEngine.sortTimeBlockTasksChronologically(tasks + dup)
+    }
+
+    fun copyDayPlan(
+        tasks: List<TimeBlockTask>,
+        sourceDate: String,
+        targetDate: String,
+        includeCompleted: Boolean = true,
+        nowMs: Long = System.currentTimeMillis()
+    ): Pair<List<TimeBlockTask>, Int> {
+        if (sourceDate == targetDate) return tasks to 0
+        val sourceBlocks = tasks.filter {
+            it.date == sourceDate &&
+                it.status !in setOf("cancelled", "retired") &&
+                (includeCompleted || !it.completed)
+        }
+        if (sourceBlocks.isEmpty()) return tasks to 0
+        val existingSignatures = tasks.filter { it.date == targetDate }
+            .map { "${it.title.trim().lowercase()}|${it.scheduledTime.trim()}" }
+            .toMutableSet()
+
+        val additions = mutableListOf<TimeBlockTask>()
+        sourceBlocks.forEachIndexed { idx, src ->
+            val sig = "${src.title.trim().lowercase()}|${src.scheduledTime.trim()}"
+            if (existingSignatures.add(sig)) {
+                additions += src.copy(
+                    id = "tb_${nowMs}_cp_${idx}",
+                    date = targetDate,
+                    completed = false,
+                    completedAt = null,
+                    actualStartTime = null,
+                    actualEndTime = null,
+                    actualDurationMinutes = src.estimatedDurationMinutes,
+                    status = "planned",
+                    outcome = null,
+                    checkInStatus = null,
+                    checkInCompletedAt = null,
+                    retiredAt = null,
+                    adaptedFromBlockId = null
+                )
+            }
+        }
+        return TimeBlockingEngine.sortTimeBlockTasksChronologically(tasks + additions) to additions.size
+    }
+
+    /**
+     * Records a non-destructive recovery adaptation as a new block linked to [sourceBlockId]
+     * so original planned data is never silently overwritten.
+     */
+    fun createRecoveryAdaptationBlock(
+        tasks: List<TimeBlockTask>,
+        sourceBlockId: String,
+        useMinimumVariant: Boolean = true,
+        nowTimeStr: String = DateTimeUtils.nowTimeStr(),
+        todayStr: String = DateTimeUtils.todayStr(),
+        nowMs: Long = System.currentTimeMillis()
+    ): Pair<List<TimeBlockTask>, TimeBlockTask?> {
+        val source = tasks.firstOrNull { it.id == sourceBlockId } ?: return tasks to null
+        val recoveryMins = if (useMinimumVariant) {
+            source.minimumDurationMinutes?.coerceIn(5, 120) ?: min(15, getBlockDurationMinutes(source))
+        } else {
+            getBlockDurationMinutes(source)
+        }
+        val recoveryTitle = if (useMinimumVariant) {
+            source.minimumTitle?.takeIf { it.isNotBlank() } ?: "${source.title} (Minimum step)"
+        } else {
+            "${source.title} (Recovery)"
+        }
+        val endTime = DateTimeUtils.calculateEndTime(nowTimeStr, recoveryMins)
+        val adapted = TimeBlockTask(
+            id = "tb_${nowMs}_rec",
+            title = recoveryTitle,
+            category = source.category,
+            estimatedDurationMinutes = recoveryMins,
+            actualDurationMinutes = recoveryMins,
+            scheduledTime = nowTimeStr,
+            plannedEndTime = endTime,
+            actualStartTime = nowTimeStr,
+            date = todayStr,
+            completed = false,
+            inTimeline = true,
+            notes = source.notes,
+            status = "inProgress",
+            outcome = "recovered",
+            origin = "recovery",
+            activeScopeVariant = if (useMinimumVariant) "minimum" else (source.activeScopeVariant ?: "standard"),
+            adaptedFromBlockId = source.id,
+            linkedSystemId = source.linkedSystemId,
+            reminderEnabled = false,
+            hardAlarmEnabled = false
+        )
+        val preservedTasks = tasks.map { t ->
+            if (t.id == source.id) {
+                t.copy(
+                    outcome = "replaced",
+                    contextReason = "Adapted into recovery block '$recoveryTitle'",
+                    checkInStatus = "resolved"
+                )
+            } else t
+        }
+        return TimeBlockingEngine.sortTimeBlockTasksChronologically(preservedTasks + adapted) to adapted
+    }
+
+    fun pauseOrRetirePlanBlock(
+        tasks: List<TimeBlockTask>,
+        blockId: String,
+        action: String, // "pause" | "retire"
+        reason: String? = null,
+        nowIso: String = java.time.Instant.now().toString()
+    ): List<TimeBlockTask> {
+        val cleanReason = reason?.trim()?.takeIf { it.isNotEmpty() }
+        return tasks.map { t ->
+            if (t.id != blockId) t else {
+                if (action == "retire") {
+                    t.copy(
+                        inTimeline = false,
+                        scheduledTime = "",
+                        plannedEndTime = null,
+                        completed = false,
+                        status = "retired",
+                        outcome = "skipped",
+                        retiredAt = nowIso,
+                        pausedReason = cleanReason ?: "Plan retired intentionally",
+                        contextReason = cleanReason ?: "Retired cleanly without failure",
+                        checkInStatus = "resolved"
+                    )
+                } else {
+                    t.copy(
+                        inTimeline = false,
+                        scheduledTime = "",
+                        plannedEndTime = null,
+                        completed = false,
+                        status = "paused",
+                        pausedReason = cleanReason ?: "Plan paused intentionally",
+                        contextReason = cleanReason ?: "Paused in plan pool"
+                    )
+                }
+            }
+        }
+    }
 }

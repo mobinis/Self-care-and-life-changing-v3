@@ -11,6 +11,8 @@ import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.PinSecurity
 import com.selfcarehero.nativeapp.domain.SanctuaryJson
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
+import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
+import com.selfcarehero.nativeapp.domain.UnplannedTimeLog
 import com.selfcarehero.nativeapp.importexport.BackupSafManager
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.buildJsonObject
@@ -156,7 +158,8 @@ class PinSecurityBackupMigrationTest {
             coins = 99
         )
         val migrated = BackupEngine.migrateToLatest(oldV19, fixedClock)
-        assertEquals(24, migrated.v)
+        assertEquals(BackupEngine.STORAGE_VERSION, migrated.v)
+        assertEquals(25, migrated.v)
         assertEquals(99, migrated.coins)
         assertEquals(14, migrated.connectedDomains?.size)
         assertTrue(migrated.timeBlocks!!.any { it.id == "ct_old" })
@@ -164,6 +167,109 @@ class PinSecurityBackupMigrationTest {
         assertEquals(true, migrated.mvdModeEnabled)
         assertTrue(migrated.learnedItems!!.isNotEmpty())
         assertTrue(migrated.quietHourSchedules!!.isNotEmpty())
+    }
+
+    @Test
+    fun schemaMigrationV24ToV25PreservesLegacyPastLogsIdempotentlyAndScales1000Records() {
+        val v24State = AppState(
+            v = 24,
+            unplannedTimeLogs = listOf(
+                UnplannedTimeLog(
+                    id = "leg_exact",
+                    date = "2026-05-15",
+                    startTime = "14:00",
+                    endTime = "14:45",
+                    durationMinutes = 45,
+                    title = "Unscheduled call",
+                    category = "admin",
+                    createdAt = "2026-05-15T14:45:00Z"
+                ),
+                UnplannedTimeLog(
+                    id = "leg_blank",
+                    date = "2026-05-15",
+                    startTime = "",
+                    endTime = "",
+                    durationMinutes = -5, // malformed negative duration
+                    title = "   ",
+                    category = "",
+                    outcome = "not_a_real_outcome",
+                    timePeriod = "invalid_period",
+                    partialCompletionPercent = 140,
+                    createdAt = "2026-05-15T15:00:00Z"
+                ),
+                UnplannedTimeLog(
+                    id = "dup_1",
+                    date = "2026-05-15",
+                    startTime = "",
+                    endTime = "",
+                    durationMinutes = 20,
+                    title = "Older dup",
+                    createdAt = "2026-05-15T10:00:00Z"
+                ),
+                UnplannedTimeLog(
+                    id = "dup_1",
+                    date = "2026-05-15",
+                    startTime = "",
+                    endTime = "",
+                    durationMinutes = 35,
+                    title = "Newer dup",
+                    createdAt = "2026-05-15T10:00:00Z",
+                    updatedAt = "2026-05-15T11:00:00Z"
+                )
+            )
+        )
+
+        val once = BackupEngine.migrateToLatest(v24State, fixedClock)
+        val twice = BackupEngine.migrateToLatest(once, fixedClock)
+        assertEquals(25, once.v)
+        assertEquals(once.unplannedTimeLogs, twice.unplannedTimeLogs)
+
+        val logs = once.unplannedTimeLogs.orEmpty()
+        assertEquals(3, logs.size)
+
+        val exact = logs.first { it.id == "leg_exact" }
+        assertEquals("exact", exact.timePrecision)
+        assertEquals("14:00", exact.startTime)
+        assertEquals("14:45", exact.endTime)
+        assertEquals(45, exact.durationMinutes)
+
+        val normalizedBlank = logs.first { it.id == "leg_blank" }
+        assertEquals("approximate", normalizedBlank.timePrecision)
+        assertEquals("", normalizedBlank.startTime)
+        assertEquals("", normalizedBlank.endTime)
+        assertEquals("anytime", normalizedBlank.timePeriod)
+        assertEquals(30, normalizedBlank.durationMinutes)
+        assertEquals(100, normalizedBlank.partialCompletionPercent)
+        assertEquals(null, normalizedBlank.outcome)
+
+        val deduped = logs.first { it.id == "dup_1" }
+        assertEquals("Newer dup", deduped.title)
+        assertEquals(35, deduped.durationMinutes)
+
+        // Empty dataset check
+        assertTrue(TimeBlockLifecycleEngine.normalizePastTimeLogs(emptyList(), "2026-05-15").isEmpty())
+
+        // 1,000+ records migration + JSON round-trip scale test
+        val manyLogs = (1..1000).map { i ->
+            UnplannedTimeLog(
+                id = "scale_$i",
+                date = "2026-05-15",
+                startTime = "",
+                endTime = "",
+                durationMinutes = 25,
+                title = "Past session $i",
+                timePrecision = "approximate",
+                timePeriod = "afternoon",
+                outcome = "completed",
+                createdAt = "2026-05-15T12:00:00Z"
+            )
+        }
+        val largeState = AppState(v = 24, unplannedTimeLogs = manyLogs)
+        val encoded = SanctuaryJson.encodeToString(largeState)
+        val decoded = SanctuaryJson.decodeFromString(AppState.serializer(), encoded)
+        val migratedLarge = BackupEngine.migrateToLatest(decoded, fixedClock)
+        assertEquals(1000, migratedLarge.unplannedTimeLogs?.size)
+        assertEquals(25, migratedLarge.v)
     }
 
     @Test

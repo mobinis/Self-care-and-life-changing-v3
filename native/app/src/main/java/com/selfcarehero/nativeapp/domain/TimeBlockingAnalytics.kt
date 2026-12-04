@@ -194,9 +194,22 @@ object TimeBlockingAnalytics {
         return overlap
     }
 
+    fun resolveLogIntervalOrNull(log: UnplannedTimeLog): Pair<Int, Int>? {
+        if (log.timePrecision == "approximate") return null
+        if (!TimeBlockLifecycleEngine.isValidHHMM(log.startTime)) return null
+        val s = DateTimeUtils.parseTimeMinutes(log.startTime.trim())
+        val e = if (TimeBlockLifecycleEngine.isValidHHMM(log.endTime)) {
+            val candidateEnd = DateTimeUtils.parseTimeMinutes(log.endTime.trim())
+            if (candidateEnd > s) candidateEnd else min(1440, s + max(5, log.durationMinutes))
+        } else {
+            min(1440, s + max(5, log.durationMinutes))
+        }
+        return s to min(1440, max(s + 5, e))
+    }
+
     fun computeDayTimeSpentOverview(
         tbState: TimeBlockingState,
-        dateStr: String
+        dateStr: String = DateTimeUtils.todayStr()
     ): DayTimeSpentOverview {
         val categoryMap = tbState.categories.associateBy { it.id }
         val dayTimeline = TimeBlockingEngine.sortTimeBlockTasksChronologically(
@@ -252,16 +265,19 @@ object TimeBlockingAnalytics {
         var unplannedDedup = 0
 
         for (log in dayUnplanned) {
-            val s = DateTimeUtils.parseTimeMinutes(log.startTime)
-            val e = if (log.endTime.isNotBlank()) {
-                DateTimeUtils.parseTimeMinutes(log.endTime)
+            val interval = resolveLogIntervalOrNull(log)
+            val rawDur = if (interval != null) {
+                max(max(5, log.durationMinutes), max(0, interval.second - interval.first))
             } else {
-                s + max(5, log.durationMinutes)
+                max(5, log.durationMinutes)
             }
-            val rawDur = max(log.durationMinutes, max(0, e - s))
             unplannedRaw += rawDur
 
-            val overlap = if (e > s) overlapMinutesBetween(s, e, mergedPlannedCompleted) else 0
+            val overlap = if (interval != null && interval.second > interval.first) {
+                overlapMinutesBetween(interval.first, interval.second, mergedPlannedCompleted)
+            } else {
+                0
+            }
             val dedupDur = max(0, rawDur - overlap)
             unplannedDedup += dedupDur
 
@@ -346,8 +362,9 @@ object TimeBlockingAnalytics {
             )
         }
         dayUnplanned.forEach { u ->
-            val s = DateTimeUtils.parseTimeMinutes(u.startTime).coerceIn(0, 1435)
-            val e = min(1440, max(s + 5, DateTimeUtils.parseTimeMinutes(u.endTime).takeIf { it > s } ?: (s + u.durationMinutes)))
+            val interval = resolveLogIntervalOrNull(u) ?: return@forEach
+            val s = interval.first.coerceIn(0, 1435)
+            val e = interval.second.coerceIn(s + 5, 1440)
             busySpans.add(
                 RawSpan(
                     id = u.id,
@@ -807,4 +824,129 @@ object TimeBlockingAnalytics {
             }
         }
     }
+
+    data class EnergyPairEntry(
+        val title: String,
+        val before: String,
+        val after: String
+    )
+
+    data class FrictionPatternItem(
+        val tag: String,
+        val count: Int
+    )
+
+    data class ReviewInsightsSummary(
+        val date: String,
+        val stateCounts: Map<String, Int>,
+        val exactLogsCount: Int,
+        val approximateLogsCount: Int,
+        val frictionPatterns: List<FrictionPatternItem>,
+        val recoveryDecisions: List<String>,
+        val nextAdjustments: List<String>,
+        val energyPairs: List<EnergyPairEntry>
+    )
+
+    fun formatEnergyCheckInLabel(raw: String?): String = when (raw?.trim()?.lowercase()) {
+        "low" -> "Low"
+        "steady" -> "Steady"
+        "high" -> "High"
+        "prefer_not_to_say" -> "Prefer not to say"
+        else -> "Not noted"
+    }
+
+    fun computeReviewInsightsSummary(
+        tasks: List<TimeBlockTask>,
+        pastLogs: List<UnplannedTimeLog>,
+        dateStr: String,
+        todayStr: String = DateTimeUtils.todayStr(),
+        nowMinutes: Int = DateTimeUtils.parseTimeMinutes(DateTimeUtils.nowTimeStr())
+    ): ReviewInsightsSummary {
+        val dayBlocks = tasks.filter { it.date == dateStr }
+        val dayLogs = pastLogs.filter { it.date == dateStr }
+
+        val counts = linkedMapOf(
+            "completed" to 0,
+            "partial" to 0,
+            "missed" to 0,
+            "paused" to 0,
+            "interrupted" to 0,
+            "recovered" to 0,
+            "cancelled" to 0,
+            "flexible" to 0,
+            "retired" to 0,
+            "planned" to 0
+        )
+
+        val recoveryDecisions = mutableListOf<String>()
+        dayBlocks.forEach { block ->
+            val derived = TimeBlockLifecycleEngine.deriveCanonicalBlockState(
+                task = block,
+                todayStr = todayStr,
+                selectedDate = dateStr,
+                nowMinutes = nowMinutes
+            )
+            val key = when (derived.displayStateKey) {
+                "ready", "active" -> "planned"
+                else -> derived.displayStateKey
+            }
+            counts[key] = (counts[key] ?: 0) + 1
+
+            if (block.adaptedFromBlockId != null || block.origin == "recovery" || block.outcome == "recovered") {
+                recoveryDecisions += "${block.title}: adapted (${block.estimatedDurationMinutes}m)"
+            } else if (block.status == "retired") {
+                recoveryDecisions += "${block.title}: retired intentionally"
+            } else if (block.outcome == "replaced" && !block.contextReason.isNullOrBlank()) {
+                recoveryDecisions += "${block.title}: ${block.contextReason}"
+            }
+        }
+
+        var exactCount = 0
+        var approxCount = 0
+        val frictionTally = mutableMapOf<String, Int>()
+        val adjustments = mutableListOf<String>()
+        val energyPairs = mutableListOf<EnergyPairEntry>()
+
+        dayLogs.forEach { log ->
+            if (log.timePrecision == "approximate") approxCount++ else exactCount++
+            when (log.outcome?.trim()?.lowercase()) {
+                "partial" -> counts["partial"] = (counts["partial"] ?: 0) + 1
+                "interrupted" -> counts["interrupted"] = (counts["interrupted"] ?: 0) + 1
+                "completed" -> counts["completed"] = (counts["completed"] ?: 0) + 1
+            }
+            if (log.interrupted == true && log.outcome?.trim()?.lowercase() != "interrupted") {
+                counts["interrupted"] = (counts["interrupted"] ?: 0) + 1
+            }
+            log.frictionTags.orEmpty().forEach { tag ->
+                val clean = tag.trim()
+                if (clean.isNotEmpty()) {
+                    frictionTally[clean] = (frictionTally[clean] ?: 0) + 1
+                }
+            }
+            log.nextAdjustment?.trim()?.takeIf { it.isNotEmpty() }?.let { adjustments += it }
+            if (!log.energyBefore.isNullOrBlank() || !log.energyAfter.isNullOrBlank()) {
+                energyPairs += EnergyPairEntry(
+                    title = log.title,
+                    before = formatEnergyCheckInLabel(log.energyBefore),
+                    after = formatEnergyCheckInLabel(log.energyAfter)
+                )
+            }
+        }
+
+        val frictionPatterns = frictionTally.entries
+            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+            .map { FrictionPatternItem(tag = it.key, count = it.value) }
+
+        return ReviewInsightsSummary(
+            date = dateStr,
+            stateCounts = counts,
+            exactLogsCount = exactCount,
+            approximateLogsCount = approxCount,
+            frictionPatterns = frictionPatterns,
+            recoveryDecisions = recoveryDecisions.distinct(),
+            nextAdjustments = adjustments.distinct(),
+            energyPairs = energyPairs
+        )
+    }
 }
+

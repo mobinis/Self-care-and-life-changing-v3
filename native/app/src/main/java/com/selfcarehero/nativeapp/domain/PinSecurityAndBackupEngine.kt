@@ -188,7 +188,7 @@ object PinSecurity {
 }
 
 object BackupEngine {
-    const val STORAGE_VERSION = 24
+    const val STORAGE_VERSION = 25
 
     /**
      * Exact 32-bit FNV-1a unsigned hash matching backupRestore.ts:computeDeterministicChecksum.
@@ -547,19 +547,49 @@ object BackupEngine {
         return s22.copy(v = 23, learnedItems = learned)
     }
 
+    fun migrateToV24(
+        state: AppState,
+        clock: Clock = Clock.systemDefaultZone(),
+        nowMs: Long = clock.millis()
+    ): AppState {
+        if (state.v >= 24) return state
+        val s23 = migrateToV23(state, clock, nowMs)
+        return s23.copy(
+            v = 24,
+            futureHorizonPlans = s23.futureHorizonPlans ?: emptyList()
+        )
+    }
+
+    fun migrateToV25(
+        state: AppState,
+        clock: Clock = Clock.systemDefaultZone(),
+        nowMs: Long = clock.millis()
+    ): AppState {
+        val s24 = migrateToV24(state, clock, nowMs)
+        val today = DateTimeUtils.todayStr(clock)
+        val normalizedPastLogs = TimeBlockLifecycleEngine.normalizePastTimeLogs(
+            logs = s24.unplannedTimeLogs.orEmpty(),
+            todayStr = today
+        )
+        return s24.copy(
+            v = max(s24.v, STORAGE_VERSION),
+            unplannedTimeLogs = normalizedPastLogs
+        )
+    }
+
     fun migrateToLatest(
         state: AppState,
         clock: Clock = Clock.systemDefaultZone(),
         nowMs: Long = clock.millis()
     ): AppState {
-        val s23 = migrateToV23(state, clock, nowMs)
-        return s23.copy(
-            v = max(s23.v, STORAGE_VERSION),
-            futureHorizonPlans = s23.futureHorizonPlans ?: emptyList(),
-            learnedItems = s23.learnedItems?.takeIf { it.isNotEmpty() } ?: SeedDataFactory.initialLearnedItems(clock),
-            connectedDomains = s23.connectedDomains?.takeIf { it.isNotEmpty() }
+        val s25 = migrateToV25(state, clock, nowMs)
+        return s25.copy(
+            v = max(s25.v, STORAGE_VERSION),
+            futureHorizonPlans = s25.futureHorizonPlans ?: emptyList(),
+            learnedItems = s25.learnedItems?.takeIf { it.isNotEmpty() } ?: SeedDataFactory.initialLearnedItems(clock),
+            connectedDomains = s25.connectedDomains?.takeIf { it.isNotEmpty() }
                 ?: RelationshipEngine.createInitialTransformationDomains(nowMs),
-            systems = s23.systems?.map { LifeSystemEngine.normalizeLifeSystem(it, nowMs) } ?: emptyList()
+            systems = s25.systems?.map { LifeSystemEngine.normalizeLifeSystem(it, nowMs) } ?: emptyList()
         )
     }
 }

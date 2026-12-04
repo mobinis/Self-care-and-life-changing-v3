@@ -1,4 +1,19 @@
-import { TimeBlockTask, CategoryTag, DayShutdownReport, TimeBlockingState, AppState, TimeBlockingSettings } from '../types';
+import {
+  TimeBlockTask,
+  CategoryTag,
+  DayShutdownReport,
+  TimeBlockingState,
+  AppState,
+  TimeBlockingSettings,
+  UnplannedTimeLog,
+  PastTimePrecision,
+  PastTimePeriod,
+  PastTimeOrigin,
+  PastTimeOutcome,
+  PastTimeEditEntry,
+  NodeItem
+} from '../types';
+import type { ConnectedTask } from '../types/relationships';
 export type { CategoryTag };
 import {
   connectedTimeBlockToTimeBlockTask,
@@ -293,7 +308,7 @@ export function syncTimeBlockingFromAppState(appState: AppState): TimeBlockingSt
     autoBufferEnabled,
     checkpointAlertsEnabled,
     settings,
-    unplannedTimeLogs: appState.unplannedTimeLogs || [],
+    unplannedTimeLogs: normalizePastTimeLogs(appState.unplannedTimeLogs || []),
     daySessions: appState.timeBlockingDaySessions || {}
   };
 }
@@ -923,9 +938,19 @@ export function checkUnplannedTimeOverlap(
     date = arg4;
   }
 
-  const uStart = parseTimeMinutes(startTime);
-  const uEnd = endTime && endTime !== startTime
-    ? parseTimeMinutes(endTime)
+  if (!isValidHHMM(startTime)) {
+    return {
+      hasConflict: false,
+      hasOverlap: false,
+      conflictingTasks: [],
+      conflictMessage: '',
+      conflictDetails: ''
+    };
+  }
+
+  const uStart = parseTimeMinutes(startTime.trim());
+  const uEnd = endTime && isValidHHMM(endTime) && endTime.trim() !== startTime.trim()
+    ? parseTimeMinutes(endTime.trim())
     : uStart + (durationMinutes || 60);
 
   const sameDayTasks = plannedTasks.filter(t => {
@@ -1075,6 +1100,452 @@ export function renameCategory(
 
   saveTimeBlockingState(updatedState);
   return updatedState;
+}
+
+// === SLICE 2: PAST-TIME LOGGING PURE HELPERS ===
+
+const HHMM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+const ISO_DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const VALID_PERIODS: PastTimePeriod[] = ['morning', 'afternoon', 'evening', 'night', 'anytime'];
+const VALID_ORIGINS: PastTimeOrigin[] = ['planned', 'unscheduled', 'existing_task'];
+const VALID_OUTCOMES: PastTimeOutcome[] = [
+  'completed',
+  'partly_done',
+  'interrupted',
+  'overran',
+  'blocked',
+  'replaced',
+  'abandoned'
+];
+
+export const DEFAULT_PAST_TIME_FRICTION_TAGS: Array<{ id: string; label: string }> = [
+  { id: 'distraction', label: 'Distraction' },
+  { id: 'fatigue', label: 'Low energy' },
+  { id: 'urgent_request', label: 'Urgent request' },
+  { id: 'unclear_scope', label: 'Unclear scope' },
+  { id: 'overestimated', label: 'Underestimated time' },
+  { id: 'context_switch', label: 'Context switch' }
+];
+
+export const MAX_PAST_TIME_EDIT_HISTORY = 20;
+
+export interface PastTimeLogDraft {
+  existingLogId?: string;
+  date: string;
+  title: string;
+  category: string;
+  timePrecision: PastTimePrecision;
+  startTime: string;
+  endTime: string;
+  timePeriod: PastTimePeriod;
+  durationMinutes: number;
+  origin: PastTimeOrigin;
+  linkedBlockId?: string;
+  linkedTaskId?: string;
+  whatWasDone?: string;
+  outcome: PastTimeOutcome;
+  partialCompletionPercent?: number;
+  interrupted?: boolean;
+  frictionTags?: string[];
+  frictionReason?: string;
+  nextAdjustment?: string;
+  notes?: string;
+}
+
+export function isValidHHMM(raw?: string | null): boolean {
+  return Boolean(raw && HHMM_REGEX.test(raw.trim()));
+}
+
+export function formatPastTimePeriodLabel(period?: string): string {
+  switch ((period || '').trim().toLowerCase()) {
+    case 'morning':
+      return 'Morning';
+    case 'afternoon':
+      return 'Afternoon';
+    case 'evening':
+      return 'Evening';
+    case 'night':
+      return 'Night';
+    default:
+      return 'Anytime';
+  }
+}
+
+export function formatPastTimeOutcomeLabel(outcome?: string): string {
+  switch ((outcome || '').trim().toLowerCase()) {
+    case 'completed':
+      return 'Completed';
+    case 'partly_done':
+      return 'Partly done';
+    case 'interrupted':
+      return 'Interrupted';
+    case 'overran':
+      return 'Overran';
+    case 'blocked':
+      return 'Blocked';
+    case 'replaced':
+      return 'Replaced';
+    case 'abandoned':
+      return 'Abandoned';
+    default:
+      return 'Logged';
+  }
+}
+
+export function formatPastTimeWindowLabel(log: UnplannedTimeLog): string {
+  const isApprox = log.timePrecision === 'approximate' || !isValidHHMM(log.startTime);
+  if (!isApprox && isValidHHMM(log.endTime)) {
+    return `${log.startTime.trim()}–${log.endTime.trim()}`;
+  }
+  if (!isApprox) {
+    return `${log.startTime.trim()} (~${Math.max(5, log.durationMinutes)}m)`;
+  }
+  return `~${formatPastTimePeriodLabel(log.timePeriod)} (~${Math.max(5, log.durationMinutes)}m)`;
+}
+
+export function validatePastTimeLogDraft(draft: PastTimeLogDraft): string | null {
+  if (!draft.title || !draft.title.trim()) {
+    return 'Enter what you worked on before saving.';
+  }
+  if (!Number.isFinite(draft.durationMinutes) || draft.durationMinutes < 5 || draft.durationMinutes > 1440) {
+    return 'Duration must be between 5 and 1,440 minutes.';
+  }
+  if (draft.timePrecision === 'exact') {
+    if (!isValidHHMM(draft.startTime)) {
+      return 'Enter a valid start time in HH:mm format (or switch to Approximate).';
+    }
+    if (draft.endTime && draft.endTime.trim() && !isValidHHMM(draft.endTime)) {
+      return 'Enter a valid end time in HH:mm format.';
+    }
+    if (draft.endTime && draft.endTime.trim()) {
+      const s = parseTimeMinutes(draft.startTime.trim());
+      const e = parseTimeMinutes(draft.endTime.trim());
+      if (e <= s) {
+        return 'End time must be later than start time.';
+      }
+    }
+  }
+  if (
+    draft.partialCompletionPercent !== undefined &&
+    (draft.partialCompletionPercent < 0 || draft.partialCompletionPercent > 100)
+  ) {
+    return 'Completion percentage must be between 0% and 100%.';
+  }
+  return null;
+}
+
+export function normalizePastTimeLog(
+  log: UnplannedTimeLog,
+  todayStr: string = getTodayStr(),
+  fallbackId?: string
+): UnplannedTimeLog {
+  const cleanId = (log.id || '').trim() || fallbackId || 'upl_norm';
+  const cleanDate = log.date && ISO_DATE_ONLY_REGEX.test(log.date.trim()) ? log.date.trim() : todayStr;
+  const cleanTitle = (log.title || '').trim() || 'Past session';
+  const cleanCategory = (log.category || '').trim() || 'admin';
+  const hasValidStart = isValidHHMM(log.startTime);
+  const requestedPrecision = (log.timePrecision || '').trim().toLowerCase();
+
+  const resolvedPrecision: PastTimePrecision =
+    requestedPrecision === 'exact'
+      ? hasValidStart
+        ? 'exact'
+        : 'approximate'
+      : requestedPrecision === 'approximate'
+      ? 'approximate'
+      : hasValidStart
+      ? 'exact'
+      : 'approximate';
+
+  const normPeriodRaw = (log.timePeriod || '').trim().toLowerCase() as PastTimePeriod;
+  const normalizedPeriod = VALID_PERIODS.includes(normPeriodRaw) ? normPeriodRaw : undefined;
+
+  let finalStart = '';
+  let finalEnd = '';
+  let finalDuration = 30;
+  let finalPeriod: PastTimePeriod | undefined = normalizedPeriod;
+  let finalHasConflict = log.hasConflictWithPlanned;
+  let finalConflictDetails = log.conflictDetails?.trim() || undefined;
+
+  if (resolvedPrecision === 'approximate') {
+    finalStart = '';
+    finalEnd = '';
+    finalDuration = Math.min(1440, Math.max(5, Math.round(log.durationMinutes > 0 ? log.durationMinutes : 30)));
+    finalPeriod = normalizedPeriod || 'anytime';
+    finalHasConflict = false;
+    finalConflictDetails = undefined;
+  } else {
+    finalStart = log.startTime.trim();
+    const sMin = parseTimeMinutes(finalStart);
+    const endRaw = (log.endTime || '').trim();
+    if (isValidHHMM(endRaw) && parseTimeMinutes(endRaw) > sMin) {
+      const eMin = parseTimeMinutes(endRaw);
+      finalEnd = endRaw;
+      finalDuration =
+        log.durationMinutes >= 5 && log.durationMinutes <= 1440
+          ? Math.round(log.durationMinutes)
+          : Math.min(1440, Math.max(5, eMin - sMin));
+    } else {
+      finalDuration = Math.min(1440, Math.max(5, Math.round(log.durationMinutes > 0 ? log.durationMinutes : 30)));
+      finalEnd = formatMinutesToTime(Math.min(23 * 60 + 59, sMin + finalDuration));
+    }
+  }
+
+  const originRaw = (log.origin || '').trim().toLowerCase() as PastTimeOrigin;
+  const resolvedOrigin: PastTimeOrigin = VALID_ORIGINS.includes(originRaw)
+    ? originRaw
+    : log.linkedBlockId
+    ? 'planned'
+    : log.linkedTaskId
+    ? 'existing_task'
+    : 'unscheduled';
+
+  const outcomeRaw = (log.outcome || '').trim().toLowerCase() as PastTimeOutcome;
+  const resolvedOutcome = VALID_OUTCOMES.includes(outcomeRaw) ? outcomeRaw : undefined;
+
+  const resolvedPartial =
+    log.partialCompletionPercent !== undefined
+      ? Math.min(100, Math.max(0, Math.round(log.partialCompletionPercent)))
+      : undefined;
+
+  const resolvedTags = Array.isArray(log.frictionTags)
+    ? Array.from(new Set(log.frictionTags.map(t => t.trim()).filter(Boolean)))
+    : undefined;
+
+  const resolvedHistory = Array.isArray(log.editHistory) && log.editHistory.length > 0
+    ? log.editHistory.slice(-MAX_PAST_TIME_EDIT_HISTORY)
+    : undefined;
+
+  return {
+    ...log,
+    id: cleanId,
+    date: cleanDate,
+    startTime: finalStart,
+    endTime: finalEnd,
+    durationMinutes: finalDuration,
+    title: cleanTitle,
+    category: cleanCategory,
+    notes: log.notes?.trim() || undefined,
+    hasConflictWithPlanned: finalHasConflict,
+    conflictDetails: finalConflictDetails,
+    timePrecision: resolvedPrecision,
+    timePeriod: finalPeriod,
+    origin: resolvedOrigin,
+    linkedBlockId: resolvedOrigin === 'planned' ? log.linkedBlockId?.trim() || undefined : undefined,
+    linkedTaskId: resolvedOrigin === 'existing_task' ? log.linkedTaskId?.trim() || undefined : undefined,
+    whatWasDone: log.whatWasDone?.trim() || undefined,
+    outcome: resolvedOutcome,
+    partialCompletionPercent: resolvedPartial,
+    frictionTags: resolvedTags && resolvedTags.length > 0 ? resolvedTags : undefined,
+    frictionReason: log.frictionReason?.trim() || undefined,
+    nextAdjustment: log.nextAdjustment?.trim() || undefined,
+    updatedAt: log.updatedAt?.trim() || undefined,
+    editHistory: resolvedHistory
+  };
+}
+
+export function normalizePastTimeLogs(
+  logs: UnplannedTimeLog[],
+  todayStr: string = getTodayStr()
+): UnplannedTimeLog[] {
+  if (!Array.isArray(logs) || logs.length === 0) return [];
+  const byId = new Map<string, UnplannedTimeLog>();
+  logs.forEach((raw, idx) => {
+    if (!raw || typeof raw !== 'object') return;
+    const norm = normalizePastTimeLog(raw, todayStr, `upl_legacy_${idx}`);
+    const existing = byId.get(norm.id);
+    if (!existing) {
+      byId.set(norm.id, norm);
+    } else {
+      const existingStamp = existing.updatedAt || existing.createdAt || '';
+      const candidateStamp = norm.updatedAt || norm.createdAt || '';
+      if (candidateStamp > existingStamp) {
+        byId.set(norm.id, norm);
+      }
+    }
+  });
+  return Array.from(byId.values());
+}
+
+export function upsertPastTimeLog(
+  existingLogs: UnplannedTimeLog[],
+  draft: PastTimeLogDraft,
+  plannedTasks: TimeBlockTask[],
+  todayStr: string = getTodayStr(),
+  nowIso: string = new Date().toISOString(),
+  nowMs: number = Date.now()
+): { logs: UnplannedTimeLog[]; saved: UnplannedTimeLog } {
+  const precision: PastTimePrecision =
+    draft.timePrecision === 'exact' && isValidHHMM(draft.startTime) ? 'exact' : 'approximate';
+
+  let resolvedStart = '';
+  let resolvedEnd = '';
+  const safeDuration = Math.min(1440, Math.max(5, Math.round(draft.durationMinutes || 30)));
+
+  if (precision === 'exact') {
+    resolvedStart = draft.startTime.trim();
+    const sMin = parseTimeMinutes(resolvedStart);
+    const endTrimmed = (draft.endTime || '').trim();
+    resolvedEnd =
+      isValidHHMM(endTrimmed) && parseTimeMinutes(endTrimmed) > sMin
+        ? endTrimmed
+        : formatMinutesToTime(Math.min(23 * 60 + 59, sMin + safeDuration));
+  }
+
+  const overlap =
+    precision === 'exact'
+      ? checkUnplannedTimeOverlap(
+          {
+            date: draft.date || todayStr,
+            startTime: resolvedStart,
+            endTime: resolvedEnd,
+            durationMinutes: safeDuration
+          },
+          plannedTasks
+        )
+      : null;
+
+  const normalizedOrigin: PastTimeOrigin = VALID_ORIGINS.includes(draft.origin) ? draft.origin : 'unscheduled';
+  const normalizedOutcome: PastTimeOutcome = VALID_OUTCOMES.includes(draft.outcome) ? draft.outcome : 'completed';
+  const partialPct =
+    normalizedOutcome === 'partly_done' || normalizedOutcome === 'interrupted'
+      ? draft.partialCompletionPercent
+      : undefined;
+
+  const existing = draft.existingLogId
+    ? existingLogs.find(l => l.id === draft.existingLogId)
+    : undefined;
+
+  let logId = existing?.id;
+  if (!logId) {
+    const idSet = new Set(existingLogs.map(l => l.id));
+    let candidate = `upl_${nowMs}`;
+    let suffix = 1;
+    while (idSet.has(candidate)) {
+      candidate = `upl_${nowMs}_${suffix++}`;
+    }
+    logId = candidate;
+  }
+
+  let nextHistory: PastTimeEditEntry[] | undefined = existing?.editHistory;
+  if (existing) {
+    const changes: string[] = [];
+    if (existing.durationMinutes !== safeDuration) {
+      changes.push(`duration ${existing.durationMinutes}m → ${safeDuration}m`);
+    }
+    if ((existing.outcome || '') !== normalizedOutcome) {
+      changes.push(
+        `outcome ${formatPastTimeOutcomeLabel(existing.outcome)} → ${formatPastTimeOutcomeLabel(normalizedOutcome)}`
+      );
+    }
+    const prevWin = formatPastTimeWindowLabel(existing);
+    const nextWin = formatPastTimeWindowLabel({
+      id: logId,
+      date: draft.date || todayStr,
+      startTime: resolvedStart,
+      endTime: resolvedEnd,
+      durationMinutes: safeDuration,
+      title: draft.title,
+      category: draft.category,
+      createdAt: existing.createdAt,
+      timePrecision: precision,
+      timePeriod: precision === 'approximate' ? draft.timePeriod : undefined
+    });
+    if (prevWin !== nextWin) {
+      changes.push(`window ${prevWin} → ${nextWin}`);
+    }
+    if (existing.title.trim() !== draft.title.trim()) {
+      changes.push('title updated');
+    }
+    const summary = changes.length > 0 ? changes.join('; ') : 'Edited past log details';
+    const entry: PastTimeEditEntry = {
+      editedAt: nowIso,
+      summary,
+      previousDurationMinutes: existing.durationMinutes,
+      previousOutcome: existing.outcome
+    };
+    nextHistory = [...(existing.editHistory || []), entry].slice(-MAX_PAST_TIME_EDIT_HISTORY);
+  }
+
+  const built = normalizePastTimeLog(
+    {
+      id: logId,
+      date: draft.date || todayStr,
+      startTime: resolvedStart,
+      endTime: resolvedEnd,
+      durationMinutes: safeDuration,
+      title: draft.title.trim(),
+      category: draft.category || 'admin',
+      notes: draft.notes,
+      createdAt: existing?.createdAt || nowIso,
+      hasConflictWithPlanned: precision === 'exact' ? Boolean(overlap?.hasOverlap) : false,
+      conflictDetails: precision === 'exact' ? overlap?.conflictDetails || undefined : undefined,
+      timePrecision: precision,
+      timePeriod: precision === 'approximate' ? draft.timePeriod || 'anytime' : undefined,
+      origin: normalizedOrigin,
+      linkedBlockId: normalizedOrigin === 'planned' ? draft.linkedBlockId : undefined,
+      linkedTaskId: normalizedOrigin === 'existing_task' ? draft.linkedTaskId : undefined,
+      whatWasDone: draft.whatWasDone,
+      outcome: normalizedOutcome,
+      partialCompletionPercent: partialPct,
+      interrupted:
+        Boolean(draft.interrupted) ||
+        normalizedOutcome === 'interrupted' ||
+        Boolean(draft.frictionTags && draft.frictionTags.length > 0) ||
+        Boolean(draft.frictionReason && draft.frictionReason.trim()),
+      frictionTags: draft.frictionTags,
+      frictionReason: draft.frictionReason,
+      nextAdjustment: draft.nextAdjustment,
+      updatedAt: existing ? nowIso : undefined,
+      editHistory: nextHistory
+    },
+    todayStr
+  );
+
+  const logs = existing
+    ? existingLogs.map(item => (item.id === existing.id ? built : item))
+    : [built, ...existingLogs];
+  return { logs, saved: built };
+}
+
+export function resolvePastTimeLinkStatus(
+  log: UnplannedTimeLog,
+  blocks: TimeBlockTask[],
+  connectedTasks: ConnectedTask[] = [],
+  nodes: NodeItem[] = []
+): { origin: PastTimeOrigin; displayLabel: string; isOrphaned: boolean } {
+  const origin: PastTimeOrigin = VALID_ORIGINS.includes(log.origin as PastTimeOrigin)
+    ? (log.origin as PastTimeOrigin)
+    : log.linkedBlockId
+    ? 'planned'
+    : log.linkedTaskId
+    ? 'existing_task'
+    : 'unscheduled';
+
+  if (origin === 'planned') {
+    if (!log.linkedBlockId) return { origin, displayLabel: 'Planned block', isOrphaned: false };
+    const found = blocks.find(b => b.id === log.linkedBlockId);
+    return found
+      ? {
+          origin,
+          displayLabel: `Planned: ${found.title}${found.scheduledTime ? ` (${found.scheduledTime})` : ''}`,
+          isOrphaned: false
+        }
+      : { origin, displayLabel: 'Original item removed', isOrphaned: true };
+  }
+
+  if (origin === 'existing_task') {
+    if (!log.linkedTaskId) return { origin, displayLabel: 'Existing task', isOrphaned: false };
+    const t = connectedTasks.find(x => x.id === log.linkedTaskId);
+    const b = blocks.find(x => x.id === log.linkedTaskId);
+    const n = nodes.find(x => x.id === log.linkedTaskId);
+    const label = t?.title || b?.title || n?.n;
+    return label
+      ? { origin, displayLabel: `Task: ${label}`, isOrphaned: false }
+      : { origin, displayLabel: 'Original item removed', isOrphaned: true };
+  }
+
+  return { origin: 'unscheduled', displayLabel: 'Unscheduled', isOrphaned: false };
 }
 
 

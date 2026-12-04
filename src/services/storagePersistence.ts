@@ -16,8 +16,9 @@ import {
 } from '../utils/backupMediaPortability';
 import { normalizeThemePersonalization } from '../styles/designTokens';
 import { DateUtils } from '../utils/dateUtils';
+import { normalizePastTimeLogs } from '../utils/timeBlockingEngine';
 
-export const STORAGE_VERSION = 23;
+export const STORAGE_VERSION = 25;
 
 const DB_NAME = 'SelfCareHeroHardwareDB';
 const DB_VERSION = 1;
@@ -756,6 +757,22 @@ class StoragePersistenceService {
     return state;
   }
 
+  public migrateToV25(state: AppState): AppState {
+    if (!state.v || state.v < 23) {
+      this.migrateToV23(state);
+    }
+    const today = DateUtils.todayStr();
+    state.unplannedTimeLogs = normalizePastTimeLogs(
+      Array.isArray(state.unplannedTimeLogs) ? state.unplannedTimeLogs : [],
+      today
+    );
+    if (!Array.isArray(state.futureHorizonPlans)) {
+      state.futureHorizonPlans = state.futureHorizonPlans || [];
+    }
+    state.v = Math.max(state.v || 0, STORAGE_VERSION);
+    return state;
+  }
+
   public ensureCompleteSchema(state: AppState): AppState {
     if (!state.roadmapGoals) state.roadmapGoals = SeedData.getInitialRoadmapGoals();
     if (!state.roadmapSteps) state.roadmapSteps = SeedData.getInitialRoadmapSteps();
@@ -777,6 +794,7 @@ class StoragePersistenceService {
     this.migrateToV21(state);
     this.migrateToV22(state);
     this.migrateToV23(state);
+    this.migrateToV25(state);
 
     // Life Systems extension normalization
     if (!state.systems || !Array.isArray(state.systems)) {

@@ -999,11 +999,30 @@ export interface TimeBlockTask {
   updatedAt?: string;
 }
 
+export type PastTimePrecision = 'exact' | 'approximate';
+export type PastTimePeriod = 'morning' | 'afternoon' | 'evening' | 'night' | 'anytime';
+export type PastTimeOrigin = 'planned' | 'unscheduled' | 'existing_task';
+export type PastTimeOutcome =
+  | 'completed'
+  | 'partly_done'
+  | 'interrupted'
+  | 'overran'
+  | 'blocked'
+  | 'replaced'
+  | 'abandoned';
+
+export interface PastTimeEditEntry {
+  editedAt: string;
+  summary: string;
+  previousDurationMinutes?: number;
+  previousOutcome?: string;
+}
+
 export interface UnplannedTimeLog {
   id: string;
   date: string;                     // YYYY-MM-DD
-  startTime: string;                // e.g. "14:00"
-  endTime: string;                  // e.g. "17:00"
+  startTime: string;                // e.g. "14:00"; strictly "" when timePrecision === 'approximate'
+  endTime: string;                  // e.g. "17:00"; strictly "" when timePrecision === 'approximate'
   durationMinutes: number;          // e.g. 180 (3 hours)
   title: string;                    // Activity description of what was actually done
   category: string;                 // Category or tag
@@ -1011,6 +1030,20 @@ export interface UnplannedTimeLog {
   createdAt: string;
   hasConflictWithPlanned?: boolean; // True if overlaps any planned blocks
   conflictDetails?: string;         // Explanatory note of overlap
+  timePrecision?: PastTimePrecision;
+  timePeriod?: PastTimePeriod;
+  origin?: PastTimeOrigin;
+  linkedBlockId?: string;
+  linkedTaskId?: string;
+  whatWasDone?: string;
+  outcome?: PastTimeOutcome;
+  partialCompletionPercent?: number;
+  interrupted?: boolean;
+  frictionTags?: string[];
+  frictionReason?: string;
+  nextAdjustment?: string;
+  updatedAt?: string;
+  editHistory?: PastTimeEditEntry[];
 }
 
 export interface TimeBlockingDaySession {

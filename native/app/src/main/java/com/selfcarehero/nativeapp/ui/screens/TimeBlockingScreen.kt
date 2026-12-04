@@ -119,7 +119,7 @@ fun TimeBlockingScreen(
     var mainTab by rememberSaveable { mutableStateOf("now") } // now | plan | review
     val activeMode = remember(mainTab) { TimeBlockLifecycleEngine.normalizeMode(mainTab) }
     var timelineStyle by rememberSaveable(appState.activeTimeBlockingViewStyle) {
-        mutableStateOf(appState.activeTimeBlockingViewStyle ?: "grid") // grid | stream | stack | cards | 3day | month | schedule
+        mutableStateOf(appState.activeTimeBlockingViewStyle ?: "stream") // stream | grid | stack | cards | 3day | month | schedule
     }
     var categoryFilter by rememberSaveable { mutableStateOf("all") }
     var showCategoryFilterStrip by rememberSaveable { mutableStateOf(false) }
@@ -146,7 +146,9 @@ fun TimeBlockingScreen(
     var checkInTarget by remember { mutableStateOf<TimeBlockTask?>(null) }
     var deletedUndoBlock by remember { mutableStateOf<TimeBlockTask?>(null) }
     var showSplitDialog by remember { mutableStateOf(false) }
-    var showUnplannedDialog by remember { mutableStateOf(false) }
+    var showPastTimeDialog by rememberSaveable { mutableStateOf(false) }
+    var editingPastLogId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pastLogOriginBlockId by rememberSaveable { mutableStateOf<String?>(null) }
     var showShutdownDialog by remember { mutableStateOf(false) }
     var showScheduleSettings by remember { mutableStateOf(false) }
 
@@ -177,9 +179,6 @@ fun TimeBlockingScreen(
     val dayGaps = remember(connectedDayBlocks, tbState.settings) {
         TimeBlockingEngine.findTimelineGaps(connectedDayBlocks, tbState.settings.startHour, tbState.settings.endHour)
     }
-    val dayUnplannedLogs = remember(tbState.unplannedTimeLogs, selectedDate) {
-        tbState.unplannedTimeLogs.filter { it.date == selectedDate }
-    }
     val pendingCheckIns = remember(timelineTasks, selectedDate, today, currentMinutes) {
         timelineTasks.filter { t ->
             if (t.checkInStatus == "resolved") return@filter false
@@ -193,16 +192,33 @@ fun TimeBlockingScreen(
     val filteredAllTasks = remember(tbState.tasks, categoryFilter) {
         if (categoryFilter == "all") tbState.tasks else tbState.tasks.filter { it.category == categoryFilter }
     }
-    val hierarchicalResult = remember(filteredAllTasks, selectedDate, currentMinutes, today, isLowEnergy) {
+    var selectedCanvas by rememberSaveable(tbState.settings.preferredCanvasMode) {
+        mutableStateOf(tbState.settings.preferredCanvasMode ?: "wave") // wave | dial | grid
+    }
+    val hierarchicalResult = remember(filteredAllTasks, selectedDate, currentMinutes, today, isLowEnergy, tbState.settings) {
         runCatching {
             TimeBlockLifecycleEngine.buildHierarchicalDayTimeline(
                 tasks = filteredAllTasks,
                 selectedDate = selectedDate,
                 todayStr = today,
                 nowMinutes = if (selectedDate == today) currentMinutes else DateTimeUtils.parseTimeMinutes(DateTimeUtils.nowTimeStr()),
-                lowEnergyMode = isLowEnergy
+                lowEnergyMode = isLowEnergy,
+                settings = tbState.settings
             )
         }
+    }
+    val waveDialProjection = remember(filteredAllTasks, selectedDate, currentMinutes, today, isLowEnergy, tbState.settings, categoryMap) {
+        runCatching {
+            TimeBlockLifecycleEngine.buildWaveAndDialProjection(
+                tasks = filteredAllTasks,
+                selectedDate = selectedDate,
+                todayStr = today,
+                nowMinutes = if (selectedDate == today) currentMinutes else DateTimeUtils.parseTimeMinutes(DateTimeUtils.nowTimeStr()),
+                lowEnergyMode = isLowEnergy,
+                settings = tbState.settings,
+                categoryMap = categoryMap
+            )
+        }.getOrNull()
     }
     val dayOverview = remember(tbState, selectedDate) {
         TimeBlockingAnalytics.computeDayTimeSpentOverview(
@@ -434,7 +450,7 @@ fun TimeBlockingScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "${metrics.completedTasks}/${metrics.scheduledTasks} blocks · ${metrics.completedHours}/${metrics.estimatedHours}h · ${metrics.focusScore}% focus",
+                            text = "${metrics.completedTasks}/${metrics.scheduledTasks} blocks · ${metrics.completedHours}/${metrics.estimatedHours}h planned",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
@@ -583,12 +599,51 @@ fun TimeBlockingScreen(
                                 }
                                 viewModel.rescheduleTimeBlock(blockId, adjustedTarget)
                             },
-                            onStartFocus = { viewModel.openFocusSession(it.id) },
+                            onStartFocus = { block ->
+                                if (appState.activeTimeBlockTimer?.linkedBlockId != block.id) {
+                                    viewModel.startPersistedTimer(
+                                        blockId = block.id,
+                                        title = TimeBlockLifecycleEngine.resolveEffectiveBlockTitle(block),
+                                        targetMinutes = TimeBlockLifecycleEngine.resolveEffectiveBlockDuration(block),
+                                        variant = block.activeScopeVariant
+                                    )
+                                }
+                                viewModel.openFocusSession(block.id)
+                            },
                             onEditBlock = { editingBlock = it; showBlockDialog = true },
                             onOpenCreateNew = openCreateBlockModal,
-                            onOpenUnplannedLog = { showUnplannedDialog = true },
+                            onOpenUnplannedLog = {
+                                editingPastLogId = null
+                                pastLogOriginBlockId = null
+                                showPastTimeDialog = true
+                            },
                             onOpenPlan = { mainTab = TimeBlockingMode.PLAN.id },
-                            onOpenReview = { mainTab = TimeBlockingMode.REVIEW.id }
+                            onOpenReview = { mainTab = TimeBlockingMode.REVIEW.id },
+                            onOpenPastLogForBlock = { block ->
+                                editingPastLogId = null
+                                pastLogOriginBlockId = block.id
+                                showPastTimeDialog = true
+                            },
+                            activeTimer = appState.activeTimeBlockTimer,
+                            onStartPersistedTimer = { blockId, title, mins, variant ->
+                                viewModel.startPersistedTimer(blockId, title, mins, variant)
+                            },
+                            onPauseTimer = { viewModel.pausePersistedTimer() },
+                            onResumeTimer = { viewModel.resumePersistedTimer() },
+                            onFinishTimer = { viewModel.finishPersistedTimer() },
+                            onExtendTimer = { mins -> viewModel.extendPersistedTimer(mins) },
+                            onStartRestTimer = { kind, mins -> viewModel.startPersistedTimerRest(kind, mins) },
+                            onResumeWorkFromRest = { viewModel.resumeWorkFromRest() },
+                            onOpenFullTimer = {
+                                viewModel.openFocusSession(appState.activeTimeBlockTimer?.linkedBlockId)
+                            },
+                            onDismissTimerRecovered = { viewModel.dismissTimerRecoveredNotice() },
+                            onCreateRecoveryAdaptation = { blockId, useMin ->
+                                viewModel.createRecoveryAdaptationBlock(blockId, useMin)
+                            },
+                            onPauseOrRetirePlan = { blockId, action ->
+                                viewModel.pauseOrRetireTimeBlock(blockId, action)
+                            }
                         )
                     }
                 }
@@ -673,7 +728,17 @@ fun TimeBlockingScreen(
                                 }
                                 viewModel.rescheduleTimeBlock(blockId, adjustedTarget)
                             },
-                            onStartFocus = { viewModel.openFocusSession(it.id) },
+                            onStartFocus = { block ->
+                                if (appState.activeTimeBlockTimer?.linkedBlockId != block.id) {
+                                    viewModel.startPersistedTimer(
+                                        blockId = block.id,
+                                        title = TimeBlockLifecycleEngine.resolveEffectiveBlockTitle(block),
+                                        targetMinutes = TimeBlockLifecycleEngine.resolveEffectiveBlockDuration(block),
+                                        variant = block.activeScopeVariant
+                                    )
+                                }
+                                viewModel.openFocusSession(block.id)
+                            },
                             onEditBlock = { editingBlock = it; showBlockDialog = true },
                             onCreateAtSlot = { slotTime ->
                                 editingBlock = null
@@ -682,6 +747,17 @@ fun TimeBlockingScreen(
                             },
                             onOpenCreateNew = openCreateBlockModal,
                             onOpenSplitRange = { showSplitDialog = true },
+                            selectedCanvas = selectedCanvas,
+                            onSelectCanvas = { selectedCanvas = it },
+                            waveDialProjection = waveDialProjection,
+                            ambientGradientEnabled = tbState.settings.ambientGradientEnabled != false,
+                            onJumpToDate = { selectedDate = it },
+                            onCopyDayPlan = { src, dst -> viewModel.copyDayPlan(src, dst) },
+                            onResizeBlock = { id, newDur -> viewModel.resizeTimeBlock(id, newDur) },
+                            onDuplicateBlock = { id -> viewModel.duplicateTimeBlock(id, selectedDate) },
+                            onCombineAdjacent = { a, b -> viewModel.combineAdjacentTimeBlocks(a, b) },
+                            onSwitchVariant = { id, v -> viewModel.switchBlockScopeVariant(id, v) },
+                            onPauseOrRetirePlan = { id, action -> viewModel.pauseOrRetireTimeBlock(id, action) },
                             visualViewsContent = {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(
@@ -858,7 +934,11 @@ fun TimeBlockingScreen(
                         dayNoteDraft = dayNoteDraft,
                         onDayNoteDraftChange = { dayNoteDraft = it },
                         onSaveDayNote = { viewModel.syncWholeSessionDayNote(selectedDate, dayNoteDraft) },
-                        onOpenUnplannedLog = { showUnplannedDialog = true },
+                        onOpenUnplannedLog = {
+                            editingPastLogId = null
+                            pastLogOriginBlockId = null
+                            showPastTimeDialog = true
+                        },
                         onOpenCheckIn = { checkInTarget = it },
                         onOpenShutdown = { showShutdownDialog = true },
                         onUpdateSettings = { viewModel.updateTimeBlockingSettings(it) },
@@ -868,26 +948,19 @@ fun TimeBlockingScreen(
                         onJumpToNowDate = { targetDate ->
                             selectedDate = targetDate
                             mainTab = TimeBlockingMode.NOW.id
+                        },
+                        appState = appState,
+                        onEditPastLog = { log ->
+                            editingPastLogId = log.id
+                            pastLogOriginBlockId = null
+                            showPastTimeDialog = true
+                        },
+                        onDeletePastLog = { logId -> viewModel.deleteUnplannedTimeLog(logId) },
+                        onJumpToPlanDate = { targetDate ->
+                            selectedDate = targetDate
+                            mainTab = TimeBlockingMode.PLAN.id
                         }
                     )
-                }
-
-                if (dayUnplannedLogs.isNotEmpty()) {
-                    item {
-                        SanctuarySectionCard(title = "LOGGED PAST / UNPLANNED TIME (${dayUnplannedLogs.size})") {
-                            dayUnplannedLogs.forEach { log ->
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("${log.startTime}–${log.endTime} • ${log.title}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
-                                        if (log.hasConflictWithPlanned == true) {
-                                            Text("Overlaps planned block", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                                        }
-                                    }
-                                    Text("${log.durationMinutes}m", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -913,12 +986,24 @@ fun TimeBlockingScreen(
             onToggleComplete = { viewModel.toggleCompleteTimeBlock(it) },
             onSkipBlock = { viewModel.skipTimeBlock(it) },
             onRescheduleBlock = { id, target -> viewModel.rescheduleTimeBlock(id, target) },
-            onOpenFocus = { viewModel.openFocusSession(it.id) },
+            onOpenFocus = { block ->
+                if (appState.activeTimeBlockTimer?.linkedBlockId != block.id) {
+                    viewModel.startPersistedTimer(
+                        blockId = block.id,
+                        title = TimeBlockLifecycleEngine.resolveEffectiveBlockTitle(block),
+                        targetMinutes = TimeBlockLifecycleEngine.resolveEffectiveBlockDuration(block),
+                        variant = block.activeScopeVariant
+                    )
+                }
+                viewModel.openFocusSession(block.id)
+            },
             onOpenCheckIn = { checkInTarget = it },
             onDeleteBlock = { removed ->
                 deletedUndoBlock = removed
                 viewModel.deleteTimeBlock(removed.id)
-            }
+            },
+            onDuplicateBlock = { blk -> viewModel.duplicateTimeBlock(blk.id, selectedDate) },
+            onPauseOrRetirePlan = { id, action -> viewModel.pauseOrRetireTimeBlock(id, action) }
         )
     }
 
@@ -941,13 +1026,25 @@ fun TimeBlockingScreen(
         )
     }
 
-    if (showUnplannedDialog) {
+    if (showPastTimeDialog) {
+        val editingPastLog = editingPastLogId?.let { targetId ->
+            tbState.unplannedTimeLogs.firstOrNull { it.id == targetId }
+        }
         UnplannedTimeLogDialog(
             dateStr = selectedDate,
             plannedTasks = tbState.tasks,
             categories = tbState.categories,
-            onDismiss = { showUnplannedDialog = false },
-            onSave = { s, e, t, c, n -> viewModel.logUnplannedTime(selectedDate, s, e, t, c, n) }
+            initialLog = editingPastLog,
+            initialOriginBlockId = pastLogOriginBlockId,
+            connectedTasks = appState.connectedTasks.orEmpty(),
+            nodes = appState.nodes,
+            onDismiss = {
+                showPastTimeDialog = false
+                editingPastLogId = null
+                pastLogOriginBlockId = null
+            },
+            onSaveDraft = { draft -> viewModel.savePastTimeLog(draft) },
+            onDelete = { logId -> viewModel.deleteUnplannedTimeLog(logId) }
         )
     }
 

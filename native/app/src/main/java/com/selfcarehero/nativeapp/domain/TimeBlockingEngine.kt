@@ -462,9 +462,18 @@ object TimeBlockingEngine {
         durationMinutes: Int? = null,
         plannedTasks: List<TimeBlockTask>
     ): UnplannedOverlapResult {
-        val uStart = DateTimeUtils.parseTimeMinutes(startTime)
-        val uEnd = if (!endTime.isNullOrBlank() && endTime != startTime) {
-            DateTimeUtils.parseTimeMinutes(endTime)
+        if (!TimeBlockLifecycleEngine.isValidHHMM(startTime)) {
+            return UnplannedOverlapResult(
+                hasConflict = false,
+                hasOverlap = false,
+                conflictingTasks = emptyList(),
+                conflictMessage = "",
+                conflictDetails = ""
+            )
+        }
+        val uStart = DateTimeUtils.parseTimeMinutes(startTime.trim())
+        val uEnd = if (!endTime.isNullOrBlank() && TimeBlockLifecycleEngine.isValidHHMM(endTime) && endTime.trim() != startTime.trim()) {
+            DateTimeUtils.parseTimeMinutes(endTime.trim())
         } else {
             uStart + (durationMinutes ?: 60)
         }

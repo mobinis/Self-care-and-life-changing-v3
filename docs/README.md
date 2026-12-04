@@ -47,6 +47,8 @@ Start with the **Canonical Current Source-of-Truth (`docs/CURRENT_*`)** document
 | [`PHONE_TEST_CHECKLIST.md`](PHONE_TEST_CHECKLIST.md) | Master phone QA (`C1–C18`, `GD1–GD20`) |
 | [`PHONE_TEST_LIST.md`](PHONE_TEST_LIST.md) | Quick 14-scenario alarm phone checklist (`#1–#14`; overlaps `PHONE_TEST_CHECKLIST.md`) |
 | [`ANDROID_COMPLETENESS_CHECKLIST.md`](ANDROID_COMPLETENESS_CHECKLIST.md) | 160-item native Android readiness rubric |
+| [`TIME_BLOCKING_INSPECTION.md`](TIME_BLOCKING_INSPECTION.md) | Time Blocking Redesign inspection (`Q1–Q10`) & `NO_MIGRATION_REQUIRED` scope verification for Slice 1 |
+| [`TIME_BLOCKING_SLICE2_MIGRATION_PROPOSAL.md`](TIME_BLOCKING_SLICE2_MIGRATION_PROPOSAL.md) | **Slice 2 Data & Migration Gate (`OPEN-009` `NEEDS_DECISION`):** Past-time logging schema & backup compatibility proposal |
 | [`BATCH8_MIGRATION_AND_DESIGN_PROPOSAL.md`](BATCH8_MIGRATION_AND_DESIGN_PROPOSAL.md) | Batch 8 Decision Gates `Q1–Q10` & `OPEN-008` (`NEEDS_DECISION`) Compatibility & Migration Proposal |
 | [`SESSION_HANDOFF_TEMPLATE.md`](SESSION_HANDOFF_TEMPLATE.md) | Canonical handoff template |
 

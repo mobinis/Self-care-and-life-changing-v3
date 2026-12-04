@@ -163,15 +163,15 @@ describe('BQ-032: Things I Learned & Spaced Repetition Engine (SM-2)', () => {
   });
 });
 
-describe('BQ-032: Schema v23 & Storage Migration', () => {
-  test('SeedData contains STORAGE_VERSION 23 and initial learned items', () => {
-    assert.equal(STORAGE_VERSION, 23);
+describe('BQ-032: Schema & Storage Migration', () => {
+  test('SeedData contains STORAGE_VERSION 25 and initial learned items', () => {
+    assert.equal(STORAGE_VERSION, 25);
     const initialItems = SeedData.getInitialLearnedItems();
     assert.ok(Array.isArray(initialItems));
     assert.ok(initialItems.length >= 4);
 
     const initialState = SeedData.createInitialState();
-    assert.equal(initialState.v, 23);
+    assert.equal(initialState.v, 25);
     assert.ok(Array.isArray(initialState.learnedItems));
     assert.ok(initialState.learnedItems.length >= 4);
   });

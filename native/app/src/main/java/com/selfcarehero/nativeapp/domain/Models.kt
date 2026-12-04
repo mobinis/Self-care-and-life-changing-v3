@@ -884,11 +884,36 @@ data class TimeBlockTask(
     val timezone: String? = null,
     val checkInStatus: String? = null,
     val checkInCompletedAt: String? = null,
-    val status: String? = null, // 'scheduled' | 'completed' | 'paused' | 'skipped' | 'later' | 'tomorrow'
+    val status: String? = null, // 'scheduled' | 'completed' | 'paused' | 'skipped' | 'later' | 'tomorrow' | 'cancelled' | 'retired'
     val linkedSystemId: String? = null,
     val linkedReminderId: String? = null,
     val tags: List<String>? = null,
-    val color: String? = null
+    val color: String? = null,
+    // Complete Time Blocking extensions (backward-compatible optional fields)
+    val isFlexible: Boolean? = null,
+    val windowStart: String? = null,
+    val windowEnd: String? = null,
+    val origin: String? = null, // 'scheduled' | 'unscheduled' | 'recovery' | 'spontaneous'
+    val bufferMinutes: Int? = null,
+    val minimumTitle: String? = null,
+    val minimumDurationMinutes: Int? = null,
+    val standardTitle: String? = null,
+    val standardDurationMinutes: Int? = null,
+    val stretchTitle: String? = null,
+    val stretchDurationMinutes: Int? = null,
+    val activeScopeVariant: String? = null, // 'minimum' | 'standard' | 'stretch'
+    val isProtectedRecovery: Boolean? = null,
+    val pausedReason: String? = null,
+    val retiredAt: String? = null,
+    val adaptedFromBlockId: String? = null
+)
+
+@Serializable
+data class PastTimeEditEntry(
+    val editedAt: String = "",
+    val summary: String = "",
+    val previousDurationMinutes: Int? = null,
+    val previousOutcome: String? = null
 )
 
 @Serializable
@@ -903,7 +928,23 @@ data class UnplannedTimeLog(
     val notes: String? = null,
     val createdAt: String = "",
     val hasConflictWithPlanned: Boolean? = null,
-    val conflictDetails: String? = null
+    val conflictDetails: String? = null,
+    val timePrecision: String? = null, // "exact" | "approximate"
+    val timePeriod: String? = null, // "morning" | "afternoon" | "evening" | "night" | "anytime"
+    val origin: String? = null, // "planned" | "unscheduled" | "existing_task"
+    val linkedBlockId: String? = null,
+    val linkedTaskId: String? = null,
+    val whatWasDone: String? = null,
+    val outcome: String? = null, // "completed" | "partly_done" | "interrupted" | "overran" | "blocked" | "replaced" | "abandoned"
+    val partialCompletionPercent: Int? = null,
+    val interrupted: Boolean? = null,
+    val frictionTags: List<String>? = null,
+    val frictionReason: String? = null,
+    val nextAdjustment: String? = null,
+    val updatedAt: String? = null,
+    val editHistory: List<PastTimeEditEntry>? = null,
+    val energyBefore: String? = null, // 'low' | 'steady' | 'high' | 'prefer_not_to_say'
+    val energyAfter: String? = null // 'low' | 'steady' | 'high' | 'prefer_not_to_say'
 )
 
 @Serializable
@@ -943,7 +984,35 @@ data class TimeBlockingSettings(
     val startHour: Int = 6,
     val endHour: Int = 23,
     val slotInterval: Int = 60,
-    val trackingPreference: String = "ask_minutes" // 'ask_minutes' | 'auto_planned' | 'timer'
+    val trackingPreference: String = "ask_minutes", // 'ask_minutes' | 'auto_planned' | 'timer'
+    val chapterLabels: Map<String, String>? = null, // morning | afternoon | evening custom labels
+    val preferredCanvasMode: String? = null, // 'wave' | 'dial'
+    val ambientGradientEnabled: Boolean? = null,
+    val shortRestMinutes: Int? = null,
+    val longRestMinutes: Int? = null
+)
+
+@Serializable
+data class ActiveTimeBlockTimerSession(
+    val sessionId: String = "",
+    val linkedBlockId: String? = null,
+    val title: String = "Deep Focus Sprint",
+    val category: String = "deep-work",
+    val phase: String = "work", // 'work' | 'short_rest' | 'long_rest' | 'custom_rest' | 'paused' | 'ended'
+    val prePausePhase: String = "work", // 'work' | 'short_rest' | 'long_rest' | 'custom_rest'
+    val targetWorkSeconds: Int = 25 * 60,
+    val targetRestSeconds: Int = 5 * 60,
+    val accumulatedWorkSeconds: Int = 0,
+    val accumulatedPausedSeconds: Int = 0,
+    val accumulatedRestSeconds: Int = 0,
+    val phaseStartedAtEpochMs: Long = 0L,
+    val startedAtEpochMs: Long = 0L,
+    val extensionMinutesTotal: Int = 0,
+    val interruptionsCount: Int = 0,
+    val interruptionLog: List<String> = emptyList(),
+    val activeVariant: String = "standard", // 'minimum' | 'standard' | 'stretch'
+    val notes: String? = null,
+    val recoveredFromRestart: Boolean = false
 )
 
 @Serializable
@@ -1477,6 +1546,7 @@ data class AppState(
     // Time Blocking Overhaul persisted preferences (backward-compatible optional fields)
     val timeBlockingSettings: TimeBlockingSettings? = null,
     val timeBlockingAutoBufferEnabled: Boolean? = null,
+    val activeTimeBlockTimer: ActiveTimeBlockTimerSession? = null,
     // Feynman Active Retrieval Studio attempts (backward-compatible optional field)
     val recallAttempts: List<RecallAttempt>? = null
 )

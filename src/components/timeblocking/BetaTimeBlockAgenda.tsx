@@ -56,6 +56,7 @@ interface BetaTimeBlockAgendaProps {
   onOpenFocusSession?: (task: TimeBlockTask) => void;
   onOpenCheckIn?: (task: TimeBlockTask) => void;
   onOpenTimelineView?: () => void;
+  onOpenPastLogForBlock?: (block: TimeBlockTask) => void;
   lowEnergyMode?: boolean;
   onToggleLowEnergy?: () => void;
 }
@@ -69,6 +70,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
   categories,
   onUpdateTasks,
   onOpenFocusSession,
+  onOpenPastLogForBlock,
   lowEnergyMode: lowEnergyProp,
   onToggleLowEnergy,
 }) => {
@@ -1065,6 +1067,19 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                   >
                     Let go
                   </button>
+
+                  {onOpenPastLogForBlock && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundManager.playChime('click');
+                        onOpenPastLogForBlock(item.block);
+                      }}
+                      className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] hover:border-[var(--line-strong)] whitespace-nowrap"
+                    >
+                      Log actual
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

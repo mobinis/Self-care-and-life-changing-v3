@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -49,10 +50,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -76,6 +80,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.selfcarehero.nativeapp.domain.ActiveTimeBlockTimerSession
 import com.selfcarehero.nativeapp.domain.AllocationSegment
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.CalmRecoveryChoiceId
@@ -91,16 +96,20 @@ import com.selfcarehero.nativeapp.domain.QuickPlacement
 import com.selfcarehero.nativeapp.domain.RescheduleTarget
 import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
+import com.selfcarehero.nativeapp.domain.TimeBlockTimerEngine
+import com.selfcarehero.nativeapp.domain.TimeBlockingAnalytics
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingSettings
 import com.selfcarehero.nativeapp.domain.TimeBlockingState
 import com.selfcarehero.nativeapp.domain.TimelineAgendaEntry
+import com.selfcarehero.nativeapp.domain.UnplannedTimeLog
 import com.selfcarehero.nativeapp.domain.WeeklyTimeOverview
 import com.selfcarehero.nativeapp.ui.theme.CairnEmberLight
 import com.selfcarehero.nativeapp.ui.theme.CairnStatusPass
 import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
 import com.selfcarehero.nativeapp.ui.theme.CairnTimeAlertRed
 import com.selfcarehero.nativeapp.ui.theme.parseHexColorOrNull
+import kotlinx.coroutines.delay
 import kotlin.math.max
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -125,7 +134,20 @@ fun TimeBlockingNowSection(
     onOpenCreateNew: () -> Unit,
     onOpenUnplannedLog: () -> Unit,
     onOpenPlan: () -> Unit,
-    onOpenReview: () -> Unit = {}
+    onOpenReview: () -> Unit = {},
+    onOpenPastLogForBlock: (TimeBlockTask) -> Unit = {},
+    activeTimer: ActiveTimeBlockTimerSession? = null,
+    onStartPersistedTimer: (blockId: String?, title: String, targetMinutes: Int, variant: String?) -> Unit = { _, _, _, _ -> },
+    onPauseTimer: () -> Unit = {},
+    onResumeTimer: () -> Unit = {},
+    onFinishTimer: () -> Unit = {},
+    onExtendTimer: (Int) -> Unit = {},
+    onStartRestTimer: (String, Int) -> Unit = { _, _ -> },
+    onResumeWorkFromRest: () -> Unit = {},
+    onOpenFullTimer: () -> Unit = {},
+    onDismissTimerRecovered: () -> Unit = {},
+    onCreateRecoveryAdaptation: (blockId: String, useMinVariant: Boolean) -> Unit = { _, _ -> },
+    onPauseOrRetirePlan: (blockId: String, action: String) -> Unit = { _, _ -> }
 ) {
     val systemMap = remember(appState.systems) { appState.systems.orEmpty().associateBy { it.id } }
     val essentialIds = remember(appState.lowEnergyEssentialIds, appState.mvdEssentialTaskIds) {
@@ -149,7 +171,114 @@ fun TimeBlockingNowSection(
         )
     }
 
+    val activeSession = activeTimer?.takeIf { it.phase != "ended" }
+    var nowEpochMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(activeSession?.sessionId, activeSession?.phase) {
+        if (activeSession != null) {
+            while (true) {
+                nowEpochMs = System.currentTimeMillis()
+                delay(1000L)
+            }
+        }
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // -1. Persisted Work/Rest Timer Banner (survives restart/process death; distinct from OS alarms)
+        if (activeSession != null) {
+            val timerSnap = remember(activeSession, nowEpochMs) {
+                TimeBlockTimerEngine.computeSnapshot(activeSession, nowEpochMs)
+            }
+            SanctuarySectionCard(
+                title = "ACTIVE INTERVAL TIMER · ${timerSnap.phaseLabel.uppercase()}",
+                actionLabel = "Full Controls",
+                onAction = onOpenFullTimer
+            ) {
+                if (activeSession.recoveredFromRestart) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        border = BorderStroke(1.dp, CairnStatusWarn),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Recovered persisted timer cleanly after restart.",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedButton(
+                                onClick = onDismissTimerRecovered,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) { Text("Got it", fontSize = 11.sp) }
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = activeSession.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Work ${timerSnap.formattedWork} · Paused ${timerSnap.formattedPaused} · Rest ${timerSnap.formattedRest} · Total ${timerSnap.formattedTotal}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        text = timerSnap.formattedRemaining,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (timerSnap.phase == "paused") CairnStatusWarn else MaterialTheme.colorScheme.primary
+                    )
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    when (timerSnap.phase) {
+                        "paused" -> Button(
+                            onClick = onResumeTimer,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Resume") }
+                        "short_rest", "long_rest", "custom_rest" -> Button(
+                            onClick = onResumeWorkFromRest,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Back to Work") }
+                        else -> Button(
+                            onClick = onPauseTimer,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Pause") }
+                    }
+                    OutlinedButton(
+                        onClick = { onExtendTimer(5) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("+5m", fontSize = 11.sp) }
+                    OutlinedButton(
+                        onClick = { onStartRestTimer("short_rest", appState.timeBlockingSettings?.shortRestMinutes ?: 5) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("Rest", fontSize = 11.sp) }
+                    OutlinedButton(
+                        onClick = onFinishTimer,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("Finish", fontSize = 11.sp) }
+                }
+            }
+        }
+
         // 0. Calm Low-Energy Mode Banner (when active)
         if (timeline.lowEnergyMode) {
             Surface(
@@ -616,6 +745,30 @@ fun TimeBlockingNowSection(
                                     }
                                 }
                             }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(
+                                    onClick = { onCreateRecoveryAdaptation(block.id, true) },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                ) { Text("Adapt min step", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                OutlinedButton(
+                                    onClick = { onPauseOrRetirePlan(block.id, "pause") },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                ) { Text("Pause plan", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                OutlinedButton(
+                                    onClick = { onPauseOrRetirePlan(block.id, "retire") },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                ) { Text("Retire", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            }
+                            OutlinedButton(
+                                onClick = { onOpenPastLogForBlock(block) },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text("Log what actually happened", fontSize = 11.sp)
+                            }
                         }
                     }
                 }
@@ -835,54 +988,116 @@ fun TimeBlockingPlanSection(
     onCreateAtSlot: (String) -> Unit,
     onOpenCreateNew: () -> Unit,
     onOpenSplitRange: () -> Unit,
-    visualViewsContent: @Composable () -> Unit
+    visualViewsContent: @Composable () -> Unit,
+    selectedCanvas: String = "wave",
+    onSelectCanvas: (String) -> Unit = {},
+    waveDialProjection: TimeBlockLifecycleEngine.WaveDialDayProjection? = null,
+    ambientGradientEnabled: Boolean = true,
+    onJumpToDate: (String) -> Unit = {},
+    onCopyDayPlan: (sourceDate: String, targetDate: String) -> Unit = { _, _ -> },
+    onResizeBlock: (String, Int) -> Unit = { _, _ -> },
+    onDuplicateBlock: (String) -> Unit = {},
+    onCombineAdjacent: (String, String) -> Unit = { _, _ -> },
+    onSwitchVariant: (String, String) -> Unit = { _, _ -> },
+    onPauseOrRetirePlan: (String, String) -> Unit = { _, _ -> }
 ) {
     val systemMap = remember(appState.systems) { appState.systems.orEmpty().associateBy { it.id } }
-    var planSubMode by rememberSaveable { mutableStateOf("agenda") } // agenda | grid
     var showArchiveSection by rememberSaveable { mutableStateOf(false) }
+    val today = remember { DateTimeUtils.todayStr() }
+    val tomorrow = remember(today) { DateTimeUtils.addDays(today, 1) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Plan Sub-Mode Switcher (Structured Day Agenda vs Visual Calendar Grid)
+        // Future-day quick navigation + Copy Day planning toolbar
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                listOf("agenda" to "Day Plan", "grid" to "Calendar Grid").forEach { (id, label) ->
-                    val selectedTab = planSubMode == id
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (selectedTab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { planSubMode = id }
-                            .semantics {
-                                role = Role.Tab
-                                selected = selectedTab
-                            }
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selectedTab) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+            Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        today to "Today",
+                        tomorrow to "Tomorrow",
+                        DateTimeUtils.addDays(today, 2) to "+2d",
+                        DateTimeUtils.addDays(today, 3) to "+3d"
+                    ).forEach { (dateIso, lbl) ->
+                        FilterChip(
+                            selected = timeline.selectedDate == dateIso,
+                            onClick = { onJumpToDate(dateIso) },
+                            label = { Text(lbl, fontSize = 11.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val target = if (timeline.selectedDate == today) tomorrow else DateTimeUtils.addDays(timeline.selectedDate, 1)
+                            onCopyDayPlan(timeline.selectedDate, target)
+                            onJumpToDate(target)
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) { Text("Copy Day -> Next", fontSize = 11.sp) }
+                    OutlinedButton(
+                        onClick = onOpenSplitRange,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) { Text("Split Range", fontSize = 11.sp) }
+                    if (categoryFilter != "all") {
+                        OutlinedButton(
+                            onClick = onClearCategoryFilter,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) { Text("All Categories", fontSize = 11.sp) }
                     }
                 }
             }
         }
 
-        if (planSubMode == "grid") {
+        // Primary Plan Canvas Switcher: Wave Horizon (default) | Radial Dial | Grid (Secondary)
+        WaveDialCanvasSwitcher(
+            selectedCanvas = selectedCanvas,
+            onSelectCanvas = onSelectCanvas
+        )
+
+        if (selectedCanvas == "grid") {
             visualViewsContent()
+        } else if (selectedCanvas == "dial" && waveDialProjection != null) {
+            RadialDialFocusArcSection(
+                projection = waveDialProjection,
+                activeTimer = appState.activeTimeBlockTimer,
+                categoryMap = categoryMap,
+                onStartFocusForFocal = {
+                    val focalBlock = waveDialProjection.timeline.focalBlock?.block
+                    if (focalBlock != null) {
+                        onStartFocus(focalBlock)
+                    } else {
+                        onOpenCreateNew()
+                    }
+                },
+                onOpenCreateNew = onOpenCreateNew,
+                onEditBlockById = { id ->
+                    timeline.timelineEntries.firstOrNull { it.block.id == id }?.let { onEditBlock(it.block) }
+                },
+                onResizeBlockById = { id, newDur -> onResizeBlock(id, newDur) },
+                onStartBlockById = { id -> onStartBlock(id) }
+            )
+        } else if (waveDialProjection != null) {
+            EnergyWaveHorizonTimeline(
+                projection = waveDialProjection,
+                categoryMap = categoryMap,
+                ambientGradientEnabled = ambientGradientEnabled,
+                onStartBlock = onStartBlock,
+                onPauseBlock = onPauseBlock,
+                onResumeBlock = onResumeBlock,
+                onStartFocus = onStartFocus,
+                onEditBlock = onEditBlock,
+                onCreateAtSlot = onCreateAtSlot,
+                onOpenCreateNew = onOpenCreateNew,
+                onResizeBlock = onResizeBlock,
+                onDuplicateBlock = onDuplicateBlock,
+                onCombineAdjacent = onCombineAdjacent,
+                onSwitchVariant = onSwitchVariant
+            )
         } else {
             val remainingHours = formatMinsShort(timeline.counts.remainingPlannedMinutes)
             SanctuarySectionCard(
@@ -890,19 +1105,6 @@ fun TimeBlockingPlanSection(
                 actionLabel = "+ Add Block",
                 onAction = onOpenCreateNew
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
-                        onClick = onOpenSplitRange,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) { Text("Split Range", fontSize = 12.sp) }
-                    if (categoryFilter != "all") {
-                        OutlinedButton(
-                            onClick = onClearCategoryFilter,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        ) { Text("Show All Categories", fontSize = 12.sp) }
-                    }
-                }
-
                 if (timeline.timelineEntries.isEmpty()) {
                     Text(
                         text = if (categoryFilter != "all") {
@@ -1330,7 +1532,11 @@ fun TimeBlockingReviewTabSection(
     onAddCategory: (name: String, icon: String, hex: String) -> Unit,
     onRenameCategory: (id: String, name: String) -> Unit,
     onArchiveCategory: (id: String, archived: Boolean) -> Unit,
-    onJumpToNowDate: (String) -> Unit
+    onJumpToNowDate: (String) -> Unit,
+    appState: AppState = AppState(),
+    onEditPastLog: (UnplannedTimeLog) -> Unit = {},
+    onDeletePastLog: (String) -> Unit = {},
+    onJumpToPlanDate: (String) -> Unit = {}
 ) {
     var reviewScope by rememberSaveable { mutableStateOf("day") } // day | week
     var selectedSegment by remember(selectedDate) { mutableStateOf<AllocationSegment?>(null) }
@@ -1339,6 +1545,22 @@ fun TimeBlockingReviewTabSection(
     var newCatIcon by remember { mutableStateOf("✨") }
     var renamingCatId by remember { mutableStateOf<String?>(null) }
     var renameDraft by remember { mutableStateOf("") }
+    var confirmDeleteLogId by remember(selectedDate) { mutableStateOf<String?>(null) }
+
+    val dayPastLogs = remember(tbState.unplannedTimeLogs, selectedDate) {
+        TimeBlockLifecycleEngine.normalizePastTimeLogs(
+            tbState.unplannedTimeLogs.filter { it.date == selectedDate },
+            todayStr = selectedDate
+        )
+    }
+    val reviewInsights = remember(tbState.tasks, tbState.unplannedTimeLogs, selectedDate) {
+        TimeBlockingAnalytics.computeReviewInsightsSummary(
+            tasks = tbState.tasks,
+            pastLogs = tbState.unplannedTimeLogs,
+            dateStr = selectedDate
+        )
+    }
+    val categoryMap = remember(tbState.categories) { tbState.categories.associateBy { it.id } }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Day Summary vs Week & 28-Day Patterns Toggle (consolidated under Review)
@@ -1389,12 +1611,52 @@ fun TimeBlockingReviewTabSection(
             )
         } else {
         // 0. Honest Review Ledger: What Actually Happened Today
-        SanctuarySectionCard(title = "HONEST REVIEW LEDGER · WHAT HAPPENED") {
+        SanctuarySectionCard(
+            title = "HONEST REVIEW LEDGER · WHAT HAPPENED",
+            actionLabel = "Plan Tomorrow",
+            onAction = { onJumpToPlanDate(DateTimeUtils.addDays(selectedDate, 1)) }
+        ) {
             Text(
                 text = "Planned ${formatMinsShort(dayOverview.plannedMinutes)} · Logged ${formatMinsShort(dayOverview.totalMinutesSpent)} total (${formatMinsShort(dayOverview.unplannedMinutesDeduplicated)} unplanned net).",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            // Extended state breakdown + exact vs approximate log counts (zero single productivity score, zero shame styling)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(
+                    "completed" to "Completed",
+                    "partial" to "Partial",
+                    "missed" to "Missed",
+                    "paused" to "Paused",
+                    "interrupted" to "Interrupted",
+                    "recovered" to "Recovered",
+                    "cancelled" to "Cancelled",
+                    "flexible" to "Flexible",
+                    "retired" to "Retired"
+                ).forEach { (key, lbl) ->
+                    val count = reviewInsights.stateCounts[key] ?: 0
+                    if (count > 0) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Text(
+                                text = "$lbl: $count",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+            Text(
+                text = "Past log precision: ${reviewInsights.exactLogsCount} exact · ${reviewInsights.approximateLogsCount} approximate",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
             Button(
                 onClick = onOpenUnplannedLog,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -1403,6 +1665,210 @@ fun TimeBlockingReviewTabSection(
                 Spacer(Modifier.width(6.dp))
                 Text("Log past time")
             }
+
+            if (reviewInsights.frictionPatterns.isNotEmpty() ||
+                reviewInsights.recoveryDecisions.isNotEmpty() ||
+                reviewInsights.nextAdjustments.isNotEmpty() ||
+                reviewInsights.energyPairs.isNotEmpty()
+            ) {
+                HorizontalDivider()
+                Text("PATTERNS, RECOVERY & ENERGY CHECK-INS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                if (reviewInsights.frictionPatterns.isNotEmpty()) {
+                    val topFric = reviewInsights.frictionPatterns.take(4).joinToString(" · ") { "${it.tag} (${it.count}×)" }
+                    Text("Top friction: $topFric", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (reviewInsights.recoveryDecisions.isNotEmpty()) {
+                    reviewInsights.recoveryDecisions.take(3).forEach { dec ->
+                        Text("Recovery: $dec", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                if (reviewInsights.nextAdjustments.isNotEmpty()) {
+                    reviewInsights.nextAdjustments.take(3).forEach { adj ->
+                        Text("Next adjustment: $adj", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+                if (reviewInsights.energyPairs.isNotEmpty()) {
+                    reviewInsights.energyPairs.take(3).forEach { pair ->
+                        Text(
+                            text = "Energy (${pair.title}): ${pair.before} -> ${pair.after}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            if (dayPastLogs.isEmpty()) {
+                Text(
+                    text = "No past-time or unscheduled logs recorded for ${DateTimeUtils.getDayLabel(selectedDate)} yet.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                HorizontalDivider()
+                Text(
+                    text = "PAST & UNSCHEDULED LOGS (${dayPastLogs.size})",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                dayPastLogs.forEach { log ->
+                    val windowLabel = TimeBlockLifecycleEngine.formatPastTimeWindowLabel(log)
+                    val linkInfo = TimeBlockLifecycleEngine.resolvePastTimeLinkStatus(
+                        log = log,
+                        blocks = tbState.tasks,
+                        tasks = appState.connectedTasks.orEmpty(),
+                        nodes = appState.nodes
+                    )
+                    val cat = categoryMap[log.category]
+                    val outcomeText = log.outcome?.let { TimeBlockLifecycleEngine.formatPastTimeOutcomeLabel(it) }
+                    val partialSuffix = log.partialCompletionPercent?.let { " ($it%)" } ?: ""
+                    val cardBorderColor = if (log.hasConflictWithPlanned == true || linkInfo.isOrphaned) {
+                        CairnStatusWarn
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, cardBorderColor)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "$windowLabel · ${cat?.icon ?: "📌"} ${cat?.name ?: log.category}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "${log.durationMinutes}m",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+
+                            Text(
+                                text = log.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            val metaParts = buildList {
+                                add(linkInfo.displayLabel)
+                                if (outcomeText != null) add("$outcomeText$partialSuffix")
+                                if (log.interrupted == true) add("Interrupted")
+                            }
+                            Text(
+                                text = metaParts.joinToString(" · "),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (linkInfo.isOrphaned) CairnStatusWarn else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            if (!log.whatWasDone.isNullOrBlank()) {
+                                Text(
+                                    text = "Did: ${log.whatWasDone}",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+
+                            val frictionLabels = log.frictionTags.orEmpty().map { tag ->
+                                TimeBlockLifecycleEngine.DEFAULT_FRICTION_TAGS.firstOrNull { it.first == tag }?.second ?: tag
+                            }
+                            if (frictionLabels.isNotEmpty() || !log.frictionReason.isNullOrBlank()) {
+                                val frictionLine = buildList {
+                                    if (frictionLabels.isNotEmpty()) add(frictionLabels.joinToString(", "))
+                                    if (!log.frictionReason.isNullOrBlank()) add(log.frictionReason)
+                                }.joinToString(" — ")
+                                Text(
+                                    text = "Friction: $frictionLine",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            if (!log.nextAdjustment.isNullOrBlank()) {
+                                Text(
+                                    text = "Next adjustment: ${log.nextAdjustment}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+
+                            if (!log.notes.isNullOrBlank()) {
+                                Text(
+                                    text = log.notes,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            if (log.hasConflictWithPlanned == true) {
+                                Text(
+                                    text = log.conflictDetails?.takeIf { it.isNotBlank() } ?: "Overlaps a planned block window.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = CairnStatusWarn
+                                )
+                            }
+
+                            val edits = log.editHistory.orEmpty()
+                            if (edits.isNotEmpty()) {
+                                Text(
+                                    text = "Edited ${edits.size}× · Latest: ${edits.last().summary}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            if (confirmDeleteLogId == log.id) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    OutlinedButton(
+                                        onClick = { confirmDeleteLogId = null },
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    ) { Text("Keep", fontSize = 12.sp) }
+                                    Button(
+                                        onClick = {
+                                            confirmDeleteLogId = null
+                                            onDeletePastLog(log.id)
+                                        },
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    ) { Text("Confirm Delete", fontSize = 12.sp) }
+                                }
+                            } else {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    OutlinedButton(
+                                        onClick = { onEditPastLog(log) },
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Edit log", fontSize = 12.sp)
+                                    }
+                                    OutlinedButton(
+                                        onClick = { confirmDeleteLogId = log.id },
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Delete", fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             if (pendingCheckIns.isNotEmpty()) {
                 HorizontalDivider()
                 Text(
@@ -1434,6 +1900,9 @@ fun TimeBlockingReviewTabSection(
         }
 
         // 1. Where Your Day Went (24h Allocation Strip)
+        val approxLogs = dayPastLogs.filter {
+            it.timePrecision == "approximate" || !TimeBlockLifecycleEngine.isValidHHMM(it.startTime)
+        }
         SanctuarySectionCard(title = "WHERE YOUR DAY WENT (24H ALLOCATION)") {
             Text(
                 "Tap any band to inspect how sleep, scheduled blocks, unplanned logs, and open windows divide the 24h day.",
@@ -1460,6 +1929,14 @@ fun TimeBlockingReviewTabSection(
                             .clickable { selectedSegment = seg }
                     )
                 }
+            }
+            if (approxLogs.isNotEmpty()) {
+                val approxTotalMins = approxLogs.sumOf { it.durationMinutes }
+                Text(
+                    text = "${approxLogs.size} approximate past log(s) (${formatMinsShort(approxTotalMins)}) count toward daily totals without pinning fake times to the 24h clock bar.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             if (selectedSegment != null) {
                 val seg = selectedSegment!!
@@ -1880,6 +2357,13 @@ fun TimeBlockingScheduleSettingsDialog(
     var endHour by remember { mutableIntStateOf(settings.endHour) }
     var slotInterval by remember { mutableIntStateOf(settings.slotInterval) }
     var trackingPref by remember { mutableStateOf(settings.trackingPreference) }
+    var morningLabel by remember { mutableStateOf(settings.chapterLabels?.get("morning") ?: "Morning") }
+    var afternoonLabel by remember { mutableStateOf(settings.chapterLabels?.get("afternoon") ?: "Afternoon") }
+    var eveningLabel by remember { mutableStateOf(settings.chapterLabels?.get("evening") ?: "Evening") }
+    var preferredCanvas by remember { mutableStateOf(settings.preferredCanvasMode ?: "wave") }
+    var ambientGradientEnabled by remember { mutableStateOf(settings.ambientGradientEnabled != false) }
+    var shortRestMins by remember { mutableIntStateOf(settings.shortRestMinutes ?: 5) }
+    var longRestMins by remember { mutableIntStateOf(settings.longRestMinutes ?: 15) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -1891,7 +2375,7 @@ fun TimeBlockingScheduleSettingsDialog(
                 modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Schedule Window & Tracking", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Schedule Window, Chapters & Timer", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
 
                 Text("Day Start Hour (${startHour}:00)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1921,16 +2405,60 @@ fun TimeBlockingScheduleSettingsDialog(
                     }
                 }
 
+                Text("Default Plan Canvas", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("wave" to "Wave Horizon", "dial" to "Radial Dial").forEach { (id, lbl) ->
+                        FilterChip(selected = preferredCanvas == id, onClick = { preferredCanvas = id }, label = { Text(lbl, fontSize = 11.sp) })
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Ambient Day-Light Wash", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text("Visual only — non-diagnostic, stays legible if turned off.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = ambientGradientEnabled, onCheckedChange = { ambientGradientEnabled = it })
+                }
+
+                Text("Custom Day Chapter Labels", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                OutlinedTextField(value = morningLabel, onValueChange = { morningLabel = it }, label = { Text("First Chapter") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = afternoonLabel, onValueChange = { afternoonLabel = it }, label = { Text("Middle Chapter") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = eveningLabel, onValueChange = { eveningLabel = it }, label = { Text("Late Chapter") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+
+                Text("Default Rest Intervals (Short / Long)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(5 to 15, 10 to 20).forEach { (sr, lr) ->
+                        FilterChip(
+                            selected = shortRestMins == sr && longRestMins == lr,
+                            onClick = { shortRestMins = sr; longRestMins = lr },
+                            label = { Text("${sr}m / ${lr}m", fontSize = 11.sp) }
+                        )
+                    }
+                }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
                     Button(
                         onClick = {
                             onSave(
-                                TimeBlockingSettings(
+                                settings.copy(
                                     startHour = startHour,
                                     endHour = max(startHour + 2, endHour),
                                     slotInterval = slotInterval,
-                                    trackingPreference = trackingPref
+                                    trackingPreference = trackingPref,
+                                    chapterLabels = mapOf(
+                                        "morning" to morningLabel.trim().ifBlank { "Morning" },
+                                        "afternoon" to afternoonLabel.trim().ifBlank { "Afternoon" },
+                                        "evening" to eveningLabel.trim().ifBlank { "Evening" }
+                                    ),
+                                    preferredCanvasMode = preferredCanvas,
+                                    ambientGradientEnabled = ambientGradientEnabled,
+                                    shortRestMinutes = shortRestMins,
+                                    longRestMinutes = longRestMins
                                 )
                             )
                             onDismiss()

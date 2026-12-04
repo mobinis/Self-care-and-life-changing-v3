@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
   CategoryTag,
+  ConnectedTask,
   DayShutdownReport,
+  NodeItem,
   TimeBlockTask,
   TimeBlockingSettings,
   TimeTrackingPreference,
@@ -14,6 +16,14 @@ import {
   formatMinutesReadable,
   type DayAllocationSegment
 } from '../../utils/timeBlockingAnalytics';
+import {
+  DEFAULT_PAST_TIME_FRICTION_TAGS,
+  formatPastTimeOutcomeLabel,
+  formatPastTimeWindowLabel,
+  isValidHHMM,
+  normalizePastTimeLogs,
+  resolvePastTimeLinkStatus
+} from '../../utils/timeBlockingEngine';
 import {
   BarChart3,
   Calendar,
@@ -34,6 +44,8 @@ interface TimeReviewPanelProps {
   selectedDate: string;
   tasks: TimeBlockTask[];
   unplannedLogs: UnplannedTimeLog[];
+  connectedTasks?: ConnectedTask[];
+  nodes?: NodeItem[];
   categories: CategoryTag[];
   settings: TimeBlockingSettings;
   wholeDayNote: string;
@@ -43,6 +55,7 @@ interface TimeReviewPanelProps {
   onSaveWholeDayNote: () => void;
   onOpenCheckIn: (task: TimeBlockTask) => void;
   onOpenUnplannedModal: () => void;
+  onEditUnplannedLog?: (log: UnplannedTimeLog) => void;
   onDeleteUnplannedLog: (logId: string) => void;
   onUpdateSettings: (next: TimeBlockingSettings) => void;
   onAddCategory: (cat: { name: string; icon: string; hexColor: string }) => void;
@@ -64,6 +77,8 @@ export const TimeReviewPanel: React.FC<TimeReviewPanelProps> = ({
   selectedDate,
   tasks,
   unplannedLogs,
+  connectedTasks = [],
+  nodes = [],
   categories,
   settings,
   wholeDayNote,
@@ -73,6 +88,7 @@ export const TimeReviewPanel: React.FC<TimeReviewPanelProps> = ({
   onSaveWholeDayNote,
   onOpenCheckIn,
   onOpenUnplannedModal,
+  onEditUnplannedLog,
   onDeleteUnplannedLog,
   onUpdateSettings,
   onAddCategory,
@@ -86,6 +102,7 @@ export const TimeReviewPanel: React.FC<TimeReviewPanelProps> = ({
   const [newCatColor, setNewCatColor] = useState('var(--cat-body)');
   const [renamingCatId, setRenamingCatId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
+  const [confirmDeleteLogId, setConfirmDeleteLogId] = useState<string | null>(null);
 
   const dayOverview = useMemo(
     () => computeDayTimeSpentOverview(tasks, unplannedLogs, categories, selectedDate, settings),
@@ -106,8 +123,13 @@ export const TimeReviewPanel: React.FC<TimeReviewPanelProps> = ({
   );
 
   const dayUnplanned = useMemo(
-    () => unplannedLogs.filter(u => u.date === selectedDate),
+    () => normalizePastTimeLogs(unplannedLogs.filter(u => u.date === selectedDate), selectedDate),
     [unplannedLogs, selectedDate]
+  );
+
+  const approxPastLogs = useMemo(
+    () => dayUnplanned.filter(log => log.timePrecision === 'approximate' || !isValidHHMM(log.startTime)),
+    [dayUnplanned]
   );
 
   const maxBarMinutes = Math.max(
@@ -226,6 +248,12 @@ export const TimeReviewPanel: React.FC<TimeReviewPanelProps> = ({
               Open
             </span>
           </div>
+        )}
+
+        {approxPastLogs.length > 0 && (
+          <p className="text-[11px] text-[var(--text-2)] bg-[var(--surface-sunken)] border border-[var(--line)] rounded-lg px-3 py-2 tabular-nums">
+            {approxPastLogs.length} approximate past log(s) ({formatMinutesReadable(approxPastLogs.reduce((acc, l) => acc + (l.durationMinutes || 0), 0))}) count toward daily totals without pinning fake clock times to the 24h bar.
+          </p>
         )}
       </section>
 
@@ -438,35 +466,134 @@ export const TimeReviewPanel: React.FC<TimeReviewPanelProps> = ({
               );
             })}
 
-            {dayUnplanned.map(log => (
-              <div
-                key={log.id}
-                className="p-3 rounded-lg bg-[var(--surface-sunken)] border border-dashed border-[var(--line-strong)] flex flex-wrap items-center justify-between gap-2"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-medium tabular-nums text-[var(--ember-text)]">
-                      {log.startTime}–{log.endTime}
-                    </span>
-                    <span className="text-xs font-semibold text-[var(--text)] truncate">
-                      {log.title}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-[var(--text-2)] tabular-nums mt-0.5">
-                    Unplanned · {log.durationMinutes}m
-                    {log.notes ? ` · ${log.notes}` : ''}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onDeleteUnplannedLog(log.id)}
-                  aria-label={`Delete unplanned log ${log.title}`}
-                  className="min-w-[44px] min-h-[44px] rounded-lg text-[var(--text-2)] hover:text-[var(--danger)] flex items-center justify-center"
+            {dayUnplanned.map(log => {
+              const windowLabel = formatPastTimeWindowLabel(log);
+              const linkInfo = resolvePastTimeLinkStatus(log, tasks, connectedTasks, nodes);
+              const outcomeText = log.outcome ? formatPastTimeOutcomeLabel(log.outcome) : null;
+              const partialSuffix =
+                log.partialCompletionPercent !== undefined ? ` (${log.partialCompletionPercent}%)` : '';
+              const cat = categories.find(c => c.id === log.category);
+              const frictionLabels = (log.frictionTags || []).map(
+                tag => DEFAULT_PAST_TIME_FRICTION_TAGS.find(t => t.id === tag)?.label || tag
+              );
+              const edits = log.editHistory || [];
+
+              return (
+                <div
+                  key={log.id}
+                  className={`p-3 rounded-lg bg-[var(--surface-sunken)] border flex flex-col gap-2 ${
+                    log.hasConflictWithPlanned || linkInfo.isOrphaned
+                      ? 'border-[var(--warn)]/60'
+                      : 'border-dashed border-[var(--line-strong)]'
+                  }`}
                 >
-                  <Trash2 className="w-4 h-4 stroke-[1.75]" />
-                </button>
-              </div>
-            ))}
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-mono font-medium tabular-nums text-[var(--ember-text)]">
+                          {windowLabel}
+                        </span>
+                        <span className="text-xs font-semibold text-[var(--text)] truncate">
+                          {log.title}
+                        </span>
+                        <span className="text-[11px] text-[var(--text-2)] tabular-nums">
+                          {cat ? `${cat.icon} ${cat.name}` : log.category} · {log.durationMinutes}m
+                        </span>
+                      </div>
+
+                      <p
+                        className={`text-[11px] mt-0.5 tabular-nums ${
+                          linkInfo.isOrphaned ? 'text-[var(--warn)]' : 'text-[var(--text-2)]'
+                        }`}
+                      >
+                        {linkInfo.displayLabel}
+                        {outcomeText ? ` · ${outcomeText}${partialSuffix}` : ''}
+                        {log.interrupted ? ' · Interrupted' : ''}
+                      </p>
+
+                      {log.whatWasDone && (
+                        <p className="text-[11px] text-[var(--text)] mt-1">
+                          Did: {log.whatWasDone}
+                        </p>
+                      )}
+
+                      {(frictionLabels.length > 0 || log.frictionReason) && (
+                        <p className="text-[11px] text-[var(--text-2)] mt-0.5">
+                          Friction: {[frictionLabels.join(', '), log.frictionReason].filter(Boolean).join(' — ')}
+                        </p>
+                      )}
+
+                      {log.nextAdjustment && (
+                        <p className="text-[11px] text-[var(--ember-text)] mt-0.5">
+                          Next adjustment: {log.nextAdjustment}
+                        </p>
+                      )}
+
+                      {log.notes && (
+                        <p className="text-[11px] text-[var(--text-2)] mt-0.5">{log.notes}</p>
+                      )}
+
+                      {log.hasConflictWithPlanned && (
+                        <p className="text-[11px] text-[var(--warn)] mt-0.5">
+                          {log.conflictDetails || 'Overlaps a planned block without double-counting.'}
+                        </p>
+                      )}
+
+                      {edits.length > 0 && (
+                        <p className="text-[10px] text-[var(--text-2)] mt-0.5 tabular-nums">
+                          Edited {edits.length}× · Latest: {edits[edits.length - 1].summary}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {onEditUnplannedLog && (
+                        <button
+                          type="button"
+                          onClick={() => onEditUnplannedLog(log)}
+                          aria-label={`Edit past time log ${log.title}`}
+                          className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--line-strong)] text-xs font-medium text-[var(--text)] flex items-center gap-1"
+                        >
+                          <Edit3 className="w-3.5 h-3.5 stroke-[1.75]" />
+                          <span>Edit</span>
+                        </button>
+                      )}
+
+                      {confirmDeleteLogId === log.id ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteLogId(null)}
+                            className="min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)]"
+                          >
+                            Keep
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmDeleteLogId(null);
+                              onDeleteUnplannedLog(log.id);
+                            }}
+                            className="min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[var(--danger)] text-white text-xs font-semibold"
+                          >
+                            Confirm
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteLogId(log.id)}
+                          aria-label={`Delete unplanned log ${log.title}`}
+                          className="min-w-[44px] min-h-[44px] rounded-lg text-[var(--text-2)] hover:text-[var(--danger)] flex items-center justify-center"
+                        >
+                          <Trash2 className="w-4 h-4 stroke-[1.75]" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </section>
