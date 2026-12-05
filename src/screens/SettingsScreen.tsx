@@ -687,6 +687,26 @@ export const SettingsScreen: React.FC = () => {
             </div>
           </div>
 
+          {/* Offline Plugin Studio Entry */}
+          <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] space-y-3">
+            <div>
+              <h3 className="text-sm font-semibold text-[var(--text)]">Plugins &amp; Visual Builder</h3>
+              <p className="text-xs text-[var(--text-2)]">
+                Install offline .bloomplugin packages or build declarative add-ons in isolation.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playChime('click');
+                setActiveTab('plugins');
+              }}
+              className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] text-xs font-semibold text-[var(--text)] flex items-center justify-center gap-2 transition-colors"
+            >
+              <span>Open Plugins &amp; Visual Builder</span>
+            </button>
+          </div>
+
           {/* Clean Placeholder Tasks */}
           <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] space-y-3">
             <div className="flex items-start justify-between gap-3">

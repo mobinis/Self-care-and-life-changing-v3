@@ -47,6 +47,13 @@ import { EntityIcon } from '../components/common/EntityIcon';
 import { parseLocalDateTime, formatOffsetLabel } from '../utils/horizonPlanningEngine';
 import { TodaysSystemCard } from '../components/systems/TodaysSystemCard';
 import type { SystemConditionMode } from '../types/systems';
+import { Puzzle } from 'lucide-react';
+import {
+  getActiveSlotPluginRenders,
+  getSharedPluginStore,
+  runAndCommitPluginAction,
+} from '../plugins/pluginHostBridge';
+import { PluginDeclarativeRenderer } from '../components/plugins/PluginDeclarativeRenderer';
 
 
 export const TodayScreen: React.FC = () => {
@@ -71,7 +78,11 @@ export const TodayScreen: React.FC = () => {
     updateTimeBlocks,
     futureHorizonPlans,
     deleteFutureHorizonPlan,
-    toggleHorizonChecklistItem
+    toggleHorizonChecklistItem,
+    saveJournalEntry,
+    setActivePluginId,
+    pluginRevision,
+    notifyPluginsChanged
   } = useApp();
 
   const [activeRoutine, setActiveRoutine] = useState<RoutineFlow | null>(null);
@@ -104,6 +115,12 @@ export const TodayScreen: React.FC = () => {
     }, 30000);
     return () => clearInterval(id);
   }, []);
+
+  const pluginStore = useMemo(() => getSharedPluginStore(), []);
+  const todayPlugins = useMemo(
+    () => getActiveSlotPluginRenders(pluginStore, 'today_quick_action', state),
+    [pluginStore, state, pluginRevision]
+  );
 
   const today = DateUtils.todayStr();
 
@@ -1038,6 +1055,103 @@ export const TodayScreen: React.FC = () => {
               </button>
             </div>
           </nav>
+
+          {/* 3B. Declarative Plugin Today Quick-Action Slot */}
+          {(() => {
+            return (
+              <section
+                aria-label="Plugins and visual builder slot"
+                className="glass-card p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-3"
+              >
+                <div className="flex items-center justify-between px-1 gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Puzzle className="w-4 h-4 stroke-[1.75] text-[var(--ember-text)] shrink-0" />
+                    <span className="text-xs font-medium text-[var(--text-2)] uppercase tracking-wider truncate tabular-nums">
+                      Plugins &amp; Builder ({todayPlugins.length})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundManager.playChime('click');
+                      setActiveTab('plugins');
+                    }}
+                    className="min-h-[44px] px-2 text-xs font-medium text-[var(--primary)] hover:underline shrink-0 whitespace-nowrap"
+                  >
+                    Manage Plugins
+                  </button>
+                </div>
+
+                {todayPlugins.length === 0 ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundManager.playChime('click');
+                        setActiveTab('plugins');
+                      }}
+                      className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] text-xs font-medium text-[var(--text)]"
+                    >
+                      Load .bloomplugin
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundManager.playChime('click');
+                        setActiveTab('plugin_editor');
+                      }}
+                      className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] text-xs font-medium text-[var(--text)]"
+                    >
+                      Visual Builder
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    {todayPlugins.map(({ record, renderResult }) => (
+                      <div key={record.pluginId} className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[var(--ember-text)] tabular-nums truncate">
+                            {record.displayName} · v{record.activeVersion}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActivePluginId(record.pluginId);
+                              setActiveTab('plugin_detail');
+                            }}
+                            className="min-h-[44px] px-2.5 text-xs font-medium text-[var(--primary)] hover:underline shrink-0"
+                          >
+                            Open Full
+                          </button>
+                        </div>
+                        <PluginDeclarativeRenderer
+                          pluginId={record.pluginId}
+                          renderResult={renderResult}
+                          compact={true}
+                          onExecuteAction={(nodeId, inputs, cancelled) => {
+                            const res = runAndCommitPluginAction({
+                              store: pluginStore,
+                              pluginId: record.pluginId,
+                              nodeId,
+                              formInputs: inputs,
+                              cancelled,
+                              onLogPracticeCheckin: (pid, title, note) => {
+                                saveJournalEntry(`[Plugin ${pid}] ${title}: ${note}`, 4, ['plugin-checkin']);
+                              },
+                              onNavigateRoute: (route) => setActiveTab(route),
+                            });
+                            notifyPluginsChanged();
+                            soundManager.playChime(res.ok ? 'success' : 'click');
+                            showToast(res.reason);
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            );
+          })()}
 
           {/* 4. COLLAPSIBLE SECONDARY TOOLS ("More for today") — keeps Today calm on phone */}
           <section aria-label="Additional daily checklists and planning" className="flex flex-col gap-3">

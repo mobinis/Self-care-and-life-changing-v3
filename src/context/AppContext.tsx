@@ -142,7 +142,7 @@ import {
   computeUpdatedLearnStackFromRecall,
 } from '../utils/feynmanEngine';
 
-export type NavigationTab = 'today' | 'timeblocking' | 'body' | 'workout' | 'growth' | 'systems' | 'mindmap' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio' | 'settings' | 'things_learned';
+export type NavigationTab = 'today' | 'timeblocking' | 'body' | 'workout' | 'growth' | 'systems' | 'mindmap' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio' | 'settings' | 'things_learned' | 'plugins' | 'plugin_editor' | 'plugin_detail';
 
 interface AppContextType {
   state: AppState;
@@ -154,6 +154,10 @@ interface AppContextType {
   setIsVariantModalOpen: (open: boolean) => void;
   activeTab: NavigationTab;
   setActiveTab: (tab: NavigationTab) => void;
+  activePluginId: string | null;
+  setActivePluginId: (id: string | null) => void;
+  pluginRevision: number;
+  notifyPluginsChanged: () => void;
   level: number;
   currentXp: number;
   neededXp: number;
@@ -526,6 +530,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const lastTimerFinalizeSessionIdRef = useRef<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<NavigationTab>('today');
+  const [activePluginId, setActivePluginId] = useState<string | null>(null);
+  const [pluginRevision, setPluginRevision] = useState<number>(0);
+  const notifyPluginsChanged = useCallback(() => setPluginRevision(r => r + 1), []);
   const [isActionSheetOpen, setIsActionSheetOpen] = useState<boolean>(false);
   const [isCopilotOpen, setIsCopilotOpen] = useState<boolean>(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
@@ -5700,7 +5707,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         updateQuietHourSchedule,
         deleteQuietHourSchedule,
         toggleQuietHourSchedule,
-        updateWorkoutTimerConfig
+        updateWorkoutTimerConfig,
+        activePluginId,
+        setActivePluginId,
+        pluginRevision,
+        notifyPluginsChanged
       }}
     >
       {children}

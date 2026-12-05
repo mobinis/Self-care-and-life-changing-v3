@@ -16,10 +16,11 @@ Status: **Protected Boundaries Register** (`PROTECTED` — untouched during repo
 
 ## 2. Protected Persistence, Migrations, Security & User Data
 
-- **Web Canonical Types & Dual-Layer Persistence:** `src/types/index.ts` (`AppState`), `src/services/storagePersistence.ts` (`STORAGE_VERSION = 23`, IndexedDB `SelfCareHeroHardwareDB` + Capacitor/LocalStorage mirror), `src/utils/cloudCryptoBackup.ts`.
+- **Web Canonical Types & Dual-Layer Persistence:** `src/types/index.ts` (`AppState`), `src/services/storagePersistence.ts` (`STORAGE_VERSION = 25` under `DEC-020`, IndexedDB `SelfCareHeroHardwareDB` + Capacitor/LocalStorage mirror), `src/utils/cloudCryptoBackup.ts`.
 - **Canonical Progress Event Log (`state.ev`):** `EventRecord[]` ownership on `AppState.ev` must never be bypassed or altered.
+- **Isolated Plugin Namespace (`DEC-021`):** `cairn_plugins_v1` (`filesDir/cairn_plugins_v1` on Native; `cairn_plugins_v1::` on Web) must remain strictly separate from Room v4 tables, `STORAGE_VERSION = 25` host vault, PIN hashes, and alarm stores.
 - **Native Room Database & Migrations:** `native/app/src/main/java/com/selfcarehero/nativeapp/data/*` (`AppDatabase` v4 `selfcare_hero_sanctuary.db`, `MIGRATION_1_2`, `MIGRATION_2_3`, `MIGRATION_3_4`, `SanctuaryDao`, `SanctuaryRepository`, `Entities.kt`, `AlarmInstanceMapper.kt`), `native/app/schemas/*` (`2.json`, `3.json`, `4.json`).
-- **Encrypted Storage, PIN & Backups:** `AndroidKeystoreJournalCipher.kt` (alias `selfcare_hero_journal_aes_v1`), `SettingsDataStore.kt` (`selfcare_hero_settings`), `PinSecurityAndBackupEngine.kt` (`PBKDF2WithHmacSHA256` 210k PIN + `PinAttemptLimiter`, `BackupEngine.STORAGE_VERSION = 24`), `EncryptedBackupAndCopilotEngine.kt` (`.scb` AES-256-GCM 600k PBKDF2), `BackupSafManager.kt`, `backup_rules.xml`, `data_extraction_rules.xml`.
+- **Encrypted Storage, PIN & Backups:** `AndroidKeystoreJournalCipher.kt` (alias `selfcare_hero_journal_aes_v1`), `SettingsDataStore.kt` (`selfcare_hero_settings`), `PinSecurityAndBackupEngine.kt` (`PBKDF2WithHmacSHA256` 210k PIN + `PinAttemptLimiter`, `BackupEngine.STORAGE_VERSION = 25`), `EncryptedBackupAndCopilotEngine.kt` (`.scb` AES-256-GCM 600k PBKDF2), `BackupSafManager.kt`, `backup_rules.xml`, `data_extraction_rules.xml`.
 
 ---
 
@@ -27,10 +28,10 @@ Status: **Protected Boundaries Register** (`PROTECTED` — untouched during repo
 
 - **App Identity (`native/app/build.gradle.kts`):** `applicationId = "io.github.mobinis.cairn"`, `namespace = "com.selfcarehero.nativeapp"`, `versionCode = 36`, `versionName = "3.5.0"`, `minSdk = 26`, `compileSdk = 36`, `targetSdk = 36`, `native/debug-only.keystore`.
 - **Tests, Scripts & CI:** `tests/*.test.ts`, `tests/audit/expensive-device-reality-audit.test.ts`, `native/app/src/test/**`, `.github/workflows/{web,native,build-apk}.yml`, `scripts/verify-alarm-lock.mjs`. (`scripts/package_deliverables.py` stopped writing to `app/` under `OPEN-002`; `scripts/build_native_signed_apk.sh` enforces `.local-signing/cairn-release.keystore` without auto-regeneration under `OPEN-001` Option B.)
-- **Frozen / Local-Only Paths:** `app/` skeleton + local `app/google-services.json`, `android/`, root Gradle/Capacitor config (`OPEN-003`), `.local-signing/` permanent keystore & credentials (gitignored, never commit), active `public/downloads/` v3.5.0 ZIPs + `.sha256` + Build-36 checksums, `public/assets/aistudio/**`.
+- **Frozen / Local-Only Paths:** `app/` skeleton + local `app/google-services.json`, `android/`, root Gradle/Capacitor config (`OPEN-003`), `.local-signing/` permanent keystore & credentials (gitignored, never commit), `public/downloads/`, `public/assets/aistudio/**`.
 
 ---
 
 ## 4. Verification of Boundary Integrity
 
-- Cleanup & approved `OPEN-001`–`OPEN-005` resolutions modified **0** files inside `src/`, `native/app/`, `tests/`, `.github/`, `android/`, or protected alarm/persistence/migration/backup/signing-config source files (`CONFIRMED` via `diff -rq` against upstream `cdbb6f95` and `npm run verify:alarm-lock`).
+- All cleanup passes, `DEC-020` (`STORAGE_VERSION = 25`), Batch 8 Time Blocking Parity, and `DEC-021` (Plugin Platform & Visual Drag-and-Drop Builder) kept Room `v4` (`data/*`), all 12 native `alarms/*` files, `AndroidManifest.xml`, `native/app/build.gradle.kts`, signing configs, and all 7 Web alarm-locked files untouched (`npm run verify:alarm-lock`: `7 / 7` OK).

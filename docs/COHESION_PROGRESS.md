@@ -1,7 +1,7 @@
 # Ink & Ember Cohesion Progress Ledger
 
-> **DOCUMENTED-CONFLICT & UNVERIFIED NOTICE (2026-11-29):**  
-> Preserved historical Chunk 0–4 ledger. See [`docs/CURRENT_TESTING.md`](CURRENT_TESTING.md) and [`docs/CURRENT_ANDROID_RELEASE.md`](CURRENT_ANDROID_RELEASE.md) for current facts. In particular: the audit table below stopped updating at Chunk 3, native `122/122` tests are **`BLOCKED`** locally (no JDK/SDK), `0` `.apk` files exist locally on disk, and `expensive-device-reality-audit.test.ts` now passes `23/23` after `OPEN-002` removed stale ZIP bloat from `app/src/main/assets/web`.
+> **RECONCILED NOTICE (2026-12-05):**  
+> Sections 1–4 below preserve the historical Chunk 0–6 ledger (`REPORTED` for native Build #36 APK/test claims). Current verified state lives in Section 5 below, [`AI_CURRENT_STATE.md`](../AI_CURRENT_STATE.md), [`docs/CURRENT_TESTING.md`](CURRENT_TESTING.md), and [`docs/CURRENT_ANDROID_RELEASE.md`](CURRENT_ANDROID_RELEASE.md): JSON persistence is now `STORAGE_VERSION = 25` (`DEC-020`), Web/parity suites run **`348 / 348` PASS**, **`0` `.apk` binaries** exist on disk here, and native Gradle compilation/tests/APKs/device QA remain **`BLOCKED`** in this container (no JDK/Android SDK/Gradle/ADB).
 
 Tracks implementation progress, automated audit counts, safety checks, and Chromium browser QA across chunks for the **Ink & Ember** UI/UX redesign (`implementation_plan (2).md`, canonical tokens in `docs/DESIGN_TOKENS.md`).
 
@@ -95,3 +95,15 @@ Tracks implementation progress, automated audit counts, safety checks, and Chrom
 - `./native/gradlew -p native assembleRelease assembleDebug`: `compiled and tested here` (R8-minified signed `Cairn-v3.5.0-release.apk` + `Cairn-v3.5.0-debug.apk` staged in `public/downloads/`).
 - `apksigner verify --print-certs --verbose`, `aapt2 dump badging`, `zipalign -c -P 16 -v 4`, & dex check: `compiled and tested here` (`io.github.mobinis.cairn`, `versionCode 36`, `versionName 3.5.0`, V2/V3 PKCS12 signed cert `5f21c4f5e93efdc3ce5e58bb75eae72b8710aa13e5b2a556fe4dc775ad4767df`, zero WebView/web assets).
 - Gofile (`https://gofile.io/d/hOSD9Z7w`) & local `/downloads/Cairn-v3.5.0-release.apk`: uploaded and staged; physical phone hardware & OS alarm tests remain `needs phone test`.
+
+---
+
+## 5. Reconciled Post-Chunk-6 Progress (`2026-12-01` – `2026-12-05`)
+
+- **Protected Alarms & Persistence Boundaries:** `scripts/verify-alarm-lock.mjs` stays **`7 / 7` OK** (`0` edits across all 7 alarm-locked Web files), Room stays **`version = 4`**, `state_vault` / Web persistence stays at **`STORAGE_VERSION = 25`** (`DEC-020` additive non-destructive past-time logging), and `.local-signing/` remains absent locally (`OPEN-001` Option B).
+- **Batches 1–8 Vertical Remodel & Time Blocking Complete Parity (`COMPLETE` on Web & Contract / `PARTIAL` on Native Disk):**
+  - Web PWA (`src/`): **Today & Primary Navigation** (Batch 2), **Feynman Recall** (Batch 3), and **Time Blocking Complete Parity** (`Now / Plan / Review`, `Wave Horizon` default, `24h Radial Dial`, epoch-persisted `ActiveTimeBlockTimerSession`, Future Horizon + `Copy Day -> Next`, Min/Std/Stretch scope variants, explicit `protected`/`flexible`/`optional` buffer meanings, Past-Time Logging, Review Insights & Energy Check-Ins, Ink & Ember tokens) are **`COMPLETE` & live verified** (`tests/timeBlockTimerAndWaveParity.test.ts` + Chromium desktop/mobile QA).
+  - Native Android (`native/`): Domain engines (`TimeBlockLifecycleEngine.kt`, `FocusSessionEngine.kt`, `TodayNavigationEngine.kt`, `FeynmanEngine.kt`, `MindMapEngine.kt`, `LifeSystemEngine.kt`), Compose UI, and JUnit 4 specs are updated on disk (`PARTIAL`), while compilation/Gradle unit execution/Lint/APK/device QA are **`BLOCKED`** here without JDK 17 + Android SDK 36.
+- **Batch 8 Plugin Platform & Visual Drag-and-Drop Builder (`COMPLETE` on Web & Contract / `PARTIAL` on Native Disk):**
+  - Declarative offline plugin system (`cairn.plugin.v1`, `plugin-contract-v1.json`) using isolated storage (`cairn_plugins_v1::` on Web / `filesDir/cairn_plugins_v1` on Native), deny-by-default capability consent, ZIP/folder traversal & bomb & executable rejection, bounded interpreter, `Today` Quick-Action slot, dual-mode **Visual Canvas (Drag & Drop)** + **Accessible Outline / List** builder, 4-preset simulator, and bundled canonical `samples/plugins/daily-calm-checkin.bloomplugin` (`b83b11b4967ee881ee2a67cbc2bc182078b5ace940cd8352bc24d08cca1748b6`).
+- **Open Gates:** `OPEN-008` (relational Room `v4 -> v5` / `v25 -> v26` expansion) remains **`NEEDS_DECISION` / `DEFERRED`**. Native Android verification (`testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`, physical phone `C1–C18` / `GD1–GD20`) remains **`BLOCKED`**.

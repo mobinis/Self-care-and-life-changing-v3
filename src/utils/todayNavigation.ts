@@ -135,6 +135,24 @@ const SCREEN_META_MAP: Record<NavigationTab, ScreenMeta> = {
     navGroup: 'today',
     fallbackBackTab: 'today',
   },
+  plugins: {
+    title: 'Plugins & Studio',
+    subtitle: 'Offline declarative add-ons',
+    navGroup: 'today',
+    fallbackBackTab: 'today',
+  },
+  plugin_editor: {
+    title: 'Visual Plugin Builder',
+    subtitle: 'Drag-and-drop & outline editor',
+    navGroup: 'today',
+    fallbackBackTab: 'plugins',
+  },
+  plugin_detail: {
+    title: 'Plugin Runner',
+    subtitle: 'Isolated declarative workspace',
+    navGroup: 'today',
+    fallbackBackTab: 'plugins',
+  },
 };
 
 export function resolveScreenMeta(tab: NavigationTab): ScreenMeta {
@@ -142,7 +160,7 @@ export function resolveScreenMeta(tab: NavigationTab): ScreenMeta {
 }
 
 export function resolveBottomNavGroup(tab: NavigationTab): BottomNavGroup | null {
-  if (tab === 'settings') return null;
+  if (tab === 'settings' || tab === 'plugins' || tab === 'plugin_editor' || tab === 'plugin_detail') return null;
   return resolveScreenMeta(tab).navGroup;
 }
 

@@ -63,6 +63,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -111,8 +112,8 @@ fun PluginsManagerScreen(
     val hostProfile = viewModel.hostCompatibilityProfile
     val clipboard = LocalClipboardManager.current
 
-    var backupImportText by remember { mutableStateOf("") }
-    var backupImportError by remember { mutableStateOf<String?>(null) }
+    var backupImportText by rememberSaveable { mutableStateOf("") }
+    var backupImportError by rememberSaveable { mutableStateOf<String?>(null) }
     var uninstallConfirmTarget by remember { mutableStateOf<InstalledPluginRecord?>(null) }
 
     val openZipLauncher = rememberLauncherForActivityResult(
@@ -636,7 +637,7 @@ fun PluginDeclarativeRenderer(
             putAll(initialValues)
         }
     }
-    var fieldError by remember { mutableStateOf<String?>(null) }
+    var fieldError by rememberSaveable { mutableStateOf<String?>(null) }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -837,12 +838,12 @@ fun PluginVisualEditorScreen(
         mutableStateOf(if (selectedNode != null && selectedNode.title.isBlank()) "Block title is required" else null)
     }
 
-    var newVarKey by remember { mutableStateOf("") }
-    var newVarLabel by remember { mutableStateOf("") }
-    var newVarType by remember { mutableStateOf(PluginValueType.TEXT.id) }
-    var connectFromId by remember { mutableStateOf(orderedNodes.firstOrNull()?.nodeId.orEmpty()) }
-    var connectToId by remember { mutableStateOf(orderedNodes.lastOrNull()?.nodeId.orEmpty()) }
-    var connectType by remember { mutableStateOf(PluginValueType.TEXT.id) }
+    var newVarKey by rememberSaveable { mutableStateOf("") }
+    var newVarLabel by rememberSaveable { mutableStateOf("") }
+    var newVarType by rememberSaveable { mutableStateOf(PluginValueType.TEXT.id) }
+    var connectFromId by rememberSaveable { mutableStateOf(orderedNodes.firstOrNull()?.nodeId.orEmpty()) }
+    var connectToId by rememberSaveable { mutableStateOf(orderedNodes.lastOrNull()?.nodeId.orEmpty()) }
+    var connectType by rememberSaveable { mutableStateOf(PluginValueType.TEXT.id) }
 
     LazyColumn(
         modifier = modifier

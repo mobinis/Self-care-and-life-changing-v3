@@ -1,0 +1,127 @@
+{
+  "contractVersion": 1,
+  "hostCompatibilityProfile": {
+    "productId": "io.github.mobinis.cairn",
+    "hostVersionName": "3.5.0",
+    "hostVersionCode": 36,
+    "pluginApiVersion": 1,
+    "supportedPackageSchemaVersions": [1],
+    "roomVersion": 4,
+    "storageVersion": 25,
+    "availableSlots": ["today_quick_action", "plugin_detail"],
+    "availableCapabilities": [
+      "plugin.state.read_write",
+      "host.read.today_summary",
+      "host.write.practice_checkin",
+      "host.navigate.approved_slot"
+    ],
+    "approvedHostNavigationRoutes": [
+      "today",
+      "timeblocking",
+      "growth",
+      "reflect",
+      "insights",
+      "plugins",
+      "settings"
+    ],
+    "forbiddenNavigationRoutes": [
+      "reminders",
+      "alarm_ring",
+      "direct_boot"
+    ],
+    "quotas": {
+      "maxPackageBytes": 262144,
+      "maxFileCount": 24,
+      "maxNodeCount": 48,
+      "maxEdgeCount": 64,
+      "maxVariableCount": 24,
+      "maxGraphDepth": 12,
+      "maxLoopIterations": 64,
+      "maxExecutionMs": 200,
+      "maxInstanceStateBytes": 65536,
+      "maxPayloadStringChars": 2000
+    }
+  },
+  "sampleManifest": {
+    "schemaVersion": 1,
+    "pluginApiVersion": 1,
+    "pluginId": "org.cairn.sample.daily_calm_checkin",
+    "version": "1.0.0",
+    "versionCode": 1,
+    "displayName": "Daily Calm Check-In",
+    "description": "Offline declarative micro-reflection card: tracks energy (1-5), a brief calm note, and Today open/done counts cleanly.",
+    "author": "Cairn Sample Studio",
+    "license": "MIT",
+    "provenance": "local_unsigned_dev",
+    "iconName": "extension",
+    "minHostVersionCode": 36,
+    "maxHostVersionCode": 999,
+    "targetSlots": ["today_quick_action", "plugin_detail"],
+    "requestedCapabilities": [
+      "plugin.state.read_write",
+      "host.read.today_summary",
+      "host.write.practice_checkin",
+      "host.navigate.approved_slot"
+    ],
+    "entryDocument": "document.json",
+    "integrityFile": "SHA256SUMS.json",
+    "localizationKeys": {},
+    "dataSchemaVersion": 1,
+    "migrations": []
+  },
+  "hostSnapshot": {
+    "todayDateStr": "2026-12-05",
+    "openBlocksCount": 3,
+    "completedBlocksCount": 2,
+    "plannedMinutes": 115,
+    "activeSystemsCount": 2,
+    "activeHabitsCount": 6,
+    "activePillarsCount": 4,
+    "isOffline": true
+  },
+  "negativeSecurityCases": [
+    {
+      "caseId": "path_traversal",
+      "expectedCode": "PATH_TRAVERSAL",
+      "badPath": "../../etc/passwd"
+    },
+    {
+      "caseId": "forbidden_dex",
+      "expectedCode": "FORBIDDEN_ARTIFACT",
+      "badPath": "payload/classes.dex"
+    },
+    {
+      "caseId": "forbidden_js",
+      "expectedCode": "FORBIDDEN_ARTIFACT",
+      "badPath": "scripts/hook.js"
+    },
+    {
+      "caseId": "forbidden_apk",
+      "expectedCode": "FORBIDDEN_ARTIFACT",
+      "badPath": "bin/mod.apk"
+    },
+    {
+      "caseId": "unknown_node_type",
+      "expectedCode": "UNKNOWN_NODE_TYPE",
+      "nodeType": "eval.script"
+    },
+    {
+      "caseId": "unknown_capability",
+      "expectedCode": "UNKNOWN_CAPABILITY",
+      "capability": "host.alarm.schedule_direct"
+    },
+    {
+      "caseId": "disallowed_route",
+      "expectedCode": "DISALLOWED_NAV_ROUTE",
+      "route": "reminders"
+    },
+    {
+      "caseId": "cycle_dag",
+      "expectedCode": "GRAPH_CYCLE_PROHIBITED"
+    },
+    {
+      "caseId": "port_type_mismatch",
+      "expectedCode": "PORT_TYPE_MISMATCH"
+    }
+  ]
+}

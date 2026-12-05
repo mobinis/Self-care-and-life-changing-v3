@@ -39,7 +39,7 @@ def create_web_dist_zip(output_zip_path, dist_dir, base_dir):
 
 def create_complete_release_zip(output_zip_path, base_dir):
     print(f"Creating BloomQuest/Cairn Complete Release ZIP: {output_zip_path}...")
-    include_dirs = ["dist", "src", "public", "app", "native", "docs", "tests", "scripts", "gradle", ".github"]
+    include_dirs = ["dist", "src", "public", "app", "native", "samples", "docs", "tests", "scripts", "gradle", ".github"]
     include_files = [
         "package.json",
         "package-lock.json",
@@ -184,7 +184,7 @@ def main():
 
     readme_path = os.path.join(downloads_dir, "README.txt")
     readme_content = f"""Application: Cairn (BloomQuest) — Small stones, steady days. (v3.5.0)
-Package ID: io.github.mobinis.cairn (versionCode 35)
+Package ID: io.github.mobinis.cairn (versionCode 36)
 Target Android SDK: 36 / Min SDK: 26 (Pure Native Kotlin/Compose in native/)
 Web Architecture: React 19 / TypeScript / Vite / Tailwind CSS v4 (Ink & Ember)
 

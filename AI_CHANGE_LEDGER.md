@@ -562,3 +562,52 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
   - Headless Chromium (`playwright-cli` on `http://localhost:3000`, `1280x800` & `390x844`): **0 console/page errors**, `Wave Horizon` default, `Radial Dial` SVG + clean cardinal labels, live timer + reload recovery, `Review` Insights + Past-Time logging, and `390x844` toolbar wrap verified clean (`r5-plan-mobile.png`).
   - Protected Boundaries: Zero edits across all 28 protected native/web files (`storagePersistence.ts`, `cloudCryptoBackup.ts`, Room `v4`, `alarms/*`, `AndroidManifest.xml`, `build.gradle.kts`, signing).
 - **Session Log:** `AI_SESSION_LOGS/2026-12-04_1935_batch8-parity-hardening-and-browser-qa.md`.
+
+---
+
+## Session 2026-12-05 (Part 21) — Batch 8 Plugin Platform & Visual Drag-and-Drop Builder (`COMPLETE` Web/Contract/Browser; `BLOCKED` Native Build/Device)
+
+- **Shared Declarative Contract & Canonical `.bloomplugin` Sample (`COMPLETE`):**
+  - Shared fixture `/tests/fixtures/plugin-contract-v1.json` (`15a2d66524d6d357f350babc5b90434b40a23c16d20cc11ca59e6bf5a4cf436a`).
+  - Canonical sample directory & byte-identical STORED `.bloomplugin` bundle (`5,104` bytes, SHA-256 `b83b11b4967ee881ee2a67cbc2bc182078b5ace940cd8352bc24d08cca1748b6`):
+    - `/samples/plugins/daily-calm-checkin/manifest.json` (`fb6de556c1218bd231ce123b7e35f854ced3c991a0a26bda7aaca69aaaeeea91`)
+    - `/samples/plugins/daily-calm-checkin/document.json` (`638b9065cf14d276f785ee32d6ccca32f7e13cd06896c9389335f2c6342b679e`)
+    - `/samples/plugins/daily-calm-checkin/SHA256SUMS.json` (`bf872adfdb76ac5939933a5ecd499d40008a7b2065dd25507024c8c68559ad0f`)
+    - `/samples/plugins/daily-calm-checkin.bloomplugin`
+    - `/public/assets/sample_plugins/daily-calm-checkin.bloomplugin`
+    - `/native/app/src/main/assets/sample_plugins/daily-calm-checkin.bloomplugin`
+- **Native Android Kotlin Implementation on Disk (`PARTIAL` — Compile / Gradle Tests / Lint / APK / Device QA `BLOCKED` in Container):**
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginSchemaAndProfile.kt` (`2,177` lines): `HostCompatibilityProfile`, `ProtectedBoundaryRegistry`, `PluginPackageValidator`, `PluginImporter`, `IsolatedPluginStore` (`filesDir/cairn_plugins_v1`), bounded declarative `PluginInterpreter`, and `PluginVisualEditorEngine`.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/PluginsScreens.kt` (`1,339` lines), plus host navigation/slot/entry wiring in `TodayNavigationEngine.kt`, `SanctuaryViewModel.kt`, `MainActivity.kt`, `GlobalModals.kt`, `SettingsScreen.kt`, and `TodayScreen.kt`.
+  - `native/app/src/test/java/com/selfcarehero/nativeapp/PluginPlatformContractTest.kt` (`382` lines — written cleanly on disk; unexecuted in container because JDK 17, Android SDK 36, Gradle, ADB, and APK build tools are absent).
+- **Web PWA Plugin Engine, Visual Builder & Parity Alignment (`COMPLETE` — Live Verified):**
+  - `src/plugins/pluginSchema.ts`, `src/plugins/pluginZip.ts`, `src/plugins/pluginValidator.ts`, `src/plugins/pluginStorage.ts`, `src/plugins/pluginInterpreter.ts`, `src/plugins/pluginEditorEngine.ts`, `src/plugins/pluginHostBridge.ts`: Pure TypeScript ZIP STORED/DEFLATE parser & deterministic STORED writer with sync SHA-256 + CRC-32, path-traversal/duplicate/compression-bomb (>25x)/forbidden-executable rejection, deny-by-default capability consent (`PluginCapability`), `cairn_plugins_v1::` isolated storage & `cairn_plugin_data_v1` backup/restore (rejecting host JSON), full lifecycle (`staged`, `validated`, `installed`, `enabled`, `disabled`, `quarantined`, `uninstalled`, `rollback`), bounded declarative execution with idempotency keys (`processedCorrelationIds`), narrow `HostMediatedIntent` emission (`open_route` restricted to `APPROVED_HOST_NAVIGATION_ROUTES`), and visual drag-and-drop + accessible outline editor + 4-preset simulator + undo/redo/compile/export.
+  - `src/components/plugins/PluginDeclarativeRenderer.tsx` & `src/components/plugins/PluginsWorkspaceView.tsx` (strict Ink & Ember tokens: `min-h-[44px]`, `tabular-nums`, zero `bg-gradient-`/`backdrop-blur`/`animate-pulse`/`border-l-*`/`font-black`, mobile `390px` `flex-col sm:flex-row` card wrapping).
+  - Wired into `src/context/AppContext.tsx` (`NavigationTab` union extended without altering `AppState` or `STORAGE_VERSION = 25`), `src/utils/todayNavigation.ts`, `src/App.tsx`, `src/components/ActionSheet.tsx`, `src/screens/SettingsScreen.tsx`, and `src/screens/TodayScreen.tsx` (`3B. Declarative Plugin Today Quick-Action Slot` using `useMemo` hooks).
+  - `tests/pluginPlatformParity.test.ts` (`454` lines, `7` test blocks).
+- **Protected Boundaries Preserved:** Room `AppDatabase` (`version = 4`), `native/.../data/*`, JSON `STORAGE_VERSION = 25` (`src/services/storagePersistence.ts`, `src/types/index.ts`, `PinSecurityAndBackupEngine.kt`), all 7 `verify:alarm-lock` files, `native/.../alarms/*`, `AndroidManifest.xml`, `native/app/build.gradle.kts`, signing keystores, and `OPEN-008` remain completely untouched.
+- **Post-Polish Verification Executed (`2026-12-05`):**
+  - `npm run verify:alarm-lock`: **`7 / 7` OK**
+  - `npm test`: **`348 / 348` PASS** across `47` suites (`0` fail, `0` skipped; `tests/pluginPlatformParity.test.ts` `7/7` PASS)
+  - `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts`: **`23 / 23` PASS** (`4` suites)
+  - `compile_applet` (`tsc && vite build`) & `lint_applet` (`bun x tsc --noEmit`): **PASS (`0` errors)**
+  - Headless Chromium (`playwright-cli`, `1440x900` & `390x844` on `http://localhost:3000`): **`0` console/page errors**, `.bloomplugin` load -> deny-by-default enable -> `Today` Quick-Action execution -> `Recent Check-Ins (Isolated)`, Visual Builder `Accessible Outline / List`, block add/reorder/undo/redo/save/compile, and `390x844` `scrollWidth <= innerWidth` verified cleanly.
+- **Session Log:** `AI_SESSION_LOGS/2026-12-05_0548_batch8-plugin-platform-and-visual-builder.md`.
+
+---
+
+## Session 2026-12-05 (Part 22) — Repo Audit, Documentation Reconciliation, Config/Offline Resilience & Fresh Release Packaging
+
+- **Disk Integrity & Toolchain Audit Executed First (`CONFIRMED`):**
+  - Verified `.git` absent (`NO_GIT`), JDK 17 / Android SDK 36 / Gradle / ADB / `apksigner` / `aapt2` / `.local-signing/` / `app-debug.apk` absent (`BLOCKED`), `native/gradlew` `+x`, lexer-aware Kotlin delimiter & symbol check across `121` `.kt` files (`0` errors), pre-edit `npm run verify:alarm-lock` (`7/7`), `npm test` (`348/348`), and `expensive-device-reality-audit.test.ts` (`23/23`).
+- **Fixes Applied Without Altering Protected Boundaries:**
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/PluginsScreens.kt`: Upgraded transient form states (`backupImportText`, `backupImportError`, `fieldError`, `newVarKey`, `newVarLabel`, `newVarType`, `connectFromId`, `connectToId`, `connectType`) from `remember` to `rememberSaveable` (`androidx.compose.runtime.saveable.rememberSaveable`) for rotation/config-change resilience.
+  - `vite.config.ts`: Added `bloomplugin` to `workbox.globPatterns` (`['**/*.{js,css,html,ico,png,svg,woff,woff2,bloomplugin}']`) so `/assets/sample_plugins/daily-calm-checkin.bloomplugin` is offline precached (`23` precache entries).
+  - `scripts/package_deliverables.py`: Added `"samples"` to `include_dirs` and fixed `versionCode 35 -> 36` in generated `README.txt`.
+- **Full Documentation & Continuity Reconciliation (`2026-12-05`):**
+  - Reconciled `/docs/COHESION_PROGRESS.md`, `/docs/SESSION_HANDOFF.md`, `/docs/CURRENT_ARCHITECTURE.md`, `/docs/CURRENT_TESTING.md`, `/docs/CURRENT_NATIVE_PARITY_MAP.md`, `/docs/CURRENT_ANDROID_RELEASE.md`, `/docs/CURRENT_KNOWN_LIMITATIONS.md`, `/docs/CURRENT_REPOSITORY_STRUCTURE.md`, `/docs/CURRENT_DATA_AND_MIGRATIONS.md`, `/docs/README.md`, `/AI_PROTECTED_BOUNDARIES.md`, `/AI_DECISION_LOG.md` (`DEC-021`, `OPEN-006`, `OPEN-007`), `/AI_CURRENT_STATE.md`, `/AI_TEST_EVIDENCE.md`, `/AI_FILE_OWNERSHIP_MAP.md`, and `/AI_BLOCKERS_AND_UNKNOWNs.md`.
+- **Fresh Deliverable Packaging (`scripts/package_deliverables.py` -> `public/downloads/` & `dist/downloads/`):**
+  - `BloomQuest-v3.5.0-Web-and-Docs.zip` & `Cairn-v3.5.0-Offline-Web.zip`: **`3,647,906` bytes**, SHA-256 `f765274d3bf995c926fa933089953426c0529cb1a3605086cf80c4d863a9a978` (`141` entries, includes offline SW + precached `.bloomplugin` + reconciled docs).
+  - `BloomQuest-v3.5.0-Source-and-AndroidCI.zip` & `Cairn-v3.5.0-Complete-Release.zip`: **`13,235,455` bytes**, SHA-256 `5f52dc48325444248fb21c21e73f744ed3ce3fef866125820722164bdaf867e7` (`674` entries, includes `samples/plugins/` + updated `native/` & `src/`; zero `.apk` or `.local-signing/`).
+  - Updated `/public/downloads/mirrors.json` with exact new sizes/hashes, keeping `"localApkAvailable": false`, `"localDebugApkAvailable": false`, `"mirrors": []`, and preserved historical Build-36 `.apk.sha256` sidecars untouched.
+- **Session Log:** `AI_SESSION_LOGS/2026-12-05_0610_audit-reconciliation-and-packaging.md`.

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { Plus, X, Clock, Dumbbell, BookOpen, Waves, Wind, Bot, Bell, Download, Timer } from 'lucide-react';
+import { Plus, X, Clock, Dumbbell, BookOpen, Waves, Wind, Bot, Bell, Download, Timer, Puzzle } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
 
 interface ActionSheetProps {
@@ -173,18 +173,32 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({ onOpenBreathPacer, onO
           </button>
         </div>
 
-        {/* Full-width secondary footer row for Downloads Hub */}
-        <button
-          type="button"
-          onClick={() => handleAction(() => setIsExportModalOpen(true))}
-          className="mt-1 w-full min-h-[48px] flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] transition-colors text-left"
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Download className="w-4 h-4 stroke-[1.75] text-[var(--text-2)] shrink-0" />
-            <span className="text-xs font-medium text-[var(--text)]">Downloads &amp; Backups Hub</span>
-          </div>
-          <span className="text-[11px] text-[var(--text-2)] shrink-0">APK · JSON</span>
-        </button>
+        {/* Secondary Footer Row: Plugins & Studio + Downloads Hub */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
+          <button
+            type="button"
+            onClick={() => handleAction(() => setActiveTab('plugins'))}
+            className="w-full min-h-[48px] flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] transition-colors text-left"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Puzzle className="w-4 h-4 stroke-[1.75] text-[var(--ember-text)] shrink-0" />
+              <span className="text-xs font-medium text-[var(--text)]">Plugins &amp; Studio</span>
+            </div>
+            <span className="text-[11px] text-[var(--text-2)] shrink-0">Builder</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleAction(() => setIsExportModalOpen(true))}
+            className="w-full min-h-[48px] flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] transition-colors text-left"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Download className="w-4 h-4 stroke-[1.75] text-[var(--text-2)] shrink-0" />
+              <span className="text-xs font-medium text-[var(--text)]">Downloads &amp; Backups Hub</span>
+            </div>
+            <span className="text-[11px] text-[var(--text-2)] shrink-0">APK · JSON</span>
+          </button>
+        </div>
       </div>
     </div>
   );

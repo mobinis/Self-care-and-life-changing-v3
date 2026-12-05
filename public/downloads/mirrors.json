@@ -7,15 +7,15 @@
   "apkBuildStatus": "No .apk binaries present on disk; build via GitHub Actions (native.yml) or Android SDK with an approved keystore.",
   "webAndDocs": {
     "fileName": "BloomQuest-v3.5.0-Web-and-Docs.zip",
-    "fileSizeBytes": 1175755,
-    "sha256": "98c2ab6c9a72e43a2eed4ad15eae495bb603214618e39e3bac0bbba1e979b66a",
+    "fileSizeBytes": 3647906,
+    "sha256": "f765274d3bf995c926fa933089953426c0529cb1a3605086cf80c4d863a9a978",
     "localUrl": "/downloads/BloomQuest-v3.5.0-Web-and-Docs.zip",
     "verified": true
   },
   "sourceAndAndroidCI": {
     "fileName": "BloomQuest-v3.5.0-Source-and-AndroidCI.zip",
-    "fileSizeBytes": 5310940,
-    "sha256": "2a39cc7eb989eff7f3b910d52ffdbd2b0e0dbe60203c37db8ce439c9d5f05a68",
+    "fileSizeBytes": 13235455,
+    "sha256": "5f52dc48325444248fb21c21e73f744ed3ce3fef866125820722164bdaf867e7",
     "localUrl": "/downloads/BloomQuest-v3.5.0-Source-and-AndroidCI.zip",
     "verified": true
   },

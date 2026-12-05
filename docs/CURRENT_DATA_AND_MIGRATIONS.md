@@ -39,5 +39,5 @@ Status: **Canonical Current Source of Truth** (`CONFIRMED` from source on 2026-1
 ## 3. Non-Negotiable Data & Future Plugin Rules
 
 - Do **not** rename Room DB (`selfcare_hero_sanctuary.db`), DataStore (`selfcare_hero_settings`), Keystore alias (`selfcare_hero_journal_aes_v1`), or Direct Boot prefs (`BRAND_CAIRN.md`).
-- Do **not** change `state.ev` semantics, `STORAGE_VERSION` migration behavior, PIN PBKDF2/lockout behavior, or `.scb` import/export rules during cleanup.
-- Future `.bloomplugin` runtimes must **never** receive direct access to Room (`AppDatabase` / `SanctuaryDao`), `SettingsDataStore`, `StateVaultEntity`, `state.ev`, journal ciphertext/plaintext, PIN hashes, or `.scb` backups.
+- Do **not** change `state.ev` semantics, `STORAGE_VERSION` migration behavior (`25`), PIN PBKDF2/lockout behavior, or `.scb` import/export rules without explicit `OPEN-008` approval.
+- `.bloomplugin` runtimes (`src/plugins/pluginStorage.ts` and `native/.../plugins/PluginSchemaAndProfile.kt` — `cairn_plugins_v1`) store packages, consent grants, records, and quarantined payloads strictly in isolated storage (`cairn_plugins_v1::` prefix on Web, `filesDir/cairn_plugins_v1` on Android), and **never** receive direct access to Room (`AppDatabase` / `SanctuaryDao`), `SettingsDataStore`, `StateVaultEntity`, `state.ev`, journal ciphertext/plaintext, PIN hashes, or `.scb` backups. (`Updated 2026-12-05`)

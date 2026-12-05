@@ -11,6 +11,7 @@ import { WorkoutHubView } from './components/workout/WorkoutHubView';
 import { TimeBlockingView } from './components/timeblocking/TimeBlockingView';
 import { UrgeSurfingScreen } from './screens/UrgeSurfingScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { PluginsWorkspaceView } from './components/plugins/PluginsWorkspaceView';
 import { BreathPacerModal } from './components/modals/BreathPacerModal';
 import { AdaptiveReminderCenterModal } from './components/reminders/AdaptiveReminderCenterModal';
 import { VariantSwitcherModal } from './components/modals/VariantSwitcherModal';
@@ -329,6 +330,9 @@ const AppContent: React.FC = () => {
           {(activeTab === 'insights' || activeTab === 'stats') && <StatsScreen />}
           {activeTab === 'urge' && <UrgeSurfingScreen />}
           {activeTab === 'settings' && <SettingsScreen />}
+          {(activeTab === 'plugins' || activeTab === 'plugin_editor' || activeTab === 'plugin_detail') && (
+            <PluginsWorkspaceView mode={activeTab} />
+          )}
         </main>
       </div>
 

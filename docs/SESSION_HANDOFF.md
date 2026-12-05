@@ -1,7 +1,7 @@
 # Cairn Session Handoff
 
-> **DOCUMENTED-CONFLICT & UNVERIFIED NOTICE (2026-11-29):**  
-> Historical Build #36 handoff (`REPORTED`). Current verified state lives in [`AI_CURRENT_STATE.md`](../AI_CURRENT_STATE.md), [`docs/CURRENT_TESTING.md`](CURRENT_TESTING.md), and [`docs/CURRENT_ANDROID_RELEASE.md`](CURRENT_ANDROID_RELEASE.md). Note: `0` `.apk` binaries exist locally on disk, native tests/builds (`122/122`, `lintDebug`) are **`BLOCKED`** locally due to missing JDK/Android SDK, and Gofile mirror `hOSD9Z7w` download-back is **`UNVERIFIED`** (removed from `mirrors.json`; `expensive-device-reality-audit.test.ts` now passes `23/23` after `OPEN-002` `assets/web` bloat removal).
+> **RECONCILED NOTICE (2026-12-05):**  
+> Lines 6–49 below preserve the historical Build #36 handoff (`REPORTED`). Current verified state lives in [`AI_CURRENT_STATE.md`](../AI_CURRENT_STATE.md), [`docs/CURRENT_TESTING.md`](CURRENT_TESTING.md), [`docs/CURRENT_ANDROID_RELEASE.md`](CURRENT_ANDROID_RELEASE.md), and Section "Current Post-Batch-8 State (2026-12-05)" below. Note: `0` `.apk` binaries exist locally on disk, native Gradle/APK checks are **`BLOCKED`** here (no JDK/Android SDK), and historical Gofile mirror `hOSD9Z7w` was removed from `mirrors.json`.
 
 **Mandatory Pre-Read:** Read `docs/FUTURE_AI_PLAYBOOK.md` and `docs/BRAND_CAIRN.md` before running any build or editing any file.  
 Updated: 2026-11-27 UTC  
@@ -46,3 +46,10 @@ Exact Build Info Line: `Cairn Native · v3.5.0 (36) · 2026-11-28T05:01:44Z · 5
 1. Install `Cairn-v3.5.0-release.apk` (upgrade check over any prior Build 35 install) and inspect launcher icon, Material You monochrome tint, SplashScreen transition, and status bar white-only notification icon (`Check 1–3`).
 2. Open **More Utilities → Settings & Themes → Device self-test & checklist → Run everything** and confirm `A1–A13`, `AD1–AD20`, `FEAT_*`, and 8-route Screen Tour pass on physical hardware.
 3. Run Guided Live Phone Tests **`GD1–GD20`** & Checklist **`C1–C18`** (locked screen, Doze, DND, Bluetooth, 3-min reboot / Direct Boot, phone call interruption, 2.0x font scale, Play Protect notice).
+
+---
+
+## Current Post-Batch-8 State (`2026-12-05` — Reconciled)
+- **Web PWA & Shared Contracts (`COMPLETE`):** Batches 1–8 Time Blocking Parity + Plugin Platform & Visual Drag-and-Drop Builder (`src/plugins/*`, `src/components/plugins/*`, `samples/plugins/daily-calm-checkin.bloomplugin`, `tests/fixtures/plugin-contract-v1.json`, `tests/fixtures/timeblocking-contract-v25.json`) verified live via `npm test` (**`348 / 348`**), `npm run verify:alarm-lock` (**`7 / 7` OK**), `npx tsc --noEmit` (**`0` errors**), `vite build` (**PASS**), `expensive-device-reality-audit.test.ts` (**`23 / 23` PASS**), and Chromium headless QA.
+- **Native Android Kotlin Sources (`PARTIAL` on disk / Build & Device QA `BLOCKED`):** All Time Blocking, Plugin Platform (`PluginSchemaAndProfile.kt`, `PluginsScreens.kt`, `PluginPlatformContractTest.kt`), Mind Map, Life Systems, and Whole-App Polish Kotlin files are on disk; compilation (`:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `:app:assembleRelease`) and phone QA are **`BLOCKED`** in this container until run with JDK 17 + Android SDK 36 (+ `.local-signing/` for release).
+- **Protected Persistence & Decisions:** Room `AppDatabase` stays **`version = 4`**, portable JSON stays **`STORAGE_VERSION = 25`**, plugin storage stays strictly isolated under `cairn_plugins_v1`, and `OPEN-008` remains **`NEEDS_DECISION`**.
