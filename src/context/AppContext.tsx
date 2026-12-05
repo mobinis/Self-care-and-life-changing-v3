@@ -57,7 +57,8 @@ import {
   FutureHorizonPlan,
   LifeSystem,
   normalizeLifeSystem,
-  RecallAttempt
+  RecallAttempt,
+  ActiveTimeBlockTimerSession
 } from '../types';
 
 import { SeedData } from '../data/seedData';
@@ -90,7 +91,33 @@ import { storagePersistence } from '../services/storagePersistence';
 import { normalizeStylePresetId, normalizeThemePersonalization } from '../styles/designTokens';
 import { CanonicalStylePresetId } from '../types';
 import { SM2Algorithm } from '../utils/sm2Algorithm';
-import { syncWorkoutToTimeline, loadTimeBlockingState, parseTimeMinutes } from '../utils/timeBlockingEngine';
+import {
+  syncWorkoutToTimeline,
+  loadTimeBlockingState,
+  parseTimeMinutes,
+  syncTimeBlockingFromAppState,
+  syncTimeBlockingToAppState
+} from '../utils/timeBlockingEngine';
+import {
+  startTimeBlock as lifecycleStartBlock,
+  pauseTimeBlock as lifecyclePauseBlock,
+  resumeTimeBlock as lifecycleResumeBlock,
+  resolveEffectiveBlockTitle,
+  resolveEffectiveBlockDuration
+} from '../utils/timeBlockLifecycle';
+import {
+  startSession as timerStartSession,
+  pauseSession as timerPauseSession,
+  resumeSession as timerResumeSession,
+  startRestPhase as timerStartRestPhase,
+  resumeWorkFromRest as timerResumeWorkFromRest,
+  extendWorkSession as timerExtendWorkSession,
+  switchToSmallerVersion as timerSwitchToSmallerVersion,
+  logInterruption as timerLogInterruption,
+  recoverSessionAfterRestart,
+  finalizeSession as timerFinalizeSession,
+  TimerFinalizedSummary
+} from '../utils/timeBlockTimerEngine';
 import { getReliableDate, getReliableTodayStr, getReliableCurrentMinutes } from '../utils/networkTime';
 import {
   calculateGoalProgress,
@@ -206,6 +233,31 @@ interface AppContextType {
   recordRecallAttempt: (attempt: Omit<RecallAttempt, 'id' | 'createdAt'> & { sourceType?: 'learnStack' | 'learnedItems'; intervalDays?: number }) => RecallAttempt;
   triggerAlarmPreview: (title?: string) => void;
   updateTimeBlocks: (tasks: TimeBlockTask[]) => void;
+  activeTimeBlockTimer: ActiveTimeBlockTimerSession | null;
+  startPersistedTimer: (params?: {
+    blockId?: string | null;
+    title?: string;
+    category?: string;
+    targetMinutes?: number;
+    variant?: 'minimum' | 'standard' | 'stretch';
+  }) => void;
+  pausePersistedTimer: () => void;
+  resumePersistedTimer: () => void;
+  startPersistedTimerRest: (
+    restKind: 'short_rest' | 'long_rest' | 'custom_rest',
+    restMinutes?: number
+  ) => void;
+  resumeWorkFromRest: () => void;
+  extendPersistedTimer: (extraMinutes: number) => void;
+  switchTimerToSmallerVersion: (smallerMinutes?: number, smallerTitle?: string) => void;
+  logTimerInterruption: (reason: string, pauseTimer?: boolean) => void;
+  finishPersistedTimer: (
+    outcomeOverride?: string,
+    notes?: string,
+    elapsedMinutesOverride?: number
+  ) => TimerFinalizedSummary | null;
+  cancelPersistedTimer: () => void;
+  dismissTimerRecoveredNotice: () => void;
   dispatch: (action: any) => void;
   logFriction: (entry: FrictionLogEntry) => void;
   nativePermissions: NativePermissionStatus;
@@ -419,6 +471,18 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 const STORAGE_KEY = 'bloomquest_state_v22';
 
+const normalizeRecoveredTimerState = (candidate: AppState): AppState => {
+  const active = candidate.activeTimeBlockTimer;
+  if (!active || active.phase === 'ended') {
+    return candidate.activeTimeBlockTimer ? { ...candidate, activeTimeBlockTimer: null } : candidate;
+  }
+  const recovered = recoverSessionAfterRestart(active, Date.now());
+  return {
+    ...candidate,
+    activeTimeBlockTimer: recovered,
+  };
+};
+
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [currentVariant, setCurrentVariant] = useState<AppVariantId>(() => getActiveVariantId());
   const [isVariantModalOpen, setIsVariantModalOpen] = useState<boolean>(false);
@@ -437,7 +501,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         const candidate = parsed.data || parsed;
         if (candidate && (candidate.v || candidate.nodes)) {
           storagePersistence.ensureCompleteSchema(candidate);
-          return candidate;
+          return normalizeRecoveredTimerState(candidate);
         }
       }
     } catch {
@@ -451,6 +515,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const firedAlertKeysRef = useRef<Set<string>>(new Set());
   const lastNativeSyncSignatureRef = useRef<string>('');
+  const monotonicTimerAnchorPerfMsRef = useRef<number | null>(
+    state.activeTimeBlockTimer && typeof performance !== 'undefined' ? performance.now() : null
+  );
+  const monotonicTimerAnchorPhaseKeyRef = useRef<string | null>(
+    state.activeTimeBlockTimer
+      ? `${state.activeTimeBlockTimer.sessionId}:${state.activeTimeBlockTimer.phase}`
+      : null
+  );
+  const lastTimerFinalizeSessionIdRef = useRef<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<NavigationTab>('today');
   const [isActionSheetOpen, setIsActionSheetOpen] = useState<boolean>(false);
@@ -472,16 +545,39 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isUnlocked, setIsUnlocked] = useState<boolean>(!state.pinLockEnabled || !state.lockAppLaunch);
 
+  const syncMonotonicTimerAnchor = useCallback((session: ActiveTimeBlockTimerSession | null | undefined) => {
+    if (session && session.phase !== 'ended' && typeof performance !== 'undefined') {
+      monotonicTimerAnchorPerfMsRef.current = performance.now();
+      monotonicTimerAnchorPhaseKeyRef.current = `${session.sessionId}:${session.phase}`;
+    } else {
+      monotonicTimerAnchorPerfMsRef.current = null;
+      monotonicTimerAnchorPhaseKeyRef.current = null;
+    }
+  }, []);
+
+  const getMonotonicDeltaSecondsOrNull = useCallback(
+    (session: ActiveTimeBlockTimerSession): number | null => {
+      if (typeof performance === 'undefined') return null;
+      const anchor = monotonicTimerAnchorPerfMsRef.current;
+      const key = monotonicTimerAnchorPhaseKeyRef.current;
+      if (anchor === null || key !== `${session.sessionId}:${session.phase}`) return null;
+      return Math.max(0, Math.floor((performance.now() - anchor) / 1000));
+    },
+    []
+  );
+
   // Reconcile and load hardware persistence (IndexedDB + SharedPreferences) on mount or variant change
   useEffect(() => {
     let isMounted = true;
     storagePersistence.loadState(currentVariant).then(loadedState => {
       if (isMounted && loadedState) {
-        setState(loadedState);
+        const normalized = normalizeRecoveredTimerState(loadedState);
+        syncMonotonicTimerAnchor(normalized.activeTimeBlockTimer);
+        setState(normalized);
       }
     });
     return () => { isMounted = false; };
-  }, [currentVariant]);
+  }, [currentVariant, syncMonotonicTimerAnchor]);
 
   // Dual-Layer Hardware Persistence on state mutations
   useEffect(() => {
@@ -535,7 +631,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const switchVariant = async (newVariant: AppVariantId) => {
     setCurrentVariant(newVariant);
     setActiveVariantId(newVariant);
-    const variantState = await storagePersistence.loadState(newVariant);
+    const variantState = normalizeRecoveredTimerState(await storagePersistence.loadState(newVariant));
+    syncMonotonicTimerAnchor(variantState.activeTimeBlockTimer);
     setState(variantState);
   };
 
@@ -1287,6 +1384,357 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }));
   }, []);
 
+  const activeTimeBlockTimer = state.activeTimeBlockTimer || null;
+
+  const startPersistedTimer = useCallback(
+    (params?: {
+      blockId?: string | null;
+      title?: string;
+      category?: string;
+      targetMinutes?: number;
+      variant?: 'minimum' | 'standard' | 'stretch';
+    }) => {
+      const nowMs = Date.now();
+      const nowTime = DateUtils.nowTimeStr();
+      const today = DateUtils.todayStr();
+      lastTimerFinalizeSessionIdRef.current = null;
+      setState(prev => {
+        const tbState = syncTimeBlockingFromAppState(prev);
+        const linked = params?.blockId
+          ? tbState.tasks.find(t => t.id === params.blockId) || null
+          : null;
+        const chosenVariant = params?.variant || linked?.activeScopeVariant || 'standard';
+        const resolvedTitle =
+          params?.title?.trim() ||
+          (linked ? resolveEffectiveBlockTitle(linked) : '') ||
+          'Deep Focus Sprint';
+        const resolvedDuration =
+          typeof params?.targetMinutes === 'number' && params.targetMinutes > 0
+            ? Math.max(1, Math.min(240, Math.round(params.targetMinutes)))
+            : linked
+              ? resolveEffectiveBlockDuration(linked)
+              : 25;
+        const shortRest = Math.max(
+          1,
+          Math.min(60, tbState.settings?.shortRestMinutes ?? 5)
+        );
+        const session = timerStartSession({
+          linkedBlockId: linked?.id || params?.blockId || null,
+          title: resolvedTitle,
+          category: params?.category || linked?.category || 'deep-work',
+          targetWorkMinutes: resolvedDuration,
+          shortRestMinutes: shortRest,
+          variant: chosenVariant,
+          nowEpochMs: nowMs,
+        });
+        syncMonotonicTimerAnchor(session);
+        const updatedTasks = linked
+          ? lifecycleStartBlock(tbState.tasks, linked.id, { nowTimeStr: nowTime, todayStr: today })
+          : tbState.tasks;
+        return {
+          ...syncTimeBlockingToAppState({ ...tbState, tasks: updatedTasks }, prev),
+          activeTimeBlockTimer: session,
+        };
+      });
+      soundManager.playChime('click');
+      showToast('Focus timer running');
+    },
+    [showToast, syncMonotonicTimerAnchor]
+  );
+
+  const pausePersistedTimer = useCallback(() => {
+    const nowMs = Date.now();
+    setState(prev => {
+      const cur = prev.activeTimeBlockTimer;
+      if (!cur) return prev;
+      const monoDelta = getMonotonicDeltaSecondsOrNull(cur);
+      const paused = timerPauseSession(cur, nowMs, monoDelta);
+      syncMonotonicTimerAnchor(paused);
+      const tbState = syncTimeBlockingFromAppState(prev);
+      const nextTasks = paused.linkedBlockId
+        ? lifecyclePauseBlock(tbState.tasks, paused.linkedBlockId, 'Timer paused calmly')
+        : tbState.tasks;
+      return {
+        ...syncTimeBlockingToAppState({ ...tbState, tasks: nextTasks }, prev),
+        activeTimeBlockTimer: paused,
+      };
+    });
+    soundManager.playChime('click');
+    showToast('Timer paused — paused time is excluded from work');
+  }, [getMonotonicDeltaSecondsOrNull, showToast, syncMonotonicTimerAnchor]);
+
+  const resumePersistedTimer = useCallback(() => {
+    const nowMs = Date.now();
+    const nowTime = DateUtils.nowTimeStr();
+    const today = DateUtils.todayStr();
+    setState(prev => {
+      const cur = prev.activeTimeBlockTimer;
+      if (!cur) return prev;
+      const monoDelta = getMonotonicDeltaSecondsOrNull(cur);
+      const resumed = {
+        ...timerResumeSession(cur, nowMs, monoDelta),
+        recoveredFromRestart: false,
+      };
+      syncMonotonicTimerAnchor(resumed);
+      const tbState = syncTimeBlockingFromAppState(prev);
+      const nextTasks = resumed.linkedBlockId
+        ? lifecycleResumeBlock(tbState.tasks, resumed.linkedBlockId, {
+            nowTimeStr: nowTime,
+            todayStr: today,
+          })
+        : tbState.tasks;
+      return {
+        ...syncTimeBlockingToAppState({ ...tbState, tasks: nextTasks }, prev),
+        activeTimeBlockTimer: resumed,
+      };
+    });
+    soundManager.playChime('click');
+    showToast('Timer resumed');
+  }, [getMonotonicDeltaSecondsOrNull, showToast, syncMonotonicTimerAnchor]);
+
+  const startPersistedTimerRest = useCallback(
+    (restKind: 'short_rest' | 'long_rest' | 'custom_rest', restMinutes = 5) => {
+      const nowMs = Date.now();
+      setState(prev => {
+        const cur = prev.activeTimeBlockTimer;
+        if (!cur) return prev;
+        const monoDelta = getMonotonicDeltaSecondsOrNull(cur);
+        const rested = timerStartRestPhase(cur, restKind, restMinutes, nowMs, monoDelta);
+        syncMonotonicTimerAnchor(rested);
+        return {
+          ...prev,
+          activeTimeBlockTimer: rested,
+        };
+      });
+      soundManager.playChime('reminder');
+      const label =
+        restKind === 'long_rest'
+          ? 'Long rest started'
+          : restKind === 'custom_rest'
+            ? `Custom rest (${restMinutes}m) started`
+            : `Short rest (${restMinutes}m) started`;
+      showToast(label);
+    },
+    [getMonotonicDeltaSecondsOrNull, showToast, syncMonotonicTimerAnchor]
+  );
+
+  const resumeWorkFromRest = useCallback(() => {
+    const nowMs = Date.now();
+    setState(prev => {
+      const cur = prev.activeTimeBlockTimer;
+      if (!cur) return prev;
+      const monoDelta = getMonotonicDeltaSecondsOrNull(cur);
+      const resumed = timerResumeWorkFromRest(cur, nowMs, monoDelta);
+      syncMonotonicTimerAnchor(resumed);
+      return {
+        ...prev,
+        activeTimeBlockTimer: resumed,
+      };
+    });
+    soundManager.playChime('click');
+    showToast('Back to work interval');
+  }, [getMonotonicDeltaSecondsOrNull, showToast, syncMonotonicTimerAnchor]);
+
+  const extendPersistedTimer = useCallback(
+    (extraMinutes: number) => {
+      const safeExtra = Math.max(1, Math.min(120, Math.round(extraMinutes)));
+      const nowMs = Date.now();
+      setState(prev => {
+        const cur = prev.activeTimeBlockTimer;
+        if (!cur) return prev;
+        const monoDelta = getMonotonicDeltaSecondsOrNull(cur);
+        const extended = timerExtendWorkSession(cur, safeExtra, nowMs, monoDelta);
+        syncMonotonicTimerAnchor(extended);
+        return {
+          ...prev,
+          activeTimeBlockTimer: extended,
+        };
+      });
+      soundManager.playChime('click');
+      showToast(`Extended work interval by +${safeExtra}m`);
+    },
+    [getMonotonicDeltaSecondsOrNull, showToast, syncMonotonicTimerAnchor]
+  );
+
+  const switchTimerToSmallerVersion = useCallback(
+    (smallerMinutes = 15, smallerTitle?: string) => {
+      const nowMs = Date.now();
+      setState(prev => {
+        const cur = prev.activeTimeBlockTimer;
+        if (!cur) return prev;
+        const monoDelta = getMonotonicDeltaSecondsOrNull(cur);
+        const tbState = syncTimeBlockingFromAppState(prev);
+        const linked = cur.linkedBlockId
+          ? tbState.tasks.find(t => t.id === cur.linkedBlockId) || null
+          : null;
+        const targetMins = Math.max(5, Math.min(120, Math.round(smallerMinutes)));
+        const targetTitle =
+          smallerTitle?.trim() || linked?.minimumTitle?.trim() || cur.title;
+        const updatedTimer = timerSwitchToSmallerVersion(
+          cur,
+          targetMins,
+          targetTitle,
+          nowMs,
+          monoDelta
+        );
+        syncMonotonicTimerAnchor(updatedTimer);
+        const nextTasks = linked
+          ? tbState.tasks.map(tb =>
+              tb.id === linked.id
+                ? { ...tb, activeScopeVariant: 'minimum' as const, estimatedDurationMinutes: targetMins }
+                : tb
+            )
+          : tbState.tasks;
+        return {
+          ...syncTimeBlockingToAppState({ ...tbState, tasks: nextTasks }, prev),
+          activeTimeBlockTimer: updatedTimer,
+        };
+      });
+      soundManager.playChime('click');
+      showToast(`Switched to smaller ${smallerMinutes}m scope`);
+    },
+    [getMonotonicDeltaSecondsOrNull, showToast, syncMonotonicTimerAnchor]
+  );
+
+  const logTimerInterruption = useCallback(
+    (reason: string, pauseTimer = true) => {
+      const nowMs = Date.now();
+      setState(prev => {
+        const cur = prev.activeTimeBlockTimer;
+        if (!cur) return prev;
+        const monoDelta = getMonotonicDeltaSecondsOrNull(cur);
+        const updated = timerLogInterruption(cur, reason, pauseTimer, nowMs, monoDelta);
+        syncMonotonicTimerAnchor(updated);
+        return {
+          ...prev,
+          activeTimeBlockTimer: updated,
+        };
+      });
+      soundManager.vibrate(25);
+      showToast(pauseTimer ? 'Interruption logged & timer paused' : 'Interruption logged');
+    },
+    [getMonotonicDeltaSecondsOrNull, showToast, syncMonotonicTimerAnchor]
+  );
+
+  const finishPersistedTimer = useCallback(
+    (
+      outcomeOverride?: string,
+      notes?: string,
+      elapsedMinutesOverride?: number
+    ): TimerFinalizedSummary | null => {
+      const cur = stateRef.current.activeTimeBlockTimer;
+      if (!cur || cur.phase === 'ended' || lastTimerFinalizeSessionIdRef.current === cur.sessionId) {
+        return null;
+      }
+      lastTimerFinalizeSessionIdRef.current = cur.sessionId;
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const today = DateUtils.todayStr();
+      const nowTime = DateUtils.nowTimeStr();
+      const monoDelta = getMonotonicDeltaSecondsOrNull(cur);
+      const rawSummary = timerFinalizeSession(cur, outcomeOverride, notes, nowMs, monoDelta);
+      const safeOverrideMins =
+        typeof elapsedMinutesOverride === 'number' && Number.isFinite(elapsedMinutesOverride) && elapsedMinutesOverride >= 1
+          ? Math.min(720, Math.round(elapsedMinutesOverride))
+          : null;
+      const summary: TimerFinalizedSummary = safeOverrideMins
+        ? { ...rawSummary, actualWorkMinutes: safeOverrideMins }
+        : rawSummary;
+      syncMonotonicTimerAnchor(null);
+
+      const baseMins = Math.max(5, Math.max(1, summary.actualWorkMinutes));
+      const earnedXp =
+        summary.outcome === 'interrupted' || summary.outcome === 'cancelled'
+          ? 5
+          : summary.outcome === 'partly_done'
+            ? Math.max(5, Math.round(baseMins * 0.3))
+            : Math.min(60, Math.round(baseMins * 0.5) + 15);
+      const earnedCoins =
+        summary.outcome === 'interrupted' || summary.outcome === 'cancelled'
+          ? 0
+          : summary.outcome === 'partly_done'
+            ? Math.max(1, Math.round(baseMins / 30))
+            : Math.min(10, Math.max(3, Math.round(baseMins / 15)));
+
+      setState(prev => {
+        const s = prev;
+        let nextState: AppState = {
+          ...s,
+          ev: [
+            ...s.ev,
+            {
+              t: nowMs,
+              d: today,
+              n: `focus_${summary.linkedBlockId || nowMs}`,
+              c: 1,
+              x: earnedXp,
+            },
+          ],
+          coins: s.coins + earnedCoins,
+          activeTimeBlockTimer: null,
+        };
+
+        if (summary.linkedBlockId) {
+          const tbState = syncTimeBlockingFromAppState(nextState);
+          const isDone = summary.outcome === 'completed' || summary.outcome === 'overran';
+          const nextTasks = tbState.tasks.map(tb =>
+            tb.id === summary.linkedBlockId
+              ? {
+                  ...tb,
+                  completed: isDone,
+                  completedAt: isDone ? nowIso : tb.completedAt,
+                  actualEndTime: nowTime,
+                  actualDurationMinutes: Math.max(1, summary.actualWorkMinutes),
+                  outcome: summary.outcome as TimeBlockTask['outcome'],
+                  status: (isDone
+                    ? 'done'
+                    : summary.outcome === 'interrupted'
+                      ? 'paused'
+                      : 'planned') as TimeBlockTask['status'],
+                  actualNotes: summary.notes || tb.actualNotes,
+                  checkInStatus: 'resolved' as const,
+                  checkInCompletedAt: nowIso,
+                  updatedAt: nowIso,
+                }
+              : tb
+          );
+          nextState = syncTimeBlockingToAppState({ ...tbState, tasks: nextTasks }, nextState);
+        }
+        return nextState;
+      });
+
+      soundManager.playChime('success');
+      showToast(`Focus interval saved (+${earnedXp} XP)`);
+      return summary;
+    },
+    [getMonotonicDeltaSecondsOrNull, showToast, syncMonotonicTimerAnchor]
+  );
+
+  const cancelPersistedTimer = useCallback(() => {
+    syncMonotonicTimerAnchor(null);
+    lastTimerFinalizeSessionIdRef.current = null;
+    setState(prev => ({
+      ...prev,
+      activeTimeBlockTimer: null,
+    }));
+    soundManager.playChime('click');
+    showToast('Timer cancelled');
+  }, [showToast, syncMonotonicTimerAnchor]);
+
+  const dismissTimerRecoveredNotice = useCallback(() => {
+    setState(prev =>
+      prev.activeTimeBlockTimer
+        ? {
+            ...prev,
+            activeTimeBlockTimer: {
+              ...prev.activeTimeBlockTimer,
+              recoveredFromRestart: false,
+            },
+          }
+        : prev
+    );
+  }, []);
+
   const frictionLogs = state.frictionLogs || [];
 
   const dispatch = useCallback((action: any) => {
@@ -1471,7 +1919,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (!snap) return false;
     try {
       const parsed = JSON.parse(snap.stateJson);
-      setState(parsed);
+      storagePersistence.ensureCompleteSchema(parsed);
+      const normalized = normalizeRecoveredTimerState(parsed);
+      syncMonotonicTimerAnchor(normalized.activeTimeBlockTimer);
+      setState(normalized);
       showToast(`Restored snapshot: ${snap.label}`);
       return true;
     } catch {
@@ -1490,7 +1941,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       const candidate = parsed.state || parsed;
       if (candidate && Array.isArray(candidate.nodes)) {
         storagePersistence.ensureCompleteSchema(candidate);
-        setState(candidate);
+        const normalized = normalizeRecoveredTimerState(candidate);
+        syncMonotonicTimerAnchor(normalized.activeTimeBlockTimer);
+        setState(normalized);
         showToast('Backup state imported');
         return true;
       }
@@ -1549,10 +2002,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const restoreFromValidatedState = async (newState: AppState): Promise<void> => {
     storagePersistence.ensureCompleteSchema(newState);
-    setState(newState);
+    const normalized = normalizeRecoveredTimerState(newState);
+    syncMonotonicTimerAnchor(normalized.activeTimeBlockTimer);
+    setState(normalized);
     await Promise.all([
-      storagePersistence.saveToLayer1(currentVariant, newState),
-      storagePersistence.saveToLayer2(currentVariant, newState)
+      storagePersistence.saveToLayer1(currentVariant, normalized),
+      storagePersistence.saveToLayer2(currentVariant, normalized)
     ]);
     soundManager.playChime('success');
     showToast('State restored and verified');
@@ -5099,6 +5554,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         reviewLearnedItem,
         triggerAlarmPreview,
         updateTimeBlocks,
+        activeTimeBlockTimer,
+        startPersistedTimer,
+        pausePersistedTimer,
+        resumePersistedTimer,
+        startPersistedTimerRest,
+        resumeWorkFromRest,
+        extendPersistedTimer,
+        switchTimerToSmallerVersion,
+        logTimerInterruption,
+        finishPersistedTimer,
+        cancelPersistedTimer,
+        dismissTimerRecoveredNotice,
         dispatch,
         logFriction,
         nativePermissions,

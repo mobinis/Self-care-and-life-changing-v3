@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "variables": [
+    {
+      "key": "energy_rating",
+      "label": "Energy (1-5)",
+      "type": "number",
+      "defaultValue": "4",
+      "required": true,
+      "minNumber": 1.0,
+      "maxNumber": 5.0
+    },
+    {
+      "key": "calm_note",
+      "label": "Quiet win or intention",
+      "type": "text",
+      "defaultValue": "",
+      "required": true
+    },
+    {
+      "key": "log_to_host",
+      "label": "Send check-in to reflection log",
+      "type": "boolean",
+      "defaultValue": "true",
+      "required": false
+    }
+  ],
+  "nodes": [
+    {
+      "nodeId": "card_overview",
+      "type": "card",
+      "title": "Daily Calm Check-In",
+      "body": "Today snapshot: {{host.today.openBlocks}} open • {{host.today.completedBlocks}} done. Energy: {{energy_rating}}/5",
+      "orderIndex": 0,
+      "themeToken": "primary",
+      "accessibilityLabel": "Daily Calm Check-In summary card showing today counts and current energy"
+    },
+    {
+      "nodeId": "form_checkin",
+      "type": "form",
+      "title": "Record Steady Check-In",
+      "body": "Saved strictly inside isolated plugin storage unless you send to Host Reflection.",
+      "orderIndex": 1,
+      "actionLabel": "Save Check-In",
+      "capabilityRequired": "plugin.state.read_write",
+      "listVariable": "checkin_entries",
+      "fields": [
+        {
+          "fieldId": "field_energy",
+          "label": "Energy (1-5)",
+          "targetVariable": "energy_rating",
+          "valueType": "number",
+          "required": true,
+          "placeholder": "1 to 5",
+          "accessibilityHint": "Enter energy level between 1 and 5"
+        },
+        {
+          "fieldId": "field_note",
+          "label": "Quiet win or intention",
+          "targetVariable": "calm_note",
+          "valueType": "text",
+          "required": true,
+          "placeholder": "5m tea break before deep block",
+          "accessibilityHint": "Enter a brief calm reflection note"
+        },
+        {
+          "fieldId": "field_share",
+          "label": "Include in host log",
+          "targetVariable": "log_to_host",
+          "valueType": "boolean",
+          "required": false
+        }
+      ],
+      "accessibilityLabel": "Daily Calm Check-In input form"
+    },
+    {
+      "nodeId": "host_checkin_action",
+      "type": "host_action",
+      "title": "Calm Check-In ({{energy_rating}}/5)",
+      "body": "{{calm_note}}",
+      "orderIndex": 2,
+      "actionLabel": "Submit to Host Reflection",
+      "capabilityRequired": "host.write.practice_checkin",
+      "visibilityCondition": {
+        "variableKey": "log_to_host",
+        "operator": "equals",
+        "expectedValue": "true"
+      },
+      "accessibilityLabel": "Submit check-in note to host reflection journal"
+    },
+    {
+      "nodeId": "nav_timeblock",
+      "type": "navigate",
+      "title": "Open Time Blocking",
+      "body": "Jump directly to your Now / Plan / Review workspace.",
+      "orderIndex": 3,
+      "actionLabel": "Go to Time Blocking",
+      "capabilityRequired": "host.navigate.approved_slot",
+      "targetRoute": "timeblocking",
+      "accessibilityLabel": "Open Time Blocking screen"
+    },
+    {
+      "nodeId": "list_history",
+      "type": "list",
+      "title": "Recent Check-Ins (Isolated)",
+      "body": "Stored in this plugin namespace only.",
+      "orderIndex": 4,
+      "listVariable": "checkin_entries",
+      "accessibilityLabel": "Recent saved plugin check-ins"
+    }
+  ],
+  "connections": [
+    {
+      "edgeId": "edge_form_to_host_checkin",
+      "fromNodeId": "form_checkin",
+      "fromPort": "submitted_text",
+      "toNodeId": "host_checkin_action",
+      "toPort": "note_in",
+      "dataType": "text"
+    }
+  ]
+}

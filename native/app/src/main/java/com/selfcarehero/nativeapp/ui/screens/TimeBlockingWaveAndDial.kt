@@ -44,9 +44,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,6 +85,7 @@ import com.selfcarehero.nativeapp.ui.theme.CairnTimeAlertRed
 import com.selfcarehero.nativeapp.ui.theme.InkEmberLightEmberSoft
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.parseHexColorOrNull
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -359,11 +363,24 @@ private fun WaveBlockCard(
     val catColor = parseHexColorOrNull(category?.hexColor) ?: MaterialTheme.colorScheme.primary
     val isFlex = block.isFlexible == true
     val isRecoveryProtected = block.isProtectedRecovery == true || block.category == "recovery"
+    val bufferMeaningLabel = TimeBlockLifecycleEngine.formatBufferMeaningLabel(block)
+    val showBufferBadge = (block.bufferMinutes ?: 0) > 0 || block.isBuffer == true || block.isProtectedRecovery == true
     val borderCol = when {
         derived.canonicalState == CanonicalBlockState.ACTIVE -> MaterialTheme.colorScheme.primary
         derived.canonicalState == CanonicalBlockState.MISSED -> CairnStatusWarn
         isRecoveryProtected -> CairnStatusPass
         else -> MaterialTheme.colorScheme.outlineVariant
+    }
+    val cardSummaryTalkBack = buildString {
+        append(TimeBlockLifecycleEngine.resolveEffectiveBlockTitle(block))
+        append(", ")
+        append(derived.timeRangeLabel)
+        append(", ")
+        append(derived.durationMinutes)
+        append(" minutes, ")
+        append(derived.stateLabel)
+        if (isFlex) append(", Flexible window")
+        if (showBufferBadge) append(", ").append(bufferMeaningLabel)
     }
 
     Surface(
@@ -373,7 +390,11 @@ private fun WaveBlockCard(
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = cardSummaryTalkBack
+                    },
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -408,6 +429,17 @@ private fun WaveBlockCard(
                             }
                         }
                     }
+                    if (showBufferBadge && !isRecoveryProtected) {
+                        Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Text(
+                                text = if ((block.bufferMinutes ?: 0) > 0) "+${block.bufferMinutes}m $bufferMeaningLabel" else bufferMeaningLabel,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
@@ -430,7 +462,8 @@ private fun WaveBlockCard(
 
             val meta = buildList {
                 add(category?.name ?: block.category)
-                if ((block.bufferMinutes ?: 0) > 0) add("+${block.bufferMinutes}m buffer")
+                if ((block.bufferMinutes ?: 0) > 0) add("+${block.bufferMinutes}m $bufferMeaningLabel")
+                else if (block.isBuffer == true || block.isProtectedRecovery == true) add(bufferMeaningLabel)
                 if (!block.origin.isNullOrBlank() && block.origin != "scheduled") add(block.origin)
                 if (block.actualDurationMinutes > 0 && block.actualDurationMinutes != block.estimatedDurationMinutes) {
                     add("actual ${block.actualDurationMinutes}m / plan ${block.estimatedDurationMinutes}m")
@@ -551,9 +584,20 @@ fun RadialDialFocusArcSection(
     val fallbackPrimary = MaterialTheme.colorScheme.primary
     val handPath = remember { Path() }
 
-    val timerSnapshot = remember(activeTimer, projection.currentMinuteInDay) {
+    var nowEpochMs by remember(activeTimer?.sessionId) { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(activeTimer?.sessionId, activeTimer?.phase) {
+        nowEpochMs = System.currentTimeMillis()
+        if (activeTimer != null && activeTimer.phase != "ended") {
+            while (true) {
+                delay(1000L)
+                nowEpochMs = System.currentTimeMillis()
+            }
+        }
+    }
+
+    val timerSnapshot = remember(activeTimer, nowEpochMs) {
         activeTimer?.takeIf { it.phase != "ended" }?.let {
-            TimeBlockTimerEngine.computeSnapshot(it, System.currentTimeMillis())
+            TimeBlockTimerEngine.computeSnapshot(it, nowEpochMs)
         }
     }
 

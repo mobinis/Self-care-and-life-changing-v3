@@ -133,6 +133,24 @@ object TodayNavigationEngine {
                 navGroup = BottomNavGroupId.TODAY,
                 fallbackBack = NavDestinationRecord("today")
             )
+            "plugins" -> RouteScreenMeta(
+                title = "Plugins & Add-ons",
+                subtitle = "Offline declarative bundles",
+                navGroup = BottomNavGroupId.TODAY,
+                fallbackBack = NavDestinationRecord("today")
+            )
+            "plugin_editor" -> RouteScreenMeta(
+                title = "Visual Plugin Builder",
+                subtitle = "Drag-and-drop declarative studio",
+                navGroup = BottomNavGroupId.TODAY,
+                fallbackBack = NavDestinationRecord("plugins")
+            )
+            "plugin_detail" -> RouteScreenMeta(
+                title = "Plugin Runner",
+                subtitle = "Isolated offline execution",
+                navGroup = BottomNavGroupId.TODAY,
+                fallbackBack = NavDestinationRecord("plugins")
+            )
             else -> RouteScreenMeta(
                 title = "Cairn",
                 subtitle = "Small stones, steady days.",
@@ -223,7 +241,12 @@ object TodayNavigationEngine {
      * so Home never falsely stays highlighted while browsing settings or alerts.
      */
     fun resolveBottomNavGroup(routeId: String): BottomNavGroupId? {
-        if (routeId == "settings" || routeId == "reminders") return null
+        if (routeId == "settings" ||
+            routeId == "reminders" ||
+            routeId == "plugins" ||
+            routeId == "plugin_editor" ||
+            routeId == "plugin_detail"
+        ) return null
         return resolveRouteMeta(routeId, null).navGroup
     }
 

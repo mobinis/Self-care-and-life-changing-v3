@@ -98,7 +98,8 @@ fun SettingsScreen(
     viewModel: SanctuaryViewModel,
     isDarkMode: Boolean,
     modifier: Modifier = Modifier,
-    onOpenAlarmHealth: () -> Unit = {}
+    onOpenAlarmHealth: () -> Unit = {},
+    onOpenPlugins: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -274,6 +275,12 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Open Device Self-Test & Checklist")
+                        }
+                        OutlinedButton(
+                            onClick = onOpenPlugins,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) {
+                            Text("Open Plugins & Visual Builder")
                         }
                     }
                 }

@@ -927,6 +927,7 @@ fun EndOfBlockCheckInDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .imePadding()
                     .padding(18.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -949,7 +950,8 @@ fun EndOfBlockCheckInDialog(
                         FilterChip(
                             selected = outcome == id,
                             onClick = { outcome = id },
-                            label = { Text(label, fontSize = 11.sp) }
+                            label = { Text(label, fontSize = 11.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }
@@ -983,14 +985,14 @@ fun EndOfBlockCheckInDialog(
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
                     Button(
                         onClick = {
                             val dur = (actualDurStr.toIntOrNull() ?: block.estimatedDurationMinutes).coerceAtLeast(1)
                             onSubmit(outcome, dur, actualActivity, actualNotes, contextReason)
                             onDismiss()
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) { Text("Log Check-In") }
                 }
             }
@@ -1023,6 +1025,7 @@ fun ConsecutiveRangeSplitDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .imePadding()
                     .padding(18.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1060,7 +1063,8 @@ fun ConsecutiveRangeSplitDialog(
                                     FilterChip(
                                         selected = seg.durationMinutes == mins,
                                         onClick = { segments[idx] = seg.copy(durationMinutes = mins) },
-                                        label = { Text("${mins}m", fontSize = 11.sp) }
+                                        label = { Text("${mins}m", fontSize = 11.sp) },
+                                        modifier = Modifier.heightIn(min = 48.dp)
                                     )
                                 }
                             }
@@ -1069,7 +1073,8 @@ fun ConsecutiveRangeSplitDialog(
                                     FilterChip(
                                         selected = seg.category == cat.id,
                                         onClick = { segments[idx] = seg.copy(category = cat.id) },
-                                        label = { Text("${cat.icon} ${cat.id}", fontSize = 10.sp) }
+                                        label = { Text("${cat.icon} ${cat.id}", fontSize = 10.sp) },
+                                        modifier = Modifier.heightIn(min = 48.dp)
                                     )
                                 }
                             }
@@ -1081,7 +1086,7 @@ fun ConsecutiveRangeSplitDialog(
                     onClick = {
                         segments.add(ConsecutiveBlockSegmentInput(title = "Next Block", durationMinutes = 20, category = "deep-work"))
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null)
                     Spacer(Modifier.size(4.dp))
@@ -1089,13 +1094,13 @@ fun ConsecutiveRangeSplitDialog(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
                     Button(
                         onClick = {
                             onSplit(defaultDate, startTime.ifBlank { "09:00" }, segments.toList())
                             onDismiss()
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) { Text("Create Series") }
                 }
             }

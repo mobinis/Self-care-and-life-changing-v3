@@ -629,6 +629,32 @@ export interface AppState {
   systems?: LifeSystem[];
   // === BETA REDESIGN EXTENSIONS ===
   recallAttempts?: RecallAttempt[];
+  // === BATCH 8 TIME BLOCKING PARITY EXTENSIONS ===
+  activeTimeBlockTimer?: ActiveTimeBlockTimerSession | null;
+}
+
+export type EnergyCheckInLevel = 'low' | 'steady' | 'high' | 'prefer_not_to_say';
+
+export interface ActiveTimeBlockTimerSession {
+  sessionId: string;
+  linkedBlockId?: string | null;
+  title: string;
+  category: string;
+  phase: 'work' | 'short_rest' | 'long_rest' | 'custom_rest' | 'paused' | 'ended';
+  prePausePhase: 'work' | 'short_rest' | 'long_rest' | 'custom_rest';
+  targetWorkSeconds: number;
+  targetRestSeconds: number;
+  accumulatedWorkSeconds: number;
+  accumulatedPausedSeconds: number;
+  accumulatedRestSeconds: number;
+  phaseStartedAtEpochMs: number;
+  startedAtEpochMs: number;
+  extensionMinutesTotal: number;
+  interruptionsCount: number;
+  interruptionLog: string[];
+  activeVariant: 'minimum' | 'standard' | 'stretch';
+  notes?: string | null;
+  recoveredFromRestart?: boolean;
 }
 
 export type FeynmanReviewChoice = 'soon' | 'tomorrow' | 'few_days' | 'next_week' | 'later';
@@ -950,7 +976,8 @@ export type TimeBlockExecutionOutcome =
   | 'not_started'
   | 'skipped'
   | 'interrupted'
-  | 'rescheduled';
+  | 'rescheduled'
+  | 'recovered';
 
 export interface TimeBlockTask {
   id: string;
@@ -985,16 +1012,34 @@ export interface TimeBlockTask {
   actualActivity?: string;          // What was actually done during this block
   actualCategory?: string;          // Actual category if different from planned category
   timezone?: string;                // Timezone string
-  checkInStatus?: 'pending' | 'completed' | 'snoozed';
+  checkInStatus?: 'pending' | 'completed' | 'snoozed' | 'resolved';
   checkInCompletedAt?: string;
   tags?: string[];                  // Category tags / idea labels
   color?: string;                   // Custom block color
   // Beta Redesign optional backward-compatible fields (read-only links never alter reminders)
   kind?: 'task' | 'practice' | 'routine' | 'break' | 'buffer' | 'review';
-  status?: 'planned' | 'inProgress' | 'done' | 'moved' | 'skipped' | 'paused';
+  status?: 'planned' | 'inProgress' | 'done' | 'moved' | 'skipped' | 'paused' | 'cancelled' | 'retired';
   energy?: 'low' | 'medium' | 'high';
   linkedReminderId?: string;
   linkedSystemId?: string;
+  // Batch 8 Complete Time Blocking parity fields
+  origin?: 'planned' | 'recovery' | 'unscheduled' | 'existing_task';
+  isFlexible?: boolean;
+  windowStart?: string;
+  windowEnd?: string;
+  bufferMinutes?: number;
+  bufferMeaning?: 'protected' | 'flexible' | 'optional';
+  isProtectedRecovery?: boolean;
+  minimumTitle?: string;
+  minimumDurationMinutes?: number;
+  standardTitle?: string;
+  standardDurationMinutes?: number;
+  stretchTitle?: string;
+  stretchDurationMinutes?: number;
+  activeScopeVariant?: 'minimum' | 'standard' | 'stretch';
+  adaptedFromBlockId?: string;
+  pausedReason?: string;
+  retiredAt?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -1042,6 +1087,8 @@ export interface UnplannedTimeLog {
   frictionTags?: string[];
   frictionReason?: string;
   nextAdjustment?: string;
+  energyBefore?: EnergyCheckInLevel;
+  energyAfter?: EnergyCheckInLevel;
   updatedAt?: string;
   editHistory?: PastTimeEditEntry[];
 }
@@ -1082,6 +1129,16 @@ export interface TimeBlockingSettings {
   endHour: number;   // e.g. 23 (11 PM)
   slotInterval: 30 | 60; // 30 or 60 minute increments
   trackingPreference?: TimeTrackingPreference;
+  chapterLabels?: {
+    morning?: string;
+    afternoon?: string;
+    evening?: string;
+    [key: string]: string | undefined;
+  };
+  preferredCanvasMode?: 'wave' | 'dial' | 'grid';
+  ambientGradientEnabled?: boolean;
+  shortRestMinutes?: number;
+  longRestMinutes?: number;
 }
 
 export interface TimeBlockingState {

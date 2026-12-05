@@ -2087,7 +2087,8 @@ fun TimeBlockingReviewTabSection(
                     FilterChip(
                         selected = tbState.settings.trackingPreference == prefId,
                         onClick = { onUpdateSettings(tbState.settings.copy(trackingPreference = prefId)) },
-                        label = { Text(label, fontSize = 11.sp) }
+                        label = { Text(label, fontSize = 11.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
             }
@@ -2372,7 +2373,7 @@ fun TimeBlockingScheduleSettingsDialog(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth().imePadding().padding(18.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text("Schedule Window, Chapters & Timer", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -2380,35 +2381,35 @@ fun TimeBlockingScheduleSettingsDialog(
                 Text("Day Start Hour (${startHour}:00)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(5, 6, 7, 8, 9).forEach { h ->
-                        FilterChip(selected = startHour == h, onClick = { startHour = h }, label = { Text("${h}:00", fontSize = 11.sp) })
+                        FilterChip(selected = startHour == h, onClick = { startHour = h }, label = { Text("${h}:00", fontSize = 11.sp) }, modifier = Modifier.heightIn(min = 48.dp))
                     }
                 }
 
                 Text("Day End Hour (${endHour}:00)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(20, 21, 22, 23, 24).forEach { h ->
-                        FilterChip(selected = endHour == h, onClick = { endHour = h }, label = { Text("${h}:00", fontSize = 11.sp) })
+                        FilterChip(selected = endHour == h, onClick = { endHour = h }, label = { Text("${h}:00", fontSize = 11.sp) }, modifier = Modifier.heightIn(min = 48.dp))
                     }
                 }
 
                 Text("Timeline Slot Interval", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(30 to "30-min slots", 60 to "60-min slots").forEach { (mins, lbl) ->
-                        FilterChip(selected = slotInterval == mins, onClick = { slotInterval = mins }, label = { Text(lbl, fontSize = 11.sp) })
+                        FilterChip(selected = slotInterval == mins, onClick = { slotInterval = mins }, label = { Text(lbl, fontSize = 11.sp) }, modifier = Modifier.heightIn(min = 48.dp))
                     }
                 }
 
                 Text("Completion Time Tracking", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("ask_minutes" to "Ask minutes", "auto_planned" to "Use planned", "timer" to "Focus timer").forEach { (k, lbl) ->
-                        FilterChip(selected = trackingPref == k, onClick = { trackingPref = k }, label = { Text(lbl, fontSize = 11.sp) })
+                        FilterChip(selected = trackingPref == k, onClick = { trackingPref = k }, label = { Text(lbl, fontSize = 11.sp) }, modifier = Modifier.heightIn(min = 48.dp))
                     }
                 }
 
                 Text("Default Plan Canvas", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("wave" to "Wave Horizon", "dial" to "Radial Dial").forEach { (id, lbl) ->
-                        FilterChip(selected = preferredCanvas == id, onClick = { preferredCanvas = id }, label = { Text(lbl, fontSize = 11.sp) })
+                        FilterChip(selected = preferredCanvas == id, onClick = { preferredCanvas = id }, label = { Text(lbl, fontSize = 11.sp) }, modifier = Modifier.heightIn(min = 48.dp))
                     }
                 }
 
@@ -2435,7 +2436,8 @@ fun TimeBlockingScheduleSettingsDialog(
                         FilterChip(
                             selected = shortRestMins == sr && longRestMins == lr,
                             onClick = { shortRestMins = sr; longRestMins = lr },
-                            label = { Text("${sr}m / ${lr}m", fontSize = 11.sp) }
+                            label = { Text("${sr}m / ${lr}m", fontSize = 11.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }

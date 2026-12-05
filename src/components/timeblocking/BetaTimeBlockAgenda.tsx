@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import type { TimeBlockTask, CategoryTag } from '../../types';
+import type { TimeBlockTask, CategoryTag, TimeBlockingSettings } from '../../types';
 import { useApp } from '../../context/AppContext';
 import {
   Clock,
@@ -22,6 +22,7 @@ import {
   SkipForward,
   Inbox,
   BatteryLow,
+  Timer,
 } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 import { DateUtils } from '../../utils/dateUtils';
@@ -33,6 +34,7 @@ import {
 } from '../../utils/betaViewModels';
 import { calculateEndTime } from '../../utils/timeBlockingEngine';
 import { computeCircadianWindows, evaluateCircadianStatus } from '../../utils/circadianSleep';
+import { computeSnapshot } from '../../utils/timeBlockTimerEngine';
 import {
   buildHierarchicalDayTimeline,
   createTimeBlockTask,
@@ -42,6 +44,11 @@ import {
   completeOrReopenTimeBlock,
   skipTimeBlock,
   rescheduleTimeBlock,
+  createRecoveryAdaptationBlock,
+  pauseOrRetirePlanBlock,
+  formatBufferMeaningLabel,
+  resolveEffectiveBlockDuration,
+  resolveEffectiveBlockTitle,
   type CanonicalBlockState,
   type RescheduleTarget,
 } from '../../utils/timeBlockLifecycle';
@@ -52,6 +59,7 @@ interface BetaTimeBlockAgendaProps {
   onDateChange: (date: string) => void;
   tasks: TimeBlockTask[];
   categories: CategoryTag[];
+  settings?: TimeBlockingSettings;
   onUpdateTasks: (updatedTasks: TimeBlockTask[]) => void;
   onOpenFocusSession?: (task: TimeBlockTask) => void;
   onOpenCheckIn?: (task: TimeBlockTask) => void;
@@ -68,6 +76,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
   onDateChange,
   tasks,
   categories,
+  settings,
   onUpdateTasks,
   onOpenFocusSession,
   onOpenPastLogForBlock,
@@ -81,6 +90,12 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
     showToast,
     awardXp,
     awardCoins,
+    activeTimeBlockTimer,
+    startPersistedTimer,
+    pausePersistedTimer,
+    resumePersistedTimer,
+    finishPersistedTimer,
+    dismissTimerRecoveredNotice,
   } = useApp();
 
   const isLowEnergy =
@@ -157,6 +172,22 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
     return map;
   }, [agendaVm.items]);
 
+  // 1-second live tick when persisted timer is active
+  const [timerNowMs, setTimerNowMs] = useState<number>(() => Date.now());
+  useEffect(() => {
+    if (!activeTimeBlockTimer) return;
+    setTimerNowMs(Date.now());
+    const id = setInterval(() => {
+      setTimerNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(id);
+  }, [activeTimeBlockTimer]);
+
+  const activeTimerSnapshot = useMemo(
+    () => (activeTimeBlockTimer ? computeSnapshot(activeTimeBlockTimer, timerNowMs) : null),
+    [activeTimeBlockTimer, timerNowMs]
+  );
+
   // Hierarchical 6-state day timeline model
   const dayModel = useMemo(() => {
     return buildHierarchicalDayTimeline(tasks, {
@@ -164,8 +195,9 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
       todayStr,
       nowMinutes,
       lowEnergyMode: isLowEnergy,
+      settings: settings || appState.userSettings?.timeBlockingSettings,
     });
-  }, [tasks, selectedDate, todayStr, nowMinutes, isLowEnergy]);
+  }, [tasks, selectedDate, todayStr, nowMinutes, isLowEnergy, settings, appState.userSettings?.timeBlockingSettings]);
 
   const circadianBanner = useMemo(() => {
     if (!isToday || isLowEnergy) return null;
@@ -345,6 +377,63 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
     showToast(labels[decision]);
   };
 
+  const handleMinimumStepRecovery = (block: TimeBlockTask) => {
+    soundManager.playChime('click');
+    const { tasks: nextTasks, adapted } = createRecoveryAdaptationBlock(tasks, block.id, {
+      useMinimumVariant: true,
+      nowTimeStr: DateUtils.nowTimeStr(),
+      todayStr,
+    });
+    onUpdateTasks(nextTasks);
+    if (adapted) {
+      if (!activeTimeBlockTimer) {
+        startPersistedTimer({
+          blockId: adapted.id,
+          title: adapted.title,
+          category: adapted.category,
+          targetMinutes: adapted.estimatedDurationMinutes,
+          variant: 'minimum',
+        });
+      }
+      showToast(`Started smaller ${adapted.estimatedDurationMinutes}m recovery step`);
+    }
+  };
+
+  const handleSwitchVariant = (
+    block: TimeBlockTask,
+    variant: 'minimum' | 'standard' | 'stretch'
+  ) => {
+    soundManager.playChime('click');
+    const updated = tasks.map(t => {
+      if (t.id !== block.id) return t;
+      const candidate = { ...t, activeScopeVariant: variant };
+      const nextDur = resolveEffectiveBlockDuration(candidate);
+      return {
+        ...candidate,
+        estimatedDurationMinutes: nextDur,
+        actualDurationMinutes: nextDur,
+        plannedEndTime:
+          candidate.inTimeline && !candidate.isFlexible && candidate.scheduledTime
+            ? calculateEndTime(candidate.scheduledTime, nextDur)
+            : candidate.plannedEndTime,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+    onUpdateTasks(updated);
+    showToast(`Switched "${block.title}" to ${variant} scope`);
+  };
+
+  const handleRetireBlock = (block: TimeBlockTask, action: 'pause' | 'retire') => {
+    soundManager.playChime('click');
+    const updated = pauseOrRetirePlanBlock(tasks, block.id, action);
+    onUpdateTasks(updated);
+    showToast(
+      action === 'retire'
+        ? `Retired "${block.title}" calmly without failure`
+        : `Paused "${block.title}" in plan pool`
+    );
+  };
+
   // Minimal-friction 1-row quick create
   const handleQuickCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -407,10 +496,24 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
     linkedSystemId: string;
     linkedEntityId: string;
     linkedReminderId: string;
+    isFlexible?: boolean;
+    windowStart?: string;
+    windowEnd?: string;
+    bufferMinutes?: number;
+    bufferMeaning?: 'protected' | 'flexible' | 'optional';
+    isProtectedRecovery?: boolean;
+    minimumTitle?: string;
+    minimumDurationMinutes?: number;
+    standardTitle?: string;
+    standardDurationMinutes?: number;
+    stretchTitle?: string;
+    stretchDurationMinutes?: number;
+    activeScopeVariant?: 'minimum' | 'standard' | 'stretch';
   }) => {
     soundManager.playChime('success');
     const nowIso = new Date().toISOString();
-    const endTime = payload.inTimeline
+    const isFixedTimeline = payload.inTimeline && !payload.isFlexible;
+    const endTime = isFixedTimeline
       ? calculateEndTime(payload.scheduledTime || '09:00', payload.durationMinutes)
       : undefined;
 
@@ -422,8 +525,21 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
           title: payload.title,
           date: payload.date,
           inTimeline: payload.inTimeline,
-          scheduledTime: payload.inTimeline ? payload.scheduledTime : '',
+          scheduledTime: isFixedTimeline ? payload.scheduledTime : '',
           plannedEndTime: endTime,
+          isFlexible: Boolean(payload.inTimeline && payload.isFlexible),
+          windowStart: payload.inTimeline && payload.isFlexible ? payload.windowStart : undefined,
+          windowEnd: payload.inTimeline && payload.isFlexible ? payload.windowEnd : undefined,
+          bufferMinutes: payload.bufferMinutes && payload.bufferMinutes > 0 ? payload.bufferMinutes : undefined,
+          bufferMeaning: payload.bufferMinutes && payload.bufferMinutes > 0 ? payload.bufferMeaning : undefined,
+          isProtectedRecovery: payload.isProtectedRecovery,
+          minimumTitle: payload.minimumTitle,
+          minimumDurationMinutes: payload.minimumDurationMinutes,
+          standardTitle: payload.standardTitle,
+          standardDurationMinutes: payload.standardDurationMinutes,
+          stretchTitle: payload.stretchTitle,
+          stretchDurationMinutes: payload.stretchDurationMinutes,
+          activeScopeVariant: payload.activeScopeVariant,
           category: payload.category,
           energy: payload.energy,
           estimatedDurationMinutes: payload.durationMinutes,
@@ -439,7 +555,9 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
       onUpdateTasks(updated);
       showToast(
         payload.inTimeline
-          ? `Updated "${payload.title}" (${payload.scheduledTime}, ${payload.durationMinutes}m)`
+          ? payload.isFlexible
+            ? `Updated flexible window "${payload.title}" (${payload.windowStart}–${payload.windowEnd})`
+            : `Updated "${payload.title}" (${payload.scheduledTime}, ${payload.durationMinutes}m)`
           : `Updated "${payload.title}" (Unscheduled)`
       );
     } else {
@@ -447,9 +565,22 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
         id: `tb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         title: payload.title,
         date: payload.date,
-        scheduledTime: payload.inTimeline ? payload.scheduledTime : '',
+        scheduledTime: isFixedTimeline ? payload.scheduledTime : '',
         plannedEndTime: endTime,
         inTimeline: payload.inTimeline,
+        isFlexible: Boolean(payload.inTimeline && payload.isFlexible),
+        windowStart: payload.inTimeline && payload.isFlexible ? payload.windowStart : undefined,
+        windowEnd: payload.inTimeline && payload.isFlexible ? payload.windowEnd : undefined,
+        bufferMinutes: payload.bufferMinutes && payload.bufferMinutes > 0 ? payload.bufferMinutes : undefined,
+        bufferMeaning: payload.bufferMinutes && payload.bufferMinutes > 0 ? payload.bufferMeaning : undefined,
+        isProtectedRecovery: payload.isProtectedRecovery,
+        minimumTitle: payload.minimumTitle,
+        minimumDurationMinutes: payload.minimumDurationMinutes,
+        standardTitle: payload.standardTitle,
+        standardDurationMinutes: payload.standardDurationMinutes,
+        stretchTitle: payload.stretchTitle,
+        stretchDurationMinutes: payload.stretchDurationMinutes,
+        activeScopeVariant: payload.activeScopeVariant,
         category: payload.category,
         energy: payload.energy,
         estimatedDurationMinutes: payload.durationMinutes,
@@ -469,7 +600,9 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
       awardXp(5, 'Created time block');
       showToast(
         payload.inTimeline
-          ? `Scheduled "${payload.title}" at ${payload.scheduledTime} (${payload.durationMinutes}m)`
+          ? payload.isFlexible
+            ? `Added flexible block "${payload.title}"`
+            : `Scheduled "${payload.title}" at ${payload.scheduledTime} (${payload.durationMinutes}m)`
           : `Added "${payload.title}" to Unscheduled Pool`
       );
     }
@@ -721,6 +854,93 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
             {showLowEnergyExtras ? 'Hide full list' : 'Show rest of day'}
           </button>
         </div>
+      )}
+
+      {/* Persisted Work / Rest Focus Timer Banner */}
+      {activeTimeBlockTimer && activeTimerSnapshot && (
+        <section
+          aria-label="Active focus timer"
+          className="p-4 rounded-xl bg-[var(--ember-soft)] border border-[var(--ember)]/50 flex flex-col gap-2.5"
+        >
+          {activeTimeBlockTimer.recoveredFromRestart && (
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--ember)]/30 text-xs">
+              <span className="font-medium text-[var(--text)]">
+                Timer recovered cleanly across reload.
+              </span>
+              <button
+                type="button"
+                onClick={dismissTimerRecoveredNotice}
+                className="min-h-[44px] px-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-semibold text-[var(--text)]"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 text-xs text-[var(--ember-text)] font-semibold">
+                <Timer className="w-4 h-4 shrink-0" />
+                <span>{activeTimerSnapshot.phaseLabel}</span>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono tabular-nums text-[var(--text)]">
+                  {activeTimerSnapshot.formattedRemaining}
+                </span>
+              </div>
+              <p className="text-sm font-semibold text-[var(--text)] truncate mt-0.5">
+                {activeTimeBlockTimer.title}
+              </p>
+              <p className="text-[11px] text-[var(--text-2)] font-mono tabular-nums">
+                Work {activeTimerSnapshot.formattedWork} · Rest {activeTimerSnapshot.formattedRest} · Paused{' '}
+                {activeTimerSnapshot.formattedPaused}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+              {activeTimeBlockTimer.phase === 'paused' ? (
+                <button
+                  type="button"
+                  onClick={resumePersistedTimer}
+                  className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold whitespace-nowrap"
+                >
+                  Resume
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={pausePersistedTimer}
+                  className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-semibold text-[var(--text)] whitespace-nowrap"
+                >
+                  Pause
+                </button>
+              )}
+
+              {onOpenFocusSession && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const linked =
+                      (activeTimeBlockTimer.linkedBlockId &&
+                        tasks.find(t => t.id === activeTimeBlockTimer.linkedBlockId)) ||
+                      tasks[0];
+                    if (linked) onOpenFocusSession(linked);
+                  }}
+                  className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--ember)] text-white text-xs font-semibold whitespace-nowrap"
+                >
+                  Open Timer
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => finishPersistedTimer('completed')}
+                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--surface)] border border-[var(--ok)]/40 text-xs font-semibold text-[var(--ok)] whitespace-nowrap"
+              >
+                Finish
+              </button>
+            </div>
+          </div>
+        </section>
       )}
 
       {/* Undo Delete Banner */}
@@ -1042,6 +1262,14 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
 
                   <button
                     type="button"
+                    onClick={() => handleMinimumStepRecovery(item.block)}
+                    className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--ember)]/40 text-xs font-semibold text-[var(--ember-text)] whitespace-nowrap"
+                  >
+                    Minimum step
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() =>
                       handleReschedule(item.block, { mode: 'next_free', dateStr: selectedDate })
                     }
@@ -1067,6 +1295,16 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                   >
                     Let go
                   </button>
+
+                  {!isLowEnergy && (
+                    <button
+                      type="button"
+                      onClick={() => handleRetireBlock(item.block, 'retire')}
+                      className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] whitespace-nowrap"
+                    >
+                      Retire
+                    </button>
+                  )}
 
                   {onOpenPastLogForBlock && (
                     <button
@@ -1202,7 +1440,9 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span className="text-xs font-mono tabular-nums font-semibold text-[var(--ember-text)] shrink-0">
-                                  {item.block.scheduledTime}
+                                  {item.block.isFlexible
+                                    ? item.derived.timeRangeLabel
+                                    : item.block.scheduledTime}
                                 </span>
 
                                 <button
@@ -1210,7 +1450,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                                   onClick={() => openEditSheet(item.block)}
                                   className="text-sm font-semibold text-[var(--text)] hover:text-[var(--ember-text)] text-left truncate"
                                 >
-                                  {item.block.title}
+                                  {resolveEffectiveBlockTitle(item.block)}
                                 </button>
 
                                 {renderStateBadge(
@@ -1222,6 +1462,14 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
 
                               <div className="flex items-center gap-2 mt-0.5 text-xs text-[var(--text-2)] flex-wrap tabular-nums">
                                 <span>{item.derived.durationMinutes}m</span>
+                                {(item.block.bufferMinutes || 0) > 0 && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span>
+                                      {item.block.bufferMinutes}m · {formatBufferMeaningLabel(item.block)}
+                                    </span>
+                                  </>
+                                )}
                                 {item.block.category && (
                                   <>
                                     <span aria-hidden="true">·</span>
@@ -1246,6 +1494,31 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
                                   </>
                                 )}
                               </div>
+
+                              {(item.block.minimumTitle ||
+                                item.block.minimumDurationMinutes ||
+                                item.block.stretchTitle ||
+                                item.block.stretchDurationMinutes) && (
+                                <div className="flex items-center gap-1 mt-1.5 flex-wrap">
+                                  {(['minimum', 'standard', 'stretch'] as const).map(v => {
+                                    const activeV = (item.block.activeScopeVariant || 'standard') === v;
+                                    return (
+                                      <button
+                                        key={v}
+                                        type="button"
+                                        onClick={() => handleSwitchVariant(item.block, v)}
+                                        className={`min-h-[36px] px-2 py-0.5 rounded-lg text-[11px] font-medium capitalize border ${
+                                          activeV
+                                            ? 'bg-[var(--ember-soft)] border-[var(--ember)] text-[var(--ember-text)] font-semibold'
+                                            : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)]'
+                                        }`}
+                                      >
+                                        {v}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
                             </div>
                           </div>
 
@@ -1508,6 +1781,7 @@ export const BetaTimeBlockAgenda: React.FC<BetaTimeBlockAgendaProps> = ({
           activeSystems={activeSystems}
           practiceOptions={practiceOptions}
           readOnlyReminderOptions={readOnlyReminderOptions}
+          allTasks={tasks}
           onClose={() => {
             setEditingBlock(null);
             setIsSheetOpen(false);

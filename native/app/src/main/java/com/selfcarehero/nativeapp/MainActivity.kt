@@ -74,6 +74,9 @@ import com.selfcarehero.nativeapp.ui.components.SanctuaryHeaderBar
 import com.selfcarehero.nativeapp.ui.components.UniversalQuickAddDialog
 import com.selfcarehero.nativeapp.ui.screens.GrowthScreen
 import com.selfcarehero.nativeapp.ui.screens.InsightsScreen
+import com.selfcarehero.nativeapp.ui.screens.PluginDetailScreen
+import com.selfcarehero.nativeapp.ui.screens.PluginVisualEditorScreen
+import com.selfcarehero.nativeapp.ui.screens.PluginsManagerScreen
 import com.selfcarehero.nativeapp.ui.screens.ReflectScreen
 import com.selfcarehero.nativeapp.ui.screens.RemindersScreen
 import com.selfcarehero.nativeapp.ui.screens.SettingsScreen
@@ -405,7 +408,31 @@ private fun SanctuaryAppRoot(
                             onOpenAlarmHealth = {
                                 viewModel.selectRemindersSubTab("health")
                                 navigateTo(SanctuaryRoute.REMINDERS)
-                            }
+                            },
+                            onOpenPlugins = { navigateTo(SanctuaryRoute.PLUGINS) }
+                        )
+                    }
+                    composable(SanctuaryRoute.PLUGINS.route) {
+                        PluginsManagerScreen(
+                            viewModel = viewModel,
+                            onOpenRunner = { pluginId ->
+                                viewModel.openPluginRunner(pluginId)
+                                navigateTo(SanctuaryRoute.PLUGIN_DETAIL)
+                            },
+                            onOpenVisualEditor = { navigateTo(SanctuaryRoute.PLUGIN_EDITOR) }
+                        )
+                    }
+                    composable(SanctuaryRoute.PLUGIN_DETAIL.route) {
+                        PluginDetailScreen(
+                            viewModel = viewModel,
+                            onOpenManager = { navigateTo(SanctuaryRoute.PLUGINS) },
+                            onNavigateRoute = { route -> navigateTo(route) }
+                        )
+                    }
+                    composable(SanctuaryRoute.PLUGIN_EDITOR.route) {
+                        PluginVisualEditorScreen(
+                            viewModel = viewModel,
+                            onOpenManager = { navigateTo(SanctuaryRoute.PLUGINS) }
                         )
                     }
                 }
@@ -517,7 +544,7 @@ private fun SanctuaryAppRoot(
                     ) {
                         Text("SAF Backup & Restore", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Export encrypted .scb ZIP archives (AES-256-GCM + 600k PBKDF2) or portable JSON (v20–v24).",
+                            "Export encrypted .scb ZIP archives (AES-256-GCM + 600k PBKDF2) or portable JSON (v20–v25).",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

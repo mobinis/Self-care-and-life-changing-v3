@@ -130,6 +130,7 @@ fun TodayScreen(
     val activeRoutine by viewModel.activeRoutine.collectAsState()
     val isStateLoading by viewModel.isStateLoading.collectAsState()
     val stateLoadError by viewModel.stateLoadError.collectAsState()
+    val todayPluginSlotItems by viewModel.todayPluginSlotItems.collectAsState()
 
     val style = LocalSanctuaryStyle.current
     val haptic = LocalHapticFeedback.current
@@ -1248,6 +1249,69 @@ fun TodayScreen(
                         tint = CairnShortcutEmerald,
                         modifier = Modifier.weight(1f)
                     ) { onNavigate(SanctuaryRoute.REMINDERS) }
+                }
+            }
+        }
+
+        // 6b. Declarative Plugin Today Quick-Action Slot
+        item {
+            SanctuarySectionCard(
+                title = "PLUGINS & VISUAL BUILDER (${todayPluginSlotItems.size} active)",
+                actionLabel = "Manage Plugins",
+                onAction = { onNavigate(SanctuaryRoute.PLUGINS) }
+            ) {
+                if (todayPluginSlotItems.isEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { onNavigate(SanctuaryRoute.PLUGINS) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Load .bloomplugin") }
+                        OutlinedButton(
+                            onClick = { onNavigate(SanctuaryRoute.PLUGIN_EDITOR) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Visual Builder") }
+                    }
+                } else {
+                    todayPluginSlotItems.forEach { (record, render) ->
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${record.displayName} • v${record.activeVersion}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        viewModel.openPluginRunner(record.pluginId)
+                                        onNavigate(SanctuaryRoute.PLUGIN_DETAIL)
+                                    },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) { Text("Open Full") }
+                            }
+                            PluginDeclarativeRenderer(
+                                pluginId = record.pluginId,
+                                renderResult = render,
+                                initialValues = render.resolvedVariables,
+                                onExecuteAction = { nodeId, inputs, cancelled ->
+                                    viewModel.executePluginNodeAction(
+                                        pluginId = record.pluginId,
+                                        nodeId = nodeId,
+                                        formInputs = inputs,
+                                        cancelled = cancelled,
+                                        onNavigateRoute = { r -> onNavigate(r) }
+                                    )
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }

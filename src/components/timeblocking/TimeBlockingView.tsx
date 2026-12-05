@@ -12,7 +12,8 @@ import {
   PastTimePrecision,
   PastTimePeriod,
   PastTimeOrigin,
-  PastTimeOutcome
+  PastTimeOutcome,
+  EnergyCheckInLevel
 } from '../../types';
 import {
   loadTimeBlockingState,
@@ -124,6 +125,28 @@ import { GoogleCalendarTimeGrid } from './GoogleCalendarTimeGrid';
 import { getReliableCurrentMinutes } from '../../utils/networkTime';
 import { TimeReviewPanel, TimeWeekPanel } from './TimeBlockingReviewAndWeek';
 import { BetaTimeBlockAgenda } from './BetaTimeBlockAgenda';
+import {
+  EnergyWaveHorizonTimeline,
+  RadialDialFocusArcSection,
+  WaveDialCanvasSwitcher,
+  type PlanCanvasMode
+} from './TimeBlockingWaveAndDial';
+import { TimeBlockEditSheet } from './TimeBlockEditSheet';
+import {
+  buildWaveAndDialProjection,
+  combineAdjacentBlocks,
+  completeOrReopenTimeBlock,
+  copyDayPlan,
+  createRecoveryAdaptationBlock,
+  duplicateTimeBlock,
+  pauseOrRetirePlanBlock,
+  pauseTimeBlock,
+  rescheduleTimeBlock,
+  resizeTimeBlock,
+  resumeTimeBlock,
+  startTimeBlock
+} from '../../utils/timeBlockLifecycle';
+import { DateUtils } from '../../utils/dateUtils';
 
 type MainViewTab = 'now' | 'plan' | 'review';
 type ReviewScopeTab = 'day' | 'week';
@@ -141,7 +164,11 @@ export const TimeBlockingView: React.FC = () => {
     triggerAlarmModal,
     updateTimeBlocks,
     mvdModeEnabled,
-    toggleLowEnergy
+    toggleLowEnergy,
+    activeTimeBlockTimer,
+    startPersistedTimer,
+    pausePersistedTimer,
+    resumePersistedTimer
   } = useApp();
 
   const isLowEnergy = Boolean(mvdModeEnabled || appState.lowEnergyMode);
@@ -286,9 +313,17 @@ export const TimeBlockingView: React.FC = () => {
   const [unplannedFrictionTags, setUnplannedFrictionTags] = useState<string[]>([]);
   const [unplannedFrictionReason, setUnplannedFrictionReason] = useState<string>('');
   const [unplannedNextAdjustment, setUnplannedNextAdjustment] = useState<string>('');
+  const [unplannedEnergyBefore, setUnplannedEnergyBefore] = useState<EnergyCheckInLevel | ''>('');
+  const [unplannedEnergyAfter, setUnplannedEnergyAfter] = useState<EnergyCheckInLevel | ''>('');
   const [unplannedNotes, setUnplannedNotes] = useState<string>('');
   const [unplannedValidationError, setUnplannedValidationError] = useState<string | null>(null);
   const lastPastSubmitRef = useRef<{ key: string; at: number } | null>(null);
+
+  // Unified Plan Edit Sheet state for Wave / Dial
+  const [isPlanEditSheetOpen, setIsPlanEditSheetOpen] = useState(false);
+  const [planSheetBlock, setPlanSheetBlock] = useState<TimeBlockTask | null>(null);
+  const [planSheetPresetStart, setPlanSheetPresetStart] = useState('09:00');
+  const [planSheetPresetDuration, setPlanSheetPresetDuration] = useState(25);
 
   // Section 1.5: Whole-Session / Day Reflection Note State connected to Journal
   const [wholeDayNoteInput, setWholeDayNoteInput] = useState<string>('');
@@ -313,24 +348,25 @@ export const TimeBlockingView: React.FC = () => {
 
   const handleStartFocus = (task: TimeBlockTask) => {
     soundManager.playChime('click');
+    if (!activeTimeBlockTimer) {
+      startPersistedTimer({
+        blockId: task.id,
+        title: task.title,
+        category: task.category,
+        targetMinutes: task.actualDurationMinutes || task.estimatedDurationMinutes || 25,
+        variant: task.activeScopeVariant || 'standard'
+      });
+    }
     setFocusTargetTask(task);
     setFocusModalOpen(true);
   };
 
-  const handleFocusComplete = (taskId: string, outcome: FocusSessionOutcome, _notes: string, elapsedMinutes?: number) => {
-    if (elapsedMinutes && elapsedMinutes > 0) {
-      setState(prev => ({
-        ...prev,
-        tasks: prev.tasks.map(t => t.id === taskId ? { ...t, actualDurationMinutes: elapsedMinutes } : t)
-      }));
-    }
-    if (outcome === 'completed' || outcome === 'partly_done') {
-      const t = state.tasks.find(x => x.id === taskId);
-      if (t && !t.completed) {
-        handleToggleTaskCompletion(t);
-      }
-    }
-    showToast(`Focus session logged: ${outcome === 'completed' ? 'Fully Completed' : outcome} (${elapsedMinutes || 25}m elapsedMinutes)`);
+  const handleFocusComplete = (
+    _taskId: string,
+    _outcome: FocusSessionOutcome,
+    _notes: string,
+    _elapsedMinutes?: number
+  ) => {
     setFocusModalOpen(false);
     setFocusTargetTask(null);
   };
@@ -414,11 +450,56 @@ export const TimeBlockingView: React.FC = () => {
     }
   }, [state, setAppState, updateTimeBlocks]);
 
+  // Reconcile external task updates triggered by AppContext persisted timer transitions
+  const timerSyncSignature = activeTimeBlockTimer
+    ? `${activeTimeBlockTimer.sessionId}|${activeTimeBlockTimer.phase}|${activeTimeBlockTimer.activeVariant}|${activeTimeBlockTimer.targetWorkSeconds}`
+    : 'none';
+  const prevTimerSyncSigRef = useRef(timerSyncSignature);
+  useEffect(() => {
+    if (prevTimerSyncSigRef.current === timerSyncSignature) return;
+    prevTimerSyncSigRef.current = timerSyncSignature;
+    const external = syncTimeBlockingFromAppState(appState);
+    setState(prev => ({
+      ...prev,
+      tasks: external.tasks
+    }));
+  }, [timerSyncSignature, appState]);
+
   const categoriesMap = useMemo(() => {
     const map = new Map<string, CategoryTag>();
     state.categories.forEach(c => map.set(c.id, c));
     return map;
   }, [state.categories]);
+
+  const planCanvasMode: PlanCanvasMode = currentSettings.preferredCanvasMode || 'wave';
+
+  const waveProjection = useMemo(() => {
+    const catRecord: Record<string, CategoryTag> = {};
+    state.categories.forEach(c => {
+      catRecord[c.id] = c;
+    });
+    return buildWaveAndDialProjection(state.tasks, selectedDate, {
+      todayStr: getTodayStr(),
+      nowMinutes: systemClockMinutes,
+      lowEnergyMode: isLowEnergy,
+      settings: currentSettings,
+      categoryMap: catRecord
+    });
+  }, [state.tasks, state.categories, selectedDate, systemClockMinutes, isLowEnergy, currentSettings]);
+
+  const futureHorizonDates = useMemo(() => {
+    const todayStr = getTodayStr();
+    return [0, 1, 2, 3].map(offset => {
+      const dateStr = DateUtils.addDays(todayStr, offset);
+      const label =
+        offset === 0
+          ? 'Today'
+          : offset === 1
+          ? 'Tomorrow'
+          : parseDateISO(dateStr).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' });
+      return { dateStr, label, offset };
+    });
+  }, [selectedDate]);
 
   const selectedDateObj = useMemo(() => parseDateISO(selectedDate), [selectedDate]);
 
@@ -974,6 +1055,8 @@ export const TimeBlockingView: React.FC = () => {
     setUnplannedFrictionTags([]);
     setUnplannedFrictionReason('');
     setUnplannedNextAdjustment('');
+    setUnplannedEnergyBefore('');
+    setUnplannedEnergyAfter('');
     setUnplannedNotes('');
     setIsUnplannedModalOpen(true);
   };
@@ -1001,6 +1084,8 @@ export const TimeBlockingView: React.FC = () => {
     setUnplannedFrictionTags(log.frictionTags || []);
     setUnplannedFrictionReason(log.frictionReason || '');
     setUnplannedNextAdjustment(log.nextAdjustment || '');
+    setUnplannedEnergyBefore(log.energyBefore || '');
+    setUnplannedEnergyAfter(log.energyAfter || '');
     setUnplannedNotes(log.notes || '');
     setIsUnplannedModalOpen(true);
   };
@@ -1036,6 +1121,8 @@ export const TimeBlockingView: React.FC = () => {
       frictionTags: unplannedFrictionTags,
       frictionReason: unplannedFrictionReason.trim() || undefined,
       nextAdjustment: unplannedNextAdjustment.trim() || undefined,
+      energyBefore: unplannedEnergyBefore || undefined,
+      energyAfter: unplannedEnergyAfter || undefined,
       notes: unplannedNotes.trim() || undefined
     };
 
@@ -1142,18 +1229,161 @@ export const TimeBlockingView: React.FC = () => {
 
   const handleSaveWholeSessionNote = handleSaveWholeDaySessionNote;
 
-  // Save Schedule Range & Settings
-  const handleSaveScheduleSettings = (startH: number, endH: number, interval: 30 | 60) => {
+  // Save Schedule Range & Extended Settings (always preserve existing settings keys)
+  const handleSaveScheduleSettings = (
+    startH: number,
+    endH: number,
+    interval: 30 | 60,
+    closeDrawer = true
+  ) => {
     soundManager.playChime('success');
     setState(prev => ({
       ...prev,
       settings: {
+        ...prev.settings,
         startHour: startH,
         endHour: endH,
         slotInterval: interval
       }
     }));
-    setIsScheduleSettingsOpen(false);
+    if (closeDrawer) setIsScheduleSettingsOpen(false);
+  };
+
+  const handlePatchSettings = (patch: Partial<TimeBlockingSettings>) => {
+    setState(prev => ({
+      ...prev,
+      settings: {
+        ...(prev.settings || { startHour: 6, endHour: 23, slotInterval: 60 }),
+        ...patch
+      }
+    }));
+  };
+
+  const handleCopyDayPlanToNext = () => {
+    const targetDate = getTomorrowStr(selectedDate);
+    soundManager.playChime('success');
+    const result = copyDayPlan(state.tasks, selectedDate, targetDate, { includeCompleted: false });
+    if (result.copiedCount === 0) {
+      showToast(`Nothing new to copy from ${selectedDate} to ${targetDate}`);
+      return;
+    }
+    setState(prev => ({ ...prev, tasks: result.tasks }));
+    showToast(`Copied ${result.copiedCount} block(s) to ${targetDate}`);
+  };
+
+  const handleSavePlanSheet = (payload: {
+    title: string;
+    date: string;
+    scheduledTime: string;
+    inTimeline: boolean;
+    durationMinutes: number;
+    category: string;
+    energy: 'low' | 'medium' | 'high';
+    notes: string;
+    linkedSystemId: string;
+    linkedEntityId: string;
+    linkedReminderId: string;
+    isFlexible?: boolean;
+    windowStart?: string;
+    windowEnd?: string;
+    bufferMinutes?: number;
+    bufferMeaning?: 'protected' | 'flexible' | 'optional';
+    isProtectedRecovery?: boolean;
+    minimumTitle?: string;
+    minimumDurationMinutes?: number;
+    standardTitle?: string;
+    standardDurationMinutes?: number;
+    stretchTitle?: string;
+    stretchDurationMinutes?: number;
+    activeScopeVariant?: 'minimum' | 'standard' | 'stretch';
+  }) => {
+    soundManager.playChime('success');
+    const nowIso = new Date().toISOString();
+    const isFixedTimeline = payload.inTimeline && !payload.isFlexible;
+    const endTime = isFixedTimeline
+      ? calculateEndTime(payload.scheduledTime || '09:00', payload.durationMinutes)
+      : undefined;
+
+    if (planSheetBlock) {
+      setState(prev => ({
+        ...prev,
+        tasks: prev.tasks.map(t =>
+          t.id === planSheetBlock.id
+            ? {
+                ...t,
+                title: payload.title,
+                date: payload.date,
+                inTimeline: payload.inTimeline,
+                scheduledTime: isFixedTimeline ? payload.scheduledTime : '',
+                plannedEndTime: endTime,
+                isFlexible: Boolean(payload.inTimeline && payload.isFlexible),
+                windowStart: payload.inTimeline && payload.isFlexible ? payload.windowStart : undefined,
+                windowEnd: payload.inTimeline && payload.isFlexible ? payload.windowEnd : undefined,
+                bufferMinutes: payload.bufferMinutes && payload.bufferMinutes > 0 ? payload.bufferMinutes : undefined,
+                bufferMeaning: payload.bufferMinutes && payload.bufferMinutes > 0 ? payload.bufferMeaning : undefined,
+                isProtectedRecovery: payload.isProtectedRecovery,
+                minimumTitle: payload.minimumTitle,
+                minimumDurationMinutes: payload.minimumDurationMinutes,
+                standardTitle: payload.standardTitle,
+                standardDurationMinutes: payload.standardDurationMinutes,
+                stretchTitle: payload.stretchTitle,
+                stretchDurationMinutes: payload.stretchDurationMinutes,
+                activeScopeVariant: payload.activeScopeVariant,
+                category: payload.category,
+                energy: payload.energy,
+                estimatedDurationMinutes: payload.durationMinutes,
+                actualDurationMinutes: payload.durationMinutes,
+                notes: payload.notes.trim() || undefined,
+                linkedSystemId: payload.linkedSystemId || undefined,
+                linkedEntityId: !payload.linkedSystemId && payload.linkedEntityId ? payload.linkedEntityId : undefined,
+                linkedReminderId: payload.linkedReminderId || undefined,
+                updatedAt: nowIso
+              }
+            : t
+        )
+      }));
+      showToast(`Updated "${payload.title}"`);
+    } else {
+      const created: TimeBlockTask = {
+        id: `tb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        title: payload.title,
+        date: payload.date,
+        scheduledTime: isFixedTimeline ? payload.scheduledTime : '',
+        plannedEndTime: endTime,
+        inTimeline: payload.inTimeline,
+        isFlexible: Boolean(payload.inTimeline && payload.isFlexible),
+        windowStart: payload.inTimeline && payload.isFlexible ? payload.windowStart : undefined,
+        windowEnd: payload.inTimeline && payload.isFlexible ? payload.windowEnd : undefined,
+        bufferMinutes: payload.bufferMinutes && payload.bufferMinutes > 0 ? payload.bufferMinutes : undefined,
+        bufferMeaning: payload.bufferMinutes && payload.bufferMinutes > 0 ? payload.bufferMeaning : undefined,
+        isProtectedRecovery: payload.isProtectedRecovery,
+        minimumTitle: payload.minimumTitle,
+        minimumDurationMinutes: payload.minimumDurationMinutes,
+        standardTitle: payload.standardTitle,
+        standardDurationMinutes: payload.standardDurationMinutes,
+        stretchTitle: payload.stretchTitle,
+        stretchDurationMinutes: payload.stretchDurationMinutes,
+        activeScopeVariant: payload.activeScopeVariant,
+        category: payload.category,
+        energy: payload.energy,
+        estimatedDurationMinutes: payload.durationMinutes,
+        actualDurationMinutes: payload.durationMinutes,
+        status: 'planned',
+        completed: false,
+        completedAt: null,
+        notes: payload.notes.trim() || undefined,
+        linkedSystemId: payload.linkedSystemId || undefined,
+        linkedEntityId: !payload.linkedSystemId && payload.linkedEntityId ? payload.linkedEntityId : undefined,
+        linkedReminderId: payload.linkedReminderId || undefined,
+        createdAt: nowIso,
+        updatedAt: nowIso
+      };
+      setState(prev => ({ ...prev, tasks: sortTimeBlockTasksChronologically([...prev.tasks, created]) }));
+      awardXp(5, 'Created time block');
+      showToast(`Created "${payload.title}"`);
+    }
+    setPlanSheetBlock(null);
+    setIsPlanEditSheetOpen(false);
   };
 
   // Create custom category
@@ -1620,7 +1850,7 @@ export const TimeBlockingView: React.FC = () => {
                 </button>
               </div>
 
-              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none w-full sm:w-auto pb-0.5 sm:pb-0">
+              <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
                 {/* Ideas Drawer Button */}
                 <button
                   type="button"
@@ -1836,88 +2066,160 @@ export const TimeBlockingView: React.FC = () => {
           </div>
         )}
 
-        {/* Schedule Range Settings Drawer (Collapsible) */}
+        {/* Schedule Range & Wave/Timer Customization Drawer */}
         {isScheduleSettingsOpen && (
-          <div className="p-3.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-[var(--ember-text)]">Timeline Range:</span>
-              <span className="text-[var(--text-2)]">Start:</span>
-              <select
-                value={currentSettings.startHour}
-                onChange={e =>
-                  handleSaveScheduleSettings(
-                    parseInt(e.target.value, 10),
-                    currentSettings.endHour,
-                    currentSettings.slotInterval
-                  )
-                }
-                className="min-h-[44px] py-1.5 px-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] font-medium tabular-nums"
-              >
-                {[4, 5, 6, 7, 8, 9].map(h => (
-                  <option key={h} value={h}>
-                    {h}:00 AM
-                  </option>
-                ))}
-              </select>
+          <div className="p-3.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-[var(--ember-text)]">Timeline Range:</span>
+                <span className="text-[var(--text-2)]">Start:</span>
+                <select
+                  value={currentSettings.startHour}
+                  onChange={e =>
+                    handleSaveScheduleSettings(
+                      parseInt(e.target.value, 10),
+                      currentSettings.endHour,
+                      currentSettings.slotInterval,
+                      false
+                    )
+                  }
+                  className="min-h-[44px] py-1.5 px-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] font-medium tabular-nums"
+                >
+                  {[4, 5, 6, 7, 8, 9].map(h => (
+                    <option key={h} value={h}>
+                      {h}:00 AM
+                    </option>
+                  ))}
+                </select>
 
-              <span className="text-[var(--text-2)]">End:</span>
-              <select
-                value={currentSettings.endHour}
-                onChange={e =>
-                  handleSaveScheduleSettings(
-                    currentSettings.startHour,
-                    parseInt(e.target.value, 10),
-                    currentSettings.slotInterval
-                  )
-                }
-                className="min-h-[44px] py-1.5 px-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] font-medium tabular-nums"
-              >
-                {[20, 21, 22, 23].map(h => (
-                  <option key={h} value={h}>
-                    {h % 12 === 0 ? 12 : h % 12}:00 PM
-                  </option>
-                ))}
-              </select>
+                <span className="text-[var(--text-2)]">End:</span>
+                <select
+                  value={currentSettings.endHour}
+                  onChange={e =>
+                    handleSaveScheduleSettings(
+                      currentSettings.startHour,
+                      parseInt(e.target.value, 10),
+                      currentSettings.slotInterval,
+                      false
+                    )
+                  }
+                  className="min-h-[44px] py-1.5 px-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] font-medium tabular-nums"
+                >
+                  {[20, 21, 22, 23].map(h => (
+                    <option key={h} value={h}>
+                      {h % 12 === 0 ? 12 : h % 12}:00 PM
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-[var(--text-2)]">Slot Interval:</span>
+                <div className="flex items-center bg-[var(--surface)] p-1 rounded-lg border border-[var(--line)] gap-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleSaveScheduleSettings(
+                        currentSettings.startHour,
+                        currentSettings.endHour,
+                        60,
+                        false
+                      )
+                    }
+                    className={`min-h-[44px] px-3 py-1.5 rounded-md text-xs font-medium tabular-nums ${
+                      currentSettings.slotInterval === 60
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
+                        : 'text-[var(--text-2)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    60 min
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleSaveScheduleSettings(
+                        currentSettings.startHour,
+                        currentSettings.endHour,
+                        30,
+                        false
+                      )
+                    }
+                    className={`min-h-[44px] px-3 py-1.5 rounded-md text-xs font-medium tabular-nums ${
+                      currentSettings.slotInterval === 30
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
+                        : 'text-[var(--text-2)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    30 min
+                  </button>
+                </div>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-[var(--text-2)]">Slot Interval:</span>
-              <div className="flex items-center bg-[var(--surface)] p-1 rounded-lg border border-[var(--line)] gap-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSaveScheduleSettings(
-                      currentSettings.startHour,
-                      currentSettings.endHour,
-                      60
-                    )
+            {/* Chapter Labels, Rest Durations & Ambient Contrast */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-[var(--line)]">
+              {(['morning', 'afternoon', 'evening'] as const).map(key => {
+                const defaultLbl =
+                  key === 'morning' ? 'Morning' : key === 'afternoon' ? 'Afternoon' : 'Evening';
+                return (
+                  <div key={key}>
+                    <label className="text-[11px] font-medium text-[var(--text-2)] capitalize block mb-1">
+                      {key} chapter label
+                    </label>
+                    <input
+                      type="text"
+                      value={currentSettings.chapterLabels?.[key] ?? ''}
+                      onChange={e =>
+                        handlePatchSettings({
+                          chapterLabels: {
+                            ...(currentSettings.chapterLabels || {}),
+                            [key]: e.target.value
+                          }
+                        })
+                      }
+                      placeholder={defaultLbl}
+                      className="w-full min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)]"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <label className="text-[11px] font-medium text-[var(--text-2)]">Short rest (m):</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={currentSettings.shortRestMinutes ?? 5}
+                  onChange={e =>
+                    handlePatchSettings({ shortRestMinutes: Math.max(1, Number(e.target.value) || 5) })
                   }
-                  className={`min-h-[44px] px-3 py-1.5 rounded-md text-xs font-medium tabular-nums ${
-                    currentSettings.slotInterval === 60
-                      ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
-                      : 'text-[var(--text-2)] hover:text-[var(--text)]'
-                  }`}
-                >
-                  60 min
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSaveScheduleSettings(
-                      currentSettings.startHour,
-                      currentSettings.endHour,
-                      30
-                    )
+                  className="w-16 min-h-[44px] px-2 py-1 rounded-lg bg-[var(--surface)] border border-[var(--line)] font-mono text-xs text-[var(--text)] tabular-nums"
+                />
+                <label className="text-[11px] font-medium text-[var(--text-2)] ml-1">Long rest (m):</label>
+                <input
+                  type="number"
+                  min={5}
+                  max={90}
+                  value={currentSettings.longRestMinutes ?? 15}
+                  onChange={e =>
+                    handlePatchSettings({ longRestMinutes: Math.max(5, Number(e.target.value) || 15) })
                   }
-                  className={`min-h-[44px] px-3 py-1.5 rounded-md text-xs font-medium tabular-nums ${
-                    currentSettings.slotInterval === 30
-                      ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold'
-                      : 'text-[var(--text-2)] hover:text-[var(--text)]'
-                  }`}
-                >
-                  30 min
-                </button>
+                  className="w-16 min-h-[44px] px-2 py-1 rounded-lg bg-[var(--surface)] border border-[var(--line)] font-mono text-xs text-[var(--text)] tabular-nums"
+                />
               </div>
+
+              <label className="min-h-[44px] flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={currentSettings.ambientGradientEnabled ?? true}
+                  onChange={e => handlePatchSettings({ ambientGradientEnabled: e.target.checked })}
+                  className="w-4 h-4 accent-[var(--ember)]"
+                />
+                <span className="text-xs font-medium text-[var(--text)]">Ambient chapter tint</span>
+              </label>
             </div>
           </div>
         )}
@@ -2015,6 +2317,7 @@ export const TimeBlockingView: React.FC = () => {
           onDateChange={setSelectedDate}
           tasks={state.tasks}
           categories={state.categories}
+          settings={currentSettings}
           onUpdateTasks={(updatedTasks: TimeBlockTask[]) => {
             setState(prev => ({
               ...prev,
@@ -2029,27 +2332,223 @@ export const TimeBlockingView: React.FC = () => {
         />
       )}
 
-      {/* 3. TAB 2: PLAN — Day schedule grid */}
+      {/* 3. TAB 2: PLAN — Future Horizon + Wave Horizon (Default) + Radial Dial + Grid (Secondary) */}
       {activeTab === 'plan' && (
-        <GoogleCalendarTimeGrid
-          tasks={sortTimeBlockTasksChronologically(state.tasks)}
-          selectedDate={selectedDate}
-          isToday={isToday}
-          startHour={currentSettings.startHour}
-          endHour={currentSettings.endHour}
-          pixelsPerHour={68}
-          categories={state.categories}
-          onSelectTask={task => openTaskInspector(task)}
-          onQuickCreateAtTime={timeStr => {
-            soundManager.playChime('click');
-            setNewTaskSlot(timeStr);
-            setNewTaskEndTime(calculateEndTime(timeStr, newTaskDuration));
-            setNewTaskDate(selectedDate);
-            setIsNewTaskModalOpen(true);
-          }}
-          onOpenFocusSession={task => handleStartFocus(task)}
-          onCheckIn={task => openBlockCheckInModal(task)}
-        />
+        <div className="flex flex-col gap-3">
+          {/* Future Horizon Strip + Copy Day + Canvas Switcher */}
+          <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Future horizon">
+                {futureHorizonDates.map(item => (
+                  <button
+                    key={item.dateStr}
+                    type="button"
+                    onClick={() => {
+                      soundManager.playChime('click');
+                      setSelectedDate(item.dateStr);
+                    }}
+                    aria-pressed={selectedDate === item.dateStr}
+                    className={`min-h-[44px] px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap ${
+                      selectedDate === item.dateStr
+                        ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)] font-semibold'
+                        : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCopyDayPlanToNext}
+                className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--ember)] text-xs font-semibold text-[var(--ember-text)] whitespace-nowrap"
+              >
+                Copy Day → Next
+              </button>
+            </div>
+
+            <WaveDialCanvasSwitcher
+              mode={planCanvasMode}
+              onChangeMode={mode => {
+                soundManager.playChime('click');
+                handlePatchSettings({ preferredCanvasMode: mode });
+              }}
+            />
+          </div>
+
+          {planCanvasMode === 'wave' ? (
+            <EnergyWaveHorizonTimeline
+              projection={waveProjection}
+              categories={state.categories}
+              activeTimer={activeTimeBlockTimer}
+              ambientGradientEnabled={currentSettings.ambientGradientEnabled ?? true}
+              onStartTimer={task => {
+                startPersistedTimer({
+                  blockId: task.id,
+                  title: task.title,
+                  category: task.category,
+                  targetMinutes: task.actualDurationMinutes || task.estimatedDurationMinutes || 25,
+                  variant: task.activeScopeVariant || 'standard'
+                });
+                setFocusTargetTask(task);
+                setFocusModalOpen(true);
+              }}
+              onPauseBlock={blockId => {
+                if (activeTimeBlockTimer?.linkedBlockId === blockId) {
+                  pausePersistedTimer();
+                } else {
+                  setState(prev => ({ ...prev, tasks: pauseTimeBlock(prev.tasks, blockId) }));
+                }
+              }}
+              onResumeBlock={blockId => {
+                if (activeTimeBlockTimer?.linkedBlockId === blockId) {
+                  resumePersistedTimer();
+                } else {
+                  setState(prev => ({
+                    ...prev,
+                    tasks: resumeTimeBlock(prev.tasks, blockId, {
+                      nowTimeStr: DateUtils.nowTimeStr(),
+                      todayStr: getTodayStr()
+                    })
+                  }));
+                }
+              }}
+              onToggleComplete={task => {
+                const { tasks: nextTasks, becameCompleted } = completeOrReopenTimeBlock(state.tasks, task.id);
+                setState(prev => ({ ...prev, tasks: nextTasks }));
+                if (becameCompleted) {
+                  awardXp(15, `Completed time block: ${task.title}`);
+                  showToast(`Completed "${task.title}"`);
+                }
+              }}
+              onEditBlock={task => {
+                setPlanSheetBlock(task);
+                setPlanSheetPresetStart(task.scheduledTime || '09:00');
+                setPlanSheetPresetDuration(task.estimatedDurationMinutes || 25);
+                setIsPlanEditSheetOpen(true);
+              }}
+              onResizeDelta={(task, delta) => {
+                const cur = task.actualDurationMinutes || task.estimatedDurationMinutes || 25;
+                setState(prev => ({
+                  ...prev,
+                  tasks: resizeTimeBlock(prev.tasks, task.id, cur + delta)
+                }));
+              }}
+              onDuplicateBlock={task => {
+                setState(prev => ({
+                  ...prev,
+                  tasks: duplicateTimeBlock(prev.tasks, task.id)
+                }));
+                showToast(`Duplicated "${task.title}"`);
+              }}
+              onCombineNext={(first, second) => {
+                setState(prev => ({
+                  ...prev,
+                  tasks: combineAdjacentBlocks(prev.tasks, first.id, second.id)
+                }));
+                showToast(`Combined "${first.title}" & "${second.title}"`);
+              }}
+              onSwitchScopeVariant={(task, variant) => {
+                setState(prev => ({
+                  ...prev,
+                  tasks: prev.tasks.map(t => (t.id === task.id ? { ...t, activeScopeVariant: variant } : t))
+                }));
+                showToast(`Switched scope to ${variant}`);
+              }}
+              onRetireOrPause={(task, action) => {
+                setState(prev => ({
+                  ...prev,
+                  tasks: pauseOrRetirePlanBlock(prev.tasks, task.id, action)
+                }));
+                showToast(action === 'retire' ? `Retired "${task.title}"` : `Paused "${task.title}"`);
+              }}
+              onCreateRecoveryStep={task => {
+                const res = createRecoveryAdaptationBlock(state.tasks, task.id, {
+                  useMinimumVariant: true,
+                  nowTimeStr: DateUtils.nowTimeStr(),
+                  todayStr: getTodayStr()
+                });
+                setState(prev => ({ ...prev, tasks: res.tasks }));
+                if (res.adapted) {
+                  if (!activeTimeBlockTimer) {
+                    startPersistedTimer({
+                      blockId: res.adapted.id,
+                      title: res.adapted.title,
+                      category: res.adapted.category,
+                      targetMinutes: res.adapted.estimatedDurationMinutes,
+                      variant: 'minimum'
+                    });
+                  }
+                  showToast(`Adapted into ${res.adapted.estimatedDurationMinutes}m recovery step`);
+                }
+              }}
+              onQuickAddAtTime={(timeStr, dur = 25) => {
+                setPlanSheetBlock(null);
+                setPlanSheetPresetStart(timeStr);
+                setPlanSheetPresetDuration(dur);
+                setIsPlanEditSheetOpen(true);
+              }}
+              onScheduleFlexibleBlock={task => {
+                setState(prev => ({
+                  ...prev,
+                  tasks: rescheduleTimeBlock(prev.tasks, task.id, {
+                    mode: 'next_free',
+                    dateStr: selectedDate,
+                    nowMinutes: systemClockMinutes,
+                    todayStr: getTodayStr()
+                  })
+                }));
+                showToast(`Placed flexible block "${task.title}" into next free slot`);
+              }}
+              onOpenTimerModal={() => setFocusModalOpen(true)}
+            />
+          ) : planCanvasMode === 'dial' ? (
+            <RadialDialFocusArcSection
+              projection={waveProjection}
+              tasks={state.tasks}
+              activeTimer={activeTimeBlockTimer}
+              onSelectBlock={task => {
+                setPlanSheetBlock(task);
+                setPlanSheetPresetStart(task.scheduledTime || '09:00');
+                setPlanSheetPresetDuration(task.estimatedDurationMinutes || 25);
+                setIsPlanEditSheetOpen(true);
+              }}
+              onStartTimer={task => {
+                startPersistedTimer({
+                  blockId: task.id,
+                  title: task.title,
+                  category: task.category,
+                  targetMinutes: task.actualDurationMinutes || task.estimatedDurationMinutes || 25,
+                  variant: task.activeScopeVariant || 'standard'
+                });
+                setFocusTargetTask(task);
+                setFocusModalOpen(true);
+              }}
+              onOpenTimerModal={() => setFocusModalOpen(true)}
+            />
+          ) : (
+            <GoogleCalendarTimeGrid
+              tasks={sortTimeBlockTasksChronologically(state.tasks)}
+              selectedDate={selectedDate}
+              isToday={isToday}
+              startHour={currentSettings.startHour}
+              endHour={currentSettings.endHour}
+              pixelsPerHour={68}
+              categories={state.categories}
+              onSelectTask={task => openTaskInspector(task)}
+              onQuickCreateAtTime={timeStr => {
+                soundManager.playChime('click');
+                setNewTaskSlot(timeStr);
+                setNewTaskEndTime(calculateEndTime(timeStr, newTaskDuration));
+                setNewTaskDate(selectedDate);
+                setIsNewTaskModalOpen(true);
+              }}
+              onOpenFocusSession={task => handleStartFocus(task)}
+              onCheckIn={task => openBlockCheckInModal(task)}
+            />
+          )}
+        </div>
       )}
 
       {/* 4. TAB 3: REVIEW — Day Summary + Week & 28-Day Patterns */}
@@ -2127,7 +2626,16 @@ export const TimeBlockingView: React.FC = () => {
               onEditUnplannedLog={log => openEditPastTimeModal(log)}
               onDeleteUnplannedLog={handleDeleteUnplannedTime}
               onUpdateSettings={next => setState(prev => ({ ...prev, settings: next }))}
-              onAddCategory={cat => handleCreateCategory(new Event('submit') as any)}
+              onAddCategory={cat => {
+                if (!cat.name.trim()) return;
+                const { state: updatedState } = addCustomCategory(state, {
+                  name: cat.name.trim(),
+                  icon: cat.icon || '•',
+                  hexColor: cat.hexColor
+                });
+                setState(updatedState);
+                showToast(`Added category "${cat.name.trim()}"`);
+              }}
               onRenameCategory={(catId, name) => {
                 const updated = renameCategory(state, catId, name);
                 setState(updated);
@@ -3010,6 +3518,38 @@ export const TimeBlockingView: React.FC = () => {
         onSessionComplete={handleFocusComplete}
       />
 
+      {/* Plan Unified Block Editor Sheet (Wave & Dial) */}
+      <TimeBlockEditSheet
+        isOpen={isPlanEditSheetOpen}
+        editingBlock={planSheetBlock}
+        selectedDate={selectedDate}
+        presetStartTime={planSheetPresetStart}
+        presetDuration={planSheetPresetDuration}
+        categories={state.categories}
+        activeSystems={(appState.systems || []).filter(s => s.status !== 'archived')}
+        practiceOptions={(appState.nodes || []).filter(n => n.p !== '0' && !n.isArchived).slice(0, 40)}
+        readOnlyReminderOptions={(appState.rm || []).map(r => ({ id: r.id, label: r.n }))}
+        allTasks={state.tasks}
+        onClose={() => {
+          setPlanSheetBlock(null);
+          setIsPlanEditSheetOpen(false);
+        }}
+        onSave={handleSavePlanSheet}
+        onQuickReschedule={(blk, target) => {
+          setState(prev => ({
+            ...prev,
+            tasks: rescheduleTimeBlock(prev.tasks, blk.id, {
+              ...target,
+              ...(target.mode === 'next_free'
+                ? { nowMinutes: systemClockMinutes, todayStr: getTodayStr() }
+                : {})
+            })
+          }));
+          setPlanSheetBlock(null);
+          setIsPlanEditSheetOpen(false);
+        }}
+      />
+
       {/* === MODAL 1: CONSECUTIVE BLOCK SPLITTER (Per Spec Priority 1) === */}
       {isConsecutiveSplitOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
@@ -3615,7 +4155,12 @@ export const TimeBlockingView: React.FC = () => {
             : { hasOverlap: false, hasConflict: false, conflictDetails: '' };
 
         return (
-          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60">
+          <div
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60"
+            role="dialog"
+            aria-modal="true"
+            aria-label={editingPastLogId ? 'Edit Past Time Log' : 'Log Past Time'}
+          >
             <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-xl bg-[var(--surface)] border border-[var(--line)] p-5 flex flex-col gap-3.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5">
@@ -4078,6 +4623,50 @@ export const TimeBlockingView: React.FC = () => {
                     placeholder="Additional context"
                     className="w-full mt-1 py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] outline-none min-h-[44px]"
                   />
+                </div>
+              </div>
+
+              {/* Optional Energy Check-In (Before / After) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label
+                    htmlFor="past-energy-before"
+                    className="text-[11px] font-semibold text-[var(--text-2)] block"
+                  >
+                    Energy before (optional)
+                  </label>
+                  <select
+                    id="past-energy-before"
+                    value={unplannedEnergyBefore}
+                    onChange={e => setUnplannedEnergyBefore(e.target.value as EnergyCheckInLevel | '')}
+                    className="w-full mt-1 py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] outline-none min-h-[44px]"
+                  >
+                    <option value="">Not noted</option>
+                    <option value="low">Low</option>
+                    <option value="steady">Steady</option>
+                    <option value="high">High</option>
+                    <option value="prefer_not_to_say">Prefer not to say</option>
+                  </select>
+                </div>
+                <div>
+                  <label
+                    htmlFor="past-energy-after"
+                    className="text-[11px] font-semibold text-[var(--text-2)] block"
+                  >
+                    Energy after (optional)
+                  </label>
+                  <select
+                    id="past-energy-after"
+                    value={unplannedEnergyAfter}
+                    onChange={e => setUnplannedEnergyAfter(e.target.value as EnergyCheckInLevel | '')}
+                    className="w-full mt-1 py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] outline-none min-h-[44px]"
+                  >
+                    <option value="">Not noted</option>
+                    <option value="low">Low</option>
+                    <option value="steady">Steady</option>
+                    <option value="high">High</option>
+                    <option value="prefer_not_to_say">Prefer not to say</option>
+                  </select>
                 </div>
               </div>
 

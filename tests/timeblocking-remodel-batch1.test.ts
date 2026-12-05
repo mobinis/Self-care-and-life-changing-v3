@@ -43,7 +43,7 @@ test('1. deriveCanonicalBlockState distinguishes all 6 states clearly', () => {
     { todayStr: TODAY, selectedDate: TODAY, nowMinutes: NOW_MIN }
   );
   assert.equal(scheduled.canonicalState, 'scheduled');
-  assert.equal(scheduled.stateLabel, 'Scheduled');
+  assert.equal(scheduled.stateLabel, 'Planned');
 
   const activeByWindow = deriveCanonicalBlockState(
     makeTask({ id: 'a1', scheduledTime: '10:00', plannedEndTime: '10:30' }),

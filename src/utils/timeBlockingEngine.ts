@@ -11,7 +11,8 @@ import {
   PastTimeOrigin,
   PastTimeOutcome,
   PastTimeEditEntry,
-  NodeItem
+  NodeItem,
+  EnergyCheckInLevel
 } from '../types';
 import type { ConnectedTask } from '../types/relationships';
 export type { CategoryTag };
@@ -270,11 +271,18 @@ export function syncTimeBlockingFromAppState(appState: AppState): TimeBlockingSt
     }
   }
 
+  const storedTbSettings = appState.userSettings?.timeBlockingSettings;
   let settings: TimeBlockingSettings = {
-    startHour: appState.userSettings?.timeBlockingSettings?.startHour ?? 6,
-    endHour: appState.userSettings?.timeBlockingSettings?.endHour ?? 23,
-    slotInterval: appState.userSettings?.timeBlockingSettings?.slotInterval ?? 60,
-    trackingPreference: appState.userSettings?.timeBlockingSettings?.trackingPreference
+    ...(storedTbSettings || {}),
+    startHour: storedTbSettings?.startHour ?? 6,
+    endHour: storedTbSettings?.endHour ?? 23,
+    slotInterval: storedTbSettings?.slotInterval ?? 60,
+    trackingPreference: storedTbSettings?.trackingPreference,
+    chapterLabels: storedTbSettings?.chapterLabels,
+    preferredCanvasMode: storedTbSettings?.preferredCanvasMode || 'wave',
+    ambientGradientEnabled: storedTbSettings?.ambientGradientEnabled ?? true,
+    shortRestMinutes: storedTbSettings?.shortRestMinutes ?? 5,
+    longRestMinutes: storedTbSettings?.longRestMinutes ?? 15,
   };
   let autoBufferEnabled = true;
   let checkpointAlertsEnabled = true;
@@ -1129,6 +1137,13 @@ export const DEFAULT_PAST_TIME_FRICTION_TAGS: Array<{ id: string; label: string 
 
 export const MAX_PAST_TIME_EDIT_HISTORY = 20;
 
+export const VALID_ENERGY_CHECKINS: EnergyCheckInLevel[] = [
+  'low',
+  'steady',
+  'high',
+  'prefer_not_to_say'
+];
+
 export interface PastTimeLogDraft {
   existingLogId?: string;
   date: string;
@@ -1149,6 +1164,8 @@ export interface PastTimeLogDraft {
   frictionTags?: string[];
   frictionReason?: string;
   nextAdjustment?: string;
+  energyBefore?: EnergyCheckInLevel;
+  energyAfter?: EnergyCheckInLevel;
   notes?: string;
 }
 
@@ -1316,6 +1333,15 @@ export function normalizePastTimeLog(
     ? log.editHistory.slice(-MAX_PAST_TIME_EDIT_HISTORY)
     : undefined;
 
+  const energyBeforeRaw = (log.energyBefore || '').trim().toLowerCase() as EnergyCheckInLevel;
+  const resolvedEnergyBefore = VALID_ENERGY_CHECKINS.includes(energyBeforeRaw)
+    ? energyBeforeRaw
+    : undefined;
+  const energyAfterRaw = (log.energyAfter || '').trim().toLowerCase() as EnergyCheckInLevel;
+  const resolvedEnergyAfter = VALID_ENERGY_CHECKINS.includes(energyAfterRaw)
+    ? energyAfterRaw
+    : undefined;
+
   return {
     ...log,
     id: cleanId,
@@ -1339,6 +1365,8 @@ export function normalizePastTimeLog(
     frictionTags: resolvedTags && resolvedTags.length > 0 ? resolvedTags : undefined,
     frictionReason: log.frictionReason?.trim() || undefined,
     nextAdjustment: log.nextAdjustment?.trim() || undefined,
+    energyBefore: resolvedEnergyBefore,
+    energyAfter: resolvedEnergyAfter,
     updatedAt: log.updatedAt?.trim() || undefined,
     editHistory: resolvedHistory
   };
@@ -1496,6 +1524,8 @@ export function upsertPastTimeLog(
       frictionTags: draft.frictionTags,
       frictionReason: draft.frictionReason,
       nextAdjustment: draft.nextAdjustment,
+      energyBefore: draft.energyBefore,
+      energyAfter: draft.energyAfter,
       updatedAt: existing ? nowIso : undefined,
       editHistory: nextHistory
     },

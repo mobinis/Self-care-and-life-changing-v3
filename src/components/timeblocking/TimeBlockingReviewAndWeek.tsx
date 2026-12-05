@@ -13,6 +13,8 @@ import {
   computeDayTimeSpentOverview,
   buildDayAllocationSegments,
   computeWeeklyTimeOverview,
+  computeReviewInsightsSummary,
+  formatEnergyCheckInLabel,
   formatMinutesReadable,
   type DayAllocationSegment
 } from '../../utils/timeBlockingAnalytics';
@@ -125,6 +127,11 @@ export const TimeReviewPanel: React.FC<TimeReviewPanelProps> = ({
   const dayUnplanned = useMemo(
     () => normalizePastTimeLogs(unplannedLogs.filter(u => u.date === selectedDate), selectedDate),
     [unplannedLogs, selectedDate]
+  );
+
+  const reviewInsights = useMemo(
+    () => computeReviewInsightsSummary(tasks, dayUnplanned, selectedDate),
+    [tasks, dayUnplanned, selectedDate]
   );
 
   const approxPastLogs = useMemo(
@@ -398,6 +405,105 @@ export const TimeReviewPanel: React.FC<TimeReviewPanelProps> = ({
         </section>
       </div>
 
+      {/* 2b. Review Insights, Execution States & Energy Check-Ins */}
+      <section
+        aria-label="Review insights and patterns"
+        className="p-4 sm:p-5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-[var(--text)] tracking-tight">
+              Review Insights &amp; Energy Patterns
+            </h3>
+            <p className="text-xs text-[var(--text-2)] tabular-nums">
+              {reviewInsights.exactLogsCount} exact · {reviewInsights.approximateLogsCount} approximate past logs
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {(
+            [
+              ['Completed', reviewInsights.stateCounts.completed || 0, 'text-[var(--ok)]'],
+              ['Partial', reviewInsights.stateCounts.partial || 0, 'text-[var(--warn)]'],
+              ['Interrupted', reviewInsights.stateCounts.interrupted || 0, 'text-[var(--danger)]'],
+              ['Recovered', reviewInsights.stateCounts.recovered || 0, 'text-[var(--ok)]'],
+              ['Missed', reviewInsights.stateCounts.missed || 0, 'text-[var(--warn)]'],
+              ['Paused', reviewInsights.stateCounts.paused || 0, 'text-[var(--text-2)]'],
+              ['Flexible', reviewInsights.stateCounts.flexible || 0, 'text-[var(--ember-text)]'],
+              ['Retired', reviewInsights.stateCounts.retired || 0, 'text-[var(--text-2)]'],
+            ] as const
+          ).map(([label, val, tone]) => (
+            <div
+              key={label}
+              className="p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-between gap-2"
+            >
+              <span className="text-[11px] font-medium text-[var(--text-2)]">{label}</span>
+              <span className={`text-xs font-mono font-semibold tabular-nums ${tone}`}>{val}</span>
+            </div>
+          ))}
+        </div>
+
+        {(reviewInsights.frictionPatterns.length > 0 ||
+          reviewInsights.recoveryDecisions.length > 0 ||
+          reviewInsights.nextAdjustments.length > 0 ||
+          reviewInsights.energyPairs.length > 0) && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            {reviewInsights.frictionPatterns.length > 0 && (
+              <div className="p-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-1">
+                <span className="text-[11px] font-semibold text-[var(--text)]">
+                  Top Friction Patterns
+                </span>
+                {reviewInsights.frictionPatterns.slice(0, 4).map(item => (
+                  <span key={item.tag} className="text-[11px] text-[var(--text-2)] tabular-nums">
+                    {item.tag} · {item.count}×
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {reviewInsights.energyPairs.length > 0 && (
+              <div className="p-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-1">
+                <span className="text-[11px] font-semibold text-[var(--text)]">
+                  Energy Check-Ins (Before → After)
+                </span>
+                {reviewInsights.energyPairs.slice(0, 4).map((pair, idx) => (
+                  <span key={`${pair.title}_${idx}`} className="text-[11px] text-[var(--text-2)] truncate">
+                    {pair.title}: <strong className="text-[var(--text)]">{pair.before} → {pair.after}</strong>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {reviewInsights.recoveryDecisions.length > 0 && (
+              <div className="p-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-1">
+                <span className="text-[11px] font-semibold text-[var(--text)]">
+                  Recovery Adaptations
+                </span>
+                {reviewInsights.recoveryDecisions.slice(0, 4).map((dec, idx) => (
+                  <span key={idx} className="text-[11px] text-[var(--text-2)]">
+                    {dec}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {reviewInsights.nextAdjustments.length > 0 && (
+              <div className="p-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-1">
+                <span className="text-[11px] font-semibold text-[var(--ember-text)]">
+                  Next Adjustments
+                </span>
+                {reviewInsights.nextAdjustments.slice(0, 4).map((adj, idx) => (
+                  <span key={idx} className="text-[11px] text-[var(--text)]">
+                    {adj}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
       {/* 3. Block-by-Block Planned vs Actual & Unplanned List */}
       <section className="p-4 sm:p-5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -526,6 +632,12 @@ export const TimeReviewPanel: React.FC<TimeReviewPanelProps> = ({
                       {log.nextAdjustment && (
                         <p className="text-[11px] text-[var(--ember-text)] mt-0.5">
                           Next adjustment: {log.nextAdjustment}
+                        </p>
+                      )}
+
+                      {(log.energyBefore || log.energyAfter) && (
+                        <p className="text-[11px] text-[var(--text-2)] mt-0.5">
+                          Energy: {formatEnergyCheckInLabel(log.energyBefore)} → {formatEnergyCheckInLabel(log.energyAfter)}
                         </p>
                       )}
 

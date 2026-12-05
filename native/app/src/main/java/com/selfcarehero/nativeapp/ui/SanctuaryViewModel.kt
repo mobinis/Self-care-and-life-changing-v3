@@ -75,6 +75,7 @@ import com.selfcarehero.nativeapp.domain.RoutineFlow
 import com.selfcarehero.nativeapp.domain.SM2ReviewInput
 import com.selfcarehero.nativeapp.domain.ScreenTimeAppUsage
 import com.selfcarehero.nativeapp.domain.ScreenTimeSessionRecord
+import android.os.SystemClock
 import android.provider.Settings
 import com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy
 import com.selfcarehero.nativeapp.domain.ChecklistStatus
@@ -113,7 +114,37 @@ import com.selfcarehero.nativeapp.domain.WorkoutRoutineExercise
 import com.selfcarehero.nativeapp.domain.WorkoutRoutineTemplate
 import com.selfcarehero.nativeapp.domain.WorkoutSessionRecord
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
+import android.provider.DocumentsContract
 import com.selfcarehero.nativeapp.importexport.BackupSafManager
+import com.selfcarehero.nativeapp.plugins.EditorCanvasMode
+import com.selfcarehero.nativeapp.plugins.EditorDraftDocument
+import com.selfcarehero.nativeapp.plugins.HostCompatibilityProfile
+import com.selfcarehero.nativeapp.plugins.HostMediatedIntent
+import com.selfcarehero.nativeapp.plugins.HostReadSnapshot
+import com.selfcarehero.nativeapp.plugins.InstalledPluginRecord
+import com.selfcarehero.nativeapp.plugins.IsolatedPluginStore
+import com.selfcarehero.nativeapp.plugins.PluginActionExecutionContext
+import com.selfcarehero.nativeapp.plugins.PluginCapability
+import com.selfcarehero.nativeapp.plugins.PluginConnectionDef
+import com.selfcarehero.nativeapp.plugins.PluginDocument
+import com.selfcarehero.nativeapp.plugins.PluginEditorSession
+import com.selfcarehero.nativeapp.plugins.PluginImporter
+import com.selfcarehero.nativeapp.plugins.PluginInstanceState
+import com.selfcarehero.nativeapp.plugins.PluginInterpreter
+import com.selfcarehero.nativeapp.plugins.PluginLifecycleState
+import com.selfcarehero.nativeapp.plugins.PluginNodeDef
+import com.selfcarehero.nativeapp.plugins.PluginPackageBundle
+import com.selfcarehero.nativeapp.plugins.PluginPaletteItem
+import com.selfcarehero.nativeapp.plugins.PluginPlatformJson
+import com.selfcarehero.nativeapp.plugins.PluginRenderResult
+import com.selfcarehero.nativeapp.plugins.PluginSimulationPreset
+import com.selfcarehero.nativeapp.plugins.PluginSimulationReport
+import com.selfcarehero.nativeapp.plugins.PluginSlotId
+import com.selfcarehero.nativeapp.plugins.PluginStarterTemplate
+import com.selfcarehero.nativeapp.plugins.PluginValidationReport
+import com.selfcarehero.nativeapp.plugins.PluginVariableDef
+import com.selfcarehero.nativeapp.plugins.PluginVisualEditorEngine
+import com.selfcarehero.nativeapp.plugins.UninstallDataPolicy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -129,6 +160,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 import kotlin.math.max
 import kotlin.math.min
@@ -141,7 +173,10 @@ enum class SanctuaryRoute(val route: String, val label: String) {
     REFLECT("reflect", "Reflect"),
     URGE("urge", "Urge Surfing"),
     SETTINGS("settings", "Settings"),
-    REMINDERS("reminders", "Alarms & Reminders")
+    REMINDERS("reminders", "Alarms & Reminders"),
+    PLUGINS("plugins", "Plugins"),
+    PLUGIN_EDITOR("plugin_editor", "Visual Plugin Builder"),
+    PLUGIN_DETAIL("plugin_detail", "Plugin Runner")
 }
 
 enum class GrowthHub(val id: String, val label: String, val emoji: String) {
@@ -305,6 +340,45 @@ class SanctuaryViewModel(
     private val _mindMapUndoStack = MutableStateFlow<List<MindMapUndoSnapshot>>(emptyList())
     val mindMapUndoStack: StateFlow<List<MindMapUndoSnapshot>> = _mindMapUndoStack.asStateFlow()
 
+    val pluginStore = IsolatedPluginStore(application.filesDir)
+    val hostCompatibilityProfile = HostCompatibilityProfile()
+
+    private val _pluginRegistry = MutableStateFlow<List<InstalledPluginRecord>>(emptyList())
+    val pluginRegistry: StateFlow<List<InstalledPluginRecord>> = _pluginRegistry.asStateFlow()
+
+    private val _selectedPluginId = MutableStateFlow<String?>(savedStateHandle.get<String>("selectedPluginId"))
+    val selectedPluginId: StateFlow<String?> = _selectedPluginId.asStateFlow()
+
+    private val _activePluginBundle = MutableStateFlow<PluginPackageBundle?>(null)
+    val activePluginBundle: StateFlow<PluginPackageBundle?> = _activePluginBundle.asStateFlow()
+
+    private val _activePluginState = MutableStateFlow<PluginInstanceState?>(null)
+    val activePluginState: StateFlow<PluginInstanceState?> = _activePluginState.asStateFlow()
+
+    private val _activePluginRender = MutableStateFlow<PluginRenderResult?>(null)
+    val activePluginRender: StateFlow<PluginRenderResult?> = _activePluginRender.asStateFlow()
+
+    private val _todayPluginSlotItems = MutableStateFlow<List<Pair<InstalledPluginRecord, PluginRenderResult>>>(emptyList())
+    val todayPluginSlotItems: StateFlow<List<Pair<InstalledPluginRecord, PluginRenderResult>>> = _todayPluginSlotItems.asStateFlow()
+
+    private val _pendingStagedPluginReport = MutableStateFlow<PluginValidationReport?>(null)
+    val pendingStagedPluginReport: StateFlow<PluginValidationReport?> = _pendingStagedPluginReport.asStateFlow()
+
+    private val _pendingStagedPluginRecord = MutableStateFlow<InstalledPluginRecord?>(null)
+    val pendingStagedPluginRecord: StateFlow<InstalledPluginRecord?> = _pendingStagedPluginRecord.asStateFlow()
+
+    private val _pluginDataExportPreview = MutableStateFlow<String?>(null)
+    val pluginDataExportPreview: StateFlow<String?> = _pluginDataExportPreview.asStateFlow()
+
+    private val _pluginEditorSession = MutableStateFlow(PluginVisualEditorEngine.startSession())
+    val pluginEditorSession: StateFlow<PluginEditorSession> = _pluginEditorSession.asStateFlow()
+
+    private val _pluginSimulationReport = MutableStateFlow<PluginSimulationReport?>(null)
+    val pluginSimulationReport: StateFlow<PluginSimulationReport?> = _pluginSimulationReport.asStateFlow()
+
+    private val _pluginDrafts = MutableStateFlow<List<EditorDraftDocument>>(emptyList())
+    val pluginDrafts: StateFlow<List<EditorDraftDocument>> = _pluginDrafts.asStateFlow()
+
     private var guidedCountdownJob: Job? = null
     private var screenTourDeferred: CompletableDeferred<String>? = null
 
@@ -350,13 +424,17 @@ class SanctuaryViewModel(
                         nowEpochMs = System.currentTimeMillis()
                     )
                     if (recovered != null) {
+                        syncMonotonicAnchor(recovered)
                         updated = updated.copy(activeTimeBlockTimer = recovered)
                         changed = true
                     }
+                } else {
+                    syncMonotonicAnchor(null)
                 }
                 if (changed) {
                     repository.persistFullState(updated)
                 }
+                refreshPluginsInternal(updated)
             }.onFailure { err ->
                 _stateLoadError.value = err.message ?: "Unable to restore local workspace state."
             }
@@ -522,6 +600,33 @@ class SanctuaryViewModel(
         }
     }
 
+    private var timerMonotonicSessionId: String? = null
+    private var timerMonotonicPhase: String? = null
+    private var timerMonotonicAnchorMs: Long = 0L
+    private var lastTimerFinalizeSessionId: String? = null
+
+    private fun syncMonotonicAnchor(session: ActiveTimeBlockTimerSession?) {
+        if (session == null || session.phase == "ended") {
+            timerMonotonicSessionId = null
+            timerMonotonicPhase = null
+            timerMonotonicAnchorMs = 0L
+            return
+        }
+        timerMonotonicSessionId = session.sessionId
+        timerMonotonicPhase = session.phase
+        timerMonotonicAnchorMs = SystemClock.elapsedRealtime()
+    }
+
+    private fun monotonicDeltaSecondsOrNull(session: ActiveTimeBlockTimerSession): Int? {
+        if (timerMonotonicSessionId != session.sessionId ||
+            timerMonotonicPhase != session.phase ||
+            timerMonotonicAnchorMs <= 0L
+        ) {
+            return null
+        }
+        return ((SystemClock.elapsedRealtime() - timerMonotonicAnchorMs) / 1000L).toInt().coerceIn(0, 12 * 3600)
+    }
+
     fun startPersistedTimer(
         blockId: String? = null,
         title: String? = null,
@@ -531,6 +636,7 @@ class SanctuaryViewModel(
         val nowMs = System.currentTimeMillis()
         val nowTime = DateTimeUtils.nowTimeStr()
         val today = DateTimeUtils.todayStr()
+        lastTimerFinalizeSessionId = null
         updateState(rescheduleAlarms = false, toast = "Focus timer running") { s ->
             val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
             val linked = blockId?.let { id -> tbState.tasks.firstOrNull { it.id == id } }
@@ -551,6 +657,7 @@ class SanctuaryViewModel(
                 variant = chosenVariant,
                 nowEpochMs = nowMs
             )
+            syncMonotonicAnchor(session)
             val updatedTasks = if (linked != null) {
                 TimeBlockLifecycleEngine.startTimeBlock(
                     tasks = tbState.tasks,
@@ -570,7 +677,9 @@ class SanctuaryViewModel(
         val nowMs = System.currentTimeMillis()
         updateState(rescheduleAlarms = false, toast = "Timer paused — paused time is excluded from work") { s ->
             val cur = s.activeTimeBlockTimer ?: return@updateState s
-            val paused = TimeBlockTimerEngine.pauseSession(cur, nowMs)
+            val monoDelta = monotonicDeltaSecondsOrNull(cur)
+            val paused = TimeBlockTimerEngine.pauseSession(cur, nowMs, monoDelta)
+            syncMonotonicAnchor(paused)
             val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
             val nextTasks = if (!paused.linkedBlockId.isNullOrBlank()) {
                 TimeBlockLifecycleEngine.pauseTimeBlock(tbState.tasks, paused.linkedBlockId, "Timer paused calmly")
@@ -588,7 +697,10 @@ class SanctuaryViewModel(
         val today = DateTimeUtils.todayStr()
         updateState(rescheduleAlarms = false, toast = "Timer resumed") { s ->
             val cur = s.activeTimeBlockTimer ?: return@updateState s
-            val resumed = TimeBlockTimerEngine.resumeSession(cur, nowMs)
+            val monoDelta = monotonicDeltaSecondsOrNull(cur)
+            val resumed = TimeBlockTimerEngine.resumeSession(cur, nowMs, monoDelta)
+                .copy(recoveredFromRestart = false)
+            syncMonotonicAnchor(resumed)
             val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
             val nextTasks = if (!resumed.linkedBlockId.isNullOrBlank()) {
                 TimeBlockLifecycleEngine.resumeTimeBlock(tbState.tasks, resumed.linkedBlockId, nowTime, today)
@@ -596,7 +708,7 @@ class SanctuaryViewModel(
                 tbState.tasks
             }
             TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), s, nowMs)
-                .copy(activeTimeBlockTimer = resumed.copy(recoveredFromRestart = false))
+                .copy(activeTimeBlockTimer = resumed)
         }
     }
 
@@ -609,7 +721,9 @@ class SanctuaryViewModel(
         }
         updateState(rescheduleAlarms = false, toast = label) { s ->
             val cur = s.activeTimeBlockTimer ?: return@updateState s
-            val rested = TimeBlockTimerEngine.startRestPhase(cur, restKind, restMinutes, nowMs)
+            val monoDelta = monotonicDeltaSecondsOrNull(cur)
+            val rested = TimeBlockTimerEngine.startRestPhase(cur, restKind, restMinutes, nowMs, monoDelta)
+            syncMonotonicAnchor(rested)
             s.copy(activeTimeBlockTimer = rested)
         }
     }
@@ -618,7 +732,10 @@ class SanctuaryViewModel(
         val nowMs = System.currentTimeMillis()
         updateState(rescheduleAlarms = false, toast = "Back to work interval") { s ->
             val cur = s.activeTimeBlockTimer ?: return@updateState s
-            s.copy(activeTimeBlockTimer = TimeBlockTimerEngine.resumeWorkFromRest(cur, nowMs))
+            val monoDelta = monotonicDeltaSecondsOrNull(cur)
+            val resumed = TimeBlockTimerEngine.resumeWorkFromRest(cur, nowMs, monoDelta)
+            syncMonotonicAnchor(resumed)
+            s.copy(activeTimeBlockTimer = resumed)
         }
     }
 
@@ -627,7 +744,10 @@ class SanctuaryViewModel(
         val nowMs = System.currentTimeMillis()
         updateState(rescheduleAlarms = false, toast = "Extended work interval by +${safeExtra}m") { s ->
             val cur = s.activeTimeBlockTimer ?: return@updateState s
-            s.copy(activeTimeBlockTimer = TimeBlockTimerEngine.extendWorkSession(cur, safeExtra, nowMs))
+            val monoDelta = monotonicDeltaSecondsOrNull(cur)
+            val extended = TimeBlockTimerEngine.extendWorkSession(cur, safeExtra, nowMs, monoDelta)
+            syncMonotonicAnchor(extended)
+            s.copy(activeTimeBlockTimer = extended)
         }
     }
 
@@ -635,6 +755,7 @@ class SanctuaryViewModel(
         val nowMs = System.currentTimeMillis()
         updateState(rescheduleAlarms = false, toast = "Switched to smaller ${smallerMinutes}m scope") { s ->
             val cur = s.activeTimeBlockTimer ?: return@updateState s
+            val monoDelta = monotonicDeltaSecondsOrNull(cur)
             val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
             val linked = cur.linkedBlockId?.let { id -> tbState.tasks.firstOrNull { it.id == id } }
             val targetMins = smallerMinutes.coerceIn(5, 120)
@@ -645,8 +766,10 @@ class SanctuaryViewModel(
                 session = cur,
                 smallerMinutes = targetMins,
                 smallerTitle = targetTitle,
-                nowEpochMs = nowMs
+                nowEpochMs = nowMs,
+                monotonicElapsedDeltaSeconds = monoDelta
             )
+            syncMonotonicAnchor(updatedTimer)
             val nextTasks = if (linked != null) {
                 tbState.tasks.map { tb ->
                     if (tb.id == linked.id) tb.copy(activeScopeVariant = "minimum", estimatedDurationMinutes = targetMins) else tb
@@ -663,7 +786,10 @@ class SanctuaryViewModel(
         val nowMs = System.currentTimeMillis()
         updateState(rescheduleAlarms = false, toast = if (pauseTimer) "Interruption logged & timer paused" else "Interruption logged") { s ->
             val cur = s.activeTimeBlockTimer ?: return@updateState s
-            s.copy(activeTimeBlockTimer = TimeBlockTimerEngine.logInterruption(cur, reason, pauseTimer, nowMs))
+            val monoDelta = monotonicDeltaSecondsOrNull(cur)
+            val updated = TimeBlockTimerEngine.logInterruption(cur, reason, pauseTimer, nowMs, monoDelta)
+            syncMonotonicAnchor(updated)
+            s.copy(activeTimeBlockTimer = updated)
         }
     }
 
@@ -674,12 +800,19 @@ class SanctuaryViewModel(
         val nowTime = DateTimeUtils.nowTimeStr()
         updateState(rescheduleAlarms = true, toast = "Focus interval saved") { s ->
             val cur = s.activeTimeBlockTimer ?: return@updateState s
+            if (cur.phase == "ended" || lastTimerFinalizeSessionId == cur.sessionId) {
+                return@updateState s
+            }
+            lastTimerFinalizeSessionId = cur.sessionId
+            val monoDelta = monotonicDeltaSecondsOrNull(cur)
             val summary = TimeBlockTimerEngine.finalizeSession(
                 session = cur,
                 outcomeOverride = outcomeOverride,
                 notesOverride = notes,
-                nowEpochMs = nowMs
+                nowEpochMs = nowMs,
+                monotonicElapsedDeltaSeconds = monoDelta
             )
+            syncMonotonicAnchor(null)
             val safeOutcome = when (summary.outcome) {
                 "partly_done" -> FocusSessionOutcome.PARTLY_DONE
                 "interrupted" -> FocusSessionOutcome.INTERRUPTED
@@ -725,6 +858,7 @@ class SanctuaryViewModel(
         val nowMs = System.currentTimeMillis()
         updateState(rescheduleAlarms = false, toast = "Timer cancelled — scheduled block kept") { s ->
             val cur = s.activeTimeBlockTimer ?: return@updateState s
+            syncMonotonicAnchor(null)
             val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
             val nextTasks = if (!cur.linkedBlockId.isNullOrBlank()) {
                 tbState.tasks.map { tb ->
@@ -3205,7 +3339,7 @@ class SanctuaryViewModel(
             repository.persistFullState(fresh)
             scheduler.scheduleAllFromRoom()
             refreshAlarmHealthInternal()
-            showToast("🔄 Reset to clean v24 starter state")
+            showToast("🔄 Reset to clean v25 starter state")
         }
     }
 
@@ -3969,5 +4103,539 @@ class SanctuaryViewModel(
         val (_, msg) = selfTestRunner.launchLockscreenVisualPreview()
         _lastProbeOutput.value = msg
         showToast(msg)
+    }
+
+    // === OFFLINE DECLARATIVE PLUGIN PLATFORM & VISUAL BUILDER ===
+
+    private fun buildHostReadSnapshot(state: AppState = appState.value): HostReadSnapshot {
+        val today = DateTimeUtils.todayStr()
+        val cmd = TodayNavigationEngine.buildTodayCommandCenterState(
+            state = state,
+            todayStr = today,
+            nowMinutes = DateTimeUtils.parseTimeMinutes(DateTimeUtils.nowTimeStr())
+        )
+        val todayMinutes = state.timeBlocks.orEmpty()
+            .filter { it.date == today }
+            .sumOf { it.estimatedDurationMinutes }
+        return HostReadSnapshot(
+            todayDateStr = today,
+            openBlocksCount = cmd.quickStats.openBlocks,
+            completedBlocksCount = cmd.quickStats.completedBlocks,
+            plannedMinutes = todayMinutes,
+            activeSystemsCount = cmd.quickStats.activeSystems,
+            activeHabitsCount = cmd.allHabitsCount,
+            activePillarsCount = cmd.activePillars.size,
+            isOffline = true
+        )
+    }
+
+    private fun refreshPluginsInternal(state: AppState = appState.value) {
+        val records = pluginStore.loadRegistrySafe().plugins
+        _pluginRegistry.value = records
+        _pluginDrafts.value = pluginStore.listEditorDrafts()
+
+        val snapshot = buildHostReadSnapshot(state)
+        val todaySlots = mutableListOf<Pair<InstalledPluginRecord, PluginRenderResult>>()
+        records
+            .filter {
+                it.lifecycleState == PluginLifecycleState.ENABLED.id &&
+                    PluginSlotId.TODAY_QUICK_ACTION.id in it.targetSlots
+            }
+            .forEach { rec ->
+                pluginStore.loadActivePackage(rec.pluginId).onSuccess { bundle ->
+                    val instState = pluginStore.loadInstanceState(rec.pluginId, rec.installationId)
+                    val render = PluginInterpreter.render(
+                        manifest = bundle.manifest,
+                        document = bundle.document,
+                        instanceState = instState,
+                        approvedCapabilities = rec.approvedCapabilities.toSet(),
+                        hostSnapshot = snapshot,
+                        hostProfile = hostCompatibilityProfile
+                    )
+                    if (render.ok) {
+                        todaySlots += rec to render
+                    }
+                }
+            }
+        _todayPluginSlotItems.value = todaySlots
+
+        val selId = _selectedPluginId.value
+        if (!selId.isNullOrBlank()) {
+            val selRec = records.firstOrNull { it.pluginId == selId }
+            if (selRec != null && selRec.lifecycleState in setOf(
+                    PluginLifecycleState.ENABLED.id,
+                    PluginLifecycleState.DISABLED.id,
+                    PluginLifecycleState.INSTALLED.id
+                )
+            ) {
+                pluginStore.loadActivePackage(selId).onSuccess { bundle ->
+                    val instState = pluginStore.loadInstanceState(selId, selRec.installationId)
+                    val render = PluginInterpreter.render(
+                        manifest = bundle.manifest,
+                        document = bundle.document,
+                        instanceState = instState,
+                        approvedCapabilities = selRec.approvedCapabilities.toSet(),
+                        hostSnapshot = snapshot,
+                        hostProfile = hostCompatibilityProfile
+                    )
+                    _activePluginBundle.value = bundle
+                    _activePluginState.value = instState
+                    _activePluginRender.value = render
+                }.onFailure {
+                    _pluginRegistry.value = pluginStore.loadRegistrySafe().plugins
+                }
+            }
+        }
+    }
+
+    fun refreshPlugins() {
+        viewModelScope.launch(Dispatchers.IO) {
+            refreshPluginsInternal()
+        }
+    }
+
+    fun openPluginRunner(pluginId: String) {
+        _selectedPluginId.value = pluginId
+        savedStateHandle["selectedPluginId"] = pluginId
+        viewModelScope.launch(Dispatchers.IO) {
+            refreshPluginsInternal()
+        }
+    }
+
+    fun loadBundledSamplePlugin() {
+        val app = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                app.assets.open("sample_plugins/daily-calm-checkin.bloomplugin").use { input ->
+                    val bytes = input.readBytes()
+                    stageImportedZipBytes(bytes)
+                }
+            }.onFailure { err ->
+                showToast("Could not load bundled sample: ${err.message ?: "missing asset"}")
+            }
+        }
+    }
+
+    fun importPluginZipFromUri(uri: Uri) {
+        val app = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val maxRead = hostCompatibilityProfile.quotas.maxPackageBytes * 2
+                app.contentResolver.openInputStream(uri)?.use { stream ->
+                    val baos = ByteArrayOutputStream()
+                    val buf = ByteArray(8192)
+                    var total = 0
+                    var read = stream.read(buf)
+                    while (read > 0) {
+                        total += read
+                        if (total > maxRead) {
+                            throw SecurityException("Package exceeds size limit")
+                        }
+                        baos.write(buf, 0, read)
+                        read = stream.read(buf)
+                    }
+                    stageImportedZipBytes(baos.toByteArray())
+                } ?: showToast("Unable to open selected .bloomplugin file")
+            }.onFailure { err ->
+                showToast("Import rejected: ${err.message ?: "malformed package"}")
+            }
+        }
+    }
+
+    fun importPluginFolderFromTreeUri(treeUri: Uri) {
+        val app = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val resolver = app.contentResolver
+                val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
+                val entries = linkedMapOf<String, ByteArray>()
+                var totalBytes = 0L
+                val maxBytes = hostCompatibilityProfile.quotas.maxPackageBytes.toLong()
+                val maxFiles = hostCompatibilityProfile.quotas.maxFileCount
+
+                fun walkTree(parentDocId: String, prefix: String) {
+                    val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+                    resolver.query(
+                        childrenUri,
+                        arrayOf(
+                            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                            DocumentsContract.Document.COLUMN_MIME_TYPE
+                        ),
+                        null,
+                        null,
+                        null
+                    )?.use { cursor ->
+                        while (cursor.moveToNext()) {
+                            val childId = cursor.getString(0)
+                            val name = cursor.getString(1) ?: continue
+                            val mime = cursor.getString(2) ?: ""
+                            val relPath = if (prefix.isEmpty()) name else "$prefix/$name"
+                            if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                                walkTree(childId, relPath)
+                            } else {
+                                if (entries.size >= maxFiles) {
+                                    throw IllegalArgumentException("Folder exceeds file count limit ($maxFiles)")
+                                }
+                                val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
+                                val bytes = resolver.openInputStream(docUri)?.use { it.readBytes() } ?: ByteArray(0)
+                                totalBytes += bytes.size
+                                if (totalBytes > maxBytes) {
+                                    throw SecurityException("Folder exceeds package size limit ($maxBytes bytes)")
+                                }
+                                entries[relPath] = bytes
+                            }
+                        }
+                    }
+                }
+
+                walkTree(rootDocId, "")
+                val (record, report) = pluginStore.stageAndValidatePackage(entries)
+                _pendingStagedPluginRecord.value = record
+                _pendingStagedPluginReport.value = report
+                refreshPluginsInternal()
+                if (!report.valid) {
+                    showToast("Folder blocked: ${report.issues.firstOrNull { it.severity == "error" }?.message ?: "validation failed"}")
+                } else {
+                    showToast("Folder staged — review permissions before activating")
+                }
+            }.onFailure { err ->
+                showToast("Folder import failed: ${err.message ?: "invalid folder"}")
+            }
+        }
+    }
+
+    private fun stageImportedZipBytes(bytes: ByteArray) {
+        val (record, report) = PluginImporter.importZipIntoStore(
+            store = pluginStore,
+            zipBytes = bytes,
+            hostProfile = hostCompatibilityProfile
+        )
+        _pendingStagedPluginRecord.value = record
+        _pendingStagedPluginReport.value = report
+        refreshPluginsInternal()
+        if (!report.valid) {
+            showToast("Package blocked: ${report.issues.firstOrNull { it.severity == "error" }?.message ?: "validation error"}")
+        } else {
+            showToast("Validated ${report.manifest?.displayName ?: "package"} — confirm permissions")
+        }
+    }
+
+    fun approveAndActivateStagedPlugin(approvedCapabilities: List<String>, enableImmediately: Boolean = true) {
+        val report = _pendingStagedPluginReport.value ?: return
+        val manifest = report.manifest ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            pluginStore.activateStagedPlugin(
+                pluginId = manifest.pluginId,
+                stagedVersion = manifest.version,
+                stagedVersionCode = manifest.versionCode,
+                approvedCapabilities = approvedCapabilities,
+                enableImmediately = enableImmediately
+            ).onSuccess { activated ->
+                _pendingStagedPluginReport.value = null
+                _pendingStagedPluginRecord.value = null
+                _selectedPluginId.value = activated.pluginId
+                refreshPluginsInternal()
+                showToast("${activated.displayName} activated safely")
+            }.onFailure { err ->
+                showToast("Activation blocked: ${err.message ?: "error"}")
+            }
+        }
+    }
+
+    fun dismissStagedPlugin() {
+        _pendingStagedPluginReport.value = null
+        _pendingStagedPluginRecord.value = null
+    }
+
+    fun togglePluginEnabled(pluginId: String, enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            pluginStore.setPluginEnabled(pluginId, enabled).onSuccess {
+                refreshPluginsInternal()
+                showToast(if (enabled) "${it.displayName} enabled" else "${it.displayName} disabled")
+            }.onFailure { err ->
+                showToast(err.message ?: "Unable to change plugin state")
+            }
+        }
+    }
+
+    fun rollbackPluginVersion(pluginId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            pluginStore.rollbackPlugin(pluginId).onSuccess {
+                refreshPluginsInternal()
+                showToast("Rolled back ${it.displayName} to v${it.activeVersion}")
+            }.onFailure { err ->
+                showToast(err.message ?: "Rollback unavailable")
+            }
+        }
+    }
+
+    fun uninstallPluginPackage(pluginId: String, wipeData: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = pluginStore.uninstallPlugin(
+                pluginId = pluginId,
+                policy = if (wipeData) UninstallDataPolicy.DELETE_DATA else UninstallDataPolicy.PRESERVE_DATA
+            )
+            if (_selectedPluginId.value == pluginId) {
+                _selectedPluginId.value = null
+                _activePluginBundle.value = null
+                _activePluginRender.value = null
+            }
+            refreshPluginsInternal()
+            if (ok) {
+                showToast(if (wipeData) "Plugin uninstalled & plugin data wiped" else "Plugin uninstalled (plugin data preserved)")
+            }
+        }
+    }
+
+    fun executePluginNodeAction(
+        pluginId: String,
+        nodeId: String,
+        formInputs: Map<String, String>,
+        cancelled: Boolean = false,
+        onNavigateRoute: (SanctuaryRoute) -> Unit = {}
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val rec = pluginStore.loadRegistrySafe().plugins.firstOrNull { it.pluginId == pluginId }
+            if (rec == null || rec.lifecycleState != PluginLifecycleState.ENABLED.id) {
+                showToast("Plugin is not enabled")
+                return@launch
+            }
+            val bundle = pluginStore.loadActivePackage(pluginId).getOrElse { err ->
+                refreshPluginsInternal()
+                showToast(err.message ?: "Package quarantined")
+                return@launch
+            }
+            val currentState = pluginStore.loadInstanceState(pluginId, rec.installationId)
+            val correlationId = "act_${pluginId}_${nodeId}_${System.currentTimeMillis() / 1000L}_${formInputs.hashCode()}"
+            val result = PluginInterpreter.executeAction(
+                manifest = bundle.manifest,
+                document = bundle.document,
+                currentState = currentState,
+                approvedCapabilities = rec.approvedCapabilities.toSet(),
+                nodeId = nodeId,
+                formInputs = formInputs,
+                context = PluginActionExecutionContext(
+                    pluginId = pluginId,
+                    installationId = rec.installationId,
+                    schemaVersion = bundle.manifest.schemaVersion,
+                    capabilityName = PluginCapability.PLUGIN_STATE_READ_WRITE.id,
+                    correlationId = correlationId,
+                    cancelled = cancelled
+                ),
+                hostProfile = hostCompatibilityProfile
+            )
+            if (result.status == "rejected" || result.status == "cancelled") {
+                showToast(result.reason)
+                return@launch
+            }
+            pluginStore.saveInstanceState(result.nextState).onFailure { quotaErr ->
+                showToast(quotaErr.message ?: "Plugin storage quota reached")
+                return@launch
+            }
+            result.hostIntents.forEach { intent ->
+                when (intent) {
+                    is HostMediatedIntent.LogPracticeCheckIn -> {
+                        saveJournalEntry(
+                            text = "[Plugin ${intent.pluginId}] ${intent.title}: ${intent.note}",
+                            mood = 4,
+                            tags = listOf("plugin-checkin")
+                        )
+                    }
+                    is HostMediatedIntent.NavigateToRoute -> {
+                        val route = SanctuaryRoute.entries.firstOrNull { it.route == intent.route }
+                        if (route != null) {
+                            withContext(Dispatchers.Main) {
+                                onNavigateRoute(route)
+                            }
+                        }
+                    }
+                }
+            }
+            refreshPluginsInternal()
+            showToast(if (result.status == "duplicate") "Already saved" else "Plugin action saved cleanly")
+        }
+    }
+
+    fun exportPluginDataOnlyToPreview(pluginId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            pluginStore.exportPluginDataOnly(pluginId).onSuccess { json ->
+                _pluginDataExportPreview.value = json
+                showToast("Plugin-only backup generated")
+            }.onFailure { err ->
+                showToast(err.message ?: "Export failed")
+            }
+        }
+    }
+
+    fun clearPluginDataExportPreview() {
+        _pluginDataExportPreview.value = null
+    }
+
+    fun importPluginDataOnlyJson(rawJson: String, targetPluginId: String? = null) {
+        viewModelScope.launch(Dispatchers.IO) {
+            pluginStore.importPluginDataOnly(rawJson, targetPluginId).onSuccess {
+                refreshPluginsInternal()
+                showToast("Plugin-only backup restored safely")
+            }.onFailure { err ->
+                showToast("Backup rejected: ${err.message ?: "invalid"}")
+            }
+        }
+    }
+
+    // Visual Drag-and-Drop Editor Controller
+
+    fun startNewEditorDraft() {
+        _pluginEditorSession.value = PluginVisualEditorEngine.startSession(
+            PluginVisualEditorEngine.createDefaultDraft(
+                pluginId = "custom.addon.${System.currentTimeMillis() % 10000L}",
+                displayName = "New Custom Add-On"
+            )
+        )
+        _pluginSimulationReport.value = null
+    }
+
+    fun loadEditorTemplate(template: PluginStarterTemplate) {
+        _pluginEditorSession.value = PluginVisualEditorEngine.startSession(template.draft.copy(updatedAtEpochMs = System.currentTimeMillis()))
+        _pluginSimulationReport.value = null
+        showToast("Loaded template: ${template.title}")
+    }
+
+    fun openSavedEditorDraft(draft: EditorDraftDocument) {
+        _pluginEditorSession.value = PluginVisualEditorEngine.startSession(draft)
+        _pluginSimulationReport.value = null
+    }
+
+    fun updateEditorDraftMetadata(
+        pluginId: String? = null,
+        displayName: String? = null,
+        description: String? = null,
+        version: String? = null,
+        requestedCapabilities: List<String>? = null
+    ) {
+        val sess = _pluginEditorSession.value
+        val cur = sess.draft
+        _pluginEditorSession.value = PluginVisualEditorEngine.applyDraftChange(
+            session = sess,
+            nextDraft = cur.copy(
+                pluginId = pluginId ?: cur.pluginId,
+                displayName = displayName ?: cur.displayName,
+                description = description ?: cur.description,
+                version = version ?: cur.version,
+                requestedCapabilities = requestedCapabilities ?: cur.requestedCapabilities
+            )
+        )
+    }
+
+    fun setEditorCanvasMode(mode: EditorCanvasMode) {
+        _pluginEditorSession.value = _pluginEditorSession.value.copy(mode = mode)
+    }
+
+    fun setEditorPaletteFilter(query: String, category: String) {
+        _pluginEditorSession.value = _pluginEditorSession.value.copy(
+            paletteQuery = query,
+            paletteCategory = category
+        )
+    }
+
+    fun selectEditorNode(nodeId: String) {
+        _pluginEditorSession.value = _pluginEditorSession.value.copy(selectedNodeId = nodeId)
+    }
+
+    fun addEditorPaletteItem(item: PluginPaletteItem) {
+        _pluginEditorSession.value = PluginVisualEditorEngine.addNodeFromPalette(_pluginEditorSession.value, item)
+    }
+
+    fun moveEditorNodeToIndex(nodeId: String, targetIndex: Int) {
+        _pluginEditorSession.value = PluginVisualEditorEngine.moveNodeToIndex(_pluginEditorSession.value, nodeId, targetIndex)
+    }
+
+    fun moveEditorNodeByStep(nodeId: String, delta: Int) {
+        _pluginEditorSession.value = PluginVisualEditorEngine.moveNodeByStep(_pluginEditorSession.value, nodeId, delta)
+    }
+
+    fun duplicateEditorNode(nodeId: String) {
+        _pluginEditorSession.value = PluginVisualEditorEngine.duplicateNode(_pluginEditorSession.value, nodeId)
+    }
+
+    fun deleteEditorNode(nodeId: String) {
+        _pluginEditorSession.value = PluginVisualEditorEngine.deleteNode(_pluginEditorSession.value, nodeId)
+    }
+
+    fun updateEditorNode(updated: PluginNodeDef) {
+        _pluginEditorSession.value = PluginVisualEditorEngine.updateNode(_pluginEditorSession.value, updated)
+    }
+
+    fun addEditorVariable(variable: PluginVariableDef) {
+        _pluginEditorSession.value = PluginVisualEditorEngine.addVariable(_pluginEditorSession.value, variable)
+    }
+
+    fun connectEditorNodes(fromNodeId: String, toNodeId: String, dataType: String) {
+        _pluginEditorSession.value = PluginVisualEditorEngine.connectNodes(_pluginEditorSession.value, fromNodeId, toNodeId, dataType)
+    }
+
+    fun disconnectEditorEdge(edgeId: String) {
+        _pluginEditorSession.value = PluginVisualEditorEngine.disconnectEdge(_pluginEditorSession.value, edgeId)
+    }
+
+    fun undoEditor() {
+        _pluginEditorSession.value = PluginVisualEditorEngine.undo(_pluginEditorSession.value)
+    }
+
+    fun redoEditor() {
+        _pluginEditorSession.value = PluginVisualEditorEngine.redo(_pluginEditorSession.value)
+    }
+
+    fun saveEditorDraft() {
+        val draft = _pluginEditorSession.value.draft
+        viewModelScope.launch(Dispatchers.IO) {
+            pluginStore.saveEditorDraft(draft)
+            _pluginDrafts.value = pluginStore.listEditorDrafts()
+            showToast("Draft saved offline")
+        }
+    }
+
+    fun runEditorSimulation(preset: PluginSimulationPreset) {
+        val draft = _pluginEditorSession.value.draft
+        val report = PluginVisualEditorEngine.simulate(
+            draft = draft,
+            preset = preset,
+            hostSnapshot = buildHostReadSnapshot(),
+            hostProfile = hostCompatibilityProfile
+        )
+        _pluginSimulationReport.value = report
+    }
+
+    fun stageCompiledEditorDraftForInstall() {
+        val draft = _pluginEditorSession.value.draft
+        viewModelScope.launch(Dispatchers.IO) {
+            val entries = PluginVisualEditorEngine.compileDraftToEntries(draft)
+            val (record, report) = pluginStore.stageAndValidatePackage(entries)
+            _pendingStagedPluginRecord.value = record
+            _pendingStagedPluginReport.value = report
+            refreshPluginsInternal()
+            if (!report.valid) {
+                showToast("Fix validation errors before installing: ${report.issues.firstOrNull { it.severity == "error" }?.message.orEmpty()}")
+            } else {
+                showToast("Add-on compiled & staged — confirm permissions in Manager")
+            }
+        }
+    }
+
+    fun exportEditorDraftZipToUri(uri: Uri) {
+        val app = getApplication<Application>()
+        val draft = _pluginEditorSession.value.draft
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val zipBytes = PluginVisualEditorEngine.compileDraftToZipBytes(draft)
+                app.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(zipBytes)
+                    out.flush()
+                } ?: throw IllegalStateException("Unable to open output stream")
+                showToast("Exported ${draft.pluginId}.bloomplugin (${zipBytes.size} bytes)")
+            }.onFailure { err ->
+                showToast("ZIP export failed: ${err.message ?: "error"}")
+            }
+        }
     }
 }

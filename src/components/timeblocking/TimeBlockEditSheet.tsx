@@ -10,10 +10,15 @@ import {
   Inbox,
   Trash2,
   RotateCcw,
+  AlertTriangle,
 } from 'lucide-react';
 import type { CategoryTag, TimeBlockTask } from '../../types';
 import { calculateEndTime } from '../../utils/timeBlockingEngine';
-import type { CanonicalBlockState, RescheduleTarget } from '../../utils/timeBlockLifecycle';
+import {
+  detectBlockDraftConflicts,
+  type CanonicalBlockState,
+  type RescheduleTarget,
+} from '../../utils/timeBlockLifecycle';
 
 const DURATION_PRESETS = [5, 15, 25, 45, 60];
 
@@ -30,6 +35,7 @@ export interface TimeBlockEditSheetProps {
   activeSystems: Array<{ id: string; name: string }>;
   practiceOptions: Array<{ id: string; n: string }>;
   readOnlyReminderOptions: Array<{ id: string; label: string }>;
+  allTasks?: TimeBlockTask[];
   onClose: () => void;
   onSave: (payload: {
     title: string;
@@ -43,6 +49,19 @@ export interface TimeBlockEditSheetProps {
     linkedSystemId: string;
     linkedEntityId: string;
     linkedReminderId: string;
+    isFlexible?: boolean;
+    windowStart?: string;
+    windowEnd?: string;
+    bufferMinutes?: number;
+    bufferMeaning?: 'protected' | 'flexible' | 'optional';
+    isProtectedRecovery?: boolean;
+    minimumTitle?: string;
+    minimumDurationMinutes?: number;
+    standardTitle?: string;
+    standardDurationMinutes?: number;
+    stretchTitle?: string;
+    stretchDurationMinutes?: number;
+    activeScopeVariant?: 'minimum' | 'standard' | 'stretch';
   }) => void;
   onLifecycleAction?: (
     block: TimeBlockTask,
@@ -64,6 +83,7 @@ export const TimeBlockEditSheet: React.FC<TimeBlockEditSheetProps> = ({
   activeSystems,
   practiceOptions,
   readOnlyReminderOptions,
+  allTasks = [],
   onClose,
   onSave,
   onLifecycleAction,
@@ -75,6 +95,20 @@ export const TimeBlockEditSheet: React.FC<TimeBlockEditSheetProps> = ({
   const [startTime, setStartTime] = useState(presetStartTime);
   const [duration, setDuration] = useState(presetDuration);
   const [isCustomDuration, setIsCustomDuration] = useState(false);
+  const [isFlexible, setIsFlexible] = useState(false);
+  const [windowStart, setWindowStart] = useState('09:00');
+  const [windowEnd, setWindowEnd] = useState('12:00');
+  const [bufferMinutes, setBufferMinutes] = useState(0);
+  const [bufferMeaning, setBufferMeaning] = useState<'protected' | 'flexible' | 'optional'>('flexible');
+  const [isProtectedRecovery, setIsProtectedRecovery] = useState(false);
+  const [showVariants, setShowVariants] = useState(false);
+  const [activeScopeVariant, setActiveScopeVariant] = useState<'minimum' | 'standard' | 'stretch'>('standard');
+  const [minimumTitle, setMinimumTitle] = useState('');
+  const [minimumDuration, setMinimumDuration] = useState(15);
+  const [standardTitle, setStandardTitle] = useState('');
+  const [standardDuration, setStandardDuration] = useState(25);
+  const [stretchTitle, setStretchTitle] = useState('');
+  const [stretchDuration, setStretchDuration] = useState(45);
   const [category, setCategory] = useState('deep-work');
   const [energy, setEnergy] = useState<'low' | 'medium' | 'high'>('medium');
   const [notes, setNotes] = useState('');
@@ -94,10 +128,31 @@ export const TimeBlockEditSheet: React.FC<TimeBlockEditSheetProps> = ({
       );
       setTitle(editingBlock.title);
       setBlockDate(editingBlock.date || selectedDate);
-      setInTimeline(Boolean(editingBlock.inTimeline && editingBlock.scheduledTime));
+      setInTimeline(Boolean(editingBlock.inTimeline && (editingBlock.scheduledTime || editingBlock.isFlexible)));
       setStartTime(editingBlock.scheduledTime || presetStartTime || '09:00');
       setDuration(dur);
       setIsCustomDuration(!DURATION_PRESETS.includes(dur));
+      setIsFlexible(Boolean(editingBlock.isFlexible));
+      setWindowStart(editingBlock.windowStart || editingBlock.scheduledTime || '09:00');
+      setWindowEnd(editingBlock.windowEnd || '12:00');
+      setBufferMinutes(Math.max(0, editingBlock.bufferMinutes || 0));
+      setBufferMeaning(editingBlock.bufferMeaning || 'flexible');
+      setIsProtectedRecovery(Boolean(editingBlock.isProtectedRecovery));
+      const hasVar = Boolean(
+        editingBlock.minimumTitle ||
+          editingBlock.minimumDurationMinutes ||
+          editingBlock.stretchTitle ||
+          editingBlock.stretchDurationMinutes ||
+          editingBlock.activeScopeVariant
+      );
+      setShowVariants(hasVar);
+      setActiveScopeVariant(editingBlock.activeScopeVariant || 'standard');
+      setMinimumTitle(editingBlock.minimumTitle || '');
+      setMinimumDuration(editingBlock.minimumDurationMinutes || 15);
+      setStandardTitle(editingBlock.standardTitle || editingBlock.title);
+      setStandardDuration(editingBlock.standardDurationMinutes || dur);
+      setStretchTitle(editingBlock.stretchTitle || '');
+      setStretchDuration(editingBlock.stretchDurationMinutes || Math.min(240, dur + 20));
       setCategory(editingBlock.category || 'deep-work');
       setEnergy((editingBlock.energy as 'low' | 'medium' | 'high') || 'medium');
       setNotes(editingBlock.notes || '');
@@ -114,12 +169,27 @@ export const TimeBlockEditSheet: React.FC<TimeBlockEditSheetProps> = ({
         )
       );
     } else {
+      const dur = presetDuration || 25;
       setTitle('');
       setBlockDate(selectedDate);
       setInTimeline(!presetUnscheduled);
       setStartTime(presetStartTime || '09:00');
-      setDuration(presetDuration || 25);
-      setIsCustomDuration(!DURATION_PRESETS.includes(presetDuration || 25));
+      setDuration(dur);
+      setIsCustomDuration(!DURATION_PRESETS.includes(dur));
+      setIsFlexible(false);
+      setWindowStart(presetStartTime || '09:00');
+      setWindowEnd('12:00');
+      setBufferMinutes(0);
+      setBufferMeaning('flexible');
+      setIsProtectedRecovery(false);
+      setShowVariants(false);
+      setActiveScopeVariant('standard');
+      setMinimumTitle('');
+      setMinimumDuration(15);
+      setStandardTitle('');
+      setStandardDuration(dur);
+      setStretchTitle('');
+      setStretchDuration(Math.min(240, dur + 20));
       setCategory('deep-work');
       setEnergy('medium');
       setNotes('');
@@ -132,13 +202,25 @@ export const TimeBlockEditSheet: React.FC<TimeBlockEditSheetProps> = ({
 
   if (!isOpen) return null;
 
+  const conflictReport =
+    inTimeline && !isFlexible && allTasks.length > 0
+      ? detectBlockDraftConflicts(
+          allTasks,
+          blockDate || selectedDate,
+          startTime,
+          Math.max(5, duration),
+          bufferMinutes,
+          editingBlock?.id
+        )
+      : { hasOverlap: false, hasBufferCollision: false, directConflicts: [], bufferConflicts: [], explanation: '' };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
     onSave({
       title: title.trim(),
       date: blockDate || selectedDate,
-      scheduledTime: inTimeline ? startTime : '',
+      scheduledTime: inTimeline ? (isFlexible ? '' : startTime) : '',
       inTimeline,
       durationMinutes: Math.max(5, duration),
       category,
@@ -147,6 +229,19 @@ export const TimeBlockEditSheet: React.FC<TimeBlockEditSheetProps> = ({
       linkedSystemId,
       linkedEntityId,
       linkedReminderId,
+      isFlexible: inTimeline ? isFlexible : false,
+      windowStart: inTimeline && isFlexible ? windowStart : undefined,
+      windowEnd: inTimeline && isFlexible ? windowEnd : undefined,
+      bufferMinutes: bufferMinutes > 0 ? bufferMinutes : 0,
+      bufferMeaning: bufferMinutes > 0 ? bufferMeaning : undefined,
+      isProtectedRecovery,
+      minimumTitle: minimumTitle.trim() || undefined,
+      minimumDurationMinutes: showVariants ? Math.max(5, minimumDuration) : undefined,
+      standardTitle: standardTitle.trim() || undefined,
+      standardDurationMinutes: showVariants ? Math.max(5, standardDuration) : undefined,
+      stretchTitle: stretchTitle.trim() || undefined,
+      stretchDurationMinutes: showVariants ? Math.max(5, stretchDuration) : undefined,
+      activeScopeVariant: showVariants ? activeScopeVariant : undefined,
     });
   };
 
@@ -370,7 +465,21 @@ export const TimeBlockEditSheet: React.FC<TimeBlockEditSheetProps> = ({
             </div>
           </div>
 
-          {/* Date & Time */}
+          {/* Date & Time / Flexible Window */}
+          {inTimeline && (
+            <label className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-between gap-2 cursor-pointer">
+              <span className="text-xs font-medium text-[var(--text)]">
+                Flexible time window (no rigid minute lock)
+              </span>
+              <input
+                type="checkbox"
+                checked={isFlexible}
+                onChange={e => setIsFlexible(e.target.checked)}
+                className="w-4 h-4 accent-[var(--primary)]"
+              />
+            </label>
+          )}
+
           <div className={`grid ${inTimeline ? 'grid-cols-3' : 'grid-cols-1'} gap-2`}>
             <div>
               <label
@@ -388,7 +497,7 @@ export const TimeBlockEditSheet: React.FC<TimeBlockEditSheetProps> = ({
               />
             </div>
 
-            {inTimeline && (
+            {inTimeline && !isFlexible && (
               <>
                 <div>
                   <label
@@ -416,7 +525,49 @@ export const TimeBlockEditSheet: React.FC<TimeBlockEditSheetProps> = ({
                 </div>
               </>
             )}
+
+            {inTimeline && isFlexible && (
+              <>
+                <div>
+                  <label
+                    htmlFor="sheet-window-start"
+                    className="text-xs font-semibold text-[var(--text-2)] block mb-1"
+                  >
+                    Window From
+                  </label>
+                  <input
+                    id="sheet-window-start"
+                    type="time"
+                    value={windowStart}
+                    onChange={e => setWindowStart(e.target.value)}
+                    className="w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] font-mono tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="sheet-window-end"
+                    className="text-xs font-semibold text-[var(--text-2)] block mb-1"
+                  >
+                    Window To
+                  </label>
+                  <input
+                    id="sheet-window-end"
+                    type="time"
+                    value={windowEnd}
+                    onChange={e => setWindowEnd(e.target.value)}
+                    className="w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] font-mono tabular-nums"
+                  />
+                </div>
+              </>
+            )}
           </div>
+
+          {(conflictReport.hasOverlap || conflictReport.hasBufferCollision) && (
+            <div className="p-2.5 rounded-lg bg-[var(--ember-soft)] border border-[var(--warn)]/45 text-xs text-[var(--warn)] flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{conflictReport.explanation}</span>
+            </div>
+          )}
 
           {/* Duration Presets */}
           <div>
@@ -466,6 +617,152 @@ export const TimeBlockEditSheet: React.FC<TimeBlockEditSheetProps> = ({
                 className="w-full min-h-[44px] mt-2 px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] font-mono tabular-nums"
                 placeholder="Duration in minutes"
               />
+            )}
+          </div>
+
+          {/* Transition Buffer & Protected Recovery */}
+          <div className="p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs font-semibold text-[var(--text-2)]">
+                Transition Buffer After Block
+              </span>
+              <div className="flex items-center gap-1">
+                {[0, 5, 10, 15, 30].map(mins => (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => setBufferMinutes(mins)}
+                    className={`min-h-[44px] px-2.5 py-1 rounded-lg text-xs font-mono tabular-nums border ${
+                      bufferMinutes === mins
+                        ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)] font-semibold'
+                        : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)]'
+                    }`}
+                  >
+                    {mins === 0 ? 'None' : `${mins}m`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {bufferMinutes > 0 && (
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['protected', 'flexible', 'optional'] as const).map(m => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setBufferMeaning(m)}
+                    className={`min-h-[44px] px-2 py-1.5 rounded-lg text-xs font-medium capitalize border ${
+                      bufferMeaning === m
+                        ? 'bg-[var(--ember-soft)] border-[var(--ember)] text-[var(--ember-text)] font-semibold'
+                        : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)]'
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <label className="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer">
+              <span className="text-xs font-medium text-[var(--text)]">
+                Mark as protected recovery rest
+              </span>
+              <input
+                type="checkbox"
+                checked={isProtectedRecovery}
+                onChange={e => setIsProtectedRecovery(e.target.checked)}
+                className="w-4 h-4 accent-[var(--ok)]"
+              />
+            </label>
+          </div>
+
+          {/* Collapsible Scope Variants (Min / Standard / Stretch) */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowVariants(prev => !prev)}
+              className="min-h-[44px] text-xs text-[var(--ember-text)] hover:underline font-semibold flex items-center gap-1"
+            >
+              <span>
+                {showVariants
+                  ? 'Hide Min / Standard / Stretch variants'
+                  : '+ Min / Standard / Stretch scope variants'}
+              </span>
+            </button>
+
+            {showVariants && (
+              <div className="flex flex-col gap-2.5 mt-1 p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)]">
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['minimum', 'standard', 'stretch'] as const).map(v => (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => setActiveScopeVariant(v)}
+                      className={`min-h-[44px] py-1.5 rounded-lg text-xs font-semibold capitalize border ${
+                        activeScopeVariant === v
+                          ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
+                          : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)]'
+                      }`}
+                    >
+                      {v}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    value={minimumTitle}
+                    onChange={e => setMinimumTitle(e.target.value)}
+                    placeholder="Minimum title"
+                    className="col-span-2 min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)]"
+                  />
+                  <input
+                    type="number"
+                    min={5}
+                    max={120}
+                    value={minimumDuration}
+                    onChange={e => setMinimumDuration(Number(e.target.value) || 15)}
+                    aria-label="Minimum duration minutes"
+                    className="min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-mono tabular-nums text-[var(--text)]"
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    value={standardTitle}
+                    onChange={e => setStandardTitle(e.target.value)}
+                    placeholder="Standard title"
+                    className="col-span-2 min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)]"
+                  />
+                  <input
+                    type="number"
+                    min={5}
+                    max={240}
+                    value={standardDuration}
+                    onChange={e => setStandardDuration(Number(e.target.value) || 25)}
+                    aria-label="Standard duration minutes"
+                    className="min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-mono tabular-nums text-[var(--text)]"
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    value={stretchTitle}
+                    onChange={e => setStretchTitle(e.target.value)}
+                    placeholder="Stretch title"
+                    className="col-span-2 min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)]"
+                  />
+                  <input
+                    type="number"
+                    min={5}
+                    max={480}
+                    value={stretchDuration}
+                    onChange={e => setStretchDuration(Number(e.target.value) || 45)}
+                    aria-label="Stretch duration minutes"
+                    className="min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-mono tabular-nums text-[var(--text)]"
+                  />
+                </div>
+              </div>
             )}
           </div>
 

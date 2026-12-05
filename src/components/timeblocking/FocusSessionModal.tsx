@@ -1,9 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   Play,
   Pause,
-  RotateCcw,
   CheckCircle2,
   X,
   ListTodo,
@@ -13,20 +12,21 @@ import {
   Clock,
   Award,
   Zap,
-  Compass
+  Compass,
+  Coffee,
+  Plus,
+  RotateCcw,
 } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 import {
-  FocusSessionState,
   FocusSessionOutcome,
   FocusSessionPreset,
   FOCUS_PRESET_CONFIGS,
   calculateFocusRewards,
-  evaluateFocusOutcome,
-  formatTimeRemaining,
-  createInitialFocusSession,
-  getRestorativeBreakRecommendation
+  getRestorativeBreakRecommendation,
 } from '../../utils/focusSessionEngine';
+import { computeSnapshot } from '../../utils/timeBlockTimerEngine';
+import { resolveEffectiveBlockDuration, resolveEffectiveBlockTitle } from '../../utils/timeBlockLifecycle';
 import { TimeBlockTask } from '../../types';
 
 interface FocusSessionModalProps {
@@ -41,178 +41,203 @@ interface FocusSessionModalProps {
   ) => void;
 }
 
+interface ChecklistEntry {
+  id: string;
+  text: string;
+  completed: boolean;
+}
+
 export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
   isOpen,
   onClose,
   initialTask,
-  onSessionComplete
+  onSessionComplete,
 }) => {
-  const { awardXp, awardCoins, showToast } = useApp();
+  const {
+    state: appState,
+    activeTimeBlockTimer,
+    startPersistedTimer,
+    pausePersistedTimer,
+    resumePersistedTimer,
+    startPersistedTimerRest,
+    resumeWorkFromRest,
+    extendPersistedTimer,
+    switchTimerToSmallerVersion,
+    logTimerInterruption,
+    finishPersistedTimer,
+    cancelPersistedTimer,
+    dismissTimerRecoveredNotice,
+  } = useApp();
 
-  const [session, setSession] = useState<FocusSessionState>(() =>
-    createInitialFocusSession(
-      initialTask?.title || 'Deep Focus Sprint',
-      initialTask?.actualDurationMinutes || initialTask?.estimatedDurationMinutes || 25,
-      {
-        category: initialTask?.category || 'deep-work',
-        linkedBlockId: initialTask?.id || null,
-        initialChecklist: ['Define sprint goal', 'Eliminate distractions', 'Execute core flow']
-      }
-    )
-  );
+  const tbSettings = appState.userSettings?.timeBlockingSettings;
+  const shortRestDefault = Math.max(1, Math.min(60, tbSettings?.shortRestMinutes ?? 5));
+  const longRestDefault = Math.max(5, Math.min(90, tbSettings?.longRestMinutes ?? 15));
 
+  const [nowEpochMs, setNowEpochMs] = useState<number>(() => Date.now());
+  const [draftMinutes, setDraftMinutes] = useState<number>(25);
+  const [draftVariant, setDraftVariant] = useState<'minimum' | 'standard' | 'stretch'>('standard');
+  const [notesDraft, setNotesDraft] = useState<string>('');
+  const [checklist, setChecklist] = useState<ChecklistEntry[]>([
+    { id: 'c1', text: 'Define sprint goal', completed: false },
+    { id: 'c2', text: 'Eliminate distractions', completed: false },
+    { id: 'c3', text: 'Execute core flow', completed: false },
+  ]);
   const [activeTab, setActiveTab] = useState<'checklist' | 'notes'>('checklist');
   const [newChecklistText, setNewChecklistText] = useState('');
   const [showEndDialog, setShowEndDialog] = useState(false);
-  const [loggedMinutesInput, setLoggedMinutesInput] = useState<number>(25);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [loggedMinutesInput, setLoggedMinutesInput] = useState<string>('');
+  const [showInterruptInput, setShowInterruptInput] = useState(false);
+  const [interruptReason, setInterruptReason] = useState('');
 
-  // Sync when initialTask changes
+  // Reset idle draft state whenever opening without an active persisted timer
   useEffect(() => {
-    if (isOpen && initialTask) {
-      const dur = initialTask.actualDurationMinutes || initialTask.estimatedDurationMinutes || 25;
-      setSession(
-        createInitialFocusSession(initialTask.title, dur, {
-          category: initialTask.category,
-          linkedBlockId: initialTask.id,
-          initialChecklist: ['Define sprint goal', 'Eliminate distractions', 'Execute core flow']
-        })
-      );
-      setShowEndDialog(false);
-      setLoggedMinutesInput(dur);
-    }
-  }, [isOpen, initialTask]);
-
-  // Interval Tick Effect
-  useEffect(() => {
-    if (session.status === 'running') {
-      timerRef.current = setInterval(() => {
-        setSession(prev => {
-          if (prev.remainingSeconds <= 1) {
-            if (timerRef.current) clearInterval(timerRef.current);
-            soundManager.playChime('levelUp');
-            return {
-              ...prev,
-              remainingSeconds: 0,
-              status: 'ended'
-            };
-          }
-          return {
-            ...prev,
-            remainingSeconds: prev.remainingSeconds - 1
-          };
-        });
-      }, 1000);
+    if (!isOpen) return;
+    setShowEndDialog(false);
+    setShowInterruptInput(false);
+    setInterruptReason('');
+    if (!activeTimeBlockTimer) {
+      if (initialTask) {
+        setDraftMinutes(resolveEffectiveBlockDuration(initialTask));
+        setDraftVariant(initialTask.activeScopeVariant || 'standard');
+        setNotesDraft(initialTask.notes || '');
+      } else {
+        setDraftMinutes(25);
+        setDraftVariant('standard');
+        setNotesDraft('');
+      }
     } else {
-      if (timerRef.current) clearInterval(timerRef.current);
+      setNotesDraft(activeTimeBlockTimer.notes || initialTask?.notes || '');
     }
+  }, [isOpen, initialTask, activeTimeBlockTimer]);
 
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [session.status]);
+  // 1-second live tick whenever modal is open and persisted timer exists
+  useEffect(() => {
+    if (!isOpen || !activeTimeBlockTimer) return;
+    setNowEpochMs(Date.now());
+    const id = setInterval(() => {
+      setNowEpochMs(Date.now());
+    }, 1000);
+    return () => clearInterval(id);
+  }, [isOpen, activeTimeBlockTimer]);
 
   if (!isOpen) return null;
 
-  const totalSeconds = session.targetMinutes * 60;
-  const elapsedSeconds = totalSeconds - session.remainingSeconds;
-  const progressRatio = totalSeconds > 0 ? Math.min(1, elapsedSeconds / totalSeconds) : 0;
-  const strokeDashoffset = 283 * (1 - progressRatio); // 2 * PI * 45 ≈ 283
+  const timer = activeTimeBlockTimer;
+  const snapshot = timer ? computeSnapshot(timer, nowEpochMs) : null;
 
-  const handleStart = () => {
-    soundManager.playChime('click');
-    setSession(prev => ({
-      ...prev,
-      status: 'running',
-      startedAt: prev.startedAt || Date.now()
-    }));
+  const displayTitle = timer
+    ? timer.title
+    : initialTask
+    ? resolveEffectiveBlockTitle(initialTask)
+    : 'Deep Focus Sprint';
+
+  const isRestPhase =
+    timer?.phase === 'short_rest' ||
+    timer?.phase === 'long_rest' ||
+    timer?.phase === 'custom_rest';
+  const isPaused = timer?.phase === 'paused';
+
+  const totalTargetSecs = snapshot ? snapshot.phaseTargetSeconds : Math.max(60, draftMinutes * 60);
+  const progressRatio = snapshot
+    ? Math.min(1, snapshot.phaseElapsedSeconds / Math.max(1, totalTargetSecs))
+    : 0;
+  const strokeDashoffset = 283 * (1 - progressRatio);
+
+  const formattedMainClock = snapshot
+    ? snapshot.formattedRemaining
+    : `${String(draftMinutes).padStart(2, '0')}:00`;
+
+  const linkedTask =
+    (timer?.linkedBlockId
+      ? (appState.timeBlocks || []).find(b => b.id === timer.linkedBlockId)
+      : null) || initialTask || null;
+
+  const smallerStepMins = linkedTask?.minimumDurationMinutes
+    ? Math.max(5, Math.min(120, linkedTask.minimumDurationMinutes))
+    : 15;
+  const smallerStepTitle = linkedTask?.minimumTitle?.trim() || undefined;
+
+  const handleStartNewTimer = () => {
+    startPersistedTimer({
+      blockId: initialTask?.id || null,
+      title: displayTitle,
+      category: initialTask?.category || 'deep-work',
+      targetMinutes: Math.max(1, draftMinutes),
+      variant: draftVariant,
+    });
   };
 
-  const handlePause = () => {
+  const handleApplyIdlePreset = (preset: FocusSessionPreset) => {
     soundManager.playChime('click');
-    setSession(prev => ({ ...prev, status: 'paused' }));
+    setDraftMinutes(FOCUS_PRESET_CONFIGS[preset].minutes);
   };
 
-  const handleReset = () => {
+  const handleSelectVariant = (variant: 'minimum' | 'standard' | 'stretch') => {
     soundManager.playChime('click');
-    setSession(prev => ({
-      ...prev,
-      status: 'idle',
-      remainingSeconds: prev.targetMinutes * 60
-    }));
-  };
-
-  const handleApplyPreset = (preset: FocusSessionPreset) => {
-    soundManager.playChime('click');
-    const cfg = FOCUS_PRESET_CONFIGS[preset];
-    setSession(prev => ({
-      ...prev,
-      targetMinutes: cfg.minutes,
-      remainingSeconds: cfg.minutes * 60,
-      status: 'idle'
-    }));
+    setDraftVariant(variant);
+    if (!initialTask) return;
+    if (variant === 'minimum') {
+      setDraftMinutes(initialTask.minimumDurationMinutes || 15);
+    } else if (variant === 'stretch') {
+      setDraftMinutes(
+        initialTask.stretchDurationMinutes ||
+          Math.max(initialTask.estimatedDurationMinutes || 25, 45)
+      );
+    } else {
+      setDraftMinutes(initialTask.standardDurationMinutes || initialTask.estimatedDurationMinutes || 25);
+    }
   };
 
   const handleAddChecklistItem = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newChecklistText.trim()) return;
-    setSession(prev => ({
+    setChecklist(prev => [
       ...prev,
-      checklist: [
-        ...prev.checklist,
-        {
-          id: `item_${Date.now()}`,
-          text: newChecklistText.trim(),
-          completed: false
-        }
-      ]
-    }));
+      { id: `item_${Date.now()}`, text: newChecklistText.trim(), completed: false },
+    ]);
     setNewChecklistText('');
     soundManager.playChime('click');
   };
 
   const handleToggleChecklist = (itemId: string) => {
-    setSession(prev => ({
-      ...prev,
-      checklist: prev.checklist.map(item => {
+    setChecklist(prev =>
+      prev.map(item => {
         if (item.id === itemId) {
-          const willBeDone = !item.completed;
-          if (willBeDone) soundManager.playChime('success');
-          return { ...item, completed: willBeDone };
+          if (!item.completed) soundManager.playChime('success');
+          return { ...item, completed: !item.completed };
         }
         return item;
       })
-    }));
+    );
   };
 
   const handleDeleteChecklistItem = (itemId: string) => {
-    setSession(prev => ({
-      ...prev,
-      checklist: prev.checklist.filter(item => item.id !== itemId)
-    }));
+    setChecklist(prev => prev.filter(item => item.id !== itemId));
   };
 
-  const handleFinishOutcome = (outcome: FocusSessionOutcome) => {
-    const actualMinutes = Math.max(1, loggedMinutesInput || Math.round(elapsedSeconds / 60) || session.targetMinutes);
-    const rewards = calculateFocusRewards(actualMinutes, outcome);
-    awardXp(rewards.xp, `Focus Session: ${session.title} (${outcome})`);
-    if (rewards.coins > 0) awardCoins(rewards.coins);
+  const handleCommitInterruption = (e: React.FormEvent) => {
+    e.preventDefault();
+    logTimerInterruption(interruptReason.trim() || 'External interruption', true);
+    setInterruptReason('');
+    setShowInterruptInput(false);
+  };
 
-    if (outcome === 'completed') {
-      soundManager.playChime('levelUp');
-      showToast(`Focus sprint complete: ${actualMinutes}m (+${rewards.xp} XP, +${rewards.coins} coins)`);
-    } else if (outcome === 'partly_done') {
-      soundManager.playChime('success');
-      showToast(`Focus session logged: ${actualMinutes}m (+${rewards.xp} XP)`);
-    } else {
-      soundManager.playChime('click');
-      showToast(`Focus session stopped (${actualMinutes}m logged).`);
+  const handleFinishOutcome = (outcome: 'completed' | 'partly_done' | 'interrupted' | 'cancelled') => {
+    const parsedMinutes = parseInt(loggedMinutesInput, 10);
+    const overrideMinutes =
+      Number.isFinite(parsedMinutes) && parsedMinutes >= 1 ? Math.min(720, parsedMinutes) : undefined;
+    const summary = finishPersistedTimer(outcome, notesDraft, overrideMinutes);
+    const workMins =
+      overrideMinutes ??
+      summary?.actualWorkMinutes ??
+      Math.max(1, Math.round((snapshot?.workSeconds || 0) / 60));
+    const blockId = summary?.linkedBlockId || initialTask?.id || '';
+    if (onSessionComplete) {
+      const mappedOutcome: FocusSessionOutcome =
+        outcome === 'cancelled' ? 'interrupted' : outcome;
+      onSessionComplete(blockId, mappedOutcome, notesDraft, workMins);
     }
-
-    if (session.linkedBlockId && onSessionComplete) {
-      onSessionComplete(session.linkedBlockId, outcome, session.notes, actualMinutes);
-    }
-
+    setShowEndDialog(false);
     onClose();
   };
 
@@ -223,25 +248,32 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/55">
-      <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-xl bg-[var(--surface)] border border-[var(--line-strong)] text-[var(--text)] overflow-hidden flex flex-col max-h-[90vh]">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/55"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Focus Session Timer"
+    >
+      <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-xl bg-[var(--surface)] border border-[var(--line-strong)] text-[var(--text)] overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-[var(--line)]">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[var(--ember)]" />
+            <span
+              className={`w-2.5 h-2.5 rounded-full ${
+                isRestPhase
+                  ? 'bg-[var(--ok)]'
+                  : isPaused
+                  ? 'bg-[var(--warn)]'
+                  : 'bg-[var(--ember)]'
+              }`}
+            />
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text)]">
-              Active Focus Sprint
+              {snapshot ? snapshot.phaseLabel : 'Focus Timer'}
             </h3>
           </div>
           <button
             type="button"
-            onClick={() => {
-              if (session.status === 'running') {
-                setShowEndDialog(true);
-              } else {
-                onClose();
-              }
-            }}
+            onClick={onClose}
             aria-label="Close focus session"
             className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center transition-colors"
           >
@@ -249,41 +281,93 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
           </button>
         </div>
 
+        {/* Restart Recovery Banner */}
+        {timer?.recoveredFromRestart && (
+          <div
+            role="status"
+            className="px-4 py-2.5 bg-[var(--ember-soft)] border-b border-[var(--ember)]/40 flex items-center justify-between gap-2 text-xs"
+          >
+            <span className="font-medium text-[var(--text)]">
+              Restored timer across reload ({snapshot?.formattedWork} work preserved).
+            </span>
+            <button
+              type="button"
+              onClick={dismissTimerRecoveredNotice}
+              className="min-h-[44px] px-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-semibold text-[var(--text)] shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {/* Content Body */}
-        <div className="p-5 flex-1 overflow-y-auto flex flex-col items-center gap-5">
-          {/* Title & Presets */}
+        <div className="p-5 flex-1 overflow-y-auto flex flex-col items-center gap-4">
+          {/* Title & Idle Presets / Scope Variants */}
           <div className="text-center w-full">
-            <h2 className="text-lg font-semibold text-[var(--text)] break-words px-4 leading-snug">
-              {session.title}
+            <h2 className="text-lg font-semibold text-[var(--text)] break-words px-2 leading-snug">
+              {displayTitle}
             </h2>
-            <div className="flex items-center justify-center gap-1.5 mt-2 flex-wrap">
-              {(['pomodoro', 'deep_sprint', 'ultradian'] as FocusSessionPreset[]).map(p => {
-                const cfg = FOCUS_PRESET_CONFIGS[p];
-                const isSelected = session.targetMinutes === cfg.minutes;
-                return (
-                  <button
-                    key={p}
-                    type="button"
-                    disabled={session.status === 'running'}
-                    onClick={() => handleApplyPreset(p)}
-                    className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 tabular-nums ${
-                      isSelected
-                        ? 'bg-[var(--primary)] text-[var(--on-primary)]'
-                        : 'bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)] border border-[var(--line)]'
-                    } ${session.status === 'running' ? 'opacity-50 cursor-not-allowed' : ''}`}
-                  >
-                    {renderPresetIcon(p)}
-                    <span>{cfg.label} ({cfg.minutes}m)</span>
-                  </button>
-                );
-              })}
-            </div>
+
+            {!timer && (
+              <div className="flex flex-col gap-2 mt-2.5">
+                {initialTask &&
+                  (initialTask.minimumTitle ||
+                    initialTask.minimumDurationMinutes ||
+                    initialTask.stretchTitle ||
+                    initialTask.stretchDurationMinutes) && (
+                    <div
+                      className="flex items-center justify-center gap-1.5 flex-wrap"
+                      role="group"
+                      aria-label="Block scope variant"
+                    >
+                      {(['minimum', 'standard', 'stretch'] as const).map(v => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() => handleSelectVariant(v)}
+                          aria-pressed={draftVariant === v}
+                          className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold capitalize border transition-colors ${
+                            draftVariant === v
+                              ? 'bg-[var(--ember-soft)] border-[var(--ember)] text-[var(--ember-text)]'
+                              : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)]'
+                          }`}
+                        >
+                          {v}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                  {(['pomodoro', 'deep_sprint', 'ultradian'] as FocusSessionPreset[]).map(p => {
+                    const cfg = FOCUS_PRESET_CONFIGS[p];
+                    const isSelected = draftMinutes === cfg.minutes;
+                    return (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => handleApplyIdlePreset(p)}
+                        className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 tabular-nums ${
+                          isSelected
+                            ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                            : 'bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)] border border-[var(--line)]'
+                        }`}
+                      >
+                        {renderPresetIcon(p)}
+                        <span>
+                          {cfg.label} ({cfg.minutes}m)
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Circular Countdown Ring */}
-          <div className="relative w-52 h-52 flex items-center justify-center my-2">
+          <div className="relative w-48 h-48 flex items-center justify-center my-1">
             <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-              {/* Background Track */}
               <circle
                 cx="50"
                 cy="50"
@@ -292,13 +376,12 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
                 stroke="var(--surface-sunken)"
                 strokeWidth="5"
               />
-              {/* Progress Ring */}
               <circle
                 cx="50"
                 cy="50"
                 r="45"
                 fill="transparent"
-                stroke="var(--ember)"
+                stroke={isRestPhase ? 'var(--ok)' : isPaused ? 'var(--warn)' : 'var(--ember)'}
                 strokeWidth="5"
                 strokeDasharray="283"
                 strokeDashoffset={strokeDashoffset}
@@ -307,64 +390,211 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
               />
             </svg>
 
-            {/* Inner Timer Text */}
             <div className="absolute flex flex-col items-center justify-center">
               <span className="text-4xl font-bold font-mono tabular-nums tracking-tight text-[var(--text)]">
-                {formatTimeRemaining(session.remainingSeconds)}
+                {formattedMainClock}
               </span>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-2)] mt-1">
-                {session.status === 'running' ? 'Focus Mode' : session.status === 'paused' ? 'Paused' : 'Ready'}
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-2)] mt-1 text-center px-2">
+                {snapshot
+                  ? isPaused
+                    ? 'Paused'
+                    : isRestPhase
+                    ? 'Rest Interval'
+                    : snapshot.isOvertime
+                    ? 'Overtime'
+                    : 'Focus Mode'
+                  : 'Ready'}
               </span>
             </div>
           </div>
 
-          {/* Action Control Buttons */}
-          <div className="flex items-center gap-3 flex-wrap justify-center">
-            {session.status !== 'running' ? (
-              <button
-                type="button"
-                onClick={handleStart}
-                className="min-h-[44px] px-6 py-2.5 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] hover:opacity-90 font-semibold text-sm flex items-center gap-2 transition-opacity"
-              >
-                <Play className="w-4 h-4 fill-current" />
-                <span>{session.status === 'paused' ? 'Resume' : 'Start Focus'}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handlePause}
-                className="min-h-[44px] px-6 py-2.5 rounded-lg bg-[var(--ember)] text-white hover:opacity-90 font-semibold text-sm flex items-center gap-2 transition-opacity"
-              >
-                <Pause className="w-4 h-4 fill-current" />
-                <span>Pause</span>
-              </button>
-            )}
+          {/* Separated Work / Paused / Rest / Total Counters */}
+          {snapshot && (
+            <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              <div className="p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-center">
+                <span className="text-[10px] font-medium text-[var(--text-2)] block">Work</span>
+                <span className="text-xs font-mono font-semibold tabular-nums text-[var(--text)]">
+                  {snapshot.formattedWork}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-center">
+                <span className="text-[10px] font-medium text-[var(--text-2)] block">
+                  Paused (not counted)
+                </span>
+                <span className="text-xs font-mono font-semibold tabular-nums text-[var(--warn)]">
+                  {snapshot.formattedPaused}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-center">
+                <span className="text-[10px] font-medium text-[var(--text-2)] block">Rest</span>
+                <span className="text-xs font-mono font-semibold tabular-nums text-[var(--ok)]">
+                  {snapshot.formattedRest}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-center">
+                <span className="text-[10px] font-medium text-[var(--text-2)] block">Total</span>
+                <span className="text-xs font-mono font-semibold tabular-nums text-[var(--text)]">
+                  {snapshot.formattedTotal}
+                </span>
+              </div>
+            </div>
+          )}
 
+          {/* Primary Action Controls */}
+          {!timer ? (
             <button
               type="button"
-              onClick={handleReset}
-              aria-label="Reset Timer"
-              className="min-w-[44px] min-h-[44px] p-2.5 rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center transition-colors"
-              title="Reset Timer"
+              onClick={handleStartNewTimer}
+              className="min-h-[44px] px-6 py-2.5 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] hover:opacity-90 font-semibold text-sm flex items-center gap-2 transition-opacity"
             >
-              <RotateCcw className="w-4 h-4" />
+              <Play className="w-4 h-4 fill-current" />
+              <span>Start Focus ({draftMinutes}m)</span>
             </button>
+          ) : (
+            <div className="w-full flex flex-col gap-2">
+              <div className="flex items-center gap-2 flex-wrap justify-center">
+                {isPaused ? (
+                  <button
+                    type="button"
+                    onClick={resumePersistedTimer}
+                    className="min-h-[44px] px-5 py-2.5 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] hover:opacity-90 font-semibold text-sm flex items-center gap-2"
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>Resume</span>
+                  </button>
+                ) : isRestPhase ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={resumeWorkFromRest}
+                      className="min-h-[44px] px-5 py-2.5 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] hover:opacity-90 font-semibold text-xs flex items-center gap-1.5"
+                    >
+                      <Play className="w-4 h-4 fill-current" />
+                      <span>Back to Work</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={pausePersistedTimer}
+                      className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text)] flex items-center gap-1.5"
+                    >
+                      <Pause className="w-4 h-4" />
+                      <span>Pause</span>
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={pausePersistedTimer}
+                      className="min-h-[44px] px-5 py-2.5 rounded-lg bg-[var(--ember)] text-white hover:opacity-90 font-semibold text-sm flex items-center gap-2"
+                    >
+                      <Pause className="w-4 h-4 fill-current" />
+                      <span>Pause</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => startPersistedTimerRest('short_rest', shortRestDefault)}
+                      className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--ok)] flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <Coffee className="w-3.5 h-3.5" />
+                      <span>Short Rest ({shortRestDefault}m)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => startPersistedTimerRest('long_rest', longRestDefault)}
+                      className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)] flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <Coffee className="w-3.5 h-3.5" />
+                      <span>Long Rest ({longRestDefault}m)</span>
+                    </button>
+                  </>
+                )}
 
-            <button
-              type="button"
-              onClick={() => {
-                const elapsedMins = Math.max(1, Math.round(elapsedSeconds / 60));
-                setLoggedMinutesInput(elapsedSeconds >= 60 ? elapsedMins : session.targetMinutes);
-                setShowEndDialog(true);
-              }}
-              className="min-h-[44px] px-4 py-2.5 rounded-lg bg-[var(--ember-soft)] border border-[var(--ember)]/40 text-[var(--ember-text)] hover:opacity-90 text-xs font-semibold transition-opacity"
-            >
-              Finish Session
-            </button>
-          </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const approxMins = snapshot
+                      ? Math.max(1, Math.round(snapshot.workSeconds / 60))
+                      : draftMinutes;
+                    setLoggedMinutesInput(String(approxMins));
+                    setShowEndDialog(true);
+                  }}
+                  className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--ember-soft)] border border-[var(--ember)]/40 text-[var(--ember-text)] font-semibold text-xs whitespace-nowrap"
+                >
+                  Finish Session
+                </button>
+              </div>
+
+              {/* Extensions, Smaller Step & Interruption Controls */}
+              <div className="flex items-center justify-center gap-1.5 flex-wrap pt-1">
+                {[5, 10, 15].map(mins => (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => extendPersistedTimer(mins)}
+                    className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] text-xs font-mono font-semibold text-[var(--text)] flex items-center gap-1 tabular-nums whitespace-nowrap"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>{mins}m</span>
+                  </button>
+                ))}
+
+                <button
+                  type="button"
+                  onClick={() => switchTimerToSmallerVersion(smallerStepMins, smallerStepTitle)}
+                  className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--ember)] text-xs font-medium text-[var(--ember-text)] whitespace-nowrap"
+                >
+                  Smaller {smallerStepMins}m step
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowInterruptInput(prev => !prev)}
+                  className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--warn)] text-xs font-medium text-[var(--warn)] flex items-center gap-1 whitespace-nowrap"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  <span>Interruption ({timer.interruptionsCount})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    cancelPersistedTimer();
+                    onClose();
+                  }}
+                  aria-label="Cancel timer"
+                  className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--danger)] flex items-center gap-1 whitespace-nowrap"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Cancel Timer</span>
+                </button>
+              </div>
+
+              {showInterruptInput && (
+                <form
+                  onSubmit={handleCommitInterruption}
+                  className="p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--warn)]/40 flex items-center gap-2"
+                >
+                  <input
+                    type="text"
+                    value={interruptReason}
+                    onChange={e => setInterruptReason(e.target.value)}
+                    placeholder="What interrupted this block?"
+                    className="flex-1 min-w-0 min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-[var(--warn)] text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                  >
+                    Log & Pause
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
 
           {/* Tabs: Checklist vs Notes */}
-          <div className="w-full mt-2">
+          <div className="w-full mt-1">
             <div className="flex items-center gap-3 border-b border-[var(--line)] pb-1 mb-3">
               <button
                 type="button"
@@ -376,7 +606,9 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
                 }`}
               >
                 <ListTodo className="w-3.5 h-3.5" />
-                <span>Checklist ({session.checklist.filter(c => c.completed).length}/{session.checklist.length})</span>
+                <span>
+                  Checklist ({checklist.filter(c => c.completed).length}/{checklist.length})
+                </span>
               </button>
 
               <button
@@ -393,7 +625,6 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
               </button>
             </div>
 
-            {/* Checklist Panel */}
             {activeTab === 'checklist' && (
               <div className="flex flex-col gap-2">
                 <form onSubmit={handleAddChecklistItem} className="flex gap-2">
@@ -412,11 +643,11 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
                   </button>
                 </form>
 
-                <div className="flex flex-col gap-1.5 max-h-44 overflow-y-auto pr-1">
-                  {session.checklist.map(item => (
+                <div className="flex flex-col gap-1.5 max-h-40 overflow-y-auto pr-1">
+                  {checklist.map(item => (
                     <div
                       key={item.id}
-                      className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)]"
+                      className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)]"
                     >
                       <button
                         type="button"
@@ -432,7 +663,11 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
                         >
                           {item.completed && <CheckCircle2 className="w-3.5 h-3.5" />}
                         </div>
-                        <span className={`break-words leading-tight flex-1 ${item.completed ? 'line-through text-[var(--text-2)]' : 'text-[var(--text)]'}`}>
+                        <span
+                          className={`break-words leading-tight flex-1 ${
+                            item.completed ? 'line-through text-[var(--text-2)]' : 'text-[var(--text)]'
+                          }`}
+                        >
                           {item.text}
                         </span>
                       </button>
@@ -451,11 +686,10 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
               </div>
             )}
 
-            {/* Notes Scratchpad */}
             {activeTab === 'notes' && (
               <textarea
-                value={session.notes}
-                onChange={e => setSession(prev => ({ ...prev, notes: e.target.value }))}
+                value={notesDraft}
+                onChange={e => setNotesDraft(e.target.value)}
                 placeholder="Capture realizations, distractions to review later, or notes..."
                 rows={4}
                 className="w-full p-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder-[var(--text-2)] focus:border-[var(--ember)] outline-none resize-none"
@@ -464,41 +698,26 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
           </div>
         </div>
 
-        {/* End Session Outcome Dialog Modal */}
-        {showEndDialog && (
+        {/* End Session Outcome Dialog */}
+        {showEndDialog && snapshot && (
           <div className="absolute inset-0 z-20 bg-black/60 flex items-center justify-center p-4">
-            <div className="w-full max-w-sm rounded-xl bg-[var(--surface)] border border-[var(--line-strong)] p-5 text-center flex flex-col gap-3.5">
-              <div className="w-12 h-12 rounded-xl bg-[var(--ember-soft)] text-[var(--ember-text)] mx-auto flex items-center justify-center">
-                <Award className="w-6 h-6" />
+            <div className="w-full max-w-sm rounded-xl bg-[var(--surface)] border border-[var(--line-strong)] p-5 text-center flex flex-col gap-3">
+              <div className="w-11 h-11 rounded-xl bg-[var(--ember-soft)] text-[var(--ember-text)] mx-auto flex items-center justify-center">
+                <Award className="w-5 h-5" />
               </div>
               <h3 className="text-sm font-semibold text-[var(--text)]">
-                Record Focus Session Outcome
+                Finish Focus Session
               </h3>
-              <p className="text-xs text-[var(--text-2)]">
-                {elapsedSeconds >= totalSeconds * 0.9
-                  ? 'You completed your full planned focus window.'
-                  : 'How did this focus session go?'}
+              <p className="text-xs text-[var(--text-2)] tabular-nums">
+                Work {snapshot.formattedWork} · Rest {snapshot.formattedRest} · Paused{' '}
+                {snapshot.formattedPaused}
               </p>
 
-              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-left">
-                <label htmlFor="focus-logged-minutes" className="text-xs font-medium text-[var(--text-2)]">
-                  Actual minutes spent
-                </label>
-                <input
-                  id="focus-logged-minutes"
-                  type="number"
-                  min={1}
-                  max={480}
-                  value={loggedMinutesInput}
-                  onChange={e => setLoggedMinutesInput(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                  className="w-20 min-h-[44px] px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-mono tabular-nums text-[var(--text)] text-right outline-none focus:border-[var(--ember)]"
-                />
-              </div>
-
               {(() => {
-                const breakRec = getRestorativeBreakRecommendation(loggedMinutesInput);
+                const approxMins = Math.max(1, Math.round(snapshot.workSeconds / 60));
+                const breakRec = getRestorativeBreakRecommendation(approxMins);
                 return (
-                  <div className="p-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-left flex flex-col gap-1">
+                  <div className="p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-left flex flex-col gap-0.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-semibold text-[var(--ember-text)]">
                         {breakRec.title}
@@ -507,42 +726,57 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
                         {breakRec.breakMinutes}m rest
                       </span>
                     </div>
-                    <p className="text-[11px] text-[var(--text-2)] leading-relaxed">
+                    <p className="text-[11px] text-[var(--text-2)] leading-snug">
                       {breakRec.guidance}
                     </p>
-                    <span className="text-[10px] text-[var(--text-2)]">
-                      Basis: {breakRec.citation}
-                    </span>
                   </div>
                 );
               })()}
+
+              <div className="flex flex-col gap-1 text-left">
+                <label
+                  htmlFor="focus-logged-minutes"
+                  className="text-[11px] font-medium text-[var(--text-2)]"
+                >
+                  Actual focused minutes to log
+                </label>
+                <input
+                  id="focus-logged-minutes"
+                  type="number"
+                  min={1}
+                  max={720}
+                  value={loggedMinutesInput}
+                  onChange={e => setLoggedMinutesInput(e.target.value)}
+                  className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-sm font-mono tabular-nums text-[var(--text)] outline-none focus:border-[var(--ember)]"
+                />
+              </div>
 
               <div className="grid grid-cols-1 gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => handleFinishOutcome('completed')}
-                  className="min-h-[44px] py-2.5 px-3.5 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] hover:opacity-90 font-semibold text-xs flex items-center justify-between"
+                  className="min-h-[44px] py-2 px-3.5 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] hover:opacity-90 font-semibold text-xs flex items-center justify-between"
                 >
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>Fully Completed</span>
+                    <span>Completed</span>
                   </div>
-                  <span className="text-[10px] bg-white/15 px-2 py-0.5 rounded-lg font-mono tabular-nums">
-                    +{calculateFocusRewards(session.targetMinutes, 'completed').xp} XP
+                  <span className="text-[10px] font-mono tabular-nums opacity-90">
+                    +{calculateFocusRewards(Math.max(5, Math.round(snapshot.workSeconds / 60)), 'completed').xp} XP
                   </span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleFinishOutcome('partly_done')}
-                  className="min-h-[44px] py-2.5 px-3.5 rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-[var(--text)] font-semibold text-xs flex items-center justify-between"
+                  className="min-h-[44px] py-2 px-3.5 rounded-lg bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-[var(--text)] font-semibold text-xs flex items-center justify-between"
                 >
                   <div className="flex items-center gap-2">
                     <Clock className="w-4 h-4 text-[var(--ok)]" />
-                    <span>Partially Done (Solid Effort)</span>
+                    <span>Partly Done</span>
                   </div>
-                  <span className="text-[10px] bg-[var(--surface)] text-[var(--ok)] border border-[var(--ok)]/30 px-2 py-0.5 rounded-lg font-mono tabular-nums">
-                    +{calculateFocusRewards(session.targetMinutes, 'partly_done').xp} XP
+                  <span className="text-[10px] text-[var(--ok)] font-mono tabular-nums">
+                    Save effort
                   </span>
                 </button>
 
@@ -553,16 +787,26 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
                 >
                   <div className="flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 text-[var(--warn)]" />
-                    <span>Interrupted / Discontinued</span>
+                    <span>Interrupted</span>
                   </div>
-                  <span className="text-[10px] text-[var(--text-2)] font-mono tabular-nums">+5 XP</span>
+                  <span className="text-[10px] text-[var(--text-2)] font-mono tabular-nums">
+                    +5 XP
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleFinishOutcome('cancelled')}
+                  className="min-h-[44px] py-2 px-3.5 rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-sunken)] text-[var(--text-2)] font-medium text-xs flex items-center justify-center border border-[var(--line)]"
+                >
+                  Cancel Block Run
                 </button>
               </div>
 
               <button
                 type="button"
                 onClick={() => setShowEndDialog(false)}
-                className="min-h-[44px] text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)] pt-1"
+                className="min-h-[44px] text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)]"
               >
                 Back to Session
               </button>

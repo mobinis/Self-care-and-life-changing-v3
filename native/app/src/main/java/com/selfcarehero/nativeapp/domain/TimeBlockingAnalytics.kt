@@ -910,9 +910,12 @@ object TimeBlockingAnalytics {
         dayLogs.forEach { log ->
             if (log.timePrecision == "approximate") approxCount++ else exactCount++
             when (log.outcome?.trim()?.lowercase()) {
-                "partial" -> counts["partial"] = (counts["partial"] ?: 0) + 1
+                "partial", "partly_done" -> counts["partial"] = (counts["partial"] ?: 0) + 1
                 "interrupted" -> counts["interrupted"] = (counts["interrupted"] ?: 0) + 1
-                "completed" -> counts["completed"] = (counts["completed"] ?: 0) + 1
+                "completed", "overran" -> counts["completed"] = (counts["completed"] ?: 0) + 1
+                "blocked" -> counts["paused"] = (counts["paused"] ?: 0) + 1
+                "replaced" -> counts["recovered"] = (counts["recovered"] ?: 0) + 1
+                "abandoned" -> counts["cancelled"] = (counts["cancelled"] ?: 0) + 1
             }
             if (log.interrupted == true && log.outcome?.trim()?.lowercase() != "interrupted") {
                 counts["interrupted"] = (counts["interrupted"] ?: 0) + 1

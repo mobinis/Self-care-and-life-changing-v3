@@ -151,6 +151,7 @@ fun QuickActionSpeedDialSheet(
                 Triple("Log Workout", "Calisthenics & reps") { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.BODY) },
                 Triple("Alarms & Alerts", "Hard & adaptive rules") { onNavigate(SanctuaryRoute.REMINDERS, null) },
                 Triple("Backup & Sync", "SAF .scb & JSON") { onOpenBackupHub() },
+                Triple("Plugins & Studio", "Add-ons & visual builder") { onNavigate(SanctuaryRoute.PLUGINS, null) },
                 Triple("Settings", "Theme, PIN & MVD") { onNavigate(SanctuaryRoute.SETTINGS, null) }
             )
 
@@ -265,7 +266,8 @@ fun BreathPacerModal(
                                 stepState = BreathProtocolEngine.createInitialBreathState(tech)
                                 elapsedSec = 0
                             },
-                            label = { Text(spec.shortLabel, fontSize = 11.sp) }
+                            label = { Text(spec.shortLabel, fontSize = 11.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }
@@ -687,7 +689,8 @@ fun FocusSessionModal(
                                 FilterChip(
                                     selected = selectedOutcome == outcome,
                                     onClick = { selectedOutcome = outcome },
-                                    label = { Text(outcome.label, fontSize = 11.sp) }
+                                    label = { Text(outcome.label, fontSize = 11.sp) },
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 )
                             }
                         }
@@ -770,7 +773,8 @@ fun UniversalQuickAddDialog(
                                 kind = id
                                 category = if (id == "timeblock") "deep-work" else "build"
                             },
-                            label = { Text(label) }
+                            label = { Text(label) },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }
@@ -796,7 +800,8 @@ fun UniversalQuickAddDialog(
                         FilterChip(
                             selected = category == opt,
                             onClick = { category = opt },
-                            label = { Text(opt) }
+                            label = { Text(opt) },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }

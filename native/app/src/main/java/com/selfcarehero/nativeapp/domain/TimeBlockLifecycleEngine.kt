@@ -295,6 +295,41 @@ object TimeBlockLifecycleEngine {
         return if (variantDur != null && variantDur > 0) variantDur else getBlockDurationMinutes(task)
     }
 
+    fun resolveBufferMeaning(task: TimeBlockTask): String = when {
+        task.isProtectedRecovery == true || task.category == "recovery" -> "protected"
+        task.isFlexible == true -> "flexible"
+        else -> "optional"
+    }
+
+    fun formatBufferMeaningLabel(task: TimeBlockTask): String = when (resolveBufferMeaning(task)) {
+        "protected" -> "Protected buffer"
+        "flexible" -> "Flexible buffer"
+        else -> "Optional buffer"
+    }
+
+    fun sanitizeCorruptBlockOrNull(task: TimeBlockTask): TimeBlockTask? {
+        if (task.id.isBlank()) return null
+        val safeTitle = task.title.trim().ifBlank { "Untitled Block" }
+        val safeDur = task.estimatedDurationMinutes.coerceIn(5, 480)
+        val safeStart = task.scheduledTime.trim().takeIf { isValidHHMM(it) } ?: ""
+        val safeEnd = task.plannedEndTime?.trim()?.takeIf { isValidHHMM(it) }
+            ?: if (safeStart.isNotEmpty() && task.inTimeline && task.isFlexible != true) {
+                DateTimeUtils.calculateEndTime(safeStart, safeDur)
+            } else null
+        val safeWinStart = task.windowStart?.trim()?.takeIf { isValidHHMM(it) }
+        val safeWinEnd = task.windowEnd?.trim()?.takeIf { isValidHHMM(it) }
+        val validTimeline = task.inTimeline && (safeStart.isNotEmpty() || (task.isFlexible == true && safeWinStart != null))
+        return task.copy(
+            title = safeTitle,
+            estimatedDurationMinutes = safeDur,
+            scheduledTime = if (validTimeline && task.isFlexible != true) safeStart else "",
+            plannedEndTime = if (validTimeline && task.isFlexible != true) safeEnd else null,
+            windowStart = safeWinStart,
+            windowEnd = safeWinEnd,
+            inTimeline = validTimeline
+        )
+    }
+
     fun deriveCanonicalBlockState(
         task: TimeBlockTask,
         todayStr: String = DateTimeUtils.todayStr(),
@@ -306,8 +341,10 @@ object TimeBlockLifecycleEngine {
         val isPastDay = blockDate < todayStr
 
         val durationMinutes = getBlockDurationMinutes(task)
-        val hasExactSlot = task.inTimeline && task.scheduledTime.isNotBlank() && task.isFlexible != true
-        val hasFlexWindow = task.isFlexible == true && !task.windowStart.isNullOrBlank()
+        val hasExactSlot = task.inTimeline && task.isFlexible != true && isValidHHMM(task.scheduledTime)
+        val hasFlexWindow = task.isFlexible == true && isValidHHMM(task.windowStart)
+        val hasMalformedSlot = task.inTimeline && task.isFlexible != true &&
+            task.scheduledTime.isNotBlank() && !isValidHHMM(task.scheduledTime)
         val effectiveTimeStr = when {
             hasExactSlot -> task.scheduledTime.trim()
             hasFlexWindow -> task.windowStart!!.trim()
@@ -315,7 +352,7 @@ object TimeBlockLifecycleEngine {
         }
         val hasTimelinePlacement = hasExactSlot || (task.inTimeline && hasFlexWindow)
 
-        val startMinute = if (hasTimelinePlacement && isValidHHMM(effectiveTimeStr)) {
+        val startMinute = if (hasTimelinePlacement) {
             DateTimeUtils.parseTimeMinutes(effectiveTimeStr)
         } else 0
         val parsedEndRaw = when {
@@ -336,13 +373,16 @@ object TimeBlockLifecycleEngine {
         } else 0
 
         val endTimeLabel = when {
-            hasFlexWindow -> task.windowEnd?.takeIf { isValidHHMM(it) } ?: DateTimeUtils.calculateEndTime(effectiveTimeStr, durationMinutes)
-            hasExactSlot -> task.plannedEndTime?.takeIf { it.isNotBlank() } ?: DateTimeUtils.calculateEndTime(effectiveTimeStr, durationMinutes)
+            hasFlexWindow -> task.windowEnd?.takeIf { isValidHHMM(it) }
+                ?: DateTimeUtils.calculateEndTime(effectiveTimeStr, durationMinutes)
+            hasExactSlot -> task.plannedEndTime?.takeIf { isValidHHMM(it) }
+                ?: DateTimeUtils.calculateEndTime(effectiveTimeStr, durationMinutes)
             else -> ""
         }
         val timeRangeLabel = when {
             hasFlexWindow -> "Flexible $effectiveTimeStr–$endTimeLabel (${durationMinutes}m)"
             hasExactSlot -> "$effectiveTimeStr - $endTimeLabel"
+            hasMalformedSlot -> "Invalid slot (${task.scheduledTime.trim().take(12)})"
             else -> "Unscheduled"
         }
 
@@ -565,21 +605,44 @@ object TimeBlockLifecycleEngine {
             earliestMin = max(dayStartMin, roundedNow)
         }
 
-        val occupied = TimeBlockingEngine.sortTimeBlockTasksChronologically(
-            tasks.filter { t ->
-                t.id != excludeBlockId &&
-                    t.date == selectedDate &&
-                    t.inTimeline &&
-                    t.scheduledTime.isNotBlank() &&
-                    t.status != "skipped" &&
-                    t.outcome != "skipped"
-            }
-        ).map { t ->
-            val s = DateTimeUtils.parseTimeMinutes(t.scheduledTime)
-            val e = t.plannedEndTime?.takeIf { it.isNotBlank() }?.let { DateTimeUtils.parseTimeMinutes(it) }
-                ?: (s + getBlockDurationMinutes(t))
-            s to max(s + 5, e)
+        val prevDate = DateTimeUtils.addDays(selectedDate, -1)
+        val dayIntervals = tasks.filter { t ->
+            t.id != excludeBlockId &&
+                t.date == selectedDate &&
+                t.inTimeline &&
+                t.isFlexible != true &&
+                isValidHHMM(t.scheduledTime) &&
+                t.status !in setOf("skipped", "cancelled", "retired") &&
+                t.outcome != "skipped"
+        }.map { t ->
+            val s = DateTimeUtils.parseTimeMinutes(t.scheduledTime.trim())
+            val rawEnd = t.plannedEndTime?.takeIf { isValidHHMM(it) }?.let {
+                val parsed = DateTimeUtils.parseTimeMinutes(it.trim())
+                if (parsed <= s) parsed + 1440 else parsed
+            } ?: (s + getBlockDurationMinutes(t))
+            val bufferedEnd = max(s + 5, rawEnd) + max(0, t.bufferMinutes ?: 0)
+            s to min(1440, bufferedEnd)
         }
+
+        val prevSpillIntervals = tasks.filter { t ->
+            t.id != excludeBlockId &&
+                t.date == prevDate &&
+                t.inTimeline &&
+                t.isFlexible != true &&
+                isValidHHMM(t.scheduledTime) &&
+                t.status !in setOf("skipped", "cancelled", "retired") &&
+                t.outcome != "skipped"
+        }.mapNotNull { t ->
+            val s = DateTimeUtils.parseTimeMinutes(t.scheduledTime.trim())
+            val rawEnd = t.plannedEndTime?.takeIf { isValidHHMM(it) }?.let {
+                val parsed = DateTimeUtils.parseTimeMinutes(it.trim())
+                if (parsed <= s) parsed + 1440 else parsed
+            } ?: (s + getBlockDurationMinutes(t))
+            val bufferedEnd = max(s + 5, rawEnd) + max(0, t.bufferMinutes ?: 0)
+            if (bufferedEnd > 1440) (0 to (bufferedEnd - 1440)) else null
+        }
+
+        val occupied = (dayIntervals + prevSpillIntervals).sortedBy { it.first }
 
         var cursor = earliestMin
         for ((start, end) in occupied) {
@@ -620,15 +683,18 @@ object TimeBlockLifecycleEngine {
 
         val dayTasks = tasks.filter { (it.date.ifBlank { selectedDate }) == selectedDate }
         val scheduledRaw = dayTasks.filter {
-            (it.inTimeline && it.scheduledTime.isNotBlank()) ||
-                (it.inTimeline && it.isFlexible == true && !it.windowStart.isNullOrBlank())
+            (it.inTimeline && it.isFlexible != true && isValidHHMM(it.scheduledTime)) ||
+                (it.inTimeline && it.isFlexible == true && isValidHHMM(it.windowStart))
         }.sortedBy {
-            val keyTime = if (it.isFlexible == true && !it.windowStart.isNullOrBlank()) it.windowStart else it.scheduledTime
-            DateTimeUtils.parseTimeMinutes(keyTime.ifBlank { "09:00" })
+            val keyTime = if (it.isFlexible == true && isValidHHMM(it.windowStart)) {
+                it.windowStart!!
+            } else {
+                it.scheduledTime
+            }
+            DateTimeUtils.parseTimeMinutes(keyTime)
         }
-        val unscheduledRaw = dayTasks.filter {
-            !it.inTimeline || (it.scheduledTime.isBlank() && !(it.isFlexible == true && !it.windowStart.isNullOrBlank()))
-        }
+        val scheduledIds = scheduledRaw.mapTo(mutableSetOf()) { it.id }
+        val unscheduledRaw = dayTasks.filter { it.id !in scheduledIds }
 
         val scheduledDerived = scheduledRaw.map { block ->
             UnscheduledAgendaItem(
@@ -839,8 +905,16 @@ object TimeBlockLifecycleEngine {
             }
         }
 
+        val existingIds = existingTasks.mapTo(mutableSetOf()) { it.id }
+        var idSuffix = existingTasks.size + 1
+        var uniqueId = "tb_${nowMs}_$idSuffix"
+        while (uniqueId in existingIds) {
+            idSuffix++
+            uniqueId = "tb_${nowMs}_$idSuffix"
+        }
+
         val created = TimeBlockTask(
-            id = "tb_${nowMs}_${(existingTasks.size + 1)}",
+            id = uniqueId,
             title = cleanTitle,
             category = input.category.ifBlank { "deep-work" },
             estimatedDurationMinutes = duration,
@@ -1033,21 +1107,30 @@ object TimeBlockLifecycleEngine {
                     endHour = target.endHour,
                     excludeBlockId = blockId
                 )
-                val startTime = slot?.startTime ?: "16:00"
-                val endTime = slot?.endTime ?: DateTimeUtils.calculateEndTime(startTime, duration)
                 TimeBlockingEngine.sortTimeBlockTasksChronologically(
                     tasks.map { t ->
-                        if (t.id != blockId) t else t.copy(
+                        if (t.id != blockId) t else if (slot != null) t.copy(
                             date = target.dateStr,
                             inTimeline = true,
-                            scheduledTime = startTime,
-                            plannedEndTime = endTime,
+                            scheduledTime = slot.startTime,
+                            plannedEndTime = slot.endTime,
                             completed = false,
                             completedAt = null,
                             status = "planned",
                             outcome = "rescheduled",
                             checkInStatus = null,
                             contextReason = "Scheduled into open slot"
+                        ) else t.copy(
+                            date = target.dateStr,
+                            inTimeline = false,
+                            scheduledTime = "",
+                            plannedEndTime = null,
+                            completed = false,
+                            completedAt = null,
+                            status = "planned",
+                            outcome = "rescheduled",
+                            checkInStatus = null,
+                            contextReason = "Day full — moved to flexible pool"
                         )
                     }
                 )

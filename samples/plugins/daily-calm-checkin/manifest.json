@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "pluginApiVersion": 1,
+  "pluginId": "org.cairn.sample.daily_calm_checkin",
+  "version": "1.0.0",
+  "versionCode": 1,
+  "displayName": "Daily Calm Check-In",
+  "description": "Offline declarative micro-reflection card: tracks energy (1-5), a brief calm note, and Today open/done counts cleanly.",
+  "author": "Cairn Sample Studio",
+  "license": "MIT",
+  "provenance": "local_unsigned_dev",
+  "iconName": "extension",
+  "minHostVersionCode": 36,
+  "maxHostVersionCode": 999,
+  "targetSlots": [
+    "today_quick_action",
+    "plugin_detail"
+  ],
+  "requestedCapabilities": [
+    "plugin.state.read_write",
+    "host.read.today_summary",
+    "host.write.practice_checkin",
+    "host.navigate.approved_slot"
+  ],
+  "entryDocument": "document.json",
+  "integrityFile": "SHA256SUMS.json",
+  "localizationKeys": {},
+  "dataSchemaVersion": 1,
+  "migrations": []
+}

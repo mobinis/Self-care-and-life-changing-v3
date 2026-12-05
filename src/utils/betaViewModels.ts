@@ -66,6 +66,7 @@ export interface TimeBlockAgendaViewModel {
 }
 
 export function resolveTimeBlockStatus(task: TimeBlockTask): BetaBlockStatus {
+  if (task.status === 'cancelled' || task.status === 'retired') return 'skipped';
   if (task.status) return task.status;
   if (task.completed || task.outcome === 'completed') return 'done';
   if (task.outcome === 'skipped') return 'skipped';

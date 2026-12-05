@@ -193,16 +193,25 @@ object TimeBlockTimerEngine {
         )
     }
 
-    private fun phaseDeltaSeconds(session: ActiveTimeBlockTimerSession, nowEpochMs: Long): Int {
-        if (session.phase == "ended" || session.phaseStartedAtEpochMs <= 0L) return 0
+    private fun phaseDeltaSeconds(
+        session: ActiveTimeBlockTimerSession,
+        nowEpochMs: Long,
+        monotonicElapsedDeltaSeconds: Int? = null
+    ): Int {
+        if (session.phase == "ended") return 0
+        if (monotonicElapsedDeltaSeconds != null) {
+            return monotonicElapsedDeltaSeconds.coerceIn(0, 12 * 3600)
+        }
+        if (session.phaseStartedAtEpochMs <= 0L) return 0
         return ((nowEpochMs - session.phaseStartedAtEpochMs) / 1000L).toInt().coerceIn(0, 12 * 3600)
     }
 
     fun commitActivePhaseDelta(
         session: ActiveTimeBlockTimerSession,
-        nowEpochMs: Long
+        nowEpochMs: Long,
+        monotonicElapsedDeltaSeconds: Int? = null
     ): ActiveTimeBlockTimerSession {
-        val delta = phaseDeltaSeconds(session, nowEpochMs)
+        val delta = phaseDeltaSeconds(session, nowEpochMs, monotonicElapsedDeltaSeconds)
         return when (session.phase) {
             "work" -> session.copy(
                 accumulatedWorkSeconds = session.accumulatedWorkSeconds + delta,
@@ -222,10 +231,11 @@ object TimeBlockTimerEngine {
 
     fun pauseSession(
         session: ActiveTimeBlockTimerSession,
-        nowEpochMs: Long = System.currentTimeMillis()
+        nowEpochMs: Long = System.currentTimeMillis(),
+        monotonicElapsedDeltaSeconds: Int? = null
     ): ActiveTimeBlockTimerSession {
         if (session.phase == "paused" || session.phase == "ended") return session
-        val committed = commitActivePhaseDelta(session, nowEpochMs)
+        val committed = commitActivePhaseDelta(session, nowEpochMs, monotonicElapsedDeltaSeconds)
         return committed.copy(
             prePausePhase = session.phase,
             phase = "paused",
@@ -235,10 +245,11 @@ object TimeBlockTimerEngine {
 
     fun resumeSession(
         session: ActiveTimeBlockTimerSession,
-        nowEpochMs: Long = System.currentTimeMillis()
+        nowEpochMs: Long = System.currentTimeMillis(),
+        monotonicElapsedDeltaSeconds: Int? = null
     ): ActiveTimeBlockTimerSession {
         if (session.phase != "paused") return session
-        val committed = commitActivePhaseDelta(session, nowEpochMs)
+        val committed = commitActivePhaseDelta(session, nowEpochMs, monotonicElapsedDeltaSeconds)
         val nextPhase = session.prePausePhase.takeIf {
             it in setOf("work", "short_rest", "long_rest", "custom_rest")
         } ?: "work"
@@ -252,10 +263,11 @@ object TimeBlockTimerEngine {
         session: ActiveTimeBlockTimerSession,
         restKind: String = "short_rest",
         restMinutes: Int = 5,
-        nowEpochMs: Long = System.currentTimeMillis()
+        nowEpochMs: Long = System.currentTimeMillis(),
+        monotonicElapsedDeltaSeconds: Int? = null
     ): ActiveTimeBlockTimerSession {
         if (session.phase == "ended") return session
-        val committed = commitActivePhaseDelta(session, nowEpochMs)
+        val committed = commitActivePhaseDelta(session, nowEpochMs, monotonicElapsedDeltaSeconds)
         val resolvedKind = restKind.trim().lowercase().takeIf {
             it in setOf("short_rest", "long_rest", "custom_rest")
         } ?: "short_rest"
@@ -275,10 +287,11 @@ object TimeBlockTimerEngine {
 
     fun resumeWorkFromRest(
         session: ActiveTimeBlockTimerSession,
-        nowEpochMs: Long = System.currentTimeMillis()
+        nowEpochMs: Long = System.currentTimeMillis(),
+        monotonicElapsedDeltaSeconds: Int? = null
     ): ActiveTimeBlockTimerSession {
         if (session.phase == "ended") return session
-        val committed = commitActivePhaseDelta(session, nowEpochMs)
+        val committed = commitActivePhaseDelta(session, nowEpochMs, monotonicElapsedDeltaSeconds)
         return committed.copy(
             phase = "work",
             prePausePhase = "work",
@@ -292,10 +305,12 @@ object TimeBlockTimerEngine {
     fun extendWorkSession(
         session: ActiveTimeBlockTimerSession,
         extraMinutes: Int,
-        nowEpochMs: Long = System.currentTimeMillis()
+        nowEpochMs: Long = System.currentTimeMillis(),
+        monotonicElapsedDeltaSeconds: Int? = null
     ): ActiveTimeBlockTimerSession {
+        if (session.phase == "ended") return session
         val safeExtra = extraMinutes.coerceIn(1, 120)
-        val committed = commitActivePhaseDelta(session, nowEpochMs)
+        val committed = commitActivePhaseDelta(session, nowEpochMs, monotonicElapsedDeltaSeconds)
         val resumed = if (committed.phase == "paused") {
             committed.copy(phase = "work", prePausePhase = "work")
         } else {
@@ -312,9 +327,11 @@ object TimeBlockTimerEngine {
         session: ActiveTimeBlockTimerSession,
         smallerMinutes: Int = 15,
         smallerTitle: String? = null,
-        nowEpochMs: Long = System.currentTimeMillis()
+        nowEpochMs: Long = System.currentTimeMillis(),
+        monotonicElapsedDeltaSeconds: Int? = null
     ): ActiveTimeBlockTimerSession {
-        val committed = commitActivePhaseDelta(session, nowEpochMs)
+        if (session.phase == "ended") return session
+        val committed = commitActivePhaseDelta(session, nowEpochMs, monotonicElapsedDeltaSeconds)
         val safeMin = smallerMinutes.coerceIn(5, max(5, session.targetWorkSeconds / 60))
         val cleanTitle = smallerTitle?.trim()?.takeIf { it.isNotEmpty() } ?: committed.title
         return committed.copy(
@@ -331,10 +348,16 @@ object TimeBlockTimerEngine {
         session: ActiveTimeBlockTimerSession,
         reason: String,
         pauseTimer: Boolean = true,
-        nowEpochMs: Long = System.currentTimeMillis()
+        nowEpochMs: Long = System.currentTimeMillis(),
+        monotonicElapsedDeltaSeconds: Int? = null
     ): ActiveTimeBlockTimerSession {
+        if (session.phase == "ended") return session
         val cleanReason = reason.trim().ifBlank { "External interruption" }
-        val base = if (pauseTimer) pauseSession(session, nowEpochMs) else commitActivePhaseDelta(session, nowEpochMs)
+        val base = if (pauseTimer) {
+            pauseSession(session, nowEpochMs, monotonicElapsedDeltaSeconds)
+        } else {
+            commitActivePhaseDelta(session, nowEpochMs, monotonicElapsedDeltaSeconds)
+        }
         return base.copy(
             interruptionsCount = base.interruptionsCount + 1,
             interruptionLog = (base.interruptionLog + cleanReason).takeLast(15)
@@ -346,15 +369,21 @@ object TimeBlockTimerEngine {
         nowEpochMs: Long = System.currentTimeMillis()
     ): ActiveTimeBlockTimerSession? {
         if (session == null || session.phase == "ended") return null
-        val committed = commitActivePhaseDelta(session, nowEpochMs)
+        val safeAnchor = if (session.phaseStartedAtEpochMs > nowEpochMs) {
+            session.copy(phaseStartedAtEpochMs = nowEpochMs)
+        } else {
+            session
+        }
+        val committed = commitActivePhaseDelta(safeAnchor, nowEpochMs)
         return committed.copy(recoveredFromRestart = true)
     }
 
     fun computeSnapshot(
         session: ActiveTimeBlockTimerSession,
-        nowEpochMs: Long = System.currentTimeMillis()
+        nowEpochMs: Long = System.currentTimeMillis(),
+        monotonicElapsedDeltaSeconds: Int? = null
     ): TimerSessionSnapshot {
-        val delta = phaseDeltaSeconds(session, nowEpochMs)
+        val delta = phaseDeltaSeconds(session, nowEpochMs, monotonicElapsedDeltaSeconds)
         val workSecs = session.accumulatedWorkSeconds + if (session.phase == "work") delta else 0
         val pausedSecs = session.accumulatedPausedSeconds + if (session.phase == "paused") delta else 0
         val restSecs = session.accumulatedRestSeconds +
@@ -411,9 +440,10 @@ object TimeBlockTimerEngine {
         session: ActiveTimeBlockTimerSession,
         outcomeOverride: String? = null,
         notesOverride: String? = null,
-        nowEpochMs: Long = System.currentTimeMillis()
+        nowEpochMs: Long = System.currentTimeMillis(),
+        monotonicElapsedDeltaSeconds: Int? = null
     ): TimerFinalizedSummary {
-        val snap = computeSnapshot(session, nowEpochMs)
+        val snap = computeSnapshot(session, nowEpochMs, monotonicElapsedDeltaSeconds)
         val plannedMins = max(1, session.targetWorkSeconds / 60)
         val actualWorkMins = if (snap.workSeconds <= 0) 0 else max(1, (snap.workSeconds + 30) / 60)
         val resolvedOutcome = outcomeOverride?.trim()?.lowercase()?.takeIf {

@@ -540,3 +540,25 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
   - Web tests & integrity: `verify:alarm-lock` **7/7 OK**, `npm test` **336/336 PASS**, `npm run lint` **0 errors**, `npm run build` **PASS**.
 - **Session Log:** `AI_SESSION_LOGS/2026-12-03_2245_time-blocking-one-pass-complete.md`.
 
+---
+
+## Session 2026-12-04 (Part 20) — Batch 8 Expanded Scope: Contract Hardening, Web Parity Alignment & Chromium QA (`COMPLETE` Web / `BLOCKED` Native Build)
+
+- **Shared `v25` JSON Contract (`COMPLETE`):**
+  - Created `/tests/fixtures/timeblocking-contract-v25.json` (`schemaVersion: 1`, `STORAGE_VERSION = 25`, 21 canonical fixture states covering `empty`, `current`, `next`, `later`, `buffer_protected`, `buffer_flexible`, `buffer_optional`, `flexible_window`, `conflict`, `timer_active`, `timer_paused`, `timer_rest`, `timer_finished`, `partial`, `interrupted`, `recovered`, `missed`, `past_exact`, `past_approximate`, `malformed`, `offline_validation`).
+- **Native Android Hardening on Disk (`PARTIAL` — Compile / Gradle Tests / Lint / APK / Device QA `BLOCKED` in Container):**
+  - Updated `FocusSessionEngine.kt` (monotonic delta seam, clock-skew protection, `phase == "ended"` guards), `TimeBlockLifecycleEngine.kt` (`isValidHHMM` slot ordering, flexible window non-blocking, open/unscheduled fallback, buffer meanings, unique block IDs, malformed quarantine), `TimeBlockingAnalytics.kt` (`computeReviewInsightsSummary` outcome attribution), `TimeBlockingWaveAndDial.kt`, `TimeBlockingReviewAndWeek.kt`, `GlobalModals.kt`, `TimeBlockingModals.kt`, `SanctuaryViewModel.kt`, `MainActivity.kt`, `TimeBlockLifecycleParityTest.kt`, and added `TimeBlockTimerAndWaveParityTest.kt`.
+  - Verified live container toolchain status: `java`, `javac`, `gradle`, `adb`, `aapt2`, `apksigner`, `/opt/android-sdk`, `/dev/kvm`, and `app-debug.apk` are ALL absent (`BLOCKED`). Zero false native pass claims recorded.
+- **Web Preview Parity Alignment (`COMPLETE` — Live Verified):**
+  - `src/types/index.ts`, `src/utils/timeBlockTimerEngine.ts`, `src/utils/timeBlockLifecycle.ts`, `src/utils/timeBlockingEngine.ts`, `src/utils/timeBlockingAnalytics.ts`, `src/utils/betaViewModels.ts`, `src/context/AppContext.tsx`: Added epoch-persisted `ActiveTimeBlockTimerSession` engine (`work`/`paused`/`rest` accumulation, monotonic elapsed delta clamping, `+5/+10/+15m` extensions, smaller-step fallback, interruption tracking, restart recovery), Wave Horizon chapters + 24h Dial midnight splits, flexible time windows, explicit `protected`/`flexible`/`optional` buffer meanings, conflict detection, non-destructive recovery adaptation, pause/retire, idempotent `copyDayPlan`, and `computeReviewInsightsSummary` + energy check-in formatting.
+  - `src/components/timeblocking/{TimeBlockingWaveAndDial.tsx,TimeBlockingView.tsx,FocusSessionModal.tsx,BetaTimeBlockAgenda.tsx,TimeBlockingReviewAndWeek.tsx,TimeBlockEditSheet.tsx}`: Aligned `Plan` to `Wave Horizon` default + accessible 24h SVG `Radial Dial` + linear list + `Grid (Secondary)`, direct `FocusSessionModal` launch with reload persistence and editable `#focus-logged-minutes`, `Log past time` dialog with energy before/after pairs (`Review Insights & Energy Patterns`), and `390x844` responsive quick-tools wrapping (`flex-wrap`) eliminating `"Shutdown"` horizontal clipping.
+  - `tests/timeBlockTimerAndWaveParity.test.ts` (5 subtests) & `tests/timeblocking-remodel-batch1.test.ts` (aligned `'Scheduled'` -> `'Planned'` canonical label to match `TimeBlockLifecycleEngine.kt`).
+- **Live Verification Executed After Final Edit (`2026-12-04`):**
+  - `npm test`: **`341 / 341` PASS** across `46` suites (`0` fail, `0` skipped; `tests/timeBlockTimerAndWaveParity.test.ts` `5/5` PASS).
+  - `bun x tsc --noEmit` (`lint_applet`): **`0` errors**.
+  - `vite build` (`compile_applet`): **PASS**.
+  - `npm run verify:alarm-lock`: **`7 / 7` OK**.
+  - `npx --yes tsx --test tests/audit/expensive-device-reality-audit.test.ts`: **`23 / 23` PASS**.
+  - Headless Chromium (`playwright-cli` on `http://localhost:3000`, `1280x800` & `390x844`): **0 console/page errors**, `Wave Horizon` default, `Radial Dial` SVG + clean cardinal labels, live timer + reload recovery, `Review` Insights + Past-Time logging, and `390x844` toolbar wrap verified clean (`r5-plan-mobile.png`).
+  - Protected Boundaries: Zero edits across all 28 protected native/web files (`storagePersistence.ts`, `cloudCryptoBackup.ts`, Room `v4`, `alarms/*`, `AndroidManifest.xml`, `build.gradle.kts`, signing).
+- **Session Log:** `AI_SESSION_LOGS/2026-12-04_1935_batch8-parity-hardening-and-browser-qa.md`.

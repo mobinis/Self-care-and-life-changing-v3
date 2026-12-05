@@ -15,6 +15,7 @@ import {
   parseTimeMinutes,
   sortTimeBlockTasksChronologically,
 } from './timeBlockingEngine';
+import { deriveCanonicalBlockState } from './timeBlockLifecycle';
 import { DateUtils } from './dateUtils';
 
 const FALLBACK_HEX_BY_CATEGORY: Record<string, string> = {
@@ -790,5 +791,170 @@ export function evaluateCognitiveLoad(
     bufferRatio,
     hasAdequateBuffer,
     scienceNote,
+  };
+}
+
+export interface EnergyPairEntry {
+  title: string;
+  before: string;
+  after: string;
+}
+
+export interface FrictionPatternItem {
+  tag: string;
+  count: number;
+}
+
+export interface ReviewInsightsSummary {
+  date: string;
+  stateCounts: Record<string, number>;
+  exactLogsCount: number;
+  approximateLogsCount: number;
+  frictionPatterns: FrictionPatternItem[];
+  recoveryDecisions: string[];
+  nextAdjustments: string[];
+  energyPairs: EnergyPairEntry[];
+}
+
+export function formatEnergyCheckInLabel(raw?: string | null): string {
+  switch ((raw || '').trim().toLowerCase()) {
+    case 'low':
+      return 'Low';
+    case 'steady':
+      return 'Steady';
+    case 'high':
+      return 'High';
+    case 'prefer_not_to_say':
+      return 'Prefer not to say';
+    default:
+      return 'Not noted';
+  }
+}
+
+export function computeReviewInsightsSummary(
+  tasks: TimeBlockTask[],
+  pastLogs: UnplannedTimeLog[],
+  dateStr: string,
+  options: { todayStr?: string; nowMinutes?: number } = {}
+): ReviewInsightsSummary {
+  const todayStr = options.todayStr || DateUtils.todayStr();
+  const nowMinutes =
+    typeof options.nowMinutes === 'number'
+      ? options.nowMinutes
+      : (() => {
+          const d = new Date();
+          return d.getHours() * 60 + d.getMinutes();
+        })();
+
+  const dayBlocks = (tasks || []).filter(t => t.date === dateStr);
+  const dayLogs = (pastLogs || []).filter(l => l.date === dateStr);
+
+  const counts: Record<string, number> = {
+    completed: 0,
+    partial: 0,
+    missed: 0,
+    paused: 0,
+    interrupted: 0,
+    recovered: 0,
+    cancelled: 0,
+    flexible: 0,
+    retired: 0,
+    planned: 0,
+  };
+
+  const recoveryDecisions: string[] = [];
+  const seenRecovery = new Set<string>();
+
+  for (const block of dayBlocks) {
+    const derived = deriveCanonicalBlockState(block, {
+      todayStr,
+      selectedDate: dateStr,
+      nowMinutes,
+    });
+    const key =
+      derived.displayStateKey === 'ready' || derived.displayStateKey === 'active'
+        ? 'planned'
+        : derived.displayStateKey;
+    counts[key] = (counts[key] || 0) + 1;
+
+    let decision: string | null = null;
+    if (block.adaptedFromBlockId || block.origin === 'recovery' || block.outcome === 'recovered') {
+      decision = `${block.title}: adapted (${block.estimatedDurationMinutes}m)`;
+    } else if (block.status === 'retired') {
+      decision = `${block.title}: retired intentionally`;
+    } else if (block.outcome === 'replaced' && block.contextReason?.trim()) {
+      decision = `${block.title}: ${block.contextReason.trim()}`;
+    }
+    if (decision && !seenRecovery.has(decision)) {
+      seenRecovery.add(decision);
+      recoveryDecisions.push(decision);
+    }
+  }
+
+  let exactLogsCount = 0;
+  let approximateLogsCount = 0;
+  const frictionTally = new Map<string, number>();
+  const nextAdjustments: string[] = [];
+  const seenAdj = new Set<string>();
+  const energyPairs: EnergyPairEntry[] = [];
+
+  for (const log of dayLogs) {
+    if (log.timePrecision === 'approximate') approximateLogsCount++;
+    else exactLogsCount++;
+
+    const normOutcome = (log.outcome || '').trim().toLowerCase();
+    if (normOutcome === 'partial' || normOutcome === 'partly_done') {
+      counts.partial = (counts.partial || 0) + 1;
+    } else if (normOutcome === 'interrupted') {
+      counts.interrupted = (counts.interrupted || 0) + 1;
+    } else if (normOutcome === 'completed' || normOutcome === 'overran') {
+      counts.completed = (counts.completed || 0) + 1;
+    } else if (normOutcome === 'blocked') {
+      counts.paused = (counts.paused || 0) + 1;
+    } else if (normOutcome === 'replaced') {
+      counts.recovered = (counts.recovered || 0) + 1;
+    } else if (normOutcome === 'abandoned') {
+      counts.cancelled = (counts.cancelled || 0) + 1;
+    }
+
+    if (log.interrupted && normOutcome !== 'interrupted') {
+      counts.interrupted = (counts.interrupted || 0) + 1;
+    }
+
+    for (const rawTag of log.frictionTags || []) {
+      const clean = rawTag.trim();
+      if (clean) {
+        frictionTally.set(clean, (frictionTally.get(clean) || 0) + 1);
+      }
+    }
+
+    const adj = log.nextAdjustment?.trim();
+    if (adj && !seenAdj.has(adj)) {
+      seenAdj.add(adj);
+      nextAdjustments.push(adj);
+    }
+
+    if (log.energyBefore?.trim() || log.energyAfter?.trim()) {
+      energyPairs.push({
+        title: log.title,
+        before: formatEnergyCheckInLabel(log.energyBefore),
+        after: formatEnergyCheckInLabel(log.energyAfter),
+      });
+    }
+  }
+
+  const frictionPatterns: FrictionPatternItem[] = Array.from(frictionTally.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([tag, count]) => ({ tag, count }));
+
+  return {
+    date: dateStr,
+    stateCounts: counts,
+    exactLogsCount,
+    approximateLogsCount,
+    frictionPatterns,
+    recoveryDecisions,
+    nextAdjustments,
+    energyPairs,
   };
 }

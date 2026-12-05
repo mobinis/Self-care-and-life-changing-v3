@@ -1,0 +1,440 @@
+{
+  "schemaVersion": 1,
+  "storageVersion": 25,
+  "todayStr": "2026-12-04",
+  "nowMinutes": 615,
+  "nowEpochMs": 1764843300000,
+  "states": {
+    "empty": {
+      "tasks": [],
+      "pastLogs": []
+    },
+    "current": {
+      "tasks": [
+        {
+          "id": "fx_current_1",
+          "title": "Deep Architecture Draft",
+          "category": "deep-work",
+          "estimatedDurationMinutes": 60,
+          "actualDurationMinutes": 15,
+          "scheduledTime": "10:00",
+          "plannedEndTime": "11:00",
+          "actualStartTime": "10:00",
+          "date": "2026-12-04",
+          "inTimeline": true,
+          "status": "inProgress",
+          "minimumTitle": "Outline 3 bullet points",
+          "minimumDurationMinutes": 15,
+          "standardTitle": "Deep Architecture Draft",
+          "standardDurationMinutes": 60,
+          "stretchTitle": "Full spec + diagram",
+          "stretchDurationMinutes": 90,
+          "activeScopeVariant": "standard"
+        }
+      ],
+      "pastLogs": []
+    },
+    "next": {
+      "tasks": [
+        {
+          "id": "fx_next_1",
+          "title": "Team Sync Prep",
+          "category": "admin",
+          "estimatedDurationMinutes": 30,
+          "scheduledTime": "13:00",
+          "plannedEndTime": "13:30",
+          "date": "2026-12-04",
+          "inTimeline": true,
+          "status": "planned"
+        }
+      ],
+      "pastLogs": []
+    },
+    "later": {
+      "tasks": [
+        {
+          "id": "fx_later_1",
+          "title": "Evening Reading & Notes",
+          "category": "creative",
+          "estimatedDurationMinutes": 45,
+          "scheduledTime": "20:00",
+          "plannedEndTime": "20:45",
+          "date": "2026-12-04",
+          "inTimeline": true,
+          "status": "planned"
+        }
+      ],
+      "pastLogs": []
+    },
+    "buffer_protected": {
+      "tasks": [
+        {
+          "id": "fx_buf_protected",
+          "title": "Post-Sprint Decompression",
+          "category": "recovery",
+          "estimatedDurationMinutes": 15,
+          "scheduledTime": "11:00",
+          "plannedEndTime": "11:15",
+          "date": "2026-12-04",
+          "inTimeline": true,
+          "isBuffer": true,
+          "isProtectedRecovery": true,
+          "bufferMinutes": 15
+        }
+      ],
+      "pastLogs": []
+    },
+    "buffer_flexible": {
+      "tasks": [
+        {
+          "id": "fx_buf_flexible",
+          "title": "Elastic Overflow Window",
+          "category": "admin",
+          "estimatedDurationMinutes": 20,
+          "scheduledTime": "",
+          "date": "2026-12-04",
+          "inTimeline": true,
+          "isFlexible": true,
+          "isBuffer": true,
+          "windowStart": "14:00",
+          "windowEnd": "16:00",
+          "bufferMinutes": 10
+        }
+      ],
+      "pastLogs": []
+    },
+    "buffer_optional": {
+      "tasks": [
+        {
+          "id": "fx_buf_optional",
+          "title": "Optional Slack Cushion",
+          "category": "admin",
+          "estimatedDurationMinutes": 10,
+          "scheduledTime": "15:00",
+          "plannedEndTime": "15:10",
+          "date": "2026-12-04",
+          "inTimeline": true,
+          "isBuffer": true,
+          "isProtectedRecovery": false,
+          "bufferMinutes": 10
+        }
+      ],
+      "pastLogs": []
+    },
+    "flexible_window": {
+      "tasks": [
+        {
+          "id": "fx_flex_1",
+          "title": "Inbox Triage Anytime",
+          "category": "admin",
+          "estimatedDurationMinutes": 25,
+          "scheduledTime": "",
+          "date": "2026-12-04",
+          "inTimeline": true,
+          "isFlexible": true,
+          "windowStart": "12:00",
+          "windowEnd": "15:00",
+          "status": "planned"
+        }
+      ],
+      "pastLogs": []
+    },
+    "conflict": {
+      "tasks": [
+        {
+          "id": "fx_conf_1",
+          "title": "Design Critique",
+          "category": "deep-work",
+          "estimatedDurationMinutes": 60,
+          "scheduledTime": "14:00",
+          "plannedEndTime": "15:00",
+          "bufferMinutes": 15,
+          "date": "2026-12-04",
+          "inTimeline": true
+        },
+        {
+          "id": "fx_conf_2",
+          "title": "Overlapping Call",
+          "category": "admin",
+          "estimatedDurationMinutes": 30,
+          "scheduledTime": "14:30",
+          "plannedEndTime": "15:00",
+          "date": "2026-12-04",
+          "inTimeline": true
+        }
+      ],
+      "pastLogs": []
+    },
+    "timer_active": {
+      "session": {
+        "sessionId": "tbt_fx_active",
+        "linkedBlockId": "fx_current_1",
+        "title": "Deep Architecture Draft",
+        "category": "deep-work",
+        "phase": "work",
+        "prePausePhase": "work",
+        "targetWorkMinutes": 25,
+        "targetRestMinutes": 5,
+        "targetWorkSeconds": 1500,
+        "targetRestSeconds": 300,
+        "accumulatedWorkSeconds": 300,
+        "accumulatedPausedSeconds": 0,
+        "accumulatedRestSeconds": 0,
+        "phaseStartedAtEpochMs": 1764843000000,
+        "startedAtEpochMs": 1764842700000,
+        "extensionMinutesTotal": 0,
+        "interruptionsCount": 0,
+        "interruptionLog": [],
+        "activeVariant": "standard",
+        "recoveredFromRestart": false
+      }
+    },
+    "timer_paused": {
+      "session": {
+        "sessionId": "tbt_fx_paused",
+        "linkedBlockId": "fx_current_1",
+        "title": "Deep Architecture Draft",
+        "category": "deep-work",
+        "phase": "paused",
+        "prePausePhase": "work",
+        "targetWorkMinutes": 25,
+        "targetRestMinutes": 5,
+        "targetWorkSeconds": 1500,
+        "targetRestSeconds": 300,
+        "accumulatedWorkSeconds": 600,
+        "accumulatedPausedSeconds": 120,
+        "accumulatedRestSeconds": 0,
+        "phaseStartedAtEpochMs": 1764843180000,
+        "startedAtEpochMs": 1764842460000,
+        "extensionMinutesTotal": 0,
+        "interruptionsCount": 0,
+        "interruptionLog": [],
+        "activeVariant": "standard",
+        "recoveredFromRestart": false
+      }
+    },
+    "timer_rest": {
+      "session": {
+        "sessionId": "tbt_fx_rest",
+        "linkedBlockId": "fx_current_1",
+        "title": "Deep Architecture Draft",
+        "category": "deep-work",
+        "phase": "short_rest",
+        "prePausePhase": "short_rest",
+        "targetWorkMinutes": 25,
+        "targetRestMinutes": 5,
+        "targetWorkSeconds": 1500,
+        "targetRestSeconds": 300,
+        "accumulatedWorkSeconds": 1500,
+        "accumulatedPausedSeconds": 60,
+        "accumulatedRestSeconds": 90,
+        "phaseStartedAtEpochMs": 1764843210000,
+        "startedAtEpochMs": 1764841560000,
+        "extensionMinutesTotal": 0,
+        "interruptionsCount": 0,
+        "interruptionLog": [],
+        "activeVariant": "standard",
+        "recoveredFromRestart": false
+      }
+    },
+    "timer_finished": {
+      "session": {
+        "sessionId": "tbt_fx_finished",
+        "linkedBlockId": "fx_current_1",
+        "title": "Deep Architecture Draft",
+        "category": "deep-work",
+        "phase": "work",
+        "prePausePhase": "work",
+        "targetWorkMinutes": 25,
+        "targetRestMinutes": 5,
+        "targetWorkSeconds": 1500,
+        "targetRestSeconds": 300,
+        "accumulatedWorkSeconds": 1800,
+        "accumulatedPausedSeconds": 180,
+        "accumulatedRestSeconds": 300,
+        "phaseStartedAtEpochMs": 1764843300000,
+        "startedAtEpochMs": 1764841020000,
+        "extensionMinutesTotal": 5,
+        "interruptionsCount": 1,
+        "interruptionLog": ["Doorbell"],
+        "activeVariant": "standard",
+        "notes": "Completed core draft and tests",
+        "recoveredFromRestart": false
+      }
+    },
+    "partial": {
+      "tasks": [
+        {
+          "id": "fx_partial_1",
+          "title": "Draft API Reference",
+          "category": "deep-work",
+          "estimatedDurationMinutes": 60,
+          "actualDurationMinutes": 35,
+          "scheduledTime": "09:00",
+          "plannedEndTime": "10:00",
+          "date": "2026-12-04",
+          "inTimeline": true,
+          "completed": false,
+          "status": "planned",
+          "outcome": "partly_done"
+        }
+      ],
+      "pastLogs": []
+    },
+    "interrupted": {
+      "tasks": [
+        {
+          "id": "fx_interrupted_1",
+          "title": "Budget Reconciliation",
+          "category": "admin",
+          "estimatedDurationMinutes": 45,
+          "actualDurationMinutes": 20,
+          "scheduledTime": "09:15",
+          "plannedEndTime": "10:00",
+          "date": "2026-12-04",
+          "inTimeline": true,
+          "completed": false,
+          "status": "paused",
+          "outcome": "interrupted",
+          "contextReason": "Urgent production alert"
+        }
+      ],
+      "pastLogs": []
+    },
+    "recovered": {
+      "tasks": [
+        {
+          "id": "fx_rec_source",
+          "title": "Heavy Refactor",
+          "category": "deep-work",
+          "estimatedDurationMinutes": 60,
+          "scheduledTime": "08:00",
+          "plannedEndTime": "09:00",
+          "date": "2026-12-04",
+          "inTimeline": true,
+          "outcome": "replaced",
+          "contextReason": "Adapted into recovery block 'Heavy Refactor (Minimum step)'"
+        },
+        {
+          "id": "fx_rec_child",
+          "title": "Refactor 1 module only",
+          "category": "deep-work",
+          "estimatedDurationMinutes": 15,
+          "actualDurationMinutes": 15,
+          "scheduledTime": "10:15",
+          "plannedEndTime": "10:30",
+          "date": "2026-12-04",
+          "inTimeline": true,
+          "completed": true,
+          "status": "done",
+          "outcome": "recovered",
+          "origin": "recovery",
+          "activeScopeVariant": "minimum",
+          "adaptedFromBlockId": "fx_rec_source"
+        }
+      ],
+      "pastLogs": []
+    },
+    "missed": {
+      "tasks": [
+        {
+          "id": "fx_missed_1",
+          "title": "Morning Mobility",
+          "category": "recovery",
+          "estimatedDurationMinutes": 20,
+          "scheduledTime": "07:30",
+          "plannedEndTime": "07:50",
+          "date": "2026-12-04",
+          "inTimeline": true,
+          "status": "planned"
+        }
+      ],
+      "pastLogs": []
+    },
+    "past_exact": {
+      "tasks": [],
+      "pastLogs": [
+        {
+          "id": "upl_fx_exact_1",
+          "date": "2026-12-04",
+          "timePrecision": "exact",
+          "startTime": "08:15",
+          "endTime": "08:50",
+          "durationMinutes": 35,
+          "title": "Unplanned Architecture Review",
+          "category": "deep-work",
+          "origin": "unscheduled",
+          "whatWasDone": "Reviewed pull request edge cases",
+          "outcome": "completed",
+          "interrupted": false,
+          "energyBefore": "steady",
+          "energyAfter": "high",
+          "createdAt": "2026-12-04T08:55:00Z"
+        }
+      ]
+    },
+    "past_approximate": {
+      "tasks": [],
+      "pastLogs": [
+        {
+          "id": "upl_fx_approx_1",
+          "date": "2026-12-04",
+          "timePrecision": "approximate",
+          "timePeriod": "afternoon",
+          "startTime": "",
+          "endTime": "",
+          "durationMinutes": 40,
+          "title": "Customer Support Escalations",
+          "category": "admin",
+          "origin": "planned",
+          "linkedBlockId": "fx_current_1",
+          "whatWasDone": "Resolved 3 priority tickets",
+          "outcome": "partly_done",
+          "partialCompletionPercent": 65,
+          "interrupted": true,
+          "frictionTags": ["urgent_request", "context_switch"],
+          "frictionReason": "Parallel pager incident",
+          "nextAdjustment": "Reserve 30m afternoon buffer",
+          "energyBefore": "high",
+          "energyAfter": "low",
+          "createdAt": "2026-12-04T16:10:00Z"
+        }
+      ]
+    },
+    "malformed": {
+      "tasks": [
+        {
+          "id": "fx_malformed_slot",
+          "title": "",
+          "category": "deep-work",
+          "estimatedDurationMinutes": 9999,
+          "scheduledTime": "25:99",
+          "date": "2026-12-04",
+          "inTimeline": true
+        },
+        {
+          "id": "",
+          "title": "Missing ID drop",
+          "category": "admin",
+          "estimatedDurationMinutes": 30,
+          "scheduledTime": "11:00",
+          "date": "2026-12-04",
+          "inTimeline": true
+        }
+      ],
+      "pastLogs": []
+    },
+    "offline_validation": {
+      "invalidBlockDrafts": [
+        { "title": "   ", "inTimeline": true, "scheduledTime": "09:00", "durationMinutes": 30 },
+        { "title": "Bad time", "inTimeline": true, "scheduledTime": "24:75", "durationMinutes": 30 },
+        { "title": "Too short", "inTimeline": true, "scheduledTime": "09:00", "durationMinutes": 2 }
+      ],
+      "invalidPastLogDrafts": [
+        { "title": "", "timePrecision": "approximate", "durationMinutes": 30 },
+        { "title": "Reversed times", "timePrecision": "exact", "startTime": "15:00", "endTime": "14:00", "durationMinutes": 30 },
+        { "title": "Bad partial pct", "timePrecision": "approximate", "durationMinutes": 30, "partialCompletionPercent": 120 }
+      ]
+    }
+  }
+}
