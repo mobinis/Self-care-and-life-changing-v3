@@ -1,0 +1,146 @@
+{
+    "schemaVersion": 1,
+    "variables": [
+        {
+            "key": "state",
+            "label": "How things feel",
+            "type": "enum",
+            "defaultValue": "",
+            "required": true,
+            "enumOptions": [
+                "calm",
+                "mixed",
+                "strained"
+            ],
+            "maxLength": null,
+            "minNumber": null,
+            "maxNumber": null
+        },
+        {
+            "key": "note",
+            "label": "Optional note (max 280 characters)",
+            "type": "text",
+            "defaultValue": "",
+            "required": false,
+            "enumOptions": [],
+            "maxLength": 280,
+            "minNumber": null,
+            "maxNumber": null
+        }
+    ],
+    "nodes": [
+        {
+            "nodeId": "card_header",
+            "type": "card",
+            "title": "Daily Calm Check-in",
+            "body": "Select calm, mixed, or strained and optionally add a brief offline note. Stored only inside this plugin's private namespace.",
+            "orderIndex": 0,
+            "themeToken": "primary",
+            "actionLabel": "",
+            "capabilityRequired": "plugin.metadata",
+            "recordCollection": null,
+            "targetVariable": null,
+            "targetValue": null,
+            "requiresConfirmation": false,
+            "confirmationPrompt": "",
+            "emptyStateMessage": "No saved entries yet.",
+            "visibilityCondition": null,
+            "fields": [],
+            "accessibilityLabel": "Daily Calm Check-in overview card"
+        },
+        {
+            "nodeId": "form_checkin",
+            "type": "form",
+            "title": "New Check-in",
+            "body": "Saved locally in plugin storage.",
+            "orderIndex": 1,
+            "themeToken": "surface",
+            "actionLabel": "Save Check-in",
+            "capabilityRequired": "plugin.storage",
+            "recordCollection": "checkins",
+            "targetVariable": null,
+            "targetValue": null,
+            "requiresConfirmation": false,
+            "confirmationPrompt": "",
+            "emptyStateMessage": "No saved entries yet.",
+            "visibilityCondition": null,
+            "fields": [
+                {
+                    "fieldId": "field_state",
+                    "label": "Current state",
+                    "targetVariable": "state",
+                    "valueType": "enum",
+                    "required": true,
+                    "enumOptions": [
+                        "calm",
+                        "mixed",
+                        "strained"
+                    ],
+                    "maxLength": null,
+                    "placeholder": "",
+                    "accessibilityHint": "Choose calm, mixed, or strained"
+                },
+                {
+                    "fieldId": "field_note",
+                    "label": "Optional note",
+                    "targetVariable": "note",
+                    "valueType": "text",
+                    "required": false,
+                    "enumOptions": [],
+                    "maxLength": 280,
+                    "placeholder": "Optional note (up to 280 characters)",
+                    "accessibilityHint": "Optional short note of up to 280 Unicode characters"
+                }
+            ],
+            "accessibilityLabel": "Daily Calm Check-in input form"
+        },
+        {
+            "nodeId": "list_recent",
+            "type": "record_list",
+            "title": "Recent Check-ins",
+            "body": "Stored only inside org.cairn.daily-calm-checkin.",
+            "orderIndex": 2,
+            "themeToken": "surfaceVariant",
+            "actionLabel": "",
+            "capabilityRequired": "plugin.storage",
+            "recordCollection": "checkins",
+            "targetVariable": null,
+            "targetValue": null,
+            "requiresConfirmation": false,
+            "confirmationPrompt": "",
+            "emptyStateMessage": "No check-ins recorded yet. Choose calm, mixed, or strained above to add one.",
+            "visibilityCondition": null,
+            "fields": [],
+            "accessibilityLabel": "Recent plugin-owned check-ins"
+        },
+        {
+            "nodeId": "delete_checkin",
+            "type": "delete_record",
+            "title": "Delete Check-in",
+            "body": "Remove one selected plugin check-in record after confirmation.",
+            "orderIndex": 3,
+            "themeToken": "error",
+            "actionLabel": "Delete Record",
+            "capabilityRequired": "plugin.storage",
+            "recordCollection": "checkins",
+            "targetVariable": null,
+            "targetValue": null,
+            "requiresConfirmation": true,
+            "confirmationPrompt": "Delete this check-in from plugin storage? This cannot be undone.",
+            "emptyStateMessage": "No saved entries yet.",
+            "visibilityCondition": null,
+            "fields": [],
+            "accessibilityLabel": "Delete plugin-owned check-in record"
+        }
+    ],
+    "connections": [
+        {
+            "edgeId": "edge_header_to_form",
+            "fromNodeId": "card_header",
+            "fromPort": "out",
+            "toNodeId": "form_checkin",
+            "toPort": "in",
+            "dataType": "text"
+        }
+    ]
+}

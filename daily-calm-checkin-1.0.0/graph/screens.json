@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "screens": [
+    {
+      "id": "screen.dailyCalmCheckin",
+      "slot": "approved.plugin.detail",
+      "logicalRoute": "plugin://org.cairn.daily-calm-checkin/detail",
+      "title": "Daily Calm Check-in",
+      "subtitle": "Offline personal note stored only in plugin-owned space",
+      "themeTokens": {
+        "containerSurface": "surfacePrimary",
+        "cardSurface": "surfaceSecondary",
+        "headingInk": "textPrimary",
+        "bodyInk": "textSecondary",
+        "primaryActionAccent": "accentFocus",
+        "validationErrorAccent": "statusWarning",
+        "savedBannerAccent": "statusPositive",
+        "dividerToken": "borderSubtle"
+      },
+      "limits": {
+        "maxNodes": 24,
+        "maxDepth": 4,
+        "maxTextLength": 280,
+        "maxListItems": 100,
+        "timeoutMs": 200
+      },
+      "layout": {
+        "minTouchTargetDp": 48,
+        "supportsLargeText": true,
+        "supportsReducedMotion": true,
+        "dragRequired": false
+      },
+      "states": {
+        "empty": {
+          "title": "No check-ins recorded yet",
+          "message": "Select calm, mixed, or strained above to save your first offline entry."
+        },
+        "loading": {
+          "message": "Loading plugin-owned check-ins..."
+        },
+        "validationError": {
+          "message": "Choose calm, mixed, or strained before saving. Optional note limit is 280 characters."
+        },
+        "saved": {
+          "message": "Saved offline in plugin-owned storage."
+        },
+        "offline": {
+          "message": "Offline mode active. All reads and writes stay on this device inside plugin storage."
+        },
+        "storageLimitReached": {
+          "message": "Plugin storage quota (65536 bytes) reached. Export or remove older plugin-owned entries before adding more."
+        }
+      },
+      "nodes": [
+        {
+          "id": "introCard",
+          "type": "ui.card",
+          "title": "Daily Calm Check-in",
+          "body": "Optional check-in saved strictly in isolated plugin storage. Non-diagnostic personal log only.",
+          "themeToken": "surfaceSecondary",
+          "accessibilityLabel": "Daily Calm Check-in overview card. Non-diagnostic offline personal log.",
+          "requiredCapabilities": [
+            "plugin.metadata",
+            "plugin.themeTokens"
+          ]
+        },
+        {
+          "id": "stateField",
+          "type": "form.enum",
+          "label": "How does this moment feel?",
+          "options": [
+            {
+              "value": "calm",
+              "label": "Calm",
+              "accessibilityLabel": "Select calm"
+            },
+            {
+              "value": "mixed",
+              "label": "Mixed",
+              "accessibilityLabel": "Select mixed"
+            },
+            {
+              "value": "strained",
+              "label": "Strained",
+              "accessibilityLabel": "Select strained"
+            }
+          ],
+          "required": true,
+          "minTouchTargetDp": 48,
+          "accessibilityLabel": "Choose one check-in state: calm, mixed, or strained",
+          "accessibilityStateBinding": "selectedCheckinState"
+        },
+        {
+          "id": "noteField",
+          "type": "form.text",
+          "label": "Optional short note",
+          "placeholder": "Brief personal phrase (optional, up to 280 characters)",
+          "maxLength": 280,
+          "required": false,
+          "minTouchTargetDp": 48,
+          "accessibilityLabel": "Optional short note, maximum 280 characters"
+        },
+        {
+          "id": "submitButton",
+          "type": "ui.button",
+          "label": "Save check-in",
+          "command": "command.submitCheckin",
+          "themeToken": "accentFocus",
+          "minTouchTargetDp": 48,
+          "accessibilityLabel": "Save check-in to plugin-owned storage",
+          "requiredCapabilities": [
+            "plugin.storage",
+            "plugin.localComputation"
+          ]
+        },
+        {
+          "id": "recentList",
+          "type": "ui.list",
+          "label": "Recent plugin-owned entries",
+          "source": "plugin.records.checkins",
+          "emptyStateRef": "states.empty",
+          "itemTemplate": {
+            "primaryTextField": "state",
+            "secondaryTextField": "note",
+            "timestampField": "createdAtUtc",
+            "itemActionButton": {
+              "id": "deleteEntryButton",
+              "type": "ui.button",
+              "label": "Delete",
+              "command": "command.deleteCheckin",
+              "minTouchTargetDp": 48,
+              "accessibilityLabel": "Delete selected plugin-owned check-in entry after confirmation",
+              "requiresExplicitConfirmation": true,
+              "specSupportStatus": "NEEDS_DECISION"
+            }
+          },
+          "requiredCapabilities": [
+            "plugin.storage"
+          ]
+        }
+      ],
+      "unsupportedOrPendingSpecItems": [
+        {
+          "requestedFeature": "Delete plugin-owned record confirmation dialog node",
+          "specStatus": "NEEDS_DECISION",
+          "reason": "The supplied specifications do not define a normative confirmation dialog node ID (e.g. ui.confirmDialog) or record deletion primitive ID (e.g. delete.record). Safer simpler fallback keeps delete disabled or host-mediated until HostCompatibilityProfile publishes supported deletion and confirmation primitives."
+        },
+        {
+          "requestedFeature": "Direct plugin-triggered host export/import UI buttons",
+          "specStatus": "NEEDS_DECISION",
+          "reason": "Master specification defines export.pluginData and import.pluginData node concepts in Section 4, while Companion Specification F marks backup and export/import policy as BLOCKED until host decision."
+        }
+      ]
+    }
+  ]
+}

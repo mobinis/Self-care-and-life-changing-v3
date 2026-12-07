@@ -1,0 +1,94 @@
+{
+  "fixtureId": "test.invalidSubmitAndPackageRejection",
+  "schemaVersion": 1,
+  "deterministicClockUtc": "2026-12-06T22:30:00Z",
+  "hostDataRead": "none",
+  "hostDataWritten": "none",
+  "networkRequired": false,
+  "alarmAccess": "denied",
+  "notificationsAllowed": false,
+  "backgroundWorkAllowed": false,
+  "storageScope": "org.cairn.daily-calm-checkin",
+  "requiredCapabilities": [
+    "plugin.metadata",
+    "plugin.storage",
+    "plugin.localComputation"
+  ],
+  "initialPluginStorage": {
+    "namespace": "org.cairn.daily-calm-checkin",
+    "schemaVersion": 1,
+    "usedBytes": 0,
+    "records": []
+  },
+  "cases": [
+    {
+      "caseId": "missingRequiredStateRejected",
+      "description": "Prove missing required input is rejected cleanly without writing data.",
+      "command": "command.submitCheckin",
+      "input": {
+        "state": "",
+        "note": "Tried saving without choosing calm, mixed, or strained.",
+        "correlationId": "corr-20261206-0002"
+      },
+      "expectedOutcome": {
+        "status": "validationError",
+        "recordsCreated": 0,
+        "totalPluginRecords": 0,
+        "hostDataChanged": false,
+        "errorCode": "MISSING_REQUIRED_STATE"
+      }
+    },
+    {
+      "caseId": "disallowedStateOptionRejected",
+      "description": "Prove state outside calm, mixed, strained is rejected without write.",
+      "command": "command.submitCheckin",
+      "input": {
+        "state": "euphoric",
+        "note": "",
+        "correlationId": "corr-20261206-0003"
+      },
+      "expectedOutcome": {
+        "status": "validationError",
+        "recordsCreated": 0,
+        "totalPluginRecords": 0,
+        "hostDataChanged": false,
+        "errorCode": "INVALID_ENUM_VALUE"
+      }
+    },
+    {
+      "caseId": "oversizedNoteRejected",
+      "description": "Prove optional note exceeding 280 characters is rejected without write.",
+      "command": "command.submitCheckin",
+      "input": {
+        "state": "mixed",
+        "noteLengthChars": 281,
+        "correlationId": "corr-20261206-0004"
+      },
+      "expectedOutcome": {
+        "status": "validationError",
+        "recordsCreated": 0,
+        "totalPluginRecords": 0,
+        "hostDataChanged": false,
+        "errorCode": "NOTE_MAX_LENGTH_EXCEEDED"
+      }
+    },
+    {
+      "caseId": "unsupportedNodeTypeInPackageRejected",
+      "description": "Prove invalid or unsupported package graph content fails closed.",
+      "syntheticPackageMutation": {
+        "screenNodeType": "unknown.unregistered.node",
+        "requestedCapability": "host.undeclared.read"
+      },
+      "expectedOutcome": {
+        "packageAccepted": false,
+        "recordsCreated": 0,
+        "totalPluginRecords": 0,
+        "hostDataChanged": false,
+        "rejectedCodes": [
+          "UNKNOWN_NODE_TYPE",
+          "UNKNOWN_CAPABILITY"
+        ]
+      }
+    }
+  ]
+}

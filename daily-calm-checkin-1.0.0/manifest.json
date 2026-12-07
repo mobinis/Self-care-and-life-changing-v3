@@ -1,0 +1,81 @@
+{
+  "formatVersion": 1,
+  "pluginId": "org.cairn.daily-calm-checkin",
+  "version": "1.0.0",
+  "displayName": "Daily Calm Check-in",
+  "description": "Offline declarative check-in card for recording calm, mixed, or strained with an optional short note in plugin-owned storage.",
+  "author": {
+    "name": "AI-generated reference plugin",
+    "source": "Declarative package authored from Cairn plugin specifications",
+    "contact": ""
+  },
+  "hostCompatibility": {
+    "pluginApi": ">=1.0.0 <2.0.0",
+    "minimumHostVersion": "3.5.0"
+  },
+  "entrypoints": {
+    "screens": [
+      "screen.dailyCalmCheckin"
+    ],
+    "commands": [
+      "command.submitCheckin",
+      "command.deleteCheckin"
+    ]
+  },
+  "slots": [
+    "approved.plugin.detail"
+  ],
+  "logicalRoute": "plugin://org.cairn.daily-calm-checkin/detail",
+  "capabilities": [
+    "plugin.metadata",
+    "plugin.storage",
+    "plugin.themeTokens",
+    "plugin.localComputation"
+  ],
+  "hostDataRead": [],
+  "hostDataWrite": [],
+  "storage": {
+    "namespace": "org.cairn.daily-calm-checkin",
+    "schemaVersion": 1,
+    "migrationVersion": 1,
+    "quotaBytes": 65536,
+    "retention": "user-controlled",
+    "backupBehavior": "NEEDS_DECISION: excluded by default unless host backup contract explicitly includes plugin-owned storage"
+  },
+  "network": {
+    "allowed": false
+  },
+  "alarms": {
+    "allowed": false
+  },
+  "notifications": {
+    "allowed": false
+  },
+  "backgroundWork": {
+    "allowed": false
+  },
+  "assets": [
+    "assets/icon.svg"
+  ],
+  "accessibility": {
+    "status": "self-declared-labels-and-48dp-minimum-target-intent",
+    "hostEnforcedSemantics": true
+  },
+  "localization": {
+    "defaultLocale": "en",
+    "status": "single-locale-baseline"
+  },
+  "integrity": {
+    "algorithm": "sha256",
+    "checksumsFile": "checksums.sha256",
+    "manifestHashRequired": true,
+    "filesHashRequired": true
+  },
+  "provenance": {
+    "generatedBy": "Google AI Studio Coding Engine",
+    "generatedAt": "2026-12-06T22:30:00Z",
+    "sourcePrompt": "Daily Calm Check-in offline declarative plugin package",
+    "humanReviewed": false
+  },
+  "humanReviewStatus": "DEVELOPMENT / UNSIGNED / HUMAN REVIEW REQUIRED"
+}

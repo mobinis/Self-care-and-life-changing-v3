@@ -1,0 +1,99 @@
+{
+    "productId": "io.github.mobinis.cairn",
+    "hostVersionName": "3.5.0",
+    "hostVersionCode": 36,
+    "pluginApiVersion": 1,
+    "pluginApiSemverRange": ">=1.0.0 <2.0.0",
+    "supportedPackageSchemaVersions": [
+        1
+    ],
+    "supportedNodeTypes": [
+        "card",
+        "form",
+        "record_list",
+        "state_write",
+        "delete_record",
+        "variable_set",
+        "confirmation"
+    ],
+    "supportedValueTypes": [
+        "text",
+        "enum",
+        "boolean",
+        "number",
+        "duration_minutes",
+        "utc_timestamp",
+        "record_list"
+    ],
+    "availableSlots": [
+        "approved.plugin.detail"
+    ],
+    "availableCapabilities": [
+        "plugin.metadata",
+        "plugin.storage",
+        "plugin.themeTokens",
+        "plugin.localComputation"
+    ],
+    "deniedCapabilities": [
+        "host.read.*",
+        "host.write.*",
+        "host.navigate.*",
+        "host.read.today_summary",
+        "host.write.practice_checkin",
+        "host.navigate.approved_slot",
+        "host.alarm.*",
+        "host.reminder.*",
+        "host.notification.*",
+        "host.background.*",
+        "host.network.*",
+        "host.filesystem.*",
+        "host.contacts.*",
+        "host.location.*",
+        "host.microphone.*",
+        "host.camera.*",
+        "host.media.*",
+        "host.direct_boot.*",
+        "host.intent.*",
+        "host.room.*",
+        "host.datastore.*",
+        "host.security.*",
+        "host.identity.*",
+        "host.manifest.*",
+        "host.webview.*",
+        "host.reflection.*"
+    ],
+    "allowedThemeTokens": [
+        "surface",
+        "surfaceVariant",
+        "primary",
+        "secondary",
+        "error"
+    ],
+    "quotas": {
+        "maxPackageBytes": 262144,
+        "maxFileCount": 32,
+        "maxNodeCount": 48,
+        "maxEdgeCount": 64,
+        "maxVariableCount": 24,
+        "maxGraphDepth": 10,
+        "maxLoopIterations": 64,
+        "maxExecutionMs": 200,
+        "maxInstanceStateBytes": 65536,
+        "maxRecordsPerCollection": 500,
+        "maxPayloadStringChars": 2000,
+        "maxNoteUnicodeChars": 280,
+        "maxZipCompressionRatio": 25
+    },
+    "protectedBoundaries": [
+        "AlarmManager and alarm scheduling (alarms/*)",
+        "Direct Boot storage (DeviceProtectedAlarmStore, DirectBootAlarmCodec)",
+        "Boot/time receivers (BootReceiver, AlarmReceiver)",
+        "Ringing/full-screen alarm services (HardAlarmActivity, AlarmRingingService)",
+        "Protected notification channels (AlarmChannelManager)",
+        "Watchdogs and diagnostics (AlarmWatchdogWorker, DeviceSelfTestRunner)",
+        "PIN/security & keystore cipher (PinSecurity, PinAttemptLimiter, AndroidKeystoreJournalCipher)",
+        "Application ID (io.github.mobinis.cairn), namespace (com.selfcarehero.nativeapp), signing & AndroidManifest.xml",
+        "Host Room AppDatabase v4 (data/*), DataStore & JSON Vault STORAGE_VERSION=25",
+        "Host migrations (1->2->3->4) and host backup/import (BackupEngine, BackupSafManager)"
+    ]
+}

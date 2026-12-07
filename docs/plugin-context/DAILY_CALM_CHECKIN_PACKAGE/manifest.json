@@ -1,0 +1,43 @@
+{
+    "schemaVersion": 1,
+    "pluginApiVersion": 1,
+    "pluginId": "org.cairn.daily-calm-checkin",
+    "version": "1.0.0",
+    "versionCode": 1,
+    "displayName": "Daily Calm Check-in",
+    "description": "An optional short offline check-in stored in plugin-owned data.",
+    "author": "Cairn Contributors",
+    "license": "MIT",
+    "provenance": "local_unsigned_dev",
+    "signatureStatus": "UNSIGNED_DEVELOPMENT_HUMAN_REVIEW_REQUIRED",
+    "iconName": "extension",
+    "minHostVersionCode": 36,
+    "maxHostVersionCode": 999,
+    "targetSlots": [
+        "approved.plugin.detail"
+    ],
+    "requestedCapabilities": [
+        "plugin.metadata",
+        "plugin.storage",
+        "plugin.themeTokens",
+        "plugin.localComputation"
+    ],
+    "networkAllowed": false,
+    "alarmsAllowed": false,
+    "notificationsAllowed": false,
+    "backgroundWorkAllowed": false,
+    "storage": {
+        "namespace": "org.cairn.daily-calm-checkin",
+        "schemaVersion": 1,
+        "quotaBytes": 65536,
+        "retention": "user-controlled"
+    },
+    "entryDocument": "document.json",
+    "integrityFile": "SHA256SUMS.json",
+    "assets": [
+        "assets/icon.svg"
+    ],
+    "localizationKeys": {},
+    "dataSchemaVersion": 1,
+    "migrations": []
+}

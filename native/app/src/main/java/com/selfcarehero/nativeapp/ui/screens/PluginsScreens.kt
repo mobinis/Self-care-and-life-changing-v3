@@ -557,6 +557,7 @@ fun PluginsManagerScreen(
     }
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun PluginDetailScreen(
     viewModel: SanctuaryViewModel,
@@ -568,6 +569,8 @@ fun PluginDetailScreen(
     val bundle by viewModel.activePluginBundle.collectAsState()
     val renderResult by viewModel.activePluginRender.collectAsState()
     val instanceState by viewModel.activePluginState.collectAsState()
+    val registry by viewModel.pluginRegistry.collectAsState()
+    val activeRecord = registry.firstOrNull { it.pluginId == selectedId }
 
     LazyColumn(
         modifier = modifier
@@ -579,12 +582,18 @@ fun PluginDetailScreen(
         if (selectedId == null || bundle == null || renderResult == null) {
             item {
                 SanctuarySectionCard(
-                    title = "NO ACTIVE PLUGIN SELECTED",
+                    title = "SLOT: APPROVED.PLUGIN.DETAIL",
                     actionLabel = "Open Manager",
                     onAction = onOpenManager
                 ) {
                     Text(
-                        text = "Select an enabled plugin from the Plugins Manager to run it offline.",
+                        text = if (activeRecord?.lifecycleState == PluginLifecycleState.QUARANTINED.id) {
+                            "This plugin was quarantined due to integrity or validation failure: ${activeRecord.lastError ?: "review in Manager"}."
+                        } else if (activeRecord?.lifecycleState == PluginLifecycleState.DISABLED.id) {
+                            "Plugin '${activeRecord.displayName}' is disabled. Enable it in Plugins Manager to run."
+                        } else {
+                            "Select an enabled plugin from Plugins Manager to run it in this host-owned slot."
+                        },
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -599,6 +608,11 @@ fun PluginDetailScreen(
                     onAction = onOpenManager
                 ) {
                     Text(
+                        text = "Slot: approved.plugin.detail • Offline • Namespace: ${activeBundle.manifest.pluginId}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                    Text(
                         text = activeBundle.manifest.description,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -612,8 +626,18 @@ fun PluginDetailScreen(
                                 pluginId = activeBundle.manifest.pluginId,
                                 nodeId = nodeId,
                                 formInputs = inputs,
-                                cancelled = cancelled,
-                                onNavigateRoute = onNavigateRoute
+                                confirmed = !cancelled,
+                                cancelled = cancelled
+                            )
+                        },
+                        onDeleteRecord = { nodeId, recordId, confirmed, cancelled ->
+                            viewModel.executePluginNodeAction(
+                                pluginId = activeBundle.manifest.pluginId,
+                                nodeId = nodeId,
+                                formInputs = emptyMap(),
+                                targetRecordId = recordId,
+                                confirmed = confirmed,
+                                cancelled = cancelled
                             )
                         }
                     )
@@ -623,12 +647,14 @@ fun PluginDetailScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PluginDeclarativeRenderer(
     pluginId: String,
     renderResult: PluginRenderResult,
     initialValues: Map<String, String>,
     onExecuteAction: (nodeId: String, inputs: Map<String, String>, cancelled: Boolean) -> Unit,
+    onDeleteRecord: (nodeId: String, recordId: String, confirmed: Boolean, cancelled: Boolean) -> Unit = { _, _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val formDraft = remember(pluginId, initialValues) {
@@ -637,7 +663,14 @@ fun PluginDeclarativeRenderer(
             putAll(initialValues)
         }
     }
-    var fieldError by rememberSaveable { mutableStateOf<String?>(null) }
+    var fieldError by rememberSaveable(pluginId) { mutableStateOf<String?>(null) }
+    var pendingDeleteRecord by remember(pluginId) {
+        mutableStateOf<Triple<String, String, String>?>(null) // nodeId, recordId, summary
+    }
+
+    val deleteNode = renderResult.visibleNodes.firstOrNull {
+        it.node.type == PluginNodeType.DELETE_RECORD.id
+    }?.node
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -668,12 +701,63 @@ fun PluginDeclarativeRenderer(
             return@Column
         }
 
+        pendingDeleteRecord?.let { (delNodeId, recId, summary) ->
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = deleteNode?.confirmationPrompt?.ifBlank { null }
+                            ?: "Delete this entry from plugin storage?",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Text(
+                        text = summary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                onDeleteRecord(delNodeId, recId, true, false)
+                                pendingDeleteRecord = null
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Confirm Delete") }
+                        OutlinedButton(
+                            onClick = {
+                                onDeleteRecord(delNodeId, recId, false, true)
+                                pendingDeleteRecord = null
+                            },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Cancel") }
+                    }
+                }
+            }
+        }
+
         renderResult.visibleNodes.forEach { rendered ->
             val node = rendered.node
+            if (node.type == PluginNodeType.DELETE_RECORD.id) {
+                // Handled per-row inside RECORD_LIST with explicit confirmation
+                return@forEach
+            }
             val cardColor = when (node.themeToken) {
                 "primary" -> MaterialTheme.colorScheme.primaryContainer
                 "secondary" -> MaterialTheme.colorScheme.secondaryContainer
                 "error" -> MaterialTheme.colorScheme.errorContainer
+                "surface" -> MaterialTheme.colorScheme.surface
                 else -> MaterialTheme.colorScheme.surfaceVariant
             }
             Surface(
@@ -695,7 +779,8 @@ fun PluginDeclarativeRenderer(
                     Text(
                         text = rendered.resolvedTitle,
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.semantics { heading() }
                     )
                     if (rendered.resolvedBody.isNotBlank()) {
                         Text(
@@ -705,54 +790,147 @@ fun PluginDeclarativeRenderer(
                         )
                     }
 
-                    // Form fields
                     node.fields.forEach { field ->
                         val currentVal = formDraft[field.targetVariable].orEmpty()
-                        if (field.valueType == PluginValueType.BOOLEAN.id) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .clickable {
-                                        val next = if (currentVal == "true") "false" else "true"
-                                        formDraft[field.targetVariable] = next
+                        when (field.valueType) {
+                            PluginValueType.ENUM.id -> {
+                                Text(
+                                    text = if (field.required) "${field.label} *" else field.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    field.enumOptions.forEach { option ->
+                                        val isPicked = currentVal == option
+                                        Surface(
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .clickable(role = Role.RadioButton) {
+                                                    formDraft[field.targetVariable] = option
+                                                    fieldError = null
+                                                }
+                                                .semantics {
+                                                    role = Role.RadioButton
+                                                    selected = isPicked
+                                                    contentDescription = "${field.label}: $option"
+                                                    stateDescription = if (isPicked) "Selected" else "Not selected"
+                                                },
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (isPicked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+                                            border = BorderStroke(
+                                                if (isPicked) 2.dp else 1.dp,
+                                                if (isPicked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
+                                            )
+                                        ) {
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                            ) {
+                                                Text(
+                                                    text = option,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = if (isPicked) FontWeight.Bold else FontWeight.Medium
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            PluginValueType.BOOLEAN.id -> {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .clickable(role = Role.Switch) {
+                                            val next = if (currentVal == "true") "false" else "true"
+                                            formDraft[field.targetVariable] = next
+                                        },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(field.label, style = MaterialTheme.typography.bodySmall)
+                                    Switch(
+                                        checked = currentVal == "true",
+                                        onCheckedChange = { formDraft[field.targetVariable] = if (it) "true" else "false" }
+                                    )
+                                }
+                            }
+                            else -> {
+                                val maxChars = field.maxLength
+                                val countCp = currentVal.codePointCount(0, currentVal.length)
+                                val overLimit = maxChars != null && countCp > maxChars
+                                OutlinedTextField(
+                                    value = currentVal,
+                                    onValueChange = {
+                                        formDraft[field.targetVariable] = it
+                                        fieldError = null
                                     },
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(field.label, style = MaterialTheme.typography.bodySmall)
-                                Switch(
-                                    checked = currentVal == "true",
-                                    onCheckedChange = { formDraft[field.targetVariable] = if (it) "true" else "false" }
+                                    label = { Text(field.label) },
+                                    placeholder = { if (field.placeholder.isNotBlank()) Text(field.placeholder) },
+                                    supportingText = maxChars?.let { max ->
+                                        {
+                                            Text(
+                                                text = "$countCp / $max characters",
+                                                color = if (overLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    },
+                                    isError = overLimit || (fieldError != null && field.required && currentVal.isBlank()),
+                                    singleLine = maxChars == null || maxChars <= 80,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             }
-                        } else {
-                            OutlinedTextField(
-                                value = currentVal,
-                                onValueChange = {
-                                    formDraft[field.targetVariable] = it
-                                    fieldError = null
-                                },
-                                label = { Text(field.label) },
-                                placeholder = { if (field.placeholder.isNotBlank()) Text(field.placeholder) },
-                                isError = fieldError != null && field.required && currentVal.isBlank(),
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
                         }
                     }
 
-                    if (node.type == PluginNodeType.LIST.id) {
-                        val items = renderResult.listItems[node.listVariable.orEmpty()].orEmpty()
-                        if (items.isEmpty()) {
+                    if (node.type == PluginNodeType.RECORD_LIST.id) {
+                        val records = renderResult.recordCollections[node.recordCollection.orEmpty()].orEmpty()
+                        if (records.isEmpty()) {
                             Text(
-                                text = "No saved entries yet.",
+                                text = node.emptyStateMessage.ifBlank { "No saved entries yet." },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         } else {
-                            items.take(6).forEach { entry ->
-                                Text("• $entry", style = MaterialTheme.typography.bodySmall)
+                            records.take(12).forEach { entry ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                            Text(entry.summary, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                                            Text(
+                                                text = entry.createdAt,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        if (deleteNode != null) {
+                                            IconButton(
+                                                onClick = {
+                                                    pendingDeleteRecord = Triple(deleteNode.nodeId, entry.id, entry.summary)
+                                                },
+                                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Delete,
+                                                    contentDescription = "Delete ${entry.summary}",
+                                                    tint = MaterialTheme.colorScheme.error
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -761,8 +939,6 @@ fun PluginDeclarativeRenderer(
                         PluginNodeType.FORM.id,
                         PluginNodeType.STATE_WRITE.id,
                         PluginNodeType.VARIABLE_SET.id,
-                        PluginNodeType.HOST_ACTION.id,
-                        PluginNodeType.NAVIGATE.id,
                         PluginNodeType.CONFIRMATION.id
                     )
                     if (hasAction) {
@@ -775,10 +951,24 @@ fun PluginDeclarativeRenderer(
                                     val missing = node.fields.firstOrNull {
                                         it.required && formDraft[it.targetVariable].orEmpty().isBlank()
                                     }
-                                    if (missing != null) {
-                                        fieldError = "${missing.label} is required"
-                                    } else {
-                                        onExecuteAction(node.nodeId, formDraft.toMap(), false)
+                                    val overLen = node.fields.firstOrNull { f ->
+                                        val v = formDraft[f.targetVariable].orEmpty()
+                                        f.maxLength != null && v.codePointCount(0, v.length) > f.maxLength
+                                    }
+                                    val badEnum = node.fields.firstOrNull { f ->
+                                        val v = formDraft[f.targetVariable].orEmpty()
+                                        f.valueType == PluginValueType.ENUM.id && v.isNotBlank() && v !in f.enumOptions
+                                    }
+                                    when {
+                                        missing != null -> fieldError = "${missing.label} is required"
+                                        badEnum != null -> fieldError = "${badEnum.label} must be one of ${badEnum.enumOptions.joinToString(", ")}"
+                                        overLen != null -> fieldError = "${overLen.label} exceeds ${overLen.maxLength} characters"
+                                        else -> {
+                                            onExecuteAction(node.nodeId, formDraft.toMap(), false)
+                                            node.fields.forEach { f ->
+                                                if (!f.required) formDraft[f.targetVariable] = ""
+                                            }
+                                        }
                                     }
                                 },
                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)
@@ -799,7 +989,8 @@ fun PluginDeclarativeRenderer(
                         Text(
                             text = fieldError.orEmpty(),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                         )
                     }
                 }
@@ -852,7 +1043,6 @@ fun PluginVisualEditorScreen(
         contentPadding = PaddingValues(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Header + Undo/Redo/Save/Export/Install toolbar
         item {
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -878,7 +1068,6 @@ fun PluginVisualEditorScreen(
                         )
                     }
 
-                    // Mode toggle (Visual Drag & Drop vs Accessible Outline/List)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
                             EditorCanvasMode.VISUAL_DRAG_DROP to "Visual Canvas (Drag & Drop)",
@@ -964,7 +1153,6 @@ fun PluginVisualEditorScreen(
             }
         }
 
-        // Starter Templates & Metadata
         item {
             SanctuarySectionCard(title = "PACKAGE IDENTITY & TEMPLATES") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -991,7 +1179,7 @@ fun PluginVisualEditorScreen(
                 OutlinedTextField(
                     value = draft.pluginId,
                     onValueChange = { viewModel.updateEditorDraftMetadata(pluginId = it) },
-                    label = { Text("Plugin ID (lowercase letters, digits, dots)") },
+                    label = { Text("Plugin ID (lowercase letters, digits, dots, hyphens)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1004,7 +1192,6 @@ fun PluginVisualEditorScreen(
             }
         }
 
-        // Block Palette (Searchable + Category Filters)
         item {
             SanctuarySectionCard(title = "BLOCK PALETTE (TAP TO ADD)") {
                 OutlinedTextField(
@@ -1044,7 +1231,6 @@ fun PluginVisualEditorScreen(
             }
         }
 
-        // Visual Drag-and-Drop Canvas OR Accessible Outline/List
         item {
             SanctuarySectionCard(
                 title = if (session.mode == EditorCanvasMode.VISUAL_DRAG_DROP) {
@@ -1158,7 +1344,6 @@ fun PluginVisualEditorScreen(
             }
         }
 
-        // Selected Block Inspector
         selectedNode?.let { sel ->
             item {
                 SanctuarySectionCard(title = "INSPECTOR: ${sel.nodeId}") {
@@ -1174,7 +1359,7 @@ fun PluginVisualEditorScreen(
                     OutlinedTextField(
                         value = sel.body,
                         onValueChange = { viewModel.updateEditorNode(sel.copy(body = it)) },
-                        label = { Text("Body / Template Text") },
+                        label = { Text("Body / Guidance Text") },
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
@@ -1184,18 +1369,6 @@ fun PluginVisualEditorScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (sel.type == PluginNodeType.NAVIGATE.id) {
-                        Text("Approved Host Route:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            ProtectedBoundaryRegistry.approvedHostNavigationRoutes.forEach { r ->
-                                FilterChip(
-                                    selected = sel.targetRoute == r,
-                                    onClick = { viewModel.updateEditorNode(sel.copy(targetRoute = r)) },
-                                    label = { Text(r, fontSize = 11.sp) }
-                                )
-                            }
-                        }
-                    }
                     if (draft.document.variables.isNotEmpty()) {
                         Text("Target Variable:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1212,7 +1385,6 @@ fun PluginVisualEditorScreen(
             }
         }
 
-        // Variables & Port Connections
         item {
             SanctuarySectionCard(title = "TYPED VARIABLES & GRAPH CONNECTIONS") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1234,9 +1406,9 @@ fun PluginVisualEditorScreen(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(
                         PluginValueType.TEXT.id,
+                        PluginValueType.ENUM.id,
                         PluginValueType.NUMBER.id,
-                        PluginValueType.BOOLEAN.id,
-                        PluginValueType.DURATION_MINUTES.id
+                        PluginValueType.BOOLEAN.id
                     ).forEach { vt ->
                         FilterChip(selected = newVarType == vt, onClick = { newVarType = vt }, label = { Text(vt, fontSize = 11.sp) })
                     }
@@ -1248,7 +1420,8 @@ fun PluginVisualEditorScreen(
                                 PluginVariableDef(
                                     key = newVarKey.trim().lowercase().replace(' ', '_'),
                                     label = newVarLabel.ifBlank { newVarKey.trim() },
-                                    type = newVarType
+                                    type = newVarType,
+                                    enumOptions = if (newVarType == PluginValueType.ENUM.id) listOf("calm", "mixed", "strained") else emptyList()
                                 )
                             )
                             newVarKey = ""
@@ -1260,7 +1433,7 @@ fun PluginVisualEditorScreen(
 
                 if (orderedNodes.size >= 2) {
                     HorizontalDivider()
-                    Text("Connect Nodes (checked for cycles & port type compatibility):", style = MaterialTheme.typography.labelSmall)
+                    Text("Connect Nodes (checked for cycles, depth & port type compatibility):", style = MaterialTheme.typography.labelSmall)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         orderedNodes.take(4).forEach { n ->
                             FilterChip(
@@ -1290,7 +1463,7 @@ fun PluginVisualEditorScreen(
                         ) { Text("Connect ($connectType)") }
                         FilterChip(
                             selected = connectType == PluginValueType.TEXT.id,
-                            onClick = { connectType = if (connectType == PluginValueType.TEXT.id) PluginValueType.NUMBER.id else PluginValueType.TEXT.id },
+                            onClick = { connectType = if (connectType == PluginValueType.TEXT.id) PluginValueType.ENUM.id else PluginValueType.TEXT.id },
                             label = { Text("Type: $connectType") }
                         )
                     }
@@ -1309,7 +1482,6 @@ fun PluginVisualEditorScreen(
             }
         }
 
-        // Deterministic Simulator Preview
         item {
             SanctuarySectionCard(title = "DETERMINISTIC PLUGIN SIMULATOR") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1338,3 +1510,4 @@ fun PluginVisualEditorScreen(
         }
     }
 }
+

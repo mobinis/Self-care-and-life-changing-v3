@@ -1,0 +1,39 @@
+{
+    "nodes": [
+        {
+            "id": "card",
+            "label": "Summary Card",
+            "defaultCapability": "plugin.metadata"
+        },
+        {
+            "id": "form",
+            "label": "Input Form",
+            "defaultCapability": "plugin.storage"
+        },
+        {
+            "id": "record_list",
+            "label": "Recent Records List",
+            "defaultCapability": "plugin.storage"
+        },
+        {
+            "id": "state_write",
+            "label": "Write Plugin Record",
+            "defaultCapability": "plugin.storage"
+        },
+        {
+            "id": "delete_record",
+            "label": "Delete Plugin Record (Confirmed)",
+            "defaultCapability": "plugin.storage"
+        },
+        {
+            "id": "variable_set",
+            "label": "Set Local Variable",
+            "defaultCapability": "plugin.localComputation"
+        },
+        {
+            "id": "confirmation",
+            "label": "Confirm Step",
+            "defaultCapability": "plugin.localComputation"
+        }
+    ]
+}

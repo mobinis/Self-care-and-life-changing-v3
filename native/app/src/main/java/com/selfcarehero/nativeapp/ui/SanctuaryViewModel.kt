@@ -120,13 +120,11 @@ import com.selfcarehero.nativeapp.importexport.BackupSafManager
 import com.selfcarehero.nativeapp.plugins.EditorCanvasMode
 import com.selfcarehero.nativeapp.plugins.EditorDraftDocument
 import com.selfcarehero.nativeapp.plugins.HostCompatibilityProfile
-import com.selfcarehero.nativeapp.plugins.HostMediatedIntent
-import com.selfcarehero.nativeapp.plugins.HostReadSnapshot
 import com.selfcarehero.nativeapp.plugins.InstalledPluginRecord
 import com.selfcarehero.nativeapp.plugins.IsolatedPluginStore
 import com.selfcarehero.nativeapp.plugins.PluginActionExecutionContext
 import com.selfcarehero.nativeapp.plugins.PluginCapability
-import com.selfcarehero.nativeapp.plugins.PluginConnectionDef
+import com.selfcarehero.nativeapp.plugins.PluginCryptoAndPath
 import com.selfcarehero.nativeapp.plugins.PluginDocument
 import com.selfcarehero.nativeapp.plugins.PluginEditorSession
 import com.selfcarehero.nativeapp.plugins.PluginImporter
@@ -134,13 +132,12 @@ import com.selfcarehero.nativeapp.plugins.PluginInstanceState
 import com.selfcarehero.nativeapp.plugins.PluginInterpreter
 import com.selfcarehero.nativeapp.plugins.PluginLifecycleState
 import com.selfcarehero.nativeapp.plugins.PluginNodeDef
+import com.selfcarehero.nativeapp.plugins.PluginNodeType
 import com.selfcarehero.nativeapp.plugins.PluginPackageBundle
 import com.selfcarehero.nativeapp.plugins.PluginPaletteItem
-import com.selfcarehero.nativeapp.plugins.PluginPlatformJson
 import com.selfcarehero.nativeapp.plugins.PluginRenderResult
 import com.selfcarehero.nativeapp.plugins.PluginSimulationPreset
 import com.selfcarehero.nativeapp.plugins.PluginSimulationReport
-import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.plugins.PluginStarterTemplate
 import com.selfcarehero.nativeapp.plugins.PluginValidationReport
 import com.selfcarehero.nativeapp.plugins.PluginVariableDef
@@ -435,7 +432,7 @@ class SanctuaryViewModel(
                 if (changed) {
                     repository.persistFullState(updated)
                 }
-                refreshPluginsInternal(updated)
+                refreshPluginsInternal()
             }.onFailure { err ->
                 _stateLoadError.value = err.message ?: "Unable to restore local workspace state."
             }
@@ -4108,57 +4105,13 @@ class SanctuaryViewModel(
 
     // === OFFLINE DECLARATIVE PLUGIN PLATFORM & VISUAL BUILDER ===
 
-    private fun buildHostReadSnapshot(state: AppState = appState.value): HostReadSnapshot {
-        val today = DateTimeUtils.todayStr()
-        val cmd = TodayNavigationEngine.buildTodayCommandCenterState(
-            state = state,
-            todayStr = today,
-            nowMinutes = DateTimeUtils.parseTimeMinutes(DateTimeUtils.nowTimeStr())
-        )
-        val todayMinutes = state.timeBlocks.orEmpty()
-            .filter { it.date == today }
-            .sumOf { it.estimatedDurationMinutes }
-        return HostReadSnapshot(
-            todayDateStr = today,
-            openBlocksCount = cmd.quickStats.openBlocks,
-            completedBlocksCount = cmd.quickStats.completedBlocks,
-            plannedMinutes = todayMinutes,
-            activeSystemsCount = cmd.quickStats.activeSystems,
-            activeHabitsCount = cmd.allHabitsCount,
-            activePillarsCount = cmd.activePillars.size,
-            isOffline = true
-        )
-    }
-
-    private fun refreshPluginsInternal(state: AppState = appState.value) {
+    private fun refreshPluginsInternal() {
         val records = pluginStore.loadRegistrySafe().plugins
         _pluginRegistry.value = records
         _pluginDrafts.value = pluginStore.listEditorDrafts()
 
-        val snapshot = buildHostReadSnapshot(state)
-        val todaySlots = mutableListOf<Pair<InstalledPluginRecord, PluginRenderResult>>()
-        records
-            .filter {
-                it.lifecycleState == PluginLifecycleState.ENABLED.id &&
-                    PluginSlotId.TODAY_QUICK_ACTION.id in it.targetSlots
-            }
-            .forEach { rec ->
-                pluginStore.loadActivePackage(rec.pluginId).onSuccess { bundle ->
-                    val instState = pluginStore.loadInstanceState(rec.pluginId, rec.installationId)
-                    val render = PluginInterpreter.render(
-                        manifest = bundle.manifest,
-                        document = bundle.document,
-                        instanceState = instState,
-                        approvedCapabilities = rec.approvedCapabilities.toSet(),
-                        hostSnapshot = snapshot,
-                        hostProfile = hostCompatibilityProfile
-                    )
-                    if (render.ok) {
-                        todaySlots += rec to render
-                    }
-                }
-            }
-        _todayPluginSlotItems.value = todaySlots
+        // Single host-owned UI slot is approved.plugin.detail (Today slot remains clean).
+        _todayPluginSlotItems.value = emptyList()
 
         val selId = _selectedPluginId.value
         if (!selId.isNullOrBlank()) {
@@ -4169,22 +4122,26 @@ class SanctuaryViewModel(
                     PluginLifecycleState.INSTALLED.id
                 )
             ) {
-                pluginStore.loadActivePackage(selId).onSuccess { bundle ->
+                pluginStore.loadActivePackage(selId, hostCompatibilityProfile).onSuccess { bundle ->
                     val instState = pluginStore.loadInstanceState(selId, selRec.installationId)
                     val render = PluginInterpreter.render(
                         manifest = bundle.manifest,
                         document = bundle.document,
                         instanceState = instState,
                         approvedCapabilities = selRec.approvedCapabilities.toSet(),
-                        hostSnapshot = snapshot,
                         hostProfile = hostCompatibilityProfile
                     )
                     _activePluginBundle.value = bundle
                     _activePluginState.value = instState
                     _activePluginRender.value = render
                 }.onFailure {
+                    _activePluginBundle.value = null
+                    _activePluginRender.value = null
                     _pluginRegistry.value = pluginStore.loadRegistrySafe().plugins
                 }
+            } else {
+                _activePluginBundle.value = null
+                _activePluginRender.value = null
             }
         }
     }
@@ -4271,12 +4228,20 @@ class SanctuaryViewModel(
                             val childId = cursor.getString(0)
                             val name = cursor.getString(1) ?: continue
                             val mime = cursor.getString(2) ?: ""
+                            if (name.startsWith(".") || name == ".." || name.contains('/') || name.contains('\\')) {
+                                throw SecurityException("Unsafe or hidden folder entry rejected: $name")
+                            }
                             val relPath = if (prefix.isEmpty()) name else "$prefix/$name"
+                            val norm = PluginCryptoAndPath.normalizeRelativePath(relPath)
+                                ?: throw SecurityException("Unsafe folder relative path rejected: $relPath")
                             if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                                walkTree(childId, relPath)
+                                walkTree(childId, norm)
                             } else {
                                 if (entries.size >= maxFiles) {
                                     throw IllegalArgumentException("Folder exceeds file count limit ($maxFiles)")
+                                }
+                                if (PluginCryptoAndPath.isForbiddenArtifactPath(norm)) {
+                                    throw SecurityException("Forbidden executable/binary artifact rejected: $norm")
                                 }
                                 val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
                                 val bytes = resolver.openInputStream(docUri)?.use { it.readBytes() } ?: ByteArray(0)
@@ -4284,7 +4249,7 @@ class SanctuaryViewModel(
                                 if (totalBytes > maxBytes) {
                                     throw SecurityException("Folder exceeds package size limit ($maxBytes bytes)")
                                 }
-                                entries[relPath] = bytes
+                                entries[norm] = bytes
                             }
                         }
                     }
@@ -4389,10 +4354,13 @@ class SanctuaryViewModel(
         }
     }
 
+    @Suppress("UNUSED_PARAMETER")
     fun executePluginNodeAction(
         pluginId: String,
         nodeId: String,
         formInputs: Map<String, String>,
+        targetRecordId: String? = null,
+        confirmed: Boolean = true,
         cancelled: Boolean = false,
         onNavigateRoute: (SanctuaryRoute) -> Unit = {}
     ) {
@@ -4402,13 +4370,17 @@ class SanctuaryViewModel(
                 showToast("Plugin is not enabled")
                 return@launch
             }
-            val bundle = pluginStore.loadActivePackage(pluginId).getOrElse { err ->
+            val bundle = pluginStore.loadActivePackage(pluginId, hostCompatibilityProfile).getOrElse { err ->
                 refreshPluginsInternal()
                 showToast(err.message ?: "Package quarantined")
                 return@launch
             }
             val currentState = pluginStore.loadInstanceState(pluginId, rec.installationId)
-            val correlationId = "act_${pluginId}_${nodeId}_${System.currentTimeMillis() / 1000L}_${formInputs.hashCode()}"
+            val node = bundle.document.nodes.firstOrNull { it.nodeId == nodeId }
+            val capName = node?.capabilityRequired
+                ?: PluginNodeType.fromId(node?.type.orEmpty())?.requiredCapabilityDefault
+                ?: PluginCapability.PLUGIN_STORAGE.id
+            val correlationId = "act_${pluginId}_${nodeId}_${java.util.UUID.randomUUID()}"
             val result = PluginInterpreter.executeAction(
                 manifest = bundle.manifest,
                 document = bundle.document,
@@ -4420,8 +4392,11 @@ class SanctuaryViewModel(
                     pluginId = pluginId,
                     installationId = rec.installationId,
                     schemaVersion = bundle.manifest.schemaVersion,
-                    capabilityName = PluginCapability.PLUGIN_STATE_READ_WRITE.id,
+                    capabilityName = capName,
                     correlationId = correlationId,
+                    nowEpochMs = System.currentTimeMillis(),
+                    targetRecordId = targetRecordId,
+                    confirmed = confirmed,
                     cancelled = cancelled
                 ),
                 hostProfile = hostCompatibilityProfile
@@ -4430,31 +4405,17 @@ class SanctuaryViewModel(
                 showToast(result.reason)
                 return@launch
             }
-            pluginStore.saveInstanceState(result.nextState).onFailure { quotaErr ->
+            pluginStore.saveInstanceState(result.nextState, hostCompatibilityProfile).onFailure { quotaErr ->
                 showToast(quotaErr.message ?: "Plugin storage quota reached")
                 return@launch
             }
-            result.hostIntents.forEach { intent ->
-                when (intent) {
-                    is HostMediatedIntent.LogPracticeCheckIn -> {
-                        saveJournalEntry(
-                            text = "[Plugin ${intent.pluginId}] ${intent.title}: ${intent.note}",
-                            mood = 4,
-                            tags = listOf("plugin-checkin")
-                        )
-                    }
-                    is HostMediatedIntent.NavigateToRoute -> {
-                        val route = SanctuaryRoute.entries.firstOrNull { it.route == intent.route }
-                        if (route != null) {
-                            withContext(Dispatchers.Main) {
-                                onNavigateRoute(route)
-                            }
-                        }
-                    }
-                }
-            }
             refreshPluginsInternal()
-            showToast(if (result.status == "duplicate") "Already saved" else "Plugin action saved cleanly")
+            val msg = when {
+                result.status == "duplicate" -> "Already saved"
+                node?.type == PluginNodeType.DELETE_RECORD.id -> "Deleted from plugin storage"
+                else -> "Saved in plugin storage"
+            }
+            showToast(msg)
         }
     }
 
@@ -4489,7 +4450,7 @@ class SanctuaryViewModel(
     fun startNewEditorDraft() {
         _pluginEditorSession.value = PluginVisualEditorEngine.startSession(
             PluginVisualEditorEngine.createDefaultDraft(
-                pluginId = "custom.addon.${System.currentTimeMillis() % 10000L}",
+                pluginId = "org.cairn.custom.addon.${System.currentTimeMillis() % 10000L}",
                 displayName = "New Custom Add-On"
             )
         )
@@ -4601,7 +4562,6 @@ class SanctuaryViewModel(
         val report = PluginVisualEditorEngine.simulate(
             draft = draft,
             preset = preset,
-            hostSnapshot = buildHostReadSnapshot(),
             hostProfile = hostCompatibilityProfile
         )
         _pluginSimulationReport.value = report

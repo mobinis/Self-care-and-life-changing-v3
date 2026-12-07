@@ -4,37 +4,50 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
+import java.nio.file.Files
 import java.security.MessageDigest
+import java.time.Instant
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /**
- * Cairn Offline Declarative Plugin Platform (v1) & Visual Drag-and-Drop Engine.
+ * Cairn Offline Declarative Plugin Platform (v1) & Visual Builder Engine.
  *
- * Strictly additive & offline:
- * - Zero APK/DEX/JAR/SO/JNI/reflection/shell/WebView/network execution.
- * - Zero mutations to Room v4 (`AppDatabase`), `STORAGE_VERSION = 25` host vault,
- *   deep-alarm tables/services, `AlarmManager`, DirectBoot, or notification channels.
+ * Strictly additive, offline, and deny-by-default:
+ * - Zero APK/AAB/DEX/JAR/SO/ELF/JNI/reflection/ClassLoader/shell/WebView/JS/network execution.
+ * - Zero access to Room v4 (`AppDatabase`), host JSON vault (`STORAGE_VERSION = 25`),
+ *   AlarmManager, DirectBoot, BootReceiver, HardAlarmActivity, AlarmRingingService,
+ *   protected notification channels, watchdogs, PIN/security, or AndroidManifest identity.
+ * - First implementation allowlist permits ONLY:
+ *   `plugin.metadata`, `plugin.storage`, `plugin.themeTokens`, `plugin.localComputation`.
  */
 object PluginPlatformJson {
     val json: Json = Json {
         ignoreUnknownKeys = false
         encodeDefaults = true
         prettyPrint = true
+        isLenient = false
+    }
+
+    val compactJson: Json = Json {
+        ignoreUnknownKeys = false
+        encodeDefaults = true
+        prettyPrint = false
         isLenient = false
     }
 
@@ -49,15 +62,17 @@ object PluginPlatformJson {
 @Serializable
 data class PluginQuotas(
     val maxPackageBytes: Int = 262_144,
-    val maxFileCount: Int = 24,
+    val maxFileCount: Int = 32,
     val maxNodeCount: Int = 48,
     val maxEdgeCount: Int = 64,
     val maxVariableCount: Int = 24,
-    val maxGraphDepth: Int = 12,
+    val maxGraphDepth: Int = 10,
     val maxLoopIterations: Int = 64,
     val maxExecutionMs: Long = 200L,
     val maxInstanceStateBytes: Int = 65_536,
+    val maxRecordsPerCollection: Int = 500,
     val maxPayloadStringChars: Int = 2_000,
+    val maxNoteUnicodeChars: Int = 280,
     val maxZipCompressionRatio: Int = 25
 )
 
@@ -67,43 +82,75 @@ data class HostCompatibilityProfile(
     val hostVersionName: String = "3.5.0",
     val hostVersionCode: Int = 36,
     val pluginApiVersion: Int = 1,
+    val pluginApiSemverRange: String = ">=1.0.0 <2.0.0",
     val supportedPackageSchemaVersions: List<Int> = listOf(1),
     val supportedNodeTypes: List<String> = PluginNodeType.entries.map { it.id },
+    val supportedValueTypes: List<String> = PluginValueType.entries.map { it.id },
     val availableSlots: List<String> = PluginSlotId.entries.map { it.id },
     val availableCapabilities: List<String> = PluginCapability.entries.map { it.id },
+    val deniedCapabilities: List<String> = CapabilityRegistry.explicitlyDeniedCapabilities,
+    val allowedThemeTokens: List<String> = PluginThemeTokenRegistry.allowedTokens,
     val quotas: PluginQuotas = PluginQuotas(),
     val protectedBoundaries: List<String> = ProtectedBoundaryRegistry.protectedSubsystems
 )
 
 object ProtectedBoundaryRegistry {
     val protectedSubsystems: List<String> = listOf(
-        "Room AppDatabase v4 (data/*)",
-        "Host Vault STORAGE_VERSION=25",
-        "AlarmManager & DirectBootAlarmStore",
-        "Alarms/* receivers, services, watchdogs & channels",
-        "PinSecurity & EncryptedVault",
-        "AndroidManifest.xml & signing identity",
-        "BottomNav & Settings security owners"
-    )
-
-    val approvedHostNavigationRoutes: List<String> = listOf(
-        "today",
-        "timeblocking",
-        "growth",
-        "reflect",
-        "insights",
-        "plugins",
-        "settings"
+        "AlarmManager and alarm scheduling (alarms/*)",
+        "Direct Boot storage (DeviceProtectedAlarmStore, DirectBootAlarmCodec)",
+        "Boot/time receivers (BootReceiver, AlarmReceiver)",
+        "Ringing/full-screen alarm services (HardAlarmActivity, AlarmRingingService)",
+        "Protected notification channels (AlarmChannelManager)",
+        "Watchdogs and diagnostics (AlarmWatchdogWorker, DeviceSelfTestRunner)",
+        "PIN/security & keystore cipher (PinSecurity, PinAttemptLimiter, AndroidKeystoreJournalCipher)",
+        "Application ID (io.github.mobinis.cairn), namespace (com.selfcarehero.nativeapp), signing & AndroidManifest.xml",
+        "Host Room AppDatabase v4 (data/*), DataStore & JSON Vault STORAGE_VERSION=25",
+        "Host migrations (1->2->3->4) and host backup/import (BackupEngine, BackupSafManager)"
     )
 
     val forbiddenExtensions: Set<String> = setOf(
-        "apk", "dex", "jar", "so", "dll", "exe", "sh", "bat",
-        "js", "mjs", "cjs", "ts", "html", "htm", "class", "wasm"
+        "apk", "aab", "dex", "jar", "so", "elf", "dll", "exe", "sh", "bat", "cmd",
+        "ps1", "js", "mjs", "cjs", "ts", "tsx", "jsx", "html", "htm", "xhtml",
+        "class", "wasm", "py", "rb", "pl", "php", "kt", "java"
     )
 
     val forbiddenPaths: Set<String> = setOf(
         "androidmanifest.xml",
-        "classes.dex"
+        "classes.dex",
+        "resources.arsc"
+    )
+
+    val forbiddenContentPatterns: List<Regex> = listOf(
+        Regex("https?://", RegexOption.IGNORE_CASE),
+        Regex("wss?://", RegexOption.IGNORE_CASE),
+        Regex("ftp://", RegexOption.IGNORE_CASE),
+        Regex("<script\\b", RegexOption.IGNORE_CASE),
+        Regex("\\bjavascript:", RegexOption.IGNORE_CASE),
+        Regex("\\bRuntime\\.getRuntime\\b"),
+        Regex("\\bProcessBuilder\\b"),
+        Regex("\\bClassLoader\\b"),
+        Regex("\\bSystem\\.loadLibrary\\b"),
+        Regex("\\bAlarmManager\\b"),
+        Regex("\\bDirectBoot", RegexOption.IGNORE_CASE),
+        Regex("\\bWebView\\b")
+    )
+}
+
+object PluginThemeTokenRegistry {
+    val allowedTokens: List<String> = listOf(
+        "surface",
+        "surfaceVariant",
+        "primary",
+        "secondary",
+        "error"
+    )
+
+    val tokenDescriptions: Map<String, String> = linkedMapOf(
+        "surface" to "MaterialTheme.colorScheme.surface card container with onSurface text",
+        "surfaceVariant" to "MaterialTheme.colorScheme.surfaceVariant card container with onSurfaceVariant secondary text",
+        "primary" to "MaterialTheme.colorScheme.primaryContainer emphasis card with primary ink",
+        "secondary" to "MaterialTheme.colorScheme.secondaryContainer ember accent card",
+        "error" to "MaterialTheme.colorScheme.errorContainer validation/error surface with error ink"
     )
 }
 
@@ -117,40 +164,54 @@ enum class PluginLifecycleState(val id: String) {
     UNINSTALLED("uninstalled")
 }
 
-enum class PluginSlotId(val id: String) {
-    TODAY_QUICK_ACTION("today_quick_action"),
-    PLUGIN_DETAIL("plugin_detail")
+/**
+ * First implementation provides strictly ONE host-owned native UI slot.
+ */
+enum class PluginSlotId(val id: String, val label: String, val description: String) {
+    APPROVED_PLUGIN_DETAIL(
+        id = "approved.plugin.detail",
+        label = "Plugin Detail Slot",
+        description = "Host-owned full detail container inside PluginDetailScreen; host owns Scaffold, top bar, back navigation, lock gate, and error boundaries."
+    );
+
+    companion object {
+        fun fromId(id: String): PluginSlotId? = entries.firstOrNull { it.id == id }
+    }
 }
 
+/**
+ * First implementation capability allowlist.
+ * ONLY these 4 capabilities exist in the allowed capability registry.
+ */
 enum class PluginCapability(
     val id: String,
     val title: String,
     val description: String,
     val tier: Int
 ) {
-    PLUGIN_STATE_READ_WRITE(
-        id = "plugin.state.read_write",
-        title = "Isolated Plugin Storage",
-        description = "Read and write private records strictly inside this plugin's own namespace.",
+    PLUGIN_METADATA(
+        id = "plugin.metadata",
+        title = "Read Own Package Metadata",
+        description = "Read this plugin's own declared name, version, description, and schema info.",
         tier = 0
     ),
-    HOST_READ_TODAY_SUMMARY(
-        id = "host.read.today_summary",
-        title = "Read Today Summary (Read-Only)",
-        description = "View aggregate counts (open/done blocks, planned minutes, active systems) without private journal text.",
-        tier = 1
+    PLUGIN_STORAGE(
+        id = "plugin.storage",
+        title = "Isolated Plugin Storage",
+        description = "Create, list, and confirm-delete private records strictly inside this plugin's own storage namespace.",
+        tier = 0
     ),
-    HOST_WRITE_PRACTICE_CHECKIN(
-        id = "host.write.practice_checkin",
-        title = "Host Reflection Check-In",
-        description = "Append an explicit user-triggered check-in reflection note via the host ViewModel.",
-        tier = 2
+    PLUGIN_THEME_TOKENS(
+        id = "plugin.themeTokens",
+        title = "Host Semantic Theme Tokens",
+        description = "Use Cairn Material 3 semantic surface, primary, secondary, and error theme tokens and accessible defaults.",
+        tier = 0
     ),
-    HOST_NAVIGATE_APPROVED_SLOT(
-        id = "host.navigate.approved_slot",
-        title = "Open Approved App Screens",
-        description = "Navigate to approved tabs (Today, Time Blocking, Growth, Reflect, Insights) on tap.",
-        tier = 2
+    PLUGIN_LOCAL_COMPUTATION(
+        id = "plugin.localComputation",
+        title = "Bounded Local Computation",
+        description = "Run deterministic form validation, enum checks, idempotency deduplication, and local variable updates offline.",
+        tier = 0
     );
 
     companion object {
@@ -158,15 +219,122 @@ enum class PluginCapability(
     }
 }
 
-enum class PluginNodeType(val id: String, val label: String) {
-    CARD("card", "Summary Card"),
-    FORM("form", "Input Form"),
-    LIST("list", "Entries List"),
-    STATE_WRITE("state_write", "Write Plugin Record"),
-    VARIABLE_SET("variable_set", "Set Variable"),
-    HOST_ACTION("host_action", "Host Reflection Check-In"),
-    NAVIGATE("navigate", "Navigate Approved Route"),
-    CONFIRMATION("confirmation", "Confirm Action");
+object CapabilityRegistry {
+    val allowedCapabilities: List<PluginCapability> = PluginCapability.entries.toList()
+    val allowedIds: Set<String> = allowedCapabilities.map { it.id }.toSet()
+
+    val explicitlyDeniedCapabilities: List<String> = listOf(
+        "host.read.*",
+        "host.write.*",
+        "host.navigate.*",
+        "host.read.today_summary",
+        "host.write.practice_checkin",
+        "host.navigate.approved_slot",
+        "host.alarm.*",
+        "host.reminder.*",
+        "host.notification.*",
+        "host.background.*",
+        "host.network.*",
+        "host.filesystem.*",
+        "host.contacts.*",
+        "host.location.*",
+        "host.microphone.*",
+        "host.camera.*",
+        "host.media.*",
+        "host.direct_boot.*",
+        "host.intent.*",
+        "host.room.*",
+        "host.datastore.*",
+        "host.security.*",
+        "host.identity.*",
+        "host.manifest.*",
+        "host.webview.*",
+        "host.reflection.*"
+    )
+
+    fun isExplicitlyDenied(capabilityId: String): Boolean {
+        if (capabilityId in allowedIds) return false
+        if (capabilityId in explicitlyDeniedCapabilities) return true
+        return explicitlyDeniedCapabilities.any { pattern ->
+            pattern.endsWith(".*") && capabilityId.startsWith(pattern.removeSuffix("*"))
+        }
+    }
+}
+
+data class BrokerAuthorizationResult(
+    val allowed: Boolean,
+    val capability: String,
+    val reason: String
+)
+
+/**
+ * Deny-by-default capability broker enforced before staging activation, rendering, and action execution.
+ */
+object PluginCapabilityBroker {
+    fun authorize(
+        manifest: PluginManifest,
+        approvedCapabilities: Set<String>,
+        requiredCapability: String?
+    ): BrokerAuthorizationResult {
+        if (requiredCapability.isNullOrBlank()) {
+            return BrokerAuthorizationResult(
+                allowed = false,
+                capability = "",
+                reason = "Deny-by-default: missing required capability declaration."
+            )
+        }
+        if (CapabilityRegistry.isExplicitlyDenied(requiredCapability) ||
+            PluginCapability.fromId(requiredCapability) == null
+        ) {
+            return BrokerAuthorizationResult(
+                allowed = false,
+                capability = requiredCapability,
+                reason = "Capability '$requiredCapability' is denied by host security policy."
+            )
+        }
+        if (requiredCapability !in manifest.requestedCapabilities) {
+            return BrokerAuthorizationResult(
+                allowed = false,
+                capability = requiredCapability,
+                reason = "Capability '$requiredCapability' was not declared in manifest.requestedCapabilities."
+            )
+        }
+        if (requiredCapability !in approvedCapabilities) {
+            return BrokerAuthorizationResult(
+                allowed = false,
+                capability = requiredCapability,
+                reason = "Permission '$requiredCapability' has not been granted by user."
+            )
+        }
+        return BrokerAuthorizationResult(
+            allowed = true,
+            capability = requiredCapability,
+            reason = "Authorized by host capability broker."
+        )
+    }
+
+    fun filterSafeGrantSet(
+        manifest: PluginManifest,
+        userApprovedCapabilities: Collection<String>
+    ): List<String> {
+        return userApprovedCapabilities
+            .filter { cap ->
+                PluginCapability.fromId(cap) != null &&
+                    !CapabilityRegistry.isExplicitlyDenied(cap) &&
+                    cap in manifest.requestedCapabilities
+            }
+            .distinct()
+    }
+}
+
+enum class PluginNodeType(val id: String, val label: String, val requiredCapabilityDefault: String?) {
+    CARD("card", "Summary Card", PluginCapability.PLUGIN_METADATA.id),
+    FORM("form", "Input Form", PluginCapability.PLUGIN_STORAGE.id),
+    RECORD_LIST("record_list", "Recent Records List", PluginCapability.PLUGIN_STORAGE.id),
+    STATE_WRITE("state_write", "Write Plugin Record", PluginCapability.PLUGIN_STORAGE.id),
+    DELETE_RECORD("delete_record", "Delete Plugin Record (Confirmed)", PluginCapability.PLUGIN_STORAGE.id),
+    VARIABLE_SET("variable_set", "Set Local Variable", PluginCapability.PLUGIN_LOCAL_COMPUTATION.id),
+    CONFIRMATION("confirmation", "Confirm Step", PluginCapability.PLUGIN_LOCAL_COMPUTATION.id);
 
     companion object {
         fun fromId(id: String): PluginNodeType? = entries.firstOrNull { it.id == id }
@@ -175,9 +343,12 @@ enum class PluginNodeType(val id: String, val label: String) {
 
 enum class PluginValueType(val id: String) {
     TEXT("text"),
-    NUMBER("number"),
+    ENUM("enum"),
     BOOLEAN("boolean"),
-    DURATION_MINUTES("duration_minutes");
+    NUMBER("number"),
+    DURATION_MINUTES("duration_minutes"),
+    UTC_TIMESTAMP("utc_timestamp"),
+    RECORD_LIST("record_list");
 
     companion object {
         fun fromId(id: String): PluginValueType? = entries.firstOrNull { it.id == id }
@@ -195,11 +366,19 @@ enum class UninstallDataPolicy {
 }
 
 enum class PluginSimulationPreset(val label: String) {
-    LOW_ENERGY_EMPTY("Low-Energy / Empty"),
-    BUSY_TODAY("Busy Today (4 blocks)"),
+    EMPTY_OFFLINE("Empty Offline"),
+    SAVED_RECORD("Saved Calm Record"),
     MISSING_PERMISSIONS("Denied Permissions"),
-    BOUNDARY_TEST("Boundary / Quota Check")
+    BOUNDARY_QUOTA("Quota / Length Check")
 }
+
+@Serializable
+data class PluginStorageSpec(
+    val namespace: String = "",
+    val schemaVersion: Int = 1,
+    val quotaBytes: Int = 65_536,
+    val retention: String = "user-controlled"
+)
 
 @Serializable
 data class PluginManifest(
@@ -213,13 +392,25 @@ data class PluginManifest(
     val author: String = "",
     val license: String = "MIT",
     val provenance: String = "local_unsigned_dev",
+    val signatureStatus: String = "UNSIGNED_DEVELOPMENT_HUMAN_REVIEW_REQUIRED",
     val iconName: String = "extension",
     val minHostVersionCode: Int = 36,
     val maxHostVersionCode: Int = 999,
-    val targetSlots: List<String> = listOf(PluginSlotId.PLUGIN_DETAIL.id),
-    val requestedCapabilities: List<String> = emptyList(),
+    val targetSlots: List<String> = listOf(PluginSlotId.APPROVED_PLUGIN_DETAIL.id),
+    val requestedCapabilities: List<String> = listOf(
+        PluginCapability.PLUGIN_METADATA.id,
+        PluginCapability.PLUGIN_STORAGE.id,
+        PluginCapability.PLUGIN_THEME_TOKENS.id,
+        PluginCapability.PLUGIN_LOCAL_COMPUTATION.id
+    ),
+    val networkAllowed: Boolean = false,
+    val alarmsAllowed: Boolean = false,
+    val notificationsAllowed: Boolean = false,
+    val backgroundWorkAllowed: Boolean = false,
+    val storage: PluginStorageSpec = PluginStorageSpec(),
     val entryDocument: String = "document.json",
     val integrityFile: String = "SHA256SUMS.json",
+    val assets: List<String> = emptyList(),
     val localizationKeys: Map<String, String> = emptyMap(),
     val dataSchemaVersion: Int = 1,
     val migrations: List<String> = emptyList()
@@ -232,6 +423,8 @@ data class PluginVariableDef(
     val type: String = PluginValueType.TEXT.id,
     val defaultValue: String = "",
     val required: Boolean = false,
+    val enumOptions: List<String> = emptyList(),
+    val maxLength: Int? = null,
     val minNumber: Double? = null,
     val maxNumber: Double? = null
 )
@@ -243,6 +436,8 @@ data class PluginFieldDef(
     val targetVariable: String,
     val valueType: String = PluginValueType.TEXT.id,
     val required: Boolean = false,
+    val enumOptions: List<String> = emptyList(),
+    val maxLength: Int? = null,
     val placeholder: String = "",
     val accessibilityHint: String = ""
 )
@@ -250,7 +445,7 @@ data class PluginFieldDef(
 @Serializable
 data class PluginVisibilityCondition(
     val variableKey: String,
-    val operator: String = "equals",
+    val operator: String = "equals", // "equals" | "not_equals" | "non_empty"
     val expectedValue: String = ""
 )
 
@@ -264,10 +459,12 @@ data class PluginNodeDef(
     val themeToken: String = "surface",
     val actionLabel: String = "",
     val capabilityRequired: String? = null,
-    val listVariable: String? = null,
+    val recordCollection: String? = null,
     val targetVariable: String? = null,
     val targetValue: String? = null,
-    val targetRoute: String? = null,
+    val requiresConfirmation: Boolean = false,
+    val confirmationPrompt: String = "",
+    val emptyStateMessage: String = "No saved entries yet.",
     val visibilityCondition: PluginVisibilityCondition? = null,
     val fields: List<PluginFieldDef> = emptyList(),
     val accessibilityLabel: String = ""
@@ -311,7 +508,8 @@ data class InstalledPluginRecord(
     val previousVersionCode: Int? = null,
     val lifecycleState: String = PluginLifecycleState.INSTALLED.id,
     val provenance: String = "local_unsigned_dev",
-    val targetSlots: List<String> = emptyList(),
+    val signatureStatus: String = "UNSIGNED_DEVELOPMENT_HUMAN_REVIEW_REQUIRED",
+    val targetSlots: List<String> = listOf(PluginSlotId.APPROVED_PLUGIN_DETAIL.id),
     val approvedCapabilities: List<String> = emptyList(),
     val manifestSha256: String = "",
     val installedAtEpochMs: Long = 0L,
@@ -327,12 +525,25 @@ data class PluginRegistryEnvelope(
 )
 
 @Serializable
+data class PluginRecordItem(
+    val id: String,
+    val pluginId: String,
+    val schemaVersion: Int = 1,
+    val fields: Map<String, String> = emptyMap(),
+    val summary: String = "",
+    val createdAt: String,
+    val updatedAt: String,
+    val idempotencyKey: String
+)
+
+@Serializable
 data class PluginInstanceState(
     val pluginId: String,
     val installationId: String,
     val dataSchemaVersion: Int = 1,
     val values: Map<String, String> = emptyMap(),
     val lists: Map<String, List<String>> = emptyMap(),
+    val records: Map<String, List<PluginRecordItem>> = emptyMap(),
     val processedCorrelationIds: List<String> = emptyList(),
     val updatedAtEpochMs: Long = 0L
 )
@@ -357,18 +568,6 @@ data class PluginValidationReport(
 )
 
 @Serializable
-data class HostReadSnapshot(
-    val todayDateStr: String,
-    val openBlocksCount: Int = 0,
-    val completedBlocksCount: Int = 0,
-    val plannedMinutes: Int = 0,
-    val activeSystemsCount: Int = 0,
-    val activeHabitsCount: Int = 0,
-    val activePillarsCount: Int = 0,
-    val isOffline: Boolean = true
-)
-
-@Serializable
 data class PluginRenderedNode(
     val node: PluginNodeDef,
     val resolvedTitle: String,
@@ -380,7 +579,7 @@ data class PluginRenderResult(
     val ok: Boolean,
     val visibleNodes: List<PluginRenderedNode> = emptyList(),
     val resolvedVariables: Map<String, String> = emptyMap(),
-    val listItems: Map<String, List<String>> = emptyMap(),
+    val recordCollections: Map<String, List<PluginRecordItem>> = emptyMap(),
     val errorMessage: String? = null
 )
 
@@ -390,26 +589,16 @@ data class PluginActionExecutionContext(
     val schemaVersion: Int,
     val capabilityName: String,
     val correlationId: String,
+    val nowEpochMs: Long = System.currentTimeMillis(),
+    val targetRecordId: String? = null,
+    val confirmed: Boolean = false,
     val cancelled: Boolean = false
 )
-
-sealed class HostMediatedIntent {
-    data class LogPracticeCheckIn(
-        val pluginId: String,
-        val title: String,
-        val note: String
-    ) : HostMediatedIntent()
-
-    data class NavigateToRoute(
-        val route: String
-    ) : HostMediatedIntent()
-}
 
 data class PluginExecutionResult(
     val status: String, // "applied" | "duplicate" | "rejected" | "cancelled"
     val reason: String = "",
-    val nextState: PluginInstanceState,
-    val hostIntents: List<HostMediatedIntent> = emptyList()
+    val nextState: PluginInstanceState
 )
 
 @Serializable
@@ -419,11 +608,13 @@ data class EditorDraftDocument(
     val displayName: String,
     val description: String,
     val version: String = "1.0.0",
-    val targetSlots: List<String> = listOf(
-        PluginSlotId.TODAY_QUICK_ACTION.id,
-        PluginSlotId.PLUGIN_DETAIL.id
+    val targetSlots: List<String> = listOf(PluginSlotId.APPROVED_PLUGIN_DETAIL.id),
+    val requestedCapabilities: List<String> = listOf(
+        PluginCapability.PLUGIN_METADATA.id,
+        PluginCapability.PLUGIN_STORAGE.id,
+        PluginCapability.PLUGIN_THEME_TOKENS.id,
+        PluginCapability.PLUGIN_LOCAL_COMPUTATION.id
     ),
-    val requestedCapabilities: List<String> = listOf(PluginCapability.PLUGIN_STATE_READ_WRITE.id),
     val document: PluginDocument = PluginDocument(),
     val updatedAtEpochMs: Long = 0L
 )
@@ -438,7 +629,7 @@ data class PluginPaletteItem(
     val defaultBody: String,
     val defaultActionLabel: String = "",
     val capabilityRequired: String? = null,
-    val defaultRoute: String? = null
+    val defaultCollection: String? = null
 )
 
 data class PluginStarterTemplate(
@@ -467,8 +658,130 @@ data class PluginSimulationReport(
     val validationIssues: List<PluginValidationIssue>
 )
 
+internal object PluginJsonStrictScanner {
+    fun findDuplicateKey(jsonText: String): String? {
+        var idx = 0
+        val len = jsonText.length
+
+        fun skipWs() {
+            while (idx < len && jsonText[idx].isWhitespace()) idx++
+        }
+
+        fun readString(): String? {
+            if (idx >= len || jsonText[idx] != '\u0022') return null
+            idx++
+            val sb = StringBuilder()
+            while (idx < len) {
+                val ch = jsonText[idx++]
+                if (ch == '\u0022') return sb.toString()
+                if (ch == '\\') {
+                    if (idx >= len) return null
+                    val esc = jsonText[idx++]
+                    when (esc) {
+                        '\u0022', '\\', '/' -> sb.append(esc)
+                        'b' -> sb.append('\b')
+                        'f' -> sb.append('\u000C')
+                        'n' -> sb.append('\n')
+                        'r' -> sb.append('\r')
+                        't' -> sb.append('\t')
+                        'u' -> {
+                            if (idx + 4 > len) return null
+                            val hex = jsonText.substring(idx, idx + 4)
+                            idx += 4
+                            val code = hex.toIntOrNull(16) ?: return null
+                            sb.append(code.toChar())
+                        }
+                        else -> sb.append(esc)
+                    }
+                } else {
+                    sb.append(ch)
+                }
+            }
+            return null
+        }
+
+        fun scanValue(): String? {
+            skipWs()
+            if (idx >= len) return null
+            return when (val ch = jsonText[idx]) {
+                '{' -> {
+                    idx++
+                    val keys = HashSet<String>()
+                    skipWs()
+                    if (idx < len && jsonText[idx] == '}') {
+                        idx++
+                        return null
+                    }
+                    while (idx < len) {
+                        skipWs()
+                        val key = readString() ?: return null
+                        if (!keys.add(key)) {
+                            return key
+                        }
+                        skipWs()
+                        if (idx >= len || jsonText[idx] != ':') return null
+                        idx++
+                        val dup = scanValue()
+                        if (dup != null) return dup
+                        skipWs()
+                        if (idx >= len) return null
+                        if (jsonText[idx] == ',') {
+                            idx++
+                        } else if (jsonText[idx] == '}') {
+                            idx++
+                            return null
+                        } else {
+                            return null
+                        }
+                    }
+                    null
+                }
+                '[' -> {
+                    idx++
+                    skipWs()
+                    if (idx < len && jsonText[idx] == ']') {
+                        idx++
+                        return null
+                    }
+                    while (idx < len) {
+                        val dup = scanValue()
+                        if (dup != null) return dup
+                        skipWs()
+                        if (idx >= len) return null
+                        if (jsonText[idx] == ',') {
+                            idx++
+                        } else if (jsonText[idx] == ']') {
+                            idx++
+                            return null
+                        } else {
+                            return null
+                        }
+                    }
+                    null
+                }
+                '\u0022' -> {
+                    readString()
+                    null
+                }
+                else -> {
+                    if (ch == '-' || ch.isDigit() || ch == 't' || ch == 'f' || ch == 'n') {
+                        while (idx < len && jsonText[idx] !in charArrayOf(',', '}', ']', ' ', '\t', '\r', '\n')) {
+                            idx++
+                        }
+                    } else {
+                        idx++
+                    }
+                    null
+                }
+            }
+        }
+
+        return scanValue()
+    }
+}
+
 internal object PluginCryptoAndPath {
-    private val pluginIdRegex = Regex("^[a-z0-9]+(\\.[a-z0-9_]+){1,7}$")
+    private val pluginIdRegex = Regex("^[a-z0-9]+(\\.[a-z0-9_-]+){1,7}$")
     private val semverRegex = Regex("^\\d+\\.\\d+\\.\\d+$")
     private val varKeyRegex = Regex("^[a-z][a-z0-9_]{0,39}$")
 
@@ -483,10 +796,9 @@ internal object PluginCryptoAndPath {
 
     fun normalizeRelativePath(raw: String): String? {
         if (raw.isBlank() || raw.contains('\\') || raw.contains('\u0000')) return null
-        val trimmed = raw.trimStart('/')
         if (raw.startsWith("/")) return null
-        val parts = trimmed.split('/')
-        if (parts.any { it.isEmpty() || it == "." || it == ".." }) return null
+        val parts = raw.split('/')
+        if (parts.any { it.isEmpty() || it == "." || it == ".." || it.startsWith(".") }) return null
         return parts.joinToString("/")
     }
 
@@ -497,15 +809,115 @@ internal object PluginCryptoAndPath {
         return ext.isNotEmpty() && ext in ProtectedBoundaryRegistry.forbiddenExtensions
     }
 
+    fun hasBinaryMagicHeader(bytes: ByteArray): Boolean {
+        if (bytes.size >= 4) {
+            // ELF
+            if (bytes[0] == 0x7F.toByte() && bytes[1] == 'E'.code.toByte() && bytes[2] == 'L'.code.toByte() && bytes[3] == 'F'.code.toByte()) return true
+            // DEX
+            if (bytes[0] == 'd'.code.toByte() && bytes[1] == 'e'.code.toByte() && bytes[2] == 'x'.code.toByte() && bytes[3] == '\n'.code.toByte()) return true
+            // Embedded ZIP/JAR/APK/AAB
+            if (bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte() && bytes[2] == 0x03.toByte() && bytes[3] == 0x04.toByte()) return true
+        }
+        return false
+    }
+
+    fun hasForbiddenScriptOrNetworkContent(text: String): String? {
+        for (pattern in ProtectedBoundaryRegistry.forbiddenContentPatterns) {
+            if (pattern.containsMatchIn(text)) {
+                return pattern.pattern
+            }
+        }
+        return null
+    }
+
+    fun isSafeSvgAsset(bytes: ByteArray): Boolean {
+        val text = decodeUtf8Strict(bytes) ?: return false
+        val trimmed = text.trim()
+        if (!trimmed.contains("<svg", ignoreCase = true)) return false
+        val lower = trimmed.lowercase()
+            .replace("xmlns=\"http://www.w3.org/2000/svg\"", "")
+            .replace("xmlns='http://www.w3.org/2000/svg'", "")
+        if (lower.contains("<script") || lower.contains("<foreignobject") ||
+            lower.contains("onload=") || lower.contains("onclick=") ||
+            lower.contains("javascript:") || lower.contains("http://") || lower.contains("https://")
+        ) {
+            return false
+        }
+        return true
+    }
+
     fun decodeUtf8Strict(bytes: ByteArray): String? {
         return try {
             val decoder = Charsets.UTF_8.newDecoder()
                 .onMalformedInput(CodingErrorAction.REPORT)
                 .onUnmappableCharacter(CodingErrorAction.REPORT)
-            decoder.decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+            decoder.decode(ByteBuffer.wrap(bytes)).toString()
         } catch (_: CharacterCodingException) {
             null
         }
+    }
+}
+
+internal object PluginZipCentralDirectoryInspector {
+    private const val S_IFLNK = 0xA000
+
+    fun validateZipCentralDirectory(zipBytes: ByteArray): SecurityException? {
+        if (zipBytes.size < 22) return null
+        val buf = ByteBuffer.wrap(zipBytes).order(ByteOrder.LITTLE_ENDIAN)
+        var eocdOffset = -1
+        val minScan = maxOf(0, zipBytes.size - 65_557)
+        for (pos in (zipBytes.size - 22) downTo minScan) {
+            if (zipBytes[pos] == 0x50.toByte() &&
+                zipBytes[pos + 1] == 0x4B.toByte() &&
+                zipBytes[pos + 2] == 0x05.toByte() &&
+                zipBytes[pos + 3] == 0x06.toByte()
+            ) {
+                eocdOffset = pos
+                break
+            }
+        }
+        val cdStart = if (eocdOffset >= 0) buf.getInt(eocdOffset + 16) else 0
+        val cdSize = if (eocdOffset >= 0) buf.getInt(eocdOffset + 12) else zipBytes.size
+        if (cdStart < 0 || cdSize < 0 || cdStart.toLong() + cdSize.toLong() > zipBytes.size) {
+            return null
+        }
+        val cdEnd = cdStart + cdSize
+        val seenNames = HashSet<String>()
+        var i = cdStart
+        while (i <= cdEnd - 46) {
+            if (zipBytes[i] == 0x50.toByte() &&
+                zipBytes[i + 1] == 0x4B.toByte() &&
+                zipBytes[i + 2] == 0x01.toByte() &&
+                zipBytes[i + 3] == 0x02.toByte()
+            ) {
+                val versionMadeBy = buf.getShort(i + 4).toInt() and 0xFFFF
+                val hostOs = (versionMadeBy ushr 8) and 0xFF
+                val nameLen = buf.getShort(i + 28).toInt() and 0xFFFF
+                val extraLen = buf.getShort(i + 30).toInt() and 0xFFFF
+                val commentLen = buf.getShort(i + 32).toInt() and 0xFFFF
+                val extAttr = buf.getInt(i + 38)
+                val unixMode = (extAttr ushr 16) and 0xFFFF
+                if (unixMode != 0 && (unixMode and 0xF000) == S_IFLNK && (hostOs == 3 || hostOs == 19)) {
+                    return SecurityException("SYMLINK_PROHIBITED: ZIP archive contains a symbolic link entry.")
+                }
+                if ((unixMode and 0xF000) == S_IFLNK) {
+                    return SecurityException("SYMLINK_PROHIBITED: ZIP archive contains a symbolic link attribute.")
+                }
+                val nameStart = i + 46
+                val nameEnd = nameStart + nameLen
+                if (nameEnd > cdEnd) {
+                    return SecurityException("MALFORMED_ZIP: Corrupt central directory header.")
+                }
+                val entryName = String(zipBytes, nameStart, nameLen, Charsets.UTF_8)
+                if (!seenNames.add(entryName)) {
+                    return SecurityException("DUPLICATE_PATH: Duplicate ZIP central directory entry '$entryName'.")
+                }
+                i = nameEnd + extraLen + commentLen
+                continue
+            }
+            i++
+        }
+        return null
     }
 }
 
@@ -532,33 +944,24 @@ object PluginPackageValidator {
             return PluginValidationReport(valid = false, issues = issues)
         }
 
-        // Normalize and strip a single shared root wrapper folder if imported from a zipped directory
         val stripped = stripSingleTopDirectoryIfManifestInside(rawEntries)
 
         for ((rawPath, bytes) in stripped) {
             val norm = PluginCryptoAndPath.normalizeRelativePath(rawPath)
             if (norm == null) {
-                issues += PluginValidationIssue(
-                    "error",
-                    "PATH_TRAVERSAL",
-                    "Unsafe path rejected: $rawPath"
-                )
+                issues += PluginValidationIssue("error", "PATH_TRAVERSAL", "Unsafe or hidden path rejected: $rawPath")
                 return PluginValidationReport(valid = false, issues = issues)
             }
             if (cleanEntries.containsKey(norm)) {
-                issues += PluginValidationIssue(
-                    "error",
-                    "DUPLICATE_PATH",
-                    "Duplicate entry path rejected: $norm"
-                )
+                issues += PluginValidationIssue("error", "DUPLICATE_PATH", "Duplicate entry path rejected: $norm")
                 return PluginValidationReport(valid = false, issues = issues)
             }
             if (PluginCryptoAndPath.isForbiddenArtifactPath(norm)) {
-                issues += PluginValidationIssue(
-                    "error",
-                    "FORBIDDEN_ARTIFACT",
-                    "Executable, script, or protected binary rejected: $norm"
-                )
+                issues += PluginValidationIssue("error", "FORBIDDEN_ARTIFACT", "Executable, script, or protected binary rejected: $norm")
+                return PluginValidationReport(valid = false, issues = issues)
+            }
+            if (PluginCryptoAndPath.hasBinaryMagicHeader(bytes)) {
+                issues += PluginValidationIssue("error", "FORBIDDEN_BINARY_HEADER", "Executable or nested archive signature rejected in $norm")
                 return PluginValidationReport(valid = false, issues = issues)
             }
             totalBytes += bytes.size
@@ -583,6 +986,10 @@ object PluginPackageValidator {
             issues += PluginValidationIssue("error", "INVALID_UTF8", "manifest.json is not valid UTF-8.")
             return PluginValidationReport(valid = false, issues = issues)
         }
+        PluginJsonStrictScanner.findDuplicateKey(manifestText)?.let { dupKey ->
+            issues += PluginValidationIssue("error", "DUPLICATE_JSON_KEY", "Duplicate JSON key '$dupKey' in manifest.json.")
+            return PluginValidationReport(valid = false, issues = issues)
+        }
 
         val manifest = runCatching {
             PluginPlatformJson.json.decodeFromString<PluginManifest>(manifestText)
@@ -596,7 +1003,7 @@ object PluginPackageValidator {
         }
 
         val manifestSha = PluginCryptoAndPath.sha256Hex(manifestBytes)
-        validateManifestCompatibility(manifest, hostProfile, issues)
+        validateManifestCompatibility(manifest, cleanEntries, hostProfile, issues)
 
         val docPath = PluginCryptoAndPath.normalizeRelativePath(manifest.entryDocument)
         if (docPath == null || !cleanEntries.containsKey(docPath)) {
@@ -617,12 +1024,11 @@ object PluginPackageValidator {
         val docText = PluginCryptoAndPath.decodeUtf8Strict(docBytes)
         if (docText == null) {
             issues += PluginValidationIssue("error", "INVALID_UTF8", "$docPath is not valid UTF-8.")
-            return PluginValidationReport(
-                valid = false,
-                manifest = manifest,
-                manifestSha256 = manifestSha,
-                issues = issues
-            )
+            return PluginValidationReport(valid = false, manifest = manifest, manifestSha256 = manifestSha, issues = issues)
+        }
+        PluginJsonStrictScanner.findDuplicateKey(docText)?.let { dupKey ->
+            issues += PluginValidationIssue("error", "DUPLICATE_JSON_KEY", "Duplicate JSON key '$dupKey' in $docPath.")
+            return PluginValidationReport(valid = false, manifest = manifest, manifestSha256 = manifestSha, issues = issues)
         }
 
         val document = runCatching {
@@ -633,28 +1039,34 @@ object PluginPackageValidator {
                 "MALFORMED_DOCUMENT",
                 "Malformed $docPath: ${err.message ?: "parse error"}"
             )
-            return PluginValidationReport(
-                valid = false,
-                manifest = manifest,
-                manifestSha256 = manifestSha,
-                issues = issues
-            )
+            return PluginValidationReport(valid = false, manifest = manifest, manifestSha256 = manifestSha, issues = issues)
         }
 
-        // Verify SHA256SUMS integrity map when present or referenced
         val integrityPath = PluginCryptoAndPath.normalizeRelativePath(manifest.integrityFile)
         if (integrityPath == null) {
             issues += PluginValidationIssue("error", "INVALID_INTEGRITY_PATH", "Unsafe integrityFile path.")
         } else {
             val sumBytes = cleanEntries[integrityPath]
             if (sumBytes == null) {
-                issues += PluginValidationIssue(
-                    "error",
-                    "MISSING_INTEGRITY",
-                    "Integrity file missing: $integrityPath"
-                )
+                issues += PluginValidationIssue("error", "MISSING_INTEGRITY", "Integrity file missing: $integrityPath")
             } else {
                 verifySha256Sums(sumBytes, cleanEntries, integrityPath, issues)
+            }
+        }
+
+        // Validate optional declared assets & reject forbidden script/network patterns in text assets
+        cleanEntries.forEach { (rel, bytes) ->
+            if (rel.endsWith(".svg", ignoreCase = true) && !PluginCryptoAndPath.isSafeSvgAsset(bytes)) {
+                issues += PluginValidationIssue("error", "UNSAFE_SVG_ASSET", "SVG asset '$rel' contains disallowed tags or URLs.")
+            } else if (rel == docPath || rel == "manifest.json") {
+                val utf8 = PluginCryptoAndPath.decodeUtf8Strict(bytes).orEmpty()
+                PluginCryptoAndPath.hasForbiddenScriptOrNetworkContent(utf8)?.let { pattern ->
+                    issues += PluginValidationIssue(
+                        "error",
+                        "FORBIDDEN_CONTENT",
+                        "File '$rel' contains forbidden network/code reference ($pattern)."
+                    )
+                }
             }
         }
 
@@ -662,7 +1074,9 @@ object PluginPackageValidator {
 
         val hasError = issues.any { it.severity == "error" }
         val dataSummary = buildDataEffectSummary(manifest, document)
-        val devWarning = manifest.provenance.isBlank() || manifest.provenance == "local_unsigned_dev"
+        val devWarning = manifest.provenance.isBlank() ||
+            manifest.provenance == "local_unsigned_dev" ||
+            manifest.signatureStatus.contains("UNSIGNED", ignoreCase = true)
         return PluginValidationReport(
             valid = !hasError,
             manifest = manifest,
@@ -692,36 +1106,21 @@ object PluginPackageValidator {
 
     private fun validateManifestCompatibility(
         manifest: PluginManifest,
+        entries: Map<String, ByteArray>,
         hostProfile: HostCompatibilityProfile,
         issues: MutableList<PluginValidationIssue>
     ) {
         if (manifest.schemaVersion !in hostProfile.supportedPackageSchemaVersions) {
-            issues += PluginValidationIssue(
-                "error",
-                "UNSUPPORTED_SCHEMA",
-                "Package schemaVersion=${manifest.schemaVersion} unsupported by host."
-            )
+            issues += PluginValidationIssue("error", "UNSUPPORTED_SCHEMA", "Package schemaVersion=${manifest.schemaVersion} unsupported by host.")
         }
         if (manifest.pluginApiVersion != hostProfile.pluginApiVersion) {
-            issues += PluginValidationIssue(
-                "error",
-                "UNSUPPORTED_API_VERSION",
-                "pluginApiVersion=${manifest.pluginApiVersion} != host API v${hostProfile.pluginApiVersion}."
-            )
+            issues += PluginValidationIssue("error", "UNSUPPORTED_API_VERSION", "pluginApiVersion=${manifest.pluginApiVersion} != host API v${hostProfile.pluginApiVersion}.")
         }
         if (!PluginCryptoAndPath.isValidPluginId(manifest.pluginId)) {
-            issues += PluginValidationIssue(
-                "error",
-                "INVALID_PLUGIN_ID",
-                "pluginId '${manifest.pluginId}' must be lowercase dot-separated identifier."
-            )
+            issues += PluginValidationIssue("error", "INVALID_PLUGIN_ID", "pluginId '${manifest.pluginId}' must be lowercase dot-separated identifier.")
         }
         if (!PluginCryptoAndPath.isValidVersion(manifest.version) || manifest.versionCode < 1) {
-            issues += PluginValidationIssue(
-                "error",
-                "INVALID_VERSION",
-                "Manifest version '${manifest.version}' (code ${manifest.versionCode}) must be semver x.y.z with versionCode >= 1."
-            )
+            issues += PluginValidationIssue("error", "INVALID_VERSION", "Manifest version '${manifest.version}' (code ${manifest.versionCode}) must be semver x.y.z with versionCode >= 1.")
         }
         if (manifest.displayName.isBlank() || manifest.displayName.length > 80) {
             issues += PluginValidationIssue("error", "INVALID_DISPLAY_NAME", "Display name must be 1..80 characters.")
@@ -729,28 +1128,37 @@ object PluginPackageValidator {
         if (hostProfile.hostVersionCode < manifest.minHostVersionCode ||
             hostProfile.hostVersionCode > manifest.maxHostVersionCode
         ) {
-            issues += PluginValidationIssue(
-                "error",
-                "HOST_INCOMPATIBLE",
-                "Host v${hostProfile.hostVersionCode} outside compatible range [${manifest.minHostVersionCode}..${manifest.maxHostVersionCode}]."
-            )
+            issues += PluginValidationIssue("error", "HOST_INCOMPATIBLE", "Host v${hostProfile.hostVersionCode} outside compatible range [${manifest.minHostVersionCode}..${manifest.maxHostVersionCode}].")
+        }
+        if (manifest.networkAllowed || manifest.alarmsAllowed || manifest.notificationsAllowed || manifest.backgroundWorkAllowed) {
+            issues += PluginValidationIssue("error", "DENIED_SUBSYSTEM_REQUEST", "Network, alarms, notifications, and background work must all be false.")
+        }
+        if (manifest.storage.namespace.isNotBlank() && manifest.storage.namespace != manifest.pluginId) {
+            issues += PluginValidationIssue("error", "STORAGE_NAMESPACE_MISMATCH", "storage.namespace '${manifest.storage.namespace}' must match pluginId '${manifest.pluginId}'.")
+        }
+        if (manifest.storage.quotaBytes <= 0 || manifest.storage.quotaBytes > hostProfile.quotas.maxInstanceStateBytes) {
+            issues += PluginValidationIssue("error", "INVALID_STORAGE_QUOTA", "storage.quotaBytes exceeds host ceiling (${hostProfile.quotas.maxInstanceStateBytes}).")
         }
         if (manifest.targetSlots.isEmpty()) {
             issues += PluginValidationIssue("error", "MISSING_SLOTS", "At least one target slot is required.")
         } else {
             manifest.targetSlots.forEach { slot ->
                 if (slot !in hostProfile.availableSlots) {
-                    issues += PluginValidationIssue("error", "UNKNOWN_SLOT", "Unknown target slot: $slot")
+                    issues += PluginValidationIssue("error", "UNKNOWN_SLOT", "Slot '$slot' is outside host allowed slots ${hostProfile.availableSlots}.")
                 }
             }
         }
         manifest.requestedCapabilities.forEach { cap ->
-            if (cap !in hostProfile.availableCapabilities) {
-                issues += PluginValidationIssue(
-                    "error",
-                    "UNKNOWN_CAPABILITY",
-                    "Capability '$cap' is not in host allowlist."
-                )
+            if (CapabilityRegistry.isExplicitlyDenied(cap)) {
+                issues += PluginValidationIssue("error", "CAPABILITY_DENIED", "Capability '$cap' is explicitly denied by host security policy.")
+            } else if (cap !in hostProfile.availableCapabilities) {
+                issues += PluginValidationIssue("error", "UNKNOWN_CAPABILITY", "Capability '$cap' is not in host allowlist.")
+            }
+        }
+        manifest.assets.forEach { assetPath ->
+            val norm = PluginCryptoAndPath.normalizeRelativePath(assetPath)
+            if (norm == null || !entries.containsKey(norm)) {
+                issues += PluginValidationIssue("error", "MISSING_DECLARED_ASSET", "Declared asset missing or unsafe: $assetPath")
             }
         }
     }
@@ -764,6 +1172,10 @@ object PluginPackageValidator {
         val text = PluginCryptoAndPath.decodeUtf8Strict(sumBytes)
         if (text == null) {
             issues += PluginValidationIssue("error", "INVALID_UTF8", "$integrityPath is not valid UTF-8.")
+            return
+        }
+        PluginJsonStrictScanner.findDuplicateKey(text)?.let { dup ->
+            issues += PluginValidationIssue("error", "DUPLICATE_JSON_KEY", "Duplicate JSON key '$dup' in $integrityPath.")
             return
         }
         val obj = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrElse {
@@ -794,11 +1206,7 @@ object PluginPackageValidator {
             .filter { it != integrityPath }
             .forEach { rel ->
                 if (!expectedMap.containsKey(rel)) {
-                    issues += PluginValidationIssue(
-                        "error",
-                        "UNHASHED_FILE",
-                        "Package entry missing from $integrityPath: $rel"
-                    )
+                    issues += PluginValidationIssue("error", "UNHASHED_FILE", "Package entry missing from $integrityPath: $rel")
                 }
             }
     }
@@ -811,11 +1219,7 @@ object PluginPackageValidator {
     ) {
         val quotas = hostProfile.quotas
         if (document.schemaVersion !in hostProfile.supportedPackageSchemaVersions) {
-            issues += PluginValidationIssue(
-                "error",
-                "UNSUPPORTED_DOC_SCHEMA",
-                "Document schemaVersion=${document.schemaVersion} unsupported."
-            )
+            issues += PluginValidationIssue("error", "UNSUPPORTED_DOC_SCHEMA", "Document schemaVersion=${document.schemaVersion} unsupported.")
         }
         if (document.variables.size > quotas.maxVariableCount) {
             issues += PluginValidationIssue("error", "TOO_MANY_VARIABLES", "Variable count exceeds ${quotas.maxVariableCount}.")
@@ -836,8 +1240,11 @@ object PluginPackageValidator {
             } else {
                 variableMap[v.key] = v
             }
-            if (PluginValueType.fromId(v.type) == null) {
+            if (v.type !in hostProfile.supportedValueTypes || PluginValueType.fromId(v.type) == null) {
                 issues += PluginValidationIssue("error", "UNKNOWN_VAR_TYPE", "Unknown type '${v.type}' on ${v.key}.")
+            }
+            if (v.type == PluginValueType.ENUM.id && v.enumOptions.isEmpty()) {
+                issues += PluginValidationIssue("error", "EMPTY_ENUM_OPTIONS", "Enum variable '${v.key}' must declare enumOptions.")
             }
         }
 
@@ -851,13 +1258,9 @@ object PluginPackageValidator {
                 nodeMap[node.nodeId] = node
             }
 
-            if (node.type !in hostProfile.supportedNodeTypes || PluginNodeType.fromId(node.type) == null) {
-                issues += PluginValidationIssue(
-                    "error",
-                    "UNKNOWN_NODE_TYPE",
-                    "Unsupported node type '${node.type}'.",
-                    node.nodeId
-                )
+            val resolvedNodeType = PluginNodeType.fromId(node.type)
+            if (node.type !in hostProfile.supportedNodeTypes || resolvedNodeType == null) {
+                issues += PluginValidationIssue("error", "UNKNOWN_NODE_TYPE", "Unsupported node type '${node.type}'.", node.nodeId)
             }
             if (node.title.isBlank()) {
                 issues += PluginValidationIssue("error", "EMPTY_NODE_TITLE", "Block '${node.nodeId}' must have a title.", node.nodeId)
@@ -865,50 +1268,56 @@ object PluginPackageValidator {
             if (node.title.length + node.body.length > quotas.maxPayloadStringChars) {
                 issues += PluginValidationIssue("error", "NODE_TEXT_TOO_LARGE", "Block text exceeds character budget.", node.nodeId)
             }
-            node.capabilityRequired?.let { req ->
-                if (req !in hostProfile.availableCapabilities) {
-                    issues += PluginValidationIssue("error", "UNKNOWN_CAPABILITY", "Node requires unknown capability '$req'.", node.nodeId)
-                } else if (req !in manifest.requestedCapabilities) {
+            if (node.themeToken !in hostProfile.allowedThemeTokens) {
+                issues += PluginValidationIssue("error", "UNKNOWN_THEME_TOKEN", "Theme token '${node.themeToken}' is not in host semantic token catalog.", node.nodeId)
+            } else if (node.themeToken != "surface" && PluginCapability.PLUGIN_THEME_TOKENS.id !in manifest.requestedCapabilities) {
+                issues += PluginValidationIssue("error", "CAPABILITY_MISMATCH", "Node '${node.nodeId}' uses themeToken '${node.themeToken}' without declaring '${PluginCapability.PLUGIN_THEME_TOKENS.id}'.", node.nodeId)
+            }
+
+            val effectiveRequiredCap = node.capabilityRequired ?: resolvedNodeType?.requiredCapabilityDefault
+            if (effectiveRequiredCap != null) {
+                if (CapabilityRegistry.isExplicitlyDenied(effectiveRequiredCap) ||
+                    effectiveRequiredCap !in hostProfile.availableCapabilities
+                ) {
+                    issues += PluginValidationIssue("error", "CAPABILITY_DENIED", "Node requires denied/unknown capability '$effectiveRequiredCap'.", node.nodeId)
+                } else if (effectiveRequiredCap !in manifest.requestedCapabilities) {
                     issues += PluginValidationIssue(
                         "error",
-                        "UNDECLARED_CAPABILITY",
-                        "Node '${node.nodeId}' uses '$req' without declaring it in manifest.requestedCapabilities.",
+                        "CAPABILITY_MISMATCH",
+                        "Node '${node.nodeId}' (${node.type}) requires '$effectiveRequiredCap' without declaring it in manifest.requestedCapabilities.",
                         node.nodeId
                     )
                 }
             }
-            if (node.type == PluginNodeType.NAVIGATE.id) {
-                val route = node.targetRoute.orEmpty()
-                if (route !in ProtectedBoundaryRegistry.approvedHostNavigationRoutes) {
-                    issues += PluginValidationIssue(
-                        "error",
-                        "DISALLOWED_NAV_ROUTE",
-                        "Navigate block route '$route' is outside approved host routes.",
-                        node.nodeId
-                    )
+
+            if (node.type in setOf(PluginNodeType.FORM.id, PluginNodeType.RECORD_LIST.id, PluginNodeType.DELETE_RECORD.id) &&
+                node.recordCollection.isNullOrBlank()
+            ) {
+                issues += PluginValidationIssue("error", "MISSING_RECORD_COLLECTION", "Node '${node.nodeId}' (${node.type}) must declare recordCollection.", node.nodeId)
+            }
+
+            node.visibilityCondition?.let { vc ->
+                if (!variableMap.containsKey(vc.variableKey)) {
+                    issues += PluginValidationIssue("error", "UNKNOWN_CONDITION_VAR", "Visibility condition references unknown variable '${vc.variableKey}'.", node.nodeId)
+                }
+                if (vc.operator !in setOf("equals", "not_equals", "non_empty")) {
+                    issues += PluginValidationIssue("error", "UNKNOWN_CONDITION_OPERATOR", "Unknown condition operator '${vc.operator}'.", node.nodeId)
                 }
             }
+
             node.fields.forEach { f ->
                 val declaredVar = variableMap[f.targetVariable]
                 if (declaredVar == null) {
-                    issues += PluginValidationIssue(
-                        "error",
-                        "UNKNOWN_FIELD_VAR",
-                        "Field '${f.label}' targets undeclared variable '${f.targetVariable}'.",
-                        node.nodeId
-                    )
+                    issues += PluginValidationIssue("error", "UNKNOWN_FIELD_VAR", "Field '${f.label}' targets undeclared variable '${f.targetVariable}'.", node.nodeId)
                 } else if (declaredVar.type != f.valueType) {
-                    issues += PluginValidationIssue(
-                        "error",
-                        "FIELD_TYPE_MISMATCH",
-                        "Field '${f.label}' type '${f.valueType}' mismatches variable '${f.targetVariable}' type '${declaredVar.type}'.",
-                        node.nodeId
-                    )
+                    issues += PluginValidationIssue("error", "FIELD_TYPE_MISMATCH", "Field '${f.label}' type '${f.valueType}' mismatches variable '${f.targetVariable}' type '${declaredVar.type}'.", node.nodeId)
+                }
+                if (f.valueType == PluginValueType.ENUM.id && f.enumOptions.isEmpty() && declaredVar?.enumOptions.isNullOrEmpty()) {
+                    issues += PluginValidationIssue("error", "EMPTY_ENUM_OPTIONS", "Enum field '${f.label}' must define allowed options.", node.nodeId)
                 }
             }
         }
 
-        // Connection validation & cycle detection (fail closed on recursion/cycles or port type mismatch)
         val edgeIds = hashSetOf<String>()
         val adjacency = linkedMapOf<String, MutableList<String>>()
         document.connections.forEach { edge ->
@@ -918,12 +1327,7 @@ object PluginPackageValidator {
             val src = nodeMap[edge.fromNodeId]
             val dst = nodeMap[edge.toNodeId]
             if (src == null || dst == null) {
-                issues += PluginValidationIssue(
-                    "error",
-                    "BROKEN_CONNECTION",
-                    "Connection '${edge.edgeId}' references missing node.",
-                    edge.fromNodeId
-                )
+                issues += PluginValidationIssue("error", "BROKEN_CONNECTION", "Connection '${edge.edgeId}' references missing node.", edge.fromNodeId)
             } else {
                 if (edge.fromNodeId == edge.toNodeId) {
                     issues += PluginValidationIssue("error", "SELF_LOOP", "Self-loop rejected on '${edge.fromNodeId}'.", edge.fromNodeId)
@@ -933,12 +1337,7 @@ object PluginPackageValidator {
                 }
                 val dstVar = dst.targetVariable?.let { variableMap[it] }
                 if (dstVar != null && dstVar.type != edge.dataType) {
-                    issues += PluginValidationIssue(
-                        "error",
-                        "PORT_TYPE_MISMATCH",
-                        "Connection '${edge.edgeId}' sends '${edge.dataType}' into '${dst.nodeId}' expecting '${dstVar.type}'.",
-                        dst.nodeId
-                    )
+                    issues += PluginValidationIssue("error", "PORT_TYPE_MISMATCH", "Connection '${edge.edgeId}' sends '${edge.dataType}' into '${dst.nodeId}' expecting '${dstVar.type}'.", dst.nodeId)
                 }
                 adjacency.getOrPut(edge.fromNodeId) { mutableListOf() }.add(edge.toNodeId)
             }
@@ -946,11 +1345,16 @@ object PluginPackageValidator {
 
         if (hasDirectedCycle(nodeMap.keys, adjacency)) {
             issues += PluginValidationIssue("error", "GRAPH_CYCLE_PROHIBITED", "Cyclic graph connections are forbidden (DAG only).")
+        } else {
+            val depth = computeMaxDagDepth(nodeMap.keys, adjacency)
+            if (depth > quotas.maxGraphDepth) {
+                issues += PluginValidationIssue("error", "GRAPH_DEPTH_EXCEEDED", "Graph depth ($depth) exceeds maxGraphDepth=${quotas.maxGraphDepth}.")
+            }
         }
     }
 
     private fun hasDirectedCycle(nodes: Set<String>, adjacency: Map<String, List<String>>): Boolean {
-        val state = hashMapOf<String, Int>() // 0=unvisited, 1=visiting, 2=visited
+        val state = hashMapOf<String, Int>()
         fun dfs(u: String): Boolean {
             state[u] = 1
             for (v in adjacency[u].orEmpty()) {
@@ -964,12 +1368,24 @@ object PluginPackageValidator {
         return nodes.any { (state[it] ?: 0) == 0 && dfs(it) }
     }
 
+    private fun computeMaxDagDepth(nodes: Set<String>, adjacency: Map<String, List<String>>): Int {
+        if (nodes.isEmpty()) return 0
+        val memo = hashMapOf<String, Int>()
+        fun depthFrom(u: String): Int {
+            memo[u]?.let { return it }
+            val next = adjacency[u].orEmpty()
+            val d = if (next.isEmpty()) 1 else 1 + next.maxOf { depthFrom(it) }
+            memo[u] = d
+            return d
+        }
+        return nodes.maxOf { depthFrom(it) }
+    }
+
     private fun buildDataEffectSummary(manifest: PluginManifest, document: PluginDocument): String {
         val writeNodes = document.nodes.count {
-            it.type in setOf(PluginNodeType.FORM.id, PluginNodeType.STATE_WRITE.id, PluginNodeType.VARIABLE_SET.id)
+            it.type in setOf(PluginNodeType.FORM.id, PluginNodeType.STATE_WRITE.id, PluginNodeType.DELETE_RECORD.id)
         }
-        val hostActions = document.nodes.count { it.type == PluginNodeType.HOST_ACTION.id }
-        return "Isolated storage: ${writeNodes} write block(s); Host reflection actions: $hostActions; Capabilities: ${manifest.requestedCapabilities.joinToString().ifBlank { "none" }}."
+        return "Isolated plugin storage only (${manifest.pluginId}); $writeNodes record action block(s); host data read/written: none; capabilities: ${manifest.requestedCapabilities.joinToString().ifBlank { "none" }}."
     }
 }
 
@@ -981,6 +1397,9 @@ object PluginImporter {
         val quotas = hostProfile.quotas
         if (zipBytes.size > quotas.maxPackageBytes * 2) {
             return Result.failure(SecurityException("ZIP archive exceeds maximum allowed byte budget."))
+        }
+        PluginZipCentralDirectoryInspector.validateZipCentralDirectory(zipBytes)?.let { secErr ->
+            return Result.failure(secErr)
         }
         val entries = linkedMapOf<String, ByteArray>()
         var totalUncompressed = 0L
@@ -995,7 +1414,7 @@ object PluginImporter {
                             throw SecurityException("ZIP entry count exceeds ${quotas.maxFileCount}.")
                         }
                         val norm = PluginCryptoAndPath.normalizeRelativePath(name)
-                            ?: throw SecurityException("Unsafe ZIP path rejected: $name")
+                            ?: throw SecurityException("Unsafe or hidden ZIP path rejected: $name")
                         if (entries.containsKey(norm)) {
                             throw SecurityException("Duplicate ZIP entry rejected: $norm")
                         }
@@ -1004,8 +1423,10 @@ object PluginImporter {
                         }
                         val baos = ByteArrayOutputStream()
                         val buf = ByteArray(4096)
+                        var entryBytes = 0L
                         var read = zis.read(buf)
                         while (read > 0) {
+                            entryBytes += read
                             totalUncompressed += read
                             if (totalUncompressed > quotas.maxPackageBytes) {
                                 throw SecurityException("Decompressed package exceeds ${quotas.maxPackageBytes} bytes (zip bomb protection).")
@@ -1013,12 +1434,76 @@ object PluginImporter {
                             baos.write(buf, 0, read)
                             read = zis.read(buf)
                         }
+                        val compSize = entry.compressedSize
+                        if (compSize > 0 && entryBytes > compSize * quotas.maxZipCompressionRatio) {
+                            throw SecurityException("Suspicious compression ratio on $norm (zip bomb protection).")
+                        }
                         entries[norm] = baos.toByteArray()
                     }
                     zis.closeEntry()
                     entry = zis.nextEntry
                 }
             }
+            entries
+        }
+    }
+
+    /**
+     * Reads an extracted folder safely with explicit symlink rejection and canonical containment,
+     * producing the exact same entry map format as [readZipEntriesSafe].
+     */
+    fun readFolderEntriesSafe(
+        folder: File,
+        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
+    ): Result<Map<String, ByteArray>> {
+        if (!folder.exists() || !folder.isDirectory) {
+            return Result.failure(IllegalArgumentException("Plugin folder does not exist: ${folder.name}"))
+        }
+        if (Files.isSymbolicLink(folder.toPath())) {
+            return Result.failure(SecurityException("SYMLINK_PROHIBITED: Root plugin folder is a symbolic link."))
+        }
+        val rootCanonical = folder.canonicalFile
+        val entries = linkedMapOf<String, ByteArray>()
+        var totalBytes = 0L
+        val quotas = hostProfile.quotas
+
+        fun walkSafe(dir: File) {
+            val children = dir.listFiles()?.sortedBy { it.name } ?: return
+            for (child in children) {
+                if (Files.isSymbolicLink(child.toPath())) {
+                    throw SecurityException("SYMLINK_PROHIBITED: Symbolic link rejected (${child.name}).")
+                }
+                val childCanon = child.canonicalFile
+                if (!childCanon.path.startsWith(rootCanonical.path + File.separator) && childCanon != rootCanonical) {
+                    throw SecurityException("PATH_TRAVERSAL: Canonical escape blocked (${child.name}).")
+                }
+                val rel = child.relativeTo(folder).invariantSeparatorsPath
+                val norm = PluginCryptoAndPath.normalizeRelativePath(rel)
+                    ?: throw SecurityException("Unsafe or hidden folder entry rejected: $rel")
+                if (child.isDirectory) {
+                    walkSafe(child)
+                } else {
+                    if (entries.size >= quotas.maxFileCount) {
+                        throw SecurityException("Folder entry count exceeds ${quotas.maxFileCount}.")
+                    }
+                    if (entries.containsKey(norm)) {
+                        throw SecurityException("Duplicate folder path rejected: $norm")
+                    }
+                    if (PluginCryptoAndPath.isForbiddenArtifactPath(norm)) {
+                        throw SecurityException("Forbidden executable/binary artifact rejected: $norm")
+                    }
+                    val bytes = child.readBytes()
+                    totalBytes += bytes.size
+                    if (totalBytes > quotas.maxPackageBytes) {
+                        throw SecurityException("Folder size exceeds ${quotas.maxPackageBytes} bytes.")
+                    }
+                    entries[norm] = bytes
+                }
+            }
+        }
+
+        return runCatching {
+            walkSafe(folder)
             entries
         }
     }
@@ -1039,19 +1524,44 @@ object PluginImporter {
     fun importZipIntoStore(
         store: IsolatedPluginStore,
         zipBytes: ByteArray,
-        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
+        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile(),
+        nowEpochMs: Long = System.currentTimeMillis()
     ): Pair<InstalledPluginRecord?, PluginValidationReport> {
         val parsed = readZipEntriesSafe(zipBytes, hostProfile)
         return parsed.fold(
-            onSuccess = { entries -> store.stageAndValidatePackage(entries, hostProfile) },
+            onSuccess = { entries -> store.stageAndValidatePackage(entries, hostProfile, nowEpochMs) },
             onFailure = { err ->
                 null to PluginValidationReport(
                     valid = false,
                     issues = listOf(
                         PluginValidationIssue(
                             severity = "error",
-                            code = "ZIP_REJECTED",
+                            code = if (err.message?.contains("SYMLINK") == true) "SYMLINK_PROHIBITED" else "ZIP_REJECTED",
                             message = err.message ?: "Malformed or unsafe .bloomplugin ZIP"
+                        )
+                    )
+                )
+            }
+        )
+    }
+
+    fun importFolderIntoStore(
+        store: IsolatedPluginStore,
+        folder: File,
+        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile(),
+        nowEpochMs: Long = System.currentTimeMillis()
+    ): Pair<InstalledPluginRecord?, PluginValidationReport> {
+        val parsed = readFolderEntriesSafe(folder, hostProfile)
+        return parsed.fold(
+            onSuccess = { entries -> store.stageAndValidatePackage(entries, hostProfile, nowEpochMs) },
+            onFailure = { err ->
+                null to PluginValidationReport(
+                    valid = false,
+                    issues = listOf(
+                        PluginValidationIssue(
+                            severity = "error",
+                            code = if (err.message?.contains("SYMLINK") == true) "SYMLINK_PROHIBITED" else "FOLDER_REJECTED",
+                            message = err.message ?: "Malformed or unsafe plugin folder"
                         )
                     )
                 )
@@ -1061,8 +1571,8 @@ object PluginImporter {
 }
 
 /**
- * Strictly isolated plugin storage strictly inside app filesDir/cairn_plugins_v1.
- * Never opens AppDatabase (Room v4), AlarmManager, DirectBoot, or host DataStore/vault files.
+ * Isolated plugin storage strictly under app filesDir/cairn_plugins_v1.
+ * Never touches Room (`AppDatabase`), host JSON vault (`STORAGE_VERSION=25`), AlarmManager, or DirectBoot.
  */
 class IsolatedPluginStore(private val hostFilesDir: File) {
     private val rootDir: File = File(hostFilesDir, "cairn_plugins_v1").apply { mkdirs() }
@@ -1094,12 +1604,16 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         registryFile.parentFile?.mkdirs()
         val tmp = File(registryFile.parentFile, "registry.json.tmp")
         tmp.writeText(PluginPlatformJson.json.encodeToString(envelope), Charsets.UTF_8)
-        tmp.renameTo(registryFile)
+        if (!tmp.renameTo(registryFile)) {
+            registryFile.writeText(tmp.readText(Charsets.UTF_8), Charsets.UTF_8)
+            tmp.delete()
+        }
     }
 
     fun stageAndValidatePackage(
         entries: Map<String, ByteArray>,
-        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
+        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile(),
+        nowEpochMs: Long = System.currentTimeMillis()
     ): Pair<InstalledPluginRecord?, PluginValidationReport> {
         val report = PluginPackageValidator.validateEntries(entries, hostProfile)
         if (!report.valid || report.manifest == null || report.document == null) {
@@ -1110,27 +1624,22 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         slotDir.deleteRecursively()
         slotDir.mkdirs()
 
-        val sortedShaSums = sortedMapOf<String, String>()
+        val slotCanonical = slotDir.canonicalPath + File.separator
         entries.toSortedMap().forEach { (rel, bytes) ->
             val cleanRel = PluginCryptoAndPath.normalizeRelativePath(rel) ?: return@forEach
             val dest = File(slotDir, cleanRel)
-            // Enforce canonical containment within slotDir
-            if (!dest.canonicalPath.startsWith(slotDir.canonicalPath)) {
+            if (!dest.canonicalPath.startsWith(slotCanonical)) {
                 throw SecurityException("Canonical path escape blocked: $cleanRel")
             }
             dest.parentFile?.mkdirs()
             dest.writeBytes(bytes)
-            if (cleanRel != manifest.integrityFile) {
-                sortedShaSums[cleanRel] = PluginCryptoAndPath.sha256Hex(bytes)
-            }
         }
 
         val currentRegistry = loadRegistrySafe()
         val existing = currentRegistry.plugins.firstOrNull { it.pluginId == manifest.pluginId }
-        val now = System.currentTimeMillis()
         val stagedRecord = InstalledPluginRecord(
             pluginId = manifest.pluginId,
-            installationId = existing?.installationId ?: "inst_${manifest.pluginId}_${now}",
+            installationId = existing?.installationId ?: "inst_${manifest.pluginId}_${nowEpochMs}",
             displayName = manifest.displayName,
             description = manifest.description,
             activeVersion = manifest.version,
@@ -1139,13 +1648,14 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
                 ?: existing?.previousVersion,
             previousVersionCode = existing?.takeIf { it.activeVersion != manifest.version || it.activeVersionCode != manifest.versionCode }?.activeVersionCode
                 ?: existing?.previousVersionCode,
-            lifecycleState = if (existing == null) PluginLifecycleState.VALIDATED.id else existing.lifecycleState,
+            lifecycleState = existing?.lifecycleState ?: PluginLifecycleState.VALIDATED.id,
             provenance = manifest.provenance,
+            signatureStatus = manifest.signatureStatus,
             targetSlots = manifest.targetSlots,
             approvedCapabilities = existing?.approvedCapabilities ?: emptyList(),
             manifestSha256 = report.manifestSha256,
-            installedAtEpochMs = existing?.installedAtEpochMs ?: now,
-            updatedAtEpochMs = now,
+            installedAtEpochMs = existing?.installedAtEpochMs ?: nowEpochMs,
+            updatedAtEpochMs = nowEpochMs,
             lastError = null
         )
         return stagedRecord to report
@@ -1156,30 +1666,29 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         stagedVersion: String,
         stagedVersionCode: Int,
         approvedCapabilities: List<String>,
-        enableImmediately: Boolean = true
+        enableImmediately: Boolean = true,
+        nowEpochMs: Long = System.currentTimeMillis()
     ): Result<InstalledPluginRecord> {
         val slotDir = pluginPackageSlotDir(pluginId, stagedVersion, stagedVersionCode)
         if (!slotDir.exists()) {
             return Result.failure(IllegalStateException("Staged package files missing for $pluginId $stagedVersion"))
         }
-        val entries = loadDirectoryEntries(slotDir)
+        val entries = PluginImporter.readFolderEntriesSafe(slotDir).getOrElse { err ->
+            return Result.failure(err)
+        }
         val report = PluginPackageValidator.validateEntries(entries)
         if (!report.valid || report.manifest == null) {
             return Result.failure(IllegalStateException(report.issues.firstOrNull { it.severity == "error" }?.message ?: "Validation failed"))
         }
         val manifest = report.manifest
-        // Deny-by-default: only intersection of requested & explicitly user-approved host-allowed capabilities
-        val allowed = approvedCapabilities
-            .filter { it in manifest.requestedCapabilities && PluginCapability.fromId(it) != null }
-            .distinct()
+        val allowed = PluginCapabilityBroker.filterSafeGrantSet(manifest, approvedCapabilities)
 
         val reg = loadRegistrySafe()
         val prev = reg.plugins.firstOrNull { it.pluginId == pluginId }
-        val now = System.currentTimeMillis()
         val isUpgrade = prev != null && (prev.activeVersion != manifest.version || prev.activeVersionCode != manifest.versionCode)
         val updated = InstalledPluginRecord(
             pluginId = pluginId,
-            installationId = prev?.installationId ?: "inst_${pluginId}_$now",
+            installationId = prev?.installationId ?: "inst_${pluginId}_$nowEpochMs",
             displayName = manifest.displayName,
             description = manifest.description,
             activeVersion = manifest.version,
@@ -1188,11 +1697,12 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
             previousVersionCode = if (isUpgrade) prev?.activeVersionCode else prev?.previousVersionCode,
             lifecycleState = if (enableImmediately) PluginLifecycleState.ENABLED.id else PluginLifecycleState.DISABLED.id,
             provenance = manifest.provenance,
+            signatureStatus = manifest.signatureStatus,
             targetSlots = manifest.targetSlots,
             approvedCapabilities = allowed,
             manifestSha256 = report.manifestSha256,
-            installedAtEpochMs = prev?.installedAtEpochMs ?: now,
-            updatedAtEpochMs = now,
+            installedAtEpochMs = prev?.installedAtEpochMs ?: nowEpochMs,
+            updatedAtEpochMs = nowEpochMs,
             lastError = null,
             failureCount = 0
         )
@@ -1203,7 +1713,8 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
 
     fun loadActivePackage(
         pluginId: String,
-        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
+        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile(),
+        nowEpochMs: Long = System.currentTimeMillis()
     ): Result<PluginPackageBundle> {
         val reg = loadRegistrySafe()
         val rec = reg.plugins.firstOrNull { it.pluginId == pluginId }
@@ -1211,15 +1722,19 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
 
         val slotDir = pluginPackageSlotDir(rec.pluginId, rec.activeVersion, rec.activeVersionCode)
         if (!slotDir.exists()) {
-            quarantinePlugin(pluginId, "Missing package directory on disk")
+            quarantinePlugin(pluginId, "Missing package directory on disk", nowEpochMs)
             return Result.failure(SecurityException("Plugin quarantined: package files missing"))
         }
-        val entries = loadDirectoryEntries(slotDir)
+        val entries = PluginImporter.readFolderEntriesSafe(slotDir, hostProfile).getOrElse { err ->
+            quarantinePlugin(pluginId, err.message ?: "Unsafe file detected on disk", nowEpochMs)
+            return Result.failure(SecurityException("Plugin quarantined: ${err.message}"))
+        }
         val report = PluginPackageValidator.validateEntries(entries, hostProfile)
         if (!report.valid || report.manifest == null || report.document == null || report.manifestSha256 != rec.manifestSha256) {
             quarantinePlugin(
                 pluginId,
-                report.issues.firstOrNull { it.severity == "error" }?.message ?: "Manifest SHA-256 verification failed"
+                report.issues.firstOrNull { it.severity == "error" }?.message ?: "Manifest SHA-256 verification failed",
+                nowEpochMs
             )
             return Result.failure(SecurityException("Plugin quarantined: integrity or validation check failed"))
         }
@@ -1233,19 +1748,19 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         )
     }
 
-    fun quarantinePlugin(pluginId: String, reason: String) {
+    fun quarantinePlugin(pluginId: String, reason: String, nowEpochMs: Long = System.currentTimeMillis()) {
         val reg = loadRegistrySafe()
         val target = reg.plugins.firstOrNull { it.pluginId == pluginId } ?: return
         val next = target.copy(
             lifecycleState = PluginLifecycleState.QUARANTINED.id,
             lastError = reason,
             failureCount = target.failureCount + 1,
-            updatedAtEpochMs = System.currentTimeMillis()
+            updatedAtEpochMs = nowEpochMs
         )
         saveRegistry(reg.copy(plugins = reg.plugins.filterNot { it.pluginId == pluginId } + next))
     }
 
-    fun setPluginEnabled(pluginId: String, enabled: Boolean): Result<InstalledPluginRecord> {
+    fun setPluginEnabled(pluginId: String, enabled: Boolean, nowEpochMs: Long = System.currentTimeMillis()): Result<InstalledPluginRecord> {
         val reg = loadRegistrySafe()
         val target = reg.plugins.firstOrNull { it.pluginId == pluginId }
             ?: return Result.failure(IllegalStateException("Plugin not found"))
@@ -1254,13 +1769,13 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         }
         val next = target.copy(
             lifecycleState = if (enabled) PluginLifecycleState.ENABLED.id else PluginLifecycleState.DISABLED.id,
-            updatedAtEpochMs = System.currentTimeMillis()
+            updatedAtEpochMs = nowEpochMs
         )
         saveRegistry(reg.copy(plugins = reg.plugins.filterNot { it.pluginId == pluginId } + next))
         return Result.success(next)
     }
 
-    fun rollbackPlugin(pluginId: String): Result<InstalledPluginRecord> {
+    fun rollbackPlugin(pluginId: String, nowEpochMs: Long = System.currentTimeMillis()): Result<InstalledPluginRecord> {
         val reg = loadRegistrySafe()
         val target = reg.plugins.firstOrNull { it.pluginId == pluginId }
             ?: return Result.failure(IllegalStateException("Plugin not found"))
@@ -1273,7 +1788,8 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         if (!prevDir.exists()) {
             return Result.failure(IllegalStateException("Previous version files missing on disk."))
         }
-        val report = PluginPackageValidator.validateEntries(loadDirectoryEntries(prevDir))
+        val entries = PluginImporter.readFolderEntriesSafe(prevDir).getOrElse { return Result.failure(it) }
+        val report = PluginPackageValidator.validateEntries(entries)
         if (!report.valid || report.manifest == null) {
             return Result.failure(SecurityException("Previous snapshot failed validation."))
         }
@@ -1287,7 +1803,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
             manifestSha256 = report.manifestSha256,
             lifecycleState = PluginLifecycleState.DISABLED.id,
             lastError = "Rolled back safely to v${report.manifest.version} (disabled pending review)",
-            updatedAtEpochMs = System.currentTimeMillis()
+            updatedAtEpochMs = nowEpochMs
         )
         saveRegistry(reg.copy(plugins = reg.plugins.filterNot { it.pluginId == pluginId } + restored))
         return Result.success(restored)
@@ -1321,6 +1837,10 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         state: PluginInstanceState,
         hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
     ): Result<Unit> {
+        val totalRecords = state.records.values.sumOf { it.size }
+        if (totalRecords > hostProfile.quotas.maxRecordsPerCollection) {
+            return Result.failure(SecurityException("Plugin record limit exceeded ($totalRecords > ${hostProfile.quotas.maxRecordsPerCollection})."))
+        }
         val encoded = PluginPlatformJson.json.encodeToString(state)
         val bytes = encoded.toByteArray(Charsets.UTF_8)
         if (bytes.size > hostProfile.quotas.maxInstanceStateBytes) {
@@ -1330,11 +1850,14 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         file.parentFile?.mkdirs()
         val tmp = File(file.parentFile, "${file.name}.tmp")
         tmp.writeBytes(bytes)
-        tmp.renameTo(file)
+        if (!tmp.renameTo(file)) {
+            file.writeBytes(bytes)
+            tmp.delete()
+        }
         return Result.success(Unit)
     }
 
-    fun exportPluginDataOnly(pluginId: String): Result<String> {
+    fun exportPluginDataOnly(pluginId: String, nowEpochMs: Long = System.currentTimeMillis()): Result<String> {
         val reg = loadRegistrySafe()
         val rec = reg.plugins.firstOrNull { it.pluginId == pluginId }
             ?: return Result.failure(IllegalStateException("Plugin not installed: $pluginId"))
@@ -1344,13 +1867,17 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
             put("pluginId", rec.pluginId)
             put("installationId", rec.installationId)
             put("activeVersion", rec.activeVersion)
-            put("exportedAtEpochMs", System.currentTimeMillis())
+            put("exportedAtEpochMs", nowEpochMs)
             put("instanceState", PluginPlatformJson.json.encodeToJsonElement(PluginInstanceState.serializer(), state))
         }
         return Result.success(PluginPlatformJson.json.encodeToString(JsonObject.serializer(), envelope))
     }
 
-    fun importPluginDataOnly(rawJson: String, targetPluginId: String? = null): Result<Unit> {
+    fun importPluginDataOnly(
+        rawJson: String,
+        targetPluginId: String? = null,
+        nowEpochMs: Long = System.currentTimeMillis()
+    ): Result<Unit> {
         return runCatching {
             val obj = Json.parseToJsonElement(rawJson).jsonObject
             val format = obj["format"]?.jsonPrimitive?.content ?: ""
@@ -1361,8 +1888,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
             if (targetPluginId != null && pkgId != targetPluginId) {
                 throw IllegalArgumentException("Backup belongs to '$pkgId', not '$targetPluginId'.")
             }
-            val instEl = obj["instanceState"]
-                ?: throw IllegalArgumentException("Missing instanceState payload.")
+            val instEl = obj["instanceState"] ?: throw IllegalArgumentException("Missing instanceState payload.")
             val incomingState = PluginPlatformJson.tolerantJson.decodeFromJsonElement(PluginInstanceState.serializer(), instEl)
             if (incomingState.pluginId != pkgId) {
                 throw IllegalArgumentException("Mismatched pluginId in backup envelope.")
@@ -1371,18 +1897,18 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
                 ?: throw IllegalStateException("Install '$pkgId' first before restoring its plugin-only data.")
             val boundState = incomingState.copy(
                 installationId = rec.installationId,
-                updatedAtEpochMs = System.currentTimeMillis()
+                updatedAtEpochMs = nowEpochMs
             )
             saveInstanceState(boundState).getOrThrow()
         }
     }
 
-    fun saveEditorDraft(draft: EditorDraftDocument) {
+    fun saveEditorDraft(draft: EditorDraftDocument, nowEpochMs: Long = System.currentTimeMillis()) {
         val safeId = draft.draftId.replace(Regex("[^a-zA-Z0-9._-]"), "_")
         val file = File(draftsDir, "$safeId.json")
         file.parentFile?.mkdirs()
         file.writeText(
-            PluginPlatformJson.json.encodeToString(draft.copy(updatedAtEpochMs = System.currentTimeMillis())),
+            PluginPlatformJson.json.encodeToString(draft.copy(updatedAtEpochMs = nowEpochMs)),
             Charsets.UTF_8
         )
     }
@@ -1398,21 +1924,13 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
             ?.sortedByDescending { it.updatedAtEpochMs }
             .orEmpty()
     }
-
-    private fun loadDirectoryEntries(dir: File): Map<String, ByteArray> {
-        val map = linkedMapOf<String, ByteArray>()
-        dir.walkTopDown().filter { it.isFile }.forEach { f ->
-            val rel = f.relativeTo(dir).invariantSeparatorsPath
-            map[rel] = f.readBytes()
-        }
-        return map
-    }
 }
 
 /**
- * Pure bounded declarative interpreter:
+ * Pure bounded deterministic declarative interpreter:
  * - Zero dynamic code, zero reflection, zero threads/network/IO.
- * - Strict depth, node count, loop, string length, and execution time budgets.
+ * - Zero host reads, zero host writes, zero host navigation.
+ * - Deterministic timestamps supplied explicitly via context.
  */
 object PluginInterpreter {
     private val templatePlaceholderRegex = Regex("\\{\\{\\s*([a-zA-Z0-9_.]+)\\s*\\}\\}")
@@ -1422,7 +1940,6 @@ object PluginInterpreter {
         document: PluginDocument,
         instanceState: PluginInstanceState,
         approvedCapabilities: Set<String>,
-        hostSnapshot: HostReadSnapshot,
         hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
     ): PluginRenderResult {
         val startNs = System.nanoTime()
@@ -1436,7 +1953,12 @@ object PluginInterpreter {
             resolvedVars[v.key] = instanceState.values[v.key] ?: v.defaultValue
         }
 
-        val canReadHostToday = PluginCapability.HOST_READ_TODAY_SUMMARY.id in approvedCapabilities
+        val metadataAllowed = PluginCapabilityBroker.authorize(
+            manifest,
+            approvedCapabilities,
+            PluginCapability.PLUGIN_METADATA.id
+        ).allowed
+
         val ordered = document.nodes.sortedBy { it.orderIndex }
         val visible = mutableListOf<PluginRenderedNode>()
 
@@ -1450,25 +1972,34 @@ object PluginInterpreter {
             if (elapsedMs > quotas.maxExecutionMs) {
                 return PluginRenderResult(ok = false, errorMessage = "Interpreter execution budget exceeded (${quotas.maxExecutionMs}ms).")
             }
-            if (PluginNodeType.fromId(node.type) == null) {
-                return PluginRenderResult(ok = false, errorMessage = "Unknown node type rejected cleanly: ${node.type}")
-            }
+            val nodeType = PluginNodeType.fromId(node.type)
+                ?: return PluginRenderResult(ok = false, errorMessage = "Unknown node type rejected cleanly: ${node.type}")
 
-            // Deny-by-default: hide/gate nodes requiring unapproved capability cleanly unless user explicitly granted
-            val reqCap = node.capabilityRequired
             val visCond = node.visibilityCondition
-            val isVisible = if (visCond != null) {
-                evaluateCondition(visCond, resolvedVars)
-            } else {
-                true
-            }
+            val isVisible = if (visCond != null) evaluateCondition(visCond, resolvedVars) else true
             if (!isVisible) continue
 
-            val renderedTitle = resolveTemplate(node.title, resolvedVars, hostSnapshot, canReadHostToday)
-            val renderedBody = if (reqCap != null && reqCap !in approvedCapabilities) {
-                "[Permission '${reqCap}' not granted — tap Manage Plugins to approve]"
+            val reqCap = node.capabilityRequired ?: nodeType.requiredCapabilityDefault
+            val auth = if (reqCap != null) {
+                PluginCapabilityBroker.authorize(manifest, approvedCapabilities, reqCap)
             } else {
-                resolveTemplate(node.body, resolvedVars, hostSnapshot, canReadHostToday)
+                BrokerAuthorizationResult(true, "", "No special capability")
+            }
+
+            val metaValues = linkedMapOf<String, String>().apply {
+                putAll(resolvedVars)
+                if (metadataAllowed) {
+                    put("plugin.displayName", manifest.displayName)
+                    put("plugin.version", manifest.version)
+                    put("plugin.id", manifest.pluginId)
+                }
+            }
+
+            val renderedTitle = resolveTemplate(node.title, metaValues)
+            val renderedBody = if (!auth.allowed) {
+                "[Permission '${auth.capability}' not granted — tap Manage Plugins to approve]"
+            } else {
+                resolveTemplate(node.body, metaValues)
             }
             visible += PluginRenderedNode(
                 node = node,
@@ -1477,11 +2008,17 @@ object PluginInterpreter {
             )
         }
 
+        val visibleCollections = if (PluginCapabilityBroker.authorize(manifest, approvedCapabilities, PluginCapability.PLUGIN_STORAGE.id).allowed) {
+            instanceState.records
+        } else {
+            emptyMap()
+        }
+
         return PluginRenderResult(
             ok = true,
             visibleNodes = visible,
             resolvedVariables = resolvedVars,
-            listItems = instanceState.lists
+            recordCollections = visibleCollections
         )
     }
 
@@ -1502,11 +2039,11 @@ object PluginInterpreter {
                 nextState = currentState
             )
         }
-        if (context.pluginId != manifest.pluginId) {
-            return PluginExecutionResult("rejected", "Plugin ID mismatch.", currentState)
+        if (context.pluginId != manifest.pluginId || currentState.pluginId != manifest.pluginId) {
+            return PluginExecutionResult("rejected", "Plugin namespace isolation mismatch.", currentState)
         }
         if (context.correlationId.isNotBlank() && context.correlationId in currentState.processedCorrelationIds) {
-            return PluginExecutionResult("duplicate", "Action already recorded cleanly.", currentState)
+            return PluginExecutionResult("duplicate", "Duplicate submission prevented (idempotent key already committed).", currentState)
         }
 
         val node = document.nodes.firstOrNull { it.nodeId == nodeId }
@@ -1514,42 +2051,66 @@ object PluginInterpreter {
         val nodeType = PluginNodeType.fromId(node.type)
             ?: return PluginExecutionResult("rejected", "Unknown node type '${node.type}'.", currentState)
 
-        val reqCap = node.capabilityRequired
-        if (reqCap != null && reqCap !in approvedCapabilities) {
-            return PluginExecutionResult(
-                status = "rejected",
-                reason = "Permission denied: '$reqCap' was not approved by user.",
-                nextState = currentState
-            )
+        val reqCap = node.capabilityRequired ?: nodeType.requiredCapabilityDefault
+        if (reqCap != null) {
+            val auth = PluginCapabilityBroker.authorize(manifest, approvedCapabilities, reqCap)
+            if (!auth.allowed) {
+                return PluginExecutionResult("rejected", auth.reason, currentState)
+            }
         }
 
-        // Validate field types & bounds
         val varMap = document.variables.associateBy { it.key }
         val nextValues = currentState.values.toMutableMap()
         document.variables.forEach { v ->
             if (!nextValues.containsKey(v.key)) nextValues[v.key] = v.defaultValue
         }
 
-        for (field in node.fields) {
-            val raw = formInputs[field.targetVariable].orEmpty().trim()
-            if (field.required && raw.isBlank()) {
-                return PluginExecutionResult("rejected", "${field.label} is required.", currentState)
+        if (nodeType == PluginNodeType.FORM || nodeType == PluginNodeType.STATE_WRITE) {
+            val computeAuth = PluginCapabilityBroker.authorize(
+                manifest,
+                approvedCapabilities,
+                PluginCapability.PLUGIN_LOCAL_COMPUTATION.id
+            )
+            if (!computeAuth.allowed) {
+                return PluginExecutionResult("rejected", computeAuth.reason, currentState)
             }
-            val def = varMap[field.targetVariable]
-            if (raw.isNotEmpty() && (field.valueType == PluginValueType.NUMBER.id || field.valueType == PluginValueType.DURATION_MINUTES.id)) {
-                val parsed = raw.toDoubleOrNull()
-                    ?: return PluginExecutionResult("rejected", "${field.label} must be a valid number.", currentState)
-                if (def?.minNumber != null && parsed < def.minNumber) {
-                    return PluginExecutionResult("rejected", "${field.label} must be >= ${def.minNumber}.", currentState)
+            for (field in node.fields) {
+                val raw = formInputs[field.targetVariable].orEmpty().trim()
+                if (field.required && raw.isBlank()) {
+                    return PluginExecutionResult("rejected", "${field.label} is required.", currentState)
                 }
-                if (def?.maxNumber != null && parsed > def.maxNumber) {
-                    return PluginExecutionResult("rejected", "${field.label} must be <= ${def.maxNumber}.", currentState)
+                val def = varMap[field.targetVariable]
+                if (raw.isNotEmpty() && field.valueType == PluginValueType.ENUM.id) {
+                    val allowedOpts = field.enumOptions.ifEmpty { def?.enumOptions.orEmpty() }
+                    if (raw !in allowedOpts) {
+                        return PluginExecutionResult(
+                            "rejected",
+                            "${field.label} must be one of: ${allowedOpts.joinToString(", ")}.",
+                            currentState
+                        )
+                    }
                 }
+                if (raw.isNotEmpty() && (field.valueType == PluginValueType.NUMBER.id || field.valueType == PluginValueType.DURATION_MINUTES.id)) {
+                    val parsed = raw.toDoubleOrNull()
+                        ?: return PluginExecutionResult("rejected", "${field.label} must be a valid number.", currentState)
+                    if (def?.minNumber != null && parsed < def.minNumber) {
+                        return PluginExecutionResult("rejected", "${field.label} must be >= ${def.minNumber}.", currentState)
+                    }
+                    if (def?.maxNumber != null && parsed > def.maxNumber) {
+                        return PluginExecutionResult("rejected", "${field.label} must be <= ${def.maxNumber}.", currentState)
+                    }
+                }
+                val maxCp = field.maxLength ?: def?.maxLength ?: hostProfile.quotas.maxPayloadStringChars
+                val unicodeCount = raw.codePointCount(0, raw.length)
+                if (unicodeCount > maxCp) {
+                    return PluginExecutionResult(
+                        "rejected",
+                        "${field.label} exceeds maximum length ($unicodeCount/$maxCp characters).",
+                        currentState
+                    )
+                }
+                nextValues[field.targetVariable] = raw
             }
-            if (raw.length > hostProfile.quotas.maxPayloadStringChars) {
-                return PluginExecutionResult("rejected", "${field.label} exceeds max length.", currentState)
-            }
-            nextValues[field.targetVariable] = raw
         }
 
         // Propagate downstream VariableSet / connected nodes in DAG order (bounded depth)
@@ -1558,85 +2119,100 @@ object PluginInterpreter {
             val dst = document.nodes.firstOrNull { it.nodeId == edge.toNodeId }
             val dstVar = dst?.targetVariable
             if (dstVar != null && nextValues.containsKey(dstVar)) {
-                // Preserved deterministic propagation
                 nextValues[dstVar] = nextValues[dstVar].orEmpty()
             }
         }
 
-        val nextLists = currentState.lists.mapValues { it.value.toMutableList() }.toMutableMap()
-        val intents = mutableListOf<HostMediatedIntent>()
+        val nextRecords = currentState.records.mapValues { it.value.toMutableList() }.toMutableMap()
+        val nowIso = Instant.ofEpochMilli(context.nowEpochMs).toString()
 
         when (nodeType) {
             PluginNodeType.FORM, PluginNodeType.STATE_WRITE -> {
-                if (PluginCapability.PLUGIN_STATE_READ_WRITE.id !in approvedCapabilities &&
-                    PluginCapability.PLUGIN_STATE_READ_WRITE.id in manifest.requestedCapabilities
-                ) {
-                    return PluginExecutionResult("rejected", "Permission denied: isolated plugin storage not approved.", currentState)
+                val storageAuth = PluginCapabilityBroker.authorize(manifest, approvedCapabilities, PluginCapability.PLUGIN_STORAGE.id)
+                if (!storageAuth.allowed) {
+                    return PluginExecutionResult("rejected", storageAuth.reason, currentState)
                 }
-                val listVar = node.listVariable
-                if (!listVar.isNullOrBlank()) {
-                    val summaryParts = node.fields.mapNotNull { f ->
-                        val v = nextValues[f.targetVariable].orEmpty()
-                        if (v.isBlank()) null else "${f.label}: $v"
+                val collection = node.recordCollection?.takeIf { it.isNotBlank() } ?: "records"
+                val existingList = nextRecords.getOrPut(collection) { mutableListOf() }
+                if (context.correlationId.isNotBlank() && existingList.any { it.idempotencyKey == context.correlationId }) {
+                    return PluginExecutionResult("duplicate", "Record with this idempotency key already exists.", currentState)
+                }
+                val fieldMap = linkedMapOf<String, String>()
+                val summaryParts = mutableListOf<String>()
+                node.fields.forEach { f ->
+                    val v = nextValues[f.targetVariable].orEmpty()
+                    if (v.isNotEmpty()) {
+                        fieldMap[f.targetVariable] = v
+                        summaryParts += "${f.label}: $v"
                     }
-                    val entryLine = summaryParts.joinToString(" • ").ifBlank { node.title }
-                    val list = nextLists.getOrPut(listVar) { mutableListOf() }
-                    list.add(0, entryLine)
-                    if (list.size > 40) list.subList(40, list.size).clear()
                 }
+                val recId = "rec_${context.nowEpochMs}_${PluginCryptoAndPath.sha256Hex((context.correlationId + ":" + collection + ":" + existingList.size).toByteArray()).take(8)}"
+                val item = PluginRecordItem(
+                    id = recId,
+                    pluginId = manifest.pluginId,
+                    schemaVersion = manifest.dataSchemaVersion,
+                    fields = fieldMap,
+                    summary = summaryParts.joinToString(" • ").ifBlank { node.title },
+                    createdAt = nowIso,
+                    updatedAt = nowIso,
+                    idempotencyKey = context.correlationId.ifBlank { recId }
+                )
+                existingList.add(0, item)
+                if (existingList.size > hostProfile.quotas.maxRecordsPerCollection) {
+                    return PluginExecutionResult("rejected", "Collection quota reached (${hostProfile.quotas.maxRecordsPerCollection} records).", currentState)
+                }
+            }
+            PluginNodeType.DELETE_RECORD -> {
+                val storageAuth = PluginCapabilityBroker.authorize(manifest, approvedCapabilities, PluginCapability.PLUGIN_STORAGE.id)
+                if (!storageAuth.allowed) {
+                    return PluginExecutionResult("rejected", storageAuth.reason, currentState)
+                }
+                if (node.requiresConfirmation && !context.confirmed) {
+                    return PluginExecutionResult("cancelled", "Deletion requires explicit confirmation.", currentState)
+                }
+                val collection = node.recordCollection?.takeIf { it.isNotBlank() } ?: "records"
+                val targetId = context.targetRecordId.orEmpty()
+                if (targetId.isBlank()) {
+                    return PluginExecutionResult("rejected", "Missing record ID to delete.", currentState)
+                }
+                val list = nextRecords[collection]
+                    ?: return PluginExecutionResult("rejected", "Record not found in this plugin's namespace.", currentState)
+                val target = list.firstOrNull { it.id == targetId && it.pluginId == manifest.pluginId }
+                    ?: return PluginExecutionResult("rejected", "Delete blocked: record '$targetId' does not belong to '${manifest.pluginId}'.", currentState)
+                list.remove(target)
             }
             PluginNodeType.VARIABLE_SET -> {
                 val tv = node.targetVariable
                 if (!tv.isNullOrBlank()) {
-                    nextValues[tv] = resolveTemplate(node.targetValue.orEmpty(), nextValues, HostReadSnapshot(""), false)
+                    nextValues[tv] = resolveTemplate(node.targetValue.orEmpty(), nextValues)
                 }
-            }
-            PluginNodeType.HOST_ACTION -> {
-                if (PluginCapability.HOST_WRITE_PRACTICE_CHECKIN.id !in approvedCapabilities) {
-                    return PluginExecutionResult("rejected", "Permission denied: host reflection check-in not approved.", currentState)
-                }
-                val title = resolveTemplate(node.title, nextValues, HostReadSnapshot(""), false)
-                val note = resolveTemplate(node.body, nextValues, HostReadSnapshot(""), false).ifBlank { title }
-                intents += HostMediatedIntent.LogPracticeCheckIn(
-                    pluginId = manifest.pluginId,
-                    title = title,
-                    note = note
-                )
-            }
-            PluginNodeType.NAVIGATE -> {
-                if (PluginCapability.HOST_NAVIGATE_APPROVED_SLOT.id !in approvedCapabilities) {
-                    return PluginExecutionResult("rejected", "Permission denied: navigation permission not approved.", currentState)
-                }
-                val route = node.targetRoute.orEmpty()
-                if (route !in ProtectedBoundaryRegistry.approvedHostNavigationRoutes) {
-                    return PluginExecutionResult("rejected", "Navigation target '$route' is blocked by host policy.", currentState)
-                }
-                intents += HostMediatedIntent.NavigateToRoute(route)
             }
             PluginNodeType.CONFIRMATION -> {
+                if (!context.confirmed) {
+                    return PluginExecutionResult("cancelled", "Confirmation not provided.", currentState)
+                }
                 val tv = node.targetVariable
                 if (!tv.isNullOrBlank()) {
                     nextValues[tv] = node.targetValue ?: "confirmed"
                 }
             }
-            PluginNodeType.CARD, PluginNodeType.LIST -> Unit
+            PluginNodeType.CARD, PluginNodeType.RECORD_LIST -> Unit
         }
 
         val updatedCorr = (currentState.processedCorrelationIds + context.correlationId)
             .filter { it.isNotBlank() }
-            .takeLast(64)
+            .takeLast(128)
 
         val nextState = currentState.copy(
             values = nextValues,
-            lists = nextLists,
+            records = nextRecords,
             processedCorrelationIds = updatedCorr,
-            updatedAtEpochMs = System.currentTimeMillis()
+            updatedAtEpochMs = context.nowEpochMs
         )
         return PluginExecutionResult(
             status = "applied",
-            reason = "Executed declaratively within bounds",
-            nextState = nextState,
-            hostIntents = intents
+            reason = "Executed declaratively within plugin boundaries",
+            nextState = nextState
         )
     }
 
@@ -1650,153 +2226,147 @@ object PluginInterpreter {
         }
     }
 
-    private fun resolveTemplate(
-        raw: String,
-        vars: Map<String, String>,
-        hostSnapshot: HostReadSnapshot,
-        canReadHostToday: Boolean
-    ): String {
+    private fun resolveTemplate(raw: String, vars: Map<String, String>): String {
         if (!raw.contains("{{")) return raw
         return templatePlaceholderRegex.replace(raw) { match ->
-            when (val key = match.groupValues[1]) {
-                "host.today.openBlocks" -> if (canReadHostToday) hostSnapshot.openBlocksCount.toString() else "Redacted"
-                "host.today.completedBlocks" -> if (canReadHostToday) hostSnapshot.completedBlocksCount.toString() else "Redacted"
-                "host.today.plannedMinutes" -> if (canReadHostToday) hostSnapshot.plannedMinutes.toString() else "Redacted"
-                "host.today.activeSystems" -> if (canReadHostToday) hostSnapshot.activeSystemsCount.toString() else "Redacted"
-                "host.today.date" -> if (canReadHostToday) hostSnapshot.todayDateStr else "Offline"
-                else -> vars[key] ?: ""
-            }
+            val key = match.groupValues[1]
+            vars[key] ?: ""
         }
     }
 }
 
 object PluginVisualEditorEngine {
 
-    val paletteCategories: List<String> = listOf("All", "UI", "Data", "Logic", "Host Actions")
+    val paletteCategories: List<String> = listOf("All", "Display", "Forms & Storage", "Logic")
 
     val paletteItems: List<PluginPaletteItem> = listOf(
         PluginPaletteItem(
             id = "pal_card",
-            category = "UI",
+            category = "Display",
             title = "Summary Card",
-            description = "Display read-only guidance or today summary variables.",
+            description = "Display read-only offline guidance using semantic theme tokens.",
             nodeType = PluginNodeType.CARD,
-            defaultTitle = "Focus Cue Card",
-            defaultBody = "Today: {{host.today.openBlocks}} open blocks"
+            defaultTitle = "Offline Note Card",
+            defaultBody = "Plugin-owned offline display.",
+            capabilityRequired = PluginCapability.PLUGIN_METADATA.id
         ),
         PluginPaletteItem(
             id = "pal_form",
-            category = "Data",
+            category = "Forms & Storage",
             title = "Check-In Form",
-            description = "Structured typed form writing to plugin-owned storage.",
+            description = "Structured form writing to isolated plugin storage only.",
             nodeType = PluginNodeType.FORM,
-            defaultTitle = "Quick Reflection Form",
-            defaultBody = "Saved locally in plugin storage.",
-            defaultActionLabel = "Save Note",
-            capabilityRequired = PluginCapability.PLUGIN_STATE_READ_WRITE.id
+            defaultTitle = "Daily Check-In",
+            defaultBody = "Saved locally in plugin storage only.",
+            defaultActionLabel = "Save Check-In",
+            capabilityRequired = PluginCapability.PLUGIN_STORAGE.id,
+            defaultCollection = "checkins"
         ),
         PluginPaletteItem(
             id = "pal_list",
-            category = "Data",
-            title = "Entries List",
-            description = "Display recent plugin-stored entries.",
-            nodeType = PluginNodeType.LIST,
-            defaultTitle = "Saved Entries",
-            defaultBody = "Plugin-owned records only."
+            category = "Forms & Storage",
+            title = "Recent Records List",
+            description = "Display plugin-owned records with confirmed deletion.",
+            nodeType = PluginNodeType.RECORD_LIST,
+            defaultTitle = "Recent Check-Ins",
+            defaultBody = "Plugin-owned records only.",
+            capabilityRequired = PluginCapability.PLUGIN_STORAGE.id,
+            defaultCollection = "checkins"
+        ),
+        PluginPaletteItem(
+            id = "pal_delete",
+            category = "Forms & Storage",
+            title = "Confirmed Delete Action",
+            description = "Delete a selected record strictly inside this plugin's storage.",
+            nodeType = PluginNodeType.DELETE_RECORD,
+            defaultTitle = "Delete Selected Entry",
+            defaultBody = "Requires explicit confirmation.",
+            defaultActionLabel = "Delete Entry",
+            capabilityRequired = PluginCapability.PLUGIN_STORAGE.id,
+            defaultCollection = "checkins"
         ),
         PluginPaletteItem(
             id = "pal_var_set",
             category = "Logic",
-            title = "Set Variable",
-            description = "Update a declared typed variable deterministically.",
+            title = "Set Local Variable",
+            description = "Update a declared typed variable offline.",
             nodeType = PluginNodeType.VARIABLE_SET,
-            defaultTitle = "Set Focus Flag",
-            defaultBody = "Updates target variable safely.",
-            defaultActionLabel = "Apply Value"
+            defaultTitle = "Update Variable",
+            defaultBody = "Updates local variable deterministically.",
+            defaultActionLabel = "Apply",
+            capabilityRequired = PluginCapability.PLUGIN_LOCAL_COMPUTATION.id
         ),
         PluginPaletteItem(
             id = "pal_confirm",
             category = "Logic",
-            title = "Confirm Step",
+            title = "Confirmation Step",
             description = "Explicit user confirmation or cancellation branch.",
             nodeType = PluginNodeType.CONFIRMATION,
-            defaultTitle = "Confirm Intention",
+            defaultTitle = "Confirm Choice",
             defaultBody = "Proceed only on explicit tap.",
-            defaultActionLabel = "Confirm"
-        ),
-        PluginPaletteItem(
-            id = "pal_host_checkin",
-            category = "Host Actions",
-            title = "Host Check-In",
-            description = "Append an explicit check-in note to host reflection.",
-            nodeType = PluginNodeType.HOST_ACTION,
-            defaultTitle = "Steady Check-In",
-            defaultBody = "Logged cleanly from add-on.",
-            defaultActionLabel = "Log Reflection",
-            capabilityRequired = PluginCapability.HOST_WRITE_PRACTICE_CHECKIN.id
-        ),
-        PluginPaletteItem(
-            id = "pal_navigate",
-            category = "Host Actions",
-            title = "Navigate Route",
-            description = "Jump to an approved host tab such as Time Blocking.",
-            nodeType = PluginNodeType.NAVIGATE,
-            defaultTitle = "Open Workspace",
-            defaultBody = "Jump to approved Cairn screen.",
-            defaultActionLabel = "Open",
-            capabilityRequired = PluginCapability.HOST_NAVIGATE_APPROVED_SLOT.id,
-            defaultRoute = "timeblocking"
+            defaultActionLabel = "Confirm",
+            capabilityRequired = PluginCapability.PLUGIN_LOCAL_COMPUTATION.id
         )
     )
 
     val starterTemplates: List<PluginStarterTemplate> = listOf(
         PluginStarterTemplate(
-            id = "tpl_calm_checkin",
-            title = "Calm Energy Check-In",
-            summary = "Summary card + form + host reflection check-in.",
+            id = "tpl_daily_calm_checkin",
+            title = "Daily Calm Check-in",
+            summary = "Offline calm / mixed / strained check-in + optional 280-char note + recent list.",
             draft = createDefaultDraft(
-                draftId = "tpl_calm_checkin",
-                pluginId = "org.cairn.custom.calm_checkin",
-                displayName = "Calm Check-In Add-On"
+                draftId = "tpl_daily_calm_checkin",
+                pluginId = "org.cairn.daily-calm-checkin",
+                displayName = "Daily Calm Check-in"
             )
         ),
         PluginStarterTemplate(
-            id = "tpl_sprint_launcher",
-            title = "Time Block Launcher",
-            summary = "Today overview + navigate shortcut to Time Blocking.",
+            id = "tpl_quiet_notes",
+            title = "Quiet Offline Note Pad",
+            summary = "Isolated plugin-owned note capture and record list.",
             draft = EditorDraftDocument(
-                draftId = "tpl_sprint_launcher",
-                pluginId = "org.cairn.custom.sprint_launcher",
-                displayName = "Sprint Launcher",
-                description = "Lightweight overview card and Time Blocking launcher.",
-                requestedCapabilities = listOf(
-                    PluginCapability.HOST_READ_TODAY_SUMMARY.id,
-                    PluginCapability.HOST_NAVIGATE_APPROVED_SLOT.id
-                ),
+                draftId = "tpl_quiet_notes",
+                pluginId = "org.cairn.custom.quiet-notes",
+                displayName = "Quiet Offline Notes",
+                description = "Offline plugin-owned reflection note list.",
                 document = PluginDocument(
                     schemaVersion = 1,
                     variables = listOf(
-                        PluginVariableDef("focus_note", "Focus Note", PluginValueType.TEXT.id, "One small block")
+                        PluginVariableDef("note", "Short Note", PluginValueType.TEXT.id, "", required = true, maxLength = 280)
                     ),
                     nodes = listOf(
                         PluginNodeDef(
                             nodeId = "card_intro",
                             type = PluginNodeType.CARD.id,
-                            title = "Steady Start",
-                            body = "{{host.today.openBlocks}} open blocks • {{host.today.plannedMinutes}} planned mins",
+                            title = "Quiet Notes",
+                            body = "Offline plugin-owned scratchpad.",
                             orderIndex = 0,
                             themeToken = "primary",
-                            capabilityRequired = PluginCapability.HOST_READ_TODAY_SUMMARY.id
+                            capabilityRequired = PluginCapability.PLUGIN_METADATA.id
                         ),
                         PluginNodeDef(
-                            nodeId = "nav_tb",
-                            type = PluginNodeType.NAVIGATE.id,
-                            title = "Go to Time Blocking",
-                            body = "Open Now / Plan / Review workspace.",
+                            nodeId = "form_note",
+                            type = PluginNodeType.FORM.id,
+                            title = "Capture Note",
+                            body = "Saved inside plugin storage only.",
                             orderIndex = 1,
-                            actionLabel = "Open Time Blocking",
-                            capabilityRequired = PluginCapability.HOST_NAVIGATE_APPROVED_SLOT.id,
-                            targetRoute = "timeblocking"
+                            themeToken = "surface",
+                            actionLabel = "Save Note",
+                            capabilityRequired = PluginCapability.PLUGIN_STORAGE.id,
+                            recordCollection = "notes",
+                            fields = listOf(
+                                PluginFieldDef("f_note", "Short Note", "note", PluginValueType.TEXT.id, required = true, maxLength = 280, placeholder = "One quiet thought")
+                            )
+                        ),
+                        PluginNodeDef(
+                            nodeId = "list_notes",
+                            type = PluginNodeType.RECORD_LIST.id,
+                            title = "Saved Notes",
+                            body = "Plugin-owned records only.",
+                            orderIndex = 2,
+                            themeToken = "surfaceVariant",
+                            capabilityRequired = PluginCapability.PLUGIN_STORAGE.id,
+                            recordCollection = "notes"
                         )
                     )
                 )
@@ -1805,56 +2375,116 @@ object PluginVisualEditorEngine {
     )
 
     fun createDefaultDraft(
-        draftId: String = "draft_${System.currentTimeMillis() % 100000L}",
-        pluginId: String = "org.cairn.custom.addon",
-        displayName: String = "Custom Quiet Add-On"
+        draftId: String = "draft_calm",
+        pluginId: String = "org.cairn.daily-calm-checkin",
+        displayName: String = "Daily Calm Check-in"
     ): EditorDraftDocument {
         return EditorDraftDocument(
             draftId = draftId,
             pluginId = pluginId,
             displayName = displayName,
-            description = "Offline declarative add-on built in Cairn Visual Studio.",
-            requestedCapabilities = listOf(
-                PluginCapability.PLUGIN_STATE_READ_WRITE.id,
-                PluginCapability.HOST_READ_TODAY_SUMMARY.id
-            ),
+            description = "An optional short offline check-in stored in plugin-owned data.",
             document = PluginDocument(
                 schemaVersion = 1,
                 variables = listOf(
-                    PluginVariableDef("note", "Daily Note", PluginValueType.TEXT.id, "", required = true)
+                    PluginVariableDef(
+                        key = "state",
+                        label = "How things feel",
+                        type = PluginValueType.ENUM.id,
+                        defaultValue = "",
+                        required = true,
+                        enumOptions = listOf("calm", "mixed", "strained")
+                    ),
+                    PluginVariableDef(
+                        key = "note",
+                        label = "Optional note (max 280 characters)",
+                        type = PluginValueType.TEXT.id,
+                        defaultValue = "",
+                        required = false,
+                        maxLength = 280
+                    )
                 ),
                 nodes = listOf(
                     PluginNodeDef(
-                        nodeId = "node_1",
+                        nodeId = "card_header",
                         type = PluginNodeType.CARD.id,
-                        title = "Today Snapshot",
-                        body = "{{host.today.openBlocks}} open • {{host.today.completedBlocks}} done",
+                        title = "Daily Calm Check-in",
+                        body = "Select calm, mixed, or strained and optionally add a brief offline note. Stored only inside this plugin's private namespace.",
                         orderIndex = 0,
                         themeToken = "primary",
-                        capabilityRequired = PluginCapability.HOST_READ_TODAY_SUMMARY.id
+                        capabilityRequired = PluginCapability.PLUGIN_METADATA.id,
+                        accessibilityLabel = "Daily Calm Check-in overview card"
                     ),
                     PluginNodeDef(
-                        nodeId = "node_2",
+                        nodeId = "form_checkin",
                         type = PluginNodeType.FORM.id,
-                        title = "Capture Short Note",
-                        body = "Stored in isolated plugin namespace.",
+                        title = "New Check-in",
+                        body = "Saved locally in plugin storage.",
                         orderIndex = 1,
-                        actionLabel = "Save Entry",
-                        capabilityRequired = PluginCapability.PLUGIN_STATE_READ_WRITE.id,
-                        listVariable = "entries",
+                        themeToken = "surface",
+                        actionLabel = "Save Check-in",
+                        capabilityRequired = PluginCapability.PLUGIN_STORAGE.id,
+                        recordCollection = "checkins",
                         fields = listOf(
                             PluginFieldDef(
-                                fieldId = "f_note",
-                                label = "Daily Note",
+                                fieldId = "field_state",
+                                label = "Current state",
+                                targetVariable = "state",
+                                valueType = PluginValueType.ENUM.id,
+                                required = true,
+                                enumOptions = listOf("calm", "mixed", "strained"),
+                                accessibilityHint = "Choose calm, mixed, or strained"
+                            ),
+                            PluginFieldDef(
+                                fieldId = "field_note",
+                                label = "Optional note",
                                 targetVariable = "note",
                                 valueType = PluginValueType.TEXT.id,
-                                required = true,
-                                placeholder = "One steady step"
+                                required = false,
+                                maxLength = 280,
+                                placeholder = "Optional note (up to 280 characters)",
+                                accessibilityHint = "Optional short note of up to 280 Unicode characters"
                             )
-                        )
+                        ),
+                        accessibilityLabel = "Daily Calm Check-in input form"
+                    ),
+                    PluginNodeDef(
+                        nodeId = "list_recent",
+                        type = PluginNodeType.RECORD_LIST.id,
+                        title = "Recent Check-ins",
+                        body = "Stored only inside org.cairn.daily-calm-checkin.",
+                        orderIndex = 2,
+                        themeToken = "surfaceVariant",
+                        capabilityRequired = PluginCapability.PLUGIN_STORAGE.id,
+                        recordCollection = "checkins",
+                        emptyStateMessage = "No check-ins recorded yet. Choose calm, mixed, or strained above to add one.",
+                        accessibilityLabel = "Recent plugin-owned check-ins"
+                    ),
+                    PluginNodeDef(
+                        nodeId = "delete_checkin",
+                        type = PluginNodeType.DELETE_RECORD.id,
+                        title = "Delete Check-in",
+                        body = "Remove one selected plugin check-in record after confirmation.",
+                        orderIndex = 3,
+                        themeToken = "error",
+                        actionLabel = "Delete Record",
+                        capabilityRequired = PluginCapability.PLUGIN_STORAGE.id,
+                        recordCollection = "checkins",
+                        requiresConfirmation = true,
+                        confirmationPrompt = "Delete this check-in from plugin storage? This cannot be undone.",
+                        accessibilityLabel = "Delete plugin-owned check-in record"
                     )
                 ),
-                connections = emptyList()
+                connections = listOf(
+                    PluginConnectionDef(
+                        edgeId = "edge_header_to_form",
+                        fromNodeId = "card_header",
+                        fromPort = "out",
+                        toNodeId = "form_checkin",
+                        toPort = "in",
+                        dataType = PluginValueType.TEXT.id
+                    )
+                )
             )
         )
     }
@@ -1882,7 +2512,7 @@ object PluginVisualEditorEngine {
 
     fun addNodeFromPalette(session: PluginEditorSession, item: PluginPaletteItem): PluginEditorSession {
         val curNodes = session.draft.document.nodes.sortedBy { it.orderIndex }
-        val newId = "node_${System.currentTimeMillis() % 100000L}_${curNodes.size + 1}"
+        val newId = "node_${curNodes.size + 1}_${item.nodeType.id}"
         val newNode = PluginNodeDef(
             nodeId = newId,
             type = item.nodeType.id,
@@ -1891,7 +2521,7 @@ object PluginVisualEditorEngine {
             orderIndex = curNodes.size,
             actionLabel = item.defaultActionLabel,
             capabilityRequired = item.capabilityRequired,
-            targetRoute = item.defaultRoute
+            recordCollection = item.defaultCollection
         )
         val nextDoc = session.draft.document.copy(nodes = reindexNodes(curNodes + newNode))
         return applyDraftChange(session.copy(selectedNodeId = newId), session.draft.copy(document = nextDoc))
@@ -1937,74 +2567,34 @@ object PluginVisualEditorEngine {
     }
 
     fun deleteNode(session: PluginEditorSession, nodeId: String): PluginEditorSession {
-        val remaining = session.draft.document.nodes
-            .filterNot { it.nodeId == nodeId }
-            .sortedBy { it.orderIndex }
-        val remainingEdges = session.draft.document.connections
-            .filterNot { it.fromNodeId == nodeId || it.toNodeId == nodeId }
-        val nextSelected = if (session.selectedNodeId == nodeId) {
-            remaining.firstOrNull()?.nodeId
-        } else {
-            session.selectedNodeId
-        }
+        val remaining = session.draft.document.nodes.filterNot { it.nodeId == nodeId }.sortedBy { it.orderIndex }
+        val remainingEdges = session.draft.document.connections.filterNot { it.fromNodeId == nodeId || it.toNodeId == nodeId }
+        val nextSelected = if (session.selectedNodeId == nodeId) remaining.firstOrNull()?.nodeId else session.selectedNodeId
         return applyDraftChange(
             session.copy(selectedNodeId = nextSelected),
-            session.draft.copy(
-                document = session.draft.document.copy(
-                    nodes = reindexNodes(remaining),
-                    connections = remainingEdges
-                )
-            )
+            session.draft.copy(document = session.draft.document.copy(nodes = reindexNodes(remaining), connections = remainingEdges))
         )
     }
 
     fun updateNode(session: PluginEditorSession, updated: PluginNodeDef): PluginEditorSession {
-        val nextNodes = session.draft.document.nodes.map {
-            if (it.nodeId == updated.nodeId) updated else it
-        }
-        return applyDraftChange(
-            session,
-            session.draft.copy(document = session.draft.document.copy(nodes = reindexNodes(nextNodes)))
-        )
+        val nextNodes = session.draft.document.nodes.map { if (it.nodeId == updated.nodeId) updated else it }
+        return applyDraftChange(session, session.draft.copy(document = session.draft.document.copy(nodes = reindexNodes(nextNodes))))
     }
 
     fun addVariable(session: PluginEditorSession, variable: PluginVariableDef): PluginEditorSession {
         val existing = session.draft.document.variables.filterNot { it.key == variable.key }
-        return applyDraftChange(
-            session,
-            session.draft.copy(document = session.draft.document.copy(variables = existing + variable))
-        )
+        return applyDraftChange(session, session.draft.copy(document = session.draft.document.copy(variables = existing + variable)))
     }
 
-    fun connectNodes(
-        session: PluginEditorSession,
-        fromNodeId: String,
-        toNodeId: String,
-        dataType: String
-    ): PluginEditorSession {
+    fun connectNodes(session: PluginEditorSession, fromNodeId: String, toNodeId: String, dataType: String): PluginEditorSession {
         val edgeId = "edge_${fromNodeId}_to_${toNodeId}_${session.draft.document.connections.size + 1}"
-        val edge = PluginConnectionDef(
-            edgeId = edgeId,
-            fromNodeId = fromNodeId,
-            toNodeId = toNodeId,
-            dataType = dataType
-        )
-        return applyDraftChange(
-            session,
-            session.draft.copy(
-                document = session.draft.document.copy(
-                    connections = session.draft.document.connections + edge
-                )
-            )
-        )
+        val edge = PluginConnectionDef(edgeId = edgeId, fromNodeId = fromNodeId, toNodeId = toNodeId, dataType = dataType)
+        return applyDraftChange(session, session.draft.copy(document = session.draft.document.copy(connections = session.draft.document.connections + edge)))
     }
 
     fun disconnectEdge(session: PluginEditorSession, edgeId: String): PluginEditorSession {
         val nextEdges = session.draft.document.connections.filterNot { it.edgeId == edgeId }
-        return applyDraftChange(
-            session,
-            session.draft.copy(document = session.draft.document.copy(connections = nextEdges))
-        )
+        return applyDraftChange(session, session.draft.copy(document = session.draft.document.copy(connections = nextEdges)))
     }
 
     fun undo(session: PluginEditorSession): PluginEditorSession {
@@ -2034,29 +2624,10 @@ object PluginVisualEditorEngine {
     fun simulate(
         draft: EditorDraftDocument,
         preset: PluginSimulationPreset,
-        hostSnapshot: HostReadSnapshot,
-        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
+        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile(),
+        fixedEpochMs: Long = 1_765_000_000_000L
     ): PluginSimulationReport {
         val compiled = compileDraftToManifestAndDoc(draft)
-        val simSnapshot = when (preset) {
-            PluginSimulationPreset.LOW_ENERGY_EMPTY -> HostReadSnapshot(
-                todayDateStr = hostSnapshot.todayDateStr,
-                openBlocksCount = 0,
-                completedBlocksCount = 0,
-                plannedMinutes = 0,
-                activeSystemsCount = 1,
-                activeHabitsCount = 0,
-                activePillarsCount = 0,
-                isOffline = true
-            )
-            PluginSimulationPreset.BUSY_TODAY -> hostSnapshot.copy(
-                openBlocksCount = maxOf(hostSnapshot.openBlocksCount, 4),
-                completedBlocksCount = maxOf(hostSnapshot.completedBlocksCount, 2),
-                plannedMinutes = maxOf(hostSnapshot.plannedMinutes, 165)
-            )
-            PluginSimulationPreset.MISSING_PERMISSIONS -> hostSnapshot
-            PluginSimulationPreset.BOUNDARY_TEST -> hostSnapshot.copy(openBlocksCount = 12, completedBlocksCount = 6)
-        }
         val granted = when (preset) {
             PluginSimulationPreset.MISSING_PERMISSIONS -> emptySet()
             else -> compiled.first.requestedCapabilities.toSet()
@@ -2067,18 +2638,18 @@ object PluginVisualEditorEngine {
             document = compiled.second,
             instanceState = state,
             approvedCapabilities = granted,
-            hostSnapshot = simSnapshot,
             hostProfile = hostProfile
         )
         val actionNode = compiled.second.nodes.firstOrNull {
-            it.type in setOf(PluginNodeType.FORM.id, PluginNodeType.STATE_WRITE.id, PluginNodeType.HOST_ACTION.id, PluginNodeType.NAVIGATE.id)
+            it.type in setOf(PluginNodeType.FORM.id, PluginNodeType.STATE_WRITE.id, PluginNodeType.VARIABLE_SET.id)
         }
         val exec = if (actionNode != null) {
             val sampleInputs = compiled.second.variables.associate { v ->
                 v.key to when (v.type) {
-                    PluginValueType.NUMBER.id -> (v.minNumber ?: 3.0).toString()
+                    PluginValueType.ENUM.id -> v.enumOptions.firstOrNull() ?: "calm"
+                    PluginValueType.NUMBER.id -> (v.minNumber ?: 1.0).toString()
                     PluginValueType.BOOLEAN.id -> "true"
-                    else -> "Simulated calm check-in"
+                    else -> if (preset == PluginSimulationPreset.BOUNDARY_QUOTA) "a".repeat(320) else "Quiet five-minute pause"
                 }
             }
             PluginInterpreter.executeAction(
@@ -2092,8 +2663,9 @@ object PluginVisualEditorEngine {
                     pluginId = compiled.first.pluginId,
                     installationId = "sim_preview",
                     schemaVersion = 1,
-                    capabilityName = actionNode.capabilityRequired ?: PluginCapability.PLUGIN_STATE_READ_WRITE.id,
-                    correlationId = "sim_${preset.name}"
+                    capabilityName = actionNode.capabilityRequired ?: PluginCapability.PLUGIN_STORAGE.id,
+                    correlationId = "sim_${preset.name}",
+                    nowEpochMs = fixedEpochMs
                 ),
                 hostProfile = hostProfile
             )
@@ -2139,12 +2711,13 @@ object PluginVisualEditorEngine {
         return PluginPackageValidator.validateEntries(entries).issues
     }
 
-    private fun compileDraftToManifestAndDoc(draft: EditorDraftDocument): Pair<PluginManifest, PluginDocument> {
+    fun compileDraftToManifestAndDoc(draft: EditorDraftDocument): Pair<PluginManifest, PluginDocument> {
         val synced = syncRequestedCapabilities(draft)
+        val cleanId = synced.pluginId.trim()
         val manifest = PluginManifest(
             schemaVersion = 1,
             pluginApiVersion = 1,
-            pluginId = synced.pluginId.trim(),
+            pluginId = cleanId,
             version = synced.version.trim().ifBlank { "1.0.0" },
             versionCode = 1,
             displayName = synced.displayName.trim(),
@@ -2152,10 +2725,16 @@ object PluginVisualEditorEngine {
             author = "Cairn Visual Studio",
             license = "MIT",
             provenance = "local_unsigned_dev",
+            signatureStatus = "UNSIGNED_DEVELOPMENT_HUMAN_REVIEW_REQUIRED",
             minHostVersionCode = 36,
             maxHostVersionCode = 999,
-            targetSlots = synced.targetSlots,
-            requestedCapabilities = synced.requestedCapabilities
+            targetSlots = listOf(PluginSlotId.APPROVED_PLUGIN_DETAIL.id),
+            requestedCapabilities = synced.requestedCapabilities,
+            networkAllowed = false,
+            alarmsAllowed = false,
+            notificationsAllowed = false,
+            backgroundWorkAllowed = false,
+            storage = PluginStorageSpec(namespace = cleanId, schemaVersion = 1, quotaBytes = 65_536, retention = "user-controlled")
         )
         return manifest to synced.document
     }
@@ -2163,15 +2742,285 @@ object PluginVisualEditorEngine {
     private fun syncRequestedCapabilities(draft: EditorDraftDocument): EditorDraftDocument {
         val derived = linkedSetOf<String>()
         draft.document.nodes.forEach { n ->
-            n.capabilityRequired?.takeIf { it.isNotBlank() }?.let { derived += it }
-            if (n.body.contains("{{host.today.") || n.title.contains("{{host.today.")) {
-                derived += PluginCapability.HOST_READ_TODAY_SUMMARY.id
+            n.capabilityRequired?.takeIf { it.isNotBlank() && it in CapabilityRegistry.allowedIds }?.let { derived += it }
+            if (n.themeToken != "surface") derived += PluginCapability.PLUGIN_THEME_TOKENS.id
+            if (n.type in setOf(PluginNodeType.FORM.id, PluginNodeType.RECORD_LIST.id, PluginNodeType.STATE_WRITE.id, PluginNodeType.DELETE_RECORD.id)) {
+                derived += PluginCapability.PLUGIN_STORAGE.id
+            }
+            if (n.type in setOf(PluginNodeType.FORM.id, PluginNodeType.VARIABLE_SET.id, PluginNodeType.CONFIRMATION.id)) {
+                derived += PluginCapability.PLUGIN_LOCAL_COMPUTATION.id
             }
         }
-        val merged = (draft.requestedCapabilities + derived).distinct()
-        return draft.copy(requestedCapabilities = merged)
+        val filtered = (draft.requestedCapabilities + derived)
+            .filter { it in CapabilityRegistry.allowedIds }
+            .distinct()
+        return draft.copy(
+            targetSlots = listOf(PluginSlotId.APPROVED_PLUGIN_DETAIL.id),
+            requestedCapabilities = filtered
+        )
     }
 
     private fun reindexNodes(nodes: List<PluginNodeDef>): List<PluginNodeDef> =
         nodes.mapIndexed { i, n -> n.copy(orderIndex = i) }
 }
+
+/**
+ * Generates the authoritative machine-readable context pack & docs directly from native Kotlin source definitions.
+ */
+object PluginContextPackGenerator {
+
+    fun generateFilesMap(profile: HostCompatibilityProfile = HostCompatibilityProfile()): Map<String, String> {
+        val j = PluginPlatformJson.json
+        val hostProfileJson = j.encodeToString(HostCompatibilityProfile.serializer(), profile)
+
+        val contextManifestJson = j.encodeToString(
+            JsonObject.serializer(),
+            buildJsonObject {
+                put("productId", profile.productId)
+                put("hostVersionName", profile.hostVersionName)
+                put("hostVersionCode", profile.hostVersionCode)
+                put("pluginApiVersion", profile.pluginApiVersion)
+                put("pluginApiSemverRange", profile.pluginApiSemverRange)
+                put("sourceOfTruth", "native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginSchemaAndProfile.kt")
+                put("generatedFiles", buildJsonArray {
+                    listOf(
+                        "CONTEXT_MANIFEST.json",
+                        "HOST_COMPATIBILITY_PROFILE.json",
+                        "PLUGIN_API_SCHEMA.json",
+                        "GRAPH_NODE_CATALOG.json",
+                        "CAPABILITY_CATALOG.json",
+                        "UI_SLOT_CATALOG.json",
+                        "THEME_TOKEN_CATALOG.json",
+                        "VALIDATION_RULES.md",
+                        "STORAGE_CONTRACT.md",
+                        "PACKAGE_FORMAT.md",
+                        "PROTECTED_BOUNDARIES.md",
+                        "KNOWN_LIMITATIONS.md",
+                        "CHANGELOG.md"
+                    ).forEach { add(JsonPrimitive(it)) }
+                })
+            }
+        )
+
+        val apiSchemaJson = j.encodeToString(
+            JsonObject.serializer(),
+            buildJsonObject {
+                put("packageFormatVersion", 1)
+                put("pluginApiVersion", profile.pluginApiVersion)
+                put("manifestFields", buildJsonArray {
+                    listOf(
+                        "schemaVersion", "pluginApiVersion", "pluginId", "version", "versionCode",
+                        "displayName", "description", "author", "license", "provenance",
+                        "signatureStatus", "iconName", "minHostVersionCode", "maxHostVersionCode",
+                        "targetSlots", "requestedCapabilities", "networkAllowed", "alarmsAllowed",
+                        "notificationsAllowed", "backgroundWorkAllowed", "storage",
+                        "entryDocument", "integrityFile", "assets", "localizationKeys",
+                        "dataSchemaVersion", "migrations"
+                    ).forEach { add(JsonPrimitive(it)) }
+                })
+                put("supportedValueTypes", buildJsonArray {
+                    profile.supportedValueTypes.forEach { add(JsonPrimitive(it)) }
+                })
+                put("quotas", j.encodeToJsonElement(PluginQuotas.serializer(), profile.quotas))
+            }
+        )
+
+        val nodeCatalogJson = j.encodeToString(
+            JsonObject.serializer(),
+            buildJsonObject {
+                put("nodes", buildJsonArray {
+                    PluginNodeType.entries.forEach { nt ->
+                        add(buildJsonObject {
+                            put("id", nt.id)
+                            put("label", nt.label)
+                            put("defaultCapability", nt.requiredCapabilityDefault ?: "")
+                        })
+                    }
+                })
+            }
+        )
+
+        val capCatalogJson = j.encodeToString(
+            JsonObject.serializer(),
+            buildJsonObject {
+                put("allowOnly", buildJsonArray {
+                    CapabilityRegistry.allowedCapabilities.forEach { cap ->
+                        add(buildJsonObject {
+                            put("id", cap.id)
+                            put("title", cap.title)
+                            put("description", cap.description)
+                            put("tier", cap.tier)
+                        })
+                    }
+                })
+                put("explicitlyDenied", buildJsonArray {
+                    CapabilityRegistry.explicitlyDeniedCapabilities.forEach { add(JsonPrimitive(it)) }
+                })
+            }
+        )
+
+        val slotCatalogJson = j.encodeToString(
+            JsonObject.serializer(),
+            buildJsonObject {
+                put("slots", buildJsonArray {
+                    PluginSlotId.entries.forEach { slot ->
+                        add(buildJsonObject {
+                            put("id", slot.id)
+                            put("label", slot.label)
+                            put("description", slot.description)
+                        })
+                    }
+                })
+            }
+        )
+
+        val themeCatalogJson = j.encodeToString(
+            JsonObject.serializer(),
+            buildJsonObject {
+                put("tokens", buildJsonArray {
+                    PluginThemeTokenRegistry.tokenDescriptions.forEach { (id, desc) ->
+                        add(buildJsonObject {
+                            put("id", id)
+                            put("binding", desc)
+                        })
+                    }
+                })
+            }
+        )
+
+        val validationMd = buildString {
+            appendLine("# Validation Rules (Authoritative Native Validator)")
+            appendLine()
+            appendLine("- **JSON Strictness**: `ignoreUnknownKeys = false`, `isLenient = false`, strict UTF-8 decoding, duplicate JSON keys rejected (`DUPLICATE_JSON_KEY`).")
+            appendLine("- **Archive & Folder Safety**: Rejects `..`, leading `/`, `\\`, NUL, hidden dotfiles (`.`), symlinks (`SYMLINK_PROHIBITED` via `Files.isSymbolicLink` + ZIP central directory `S_IFLNK`), duplicate paths, zip bombs (> `${profile.quotas.maxPackageBytes}` bytes or compression ratio > `${profile.quotas.maxZipCompressionRatio}`), > `${profile.quotas.maxFileCount}` files, forbidden extensions (`${ProtectedBoundaryRegistry.forbiddenExtensions.joinToString(", ")}`), binary ELF/DEX/PK headers, network URLs, and `<script` tags.")
+            appendLine("- **Manifest & Capability Broker**: Only `${profile.availableCapabilities.joinToString(", ")}` are permitted. `networkAllowed`, `alarmsAllowed`, `notificationsAllowed`, `backgroundWorkAllowed` must all be `false`.")
+            appendLine("- **Graph Bounds**: Max `${profile.quotas.maxNodeCount}` nodes, `${profile.quotas.maxEdgeCount}` edges, `${profile.quotas.maxVariableCount}` variables, DAG depth <= `${profile.quotas.maxGraphDepth}`, zero cycles (`GRAPH_CYCLE_PROHIBITED`), zero self-loops (`SELF_LOOP`), strict port type & field type matching.")
+            appendLine("- **Checksums**: Every package entry except `SHA256SUMS.json` must match its 64-char SHA-256 hex digest.")
+        }
+
+        val storageMd = buildString {
+            appendLine("# Storage Contract")
+            appendLine()
+            appendLine("- Root directory: `context.filesDir/cairn_plugins_v1/` (`packages/`, `state/`, `drafts/`, `registry.json`).")
+            appendLine("- Per-plugin state file: `state/<pluginId>__<installationId>.json`.")
+            appendLine("- Per-plugin quota ceiling: `${profile.quotas.maxInstanceStateBytes}` bytes, max `${profile.quotas.maxRecordsPerCollection}` records per collection.")
+            appendLine("- Uninstall policies: `PRESERVE_DATA` (removes package/registry, preserves state JSON) or `DELETE_DATA` (wipes package, registry, and plugin state JSON).")
+            appendLine("- Host boundaries: Plugins NEVER touch `AppDatabase` (host Room DB), `StateVaultEntity` (`STORAGE_VERSION=25`), DataStore, or Direct Boot CE/DE storage.")
+        }
+
+        val packageFormatMd = buildString {
+            appendLine("# Package Format v1")
+            appendLine()
+            appendLine("- Archive extension: `.bloomplugin` (standard deterministic ZIP) or unpacked folder containing identical paths.")
+            appendLine("- Required root files: `manifest.json`, `document.json` (or `manifest.entryDocument`), `SHA256SUMS.json` (or `manifest.integrityFile`).")
+            appendLine("- Optional safe files: declared `assets/*.svg` (script-free SVG only) and `docs/*.md`, all included in `SHA256SUMS.json`.")
+        }
+
+        val protectedMd = buildString {
+            appendLine("# Protected Host Boundaries")
+            appendLine()
+            profile.protectedBoundaries.forEach { appendLine("- $it") }
+        }
+
+        val limitationsMd = buildString {
+            appendLine("# Known Limitations (First Implementation)")
+            appendLine()
+            appendLine("- Only one host-owned native UI slot is active: `approved.plugin.detail`.")
+            appendLine("- Only four safe capabilities are enabled (`plugin.metadata`, `plugin.storage`, `plugin.themeTokens`, `plugin.localComputation`). All `host.*`, network, alarm, notification, and background capabilities are denied.")
+            appendLine("- Third-party package cryptographic signature verification is not yet enabled; packages carry explicit unsigned-dev warnings pending signing infrastructure.")
+        }
+
+        val changelogMd = buildString {
+            appendLine("# Plugin Platform Changelog")
+            appendLine()
+            appendLine("## v1.0.0 (Host v3.5.0 / versionCode 36)")
+            appendLine("- Enforced strict 4-capability allowlist and deny-by-default `PluginCapabilityBroker`.")
+            appendLine("- Added ZIP central-directory & filesystem symlink rejection, JSON duplicate-key scanner, and DAG depth limit enforcement.")
+            appendLine("- Added structured plugin-owned `PluginRecordItem` storage with deterministic idempotency and confirmed isolated deletion.")
+            appendLine("- Consolidated native plugin rendering into single host-owned slot `approved.plugin.detail`.")
+        }
+
+        return linkedMapOf(
+            "CONTEXT_MANIFEST.json" to contextManifestJson,
+            "HOST_COMPATIBILITY_PROFILE.json" to hostProfileJson,
+            "PLUGIN_API_SCHEMA.json" to apiSchemaJson,
+            "GRAPH_NODE_CATALOG.json" to nodeCatalogJson,
+            "CAPABILITY_CATALOG.json" to capCatalogJson,
+            "UI_SLOT_CATALOG.json" to slotCatalogJson,
+            "THEME_TOKEN_CATALOG.json" to themeCatalogJson,
+            "VALIDATION_RULES.md" to validationMd,
+            "STORAGE_CONTRACT.md" to storageMd,
+            "PACKAGE_FORMAT.md" to packageFormatMd,
+            "PROTECTED_BOUNDARIES.md" to protectedMd,
+            "KNOWN_LIMITATIONS.md" to limitationsMd,
+            "CHANGELOG.md" to changelogMd
+        )
+    }
+
+    fun buildDailyCalmCheckinPackageEntries(): Map<String, ByteArray> {
+        val draft = PluginVisualEditorEngine.createDefaultDraft(
+            draftId = "sample_daily_calm_checkin",
+            pluginId = "org.cairn.daily-calm-checkin",
+            displayName = "Daily Calm Check-in"
+        )
+        val (baseManifest, document) = PluginVisualEditorEngine.compileDraftToManifestAndDoc(draft)
+        val manifest = baseManifest.copy(
+            author = "Cairn Contributors",
+            assets = listOf("assets/icon.svg")
+        )
+        val iconSvg = """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Daily Calm Check-in icon">
+              <rect x="8" y="42" width="48" height="14" rx="7" fill="#3D7D62"/>
+              <rect x="14" y="26" width="36" height="13" rx="6.5" fill="#5D9A80"/>
+              <rect x="22" y="10" width="20" height="13" rx="6.5" fill="#E86A24"/>
+            </svg>
+        """.trimIndent() + "\n"
+        val readmeMd = buildString {
+            appendLine("# Daily Calm Check-in (v1.0.0)")
+            appendLine()
+            appendLine("- **Plugin ID**: `org.cairn.daily-calm-checkin`")
+            appendLine("- **UI Slot**: `approved.plugin.detail`")
+            appendLine("- **Capabilities**: `plugin.metadata`, `plugin.storage`, `plugin.themeTokens`, `plugin.localComputation`")
+            appendLine("- **Offline & Private**: Stores `calm`, `mixed`, or `strained` state plus optional <=280 Unicode character note strictly inside `cairn_plugins_v1/state/`.")
+            appendLine("- **Protected Boundaries**: Never creates alarms, notifications, network requests, or host Room/Vault writes.")
+        }
+
+        val manifestBytes = PluginPlatformJson.json.encodeToString(PluginManifest.serializer(), manifest).toByteArray(Charsets.UTF_8)
+        val docBytes = PluginPlatformJson.json.encodeToString(PluginDocument.serializer(), document).toByteArray(Charsets.UTF_8)
+        val iconBytes = iconSvg.toByteArray(Charsets.UTF_8)
+        val readmeBytes = readmeMd.toByteArray(Charsets.UTF_8)
+
+        val rawMap = linkedMapOf(
+            "manifest.json" to manifestBytes,
+            "document.json" to docBytes,
+            "assets/icon.svg" to iconBytes,
+            "docs/README.md" to readmeBytes
+        )
+        val sumsObj = buildJsonObject {
+            rawMap.toSortedMap().forEach { (rel, bytes) ->
+                put(rel, PluginCryptoAndPath.sha256Hex(bytes))
+            }
+        }
+        val sumsBytes = PluginPlatformJson.json.encodeToString(JsonObject.serializer(), sumsObj).toByteArray(Charsets.UTF_8)
+        return rawMap + ("SHA256SUMS.json" to sumsBytes)
+    }
+
+    fun exportAllArtifactsToWorkspace(contextPackDir: File, assetZipFile: File) {
+        contextPackDir.mkdirs()
+        generateFilesMap().forEach { (name, content) ->
+            File(contextPackDir, name).writeText(content, Charsets.UTF_8)
+        }
+        val pkgDir = File(contextPackDir, "DAILY_CALM_CHECKIN_PACKAGE")
+        pkgDir.deleteRecursively()
+        pkgDir.mkdirs()
+        val entries = buildDailyCalmCheckinPackageEntries()
+        entries.forEach { (rel, bytes) ->
+            val outFile = File(pkgDir, rel)
+            outFile.parentFile?.mkdirs()
+            outFile.writeBytes(bytes)
+        }
+        assetZipFile.parentFile?.mkdirs()
+        assetZipFile.writeBytes(PluginImporter.writeDeterministicZip(entries))
+    }
+}
+

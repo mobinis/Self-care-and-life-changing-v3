@@ -1,0 +1,56 @@
+{
+    "allowOnly": [
+        {
+            "id": "plugin.metadata",
+            "title": "Read Own Package Metadata",
+            "description": "Read this plugin's own declared name, version, description, and schema info.",
+            "tier": 0
+        },
+        {
+            "id": "plugin.storage",
+            "title": "Isolated Plugin Storage",
+            "description": "Create, list, and confirm-delete private records strictly inside this plugin's own storage namespace.",
+            "tier": 0
+        },
+        {
+            "id": "plugin.themeTokens",
+            "title": "Host Semantic Theme Tokens",
+            "description": "Use Cairn Material 3 semantic surface, primary, secondary, and error theme tokens and accessible defaults.",
+            "tier": 0
+        },
+        {
+            "id": "plugin.localComputation",
+            "title": "Bounded Local Computation",
+            "description": "Run deterministic form validation, enum checks, idempotency deduplication, and local variable updates offline.",
+            "tier": 0
+        }
+    ],
+    "explicitlyDenied": [
+        "host.read.*",
+        "host.write.*",
+        "host.navigate.*",
+        "host.read.today_summary",
+        "host.write.practice_checkin",
+        "host.navigate.approved_slot",
+        "host.alarm.*",
+        "host.reminder.*",
+        "host.notification.*",
+        "host.background.*",
+        "host.network.*",
+        "host.filesystem.*",
+        "host.contacts.*",
+        "host.location.*",
+        "host.microphone.*",
+        "host.camera.*",
+        "host.media.*",
+        "host.direct_boot.*",
+        "host.intent.*",
+        "host.room.*",
+        "host.datastore.*",
+        "host.security.*",
+        "host.identity.*",
+        "host.manifest.*",
+        "host.webview.*",
+        "host.reflection.*"
+    ]
+}

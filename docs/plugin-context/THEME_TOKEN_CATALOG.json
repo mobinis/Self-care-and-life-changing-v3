@@ -1,0 +1,24 @@
+{
+    "tokens": [
+        {
+            "id": "surface",
+            "binding": "MaterialTheme.colorScheme.surface card container with onSurface text"
+        },
+        {
+            "id": "surfaceVariant",
+            "binding": "MaterialTheme.colorScheme.surfaceVariant card container with onSurfaceVariant secondary text"
+        },
+        {
+            "id": "primary",
+            "binding": "MaterialTheme.colorScheme.primaryContainer emphasis card with primary ink"
+        },
+        {
+            "id": "secondary",
+            "binding": "MaterialTheme.colorScheme.secondaryContainer ember accent card"
+        },
+        {
+            "id": "error",
+            "binding": "MaterialTheme.colorScheme.errorContainer validation/error surface with error ink"
+        }
+    ]
+}

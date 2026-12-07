@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "org.cairn.daily-calm-checkin",
+  "pluginVersion": "1.0.0",
+  "deterministicClockUtc": "2026-12-06T22:30:00Z",
+  "globalInvariants": {
+    "hostDataRead": "none",
+    "hostDataWritten": "none",
+    "networkRequired": false,
+    "networkCallsAllowed": 0,
+    "alarmAccess": "denied",
+    "notificationsAllowed": false,
+    "backgroundWorkAllowed": false,
+    "storageScope": "org.cairn.daily-calm-checkin",
+    "storageQuotaBytes": 65536
+  },
+  "proofMatrix": [
+    {
+      "proofId": 1,
+      "requirement": "Valid submission creates exactly one plugin-owned record",
+      "fixture": "tests/valid-submit.json",
+      "step": "step1_validSubmit",
+      "expectedStatus": "saved",
+      "expectedPluginRecordDelta": 1,
+      "expectedHostDataDelta": 0
+    },
+    {
+      "proofId": 2,
+      "requirement": "Missing required input is rejected without writing data",
+      "fixture": "tests/invalid-submit.json",
+      "case": "missingRequiredStateRejected",
+      "expectedStatus": "validationError",
+      "expectedPluginRecordDelta": 0,
+      "expectedHostDataDelta": 0
+    },
+    {
+      "proofId": 3,
+      "requirement": "Offline reopen preserves committed plugin data",
+      "fixture": "tests/offline-reopen.json",
+      "step": "step1_simulateProcessDeathAndOfflineReopen",
+      "expectedPreservedRecordCount": 1,
+      "expectedHostDataDelta": 0
+    },
+    {
+      "proofId": 4,
+      "requirement": "Retrying the same submission does not create a duplicate",
+      "fixture": "tests/valid-submit.json",
+      "step": "step2_idempotentRetrySameCorrelationId",
+      "expectedStatus": "duplicateIgnored",
+      "expectedPluginRecordDelta": 0,
+      "expectedHostDataDelta": 0
+    },
+    {
+      "proofId": 5,
+      "requirement": "Deletion affects only plugin-owned records and requires confirmation",
+      "fixture": "tests/offline-reopen.json",
+      "steps": [
+        "step2_deleteWithoutConfirmationRejected",
+        "step3_deleteForeignNamespaceDenied",
+        "step4_deletePluginOwnedRecordBehavior"
+      ],
+      "expectedHostRecordsAffected": 0,
+      "note": "Delete node primitive and modal confirmation node remain NEEDS_DECISION in spec; either fail-closed refusal or confirmed plugin-scoped deletion affects 0 host records."
+    },
+    {
+      "proofId": 6,
+      "requirement": "Invalid or unsupported package content is rejected",
+      "fixture": "tests/invalid-submit.json",
+      "case": "unsupportedNodeTypeInPackageRejected",
+      "expectedPackageAccepted": false,
+      "expectedHostDataDelta": 0
+    },
+    {
+      "proofId": 7,
+      "requirement": "No host data, alarms, notifications, network, or background work used",
+      "fixturesChecked": [
+        "tests/valid-submit.json",
+        "tests/invalid-submit.json",
+        "tests/offline-reopen.json"
+      ],
+      "expectedHostReads": 0,
+      "expectedHostWrites": 0,
+      "expectedAlarms": 0,
+      "expectedNotifications": 0,
+      "expectedNetworkCalls": 0,
+      "expectedBackgroundJobs": 0
+    }
+  ]
+}

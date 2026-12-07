@@ -1,0 +1,23 @@
+{
+    "productId": "io.github.mobinis.cairn",
+    "hostVersionName": "3.5.0",
+    "hostVersionCode": 36,
+    "pluginApiVersion": 1,
+    "pluginApiSemverRange": ">=1.0.0 <2.0.0",
+    "sourceOfTruth": "native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginSchemaAndProfile.kt",
+    "generatedFiles": [
+        "CONTEXT_MANIFEST.json",
+        "HOST_COMPATIBILITY_PROFILE.json",
+        "PLUGIN_API_SCHEMA.json",
+        "GRAPH_NODE_CATALOG.json",
+        "CAPABILITY_CATALOG.json",
+        "UI_SLOT_CATALOG.json",
+        "THEME_TOKEN_CATALOG.json",
+        "VALIDATION_RULES.md",
+        "STORAGE_CONTRACT.md",
+        "PACKAGE_FORMAT.md",
+        "PROTECTED_BOUNDARIES.md",
+        "KNOWN_LIMITATIONS.md",
+        "CHANGELOG.md"
+    ]
+}

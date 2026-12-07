@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "hostSelectors": [],
+  "pluginLocalSelectors": [
+    {
+      "id": "plugin.records.checkins",
+      "namespace": "org.cairn.daily-calm-checkin",
+      "description": "Read-only projection of recent check-in entries stored strictly inside org.cairn.daily-calm-checkin.",
+      "sortOrder": "createdAtUtc DESC",
+      "maxItems": 100,
+      "redactsHostData": true,
+      "readsHostTables": false
+    }
+  ]
+}

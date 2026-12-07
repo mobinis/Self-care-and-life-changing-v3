@@ -1,0 +1,9 @@
+{
+    "slots": [
+        {
+            "id": "approved.plugin.detail",
+            "label": "Plugin Detail Slot",
+            "description": "Host-owned full detail container inside PluginDetailScreen; host owns Scaffold, top bar, back navigation, lock gate, and error boundaries."
+        }
+    ]
+}

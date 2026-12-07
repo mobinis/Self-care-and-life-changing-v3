@@ -1,0 +1,7 @@
+DEVELOPMENT / UNSIGNED / HUMAN REVIEW REQUIRED
+
+Package ID: org.cairn.daily-calm-checkin
+Version: 1.0.0
+Integrity Method: sha256 (checksums.sha256 verifies byte integrity only, not cryptographic author identity or signing trust)
+Host Runtime Status: HOST RUNTIME STATUS: NOT VERIFIED
+Reason: Exact manifest/graph schema and host compatibility profile remain unfinalized across the specification contract and have not been executed on the target Android host runtime.
