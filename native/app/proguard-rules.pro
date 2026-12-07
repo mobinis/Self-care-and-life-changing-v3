@@ -5,16 +5,38 @@
 -keepattributes *Annotation*,InnerClasses
 -dontnote kotlinx.serialization.SerializationKt
 -keep,includedescriptorclasses class com.selfcarehero.nativeapp.domain.**$$serializer { *; }
+-keep,includedescriptorclasses class com.selfcarehero.nativeapp.plugins.**$$serializer { *; }
+-keep,includedescriptorclasses class com.selfcarehero.nativeapp.alarms.**$$serializer { *; }
 -keepclassmembers class com.selfcarehero.nativeapp.domain.** {
+    *** Companion;
+}
+-keepclassmembers class com.selfcarehero.nativeapp.plugins.** {
+    *** Companion;
+}
+-keepclassmembers class com.selfcarehero.nativeapp.alarms.** {
     *** Companion;
 }
 -keepclasseswithmembers class com.selfcarehero.nativeapp.domain.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+-keepclasseswithmembers class com.selfcarehero.nativeapp.plugins.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keepclasseswithmembers class com.selfcarehero.nativeapp.alarms.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
 -keepclassmembers class com.selfcarehero.nativeapp.domain.**$Companion {
     kotlinx.serialization.KSerializer serializer(...);
 }
+-keepclassmembers class com.selfcarehero.nativeapp.plugins.**$Companion {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keepclassmembers class com.selfcarehero.nativeapp.alarms.**$Companion {
+    kotlinx.serialization.KSerializer serializer(...);
+}
 -keep @kotlinx.serialization.Serializable class com.selfcarehero.nativeapp.domain.** { *; }
+-keep @kotlinx.serialization.Serializable class com.selfcarehero.nativeapp.plugins.** { *; }
+-keep @kotlinx.serialization.Serializable class com.selfcarehero.nativeapp.alarms.** { *; }
 
 # Keep Room database, entities, DAOs, and generated implementations
 -keep class * extends androidx.room.RoomDatabase

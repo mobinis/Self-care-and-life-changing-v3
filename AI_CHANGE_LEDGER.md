@@ -611,3 +611,29 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
   - `BloomQuest-v3.5.0-Source-and-AndroidCI.zip` & `Cairn-v3.5.0-Complete-Release.zip`: **`13,235,455` bytes**, SHA-256 `5f52dc48325444248fb21c21e73f744ed3ce3fef866125820722164bdaf867e7` (`674` entries, includes `samples/plugins/` + updated `native/` & `src/`; zero `.apk` or `.local-signing/`).
   - Updated `/public/downloads/mirrors.json` with exact new sizes/hashes, keeping `"localApkAvailable": false`, `"localDebugApkAvailable": false`, `"mirrors": []`, and preserved historical Build-36 `.apk.sha256` sidecars untouched.
 - **Session Log:** `AI_SESSION_LOGS/2026-12-05_0610_audit-reconciliation-and-packaging.md`.
+
+---
+
+## Session 2026-12-05 (Part 23) — Full Native Verification, Signed Debug APK, R8 Release Compile & Gofile Upload
+
+- **Container Toolchain Provisioned (`native/local.properties` Kept Absent):**
+  - OpenJDK `17.0.21.1+2` (`/opt/jdk-17`), Android SDK (`platform-tools`, `platforms;android-35`, `platforms;android-36`, `build-tools;36.0.0`, `build-tools;34.0.0` at `/opt/android-sdk`), and Gradle `8.10.2` configured via shell environment variables; all daemons stopped via `--stop`.
+- **Surgical Non-Protected Native Fixes:**
+  - `native/app/proguard-rules.pro`: Added `kotlinx.serialization` keep rules (`$$serializer`, `Companion`, `@Serializable`) for `com.selfcarehero.nativeapp.plugins.**` and `com.selfcarehero.nativeapp.alarms.**`.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt`: Added missing `TodayNavigationEngine` import.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingReviewAndWeek.kt`: Added missing `androidx.compose.foundation.layout.imePadding` import.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/domain/TimeBlockLifecycleEngine.kt`: Preserved `"Invalid slot (...)"` `timeRangeLabel` when `!hasTimelinePlacement && hasMalformedSlot` (1:1 parity fix matching `src/utils/timeBlockLifecycle.ts:405`).
+  - `native/app/src/test/java/com/selfcarehero/nativeapp/Chunk3UiAndWidgetContractTest.kt`: Updated `SanctuaryRoute` count assertion (`8 -> 11`) to include Batch 8 plugin routes.
+  - `native/app/src/test/java/com/selfcarehero/nativeapp/PluginPlatformContractTest.kt`: Added missing `PluginInterpreter` & `PluginFieldDef` imports, declared `field_note` in `form_1`, and declared `HOST_READ_TODAY_SUMMARY` in `v1Entries`/`v2Entries` manifests matching `card_1`.
+- **Verified Native & Web Gates (`CONFIRMED` After Final Edit):**
+  - `:app:testDebugUnitTest --no-daemon`: **`176 / 176` PASS** across **`32` suites** (`0` fail, `0` errors, `0` skipped).
+  - `:app:lintDebug --no-daemon`: **PASS** (`0` errors, `86` warnings, `1` info).
+  - `:app:assembleDebug --no-daemon`: **PASS** -> `native/app/build/outputs/apk/debug/app-debug.apk` (`23,356,465` B, SHA-256 `2079a1a7adc8a982077ce6d9db0b9f5dab943910f7bbf81f1cdfb499c1ed3946`).
+    - Verified via `aapt2 dump badging` (`io.github.mobinis.cairn`, `versionCode='36'`, `versionName='3.5.0'`, `minSdkVersion:'26'`, `targetSdkVersion:'36'`, label `'Cairn'`), `zipalign -c -v 4` (`Verification successful`), `apksigner verify` (v2+v3 verified, `CN=SelfCareHero Debug, O=SelfCareHero, C=US`, cert SHA-256 `1d7d2ecb97ab4b799cac1259369c9e98368cb41d273d252423350983bd99fe48`), and `unzip -l` (zero `.html`/`.js`/`WebView`; includes `assets/sample_plugins/daily-calm-checkin.bloomplugin` & Room `schemas/{2,3,4}.json`).
+  - `:app:assembleRelease --no-daemon`: **PASS** (`compileReleaseKotlin`, `lintVitalRelease`, `minifyReleaseWithR8`, `shrinkReleaseRes`, `packageRelease` -> `app-release-unsigned.apk` `3,641,483` B; **NOT signed or distributed** because `.local-signing/cairn-release.keystore` is absent per `DEC-006`).
+  - `npm run verify:alarm-lock`: **`7 / 7` OK**; `npx tsc --noEmit`: **`0` errors**; `npm test`: **`348 / 348` PASS**; `npm run build`: **PASS**; `expensive-device-reality-audit.test.ts`: `22 / 23` PASS (1 pre-existing fail on untouched frozen `app/src/main/assets/web` zip check).
+- **Deliverable Staging & Gofile.io Upload:**
+  - Staged `public/downloads/Cairn-v3.5.0-debug.apk` (`*.apk` gitignored) and updated `public/downloads/Cairn-v3.5.0-debug.apk.sha256`, `public/downloads/mirrors.json` (`localDebugApkAvailable: true`, `localApkAvailable: false`), and `public/downloads/README.txt`.
+  - Uploaded `Cairn-v3.5.0-debug.apk` to Gofile.io: `https://gofile.io/d/lTIjvjqJ` (`HTTP 200` verified; temporary guest upload).
+  - Restarted dev server (`localhost:3000`): `GET /api/apk-status` (`200`), `HEAD /downloads/Cairn-v3.5.0-debug.apk` (`200`, `23356465` B), Chromium headless (`playwright-cli`, `1440x900`) Downloads modal `0` console/page errors.
+- **Session Log:** `AI_SESSION_LOGS/2026-12-05_0925_apk-build-and-full-verification.md`.

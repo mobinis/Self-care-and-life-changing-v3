@@ -4,7 +4,13 @@ Target Android SDK: 36 / Min SDK: 26 (Pure Native Kotlin/Compose in native/)
 Web Architecture: React 19 / TypeScript / Vite / Tailwind CSS v4 (Ink & Ember)
 
 Fresh Verified Deliverables:
-- No local APK binary found yet. Compile via ./native/gradlew -p native assembleRelease or .github/workflows/native.yml.
+- Cairn-v3.5.0-debug.apk (23,356,465 bytes / 22.27 MB — Signed Debug APK)
+  SHA-256: 2079a1a7adc8a982077ce6d9db0b9f5dab943910f7bbf81f1cdfb499c1ed3946
+  Signing Cert SHA-256 (debug-only.keystore): 1d7d2ecb97ab4b799cac1259369c9e98368cb41d273d252423350983bd99fe48
+  Local URL: /downloads/Cairn-v3.5.0-debug.apk
+  Gofile Mirror (temporary guest upload): https://gofile.io/d/lTIjvjqJ
+  Note: Release R8 build (assembleRelease) compiles & shrinks cleanly; release APK signing
+  is BLOCKED until .local-signing/cairn-release.keystore is provided (DEC-006 / Rule 5).
 
 - BloomQuest-v3.5.0-Source-and-AndroidCI.zip (12.62 MB)
   Complete fresh React/TS source (src/), official native/ Kotlin Compose project (build.gradle.kts),

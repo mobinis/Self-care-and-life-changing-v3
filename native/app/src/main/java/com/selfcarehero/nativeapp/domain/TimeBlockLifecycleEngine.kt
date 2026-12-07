@@ -497,7 +497,11 @@ object TimeBlockLifecycleEngine {
                     hasFlexWindow -> "Flexible window"
                     else -> "Unscheduled"
                 },
-                timeRangeLabel = if (hasFlexWindow) timeRangeLabel else "No time set",
+                timeRangeLabel = when {
+                    hasFlexWindow -> timeRangeLabel
+                    hasMalformedSlot -> timeRangeLabel
+                    else -> "No time set"
+                },
                 displayStateKey = when {
                     isPaused -> "paused"
                     hasFlexWindow -> "flexible"

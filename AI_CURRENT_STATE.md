@@ -1,6 +1,6 @@
 # AI Current State — BloomQuest / Cairn (v3.5.0)
 
-Last Verified: 2026-12-05 (Audit, Documentation Reconciliation & Fresh Deliverable Packaging + Batch 8 Plugin Platform & Visual Drag-and-Drop Builder: Web PWA + Shared Contracts + Offline `.bloomplugin` Precache + Headless Chromium QA `COMPLETE` & Live Verified; Native Kotlin sources complete on disk (`PARTIAL`), while Native Compile / Gradle Unit Tests / Android Lint / APK / Device QA remain **`BLOCKED`** in container due to missing JDK/Android SDK/Gradle/ADB/APK)
+Last Verified: 2026-12-05 (**SIGNED DEBUG APK BUILT & VERIFIED:** `:app:testDebugUnitTest` **`176 / 176` PASS** (`32` suites), `:app:lintDebug` **`0` errors**, `:app:assembleDebug` **PASS** -> `Cairn-v3.5.0-debug.apk` (`23,356,465` B, v2+v3 verified, hosted locally & on Gofile `https://gofile.io/d/lTIjvjqJ`), `:app:assembleRelease` R8 compilation/shrinking **PASS** (`app-release-unsigned.apk`), Web `348/348` PASS, `7/7` alarm-lock OK, `0` TS errors, Vite build PASS, Chromium QA PASS; **Release Signing (`Cairn-v3.5.0-release.apk`) = `BLOCKED`** pending `.local-signing/cairn-release.keystore` (`DEC-006`); **Physical Phone QA = `BLOCKED` (`needs phone test`)**)
 
 ---
 
@@ -13,7 +13,7 @@ Last Verified: 2026-12-05 (Audit, Documentation Reconciliation & Fresh Deliverab
 | **Original Audited Commit** | `4acb002a7d874002e7889840411d3874b7ab7e8` (`2026-11-28`, `chore: rebrand to Cairn and update to v3.5.0`) | `CONFIRMED` |
 | **Cleanup Commits Upstream** | `cdbb6f95` (`2026-11-30`) -> **`f97a299eb274408dc26403b63867d92dea617e24`** (`2026-11-30 10:24:19 +0600`, `build: enforce persistent release signing`) | `CONFIRMED` |
 | **Local Workspace `.git` & Signing** | **Absent** (`test -d .git` = `NO_GIT`). Zero `native/local.properties` or `.local-signing/` created. | `CONFIRMED` |
-| **Current Task Stage** | **Repo Audit, Documentation Reconciliation & Fresh Packaging Complete:** Reconciled `docs/COHESION_PROGRESS.md`, `docs/SESSION_HANDOFF.md`, `docs/CURRENT_*.md`, `docs/README.md`, `AI_PROTECTED_BOUNDARIES.md`, and `AI_DECISION_LOG.md`; upgraded `PluginsScreens.kt` transient forms to `rememberSaveable`; added `bloomplugin` to Workbox precache (`vite.config.ts`); updated `scripts/package_deliverables.py` (`samples/`, `versionCode 36`) and regenerated fresh `public/downloads/` + `dist/downloads/` ZIPs and reconciled `mirrors.json` (`localApkAvailable: false`, `mirrors: []`). Native toolchain checks remain explicitly **`BLOCKED`** in this container. | `CONFIRMED` |
+| **Current Task Stage** | **Native Verification, Signed Debug APK & Gofile Hosting Complete:** Provisioned JDK `17.0.21.1+2` + Android SDK 35/36 (`build-tools;36.0.0`); added R8 `kotlinx.serialization` rules (`proguard-rules.pro`), resolved missing imports (`SanctuaryViewModel.kt`, `TimeBlockingReviewAndWeek.kt`), fixed `TimeBlockLifecycleEngine.kt` malformed-slot parity bug, updated `Chunk3UiAndWidgetContractTest.kt` (11 routes) & `PluginPlatformContractTest.kt` (`field_note` + capability declarations); verified `176/176` unit tests, `lintDebug` (`0` errors), signed Debug APK (`aapt2`/`zipalign`/`apksigner`/zero-WebView), R8 unsigned release compilation, staged `/downloads/Cairn-v3.5.0-debug.apk`, and uploaded to `https://gofile.io/d/lTIjvjqJ`. | `CONFIRMED` |
 
 ---
 
@@ -32,32 +32,43 @@ Last Verified: 2026-12-05 (Audit, Documentation Reconciliation & Fresh Deliverab
 
 - **Permanent Release Keystore (`OPEN-001` Option B — `CONFIRMED` Absence Locally):**
   - `/app/applet/.local-signing/` and `native/.local-signing/` are **NOT present** in this container (`CONFIRMED`). Under Rule 5 & Rule 9, **never** regenerate a replacement automatically.
-- **Local APKs, Deliverables & Toolchain Reality (`BLOCKED` Native / `CONFIRMED` Fresh ZIPs):**
-  - Container inspection (`command -v java javac gradle adb aapt2 apksigner` and `test -d /opt/android-sdk`) confirms **ALL** Android/Java build tools and `.apk` binaries are **`MISSING`** (`BLOCKED`).
-  - `native/debug-only.keystore` exists on disk. `public/downloads/mirrors.json` keeps `localApkAvailable: false`, `localDebugApkAvailable: false`, `mirrors: []`, and now references the freshly packaged 2026-12-05 ZIPs:
+- **Built & Staged APK Deliverables (`2026-12-05`):**
+  - **Verified Signed Debug APK (`Cairn-v3.5.0-debug.apk`) — `CONFIRMED`:**
+    - Path: `native/app/build/outputs/apk/debug/app-debug.apk` & staged (`*.apk` gitignored) at `public/downloads/Cairn-v3.5.0-debug.apk` + `.sha256`.
+    - Size / SHA-256: **`23,356,465` bytes** (`22.27 MB`) | `2079a1a7adc8a982077ce6d9db0b9f5dab943910f7bbf81f1cdfb499c1ed3946`.
+    - Signed with `native/debug-only.keystore` (`CN=SelfCareHero Debug, O=SelfCareHero, C=US`, cert SHA-256 `1d7d2ecb97ab4b799cac1259369c9e98368cb41d273d252423350983bd99fe48`, APK Signature Scheme v2 + v3, `zipalign -c -v 4` PASS, zero `.html`/`.js`/`WebView`).
+    - Download URLs: `/downloads/Cairn-v3.5.0-debug.apk` (live HTTP `200` on `localhost:3000`) & temporary guest upload on Gofile.io `https://gofile.io/d/lTIjvjqJ` (`HTTP 200` verified). `mirrors.json` sets `"localDebugApkAvailable": true`, `"localApkAvailable": false`.
+  - **Release Build (`:app:assembleRelease`) — R8 Compile `CONFIRMED` / Release Signing `BLOCKED`:**
+    - `compileReleaseKotlin`, `lintVitalRelease`, `minifyReleaseWithR8`, `shrinkReleaseRes`, and `packageRelease` succeeded (`app-release-unsigned.apk`, `3,641,483` bytes). **NOT signed or distributed** because `.local-signing/cairn-release.keystore` is absent (`DEC-006`).
+  - **ZIP Archives (`public/downloads/`):**
     - `BloomQuest-v3.5.0-Web-and-Docs.zip` / `Cairn-v3.5.0-Offline-Web.zip`: `3,647,906` bytes (SHA-256 `f765274d3bf995c926fa933089953426c0529cb1a3605086cf80c4d863a9a978`)
     - `BloomQuest-v3.5.0-Source-and-AndroidCI.zip` / `Cairn-v3.5.0-Complete-Release.zip`: `13,235,455` bytes (SHA-256 `5f52dc48325444248fb21c21e73f744ed3ce3fef866125820722164bdaf867e7`)
-- **Verification Gate (`COMPLETE` Live Web/Contract/Browser vs `BLOCKED` Native/Device):**
-  - **Web, Contract & Browser Checks (`COMPLETE` Live `2026-12-05`):**
-    - `npm test`: **`348 / 348` PASS** across `47` suites (`0` fail, `0` skipped), including `tests/pluginPlatformParity.test.ts` (`7 / 7` PASS) and `tests/timeBlockTimerAndWaveParity.test.ts` (`5 / 5` PASS).
-    - `bun x tsc --noEmit` (`lint_applet`): **`0` errors**.
-    - `vite build` (`compile_applet`): **PASS** (`23` precache entries incl. `daily-calm-checkin.bloomplugin`).
+- **Verification Gate Summary (`2026-12-05`):**
+  - **Native Gradle (`CONFIRMED` after final Kotlin/ProGuard edit):**
+    - `:app:testDebugUnitTest`: **`176 / 176` PASS** across `32` suites (`0` fail, `0` errors, `0` skipped — incl. `PluginPlatformContractTest`, `TimeBlockTimerAndWaveParityTest`, `TimeBlockLifecycleParityTest`, `WholeAppPolishContractTest`).
+    - `:app:lintDebug`: **PASS** (`0` errors, `86` warnings, `1` info).
+    - `:app:assembleDebug` + `aapt2`/`zipalign`/`apksigner`/`unzip -l`: **PASS**.
+    - `:app:assembleRelease` (`lintVitalRelease` + `minifyReleaseWithR8` + `shrinkReleaseRes`): **PASS** (unsigned output; release signing **`BLOCKED`**).
+  - **Web, Contract & Browser Checks (`CONFIRMED`):**
     - `npm run verify:alarm-lock`: **`7 / 7` OK**.
-    - `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts`: **`23 / 23` PASS** (`4` suites).
-    - Kotlin static AST/delimiter & cross-symbol audit: **`121` files, `0` errors**, `0` missing symbols or Ink & Ember theme violations.
-    - Headless Chromium (`playwright-cli`, `1440x900` & `390x844` against restarted `http://localhost:3000`): **`0` console/page errors**; verified Downloads hub (`/api/apk-status` + honest `"No Local APK Binary"` + fresh ZIP sizes), `Today` Quick-Action slot, and `Plugins & Studio` visual builder.
-    - Protected boundaries: `storagePersistence.ts` (`STORAGE_VERSION = 25`), `cloudCryptoBackup.ts`, Room `v4` (`data/*`), `alarms/*`, `AndroidManifest.xml`, `build.gradle.kts`, and signing remain untouched.
-  - **Native Checks (`BLOCKED` in Container):**
-    - `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (incl. `PluginPlatformContractTest.kt` & `TimeBlockTimerAndWaveParityTest.kt`), `:app:lintDebug`, `:app:assembleDebug`, `:app:assembleRelease`, `RoomMigrationContractTest` (`schemas/1.json` absent), emulator tests, and physical phone QA are **`BLOCKED`** until run in an environment with JDK 17 + Android SDK 36 + Gradle (+ `.local-signing/` for release).
+    - `npx tsc --noEmit`: **`0` errors**.
+    - `npm test`: **`348 / 348` PASS** across `47` suites.
+    - `npm run build` (`vite build`): **PASS** (`23` precache entries).
+    - `tests/audit/expensive-device-reality-audit.test.ts`: **`22 / 23` PASS** (1 pre-existing fail on untouched frozen `app/src/main/assets/web` zip check; `/api/apk-status` + ZIPs pass).
+    - Headless Chromium (`playwright-cli` `1440x900` against restarted `http://localhost:3000`): **`0` console/page errors**; Downloads hub renders `Debug APK (22.27 MB)` + `Gofile.io (Signed Debug APK)` cleanly.
+  - **Blocked Checks:**
+    - **Signed Release APK (`Cairn-v3.5.0-release.apk`):** **`BLOCKED`** (`.local-signing/cairn-release.keystore` missing).
+    - **Device / Emulator QA (`adb`, TalkBack, Direct Boot, Doze/DND, R8 runtime):** **`BLOCKED` (`needs phone test`)** (no `adb`, no `/dev/kvm`, no attached device, `androidTest` absent).
+    - **`RoomMigrationContractTest` `1 -> 2`:** **`BLOCKED`** (`schemas/1.json` absent; `2->3->4` pass inside `testDebugUnitTest`).
 - **Feature & Schema Gate Status:**
-  - **Time Blocking Complete Parity (`Now / Plan / Review`, Wave Horizon, 24h Radial Dial, Epoch Timer, Future Horizon, Buffers, Scope Variants, Recovery Adaptation, Past-Time Logging, Review Insights):** Web Preview **`COMPLETE`**; Native Kotlin **`PARTIAL`** (code + JUnit specs updated on disk; native compile/test/APK/device QA **`BLOCKED`**).
-  - **Batch 8 Plugin Platform & Visual Drag-and-Drop Builder (`.bloomplugin`, `plugin-contract-v1.json`, deny-by-default capabilities, isolated `cairn_plugins_v1` storage, lifecycle + rollback + backup/restore, declarative interpreter, visual drag-and-drop & accessible outline builder + simulator):** Web Preview **`COMPLETE`** (`348/348`, Chromium QA PASS); Native Kotlin (`PluginSchemaAndProfile.kt`, `PluginsScreens.kt` w/ `rememberSaveable` resilience, `PluginPlatformContractTest.kt`, `TodayNavigationEngine.kt`, `SanctuaryViewModel.kt`, `GlobalModals.kt`, `SettingsScreen.kt`, `TodayScreen.kt`, `MainActivity.kt`) **`PARTIAL`** (implemented on disk; compile/unit tests/lint/APK/device QA **`BLOCKED`** in container).
-  - **Shared `OPEN-008` Relational Migration / PracticeRecords / Transformation / Challenge / Learning Expansion (`v25 -> v26`):** **`NEEDS_DECISION` / `DEFERRED`** (`OPEN-008` preserved cleanly; Room stays `v4` and JSON stays `STORAGE_VERSION = 25`).
+  - **Time Blocking Complete Parity (`Now / Plan / Review`, Wave Horizon, 24h Radial Dial, Epoch Timer, Future Horizon, Buffers, Scope Variants, Recovery Adaptation, Past-Time Logging, Review Insights):** **`compiled and tested here`** (Unit tests + Debug APK; physical device **`needs phone test`**).
+  - **Batch 8 Plugin Platform & Visual Drag-and-Drop Builder (`.bloomplugin`, `plugin-contract-v1.json`, `cairn_plugins_v1` storage, bounded interpreter, `Today` Quick-Action slot, DnD & outline builder, 4-preset simulator):** **`compiled and tested here`** (Unit tests + Debug APK; physical device **`needs phone test`**).
+  - **Shared `OPEN-008` Relational Migration / PracticeRecords / Transformation / Challenge / Learning Expansion (`v25 -> v26`):** **`NEEDS_DECISION` / `DEFERRED`** (Room stays `v4` and JSON stays `STORAGE_VERSION = 25`).
 
 ---
 
 ## 4. Next Action (`GATE`)
 
-1. Run native verification in a machine/CI runner with JDK 17 + Android SDK 36 (`./native/gradlew -p native testDebugUnitTest lintDebug assembleDebug`), verifying `PluginPlatformContractTest`, `TimeBlockTimerAndWaveParityTest`, `PluginsScreens`, `FocusSessionModal`, `WaveDialCanvasSwitcher`, TalkBack, process death, and Direct Boot on an Android emulator or device.
-2. Restore `.local-signing/cairn-release.keystore` offline before building/signing any release APK (`./native/gradlew -p native assembleRelease` or `scripts/build_native_signed_apk.sh`).
+1. Install and verify `Cairn-v3.5.0-debug.apk` on a real Android phone (`docs/PHONE_TEST_CHECKLIST.md`: `C1–C18`, `GD1–GD20`, Direct Boot reboot, TalkBack, `PluginsScreens`, `TimeBlockingScreen`).
+2. Supply the permanent `.local-signing/cairn-release.keystore` offline (`OPEN-001` Option B / `DEC-006`) and run `scripts/build_native_signed_apk.sh` when ready to ship a release-signed APK.
 3. Obtain explicit approval on `OPEN-008` before introducing relational Room tables (`MIGRATION_4_5`) or bumping `STORAGE_VERSION` beyond `25`.

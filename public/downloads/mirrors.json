@@ -3,8 +3,16 @@
   "versionCode": 36,
   "packageName": "io.github.mobinis.cairn",
   "localApkAvailable": false,
-  "localDebugApkAvailable": false,
-  "apkBuildStatus": "No .apk binaries present on disk; build via GitHub Actions (native.yml) or Android SDK with an approved keystore.",
+  "localDebugApkAvailable": true,
+  "apkBuildStatus": "Verified signed Debug APK (Cairn-v3.5.0-debug.apk, 23,356,465 bytes, v2+v3 debug-only keystore) built & hosted; Release R8 compilation verified (app-release-unsigned.apk), release signing BLOCKED pending .local-signing/cairn-release.keystore (DEC-006).",
+  "debugApk": {
+    "fileName": "Cairn-v3.5.0-debug.apk",
+    "fileSizeBytes": 23356465,
+    "sha256": "2079a1a7adc8a982077ce6d9db0b9f5dab943910f7bbf81f1cdfb499c1ed3946",
+    "certSha256": "1d7d2ecb97ab4b799cac1259369c9e98368cb41d273d252423350983bd99fe48",
+    "localUrl": "/downloads/Cairn-v3.5.0-debug.apk",
+    "verified": true
+  },
   "webAndDocs": {
     "fileName": "BloomQuest-v3.5.0-Web-and-Docs.zip",
     "fileSizeBytes": 3647906,
@@ -19,7 +27,16 @@
     "localUrl": "/downloads/BloomQuest-v3.5.0-Source-and-AndroidCI.zip",
     "verified": true
   },
-  "mirrors": [],
+  "mirrors": [
+    {
+      "name": "Gofile.io (Signed Debug APK)",
+      "variant": "Signed Debug APK (22.27 MB)",
+      "url": "https://gofile.io/d/lTIjvjqJ",
+      "sha256": "2079a1a7adc8a982077ce6d9db0b9f5dab943910f7bbf81f1cdfb499c1ed3946",
+      "sizeBytes": 23356465,
+      "verified": true
+    }
+  ],
   "repoUrl": "https://github.com/mobinis/Self-care-and-life-changing-v3",
   "actionsUrl": "https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/native.yml"
 }

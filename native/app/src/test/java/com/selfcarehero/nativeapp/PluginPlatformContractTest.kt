@@ -9,7 +9,9 @@ import com.selfcarehero.nativeapp.plugins.PluginActionExecutionContext
 import com.selfcarehero.nativeapp.plugins.PluginCapability
 import com.selfcarehero.nativeapp.plugins.PluginConnectionDef
 import com.selfcarehero.nativeapp.plugins.PluginDocument
+import com.selfcarehero.nativeapp.plugins.PluginFieldDef
 import com.selfcarehero.nativeapp.plugins.PluginImporter
+import com.selfcarehero.nativeapp.plugins.PluginInterpreter
 import com.selfcarehero.nativeapp.plugins.PluginLifecycleState
 import com.selfcarehero.nativeapp.plugins.PluginManifest
 import com.selfcarehero.nativeapp.plugins.PluginNodeDef
@@ -87,7 +89,16 @@ class PluginPlatformContractTest {
                     orderIndex = 1,
                     actionLabel = "Save",
                     capabilityRequired = PluginCapability.PLUGIN_STATE_READ_WRITE.id,
-                    listVariable = "entries"
+                    listVariable = "entries",
+                    fields = listOf(
+                        PluginFieldDef(
+                            fieldId = "field_note",
+                            label = "Note",
+                            targetVariable = "note",
+                            valueType = PluginValueType.TEXT.id,
+                            required = true
+                        )
+                    )
                 )
             )
         )
@@ -280,7 +291,10 @@ class PluginPlatformContractTest {
                     version = "1.0.0",
                     versionCode = 1,
                     displayName = "Lifecycle Add-On",
-                    requestedCapabilities = listOf(PluginCapability.PLUGIN_STATE_READ_WRITE.id)
+                    requestedCapabilities = listOf(
+                        PluginCapability.PLUGIN_STATE_READ_WRITE.id,
+                        PluginCapability.HOST_READ_TODAY_SUMMARY.id
+                    )
                 )
             )
             val (_, rep1) = store.stageAndValidatePackage(v1Entries)
@@ -303,7 +317,10 @@ class PluginPlatformContractTest {
                     version = "2.0.0",
                     versionCode = 2,
                     displayName = "Lifecycle Add-On v2",
-                    requestedCapabilities = listOf(PluginCapability.PLUGIN_STATE_READ_WRITE.id)
+                    requestedCapabilities = listOf(
+                        PluginCapability.PLUGIN_STATE_READ_WRITE.id,
+                        PluginCapability.HOST_READ_TODAY_SUMMARY.id
+                    )
                 )
             )
             val (_, rep2) = store.stageAndValidatePackage(v2Entries)
