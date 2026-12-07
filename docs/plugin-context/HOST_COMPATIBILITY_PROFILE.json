@@ -1,11 +1,43 @@
 {
     "productId": "io.github.mobinis.cairn",
+    "namespace": "com.selfcarehero.nativeapp",
     "hostVersionName": "3.5.0",
     "hostVersionCode": 36,
+    "sourceRevision": "UNKNOWN",
     "pluginApiVersion": 1,
     "pluginApiSemverRange": ">=1.0.0 <2.0.0",
+    "packageFormatVersion": 1,
     "supportedPackageSchemaVersions": [
         1
+    ],
+    "acceptedManifestFields": [
+        "schemaVersion",
+        "pluginApiVersion",
+        "pluginId",
+        "version",
+        "versionCode",
+        "displayName",
+        "description",
+        "author",
+        "license",
+        "provenance",
+        "signatureStatus",
+        "iconName",
+        "minHostVersionCode",
+        "maxHostVersionCode",
+        "targetSlots",
+        "requestedCapabilities",
+        "networkAllowed",
+        "alarmsAllowed",
+        "notificationsAllowed",
+        "backgroundWorkAllowed",
+        "storage",
+        "entryDocument",
+        "integrityFile",
+        "assets",
+        "localizationKeys",
+        "dataSchemaVersion",
+        "migrations"
     ],
     "supportedNodeTypes": [
         "card",
@@ -62,6 +94,18 @@
         "host.webview.*",
         "host.reflection.*"
     ],
+    "localAiAssistStatus": "UNAVAILABLE_NEEDS_DECISION",
+    "supportedTiers": [
+        1
+    ],
+    "plannedOrDeferredTiers": [
+        2,
+        3,
+        4
+    ],
+    "hostNativeOnlyTiers": [
+        5
+    ],
     "allowedThemeTokens": [
         "surface",
         "surfaceVariant",
@@ -69,11 +113,33 @@
         "secondary",
         "error"
     ],
+    "lifecycleStates": [
+        "discovered",
+        "validated",
+        "staged",
+        "installed",
+        "enabled",
+        "disabled",
+        "quarantined",
+        "removed",
+        "uninstalled"
+    ],
+    "executionCancellable": true,
+    "migrationAndRollbackRules": "Forward-safe plugin storage migrations only; rollback restores previous validated snapshot in disabled state pending user review; incompatible downgrades are blocked rather than destroying data.",
+    "backupAndImportBehavior": "Plugin-owned records are isolated from host encrypted backups and Room v4 by default; plugin-only JSON export/import validates schema, ID, and quotas separately.",
+    "accessibilityRequirements": [
+        "Minimum 48dp touch targets on interactive controls",
+        "Explicit contentDescription/stateDescription and liveRegion alerts",
+        "Material 3 semantic color tokens only (no hardcoded dark/light hex bypass)",
+        "Full outline/list alternative for drag-and-drop actions",
+        "Respect host reduced-motion settings"
+    ],
+    "offlineBehavior": "OFFLINE_ONLY_NO_NETWORK",
     "quotas": {
         "maxPackageBytes": 262144,
         "maxFileCount": 32,
-        "maxNodeCount": 48,
-        "maxEdgeCount": 64,
+        "maxNodeCount": 100,
+        "maxEdgeCount": 128,
         "maxVariableCount": 24,
         "maxGraphDepth": 10,
         "maxLoopIterations": 64,
@@ -82,6 +148,7 @@
         "maxRecordsPerCollection": 500,
         "maxPayloadStringChars": 2000,
         "maxNoteUnicodeChars": 280,
+        "maxAssetBytes": 65536,
         "maxZipCompressionRatio": 25
     },
     "protectedBoundaries": [
@@ -95,5 +162,14 @@
         "Application ID (io.github.mobinis.cairn), namespace (com.selfcarehero.nativeapp), signing & AndroidManifest.xml",
         "Host Room AppDatabase v4 (data/*), DataStore & JSON Vault STORAGE_VERSION=25",
         "Host migrations (1->2->3->4) and host backup/import (BackupEngine, BackupSafManager)"
-    ]
+    ],
+    "unsupportedFeatures": [
+        "Tier 2 multi-screen local domain hubs (Journal, Second Brain, Psycho-Cybernetics)",
+        "Tier 3 host-surface projections & contributions (HOME_CARD, QUICK_ACTION, GROWTH_HUB, SYSTEMS_SPECIALIST_HUB, INSIGHTS_TOOL, TIME_BLOCK_COMPANION)",
+        "Tier 4 host-mediated theme/font/animation/audio packs & editors",
+        "Tier 4/5 OS ringtone assignment & wearable watch/dial sync",
+        "S8 Visual Builder live compatibility checklist & .bloomdraft load-into-builder flow (Phase 3c)"
+    ],
+    "profileContractVersion": 1,
+    "verificationState": "PHASE_3B_IMPORT_AI_DRAFT_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER"
 }

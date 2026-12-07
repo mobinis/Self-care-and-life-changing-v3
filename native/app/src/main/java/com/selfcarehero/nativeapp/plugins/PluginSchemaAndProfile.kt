@@ -3,7 +3,6 @@ package com.selfcarehero.nativeapp.plugins
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -11,18 +10,15 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
-import java.nio.file.Files
 import java.security.MessageDigest
+import java.text.Normalizer
 import java.time.Instant
 import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /**
@@ -63,8 +59,8 @@ object PluginPlatformJson {
 data class PluginQuotas(
     val maxPackageBytes: Int = 262_144,
     val maxFileCount: Int = 32,
-    val maxNodeCount: Int = 48,
-    val maxEdgeCount: Int = 64,
+    val maxNodeCount: Int = 100,
+    val maxEdgeCount: Int = 128,
     val maxVariableCount: Int = 24,
     val maxGraphDepth: Int = 10,
     val maxLoopIterations: Int = 64,
@@ -73,25 +69,63 @@ data class PluginQuotas(
     val maxRecordsPerCollection: Int = 500,
     val maxPayloadStringChars: Int = 2_000,
     val maxNoteUnicodeChars: Int = 280,
+    val maxAssetBytes: Int = 65_536,
     val maxZipCompressionRatio: Int = 25
 )
 
 @Serializable
 data class HostCompatibilityProfile(
     val productId: String = "io.github.mobinis.cairn",
+    val namespace: String = "com.selfcarehero.nativeapp",
     val hostVersionName: String = "3.5.0",
     val hostVersionCode: Int = 36,
+    val sourceRevision: String = "UNKNOWN",
     val pluginApiVersion: Int = 1,
     val pluginApiSemverRange: String = ">=1.0.0 <2.0.0",
+    val packageFormatVersion: Int = 1,
     val supportedPackageSchemaVersions: List<Int> = listOf(1),
+    val acceptedManifestFields: List<String> = listOf(
+        "schemaVersion", "pluginApiVersion", "pluginId", "version", "versionCode",
+        "displayName", "description", "author", "license", "provenance",
+        "signatureStatus", "iconName", "minHostVersionCode", "maxHostVersionCode",
+        "targetSlots", "requestedCapabilities", "networkAllowed", "alarmsAllowed",
+        "notificationsAllowed", "backgroundWorkAllowed", "storage",
+        "entryDocument", "integrityFile", "assets", "localizationKeys",
+        "dataSchemaVersion", "migrations"
+    ),
     val supportedNodeTypes: List<String> = PluginNodeType.entries.map { it.id },
     val supportedValueTypes: List<String> = PluginValueType.entries.map { it.id },
     val availableSlots: List<String> = PluginSlotId.entries.map { it.id },
     val availableCapabilities: List<String> = PluginCapability.entries.map { it.id },
     val deniedCapabilities: List<String> = CapabilityRegistry.explicitlyDeniedCapabilities,
+    val localAiAssistStatus: String = "UNAVAILABLE_NEEDS_DECISION",
+    val supportedTiers: List<Int> = listOf(1),
+    val plannedOrDeferredTiers: List<Int> = listOf(2, 3, 4),
+    val hostNativeOnlyTiers: List<Int> = listOf(5),
     val allowedThemeTokens: List<String> = PluginThemeTokenRegistry.allowedTokens,
+    val lifecycleStates: List<String> = PluginLifecycleState.entries.map { it.id },
+    val executionCancellable: Boolean = true,
+    val migrationAndRollbackRules: String = "Forward-safe plugin storage migrations only; rollback restores previous validated snapshot in disabled state pending user review; incompatible downgrades are blocked rather than destroying data.",
+    val backupAndImportBehavior: String = "Plugin-owned records are isolated from host encrypted backups and Room v4 by default; plugin-only JSON export/import validates schema, ID, and quotas separately.",
+    val accessibilityRequirements: List<String> = listOf(
+        "Minimum 48dp touch targets on interactive controls",
+        "Explicit contentDescription/stateDescription and liveRegion alerts",
+        "Material 3 semantic color tokens only (no hardcoded dark/light hex bypass)",
+        "Full outline/list alternative for drag-and-drop actions",
+        "Respect host reduced-motion settings"
+    ),
+    val offlineBehavior: String = "OFFLINE_ONLY_NO_NETWORK",
     val quotas: PluginQuotas = PluginQuotas(),
-    val protectedBoundaries: List<String> = ProtectedBoundaryRegistry.protectedSubsystems
+    val protectedBoundaries: List<String> = ProtectedBoundaryRegistry.protectedSubsystems,
+    val unsupportedFeatures: List<String> = listOf(
+        "Tier 2 multi-screen local domain hubs (Journal, Second Brain, Psycho-Cybernetics)",
+        "Tier 3 host-surface projections & contributions (HOME_CARD, QUICK_ACTION, GROWTH_HUB, SYSTEMS_SPECIALIST_HUB, INSIGHTS_TOOL, TIME_BLOCK_COMPANION)",
+        "Tier 4 host-mediated theme/font/animation/audio packs & editors",
+        "Tier 4/5 OS ringtone assignment & wearable watch/dial sync",
+        "S8 Visual Builder live compatibility checklist & .bloomdraft load-into-builder flow (Phase 3c)"
+    ),
+    val profileContractVersion: Int = 1,
+    val verificationState: String = "PHASE_3B_IMPORT_AI_DRAFT_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER"
 )
 
 object ProtectedBoundaryRegistry {
@@ -155,12 +189,14 @@ object PluginThemeTokenRegistry {
 }
 
 enum class PluginLifecycleState(val id: String) {
-    STAGED("staged"),
+    DISCOVERED("discovered"),
     VALIDATED("validated"),
+    STAGED("staged"),
     INSTALLED("installed"),
     ENABLED("enabled"),
     DISABLED("disabled"),
     QUARANTINED("quarantined"),
+    REMOVED("removed"),
     UNINSTALLED("uninstalled")
 }
 
@@ -496,6 +532,8 @@ data class PluginPackageBundle(
     val manifestSha256: String = ""
 )
 
+typealias PluginSchema = PluginDocument
+
 @Serializable
 data class InstalledPluginRecord(
     val pluginId: String,
@@ -512,6 +550,7 @@ data class InstalledPluginRecord(
     val targetSlots: List<String> = listOf(PluginSlotId.APPROVED_PLUGIN_DETAIL.id),
     val approvedCapabilities: List<String> = emptyList(),
     val manifestSha256: String = "",
+    val dataSchemaVersion: Int = 1,
     val installedAtEpochMs: Long = 0L,
     val updatedAtEpochMs: Long = 0L,
     val lastError: String? = null,
@@ -541,6 +580,9 @@ data class PluginInstanceState(
     val pluginId: String,
     val installationId: String,
     val dataSchemaVersion: Int = 1,
+    val packageFingerprint: String = "",
+    val migrationVersion: Int = 1,
+    val displayName: String = "",
     val values: Map<String, String> = emptyMap(),
     val lists: Map<String, List<String>> = emptyMap(),
     val records: Map<String, List<PluginRecordItem>> = emptyMap(),
@@ -781,13 +823,44 @@ internal object PluginJsonStrictScanner {
 }
 
 internal object PluginCryptoAndPath {
-    private val pluginIdRegex = Regex("^[a-z0-9]+(\\.[a-z0-9_-]+){1,7}$")
+    private val pluginIdRegex = Regex("^[a-z][a-z0-9]*(\\.[a-z0-9]+(-[a-z0-9]+)*)+$")
     private val semverRegex = Regex("^\\d+\\.\\d+\\.\\d+$")
     private val varKeyRegex = Regex("^[a-z][a-z0-9_]{0,39}$")
+    private val svgEventAttrRegex = Regex("\\bon[a-z]+\\s*=", RegexOption.IGNORE_CASE)
 
-    fun isValidPluginId(id: String): Boolean = pluginIdRegex.matches(id)
+    fun hasDisallowedUnicodeOrControl(value: String): Boolean {
+        if (!Normalizer.isNormalized(value, Normalizer.Form.NFC)) return true
+        var i = 0
+        while (i < value.length) {
+            val cp = value.codePointAt(i)
+            val type = Character.getType(cp)
+            if (cp == 0 ||
+                Character.isISOControl(cp) ||
+                type == Character.FORMAT.toInt() ||
+                type == Character.CONTROL.toInt()
+            ) {
+                return true
+            }
+            i += Character.charCount(cp)
+        }
+        return false
+    }
+
+    fun isValidPluginId(id: String): Boolean {
+        if (id.isBlank() || id.length > 128) return false
+        if (hasDisallowedUnicodeOrControl(id)) return false
+        if (id.any { it.isWhitespace() } || id.contains('/') || id.contains('\\') || id.contains("..")) return false
+        return pluginIdRegex.matches(id)
+    }
+
     fun isValidVersion(version: String): Boolean = semverRegex.matches(version)
     fun isValidVarKey(key: String): Boolean = varKeyRegex.matches(key)
+
+    fun safeStorageSegment(raw: String): String {
+        require(!hasDisallowedUnicodeOrControl(raw)) { "Ambiguous or control characters in storage identifier" }
+        val normalized = Normalizer.normalize(raw, Normalizer.Form.NFC)
+        return normalized.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+    }
 
     fun sha256Hex(bytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
@@ -795,10 +868,16 @@ internal object PluginCryptoAndPath {
     }
 
     fun normalizeRelativePath(raw: String): String? {
-        if (raw.isBlank() || raw.contains('\\') || raw.contains('\u0000')) return null
+        if (raw.isBlank() || raw.contains('\\') || raw.contains('\u0000') || raw.contains(':')) return null
+        if (hasDisallowedUnicodeOrControl(raw)) return null
         if (raw.startsWith("/")) return null
         val parts = raw.split('/')
-        if (parts.any { it.isEmpty() || it == "." || it == ".." || it.startsWith(".") }) return null
+        if (parts.any { seg ->
+                seg.isEmpty() || seg == "." || seg == ".." || seg.startsWith(".") || seg != seg.trim()
+            }
+        ) {
+            return null
+        }
         return parts.joinToString("/")
     }
 
@@ -837,9 +916,23 @@ internal object PluginCryptoAndPath {
         val lower = trimmed.lowercase()
             .replace("xmlns=\"http://www.w3.org/2000/svg\"", "")
             .replace("xmlns='http://www.w3.org/2000/svg'", "")
-        if (lower.contains("<script") || lower.contains("<foreignobject") ||
-            lower.contains("onload=") || lower.contains("onclick=") ||
-            lower.contains("javascript:") || lower.contains("http://") || lower.contains("https://")
+        if (!lower.contains("</svg>") && !lower.contains("/>")) return false
+        if (lower.contains("<script") ||
+            lower.contains("<foreignobject") ||
+            lower.contains("<iframe") ||
+            lower.contains("<embed") ||
+            lower.contains("<object") ||
+            svgEventAttrRegex.containsMatchIn(lower) ||
+            lower.contains("javascript:") ||
+            lower.contains("vbscript:") ||
+            lower.contains("data:text/html") ||
+            lower.contains("data:image/svg") ||
+            lower.contains("http://") ||
+            lower.contains("https://") ||
+            lower.contains("wss://") ||
+            lower.contains("ws://") ||
+            lower.contains("ftp://") ||
+            lower.contains("file://")
         ) {
             return false
         }
@@ -859,122 +952,20 @@ internal object PluginCryptoAndPath {
 }
 
 internal object PluginZipCentralDirectoryInspector {
-    private const val S_IFLNK = 0xA000
-
-    fun validateZipCentralDirectory(zipBytes: ByteArray): SecurityException? {
-        if (zipBytes.size < 22) return null
-        val buf = ByteBuffer.wrap(zipBytes).order(ByteOrder.LITTLE_ENDIAN)
-        var eocdOffset = -1
-        val minScan = maxOf(0, zipBytes.size - 65_557)
-        for (pos in (zipBytes.size - 22) downTo minScan) {
-            if (zipBytes[pos] == 0x50.toByte() &&
-                zipBytes[pos + 1] == 0x4B.toByte() &&
-                zipBytes[pos + 2] == 0x05.toByte() &&
-                zipBytes[pos + 3] == 0x06.toByte()
-            ) {
-                eocdOffset = pos
-                break
-            }
-        }
-        val cdStart = if (eocdOffset >= 0) buf.getInt(eocdOffset + 16) else 0
-        val cdSize = if (eocdOffset >= 0) buf.getInt(eocdOffset + 12) else zipBytes.size
-        if (cdStart < 0 || cdSize < 0 || cdStart.toLong() + cdSize.toLong() > zipBytes.size) {
-            return null
-        }
-        val cdEnd = cdStart + cdSize
-        val seenNames = HashSet<String>()
-        var i = cdStart
-        while (i <= cdEnd - 46) {
-            if (zipBytes[i] == 0x50.toByte() &&
-                zipBytes[i + 1] == 0x4B.toByte() &&
-                zipBytes[i + 2] == 0x01.toByte() &&
-                zipBytes[i + 3] == 0x02.toByte()
-            ) {
-                val versionMadeBy = buf.getShort(i + 4).toInt() and 0xFFFF
-                val hostOs = (versionMadeBy ushr 8) and 0xFF
-                val nameLen = buf.getShort(i + 28).toInt() and 0xFFFF
-                val extraLen = buf.getShort(i + 30).toInt() and 0xFFFF
-                val commentLen = buf.getShort(i + 32).toInt() and 0xFFFF
-                val extAttr = buf.getInt(i + 38)
-                val unixMode = (extAttr ushr 16) and 0xFFFF
-                if (unixMode != 0 && (unixMode and 0xF000) == S_IFLNK && (hostOs == 3 || hostOs == 19)) {
-                    return SecurityException("SYMLINK_PROHIBITED: ZIP archive contains a symbolic link entry.")
-                }
-                if ((unixMode and 0xF000) == S_IFLNK) {
-                    return SecurityException("SYMLINK_PROHIBITED: ZIP archive contains a symbolic link attribute.")
-                }
-                val nameStart = i + 46
-                val nameEnd = nameStart + nameLen
-                if (nameEnd > cdEnd) {
-                    return SecurityException("MALFORMED_ZIP: Corrupt central directory header.")
-                }
-                val entryName = String(zipBytes, nameStart, nameLen, Charsets.UTF_8)
-                if (!seenNames.add(entryName)) {
-                    return SecurityException("DUPLICATE_PATH: Duplicate ZIP central directory entry '$entryName'.")
-                }
-                i = nameEnd + extraLen + commentLen
-                continue
-            }
-            i++
-        }
-        return null
-    }
+    fun validateZipCentralDirectory(zipBytes: ByteArray): SecurityException? =
+        PluginArchiveValidator.inspectZipCentralDirectory(zipBytes).exceptionOrNull() as? SecurityException
 }
 
 object PluginPackageValidator {
 
     fun validateEntries(
         rawEntries: Map<String, ByteArray>,
-        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
+        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile(),
+        skipIntegrityCheck: Boolean = false
     ): PluginValidationReport {
         val issues = mutableListOf<PluginValidationIssue>()
-        val cleanEntries = linkedMapOf<String, ByteArray>()
-        var totalBytes = 0L
-
-        if (rawEntries.isEmpty()) {
-            issues += PluginValidationIssue("error", "EMPTY_PACKAGE", "Package contains no files.")
-            return PluginValidationReport(valid = false, issues = issues)
-        }
-        if (rawEntries.size > hostProfile.quotas.maxFileCount) {
-            issues += PluginValidationIssue(
-                "error",
-                "TOO_MANY_FILES",
-                "Package has ${rawEntries.size} files (max ${hostProfile.quotas.maxFileCount})."
-            )
-            return PluginValidationReport(valid = false, issues = issues)
-        }
-
-        val stripped = stripSingleTopDirectoryIfManifestInside(rawEntries)
-
-        for ((rawPath, bytes) in stripped) {
-            val norm = PluginCryptoAndPath.normalizeRelativePath(rawPath)
-            if (norm == null) {
-                issues += PluginValidationIssue("error", "PATH_TRAVERSAL", "Unsafe or hidden path rejected: $rawPath")
-                return PluginValidationReport(valid = false, issues = issues)
-            }
-            if (cleanEntries.containsKey(norm)) {
-                issues += PluginValidationIssue("error", "DUPLICATE_PATH", "Duplicate entry path rejected: $norm")
-                return PluginValidationReport(valid = false, issues = issues)
-            }
-            if (PluginCryptoAndPath.isForbiddenArtifactPath(norm)) {
-                issues += PluginValidationIssue("error", "FORBIDDEN_ARTIFACT", "Executable, script, or protected binary rejected: $norm")
-                return PluginValidationReport(valid = false, issues = issues)
-            }
-            if (PluginCryptoAndPath.hasBinaryMagicHeader(bytes)) {
-                issues += PluginValidationIssue("error", "FORBIDDEN_BINARY_HEADER", "Executable or nested archive signature rejected in $norm")
-                return PluginValidationReport(valid = false, issues = issues)
-            }
-            totalBytes += bytes.size
-            if (totalBytes > hostProfile.quotas.maxPackageBytes) {
-                issues += PluginValidationIssue(
-                    "error",
-                    "PACKAGE_TOO_LARGE",
-                    "Uncompressed package size exceeds ${hostProfile.quotas.maxPackageBytes} bytes."
-                )
-                return PluginValidationReport(valid = false, issues = issues)
-            }
-            cleanEntries[norm] = bytes
-        }
+        val cleanEntries = PluginArchiveValidator.validateNormalizedEntryMap(rawEntries, hostProfile, issues)
+            ?: return PluginValidationReport(valid = false, issues = issues)
 
         val manifestBytes = cleanEntries["manifest.json"]
         if (manifestBytes == null) {
@@ -989,6 +980,10 @@ object PluginPackageValidator {
         PluginJsonStrictScanner.findDuplicateKey(manifestText)?.let { dupKey ->
             issues += PluginValidationIssue("error", "DUPLICATE_JSON_KEY", "Duplicate JSON key '$dupKey' in manifest.json.")
             return PluginValidationReport(valid = false, issues = issues)
+        }
+
+        if (S2PluginPackageNormalizer.isS2PackageLayout(cleanEntries)) {
+            return S2PluginPackageNormalizer.validateAndNormalize(cleanEntries, hostProfile, skipIntegrityCheck)
         }
 
         val manifest = runCatching {
@@ -1042,30 +1037,43 @@ object PluginPackageValidator {
             return PluginValidationReport(valid = false, manifest = manifest, manifestSha256 = manifestSha, issues = issues)
         }
 
-        val integrityPath = PluginCryptoAndPath.normalizeRelativePath(manifest.integrityFile)
-        if (integrityPath == null) {
-            issues += PluginValidationIssue("error", "INVALID_INTEGRITY_PATH", "Unsafe integrityFile path.")
-        } else {
-            val sumBytes = cleanEntries[integrityPath]
-            if (sumBytes == null) {
-                issues += PluginValidationIssue("error", "MISSING_INTEGRITY", "Integrity file missing: $integrityPath")
+        if (!skipIntegrityCheck) {
+            val integrityPath = PluginCryptoAndPath.normalizeRelativePath(manifest.integrityFile)
+            if (integrityPath == null) {
+                issues += PluginValidationIssue("error", "INVALID_INTEGRITY_PATH", "Unsafe integrityFile path.")
             } else {
-                verifySha256Sums(sumBytes, cleanEntries, integrityPath, issues)
+                val sumBytes = cleanEntries[integrityPath]
+                if (sumBytes == null) {
+                    issues += PluginValidationIssue("error", "MISSING_INTEGRITY", "Integrity file missing: $integrityPath")
+                } else {
+                    verifySha256Sums(sumBytes, cleanEntries, integrityPath, issues)
+                }
             }
         }
 
-        // Validate optional declared assets & reject forbidden script/network patterns in text assets
+        // Validate optional declared assets & reject forbidden script/network patterns across text/JSON entries
         cleanEntries.forEach { (rel, bytes) ->
-            if (rel.endsWith(".svg", ignoreCase = true) && !PluginCryptoAndPath.isSafeSvgAsset(bytes)) {
-                issues += PluginValidationIssue("error", "UNSAFE_SVG_ASSET", "SVG asset '$rel' contains disallowed tags or URLs.")
-            } else if (rel == docPath || rel == "manifest.json") {
-                val utf8 = PluginCryptoAndPath.decodeUtf8Strict(bytes).orEmpty()
-                PluginCryptoAndPath.hasForbiddenScriptOrNetworkContent(utf8)?.let { pattern ->
-                    issues += PluginValidationIssue(
-                        "error",
-                        "FORBIDDEN_CONTENT",
-                        "File '$rel' contains forbidden network/code reference ($pattern)."
-                    )
+            if (rel.endsWith(".svg", ignoreCase = true)) {
+                if (!PluginCryptoAndPath.isSafeSvgAsset(bytes)) {
+                    issues += PluginValidationIssue("error", "UNSAFE_SVG_ASSET", "SVG asset '$rel' contains disallowed tags or URLs.")
+                }
+            } else {
+                val utf8 = PluginCryptoAndPath.decodeUtf8Strict(bytes)
+                if (utf8 == null) {
+                    issues += PluginValidationIssue("error", "INVALID_UTF8", "File '$rel' is not valid UTF-8.")
+                } else {
+                    if (rel.endsWith(".json", ignoreCase = true)) {
+                        PluginJsonStrictScanner.findDuplicateKey(utf8)?.let { dup ->
+                            issues += PluginValidationIssue("error", "DUPLICATE_JSON_KEY", "Duplicate JSON key '$dup' in $rel.")
+                        }
+                    }
+                    PluginCryptoAndPath.hasForbiddenScriptOrNetworkContent(utf8)?.let { pattern ->
+                        issues += PluginValidationIssue(
+                            "error",
+                            "FORBIDDEN_CONTENT",
+                            "File '$rel' contains forbidden network/code reference ($pattern)."
+                        )
+                    }
                 }
             }
         }
@@ -1088,21 +1096,8 @@ object PluginPackageValidator {
         )
     }
 
-    private fun stripSingleTopDirectoryIfManifestInside(entries: Map<String, ByteArray>): Map<String, ByteArray> {
-        if (entries.containsKey("manifest.json")) return entries
-        val keys = entries.keys.toList()
-        val firstSegments = keys.mapNotNull {
-            val idx = it.indexOf('/')
-            if (idx > 0) it.substring(0, idx) else null
-        }.toSet()
-        if (firstSegments.size == 1 && keys.all { it.contains('/') }) {
-            val prefix = firstSegments.first() + "/"
-            val unwrapped = linkedMapOf<String, ByteArray>()
-            entries.forEach { (k, v) -> unwrapped[k.removePrefix(prefix)] = v }
-            if (unwrapped.containsKey("manifest.json")) return unwrapped
-        }
-        return entries
-    }
+    private fun stripSingleTopDirectoryIfManifestInside(entries: Map<String, ByteArray>): Map<String, ByteArray> =
+        PluginArchiveValidator.stripSingleTopDirectoryIfManifestInside(entries)
 
     private fun validateManifestCompatibility(
         manifest: PluginManifest,
@@ -1389,124 +1384,37 @@ object PluginPackageValidator {
     }
 }
 
-object PluginImporter {
-    fun readZipEntriesSafe(
-        zipBytes: ByteArray,
-        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
-    ): Result<Map<String, ByteArray>> {
-        val quotas = hostProfile.quotas
-        if (zipBytes.size > quotas.maxPackageBytes * 2) {
-            return Result.failure(SecurityException("ZIP archive exceeds maximum allowed byte budget."))
-        }
-        PluginZipCentralDirectoryInspector.validateZipCentralDirectory(zipBytes)?.let { secErr ->
-            return Result.failure(secErr)
-        }
-        val entries = linkedMapOf<String, ByteArray>()
-        var totalUncompressed = 0L
+typealias PluginPackageImporter = PluginImporter
 
-        return runCatching {
-            ZipInputStream(ByteArrayInputStream(zipBytes)).use { zis ->
-                var entry: ZipEntry? = zis.nextEntry
-                while (entry != null) {
-                    val name = entry.name
-                    if (!entry.isDirectory) {
-                        if (entries.size >= quotas.maxFileCount) {
-                            throw SecurityException("ZIP entry count exceeds ${quotas.maxFileCount}.")
-                        }
-                        val norm = PluginCryptoAndPath.normalizeRelativePath(name)
-                            ?: throw SecurityException("Unsafe or hidden ZIP path rejected: $name")
-                        if (entries.containsKey(norm)) {
-                            throw SecurityException("Duplicate ZIP entry rejected: $norm")
-                        }
-                        if (PluginCryptoAndPath.isForbiddenArtifactPath(norm)) {
-                            throw SecurityException("Forbidden executable/binary artifact rejected: $norm")
-                        }
-                        val baos = ByteArrayOutputStream()
-                        val buf = ByteArray(4096)
-                        var entryBytes = 0L
-                        var read = zis.read(buf)
-                        while (read > 0) {
-                            entryBytes += read
-                            totalUncompressed += read
-                            if (totalUncompressed > quotas.maxPackageBytes) {
-                                throw SecurityException("Decompressed package exceeds ${quotas.maxPackageBytes} bytes (zip bomb protection).")
-                            }
-                            baos.write(buf, 0, read)
-                            read = zis.read(buf)
-                        }
-                        val compSize = entry.compressedSize
-                        if (compSize > 0 && entryBytes > compSize * quotas.maxZipCompressionRatio) {
-                            throw SecurityException("Suspicious compression ratio on $norm (zip bomb protection).")
-                        }
-                        entries[norm] = baos.toByteArray()
-                    }
-                    zis.closeEntry()
-                    entry = zis.nextEntry
-                }
-            }
-            entries
+object PluginImporter {
+    private fun extractArchiveIssueCode(message: String?, defaultCode: String): String {
+        val msg = message.orEmpty()
+        return when {
+            msg.contains("SYMLINK_PROHIBITED") -> "SYMLINK_PROHIBITED"
+            msg.contains("SPECIAL_FILE_PROHIBITED") -> "SPECIAL_FILE_PROHIBITED"
+            msg.contains("DUPLICATE_PATH") -> "DUPLICATE_PATH"
+            msg.contains("ZIP_BOMB") -> "ZIP_BOMB"
+            msg.contains("FORBIDDEN_BINARY_HEADER") -> "FORBIDDEN_BINARY_HEADER"
+            msg.contains("PATH_TRAVERSAL") -> "PATH_TRAVERSAL"
+            msg.contains("INVALID_UTF8") -> "INVALID_UTF8"
+            msg.contains("MALFORMED_ZIP") -> "MALFORMED_ZIP"
+            else -> defaultCode
         }
     }
 
+    fun readZipEntriesSafe(
+        zipBytes: ByteArray,
+        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
+    ): Result<Map<String, ByteArray>> = PluginArchiveValidator.validateZipArchive(zipBytes, hostProfile)
+
     /**
-     * Reads an extracted folder safely with explicit symlink rejection and canonical containment,
+     * Reads an extracted folder safely with explicit symlink & special-file rejection and canonical containment,
      * producing the exact same entry map format as [readZipEntriesSafe].
      */
     fun readFolderEntriesSafe(
         folder: File,
         hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
-    ): Result<Map<String, ByteArray>> {
-        if (!folder.exists() || !folder.isDirectory) {
-            return Result.failure(IllegalArgumentException("Plugin folder does not exist: ${folder.name}"))
-        }
-        if (Files.isSymbolicLink(folder.toPath())) {
-            return Result.failure(SecurityException("SYMLINK_PROHIBITED: Root plugin folder is a symbolic link."))
-        }
-        val rootCanonical = folder.canonicalFile
-        val entries = linkedMapOf<String, ByteArray>()
-        var totalBytes = 0L
-        val quotas = hostProfile.quotas
-
-        fun walkSafe(dir: File) {
-            val children = dir.listFiles()?.sortedBy { it.name } ?: return
-            for (child in children) {
-                if (Files.isSymbolicLink(child.toPath())) {
-                    throw SecurityException("SYMLINK_PROHIBITED: Symbolic link rejected (${child.name}).")
-                }
-                val childCanon = child.canonicalFile
-                if (!childCanon.path.startsWith(rootCanonical.path + File.separator) && childCanon != rootCanonical) {
-                    throw SecurityException("PATH_TRAVERSAL: Canonical escape blocked (${child.name}).")
-                }
-                val rel = child.relativeTo(folder).invariantSeparatorsPath
-                val norm = PluginCryptoAndPath.normalizeRelativePath(rel)
-                    ?: throw SecurityException("Unsafe or hidden folder entry rejected: $rel")
-                if (child.isDirectory) {
-                    walkSafe(child)
-                } else {
-                    if (entries.size >= quotas.maxFileCount) {
-                        throw SecurityException("Folder entry count exceeds ${quotas.maxFileCount}.")
-                    }
-                    if (entries.containsKey(norm)) {
-                        throw SecurityException("Duplicate folder path rejected: $norm")
-                    }
-                    if (PluginCryptoAndPath.isForbiddenArtifactPath(norm)) {
-                        throw SecurityException("Forbidden executable/binary artifact rejected: $norm")
-                    }
-                    val bytes = child.readBytes()
-                    totalBytes += bytes.size
-                    if (totalBytes > quotas.maxPackageBytes) {
-                        throw SecurityException("Folder size exceeds ${quotas.maxPackageBytes} bytes.")
-                    }
-                    entries[norm] = bytes
-                }
-            }
-        }
-
-        return runCatching {
-            walkSafe(folder)
-            entries
-        }
-    }
+    ): Result<Map<String, ByteArray>> = PluginArchiveValidator.validateFolderTree(folder, hostProfile)
 
     fun writeDeterministicZip(entries: Map<String, ByteArray>): ByteArray {
         val baos = ByteArrayOutputStream()
@@ -1536,7 +1444,7 @@ object PluginImporter {
                     issues = listOf(
                         PluginValidationIssue(
                             severity = "error",
-                            code = if (err.message?.contains("SYMLINK") == true) "SYMLINK_PROHIBITED" else "ZIP_REJECTED",
+                            code = extractArchiveIssueCode(err.message, "ZIP_REJECTED"),
                             message = err.message ?: "Malformed or unsafe .bloomplugin ZIP"
                         )
                     )
@@ -1560,7 +1468,7 @@ object PluginImporter {
                     issues = listOf(
                         PluginValidationIssue(
                             severity = "error",
-                            code = if (err.message?.contains("SYMLINK") == true) "SYMLINK_PROHIBITED" else "FOLDER_REJECTED",
+                            code = extractArchiveIssueCode(err.message, "FOLDER_REJECTED"),
                             message = err.message ?: "Malformed or unsafe plugin folder"
                         )
                     )
@@ -1570,6 +1478,8 @@ object PluginImporter {
     }
 }
 
+typealias PluginStorage = IsolatedPluginStore
+
 /**
  * Isolated plugin storage strictly under app filesDir/cairn_plugins_v1.
  * Never touches Room (`AppDatabase`), host JSON vault (`STORAGE_VERSION=25`), AlarmManager, or DirectBoot.
@@ -1578,19 +1488,31 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
     private val rootDir: File = File(hostFilesDir, "cairn_plugins_v1").apply { mkdirs() }
     private val packagesDir: File = File(rootDir, "packages").apply { mkdirs() }
     private val stateDir: File = File(rootDir, "state").apply { mkdirs() }
+    private val snapshotsDir: File = File(rootDir, "snapshots").apply { mkdirs() }
+    private val retainedDir: File = File(rootDir, "retained").apply { mkdirs() }
     private val draftsDir: File = File(rootDir, "drafts").apply { mkdirs() }
     private val registryFile: File = File(rootDir, "registry.json")
 
     private fun pluginPackageSlotDir(pluginId: String, version: String, versionCode: Int): File {
-        val safeId = pluginId.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-        val safeVer = "${version}_$versionCode".replace(Regex("[^a-zA-Z0-9._-]"), "_")
-        return File(File(packagesDir, safeId), safeVer)
+        require(PluginCryptoAndPath.isValidPluginId(pluginId)) { "Invalid pluginId for isolated slot: $pluginId" }
+        val safeId = PluginCryptoAndPath.safeStorageSegment(pluginId)
+        val safeVer = PluginCryptoAndPath.safeStorageSegment("${version}_$versionCode")
+        val target = File(File(packagesDir, safeId), safeVer)
+        require(target.canonicalPath.startsWith(packagesDir.canonicalPath + File.separator)) {
+            "Canonical storage boundary escape blocked"
+        }
+        return target
     }
 
     private fun instanceStateFile(pluginId: String, installationId: String): File {
-        val safeId = pluginId.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-        val safeInst = installationId.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-        return File(stateDir, "${safeId}__${safeInst}.json")
+        require(PluginCryptoAndPath.isValidPluginId(pluginId)) { "Invalid pluginId for state storage: $pluginId" }
+        val safeId = PluginCryptoAndPath.safeStorageSegment(pluginId)
+        val safeInst = PluginCryptoAndPath.safeStorageSegment(installationId)
+        val target = File(stateDir, "${safeId}__${safeInst}.json")
+        require(target.canonicalPath.startsWith(stateDir.canonicalPath + File.separator)) {
+            "Canonical state boundary escape blocked"
+        }
+        return target
     }
 
     fun loadRegistrySafe(): PluginRegistryEnvelope {
@@ -1661,6 +1583,60 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         return stagedRecord to report
     }
 
+    internal fun getPackageSlotDirForLifecycle(pluginId: String, version: String, versionCode: Int): File =
+        pluginPackageSlotDir(pluginId, version, versionCode)
+
+    internal fun commitActivatedRecord(record: InstalledPluginRecord) {
+        val reg = loadRegistrySafe()
+        val nextList = reg.plugins.filterNot { it.pluginId == record.pluginId } + record
+        saveRegistry(reg.copy(plugins = nextList))
+    }
+
+    internal fun saveRollbackSnapshot(snapshot: PluginRollbackSnapshot) {
+        val safeId = PluginCryptoAndPath.safeStorageSegment(snapshot.pluginId)
+        val file = File(snapshotsDir, "${safeId}__rollback.json")
+        file.parentFile?.mkdirs()
+        file.writeText(PluginPlatformJson.json.encodeToString(snapshot), Charsets.UTF_8)
+    }
+
+    fun loadRollbackSnapshot(pluginId: String): PluginRollbackSnapshot? {
+        if (!PluginCryptoAndPath.isValidPluginId(pluginId)) return null
+        val safeId = PluginCryptoAndPath.safeStorageSegment(pluginId)
+        val file = File(snapshotsDir, "${safeId}__rollback.json")
+        if (!file.exists()) return null
+        return runCatching {
+            PluginPlatformJson.tolerantJson.decodeFromString<PluginRollbackSnapshot>(file.readText(Charsets.UTF_8))
+        }.getOrNull()
+    }
+
+    internal fun retainNewerDataSeparately(
+        pluginId: String,
+        installationId: String,
+        state: PluginInstanceState,
+        nowEpochMs: Long = System.currentTimeMillis()
+    ) {
+        val safeId = PluginCryptoAndPath.safeStorageSegment(pluginId)
+        val safeInst = PluginCryptoAndPath.safeStorageSegment(installationId)
+        val file = File(retainedDir, "${safeId}__${safeInst}__v${state.dataSchemaVersion}.json")
+        file.parentFile?.mkdirs()
+        file.writeText(
+            PluginPlatformJson.json.encodeToString(state.copy(updatedAtEpochMs = nowEpochMs)),
+            Charsets.UTF_8
+        )
+    }
+
+    fun listRetainedNewerData(pluginId: String? = null): List<PluginInstanceState> {
+        return retainedDir.listFiles()
+            ?.filter { it.isFile && it.extension == "json" }
+            ?.mapNotNull { file ->
+                runCatching {
+                    PluginPlatformJson.tolerantJson.decodeFromString<PluginInstanceState>(file.readText(Charsets.UTF_8))
+                }.getOrNull()
+            }
+            ?.filter { pluginId == null || it.pluginId == pluginId }
+            .orEmpty()
+    }
+
     fun activateStagedPlugin(
         pluginId: String,
         stagedVersion: String,
@@ -1669,46 +1645,21 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         enableImmediately: Boolean = true,
         nowEpochMs: Long = System.currentTimeMillis()
     ): Result<InstalledPluginRecord> {
-        val slotDir = pluginPackageSlotDir(pluginId, stagedVersion, stagedVersionCode)
-        if (!slotDir.exists()) {
-            return Result.failure(IllegalStateException("Staged package files missing for $pluginId $stagedVersion"))
-        }
-        val entries = PluginImporter.readFolderEntriesSafe(slotDir).getOrElse { err ->
-            return Result.failure(err)
-        }
-        val report = PluginPackageValidator.validateEntries(entries)
-        if (!report.valid || report.manifest == null) {
-            return Result.failure(IllegalStateException(report.issues.firstOrNull { it.severity == "error" }?.message ?: "Validation failed"))
-        }
-        val manifest = report.manifest
-        val allowed = PluginCapabilityBroker.filterSafeGrantSet(manifest, approvedCapabilities)
-
-        val reg = loadRegistrySafe()
-        val prev = reg.plugins.firstOrNull { it.pluginId == pluginId }
-        val isUpgrade = prev != null && (prev.activeVersion != manifest.version || prev.activeVersionCode != manifest.versionCode)
-        val updated = InstalledPluginRecord(
+        val res = PluginLifecycleManager.activateTransactionally(
+            store = this,
             pluginId = pluginId,
-            installationId = prev?.installationId ?: "inst_${pluginId}_$nowEpochMs",
-            displayName = manifest.displayName,
-            description = manifest.description,
-            activeVersion = manifest.version,
-            activeVersionCode = manifest.versionCode,
-            previousVersion = if (isUpgrade) prev?.activeVersion else prev?.previousVersion,
-            previousVersionCode = if (isUpgrade) prev?.activeVersionCode else prev?.previousVersionCode,
-            lifecycleState = if (enableImmediately) PluginLifecycleState.ENABLED.id else PluginLifecycleState.DISABLED.id,
-            provenance = manifest.provenance,
-            signatureStatus = manifest.signatureStatus,
-            targetSlots = manifest.targetSlots,
-            approvedCapabilities = allowed,
-            manifestSha256 = report.manifestSha256,
-            installedAtEpochMs = prev?.installedAtEpochMs ?: nowEpochMs,
-            updatedAtEpochMs = nowEpochMs,
-            lastError = null,
-            failureCount = 0
+            stagedVersion = stagedVersion,
+            stagedVersionCode = stagedVersionCode,
+            approvedCapabilities = approvedCapabilities,
+            enableImmediately = enableImmediately,
+            hostProfile = HostCompatibilityProfile(),
+            nowEpochMs = nowEpochMs
         )
-        val nextList = reg.plugins.filterNot { it.pluginId == pluginId } + updated
-        saveRegistry(reg.copy(plugins = nextList))
-        return Result.success(updated)
+        return if (res.record != null && (res.outcome == PluginActivationOutcome.ENABLED || res.outcome == PluginActivationOutcome.DISABLED)) {
+            Result.success(res.record)
+        } else {
+            Result.failure(IllegalStateException(res.message))
+        }
     }
 
     fun loadActivePackage(
@@ -1764,11 +1715,13 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         val reg = loadRegistrySafe()
         val target = reg.plugins.firstOrNull { it.pluginId == pluginId }
             ?: return Result.failure(IllegalStateException("Plugin not found"))
-        if (target.lifecycleState == PluginLifecycleState.QUARANTINED.id && enabled) {
-            return Result.failure(SecurityException("Quarantined plugin cannot be enabled without re-import or rollback."))
+        val currentState = PluginLifecycleManager.parseLifecycleState(target.lifecycleState) ?: PluginLifecycleState.DISABLED
+        val desiredState = if (enabled) PluginLifecycleState.ENABLED else PluginLifecycleState.DISABLED
+        if (!PluginLifecycleManager.canTransition(currentState, desiredState)) {
+            return Result.failure(SecurityException("Quarantined or removed plugin cannot be transitioned directly to '${desiredState.id}'."))
         }
         val next = target.copy(
-            lifecycleState = if (enabled) PluginLifecycleState.ENABLED.id else PluginLifecycleState.DISABLED.id,
+            lifecycleState = desiredState.id,
             updatedAtEpochMs = nowEpochMs
         )
         saveRegistry(reg.copy(plugins = reg.plugins.filterNot { it.pluginId == pluginId } + next))
@@ -1779,8 +1732,9 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         val reg = loadRegistrySafe()
         val target = reg.plugins.firstOrNull { it.pluginId == pluginId }
             ?: return Result.failure(IllegalStateException("Plugin not found"))
-        val prevVer = target.previousVersion
-        val prevCode = target.previousVersionCode
+        val snapshot = loadRollbackSnapshot(pluginId)
+        val prevVer = target.previousVersion ?: snapshot?.previousVersion
+        val prevCode = target.previousVersionCode ?: snapshot?.previousVersionCode
         if (prevVer.isNullOrBlank() || prevCode == null) {
             return Result.failure(IllegalStateException("No previous version snapshot available to roll back."))
         }
@@ -1790,8 +1744,13 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         }
         val entries = PluginImporter.readFolderEntriesSafe(prevDir).getOrElse { return Result.failure(it) }
         val report = PluginPackageValidator.validateEntries(entries)
-        if (!report.valid || report.manifest == null) {
+        if (!report.valid || report.manifest == null || report.document == null) {
             return Result.failure(SecurityException("Previous snapshot failed validation."))
+        }
+        if (snapshot != null) {
+            saveInstanceState(snapshot.previousInstanceState.copy(updatedAtEpochMs = nowEpochMs)).getOrElse {
+                return Result.failure(it)
+            }
         }
         val restored = target.copy(
             displayName = report.manifest.displayName,
@@ -1801,7 +1760,10 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
             previousVersion = null,
             previousVersionCode = null,
             manifestSha256 = report.manifestSha256,
+            dataSchemaVersion = report.manifest.dataSchemaVersion,
+            approvedCapabilities = snapshot?.previousApprovedCapabilities ?: target.approvedCapabilities,
             lifecycleState = PluginLifecycleState.DISABLED.id,
+            failureCount = 0,
             lastError = "Rolled back safely to v${report.manifest.version} (disabled pending review)",
             updatedAtEpochMs = nowEpochMs
         )
@@ -1809,16 +1771,138 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         return Result.success(restored)
     }
 
-    fun uninstallPlugin(pluginId: String, policy: UninstallDataPolicy): Boolean {
+    fun uninstallPlugin(pluginId: String, policy: UninstallDataPolicy, nowEpochMs: Long = System.currentTimeMillis()): Boolean {
         val reg = loadRegistrySafe()
         val target = reg.plugins.firstOrNull { it.pluginId == pluginId } ?: return false
-        val safeId = pluginId.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val safeId = PluginCryptoAndPath.safeStorageSegment(pluginId)
         File(packagesDir, safeId).deleteRecursively()
+        val stFile = instanceStateFile(pluginId, target.installationId)
         if (policy == UninstallDataPolicy.DELETE_DATA) {
-            instanceStateFile(pluginId, target.installationId).delete()
+            stFile.delete()
+            File(snapshotsDir, "${safeId}__rollback.json").delete()
+        } else if (stFile.exists()) {
+            // Preserve provenance & display metadata inside orphaned state JSON per S4
+            val cur = loadInstanceState(pluginId, target.installationId)
+            saveInstanceState(
+                cur.copy(
+                    displayName = cur.displayName.ifBlank { target.displayName },
+                    packageFingerprint = cur.packageFingerprint.ifBlank { target.manifestSha256 },
+                    dataSchemaVersion = maxOf(cur.dataSchemaVersion, target.dataSchemaVersion),
+                    updatedAtEpochMs = nowEpochMs
+                )
+            )
         }
         saveRegistry(reg.copy(plugins = reg.plugins.filterNot { it.pluginId == pluginId }))
         return true
+    }
+
+    fun scanOrphanedData(): List<OrphanedPluginDataSummary> {
+        val activeKeys = loadRegistrySafe().plugins.map { "${it.pluginId}::${it.installationId}" }.toSet()
+        return stateDir.listFiles()
+            ?.filter { it.isFile && it.extension == "json" }
+            ?.mapNotNull { file ->
+                val state = runCatching {
+                    PluginPlatformJson.tolerantJson.decodeFromString<PluginInstanceState>(file.readText(Charsets.UTF_8))
+                }.getOrNull() ?: return@mapNotNull null
+                val key = "${state.pluginId}::${state.installationId}"
+                if (key in activeKeys) return@mapNotNull null
+                OrphanedPluginDataSummary(
+                    pluginId = state.pluginId,
+                    displayName = state.displayName.ifBlank { state.pluginId },
+                    installationId = state.installationId,
+                    packageFingerprint = state.packageFingerprint,
+                    dataSchemaVersion = state.dataSchemaVersion,
+                    migrationVersion = state.migrationVersion,
+                    recordCount = state.records.values.sumOf { it.size },
+                    byteSize = file.length(),
+                    updatedAtEpochMs = state.updatedAtEpochMs,
+                    stateFileName = file.name
+                )
+            }
+            ?.sortedByDescending { it.updatedAtEpochMs }
+            .orEmpty()
+    }
+
+    fun deleteOrphanedData(pluginId: String, installationId: String, confirmed: Boolean): Result<Boolean> {
+        if (!confirmed) {
+            return Result.failure(IllegalStateException("Explicit confirmation is required before deleting orphaned plugin data."))
+        }
+        if (!PluginCryptoAndPath.isValidPluginId(pluginId)) {
+            return Result.failure(IllegalArgumentException("Invalid pluginId: $pluginId"))
+        }
+        val active = loadRegistrySafe().plugins.any { it.pluginId == pluginId && it.installationId == installationId }
+        if (active) {
+            return Result.failure(IllegalStateException("Data belongs to an active installed plugin; uninstall first."))
+        }
+        val deleted = instanceStateFile(pluginId, installationId).delete()
+        return Result.success(deleted)
+    }
+
+    fun previewRelinkOrphanedData(
+        pluginId: String,
+        oldInstallationId: String,
+        candidateManifest: PluginManifest,
+        candidateSha256: String,
+        previousApprovedCapabilities: List<String> = emptyList()
+    ): Result<RelinkValidationReport> {
+        val orphan = scanOrphanedData().firstOrNull {
+            it.pluginId == pluginId && it.installationId == oldInstallationId
+        } ?: return Result.failure(IllegalStateException("Orphaned state not found for $pluginId ($oldInstallationId)."))
+        return Result.success(
+            PluginDataTransferManager.validateRelinkCandidate(
+                orphan = orphan,
+                candidateManifest = candidateManifest,
+                candidateSha256 = candidateSha256,
+                previousApprovedCapabilities = previousApprovedCapabilities
+            )
+        )
+    }
+
+    fun confirmAndRelinkOrphanedData(
+        pluginId: String,
+        oldInstallationId: String,
+        targetInstallationId: String,
+        candidateManifest: PluginManifest,
+        candidateSha256: String,
+        previousApprovedCapabilities: List<String> = emptyList(),
+        userConfirmed: Boolean,
+        nowEpochMs: Long = System.currentTimeMillis()
+    ): Result<RelinkValidationReport> {
+        if (!userConfirmed) {
+            return Result.failure(IllegalStateException("Explicit user confirmation required to re-link orphaned data."))
+        }
+        val relink = previewRelinkOrphanedData(
+            pluginId = pluginId,
+            oldInstallationId = oldInstallationId,
+            candidateManifest = candidateManifest,
+            candidateSha256 = candidateSha256,
+            previousApprovedCapabilities = previousApprovedCapabilities
+        ).getOrElse { return Result.failure(it) }
+        if (!relink.allowed) {
+            return Result.failure(SecurityException(relink.blockReason ?: "Re-link blocked by validation policy."))
+        }
+        val oldState = loadInstanceState(pluginId, oldInstallationId)
+        val migratedRecords = if (candidateManifest.dataSchemaVersion > oldState.dataSchemaVersion) {
+            oldState.records.mapValues { (_, list) ->
+                list.map { item -> item.copy(schemaVersion = candidateManifest.dataSchemaVersion) }
+            }
+        } else {
+            oldState.records
+        }
+        val migratedState = oldState.copy(
+            installationId = targetInstallationId,
+            dataSchemaVersion = candidateManifest.dataSchemaVersion,
+            migrationVersion = candidateManifest.dataSchemaVersion,
+            packageFingerprint = candidateSha256,
+            displayName = candidateManifest.displayName,
+            records = migratedRecords,
+            updatedAtEpochMs = nowEpochMs
+        )
+        saveInstanceState(migratedState).getOrElse { return Result.failure(it) }
+        if (oldInstallationId != targetInstallationId) {
+            instanceStateFile(pluginId, oldInstallationId).delete()
+        }
+        return Result.success(relink)
     }
 
     fun loadInstanceState(pluginId: String, installationId: String): PluginInstanceState {
@@ -1857,20 +1941,85 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         return Result.success(Unit)
     }
 
-    fun exportPluginDataOnly(pluginId: String, nowEpochMs: Long = System.currentTimeMillis()): Result<String> {
+    fun exportPluginDataOnly(
+        pluginId: String,
+        nowEpochMs: Long = System.currentTimeMillis(),
+        installationIdOverride: String? = null
+    ): Result<String> {
         val reg = loadRegistrySafe()
         val rec = reg.plugins.firstOrNull { it.pluginId == pluginId }
-            ?: return Result.failure(IllegalStateException("Plugin not installed: $pluginId"))
-        val state = loadInstanceState(pluginId, rec.installationId)
-        val envelope = buildJsonObject {
-            put("format", "cairn_plugin_data_v1")
-            put("pluginId", rec.pluginId)
-            put("installationId", rec.installationId)
-            put("activeVersion", rec.activeVersion)
-            put("exportedAtEpochMs", nowEpochMs)
-            put("instanceState", PluginPlatformJson.json.encodeToJsonElement(PluginInstanceState.serializer(), state))
+        if (rec != null && (installationIdOverride == null || installationIdOverride == rec.installationId)) {
+            val state = loadInstanceState(pluginId, rec.installationId)
+            val env = PluginDataBackupEnvelope(
+                format = "cairn_plugin_data_v1",
+                pluginId = rec.pluginId,
+                displayName = rec.displayName,
+                installationId = rec.installationId,
+                activeVersion = rec.activeVersion,
+                packageFingerprint = rec.manifestSha256,
+                dataSchemaVersion = rec.dataSchemaVersion,
+                migrationVersion = state.migrationVersion,
+                exportedAtEpochMs = nowEpochMs,
+                instanceState = state
+            )
+            return Result.success(PluginPlatformJson.json.encodeToString(PluginDataBackupEnvelope.serializer(), env))
         }
-        return Result.success(PluginPlatformJson.json.encodeToString(JsonObject.serializer(), envelope))
+        val orphan = scanOrphanedData().firstOrNull {
+            it.pluginId == pluginId && (installationIdOverride == null || it.installationId == installationIdOverride)
+        } ?: return Result.failure(IllegalStateException("Plugin data not found for: $pluginId"))
+        val state = loadInstanceState(pluginId, orphan.installationId)
+        val env = PluginDataBackupEnvelope(
+            format = "cairn_plugin_data_v1",
+            pluginId = orphan.pluginId,
+            displayName = orphan.displayName,
+            installationId = orphan.installationId,
+            activeVersion = "uninstalled",
+            packageFingerprint = orphan.packageFingerprint,
+            dataSchemaVersion = orphan.dataSchemaVersion,
+            migrationVersion = orphan.migrationVersion,
+            exportedAtEpochMs = nowEpochMs,
+            instanceState = state
+        )
+        return Result.success(PluginPlatformJson.json.encodeToString(PluginDataBackupEnvelope.serializer(), env))
+    }
+
+    fun stageDataImportPreview(
+        rawJson: String,
+        targetPluginId: String? = null,
+        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
+    ): StagedDataImportPreview =
+        PluginDataTransferManager.validateAndStageDataImport(rawJson, targetPluginId, hostProfile)
+
+    fun commitStagedDataImport(
+        preview: StagedDataImportPreview,
+        userConfirmed: Boolean,
+        nowEpochMs: Long = System.currentTimeMillis(),
+        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
+    ): Result<Unit> {
+        if (!userConfirmed) {
+            return Result.failure(IllegalStateException("User confirmation is required before committing staged data import."))
+        }
+        val parsedState = preview.parsedState
+        if (!preview.valid || parsedState == null) {
+            return Result.failure(IllegalArgumentException(preview.issues.firstOrNull { it.severity == "error" }?.message ?: "Invalid staged plugin import."))
+        }
+        val rec = loadRegistrySafe().plugins.firstOrNull { it.pluginId == preview.pluginId }
+            ?: return Result.failure(IllegalStateException("Install '${preview.pluginId}' first before restoring its plugin-only data."))
+        if (preview.schemaVersion > rec.dataSchemaVersion) {
+            return Result.failure(SecurityException("Backup schema v${preview.schemaVersion} is newer than installed plugin schema v${rec.dataSchemaVersion}."))
+        }
+        val priorState = loadInstanceState(rec.pluginId, rec.installationId)
+        val boundState = parsedState.copy(
+            installationId = rec.installationId,
+            packageFingerprint = rec.manifestSha256,
+            displayName = rec.displayName,
+            updatedAtEpochMs = nowEpochMs
+        )
+        val saveRes = saveInstanceState(boundState, hostProfile)
+        if (saveRes.isFailure) {
+            saveInstanceState(priorState, hostProfile)
+        }
+        return saveRes
     }
 
     fun importPluginDataOnly(
@@ -1878,29 +2027,8 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         targetPluginId: String? = null,
         nowEpochMs: Long = System.currentTimeMillis()
     ): Result<Unit> {
-        return runCatching {
-            val obj = Json.parseToJsonElement(rawJson).jsonObject
-            val format = obj["format"]?.jsonPrimitive?.content ?: ""
-            if (format != "cairn_plugin_data_v1") {
-                throw IllegalArgumentException("Unsupported plugin backup format '$format'. Host backups cannot be restored here.")
-            }
-            val pkgId = obj["pluginId"]?.jsonPrimitive?.content.orEmpty()
-            if (targetPluginId != null && pkgId != targetPluginId) {
-                throw IllegalArgumentException("Backup belongs to '$pkgId', not '$targetPluginId'.")
-            }
-            val instEl = obj["instanceState"] ?: throw IllegalArgumentException("Missing instanceState payload.")
-            val incomingState = PluginPlatformJson.tolerantJson.decodeFromJsonElement(PluginInstanceState.serializer(), instEl)
-            if (incomingState.pluginId != pkgId) {
-                throw IllegalArgumentException("Mismatched pluginId in backup envelope.")
-            }
-            val rec = loadRegistrySafe().plugins.firstOrNull { it.pluginId == pkgId }
-                ?: throw IllegalStateException("Install '$pkgId' first before restoring its plugin-only data.")
-            val boundState = incomingState.copy(
-                installationId = rec.installationId,
-                updatedAtEpochMs = nowEpochMs
-            )
-            saveInstanceState(boundState).getOrThrow()
-        }
+        val staged = stageDataImportPreview(rawJson, targetPluginId)
+        return commitStagedDataImport(staged, userConfirmed = true, nowEpochMs = nowEpochMs)
     }
 
     fun saveEditorDraft(draft: EditorDraftDocument, nowEpochMs: Long = System.currentTimeMillis()) {
@@ -1940,10 +2068,14 @@ object PluginInterpreter {
         document: PluginDocument,
         instanceState: PluginInstanceState,
         approvedCapabilities: Set<String>,
-        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
+        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile(),
+        isCancelled: () -> Boolean = { false }
     ): PluginRenderResult {
         val startNs = System.nanoTime()
         val quotas = hostProfile.quotas
+        if (isCancelled()) {
+            return PluginRenderResult(ok = false, errorMessage = "Render cancelled before starting.")
+        }
         if (document.nodes.size > quotas.maxNodeCount) {
             return PluginRenderResult(ok = false, errorMessage = "Graph exceeds max node budget (${quotas.maxNodeCount}).")
         }
@@ -1964,6 +2096,9 @@ object PluginInterpreter {
 
         var steps = 0
         for (node in ordered) {
+            if (isCancelled()) {
+                return PluginRenderResult(ok = false, errorMessage = "Render cancelled cleanly.")
+            }
             steps++
             if (steps > quotas.maxLoopIterations) {
                 return PluginRenderResult(ok = false, errorMessage = "Interpreter loop budget exceeded.")
@@ -1995,11 +2130,17 @@ object PluginInterpreter {
                 }
             }
 
-            val renderedTitle = resolveTemplate(node.title, metaValues)
+            val renderedTitle = PluginTextSanitizer.sanitizeUserText(
+                resolveTemplate(node.title, metaValues),
+                quotas.maxPayloadStringChars
+            )
             val renderedBody = if (!auth.allowed) {
                 "[Permission '${auth.capability}' not granted — tap Manage Plugins to approve]"
             } else {
-                resolveTemplate(node.body, metaValues)
+                PluginTextSanitizer.sanitizeUserText(
+                    resolveTemplate(node.body, metaValues),
+                    quotas.maxPayloadStringChars
+                )
             }
             visible += PluginRenderedNode(
                 node = node,
@@ -2030,9 +2171,10 @@ object PluginInterpreter {
         nodeId: String,
         formInputs: Map<String, String>,
         context: PluginActionExecutionContext,
-        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
+        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile(),
+        isCancelled: () -> Boolean = { false }
     ): PluginExecutionResult {
-        if (context.cancelled) {
+        if (context.cancelled || isCancelled()) {
             return PluginExecutionResult(
                 status = "cancelled",
                 reason = "Action cancelled by user before committing.",
@@ -2075,11 +2217,24 @@ object PluginInterpreter {
                 return PluginExecutionResult("rejected", computeAuth.reason, currentState)
             }
             for (field in node.fields) {
-                val raw = formInputs[field.targetVariable].orEmpty().trim()
-                if (field.required && raw.isBlank()) {
+                if (isCancelled()) {
+                    return PluginExecutionResult("cancelled", "Action cancelled during input validation.", currentState)
+                }
+                val rawTrimmed = formInputs[field.targetVariable].orEmpty().trim()
+                if (field.required && rawTrimmed.isBlank()) {
                     return PluginExecutionResult("rejected", "${field.label} is required.", currentState)
                 }
                 val def = varMap[field.targetVariable]
+                val maxCp = field.maxLength ?: def?.maxLength ?: hostProfile.quotas.maxPayloadStringChars
+                val unicodeCount = rawTrimmed.codePointCount(0, rawTrimmed.length)
+                if (unicodeCount > maxCp) {
+                    return PluginExecutionResult(
+                        "rejected",
+                        "${field.label} exceeds maximum length ($unicodeCount/$maxCp characters).",
+                        currentState
+                    )
+                }
+                val raw = PluginTextSanitizer.sanitizeUserText(rawTrimmed, maxCp)
                 if (raw.isNotEmpty() && field.valueType == PluginValueType.ENUM.id) {
                     val allowedOpts = field.enumOptions.ifEmpty { def?.enumOptions.orEmpty() }
                     if (raw !in allowedOpts) {
@@ -2099,15 +2254,6 @@ object PluginInterpreter {
                     if (def?.maxNumber != null && parsed > def.maxNumber) {
                         return PluginExecutionResult("rejected", "${field.label} must be <= ${def.maxNumber}.", currentState)
                     }
-                }
-                val maxCp = field.maxLength ?: def?.maxLength ?: hostProfile.quotas.maxPayloadStringChars
-                val unicodeCount = raw.codePointCount(0, raw.length)
-                if (unicodeCount > maxCp) {
-                    return PluginExecutionResult(
-                        "rejected",
-                        "${field.label} exceeds maximum length ($unicodeCount/$maxCp characters).",
-                        currentState
-                    )
                 }
                 nextValues[field.targetVariable] = raw
             }
@@ -2777,10 +2923,14 @@ object PluginContextPackGenerator {
             JsonObject.serializer(),
             buildJsonObject {
                 put("productId", profile.productId)
+                put("namespace", profile.namespace)
                 put("hostVersionName", profile.hostVersionName)
                 put("hostVersionCode", profile.hostVersionCode)
+                put("sourceRevision", profile.sourceRevision)
                 put("pluginApiVersion", profile.pluginApiVersion)
                 put("pluginApiSemverRange", profile.pluginApiSemverRange)
+                put("packageFormatVersion", profile.packageFormatVersion)
+                put("verificationState", profile.verificationState)
                 put("sourceOfTruth", "native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginSchemaAndProfile.kt")
                 put("generatedFiles", buildJsonArray {
                     listOf(
@@ -2791,9 +2941,11 @@ object PluginContextPackGenerator {
                         "CAPABILITY_CATALOG.json",
                         "UI_SLOT_CATALOG.json",
                         "THEME_TOKEN_CATALOG.json",
-                        "VALIDATION_RULES.md",
+                        "ACCESSIBILITY_RULES.md",
                         "STORAGE_CONTRACT.md",
                         "PACKAGE_FORMAT.md",
+                        "VALIDATION_RULES.md",
+                        "TEST_FIXTURE_FORMAT.md",
                         "PROTECTED_BOUNDARIES.md",
                         "KNOWN_LIMITATIONS.md",
                         "CHANGELOG.md"
@@ -2805,18 +2957,10 @@ object PluginContextPackGenerator {
         val apiSchemaJson = j.encodeToString(
             JsonObject.serializer(),
             buildJsonObject {
-                put("packageFormatVersion", 1)
+                put("packageFormatVersion", profile.packageFormatVersion)
                 put("pluginApiVersion", profile.pluginApiVersion)
                 put("manifestFields", buildJsonArray {
-                    listOf(
-                        "schemaVersion", "pluginApiVersion", "pluginId", "version", "versionCode",
-                        "displayName", "description", "author", "license", "provenance",
-                        "signatureStatus", "iconName", "minHostVersionCode", "maxHostVersionCode",
-                        "targetSlots", "requestedCapabilities", "networkAllowed", "alarmsAllowed",
-                        "notificationsAllowed", "backgroundWorkAllowed", "storage",
-                        "entryDocument", "integrityFile", "assets", "localizationKeys",
-                        "dataSchemaVersion", "migrations"
-                    ).forEach { add(JsonPrimitive(it)) }
+                    profile.acceptedManifestFields.forEach { add(JsonPrimitive(it)) }
                 })
                 put("supportedValueTypes", buildJsonArray {
                     profile.supportedValueTypes.forEach { add(JsonPrimitive(it)) }
@@ -2888,32 +3032,52 @@ object PluginContextPackGenerator {
             }
         )
 
+        val accessibilityMd = buildString {
+            appendLine("# Accessibility Rules (Cairn Native Host)")
+            appendLine()
+            profile.accessibilityRequirements.forEach { appendLine("- $it") }
+            appendLine("- Required visual states: loading, empty, validation error, offline, storage quota reached, disabled, and quarantined.")
+            appendLine("- Non-diagnostic copy rule: reflective/self-care tools never present clinical diagnosis, medical claims, or false telemetry.")
+        }
+
         val validationMd = buildString {
             appendLine("# Validation Rules (Authoritative Native Validator)")
             appendLine()
-            appendLine("- **JSON Strictness**: `ignoreUnknownKeys = false`, `isLenient = false`, strict UTF-8 decoding, duplicate JSON keys rejected (`DUPLICATE_JSON_KEY`).")
-            appendLine("- **Archive & Folder Safety**: Rejects `..`, leading `/`, `\\`, NUL, hidden dotfiles (`.`), symlinks (`SYMLINK_PROHIBITED` via `Files.isSymbolicLink` + ZIP central directory `S_IFLNK`), duplicate paths, zip bombs (> `${profile.quotas.maxPackageBytes}` bytes or compression ratio > `${profile.quotas.maxZipCompressionRatio}`), > `${profile.quotas.maxFileCount}` files, forbidden extensions (`${ProtectedBoundaryRegistry.forbiddenExtensions.joinToString(", ")}`), binary ELF/DEX/PK headers, network URLs, and `<script` tags.")
-            appendLine("- **Manifest & Capability Broker**: Only `${profile.availableCapabilities.joinToString(", ")}` are permitted. `networkAllowed`, `alarmsAllowed`, `notificationsAllowed`, `backgroundWorkAllowed` must all be `false`.")
-            appendLine("- **Graph Bounds**: Max `${profile.quotas.maxNodeCount}` nodes, `${profile.quotas.maxEdgeCount}` edges, `${profile.quotas.maxVariableCount}` variables, DAG depth <= `${profile.quotas.maxGraphDepth}`, zero cycles (`GRAPH_CYCLE_PROHIBITED`), zero self-loops (`SELF_LOOP`), strict port type & field type matching.")
-            appendLine("- **Checksums**: Every package entry except `SHA256SUMS.json` must match its 64-char SHA-256 hex digest.")
+            appendLine("- **Plugin ID Syntax**: Canonical `^[a-z][a-z0-9]*(\\.[a-z0-9]+(-[a-z0-9]+)*)+$` with NFC Unicode normalization and control/whitespace/format char rejection.")
+            appendLine("- **JSON Strictness**: `ignoreUnknownKeys = false`, `isLenient = false`, strict UTF-8 decoding, duplicate JSON keys rejected (`DUPLICATE_JSON_KEY`) across all `.json` package files.")
+            appendLine("- **Archive & Folder Safety (`PluginArchiveValidator`)**: Rejects `..`, leading `/`, `\\`, NUL, `:`, hidden dotfiles (`.`), non-NFC Unicode paths, symlinks (`SYMLINK_PROHIBITED`), special files (`SPECIAL_FILE_PROHIBITED` via ZIP central directory `S_IFIFO`/`S_IFCHR`/`S_IFBLK`/`S_IFSOCK` and `LinkOption.NOFOLLOW_LINKS`), duplicate/case-colliding paths, zip bombs (central directory & stream > `${profile.quotas.maxPackageBytes}` bytes or ratio > `${profile.quotas.maxZipCompressionRatio}`), > `${profile.quotas.maxFileCount}` files, assets > `${profile.quotas.maxAssetBytes}` bytes, forbidden extensions (`${ProtectedBoundaryRegistry.forbiddenExtensions.joinToString(", ")}`), ELF/DEX/PK headers, network URLs, and unsafe SVG tags/handlers.")
+            appendLine("- **Manifest & Capability Broker**: Only `${profile.availableCapabilities.joinToString(", ")}` are permitted. `networkAllowed`, `alarmsAllowed`, `notificationsAllowed`, `backgroundWorkAllowed`, `hostDataRead`, `hostDataWrite`, `hostSelectors`, and `hostCommands` must all be disabled/empty.")
+            appendLine("- **Graph Bounds**: Max `${profile.quotas.maxNodeCount}` nodes, `${profile.quotas.maxEdgeCount}` edges, `${profile.quotas.maxVariableCount}` variables, DAG depth <= `${profile.quotas.maxGraphDepth}`, zero cycles (`GRAPH_CYCLE_PROHIBITED`), zero self-loops (`SELF_LOOP`), `allowRecursion = false`, min touch target >= 48dp, strict port & field type matching.")
+            appendLine("- **Checksums**: Supports both Native v1 `SHA256SUMS.json` and S2 `checksums.sha256`; every package entry except the integrity file must match its 64-char SHA-256 hex digest.")
         }
 
         val storageMd = buildString {
             appendLine("# Storage Contract")
             appendLine()
-            appendLine("- Root directory: `context.filesDir/cairn_plugins_v1/` (`packages/`, `state/`, `drafts/`, `registry.json`).")
+            appendLine("- Root directory: `context.filesDir/cairn_plugins_v1/` (`packages/`, `state/`, `snapshots/`, `retained/`, `drafts/`, `registry.json`).")
             appendLine("- Per-plugin state file: `state/<pluginId>__<installationId>.json`.")
             appendLine("- Per-plugin quota ceiling: `${profile.quotas.maxInstanceStateBytes}` bytes, max `${profile.quotas.maxRecordsPerCollection}` records per collection.")
-            appendLine("- Uninstall policies: `PRESERVE_DATA` (removes package/registry, preserves state JSON) or `DELETE_DATA` (wipes package, registry, and plugin state JSON).")
+            appendLine("- Uninstall & orphan policy: `PRESERVE_DATA` keeps state JSON in orphaned state with `Export JSON`, validated `Re-link Plugin` (exact ID, compatible schemaVersion, forward migration, zero broadened capabilities, explicit confirmation), and confirmed `Delete Plugin Data`. `DELETE_DATA` wipes state and rollback snapshots cleanly.")
+            appendLine("- Export/import security: Strict JSON schema parsing (`ignoreUnknownKeys = false`), duplicate-key rejection, sanitized control/formula handling, quota validation, and staged user-confirmed transactional restore.")
             appendLine("- Host boundaries: Plugins NEVER touch `AppDatabase` (host Room DB), `StateVaultEntity` (`STORAGE_VERSION=25`), DataStore, or Direct Boot CE/DE storage.")
         }
 
         val packageFormatMd = buildString {
-            appendLine("# Package Format v1")
+            appendLine("# Package Format v1 (Dual Normalized Support)")
             appendLine()
-            appendLine("- Archive extension: `.bloomplugin` (standard deterministic ZIP) or unpacked folder containing identical paths.")
-            appendLine("- Required root files: `manifest.json`, `document.json` (or `manifest.entryDocument`), `SHA256SUMS.json` (or `manifest.integrityFile`).")
-            appendLine("- Optional safe files: declared `assets/*.svg` (script-free SVG only) and `docs/*.md`, all included in `SHA256SUMS.json`.")
+            appendLine("- Archive extension: `.bloomplugin` (standard deterministic ZIP) or unpacked folder containing identical paths; both normalize to `PluginPackageBundle`.")
+            appendLine("- Supported layouts:")
+            appendLine("  1. **S2 Declarative Package Layout**: `manifest.json` (`formatVersion: 1`), `graph/{screens,workflows,selectors,commands}.json`, `SIGNATURE_STATUS.txt`, `checksums.sha256`, plus optional/validated `assets/*.svg`, `migrations/README.md`, `docs/*.md`, `tests/*.json`.")
+            appendLine("  2. **Native v1 Builder Layout**: `manifest.json` (`schemaVersion: 1`), `document.json`, `SHA256SUMS.json`, plus optional/validated `assets/*.svg` and `docs/*.md`.")
+        }
+
+        val testFixtureMd = buildString {
+            appendLine("# Test Fixture Format (v1 Contract)")
+            appendLine()
+            appendLine("- Status: `PluginTestRunner` implemented for offline deterministic S2 fixture execution (`tests/valid-submit.json`, `tests/invalid-submit.json`, `tests/offline-reopen.json`, `tests/expected-results.json`); JVM/Gradle execution remains `NOT_RUN` in container without JDK 17 + SDK 36.")
+            appendLine("- Required fixture files for target package conformance: `tests/valid-submit.json`, `tests/invalid-submit.json`, `tests/offline-reopen.json`, `tests/expected-results.json`.")
+            appendLine("- Simulation presets currently runnable in `PluginVisualEditorEngine.simulate(...)`: `EMPTY_OFFLINE`, `SAVED_RECORD`, `MISSING_PERMISSIONS`, `BOUNDARY_QUOTA`.")
+            appendLine("- Determinism rule: tests supply explicit epoch timestamps and correlation IDs; ambient wall-clock randomness is forbidden.")
         }
 
         val protectedMd = buildString {
@@ -2923,15 +3087,37 @@ object PluginContextPackGenerator {
         }
 
         val limitationsMd = buildString {
-            appendLine("# Known Limitations (First Implementation)")
+            appendLine("# Known Limitations (Phase 3b Import AI Draft On Disk)")
             appendLine()
-            appendLine("- Only one host-owned native UI slot is active: `approved.plugin.detail`.")
-            appendLine("- Only four safe capabilities are enabled (`plugin.metadata`, `plugin.storage`, `plugin.themeTokens`, `plugin.localComputation`). All `host.*`, network, alarm, notification, and background capabilities are denied.")
-            appendLine("- Third-party package cryptographic signature verification is not yet enabled; packages carry explicit unsigned-dev warnings pending signing infrastructure.")
+            profile.unsupportedFeatures.forEach { appendLine("- $it") }
+            appendLine("- `plugin.localAiAssist` status: `${profile.localAiAssistStatus}`.")
+            appendLine("- Third-party package cryptographic signature verification is not yet enabled; packages and AI drafts carry explicit local/unsigned warnings pending signing infrastructure.")
         }
 
         val changelogMd = buildString {
             appendLine("# Plugin Platform Changelog")
+            appendLine()
+            appendLine("## v1.5.0-phase3b-import-ai-draft (Phase 3b — Host v3.5.0 / versionCode 36)")
+            appendLine("- Added S9.6 `Import AI Draft` (`PluginDraftImporter` + `ImportAiDraftDialog`) accepting `.bloomdraft.json` files or pasted JSON, enforcing text-files-only & S2/v1 validation, flagging older export `contextVersion` stamps, computing SHA-256 checksums only after validation, marking packages local/unsigned, displaying pre-stage capability & data summaries, and providing `Copy errors` on rejection.")
+            appendLine()
+            appendLine("## v1.4.0-phase3a-export-context (Phase 3a — Host v3.5.0 / versionCode 36)")
+            appendLine("- Added offline S9 `Export Context` generator (`PluginExportContextGenerator`) producing `cairn-ai-context_v<appVersion>_<YYYY-MM-DD>.md` with live registry specs, availability table, validation catalog, working Tier-1 example, S9.5 AI workflow, and redaction self-check.")
+            appendLine("- Added `Export Context` button & preview/CreateDocument flow in `PluginsManagerScreen` and `PluginVisualEditorScreen`.")
+            appendLine()
+            appendLine("## v1.3.0-phase2-engine (Phase 2c-2f — Host v3.5.0 / versionCode 36)")
+            appendLine("- Added S4 orphaned-data scanner, orphan JSON export, validated capability/schema Re-link gate, confirmed orphan deletion, and staged strict import preview (`PluginDataTransferManager`).")
+            appendLine("- Added S12 `PluginSlotRenderer` shared screen state machine (`UNINITIALIZED`, `LOADING`, `READY`, `EMPTY`, `VALIDATION_ERROR`, `STORAGE_QUOTA_REACHED`, `DISABLED`, `QUARANTINED`, `REMOVED`), S3 text/formula sanitization, and cooperative interpreter cancellation.")
+            appendLine("- Added S5 `PluginLifecycleManager` enforcing lifecycle transitions (including `DISCOVERED`/`REMOVED`), transactional activation with pre-enable install smoke test, forward-safe migration / downgrade `BLOCKED` retention, full package+storage rollback snapshots, and repeated-failure quarantine.")
+            appendLine("- Added S10 `PluginTestRunner` executing `tests/*.json` conformance fixtures against the native interpreter and isolated store.")
+            appendLine()
+            appendLine("## v1.2.0-s2-validator (Phase 2b — Host v3.5.0 / versionCode 36)")
+            appendLine("- Added explicit `PluginArchiveValidator` and `PluginPackageImporter` with ZIP central-directory & filesystem special-file (`FIFO`/`CHR`/`BLK`/`SOCK`) rejection, compression-ratio bomb checks, NFC Unicode ID/path validation, and per-asset byte limits.")
+            appendLine("- Added strict S2 package layout validation & normalization (`graph/{screens,workflows,selectors,commands}.json`, `checksums.sha256`, `SIGNATURE_STATUS.txt`, >=48dp touch checks, `allowRecursion = false`) alongside Native v1 packages.")
+            appendLine()
+            appendLine("## v1.1.0-contract (Phase 2a — Host v3.5.0 / versionCode 36)")
+            appendLine("- Aligned `HostCompatibilityProfile` with S1 contract fields, Tier 1 active vs Tiers 2-4 deferred boundaries, and `unsupportedFeatures` list.")
+            appendLine("- Tightened canonical `pluginId` regex per S2 (`^[a-z][a-z0-9]*(\\.[a-z0-9]+(-[a-z0-9]+)*)+$`) and updated default `maxNodeCount` to 100 / `maxEdgeCount` to 128.")
+            appendLine("- Expanded S1 published context artifacts to 15 files (added `ACCESSIBILITY_RULES.md` and `TEST_FIXTURE_FORMAT.md`).")
             appendLine()
             appendLine("## v1.0.0 (Host v3.5.0 / versionCode 36)")
             appendLine("- Enforced strict 4-capability allowlist and deny-by-default `PluginCapabilityBroker`.")
@@ -2948,9 +3134,11 @@ object PluginContextPackGenerator {
             "CAPABILITY_CATALOG.json" to capCatalogJson,
             "UI_SLOT_CATALOG.json" to slotCatalogJson,
             "THEME_TOKEN_CATALOG.json" to themeCatalogJson,
-            "VALIDATION_RULES.md" to validationMd,
+            "ACCESSIBILITY_RULES.md" to accessibilityMd,
             "STORAGE_CONTRACT.md" to storageMd,
             "PACKAGE_FORMAT.md" to packageFormatMd,
+            "VALIDATION_RULES.md" to validationMd,
+            "TEST_FIXTURE_FORMAT.md" to testFixtureMd,
             "PROTECTED_BOUNDARIES.md" to protectedMd,
             "KNOWN_LIMITATIONS.md" to limitationsMd,
             "CHANGELOG.md" to changelogMd

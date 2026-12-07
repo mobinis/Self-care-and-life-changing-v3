@@ -42,8 +42,8 @@
     "quotas": {
         "maxPackageBytes": 262144,
         "maxFileCount": 32,
-        "maxNodeCount": 48,
-        "maxEdgeCount": 64,
+        "maxNodeCount": 100,
+        "maxEdgeCount": 128,
         "maxVariableCount": 24,
         "maxGraphDepth": 10,
         "maxLoopIterations": 64,
@@ -52,6 +52,7 @@
         "maxRecordsPerCollection": 500,
         "maxPayloadStringChars": 2000,
         "maxNoteUnicodeChars": 280,
+        "maxAssetBytes": 65536,
         "maxZipCompressionRatio": 25
     }
 }

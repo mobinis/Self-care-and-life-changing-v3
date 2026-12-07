@@ -1,27 +1,44 @@
 package com.selfcarehero.nativeapp
 
+import com.selfcarehero.nativeapp.plugins.AiDraftEnvelope
+import com.selfcarehero.nativeapp.plugins.AiDraftFileEntry
 import com.selfcarehero.nativeapp.plugins.EditorCanvasMode
+import com.selfcarehero.nativeapp.plugins.ExportContextOptions
 import com.selfcarehero.nativeapp.plugins.HostCompatibilityProfile
 import com.selfcarehero.nativeapp.plugins.IsolatedPluginStore
 import com.selfcarehero.nativeapp.plugins.PluginActionExecutionContext
+import com.selfcarehero.nativeapp.plugins.PluginArchiveValidator
+import com.selfcarehero.nativeapp.plugins.PluginActivationOutcome
+import com.selfcarehero.nativeapp.plugins.PluginAvailabilityRegistry
 import com.selfcarehero.nativeapp.plugins.PluginCapability
 import com.selfcarehero.nativeapp.plugins.PluginCapabilityBroker
 import com.selfcarehero.nativeapp.plugins.PluginConnectionDef
 import com.selfcarehero.nativeapp.plugins.PluginContextPackGenerator
+import com.selfcarehero.nativeapp.plugins.PluginDataTransferManager
 import com.selfcarehero.nativeapp.plugins.PluginDocument
-import com.selfcarehero.nativeapp.plugins.PluginFieldDef
+import com.selfcarehero.nativeapp.plugins.PluginDraftImporter
+import com.selfcarehero.nativeapp.plugins.PluginExportContextGenerator
 import com.selfcarehero.nativeapp.plugins.PluginImporter
 import com.selfcarehero.nativeapp.plugins.PluginInstanceState
 import com.selfcarehero.nativeapp.plugins.PluginInterpreter
+import com.selfcarehero.nativeapp.plugins.PluginLifecycleManager
 import com.selfcarehero.nativeapp.plugins.PluginLifecycleState
 import com.selfcarehero.nativeapp.plugins.PluginManifest
 import com.selfcarehero.nativeapp.plugins.PluginNodeDef
 import com.selfcarehero.nativeapp.plugins.PluginNodeType
+import com.selfcarehero.nativeapp.plugins.PluginPackageImporter
 import com.selfcarehero.nativeapp.plugins.PluginPackageValidator
 import com.selfcarehero.nativeapp.plugins.PluginPlatformJson
-import com.selfcarehero.nativeapp.plugins.PluginSimulationPreset
+import com.selfcarehero.nativeapp.plugins.PluginRecordItem
+import com.selfcarehero.nativeapp.plugins.PluginScreenPhase
+import com.selfcarehero.nativeapp.plugins.PluginScreenStateMachine
 import com.selfcarehero.nativeapp.plugins.PluginSlotId
+import com.selfcarehero.nativeapp.plugins.PluginSlotRenderer
 import com.selfcarehero.nativeapp.plugins.PluginStorageSpec
+import com.selfcarehero.nativeapp.plugins.PluginTestRunner
+import com.selfcarehero.nativeapp.plugins.PluginTextSanitizer
+import com.selfcarehero.nativeapp.plugins.PluginThemeTokenRegistry
+import com.selfcarehero.nativeapp.plugins.PluginValidationErrorCatalog
 import com.selfcarehero.nativeapp.plugins.PluginValueType
 import com.selfcarehero.nativeapp.plugins.PluginVariableDef
 import com.selfcarehero.nativeapp.plugins.PluginVisualEditorEngine
@@ -33,6 +50,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
@@ -415,7 +433,7 @@ class PluginPlatformContractTest {
         assertFalse(deepRep.valid)
         assertTrue(deepRep.issues.any { it.code == "GRAPH_DEPTH_EXCEEDED" })
 
-        val tooManyNodes = (0..50).map { i ->
+        val tooManyNodes = (0..profile.quotas.maxNodeCount).map { i ->
             PluginNodeDef("n$i", PluginNodeType.CARD.id, "N$i", orderIndex = i, capabilityRequired = PluginCapability.PLUGIN_METADATA.id)
         }
         val nodeCapRep = PluginPackageValidator.validateEntries(
@@ -893,23 +911,1324 @@ class PluginPlatformContractTest {
         val res2 = PluginInterpreter.executeAction(rep.manifest!!, rep.document!!, PluginInstanceState(rep.manifest!!.pluginId, "inst_det"), rep.manifest!!.requestedCapabilities.toSet(), "form_checkin", mapOf("state" to "calm", "note" to "Deterministic"), ctx)
         assertEquals(res1.nextState, res2.nextState)
 
-        // Verify all 13 generated docs/plugin-context files match live native Kotlin generator
+        // Verify canonical S2 pluginId acceptance & rejection cases
+        for (goodId in listOf(
+            "org.cairn.daily-calm-checkin",
+            "org.cairn.psycho-cybernetics",
+            "org.cairn.second-brain"
+        )) {
+            val goodRep = PluginPackageValidator.validateEntries(
+                buildValidEntries(
+                    manifest = PluginManifest(
+                        pluginId = goodId,
+                        displayName = "Valid ID",
+                        storage = PluginStorageSpec(namespace = goodId)
+                    )
+                )
+            )
+            assertTrue("Expected canonical ID $goodId valid: ${goodRep.issues}", goodRep.valid)
+        }
+        for (badId in listOf(
+            "org.cairn.-notes",
+            "org.cairn.notes-",
+            "org.cairn..notes",
+            "org/cairn/notes",
+            "org.cairn.sample.daily_calm_checkin"
+        )) {
+            val badRep = PluginPackageValidator.validateEntries(
+                buildValidEntries(
+                    manifest = PluginManifest(
+                        pluginId = badId,
+                        displayName = "Invalid ID",
+                        storage = PluginStorageSpec(namespace = badId)
+                    )
+                )
+            )
+            assertFalse("Expected invalid ID $badId rejected", badRep.valid)
+            assertTrue("Expected INVALID_PLUGIN_ID for $badId", badRep.issues.any { it.code == "INVALID_PLUGIN_ID" })
+        }
+
+        // Verify all 15 generated docs/plugin-context files match live native Kotlin generator
         val contextDir = File(resolveWorkspaceRoot(), "docs/plugin-context")
         val generated = PluginContextPackGenerator.generateFilesMap()
-        assertEquals(13, generated.size)
+        assertEquals(15, generated.size)
         generated.forEach { (filename, expectedContent) ->
             val diskFile = File(contextDir, filename)
             assertTrue("Missing generated context file: $filename", diskFile.exists())
             assertEquals("Stale context file $filename — regenerate from native Kotlin source", expectedContent, diskFile.readText(Charsets.UTF_8))
         }
 
-        // Verify HOST_COMPATIBILITY_PROFILE.json parses strictly cleanly
+        // Verify HOST_COMPATIBILITY_PROFILE.json parses cleanly with S1 contract fields
         val profileOnDisk = File(contextDir, "HOST_COMPATIBILITY_PROFILE.json").readText()
         val parsed = Json.parseToJsonElement(profileOnDisk).jsonObject
         assertNotNull(parsed["availableCapabilities"])
         assertNotNull(parsed["deniedCapabilities"])
+        assertNotNull(parsed["accessibilityRequirements"])
+        assertNotNull(parsed["unsupportedFeatures"])
+        assertNotNull(parsed["verificationState"])
 
         // Verify no forbidden paths leaked
         assertTrue(ProtectedBoundaryRegistry.protectedSubsystems.size >= 10)
+    }
+
+    // 31. Phase 2b S2/S14 special files, decompression ratio bomb, and NFC/control Unicode rejection
+    @Test
+    fun `31 archive validator rejects special files, zip compression bombs, and ambiguous Unicode or control chars`() {
+        val valid = buildValidEntries()
+        for (specialMode in listOf(0x11A4, 0x21A4, 0x61A4, 0xC1A4)) {
+            val zipWithSpecial = craftRawZip(
+                listOf(
+                    Triple("manifest.json", valid["manifest.json"]!!, 0x81A4),
+                    Triple("document.json", valid["document.json"]!!, 0x81A4),
+                    Triple("SHA256SUMS.json", valid["SHA256SUMS.json"]!!, 0x81A4),
+                    Triple("special_node", byteArrayOf(), specialMode)
+                )
+            )
+            val res = PluginArchiveValidator.validateZipArchive(zipWithSpecial)
+            assertTrue("Special mode 0x${specialMode.toString(16)} must be rejected", res.isFailure)
+            assertTrue(res.exceptionOrNull()?.message?.contains("SPECIAL_FILE_PROHIBITED") == true)
+        }
+
+        // High compression ratio zip bomb (120 KB of zeros compresses into <1 KB => >100x ratio vs limit 25x)
+        val bombBytes = ByteArray(120_000) { 0 }
+        val bombZip = PluginPackageImporter.writeDeterministicZip(
+            buildValidEntries().apply { put("docs/zeros.txt", bombBytes) }
+        )
+        val bombRes = PluginArchiveValidator.validateZipArchive(bombZip)
+        assertTrue("High-ratio ZIP must be rejected", bombRes.isFailure)
+        assertTrue(bombRes.exceptionOrNull()?.message?.contains("ZIP_BOMB") == true)
+
+        // NFD decomposed and zero-width format characters in pluginId & relative paths
+        for (ambiguousId in listOf("org.cairn.cafe\u0301", "org.cairn.zero\u200Bwidth", "org.cairn.ctrl\u0007id")) {
+            val idRep = PluginPackageValidator.validateEntries(
+                buildValidEntries(
+                    manifest = PluginManifest(
+                        pluginId = ambiguousId,
+                        displayName = "Bad Unicode ID",
+                        storage = PluginStorageSpec(namespace = ambiguousId)
+                    )
+                )
+            )
+            assertFalse(idRep.valid)
+            assertTrue(idRep.issues.any { it.code == "INVALID_PLUGIN_ID" })
+        }
+
+        for (badRelPath in listOf("docs/nfd\u0301.md", "docs/zw\u200B.md", "docs/colon:ads.md")) {
+            val pRep = PluginPackageValidator.validateEntries(buildValidEntries().apply { put(badRelPath, "ok".toByteArray()) })
+            assertFalse(pRep.valid)
+            assertTrue(pRep.issues.any { it.code == "PATH_TRAVERSAL" })
+        }
+    }
+
+    // 32. Phase 2b Master Plan S2 package validation, ZIP/folder equivalence, and interpreter execution
+    @Test
+    fun `32 S2 daily-calm-checkin-1_0_0 folder and ZIP validate, normalize identically, and execute cleanly`() {
+        val root = resolveWorkspaceRoot()
+        val s2Folder = File(root, "daily-calm-checkin-1.0.0")
+        val s2ZipFile = File(root, "daily-calm-checkin-1.0.0.bloomplugin")
+        assertTrue("S2 folder daily-calm-checkin-1.0.0 must exist", s2Folder.isDirectory)
+        assertTrue("S2 ZIP daily-calm-checkin-1.0.0.bloomplugin must exist", s2ZipFile.isFile)
+
+        val tempRoot = Files.createTempDirectory("cairn_s2_parity_").toFile()
+        try {
+            val storeFolder = IsolatedPluginStore(File(tempRoot, "s_folder"))
+            val storeZip = IsolatedPluginStore(File(tempRoot, "s_zip"))
+            val (recF, repF) = PluginPackageImporter.importFolderIntoStore(storeFolder, s2Folder, nowEpochMs = 1_765_000_000_000L)
+            val (recZ, repZ) = PluginPackageImporter.importZipIntoStore(storeZip, s2ZipFile.readBytes(), nowEpochMs = 1_765_000_000_000L)
+
+            assertTrue("S2 folder validation issues: ${repF.issues}", repF.valid)
+            assertTrue("S2 ZIP validation issues: ${repZ.issues}", repZ.valid)
+            assertNotNull(recF)
+            assertNotNull(recZ)
+            assertEquals("org.cairn.daily-calm-checkin", repZ.manifest?.pluginId)
+            assertEquals(repF.manifestSha256, repZ.manifestSha256)
+            assertEquals(repF.manifest, repZ.manifest)
+            assertEquals(repF.document, repZ.document)
+
+            val manifest = repZ.manifest!!
+            val doc = repZ.document!!
+            val approved = manifest.requestedCapabilities.toSet()
+            val ctx = PluginActionExecutionContext(
+                pluginId = manifest.pluginId,
+                installationId = recZ!!.installationId,
+                schemaVersion = 1,
+                capabilityName = PluginCapability.PLUGIN_STORAGE.id,
+                correlationId = "s2_corr_1",
+                nowEpochMs = 1_765_000_000_500L
+            )
+            val validSub = PluginInterpreter.executeAction(
+                manifest,
+                doc,
+                PluginInstanceState(manifest.pluginId, recZ.installationId),
+                approved,
+                "form_checkin",
+                mapOf("state" to "calm", "note" to "Normalized S2 submit"),
+                ctx
+            )
+            assertEquals("applied", validSub.status)
+            assertEquals(1, validSub.nextState.records["checkins"]?.size)
+
+            val dupSub = PluginInterpreter.executeAction(
+                manifest,
+                doc,
+                validSub.nextState,
+                approved,
+                "form_checkin",
+                mapOf("state" to "calm", "note" to "Retry"),
+                ctx
+            )
+            assertEquals("duplicate", dupSub.status)
+
+            val badSub = PluginInterpreter.executeAction(
+                manifest,
+                doc,
+                validSub.nextState,
+                approved,
+                "form_checkin",
+                mapOf("state" to "", "note" to "Missing state"),
+                ctx.copy(correlationId = "s2_corr_bad")
+            )
+            assertEquals("rejected", badSub.status)
+
+            val recId = validSub.nextState.records["checkins"]!!.first().id
+            val deleted = PluginInterpreter.executeAction(
+                manifest,
+                doc,
+                validSub.nextState,
+                approved,
+                "delete_checkin",
+                emptyMap(),
+                ctx.copy(correlationId = "s2_corr_del", targetRecordId = recId, confirmed = true)
+            )
+            assertEquals("applied", deleted.status)
+            assertTrue(deleted.nextState.records["checkins"].isNullOrEmpty())
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
+
+    // 33. Phase 2b S2 checksums.sha256 rejection cases
+    @Test
+    fun `33 S2 checksums sha256 tampering, missing file, malformed line, and unhashed file are rejected`() {
+        val s2Folder = File(resolveWorkspaceRoot(), "daily-calm-checkin-1.0.0")
+        val baseEntries = PluginArchiveValidator.validateFolderTree(s2Folder).getOrThrow()
+
+        // 1. Tamper a file without updating checksums.sha256
+        val tampered = baseEntries.toMutableMap().apply {
+            put("docs/README.md", (String(get("docs/README.md")!!) + " tampered").toByteArray())
+        }
+        val tRep = PluginPackageValidator.validateEntries(tampered)
+        assertFalse(tRep.valid)
+        assertTrue(tRep.issues.any { it.code == "SHA256_MISMATCH" })
+
+        // 2. Add an unhashed extra file
+        val unhashed = baseEntries.toMutableMap().apply { put("docs/extra.md", "# extra".toByteArray()) }
+        val uRep = PluginPackageValidator.validateEntries(unhashed)
+        assertFalse(uRep.valid)
+        assertTrue(uRep.issues.any { it.code == "UNHASHED_FILE" })
+
+        // 3. Remove a file referenced by checksums.sha256
+        val missingFile = baseEntries.toMutableMap().apply { remove("docs/PRIVACY.md") }
+        val mRep = PluginPackageValidator.validateEntries(missingFile)
+        assertFalse(mRep.valid)
+        assertTrue(mRep.issues.any { it.code == "INTEGRITY_MISSING_FILE" })
+
+        // 4. Corrupt checksums.sha256 syntax
+        val badSyntax = baseEntries.toMutableMap().apply { put("checksums.sha256", "not_a_sha  manifest.json\n".toByteArray()) }
+        val sRep = PluginPackageValidator.validateEntries(badSyntax)
+        assertFalse(sRep.valid)
+        assertTrue(sRep.issues.any { it.code == "MALFORMED_INTEGRITY" })
+    }
+
+    // 34. Phase 2b S2 fail-closed manifest, graph, accessibility, SVG & asset size rejections
+    @Test
+    fun `34 S2 fail-closed rules reject allowRecursion, hostSelectors, small touch target, unknown fields, and unsafe or oversized assets`() {
+        val s2Folder = File(resolveWorkspaceRoot(), "daily-calm-checkin-1.0.0")
+        val base = PluginArchiveValidator.validateFolderTree(s2Folder).getOrThrow()
+
+        fun withUpdatedChecksums(modified: MutableMap<String, ByteArray>): Map<String, ByteArray> {
+            val lines = modified.keys.filter { it != "checksums.sha256" }.sorted().joinToString("\n") { rel ->
+                "${sha256(modified[rel]!!)}  $rel"
+            } + "\n"
+            modified["checksums.sha256"] = lines.toByteArray(Charsets.UTF_8)
+            return modified
+        }
+
+        // 1. allowRecursion = true
+        val recEntries = withUpdatedChecksums(base.toMutableMap().apply {
+            val wf = String(get("graph/workflows.json")!!).replaceFirst("\"allowRecursion\": false", "\"allowRecursion\": true")
+            put("graph/workflows.json", wf.toByteArray())
+        })
+        val recRep = PluginPackageValidator.validateEntries(recEntries)
+        assertFalse(recRep.valid)
+        assertTrue(recRep.issues.any { it.code == "RECURSION_PROHIBITED" })
+
+        // 2. Non-empty hostSelectors
+        val hostSelEntries = withUpdatedChecksums(base.toMutableMap().apply {
+            val sel = String(get("graph/selectors.json")!!).replaceFirst("\"hostSelectors\": []", "\"hostSelectors\": [\"host.vault.journal\"]")
+            put("graph/selectors.json", sel.toByteArray())
+        })
+        val selRep = PluginPackageValidator.validateEntries(hostSelEntries)
+        assertFalse(selRep.valid)
+        assertTrue(selRep.issues.any { it.code == "HOST_DATA_ACCESS_DENIED" })
+
+        // 3. Touch target below 48dp
+        val touchEntries = withUpdatedChecksums(base.toMutableMap().apply {
+            val scr = String(get("graph/screens.json")!!).replaceFirst("\"minTouchTargetDp\": 48", "\"minTouchTargetDp\": 32")
+            put("graph/screens.json", scr.toByteArray())
+        })
+        val touchRep = PluginPackageValidator.validateEntries(touchEntries)
+        assertFalse(touchRep.valid)
+        assertTrue(touchRep.issues.any { it.code == "ACCESSIBILITY_VIOLATION" })
+
+        // 4. Unknown field in manifest fails closed
+        val unknownEntries = withUpdatedChecksums(base.toMutableMap().apply {
+            val mf = String(get("manifest.json")!!).replaceFirst("\"formatVersion\": 1,", "\"formatVersion\": 1, \"sneakyHook\": true,")
+            put("manifest.json", mf.toByteArray())
+        })
+        assertTrue(PluginPackageValidator.validateEntries(unknownEntries).issues.any { it.code == "MALFORMED_MANIFEST" })
+
+        // 5. Incompatible minimumHostVersion
+        val minHostEntries = withUpdatedChecksums(base.toMutableMap().apply {
+            val mf = String(get("manifest.json")!!).replaceFirst("\"minimumHostVersion\": \"3.5.0\"", "\"minimumHostVersion\": \"9.0.0\"")
+            put("manifest.json", mf.toByteArray())
+        })
+        assertTrue(PluginPackageValidator.validateEntries(minHostEntries).issues.any { it.code == "HOST_INCOMPATIBLE" })
+
+        // 6. Unsafe SVG with <iframe / remote URL and oversized asset > 65536 bytes
+        val unsafeSvgEntries = withUpdatedChecksums(base.toMutableMap().apply {
+            put("assets/icon.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"><iframe src=\"data:text/html,hi\"/></svg>".toByteArray())
+        })
+        assertTrue(PluginPackageValidator.validateEntries(unsafeSvgEntries).issues.any { it.code == "UNSAFE_SVG_ASSET" })
+
+        val bigSvg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><!-- " + "a".repeat(70_000) + " --></svg>"
+        val bigSvgEntries = withUpdatedChecksums(base.toMutableMap().apply {
+            put("assets/icon.svg", bigSvg.toByteArray())
+        })
+        assertTrue(PluginPackageValidator.validateEntries(bigSvgEntries).issues.any { it.code == "ASSET_TOO_LARGE" })
+
+        // 7. Network URL inside docs/README.md
+        val urlDocEntries = withUpdatedChecksums(base.toMutableMap().apply {
+            put("docs/README.md", "# Bad\nFetch from https://evil.example/payload\n".toByteArray())
+        })
+        assertTrue(PluginPackageValidator.validateEntries(urlDocEntries).issues.any { it.code == "FORBIDDEN_CONTENT" })
+    }
+
+    // 35. Phase 2b conflict boundary check: web-prototype sample under samples/plugins/ is rejected strictly
+    @Test
+    fun `35 incompatible legacy web sample package under samples_plugins is rejected by native validator`() {
+        val sampleDir = File(resolveWorkspaceRoot(), "samples/plugins/daily-calm-checkin")
+        assertTrue("Legacy web sample folder must exist for conflict boundary verification", sampleDir.isDirectory)
+        val (_, rep) = PluginPackageImporter.importFolderIntoStore(
+            IsolatedPluginStore(Files.createTempDirectory("cairn_legacy_sample_").toFile()),
+            sampleDir
+        )
+        assertFalse("Legacy web sample with underscore ID & host.* capabilities must fail", rep.valid)
+    }
+
+    // 36. Phase 2c S3 text sanitization, CSV formula neutralization, & S4 strict backup validation
+    @Test
+    fun `36 text sanitizer normalizes NFC strips control chars neutralizes CSV formulas and strict backup import rejects invalid payloads`() {
+        val normalized = PluginTextSanitizer.sanitizeUserText("Cafe\u0301\u0000\u200B  ok", preserveNewlines = false)
+        assertEquals("Caf\u00e9  ok", normalized)
+        assertEquals("=1+2".let { "'$it" }, PluginTextSanitizer.escapeFormulaPrefix("=1+2"))
+        val csv = PluginTextSanitizer.sanitizeForExportCsv(
+            listOf(
+                PluginRecordItem(
+                    id = "rec_1",
+                    pluginId = "org.cairn.test.sample",
+                    schemaVersion = 1,
+                    createdAt = "2026-12-06T22:30:00Z",
+                    updatedAt = "2026-12-06T22:30:00Z",
+                    summary = "=CMD() alert"
+                )
+            )
+        )
+        assertTrue(csv.contains("\"'=CMD() alert\""))
+
+        val validState = PluginInstanceState(
+            pluginId = "org.cairn.test.sample",
+            installationId = "inst_1",
+            dataSchemaVersion = 1,
+            records = mapOf(
+                "checkins" to listOf(
+                    PluginRecordItem(
+                        id = "rec_ok",
+                        pluginId = "org.cairn.test.sample",
+                        schemaVersion = 1,
+                        fields = mapOf("state" to "calm", "note" to "steady"),
+                        summary = "calm",
+                        createdAt = "2026-12-06T22:30:00Z",
+                        updatedAt = "2026-12-06T22:30:00Z",
+                        idempotencyKey = "idem_1"
+                    )
+                )
+            )
+        )
+        val validJson = PluginPlatformJson.json.encodeToString(
+            com.selfcarehero.nativeapp.plugins.PluginDataBackupEnvelope.serializer(),
+            com.selfcarehero.nativeapp.plugins.PluginDataBackupEnvelope(
+                format = "cairn_plugin_data_v1",
+                pluginId = "org.cairn.test.sample",
+                installationId = "inst_1",
+                dataSchemaVersion = 1,
+                instanceState = validState
+            )
+        )
+        val okPreview = PluginDataTransferManager.validateAndStageDataImport(validJson, "org.cairn.test.sample")
+        assertTrue("Expected valid backup preview: ${okPreview.issues}", okPreview.valid)
+        assertEquals(1, okPreview.incomingRecordCount)
+
+        // Wrong target pluginId rejected
+        val mismatch = PluginDataTransferManager.validateAndStageDataImport(validJson, "org.cairn.other")
+        assertFalse(mismatch.valid)
+        assertTrue(mismatch.issues.any { it.code == "PLUGIN_ID_MISMATCH" })
+
+        // Unknown JSON field rejected
+        val unknownFieldJson = validJson.replaceFirst("\"format\":", "\"rogueField\": true, \"format\":")
+        val unknownPrev = PluginDataTransferManager.validateAndStageDataImport(unknownFieldJson)
+        assertFalse(unknownPrev.valid)
+        assertTrue(unknownPrev.issues.any { it.code == "MALFORMED_BACKUP_ENVELOPE" })
+
+        // Duplicate JSON key rejected
+        val dupKeyJson = validJson.replaceFirst("\"format\":", "\"format\": \"cairn_plugin_data_v1\", \"format\":")
+        val dupPrev = PluginDataTransferManager.validateAndStageDataImport(dupKeyJson)
+        assertFalse(dupPrev.valid)
+        assertTrue(dupPrev.issues.any { it.code == "DUPLICATE_JSON_KEY" })
+
+        // Host-mimicking record ID rejected
+        val hostIdJson = validJson.replace("\"rec_ok\"", "\"vault_secret_1\"")
+        val hostIdPrev = PluginDataTransferManager.validateAndStageDataImport(hostIdJson)
+        assertFalse(hostIdPrev.valid)
+        assertTrue(hostIdPrev.issues.any { it.code == "HOST_ID_PROHIBITED" })
+    }
+
+    // 37. Phase 2c S4 orphaned-data lifecycle (preserve on uninstall, export, confirmed delete)
+    @Test
+    fun `37 uninstall with PRESERVE_DATA produces orphan summary supporting JSON export and confirmed deletion`() {
+        val tempDir = Files.createTempDirectory("cairn_orphan_test_").toFile()
+        try {
+            val store = IsolatedPluginStore(tempDir)
+            val entries = buildValidEntries()
+            val (staged, rep) = store.stageAndValidatePackage(entries, nowEpochMs = 1_765_000_000_000L)
+            assertTrue(rep.valid)
+            val rec = store.activateStagedPlugin(
+                pluginId = staged!!.pluginId,
+                stagedVersion = staged.activeVersion,
+                stagedVersionCode = staged.activeVersionCode,
+                approvedCapabilities = staged.approvedCapabilities,
+                enableImmediately = true,
+                nowEpochMs = 1_765_000_001_000L
+            ).getOrThrow()
+
+            val exec = PluginInterpreter.executeAction(
+                manifest = rep.manifest!!,
+                document = rep.document!!,
+                currentState = store.loadInstanceState(rec.pluginId, rec.installationId),
+                approvedCapabilities = rec.approvedCapabilities.toSet(),
+                nodeId = "form_checkin",
+                formInputs = mapOf("state" to "calm", "note" to "Preserved across uninstall"),
+                context = PluginActionExecutionContext(
+                    pluginId = rec.pluginId,
+                    installationId = rec.installationId,
+                    schemaVersion = 1,
+                    capabilityName = PluginCapability.PLUGIN_STORAGE.id,
+                    correlationId = "orphan_corr_1",
+                    nowEpochMs = 1_765_000_002_000L
+                )
+            )
+            assertEquals("applied", exec.status)
+            assertTrue(store.saveInstanceState(exec.nextState).isSuccess)
+
+            assertTrue(store.uninstallPlugin(rec.pluginId, UninstallDataPolicy.PRESERVE_DATA, nowEpochMs = 1_765_000_003_000L))
+            val orphans = store.scanOrphanedData()
+            assertEquals(1, orphans.size)
+            val orphan = orphans.first()
+            assertEquals("org.cairn.test.sample", orphan.pluginId)
+            assertEquals(1, orphan.recordCount)
+            assertTrue(orphan.packageFingerprint.isNotBlank())
+
+            // Export JSON still works on orphaned data
+            val exported = store.exportPluginDataOnly(orphan.pluginId)
+            assertTrue(exported.isSuccess)
+            assertTrue(exported.getOrThrow().contains("Preserved across uninstall"))
+
+            // Unconfirmed deletion must fail
+            assertTrue(store.deleteOrphanedData(orphan.pluginId, orphan.installationId, confirmed = false).isFailure)
+            assertEquals(1, store.scanOrphanedData().size)
+
+            // Confirmed deletion wipes orphan cleanly
+            assertTrue(store.deleteOrphanedData(orphan.pluginId, orphan.installationId, confirmed = true).isSuccess)
+            assertTrue(store.scanOrphanedData().isEmpty())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    // 38. Phase 2c S4 validated Re-link gate blocks downgrade, mismatch, missing migration, and cap broadening
+    @Test
+    fun `38 validated relink gate enforces pluginId, schema migration, and capability stability`() {
+        val tempDir = Files.createTempDirectory("cairn_relink_test_").toFile()
+        try {
+            val store = IsolatedPluginStore(tempDir)
+            val baseManifest = PluginManifest(
+                pluginId = "org.cairn.test.sample",
+                version = "1.0.0",
+                versionCode = 1,
+                displayName = "Relink Test",
+                requestedCapabilities = listOf(PluginCapability.PLUGIN_METADATA.id, PluginCapability.PLUGIN_STORAGE.id, PluginCapability.PLUGIN_LOCAL_COMPUTATION.id),
+                storage = PluginStorageSpec(namespace = "org.cairn.test.sample", schemaVersion = 1),
+                dataSchemaVersion = 2
+            )
+            store.saveInstanceState(
+                PluginInstanceState(
+                    pluginId = "org.cairn.test.sample",
+                    installationId = "inst_old",
+                    dataSchemaVersion = 2,
+                    migrationVersion = 2,
+                    packageFingerprint = "old_sha_123",
+                    records = mapOf(
+                        "checkins" to listOf(
+                            PluginRecordItem(
+                                id = "rec_old",
+                                pluginId = "org.cairn.test.sample",
+                                schemaVersion = 2,
+                                summary = "calm",
+                                createdAt = "2026-12-06T22:30:00Z",
+                                updatedAt = "2026-12-06T22:30:00Z",
+                                idempotencyKey = "k_old"
+                            )
+                        )
+                    )
+                )
+            )
+
+            // 1. Mismatched pluginId blocked
+            val mismatch = store.previewRelinkOrphanedData(
+                pluginId = "org.cairn.test.sample",
+                oldInstallationId = "inst_old",
+                candidateManifest = baseManifest.copy(pluginId = "org.cairn.other"),
+                candidateSha256 = "new_sha",
+                previousApprovedCapabilities = baseManifest.requestedCapabilities
+            ).getOrThrow()
+            assertFalse(mismatch.allowed)
+            assertTrue(mismatch.blockReason?.contains("RELINK_PLUGIN_ID_MISMATCH") == true)
+
+            // 2. Downgrade blocked
+            val downgrade = store.previewRelinkOrphanedData(
+                pluginId = "org.cairn.test.sample",
+                oldInstallationId = "inst_old",
+                candidateManifest = baseManifest.copy(dataSchemaVersion = 1),
+                candidateSha256 = "new_sha",
+                previousApprovedCapabilities = baseManifest.requestedCapabilities
+            ).getOrThrow()
+            assertFalse(downgrade.allowed)
+            assertTrue(downgrade.blockReason?.contains("RELINK_DOWNGRADE_BLOCKED") == true)
+
+            // 3. Missing forward migration blocked
+            val noMig = store.previewRelinkOrphanedData(
+                pluginId = "org.cairn.test.sample",
+                oldInstallationId = "inst_old",
+                candidateManifest = baseManifest.copy(dataSchemaVersion = 3, migrations = emptyList()),
+                candidateSha256 = "new_sha",
+                previousApprovedCapabilities = baseManifest.requestedCapabilities
+            ).getOrThrow()
+            assertFalse(noMig.allowed)
+            assertTrue(noMig.blockReason?.contains("RELINK_MIGRATION_MISSING") == true)
+
+            // 4. Broadened capability blocked
+            val broader = store.previewRelinkOrphanedData(
+                pluginId = "org.cairn.test.sample",
+                oldInstallationId = "inst_old",
+                candidateManifest = baseManifest.copy(
+                    dataSchemaVersion = 3,
+                    migrations = listOf("2->3"),
+                    requestedCapabilities = baseManifest.requestedCapabilities + PluginCapability.PLUGIN_THEME_TOKENS.id
+                ),
+                candidateSha256 = "new_sha",
+                previousApprovedCapabilities = baseManifest.requestedCapabilities
+            ).getOrThrow()
+            assertFalse(broader.allowed)
+            assertTrue(broader.blockReason?.contains("RELINK_CAPABILITY_BROADENED") == true)
+
+            // 5. Unconfirmed re-link fails, confirmed valid v2->v3 re-link succeeds & migrates records
+            val validCand = baseManifest.copy(dataSchemaVersion = 3, migrations = listOf("2->3"))
+            assertTrue(
+                store.confirmAndRelinkOrphanedData(
+                    pluginId = "org.cairn.test.sample",
+                    oldInstallationId = "inst_old",
+                    targetInstallationId = "inst_new",
+                    candidateManifest = validCand,
+                    candidateSha256 = "new_sha",
+                    previousApprovedCapabilities = baseManifest.requestedCapabilities,
+                    userConfirmed = false
+                ).isFailure
+            )
+            val linked = store.confirmAndRelinkOrphanedData(
+                pluginId = "org.cairn.test.sample",
+                oldInstallationId = "inst_old",
+                targetInstallationId = "inst_new",
+                candidateManifest = validCand,
+                candidateSha256 = "new_sha",
+                previousApprovedCapabilities = baseManifest.requestedCapabilities,
+                userConfirmed = true
+            )
+            assertTrue(linked.isSuccess)
+            val newState = store.loadInstanceState("org.cairn.test.sample", "inst_new")
+            assertEquals(3, newState.dataSchemaVersion)
+            assertEquals(3, newState.records["checkins"]?.first()?.schemaVersion)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    // 39. Phase 2d S12 shared screen state machine & PluginSlotRenderer (approved.plugin.detail)
+    @Test
+    fun `39 slot renderer maps lifecycle and runtime phases cleanly and never executes disabled or quarantined plugins`() {
+        assertTrue(PluginScreenStateMachine.canTransition(PluginScreenPhase.QUARANTINED, PluginScreenPhase.DISABLED))
+        assertFalse(PluginScreenStateMachine.canTransition(PluginScreenPhase.QUARANTINED, PluginScreenPhase.READY))
+
+        assertEquals(
+            PluginScreenPhase.UNINITIALIZED,
+            PluginSlotRenderer.resolveSlotState(null, null, null, null, null).phase
+        )
+        assertEquals(
+            PluginScreenPhase.LOADING,
+            PluginSlotRenderer.resolveSlotState("org.cairn.test.sample", null, null, null, null, isLoading = true).phase
+        )
+        assertEquals(
+            PluginScreenPhase.REMOVED,
+            PluginSlotRenderer.resolveSlotState("org.cairn.test.sample", null, null, null, null).phase
+        )
+
+        val entries = buildValidEntries()
+        val rep = PluginPackageValidator.validateEntries(entries)
+        val manifest = rep.manifest!!
+        val doc = rep.document!!
+        val recBase = com.selfcarehero.nativeapp.plugins.InstalledPluginRecord(
+            pluginId = manifest.pluginId,
+            installationId = "inst_slot",
+            displayName = manifest.displayName,
+            description = manifest.description,
+            activeVersion = manifest.version,
+            activeVersionCode = manifest.versionCode,
+            lifecycleState = PluginLifecycleState.DISABLED.id,
+            provenance = manifest.provenance,
+            signatureStatus = manifest.signatureStatus,
+            targetSlots = manifest.targetSlots,
+            approvedCapabilities = manifest.requestedCapabilities,
+            manifestSha256 = rep.manifestSha256
+        )
+        val bundle = com.selfcarehero.nativeapp.plugins.PluginPackageBundle(manifest, doc, emptyMap(), rep.manifestSha256)
+
+        val disabledUi = PluginSlotRenderer.resolveSlotState(manifest.pluginId, recBase, bundle, null, null)
+        assertEquals(PluginScreenPhase.DISABLED, disabledUi.phase)
+        assertNull(disabledUi.renderResult)
+
+        val quarantinedUi = PluginSlotRenderer.resolveSlotState(
+            manifest.pluginId,
+            recBase.copy(lifecycleState = PluginLifecycleState.QUARANTINED.id, lastError = "Integrity fail"),
+            bundle,
+            null,
+            null
+        )
+        assertEquals(PluginScreenPhase.QUARANTINED, quarantinedUi.phase)
+        assertNull(quarantinedUi.renderResult)
+
+        val enabledRec = recBase.copy(lifecycleState = PluginLifecycleState.ENABLED.id)
+        val emptyState = PluginInstanceState(manifest.pluginId, "inst_slot")
+        val emptyRender = PluginInterpreter.render(manifest, doc, emptyState, manifest.requestedCapabilities.toSet())
+        assertEquals(
+            PluginScreenPhase.EMPTY,
+            PluginSlotRenderer.resolveSlotState(manifest.pluginId, enabledRec, bundle, emptyRender, emptyState).phase
+        )
+
+        val readyState = emptyState.copy(
+            records = mapOf(
+                "checkins" to listOf(
+                    PluginRecordItem("r1", manifest.pluginId, 1, summary = "calm", createdAt = "2026-12-06T22:30:00Z", updatedAt = "2026-12-06T22:30:00Z", idempotencyKey = "i1")
+                )
+            )
+        )
+        val readyRender = PluginInterpreter.render(manifest, doc, readyState, manifest.requestedCapabilities.toSet())
+        val readyUi = PluginSlotRenderer.resolveSlotState(manifest.pluginId, enabledRec, bundle, readyRender, readyState)
+        assertEquals(PluginScreenPhase.READY, readyUi.phase)
+        assertTrue(readyUi.hasRecords)
+
+        val quotaUi = PluginSlotRenderer.resolveSlotState(
+            manifest.pluginId,
+            enabledRec,
+            bundle,
+            readyRender,
+            readyState,
+            lastRuntimeError = "Storage quota exceeded"
+        )
+        assertEquals(PluginScreenPhase.STORAGE_QUOTA_REACHED, quotaUi.phase)
+    }
+
+    // 40. Phase 2d S3 cooperative cancellation & note sanitization inside PluginInterpreter
+    @Test
+    fun `40 interpreter honors cooperative cancellation and sanitizes control chars while still enforcing length limits`() {
+        val entries = buildValidEntries()
+        val rep = PluginPackageValidator.validateEntries(entries)
+        val manifest = rep.manifest!!
+        val doc = rep.document!!
+        val state = PluginInstanceState(manifest.pluginId, "inst_cancel")
+        val caps = manifest.requestedCapabilities.toSet()
+
+        val cancelledRender = PluginInterpreter.render(manifest, doc, state, caps, isCancelled = { true })
+        assertFalse(cancelledRender.ok)
+        assertTrue(cancelledRender.errorMessage?.contains("cancelled", ignoreCase = true) == true)
+
+        val ctx = PluginActionExecutionContext(
+            pluginId = manifest.pluginId,
+            installationId = "inst_cancel",
+            schemaVersion = 1,
+            capabilityName = PluginCapability.PLUGIN_STORAGE.id,
+            correlationId = "c_1",
+            nowEpochMs = 1_765_000_000_000L
+        )
+        val cancelledExec = PluginInterpreter.executeAction(manifest, doc, state, caps, "form_checkin", mapOf("state" to "calm"), ctx, isCancelled = { true })
+        assertEquals("cancelled", cancelledExec.status)
+
+        val sanitizedExec = PluginInterpreter.executeAction(
+            manifest,
+            doc,
+            state,
+            caps,
+            "form_checkin",
+            mapOf("state" to "calm", "note" to "Quiet\u0000\u200B  pause"),
+            ctx
+        )
+        assertEquals("applied", sanitizedExec.status)
+        assertEquals("Quiet  pause", sanitizedExec.nextState.records["checkins"]?.first()?.fields?.get("note"))
+
+        val overLimit = PluginInterpreter.executeAction(
+            manifest,
+            doc,
+            state,
+            caps,
+            "form_checkin",
+            mapOf("state" to "calm", "note" to "a".repeat(281)),
+            ctx.copy(correlationId = "c_2")
+        )
+        assertEquals("rejected", overLimit.status)
+    }
+
+    // 41. Phase 2e S5 explicit lifecycle transitions
+    @Test
+    fun `41 lifecycle manager enforces explicit S5 state transitions including DISCOVERED and REMOVED`() {
+        assertTrue(PluginLifecycleManager.canTransition(PluginLifecycleState.DISCOVERED, PluginLifecycleState.VALIDATED))
+        assertTrue(PluginLifecycleManager.canTransition(PluginLifecycleState.VALIDATED, PluginLifecycleState.STAGED))
+        assertTrue(PluginLifecycleManager.canTransition(PluginLifecycleState.STAGED, PluginLifecycleState.DISABLED))
+        assertTrue(PluginLifecycleManager.canTransition(PluginLifecycleState.DISABLED, PluginLifecycleState.ENABLED))
+        assertTrue(PluginLifecycleManager.canTransition(PluginLifecycleState.ENABLED, PluginLifecycleState.QUARANTINED))
+        assertTrue(PluginLifecycleManager.canTransition(PluginLifecycleState.QUARANTINED, PluginLifecycleState.DISABLED))
+        assertTrue(PluginLifecycleManager.canTransition(PluginLifecycleState.DISABLED, PluginLifecycleState.REMOVED))
+
+        assertFalse(PluginLifecycleManager.canTransition(PluginLifecycleState.QUARANTINED, PluginLifecycleState.ENABLED))
+        assertFalse(PluginLifecycleManager.canTransition(PluginLifecycleState.REMOVED, PluginLifecycleState.ENABLED))
+    }
+
+    // 42. Phase 2e S5 smoke test gate, forward migration, and full package + storage rollback snapshot
+    @Test
+    fun `42 transactional upgrade runs smoke test forward-migrates records and rollback restores both v1 package and v1 storage snapshot in disabled state`() {
+        val tempDir = Files.createTempDirectory("cairn_upgrade_rollback_").toFile()
+        try {
+            val store = IsolatedPluginStore(tempDir)
+            val v1Manifest = PluginManifest(
+                pluginId = "org.cairn.test.sample",
+                version = "1.0.0",
+                versionCode = 1,
+                displayName = "Calm Plugin v1",
+                requestedCapabilities = listOf(PluginCapability.PLUGIN_METADATA.id, PluginCapability.PLUGIN_STORAGE.id, PluginCapability.PLUGIN_THEME_TOKENS.id, PluginCapability.PLUGIN_LOCAL_COMPUTATION.id),
+                storage = PluginStorageSpec(namespace = "org.cairn.test.sample", schemaVersion = 1),
+                dataSchemaVersion = 1
+            )
+            val v1Doc = PluginVisualEditorEngine.createDefaultDraft(pluginId = "org.cairn.test.sample").document
+            val v1Entries = buildValidEntries(v1Manifest, v1Doc)
+            val (s1, _) = store.stageAndValidatePackage(v1Entries, nowEpochMs = 1_765_000_000_000L)
+            val a1 = PluginLifecycleManager.activateTransactionally(
+                store = store,
+                pluginId = s1!!.pluginId,
+                stagedVersion = "1.0.0",
+                stagedVersionCode = 1,
+                approvedCapabilities = s1.approvedCapabilities,
+                enableImmediately = true,
+                nowEpochMs = 1_765_000_001_000L
+            )
+            assertEquals(PluginActivationOutcome.ENABLED, a1.outcome)
+            assertTrue(a1.smokeTestPassed)
+
+            // Save v1 record
+            val exec1 = PluginInterpreter.executeAction(
+                v1Manifest, v1Doc, store.loadInstanceState(s1.pluginId, a1.record!!.installationId),
+                s1.approvedCapabilities.toSet(), "form_checkin", mapOf("state" to "calm", "note" to "v1 baseline"),
+                PluginActionExecutionContext(s1.pluginId, a1.record!!.installationId, 1, PluginCapability.PLUGIN_STORAGE.id, "up_1", 1_765_000_002_000L)
+            )
+            store.saveInstanceState(exec1.nextState)
+
+            // Upgrade to v2 with declared 1->2 migration
+            val v2Manifest = v1Manifest.copy(version = "2.0.0", versionCode = 2, displayName = "Calm Plugin v2", dataSchemaVersion = 2, migrations = listOf("1->2"))
+            val v2Entries = buildValidEntries(v2Manifest, v1Doc)
+            store.stageAndValidatePackage(v2Entries, nowEpochMs = 1_765_000_003_000L)
+            val a2 = PluginLifecycleManager.activateTransactionally(
+                store = store,
+                pluginId = s1.pluginId,
+                stagedVersion = "2.0.0",
+                stagedVersionCode = 2,
+                approvedCapabilities = v2Manifest.requestedCapabilities,
+                enableImmediately = true,
+                nowEpochMs = 1_765_000_004_000L
+            )
+            assertEquals(PluginActivationOutcome.ENABLED, a2.outcome)
+            assertEquals("2.0.0", a2.record?.activeVersion)
+            assertEquals(2, a2.record?.dataSchemaVersion)
+
+            // Confirm v1 record forward-migrated to schema v2 and add an extra v2-only record
+            val migratedState = store.loadInstanceState(s1.pluginId, a2.record!!.installationId)
+            assertEquals(2, migratedState.dataSchemaVersion)
+            assertEquals(2, migratedState.records["checkins"]?.first()?.schemaVersion)
+            store.saveInstanceState(
+                migratedState.copy(
+                    records = mapOf(
+                        "checkins" to (migratedState.records["checkins"].orEmpty() + PluginRecordItem("rec_v2_only", s1.pluginId, 2, summary = "v2 only", createdAt = "2026-12-06T23:00:00Z", updatedAt = "2026-12-06T23:00:00Z", idempotencyKey = "up_v2"))
+                    )
+                )
+            )
+
+            // Rollback restores BOTH v1 package AND pre-upgrade v1 storage snapshot in DISABLED state
+            val rb = store.rollbackPlugin(s1.pluginId, nowEpochMs = 1_765_000_005_000L)
+            assertTrue("Rollback must succeed: ${rb.exceptionOrNull()}", rb.isSuccess)
+            val restoredRec = rb.getOrThrow()
+            assertEquals("1.0.0", restoredRec.activeVersion)
+            assertEquals(1, restoredRec.dataSchemaVersion)
+            assertEquals(PluginLifecycleState.DISABLED.id, restoredRec.lifecycleState)
+            val restoredState = store.loadInstanceState(s1.pluginId, restoredRec.installationId)
+            assertEquals(1, restoredState.dataSchemaVersion)
+            assertEquals(1, restoredState.records["checkins"]?.size)
+            assertEquals("v1 baseline", restoredState.records["checkins"]?.first()?.fields?.get("note"))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    // 43. Phase 2e S5 downgrade safety blocks downgrade and retains newer plugin data separately
+    @Test
+    fun `43 incompatible downgrade is BLOCKED and retains newer schema data in retained folder`() {
+        val tempDir = Files.createTempDirectory("cairn_downgrade_").toFile()
+        try {
+            val store = IsolatedPluginStore(tempDir)
+            val v2Manifest = PluginManifest(
+                pluginId = "org.cairn.test.sample",
+                version = "2.0.0",
+                versionCode = 2,
+                displayName = "Calm v2",
+                requestedCapabilities = listOf(PluginCapability.PLUGIN_METADATA.id, PluginCapability.PLUGIN_STORAGE.id, PluginCapability.PLUGIN_LOCAL_COMPUTATION.id),
+                storage = PluginStorageSpec(namespace = "org.cairn.test.sample", schemaVersion = 2),
+                dataSchemaVersion = 2
+            )
+            val doc = PluginVisualEditorEngine.createDefaultDraft(pluginId = "org.cairn.test.sample").document
+            store.stageAndValidatePackage(buildValidEntries(v2Manifest, doc), nowEpochMs = 1_765_000_000_000L)
+            val a2 = PluginLifecycleManager.activateTransactionally(store, v2Manifest.pluginId, "2.0.0", 2, v2Manifest.requestedCapabilities, true, nowEpochMs = 1_765_000_001_000L)
+            assertEquals(PluginActivationOutcome.ENABLED, a2.outcome)
+            store.saveInstanceState(
+                PluginInstanceState(
+                    pluginId = v2Manifest.pluginId,
+                    installationId = a2.record!!.installationId,
+                    dataSchemaVersion = 2,
+                    records = mapOf("checkins" to listOf(PluginRecordItem("r_v2", v2Manifest.pluginId, 2, summary = "v2 keep", createdAt = "2026-12-06T22:30:00Z", updatedAt = "2026-12-06T22:30:00Z", idempotencyKey = "k2")))
+                )
+            )
+
+            // Stage older v1 (schema 1) and try activating -> must be BLOCKED & retain v2 data
+            val v1Manifest = v2Manifest.copy(version = "1.0.0", versionCode = 1, dataSchemaVersion = 1, storage = PluginStorageSpec(namespace = "org.cairn.test.sample", schemaVersion = 1))
+            store.stageAndValidatePackage(buildValidEntries(v1Manifest, doc), nowEpochMs = 1_765_000_002_000L)
+            val blocked = PluginLifecycleManager.activateTransactionally(store, v2Manifest.pluginId, "1.0.0", 1, v1Manifest.requestedCapabilities, true, nowEpochMs = 1_765_000_003_000L)
+            assertEquals(PluginActivationOutcome.BLOCKED, blocked.outcome)
+            assertEquals("2.0.0", store.loadRegistrySafe().plugins.first().activeVersion)
+            val retained = store.listRetainedNewerData(v2Manifest.pluginId)
+            assertEquals(1, retained.size)
+            assertEquals(2, retained.first().dataSchemaVersion)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    // 44. Phase 2e S5 repeated failure threshold auto-quarantine and validated recovery to DISABLED
+    @Test
+    fun `44 repeated execution failures trigger auto-quarantine and recovery re-validates into DISABLED state`() {
+        val tempDir = Files.createTempDirectory("cairn_quarantine_").toFile()
+        try {
+            val store = IsolatedPluginStore(tempDir)
+            val (s, _) = store.stageAndValidatePackage(buildValidEntries(), nowEpochMs = 1_765_000_000_000L)
+            val act = PluginLifecycleManager.activateTransactionally(store, s!!.pluginId, s.activeVersion, s.activeVersionCode, s.approvedCapabilities, true, nowEpochMs = 1_765_000_001_000L)
+            assertEquals(PluginActivationOutcome.ENABLED, act.outcome)
+
+            val f1 = PluginLifecycleManager.recordExecutionFailure(store, s.pluginId, "boom 1")!!
+            assertEquals(PluginLifecycleState.ENABLED.id, f1.lifecycleState)
+            val f2 = PluginLifecycleManager.recordExecutionFailure(store, s.pluginId, "boom 2")!!
+            assertEquals(PluginLifecycleState.ENABLED.id, f2.lifecycleState)
+            val f3 = PluginLifecycleManager.recordExecutionFailure(store, s.pluginId, "boom 3")!!
+            assertEquals(PluginLifecycleState.QUARANTINED.id, f3.lifecycleState)
+
+            // Cannot re-enable directly from quarantine
+            assertTrue(store.setPluginEnabled(s.pluginId, true).isFailure)
+
+            // Re-validation recovers cleanly to DISABLED
+            val recovered = PluginLifecycleManager.recoverQuarantinedToDisabled(store, s.pluginId)
+            assertTrue(recovered.isSuccess)
+            assertEquals(PluginLifecycleState.DISABLED.id, recovered.getOrThrow().lifecycleState)
+            assertEquals(0, recovered.getOrThrow().failureCount)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    // 45. Phase 2f S10 PluginTestRunner offline conformance suite on S2 folder & .bloomplugin ZIP
+    @Test
+    fun `45 PluginTestRunner passes all S2 daily-calm-checkin fixture checks with zero host writes and zero network calls`() {
+        val root = resolveWorkspaceRoot()
+        val s2Folder = File(root, "daily-calm-checkin-1.0.0")
+        val s2Zip = File(root, "daily-calm-checkin-1.0.0.bloomplugin")
+        val tempDir = Files.createTempDirectory("cairn_s10_runner_").toFile()
+        try {
+            val folderEntries = PluginArchiveValidator.validateFolderTree(s2Folder).getOrThrow()
+            val zipEntries = PluginArchiveValidator.validateZipArchive(s2Zip.readBytes()).getOrThrow()
+
+            val folderReport = PluginTestRunner.runSuiteFromPackageEntries(folderEntries, File(tempDir, "folder_suite"))
+            assertTrue("S2 folder fixture checks failed: ${folderReport.results}", folderReport.passed)
+            assertEquals(folderReport.totalChecks, folderReport.passedChecks)
+            assertTrue(folderReport.totalChecks >= 8)
+            assertEquals(0, folderReport.hostRecordsDelta)
+            assertEquals(0, folderReport.networkCallsMade)
+
+            val zipReport = PluginTestRunner.runSuiteFromPackageEntries(zipEntries, File(tempDir, "zip_suite"))
+            assertTrue("S2 ZIP fixture checks failed: ${zipReport.results}", zipReport.passed)
+            assertEquals(folderReport.totalChecks, zipReport.totalChecks)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    // 46. Phase 3b S1 HostCompatibilityProfile reflects discovered/removed lifecycle & Import AI Draft state
+    @Test
+    fun `46 context pack HOST_COMPATIBILITY_PROFILE reflects discovered removed and Phase 3b verificationState`() {
+        val contextDir = File(resolveWorkspaceRoot(), "docs/plugin-context")
+        val json = File(contextDir, "HOST_COMPATIBILITY_PROFILE.json").readText(Charsets.UTF_8)
+        assertTrue(json.contains("\"discovered\""))
+        assertTrue(json.contains("\"removed\""))
+        assertTrue(json.contains("PHASE_3B_IMPORT_AI_DRAFT_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER"))
+    }
+
+    // 47. Phase 3a S9.8 Completeness: Export Context includes all live registries, 19 sections, & availability honesty
+    @Test
+    fun `47 export context includes all 19 sections live registries routes validation error codes and honest availability table`() {
+        val profile = HostCompatibilityProfile()
+        val preview = PluginExportContextGenerator.generate(
+            profile = profile,
+            options = ExportContextOptions(generationDateIso = "2026-12-07")
+        )
+        assertTrue(preview.redactionPassed)
+        val md = preview.markdownContent
+
+        for (sectionNum in 1..19) {
+            assertTrue("Missing section $sectionNum heading in export markdown", md.contains("## $sectionNum. "))
+        }
+        PluginNodeType.entries.forEach { nt ->
+            assertTrue("Missing node type ${nt.id}", md.contains("`${nt.id}`"))
+        }
+        PluginValueType.entries.forEach { vt ->
+            assertTrue("Missing value type ${vt.id}", md.contains(vt.id))
+        }
+        PluginCapability.entries.forEach { cap ->
+            assertTrue("Missing allowed capability ${cap.id}", md.contains("`${cap.id}`"))
+        }
+        profile.deniedCapabilities.forEach { denied ->
+            assertTrue("Missing denied capability $denied", md.contains(denied))
+        }
+        PluginThemeTokenRegistry.allowedTokens.forEach { tok ->
+            assertTrue("Missing theme token $tok", md.contains(tok))
+        }
+        PluginValidationErrorCatalog.entries.forEach { entry ->
+            assertTrue("Missing validator error code ${entry.code}", md.contains("`${entry.code}`"))
+        }
+        PluginAvailabilityRegistry.wantedFeatures.forEach { wf ->
+            assertTrue("Missing wanted feature ${wf.feature}", md.contains(wf.feature))
+        }
+        // Must explicitly keep Tier 2-4 hubs/contributions marked NOT SUPPORTED
+        assertTrue(md.contains("HOST API REQUIRED / NOT CURRENTLY SUPPORTED"))
+        assertTrue(md.contains("NOT SUPPORTED (PLANNED Phase 4)"))
+        assertTrue(md.contains("NOT SUPPORTED (PLANNED Phase 5)"))
+        assertTrue(md.contains("NOT SUPPORTED (PLANNED Phase 6"))
+    }
+
+    // 48. Phase 3a S9.8 Examples: bundled Tier-1 example matches validatable runnable package
+    @Test
+    fun `48 export context working example files pass native validation and execute deterministically offline`() {
+        val entries = PluginContextPackGenerator.buildDailyCalmCheckinPackageEntries()
+        val valRep = PluginPackageValidator.validateEntries(entries)
+        assertTrue("Bundled example must validate cleanly: ${valRep.issues}", valRep.valid)
+
+        val preview = PluginExportContextGenerator.generate(
+            options = ExportContextOptions(generationDateIso = "2026-12-07")
+        )
+        entries.keys.forEach { rel ->
+            assertTrue("Export Context Section 15 missing example file $rel", preview.markdownContent.contains("### File: `$rel`"))
+        }
+        val exec = PluginInterpreter.executeAction(
+            manifest = valRep.manifest!!,
+            document = valRep.document!!,
+            currentState = PluginInstanceState(valRep.manifest.pluginId, "inst_ex"),
+            approvedCapabilities = valRep.manifest.requestedCapabilities.toSet(),
+            nodeId = "form_checkin",
+            formInputs = mapOf("state" to "calm", "note" to "Verified S9.8 example run"),
+            context = PluginActionExecutionContext(
+                pluginId = valRep.manifest.pluginId,
+                installationId = "inst_ex",
+                schemaVersion = 1,
+                capabilityName = PluginCapability.PLUGIN_STORAGE.id,
+                correlationId = "ex_corr_1",
+                nowEpochMs = 1_765_000_000_000L
+            )
+        )
+        assertEquals("applied", exec.status)
+    }
+
+    // 49. Phase 3a S9.8 Privacy: seeded plugin records, state files, PIN hash, & Android paths never leak into export
+    @Test
+    fun `49 export context strictly omits plugin stored records PIN hashes and internal paths even with opt-in package attachment`() {
+        val secretRecordSummary = "PRIVATE_JOURNAL_RECORD_XYZ_991"
+        val secretPinHash = "sha256_secret_pin_hash_8842"
+        val secretAndroidPath = "/data/user/0/io.github.mobinis.cairn/files/cairn_plugins_v1/state/secret.json"
+
+        val validEntries = buildValidEntries()
+        val injectedPackageMap = validEntries.toMutableMap().apply {
+            // Attempt to sneak a state/ file into attached entries — must be filtered out strictly!
+            put("state/org.cairn.test.sample__inst_1.json", """{"summary":"$secretRecordSummary"}""".toByteArray())
+            put("snapshots/org.cairn.test.sample__rollback.json", """{"pin":"$secretPinHash"}""".toByteArray())
+        }
+
+        val installedList = listOf(
+            com.selfcarehero.nativeapp.plugins.InstalledPluginRecord(
+                pluginId = "org.cairn.test.sample",
+                installationId = "inst_1",
+                displayName = "Contract Test Plugin",
+                description = "Offline plugin",
+                activeVersion = "1.0.0",
+                activeVersionCode = 1,
+                lifecycleState = PluginLifecycleState.ENABLED.id,
+                provenance = "local_unsigned_dev",
+                signatureStatus = "UNSIGNED_DEVELOPMENT_HUMAN_REVIEW_REQUIRED",
+                targetSlots = listOf(PluginSlotId.APPROVED_PLUGIN_DETAIL.id),
+                approvedCapabilities = listOf(PluginCapability.PLUGIN_METADATA.id),
+                manifestSha256 = "abc123"
+            )
+        )
+
+        val preview = PluginExportContextGenerator.generate(
+            options = ExportContextOptions(
+                userPromptRequest = "Make a quiet reflection log",
+                includeInstalledMetadata = true,
+                attachedPluginId = "org.cairn.test.sample",
+                generationDateIso = "2026-12-07"
+            ),
+            installedPlugins = installedList,
+            attachedPackageFiles = injectedPackageMap,
+            knownSensitiveMarkers = listOf(secretRecordSummary, secretPinHash, secretAndroidPath)
+        )
+
+        assertTrue(preview.redactionPassed)
+        assertFalse(preview.markdownContent.contains(secretRecordSummary))
+        assertFalse(preview.markdownContent.contains(secretPinHash))
+        assertFalse(preview.markdownContent.contains(secretAndroidPath))
+        assertFalse(preview.markdownContent.contains("state/org.cairn.test.sample__inst_1.json"))
+        // Opt-in metadata & package manifest DO appear safely
+        assertTrue(preview.markdownContent.contains("org.cairn.test.sample"))
+        assertTrue(preview.markdownContent.contains("#### Attached File: `manifest.json`"))
+    }
+
+    // 50. Phase 3a S9.2 & S9.8 Determinism, filename format, exact byte size, & user prompt isolation
+    @Test
+    fun `50 export context uses exact S9 filename byteSize repeatability and isolates untrusted user prompt into Section 19`() {
+        val opts = ExportContextOptions(
+            userPromptRequest = "Build a 3-button breathing log\u0000\u200B",
+            includeInstalledMetadata = false,
+            attachedPluginId = null,
+            generationDateIso = "2026-12-07"
+        )
+        val run1 = PluginExportContextGenerator.generate(options = opts)
+        val run2 = PluginExportContextGenerator.generate(options = opts)
+
+        assertEquals("cairn-ai-context_v3.5.0_2026-12-07.md", run1.fileName)
+        assertEquals(run1.markdownContent.toByteArray(Charsets.UTF_8).size, run1.byteSize)
+        assertEquals("Same build + options + date must produce identical markdown", run1.markdownContent, run2.markdownContent)
+
+        val section19Idx = run1.markdownContent.indexOf("## 19. Plugin Request")
+        val userIdx = run1.markdownContent.indexOf("Build a 3-button breathing log")
+        assertTrue(section19Idx > 0 && userIdx > section19Idx)
+    }
+
+    // 51. Phase 3b S9.6 & S9.8: Valid Native v1 and S2 .bloomdraft.json without checksums validate, compute SHA-256, force local/unsigned, stage, activate & execute
+    @Test
+    fun `51 import ai draft accepts checksumless Native v1 and S2 drafts computes digests forces local unsigned and executes offline`() {
+        val profile = HostCompatibilityProfile()
+        val expectedCtx = PluginDraftImporter.currentContextVersion(profile)
+
+        // 1. Native v1 draft without checksums and with spoofed official provenance/signature
+        val v1Entries = buildValidEntries().filterKeys { it != "SHA256SUMS.json" }.toMutableMap()
+        val spoofedV1Manifest = String(v1Entries["manifest.json"]!!, Charsets.UTF_8)
+            .replace("local_unsigned_dev", "official_verified")
+            .replace("UNSIGNED_DEVELOPMENT_HUMAN_REVIEW_REQUIRED", "SIGNED_TRUSTED")
+        v1Entries["manifest.json"] = spoofedV1Manifest.toByteArray(Charsets.UTF_8)
+
+        val v1Draft = AiDraftEnvelope(
+            draftFormat = 1,
+            contextVersion = expectedCtx,
+            files = v1Entries.map { (p, bytes) -> AiDraftFileEntry(p, String(bytes, Charsets.UTF_8)) }
+        )
+        val v1RawJson = PluginPlatformJson.json.encodeToString(AiDraftEnvelope.serializer(), v1Draft)
+        val v1Preview = PluginDraftImporter.validateDraftJson(v1RawJson, profile)
+
+        assertTrue("Native v1 AI draft must pass: ${v1Preview.issues}", v1Preview.valid)
+        assertNull(v1Preview.contextVersionWarning)
+        assertEquals("ai_draft_local_unsigned", v1Preview.provenanceLabel)
+        assertEquals("LOCAL_DRAFT_UNSIGNED_HUMAN_REVIEW_REQUIRED", v1Preview.signatureLabel)
+        assertTrue(v1Preview.generatedPackageEntries.containsKey("SHA256SUMS.json"))
+        assertTrue(v1Preview.generatedSha256Sums.containsKey("manifest.json"))
+        assertTrue(v1Preview.generatedSha256Sums.containsKey("document.json"))
+
+        // 2. S2 draft from real daily-calm-checkin-1.0.0 without checksums.sha256 or SIGNATURE_STATUS.txt
+        val s2Folder = File(resolveWorkspaceRoot(), "daily-calm-checkin-1.0.0")
+        val s2DiskEntries = PluginArchiveValidator.validateFolderTree(s2Folder).getOrThrow()
+            .filterKeys { it != "checksums.sha256" && it != "SIGNATURE_STATUS.txt" }
+            .toMutableMap()
+        val spoofedS2Manifest = String(s2DiskEntries["manifest.json"]!!, Charsets.UTF_8)
+            .replace("\"humanReviewed\": false", "\"humanReviewed\": true")
+            .replace("DEVELOPMENT / UNSIGNED / HUMAN REVIEW REQUIRED", "VERIFIED_OFFICIAL")
+        s2DiskEntries["manifest.json"] = spoofedS2Manifest.toByteArray(Charsets.UTF_8)
+
+        val s2Draft = AiDraftEnvelope(
+            draftFormat = 1,
+            contextVersion = expectedCtx,
+            files = s2DiskEntries.map { (p, bytes) -> AiDraftFileEntry(p, String(bytes, Charsets.UTF_8)) }
+        )
+        val s2RawJson = PluginPlatformJson.json.encodeToString(AiDraftEnvelope.serializer(), s2Draft)
+        val s2Preview = PluginDraftImporter.validateDraftJson(s2RawJson, profile)
+
+        assertTrue("S2 AI draft must pass: ${s2Preview.issues}", s2Preview.valid)
+        assertEquals("S2 Declarative Layout", s2Preview.layoutType)
+        assertEquals("LOCAL_DRAFT_UNSIGNED_HUMAN_REVIEW_REQUIRED", s2Preview.signatureLabel)
+        assertTrue(s2Preview.generatedPackageEntries.containsKey("checksums.sha256"))
+        assertTrue(s2Preview.generatedPackageEntries.containsKey("SIGNATURE_STATUS.txt"))
+        val finalizedManifestText = String(s2Preview.generatedPackageEntries["manifest.json"]!!, Charsets.UTF_8)
+        assertTrue(finalizedManifestText.contains("\"humanReviewed\": false"))
+        assertFalse(finalizedManifestText.contains("VERIFIED_OFFICIAL"))
+
+        val tempDir = Files.createTempDirectory("cairn_draft_stage_").toFile()
+        try {
+            val store = IsolatedPluginStore(tempDir)
+            val (staged, stageRep) = store.stageAndValidatePackage(s2Preview.generatedPackageEntries, nowEpochMs = 1_765_000_000_000L)
+            assertTrue("Staged AI draft package must validate: ${stageRep.issues}", stageRep.valid)
+            assertNotNull(staged)
+
+            val activated = PluginLifecycleManager.activateTransactionally(
+                store = store,
+                pluginId = staged!!.pluginId,
+                stagedVersion = staged.activeVersion,
+                stagedVersionCode = staged.activeVersionCode,
+                approvedCapabilities = staged.approvedCapabilities,
+                enableImmediately = true,
+                nowEpochMs = 1_765_000_001_000L
+            )
+            assertEquals(PluginActivationOutcome.ENABLED, activated.outcome)
+            val bundle = store.loadPackageBundle(staged.pluginId)!!
+            val exec = PluginInterpreter.executeAction(
+                manifest = bundle.manifest,
+                document = bundle.document,
+                currentState = store.loadInstanceState(staged.pluginId, activated.record!!.installationId),
+                approvedCapabilities = activated.record!!.approvedCapabilities.toSet(),
+                nodeId = "form_checkin",
+                formInputs = mapOf("state" to "mixed", "note" to "Draft imported and verified"),
+                context = PluginActionExecutionContext(
+                    pluginId = staged.pluginId,
+                    installationId = activated.record!!.installationId,
+                    schemaVersion = 1,
+                    capabilityName = PluginCapability.PLUGIN_STORAGE.id,
+                    correlationId = "draft_corr_1",
+                    nowEpochMs = 1_765_000_002_000L
+                )
+            )
+            assertEquals("applied", exec.status)
+            assertEquals(1, exec.nextState.records["checkins"]?.size)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    // 52. Phase 3b S9.6: Enforce text-files-only, reject bad artifacts/capabilities/URLs/traversal without generating checksums, ignore spoofed AI checksums
+    @Test
+    fun `52 import ai draft enforces text files only strict S2 rules strips AI checksums and formats copyable error text`() {
+        val baseEntries = buildValidEntries().filterKeys { it != "SHA256SUMS.json" }
+
+        fun previewFor(extraFiles: Map<String, String>): com.selfcarehero.nativeapp.plugins.AiDraftValidationPreview {
+            val files = (baseEntries.map { (k, v) -> AiDraftFileEntry(k, String(v, Charsets.UTF_8)) } +
+                extraFiles.map { (k, v) -> AiDraftFileEntry(k, v) })
+            val json = PluginPlatformJson.json.encodeToString(
+                AiDraftEnvelope.serializer(),
+                AiDraftEnvelope(draftFormat = 1, contextVersion = PluginDraftImporter.currentContextVersion(), files = files)
+            )
+            return PluginDraftImporter.validateDraftJson(json)
+        }
+
+        // Binary / non-text extensions must be rejected cleanly with zero generated checksums
+        for (badAsset in listOf("assets/font.ttf", "assets/chime.mp3", "assets/bg.png")) {
+            val prev = previewFor(mapOf(badAsset to "placeholder-bytes"))
+            assertFalse("$badAsset must be rejected", prev.valid)
+            assertTrue(prev.issues.any { it.code == "TEXT_FILES_ONLY_DRAFT" })
+            assertTrue(prev.generatedSha256Sums.isEmpty())
+            assertTrue(prev.copyableErrorText.contains("TEXT_FILES_ONLY_DRAFT"))
+        }
+
+        // Forbidden artifacts & traversal & network URLs
+        val jsPrev = previewFor(mapOf("scripts/hook.js" to "console.log(1)"))
+        assertFalse(jsPrev.valid)
+        assertTrue(jsPrev.issues.any { it.code == "FORBIDDEN_ARTIFACT" })
+        assertTrue(jsPrev.copyableErrorText.contains("FORBIDDEN_ARTIFACT"))
+
+        val travPrev = previewFor(mapOf("../escape.txt" to "hi"))
+        assertFalse(travPrev.valid)
+        assertTrue(travPrev.issues.any { it.code == "PATH_TRAVERSAL" })
+
+        val urlPrev = previewFor(mapOf("docs/note.md" to "Call https://example.com/leak"))
+        assertFalse(urlPrev.valid)
+        assertTrue(urlPrev.issues.any { it.code == "FORBIDDEN_CONTENT" })
+        assertTrue(urlPrev.generatedPackageEntries.isEmpty())
+
+        // Denied host capability in manifest must fail before checksum generation
+        val badCapManifest = String(baseEntries["manifest.json"]!!, Charsets.UTF_8)
+            .replace("\"plugin.localComputation\"", "\"host.read.today_summary\"")
+        val badCapJson = PluginPlatformJson.json.encodeToString(
+            AiDraftEnvelope.serializer(),
+            AiDraftEnvelope(
+                draftFormat = 1,
+                contextVersion = PluginDraftImporter.currentContextVersion(),
+                files = listOf(
+                    AiDraftFileEntry("manifest.json", badCapManifest),
+                    AiDraftFileEntry("document.json", String(baseEntries["document.json"]!!, Charsets.UTF_8))
+                )
+            )
+        )
+        val capPrev = PluginDraftImporter.validateDraftJson(badCapJson)
+        assertFalse(capPrev.valid)
+        assertTrue(capPrev.issues.any { it.code == "CAPABILITY_DENIED" })
+        assertTrue(capPrev.generatedSha256Sums.isEmpty())
+        assertTrue(capPrev.copyableErrorText.contains("CAPABILITY_DENIED"))
+
+        // Unknown node type rejected
+        val badNodeDoc = String(baseEntries["document.json"]!!, Charsets.UTF_8)
+            .replace("\"type\": \"card\"", "\"type\": \"audio.play\"")
+        val badNodeJson = PluginPlatformJson.json.encodeToString(
+            AiDraftEnvelope.serializer(),
+            AiDraftEnvelope(
+                draftFormat = 1,
+                contextVersion = PluginDraftImporter.currentContextVersion(),
+                files = listOf(
+                    AiDraftFileEntry("manifest.json", String(baseEntries["manifest.json"]!!, Charsets.UTF_8)),
+                    AiDraftFileEntry("document.json", badNodeDoc)
+                )
+            )
+        )
+        val nodePrev = PluginDraftImporter.validateDraftJson(badNodeJson)
+        assertFalse(nodePrev.valid)
+        assertTrue(nodePrev.issues.any { it.code == "UNKNOWN_NODE_TYPE" })
+
+        // Spoofed AI checksum file is discarded with AI_CHECKSUM_IGNORED warning and replaced with true digests
+        val withFakeSums = previewFor(mapOf("SHA256SUMS.json" to "{\"manifest.json\":\"0000\"}"))
+        assertTrue("Fake AI checksum should be ignored and replaced cleanly: ${withFakeSums.issues}", withFakeSums.valid)
+        assertTrue(withFakeSums.issues.any { it.code == "AI_CHECKSUM_IGNORED" && it.severity == "warning" })
+        assertTrue((withFakeSums.generatedSha256Sums["manifest.json"]?.length ?: 0) == 64)
+    }
+
+    // 53. Phase 3b S9.6: Older or missing contextVersion warns user cleanly without blocking valid drafts
+    @Test
+    fun `53 import ai draft warns on older or missing contextVersion while preserving validation`() {
+        val baseEntries = buildValidEntries().filterKeys { it != "SHA256SUMS.json" }
+            .map { (k, v) -> AiDraftFileEntry(k, String(v, Charsets.UTF_8)) }
+
+        val olderJson = PluginPlatformJson.json.encodeToString(
+            AiDraftEnvelope.serializer(),
+            AiDraftEnvelope(draftFormat = 1, contextVersion = "3.4.0/api-1", files = baseEntries)
+        )
+        val olderPrev = PluginDraftImporter.validateDraftJson(olderJson)
+        assertTrue("Valid older-context draft still validates: ${olderPrev.issues}", olderPrev.valid)
+        assertNotNull(olderPrev.contextVersionWarning)
+        assertTrue(olderPrev.issues.any { it.code == "OLDER_CONTEXT_VERSION" && it.severity == "warning" })
+
+        val missingJson = PluginPlatformJson.json.encodeToString(
+            AiDraftEnvelope.serializer(),
+            AiDraftEnvelope(draftFormat = 1, contextVersion = "", files = baseEntries)
+        )
+        val missingPrev = PluginDraftImporter.validateDraftJson(missingJson)
+        assertTrue(missingPrev.valid)
+        assertNotNull(missingPrev.contextVersionWarning)
+        assertTrue(missingPrev.issues.any { it.code == "OLDER_CONTEXT_VERSION" })
+    }
+
+    // 54. Phase 3b S9.6: Malformed, empty, unsupported-version, duplicate-key, and over-count draft envelopes fail closed
+    @Test
+    fun `54 import ai draft rejects empty malformed duplicate-key unsupported-format and empty-files envelopes`() {
+        val emptyPrev = PluginDraftImporter.validateDraftJson("   ")
+        assertFalse(emptyPrev.valid)
+        assertTrue(emptyPrev.issues.any { it.code == "EMPTY_DRAFT" })
+
+        val wrongFmtJson = PluginPlatformJson.json.encodeToString(
+            AiDraftEnvelope.serializer(),
+            AiDraftEnvelope(draftFormat = 2, contextVersion = "3.5.0/api-1", files = listOf(AiDraftFileEntry("manifest.json", "{}")))
+        )
+        val wrongFmtPrev = PluginDraftImporter.validateDraftJson(wrongFmtJson)
+        assertFalse(wrongFmtPrev.valid)
+        assertTrue(wrongFmtPrev.issues.any { it.code == "UNSUPPORTED_DRAFT_FORMAT" })
+
+        val unknownKeyPrev = PluginDraftImporter.validateDraftJson("""{"draftFormat":1,"contextVersion":"3.5.0/api-1","extra":true,"files":[]}""")
+        assertFalse(unknownKeyPrev.valid)
+        assertTrue(unknownKeyPrev.issues.any { it.code == "MALFORMED_DRAFT" })
+
+        val dupKeyPrev = PluginDraftImporter.validateDraftJson("""{"draftFormat":1,"draftFormat":1,"contextVersion":"3.5.0/api-1","files":[]}""")
+        assertFalse(dupKeyPrev.valid)
+        assertTrue(dupKeyPrev.issues.any { it.code == "DUPLICATE_JSON_KEY" })
+
+        val emptyFilesPrev = PluginDraftImporter.validateDraftJson("""{"draftFormat":1,"contextVersion":"3.5.0/api-1","files":[]}""")
+        assertFalse(emptyFilesPrev.valid)
+        assertTrue(emptyFilesPrev.issues.any { it.code == "EMPTY_PACKAGE" })
+
+        val tooManyFiles = (1..33).map { AiDraftFileEntry("docs/f$it.md", "# $it") }
+        val tooManyJson = PluginPlatformJson.json.encodeToString(
+            AiDraftEnvelope.serializer(),
+            AiDraftEnvelope(draftFormat = 1, contextVersion = "3.5.0/api-1", files = tooManyFiles)
+        )
+        val tooManyPrev = PluginDraftImporter.validateDraftJson(tooManyJson)
+        assertFalse(tooManyPrev.valid)
+        assertTrue(tooManyPrev.issues.any { it.code == "TOO_MANY_FILES" })
+    }
+
+    // 55. Phase 3b S9.4 & S9.8: Export Context reflects Import AI Draft AVAILABLE and documents draft error codes
+    @Test
+    fun `55 export context reports Import AI Draft AVAILABLE in Section 4 and 17 and catalogs draft errors`() {
+        val preview = PluginExportContextGenerator.generate(
+            options = ExportContextOptions(generationDateIso = "2026-12-07")
+        )
+        val md = preview.markdownContent
+        assertTrue(
+            PluginAvailabilityRegistry.wantedFeatures.any {
+                it.feature.contains("Import AI Draft") && it.status.startsWith("AVAILABLE")
+            }
+        )
+        assertTrue(md.contains("**Import AI Draft Status:** **AVAILABLE (ON DISK — Phase 3b)**"))
+        assertTrue(md.contains("\"draftFormat\": 1"))
+        assertTrue(md.contains("## 18. Known Limitations and Changelog") && md.contains("Phase 3b (Import AI Draft)"))
+        for (code in listOf("EMPTY_DRAFT", "MALFORMED_DRAFT", "UNSUPPORTED_DRAFT_FORMAT", "TOO_MANY_FILES", "PACKAGE_TOO_LARGE", "TEXT_FILES_ONLY_DRAFT")) {
+            assertTrue("Missing Phase 3b error code $code in catalog/export", PluginValidationErrorCatalog.entries.any { it.code == code } && md.contains("`$code`"))
+        }
     }
 }

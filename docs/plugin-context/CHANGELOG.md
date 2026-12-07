@@ -1,5 +1,27 @@
 # Plugin Platform Changelog
 
+## v1.5.0-phase3b-import-ai-draft (Phase 3b — Host v3.5.0 / versionCode 36)
+- Added S9.6 `Import AI Draft` (`PluginDraftImporter` + `ImportAiDraftDialog`) accepting `.bloomdraft.json` files or pasted JSON, enforcing text-files-only & S2/v1 validation, flagging older export `contextVersion` stamps, computing SHA-256 checksums only after validation, marking packages local/unsigned, displaying pre-stage capability & data summaries, and providing `Copy errors` on rejection.
+
+## v1.4.0-phase3a-export-context (Phase 3a — Host v3.5.0 / versionCode 36)
+- Added offline S9 `Export Context` generator (`PluginExportContextGenerator`) producing `cairn-ai-context_v<appVersion>_<YYYY-MM-DD>.md` with live registry specs, availability table, validation catalog, working Tier-1 example, S9.5 AI workflow, and redaction self-check.
+- Added `Export Context` button & preview/CreateDocument flow in `PluginsManagerScreen` and `PluginVisualEditorScreen`.
+
+## v1.3.0-phase2-engine (Phase 2c-2f — Host v3.5.0 / versionCode 36)
+- Added S4 orphaned-data scanner, orphan JSON export, validated capability/schema Re-link gate, confirmed orphan deletion, and staged strict import preview (`PluginDataTransferManager`).
+- Added S12 `PluginSlotRenderer` shared screen state machine (`UNINITIALIZED`, `LOADING`, `READY`, `EMPTY`, `VALIDATION_ERROR`, `STORAGE_QUOTA_REACHED`, `DISABLED`, `QUARANTINED`, `REMOVED`), S3 text/formula sanitization, and cooperative interpreter cancellation.
+- Added S5 `PluginLifecycleManager` enforcing lifecycle transitions (including `DISCOVERED`/`REMOVED`), transactional activation with pre-enable install smoke test, forward-safe migration / downgrade `BLOCKED` retention, full package+storage rollback snapshots, and repeated-failure quarantine.
+- Added S10 `PluginTestRunner` executing `tests/*.json` conformance fixtures against the native interpreter and isolated store.
+
+## v1.2.0-s2-validator (Phase 2b — Host v3.5.0 / versionCode 36)
+- Added explicit `PluginArchiveValidator` and `PluginPackageImporter` with ZIP central-directory & filesystem special-file (`FIFO`/`CHR`/`BLK`/`SOCK`) rejection, compression-ratio bomb checks, NFC Unicode ID/path validation, and per-asset byte limits.
+- Added strict S2 package layout validation & normalization (`graph/{screens,workflows,selectors,commands}.json`, `checksums.sha256`, `SIGNATURE_STATUS.txt`, >=48dp touch checks, `allowRecursion = false`) alongside Native v1 packages.
+
+## v1.1.0-contract (Phase 2a — Host v3.5.0 / versionCode 36)
+- Aligned `HostCompatibilityProfile` with S1 contract fields, Tier 1 active vs Tiers 2-4 deferred boundaries, and `unsupportedFeatures` list.
+- Tightened canonical `pluginId` regex per S2 (`^[a-z][a-z0-9]*(\.[a-z0-9]+(-[a-z0-9]+)*)+$`) and updated default `maxNodeCount` to 100 / `maxEdgeCount` to 128.
+- Expanded S1 published context artifacts to 15 files (added `ACCESSIBILITY_RULES.md` and `TEST_FIXTURE_FORMAT.md`).
+
 ## v1.0.0 (Host v3.5.0 / versionCode 36)
 - Enforced strict 4-capability allowlist and deny-by-default `PluginCapabilityBroker`.
 - Added ZIP central-directory & filesystem symlink rejection, JSON duplicate-key scanner, and DAG depth limit enforcement.

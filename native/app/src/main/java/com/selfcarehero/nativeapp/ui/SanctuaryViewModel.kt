@@ -117,19 +117,27 @@ import com.selfcarehero.nativeapp.domain.WorkoutSessionRecord
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import android.provider.DocumentsContract
 import com.selfcarehero.nativeapp.importexport.BackupSafManager
+import com.selfcarehero.nativeapp.plugins.AiDraftValidationPreview
 import com.selfcarehero.nativeapp.plugins.EditorCanvasMode
 import com.selfcarehero.nativeapp.plugins.EditorDraftDocument
+import com.selfcarehero.nativeapp.plugins.ExportContextOptions
+import com.selfcarehero.nativeapp.plugins.ExportContextPreview
 import com.selfcarehero.nativeapp.plugins.HostCompatibilityProfile
+import com.selfcarehero.nativeapp.plugins.HostRouteDescriptor
 import com.selfcarehero.nativeapp.plugins.InstalledPluginRecord
 import com.selfcarehero.nativeapp.plugins.IsolatedPluginStore
+import com.selfcarehero.nativeapp.plugins.OrphanedPluginDataSummary
 import com.selfcarehero.nativeapp.plugins.PluginActionExecutionContext
+import com.selfcarehero.nativeapp.plugins.PluginActivationOutcome
 import com.selfcarehero.nativeapp.plugins.PluginCapability
 import com.selfcarehero.nativeapp.plugins.PluginCryptoAndPath
-import com.selfcarehero.nativeapp.plugins.PluginDocument
+import com.selfcarehero.nativeapp.plugins.PluginDraftImporter
 import com.selfcarehero.nativeapp.plugins.PluginEditorSession
+import com.selfcarehero.nativeapp.plugins.PluginExportContextGenerator
 import com.selfcarehero.nativeapp.plugins.PluginImporter
 import com.selfcarehero.nativeapp.plugins.PluginInstanceState
 import com.selfcarehero.nativeapp.plugins.PluginInterpreter
+import com.selfcarehero.nativeapp.plugins.PluginLifecycleManager
 import com.selfcarehero.nativeapp.plugins.PluginLifecycleState
 import com.selfcarehero.nativeapp.plugins.PluginNodeDef
 import com.selfcarehero.nativeapp.plugins.PluginNodeType
@@ -138,10 +146,14 @@ import com.selfcarehero.nativeapp.plugins.PluginPaletteItem
 import com.selfcarehero.nativeapp.plugins.PluginRenderResult
 import com.selfcarehero.nativeapp.plugins.PluginSimulationPreset
 import com.selfcarehero.nativeapp.plugins.PluginSimulationReport
+import com.selfcarehero.nativeapp.plugins.PluginSlotRenderer
+import com.selfcarehero.nativeapp.plugins.PluginSlotUiState
 import com.selfcarehero.nativeapp.plugins.PluginStarterTemplate
 import com.selfcarehero.nativeapp.plugins.PluginValidationReport
 import com.selfcarehero.nativeapp.plugins.PluginVariableDef
 import com.selfcarehero.nativeapp.plugins.PluginVisualEditorEngine
+import com.selfcarehero.nativeapp.plugins.RelinkValidationReport
+import com.selfcarehero.nativeapp.plugins.StagedDataImportPreview
 import com.selfcarehero.nativeapp.plugins.UninstallDataPolicy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -368,6 +380,21 @@ class SanctuaryViewModel(
     private val _pluginDataExportPreview = MutableStateFlow<String?>(null)
     val pluginDataExportPreview: StateFlow<String?> = _pluginDataExportPreview.asStateFlow()
 
+    private val _orphanedPluginData = MutableStateFlow<List<OrphanedPluginDataSummary>>(emptyList())
+    val orphanedPluginData: StateFlow<List<OrphanedPluginDataSummary>> = _orphanedPluginData.asStateFlow()
+
+    private val _pendingRelinkPreview = MutableStateFlow<Pair<OrphanedPluginDataSummary, RelinkValidationReport>?>(null)
+    val pendingRelinkPreview: StateFlow<Pair<OrphanedPluginDataSummary, RelinkValidationReport>?> = _pendingRelinkPreview.asStateFlow()
+
+    private val _pendingDataImportPreview = MutableStateFlow<StagedDataImportPreview?>(null)
+    val pendingDataImportPreview: StateFlow<StagedDataImportPreview?> = _pendingDataImportPreview.asStateFlow()
+
+    private val _lastPluginRuntimeError = MutableStateFlow<String?>(null)
+    private val _activePluginSlotUiState = MutableStateFlow(
+        PluginSlotRenderer.resolveSlotState(null, null, null, null, null)
+    )
+    val activePluginSlotUiState: StateFlow<PluginSlotUiState> = _activePluginSlotUiState.asStateFlow()
+
     private val _pluginEditorSession = MutableStateFlow(PluginVisualEditorEngine.startSession())
     val pluginEditorSession: StateFlow<PluginEditorSession> = _pluginEditorSession.asStateFlow()
 
@@ -376,6 +403,12 @@ class SanctuaryViewModel(
 
     private val _pluginDrafts = MutableStateFlow<List<EditorDraftDocument>>(emptyList())
     val pluginDrafts: StateFlow<List<EditorDraftDocument>> = _pluginDrafts.asStateFlow()
+
+    private val _exportContextPreview = MutableStateFlow<ExportContextPreview?>(null)
+    val exportContextPreview: StateFlow<ExportContextPreview?> = _exportContextPreview.asStateFlow()
+
+    private val _pendingAiDraftPreview = MutableStateFlow<AiDraftValidationPreview?>(null)
+    val pendingAiDraftPreview: StateFlow<AiDraftValidationPreview?> = _pendingAiDraftPreview.asStateFlow()
 
     private var guidedCountdownJob: Job? = null
     private var screenTourDeferred: CompletableDeferred<String>? = null
@@ -4108,42 +4141,66 @@ class SanctuaryViewModel(
     private fun refreshPluginsInternal() {
         val records = pluginStore.loadRegistrySafe().plugins
         _pluginRegistry.value = records
+        _orphanedPluginData.value = pluginStore.scanOrphanedData()
         _pluginDrafts.value = pluginStore.listEditorDrafts()
 
         // Single host-owned UI slot is approved.plugin.detail (Today slot remains clean).
         _todayPluginSlotItems.value = emptyList()
 
         val selId = _selectedPluginId.value
-        if (!selId.isNullOrBlank()) {
-            val selRec = records.firstOrNull { it.pluginId == selId }
-            if (selRec != null && selRec.lifecycleState in setOf(
-                    PluginLifecycleState.ENABLED.id,
-                    PluginLifecycleState.DISABLED.id,
-                    PluginLifecycleState.INSTALLED.id
+        val selRec = if (!selId.isNullOrBlank()) records.firstOrNull { it.pluginId == selId } else null
+        if (!selId.isNullOrBlank() && selRec != null && selRec.lifecycleState in setOf(
+                PluginLifecycleState.ENABLED.id,
+                PluginLifecycleState.INSTALLED.id
+            )
+        ) {
+            pluginStore.loadActivePackage(selId, hostCompatibilityProfile).onSuccess { bundle ->
+                val instState = pluginStore.loadInstanceState(selId, selRec.installationId)
+                val render = PluginInterpreter.render(
+                    manifest = bundle.manifest,
+                    document = bundle.document,
+                    instanceState = instState,
+                    approvedCapabilities = selRec.approvedCapabilities.toSet(),
+                    hostProfile = hostCompatibilityProfile
                 )
-            ) {
-                pluginStore.loadActivePackage(selId, hostCompatibilityProfile).onSuccess { bundle ->
-                    val instState = pluginStore.loadInstanceState(selId, selRec.installationId)
-                    val render = PluginInterpreter.render(
-                        manifest = bundle.manifest,
-                        document = bundle.document,
-                        instanceState = instState,
-                        approvedCapabilities = selRec.approvedCapabilities.toSet(),
-                        hostProfile = hostCompatibilityProfile
+                if (!render.ok) {
+                    PluginLifecycleManager.recordExecutionFailure(
+                        store = pluginStore,
+                        pluginId = selId,
+                        reason = render.errorMessage ?: "Plugin render failure"
                     )
-                    _activePluginBundle.value = bundle
-                    _activePluginState.value = instState
-                    _activePluginRender.value = render
-                }.onFailure {
-                    _activePluginBundle.value = null
-                    _activePluginRender.value = null
                     _pluginRegistry.value = pluginStore.loadRegistrySafe().plugins
                 }
-            } else {
+                _activePluginBundle.value = bundle
+                _activePluginState.value = instState
+                _activePluginRender.value = render
+            }.onFailure { err ->
+                _lastPluginRuntimeError.value = err.message
                 _activePluginBundle.value = null
                 _activePluginRender.value = null
+                _pluginRegistry.value = pluginStore.loadRegistrySafe().plugins
             }
+        } else {
+            _activePluginBundle.value = null
+            _activePluginState.value = null
+            _activePluginRender.value = null
         }
+
+        val updatedRec = if (!selId.isNullOrBlank()) {
+            _pluginRegistry.value.firstOrNull { it.pluginId == selId }
+        } else {
+            null
+        }
+        _activePluginSlotUiState.value = PluginSlotRenderer.resolveSlotState(
+            selectedPluginId = selId,
+            record = updatedRec,
+            bundle = _activePluginBundle.value,
+            renderResult = _activePluginRender.value,
+            instanceState = _activePluginState.value,
+            isLoading = false,
+            lastRuntimeError = _lastPluginRuntimeError.value,
+            hostProfile = hostCompatibilityProfile
+        )
     }
 
     fun refreshPlugins() {
@@ -4271,6 +4328,27 @@ class SanctuaryViewModel(
         }
     }
 
+    private fun evaluatePendingRelink(report: PluginValidationReport) {
+        val manifest = report.manifest
+        if (!report.valid || manifest == null) {
+            _pendingRelinkPreview.value = null
+            return
+        }
+        val matchingOrphan = _orphanedPluginData.value.firstOrNull { it.pluginId == manifest.pluginId }
+        if (matchingOrphan != null) {
+            pluginStore.previewRelinkOrphanedData(
+                pluginId = manifest.pluginId,
+                oldInstallationId = matchingOrphan.installationId,
+                candidateManifest = manifest,
+                candidateSha256 = report.manifestSha256
+            ).onSuccess { relink ->
+                _pendingRelinkPreview.value = matchingOrphan to relink
+            }
+        } else {
+            _pendingRelinkPreview.value = null
+        }
+    }
+
     private fun stageImportedZipBytes(bytes: ByteArray) {
         val (record, report) = PluginImporter.importZipIntoStore(
             store = pluginStore,
@@ -4280,6 +4358,7 @@ class SanctuaryViewModel(
         _pendingStagedPluginRecord.value = record
         _pendingStagedPluginReport.value = report
         refreshPluginsInternal()
+        evaluatePendingRelink(report)
         if (!report.valid) {
             showToast("Package blocked: ${report.issues.firstOrNull { it.severity == "error" }?.message ?: "validation error"}")
         } else {
@@ -4291,20 +4370,69 @@ class SanctuaryViewModel(
         val report = _pendingStagedPluginReport.value ?: return
         val manifest = report.manifest ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            pluginStore.activateStagedPlugin(
+            val res = PluginLifecycleManager.activateTransactionally(
+                store = pluginStore,
                 pluginId = manifest.pluginId,
                 stagedVersion = manifest.version,
                 stagedVersionCode = manifest.versionCode,
                 approvedCapabilities = approvedCapabilities,
-                enableImmediately = enableImmediately
-            ).onSuccess { activated ->
+                enableImmediately = enableImmediately,
+                hostProfile = hostCompatibilityProfile
+            )
+            if (res.outcome == PluginActivationOutcome.ENABLED || res.outcome == PluginActivationOutcome.DISABLED) {
+                val activated = res.record!!
                 _pendingStagedPluginReport.value = null
                 _pendingStagedPluginRecord.value = null
                 _selectedPluginId.value = activated.pluginId
+                _lastPluginRuntimeError.value = null
                 refreshPluginsInternal()
-                showToast("${activated.displayName} activated safely")
+                showToast(res.message)
+            } else {
+                refreshPluginsInternal()
+                showToast(res.message)
+            }
+        }
+    }
+
+    fun confirmAndExecuteRelink(
+        orphan: OrphanedPluginDataSummary,
+        approvedCapabilities: List<String>,
+        enableImmediately: Boolean = true
+    ) {
+        val report = _pendingStagedPluginReport.value ?: return
+        val manifest = report.manifest ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            val res = PluginLifecycleManager.activateTransactionally(
+                store = pluginStore,
+                pluginId = manifest.pluginId,
+                stagedVersion = manifest.version,
+                stagedVersionCode = manifest.versionCode,
+                approvedCapabilities = approvedCapabilities,
+                enableImmediately = enableImmediately,
+                hostProfile = hostCompatibilityProfile
+            )
+            val activated = res.record
+            if (activated == null || (res.outcome != PluginActivationOutcome.ENABLED && res.outcome != PluginActivationOutcome.DISABLED)) {
+                showToast(res.message)
+                return@launch
+            }
+            pluginStore.confirmAndRelinkOrphanedData(
+                pluginId = manifest.pluginId,
+                oldInstallationId = orphan.installationId,
+                targetInstallationId = activated.installationId,
+                candidateManifest = manifest,
+                candidateSha256 = report.manifestSha256,
+                userConfirmed = true
+            ).onSuccess {
+                _pendingStagedPluginReport.value = null
+                _pendingStagedPluginRecord.value = null
+                _pendingRelinkPreview.value = null
+                _selectedPluginId.value = activated.pluginId
+                refreshPluginsInternal()
+                showToast("Validated & re-linked ${orphan.recordCount} preserved record(s)")
             }.onFailure { err ->
-                showToast("Activation blocked: ${err.message ?: "error"}")
+                refreshPluginsInternal()
+                showToast("Re-link blocked: ${err.message ?: "validation failed"}")
             }
         }
     }
@@ -4312,11 +4440,17 @@ class SanctuaryViewModel(
     fun dismissStagedPlugin() {
         _pendingStagedPluginReport.value = null
         _pendingStagedPluginRecord.value = null
+        _pendingRelinkPreview.value = null
+    }
+
+    fun dismissRelinkPreview() {
+        _pendingRelinkPreview.value = null
     }
 
     fun togglePluginEnabled(pluginId: String, enabled: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
             pluginStore.setPluginEnabled(pluginId, enabled).onSuccess {
+                _lastPluginRuntimeError.value = null
                 refreshPluginsInternal()
                 showToast(if (enabled) "${it.displayName} enabled" else "${it.displayName} disabled")
             }.onFailure { err ->
@@ -4325,11 +4459,29 @@ class SanctuaryViewModel(
         }
     }
 
+    fun recoverQuarantinedPlugin(pluginId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            PluginLifecycleManager.recoverQuarantinedToDisabled(
+                store = pluginStore,
+                pluginId = pluginId,
+                hostProfile = hostCompatibilityProfile
+            ).onSuccess {
+                _lastPluginRuntimeError.value = null
+                refreshPluginsInternal()
+                showToast("${it.displayName} passed re-validation (currently disabled pending your enable)")
+            }.onFailure { err ->
+                refreshPluginsInternal()
+                showToast("Quarantine recovery blocked: ${err.message ?: "failed validation"}")
+            }
+        }
+    }
+
     fun rollbackPluginVersion(pluginId: String) {
         viewModelScope.launch(Dispatchers.IO) {
             pluginStore.rollbackPlugin(pluginId).onSuccess {
+                _lastPluginRuntimeError.value = null
                 refreshPluginsInternal()
-                showToast("Rolled back ${it.displayName} to v${it.activeVersion}")
+                showToast("Rolled back ${it.displayName} to v${it.activeVersion} (disabled pending review)")
             }.onFailure { err ->
                 showToast(err.message ?: "Rollback unavailable")
             }
@@ -4345,11 +4497,34 @@ class SanctuaryViewModel(
             if (_selectedPluginId.value == pluginId) {
                 _selectedPluginId.value = null
                 _activePluginBundle.value = null
+                _activePluginState.value = null
                 _activePluginRender.value = null
             }
             refreshPluginsInternal()
             if (ok) {
-                showToast(if (wipeData) "Plugin uninstalled & plugin data wiped" else "Plugin uninstalled (plugin data preserved)")
+                showToast(if (wipeData) "Plugin uninstalled & plugin data wiped" else "Plugin uninstalled (plugin data preserved in orphan alert)")
+            }
+        }
+    }
+
+    fun exportOrphanedPluginDataToPreview(pluginId: String, installationId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            pluginStore.exportPluginDataOnly(pluginId, installationIdOverride = installationId).onSuccess { json ->
+                _pluginDataExportPreview.value = json
+                showToast("Orphaned plugin-only JSON exported")
+            }.onFailure { err ->
+                showToast(err.message ?: "Export failed")
+            }
+        }
+    }
+
+    fun deleteOrphanedPluginDataConfirmed(pluginId: String, installationId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            pluginStore.deleteOrphanedData(pluginId, installationId, confirmed = true).onSuccess {
+                refreshPluginsInternal()
+                showToast("Confirmed delete: orphaned data removed")
+            }.onFailure { err ->
+                showToast(err.message ?: "Delete rejected")
             }
         }
     }
@@ -4365,12 +4540,14 @@ class SanctuaryViewModel(
         onNavigateRoute: (SanctuaryRoute) -> Unit = {}
     ) {
         viewModelScope.launch(Dispatchers.IO) {
+            _lastPluginRuntimeError.value = null
             val rec = pluginStore.loadRegistrySafe().plugins.firstOrNull { it.pluginId == pluginId }
             if (rec == null || rec.lifecycleState != PluginLifecycleState.ENABLED.id) {
                 showToast("Plugin is not enabled")
                 return@launch
             }
             val bundle = pluginStore.loadActivePackage(pluginId, hostCompatibilityProfile).getOrElse { err ->
+                _lastPluginRuntimeError.value = err.message
                 refreshPluginsInternal()
                 showToast(err.message ?: "Package quarantined")
                 return@launch
@@ -4391,7 +4568,7 @@ class SanctuaryViewModel(
                 context = PluginActionExecutionContext(
                     pluginId = pluginId,
                     installationId = rec.installationId,
-                    schemaVersion = bundle.manifest.schemaVersion,
+                    schemaVersion = bundle.manifest.dataSchemaVersion,
                     capabilityName = capName,
                     correlationId = correlationId,
                     nowEpochMs = System.currentTimeMillis(),
@@ -4402,11 +4579,20 @@ class SanctuaryViewModel(
                 hostProfile = hostCompatibilityProfile
             )
             if (result.status == "rejected" || result.status == "cancelled") {
+                _lastPluginRuntimeError.value = result.reason
+                if (result.reason.contains("Unknown node type", ignoreCase = true) ||
+                    result.reason.contains("namespace", ignoreCase = true)
+                ) {
+                    PluginLifecycleManager.recordExecutionFailure(pluginStore, pluginId, result.reason)
+                }
+                refreshPluginsInternal()
                 showToast(result.reason)
                 return@launch
             }
             pluginStore.saveInstanceState(result.nextState, hostCompatibilityProfile).onFailure { quotaErr ->
-                showToast(quotaErr.message ?: "Plugin storage quota reached")
+                _lastPluginRuntimeError.value = quotaErr.message ?: "Plugin storage quota reached"
+                refreshPluginsInternal()
+                showToast(_lastPluginRuntimeError.value.orEmpty())
                 return@launch
             }
             refreshPluginsInternal()
@@ -4434,9 +4620,39 @@ class SanctuaryViewModel(
         _pluginDataExportPreview.value = null
     }
 
+    fun stagePluginDataImportForPreview(rawJson: String, targetPluginId: String? = null) {
+        val staged = pluginStore.stageDataImportPreview(rawJson, targetPluginId, hostCompatibilityProfile)
+        _pendingDataImportPreview.value = staged
+        if (!staged.valid) {
+            showToast("Backup validation error: ${staged.issues.firstOrNull { it.severity == "error" }?.code ?: "invalid"}")
+        } else {
+            showToast("Staged ${staged.incomingRecordCount} record(s) — confirm below to restore")
+        }
+    }
+
+    fun confirmStagedDataImport() {
+        val staged = _pendingDataImportPreview.value ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            pluginStore.commitStagedDataImport(staged, userConfirmed = true, hostProfile = hostCompatibilityProfile)
+                .onSuccess {
+                    _pendingDataImportPreview.value = null
+                    refreshPluginsInternal()
+                    showToast("Plugin-only backup restored safely")
+                }
+                .onFailure { err ->
+                    showToast("Restore rejected: ${err.message ?: "invalid"}")
+                }
+        }
+    }
+
+    fun dismissStagedDataImport() {
+        _pendingDataImportPreview.value = null
+    }
+
     fun importPluginDataOnlyJson(rawJson: String, targetPluginId: String? = null) {
         viewModelScope.launch(Dispatchers.IO) {
             pluginStore.importPluginDataOnly(rawJson, targetPluginId).onSuccess {
+                _pendingDataImportPreview.value = null
                 refreshPluginsInternal()
                 showToast("Plugin-only backup restored safely")
             }.onFailure { err ->
@@ -4598,5 +4814,191 @@ class SanctuaryViewModel(
                 showToast("ZIP export failed: ${err.message ?: "error"}")
             }
         }
+    }
+
+    // S9 Export Context (Offline AI Authoring Package Spec Generator)
+
+    fun prepareExportContextPreview(
+        userPromptRequest: String = "",
+        includeInstalledMetadata: Boolean = false,
+        attachedPluginId: String? = null
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val installed = pluginStore.loadRegistrySafe().plugins
+                val attachedFiles: Map<String, ByteArray> = if (!attachedPluginId.isNullOrBlank()) {
+                    val target = installed.firstOrNull { it.pluginId == attachedPluginId }
+                    if (target != null) {
+                        val pkgDir = pluginStore.getPackageSlotDirForLifecycle(
+                            target.pluginId,
+                            target.activeVersion,
+                            target.activeVersionCode
+                        )
+                        if (pkgDir.exists()) {
+                            PluginImporter.readFolderEntriesSafe(pkgDir, hostCompatibilityProfile).getOrDefault(emptyMap())
+                        } else emptyMap()
+                    } else emptyMap()
+                } else emptyMap()
+
+                val routes = SanctuaryRoute.entries.map { r ->
+                    HostRouteDescriptor(
+                        route = r.route,
+                        label = r.label,
+                        purpose = when (r) {
+                            SanctuaryRoute.TODAY -> "Daily Focus Stone, immediate context, recall due & next cue, quick-add links, Plugins entry card."
+                            SanctuaryRoute.TIME_BLOCK -> "Now / Plan / Review modes, timeline scheduling, duration presets, focus timer."
+                            SanctuaryRoute.GROWTH -> "12 native Growth Hubs (${GrowthHub.entries.joinToString { it.label }})."
+                            SanctuaryRoute.INSIGHTS -> "Daily/weekly review scores, analytics charts, adherence metrics, Radar Balance."
+                            SanctuaryRoute.REFLECT -> "End-of-day structured reflection, gratitude, and private encrypted journal entries."
+                            SanctuaryRoute.URGE -> "90-second breathing & urge-interruption timer with reflection save."
+                            SanctuaryRoute.SETTINGS -> "PIN security lock, theme preferences, encrypted JSON vault backup/import, offline APK export."
+                            SanctuaryRoute.REMINDERS -> "Protected exact AlarmManager + Direct Boot alarm scheduler and diagnostics self-test."
+                            SanctuaryRoute.PLUGINS -> "Offline plugin studio hub: Import ZIP/folder, sample installer, orphaned data recovery, permissions, enable/disable, rollback, uninstall, Export Context."
+                            SanctuaryRoute.PLUGIN_EDITOR -> "Interactive drag-and-drop & accessible outline builder, deterministic simulator, .bloomplugin exporter, Export Context."
+                            SanctuaryRoute.PLUGIN_DETAIL -> "Host-owned UI container hosting slot approved.plugin.detail."
+                        },
+                        backBehavior = if (r in setOf(SanctuaryRoute.TODAY, SanctuaryRoute.TIME_BLOCK, SanctuaryRoute.GROWTH, SanctuaryRoute.INSIGHTS)) {
+                            "Root bottom-tab destination."
+                        } else {
+                            "Pops back to Home or Plugins hub."
+                        }
+                    )
+                }
+
+                // Collect private markers purely for internal redaction self-check (never serialized into export)
+                val sensitiveMarkers = buildList {
+                    prefs.value.pinHash.takeIf { it.isNotBlank() }?.let { add(it) }
+                    val curState = _activePluginState.value
+                    curState?.records?.values?.flatten()?.forEach { rec ->
+                        rec.summary.takeIf { it.length >= 4 }?.let { add(it) }
+                    }
+                }
+
+                val preview = PluginExportContextGenerator.generate(
+                    profile = hostCompatibilityProfile,
+                    options = ExportContextOptions(
+                        userPromptRequest = userPromptRequest,
+                        includeInstalledMetadata = includeInstalledMetadata,
+                        attachedPluginId = attachedPluginId
+                    ),
+                    installedPlugins = installed,
+                    attachedPackageFiles = attachedFiles,
+                    hostRoutes = routes,
+                    knownSensitiveMarkers = sensitiveMarkers
+                )
+                if (!preview.redactionPassed) {
+                    throw SecurityException("Export Context aborted by privacy redaction guard.")
+                }
+                _exportContextPreview.value = preview
+            }.onFailure { err ->
+                showToast("Export Context failed: ${err.message ?: "error"}")
+            }
+        }
+    }
+
+    fun dismissExportContextPreview() {
+        _exportContextPreview.value = null
+    }
+
+    fun saveExportContextToUri(uri: Uri) {
+        val preview = _exportContextPreview.value ?: run {
+            showToast("Export Context failed: no prepared preview")
+            return
+        }
+        val app = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val bytes = preview.markdownContent.toByteArray(Charsets.UTF_8)
+                if (bytes.isEmpty()) throw IllegalStateException("Generated context file is empty")
+                app.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(bytes)
+                    out.flush()
+                } ?: throw IllegalStateException("Unable to open chosen document")
+                showToast("Saved ${preview.fileName} (${bytes.size} bytes)")
+            }.onFailure { err ->
+                showToast("Save failed (nothing exported): ${err.message ?: "error"}")
+            }
+        }
+    }
+
+    // S9.6 Import AI Draft (.bloomdraft.json / pasted text)
+
+    fun importAiDraftFromUri(uri: Uri, onLoadedRawText: (String) -> Unit = {}) {
+        val app = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val maxRead = hostCompatibilityProfile.quotas.maxPackageBytes * 2
+                val rawBytes = app.contentResolver.openInputStream(uri)?.use { stream ->
+                    val baos = ByteArrayOutputStream()
+                    val buf = ByteArray(8192)
+                    var total = 0
+                    var read = stream.read(buf)
+                    while (read > 0) {
+                        total += read
+                        if (total > maxRead) {
+                            throw SecurityException("QUOTA_EXCEEDED: Draft file exceeds ${maxRead} byte ceiling.")
+                        }
+                        baos.write(buf, 0, read)
+                        read = stream.read(buf)
+                    }
+                    baos.toByteArray()
+                } ?: throw IllegalStateException("Unable to open selected .bloomdraft.json file")
+
+                val rawText = PluginCryptoAndPath.decodeUtf8Strict(rawBytes)
+                    ?: throw IllegalArgumentException("INVALID_UTF8: Draft file is not valid UTF-8 text.")
+                onLoadedRawText(rawText)
+                val preview = PluginDraftImporter.validateDraftJson(rawText, hostCompatibilityProfile)
+                _pendingAiDraftPreview.value = preview
+                if (preview.valid) {
+                    showToast("AI draft validated (${preview.displayName}) — review summary to stage")
+                } else {
+                    val code = preview.issues.firstOrNull { it.severity == "error" }?.code ?: "INVALID"
+                    showToast("AI draft rejected ($code)")
+                }
+            }.onFailure { err ->
+                showToast("Draft import failed: ${err.message ?: "error"}")
+            }
+        }
+    }
+
+    fun validateAiDraftText(rawDraftJson: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val preview = PluginDraftImporter.validateDraftJson(rawDraftJson, hostCompatibilityProfile)
+            _pendingAiDraftPreview.value = preview
+            if (preview.valid) {
+                showToast("AI draft validated (${preview.displayName}) — review summary to stage")
+            } else {
+                val code = preview.issues.firstOrNull { it.severity == "error" }?.code ?: "INVALID"
+                showToast("AI draft rejected ($code)")
+            }
+        }
+    }
+
+    fun stageValidatedAiDraft() {
+        val preview = _pendingAiDraftPreview.value ?: return
+        if (!preview.valid || preview.generatedPackageEntries.isEmpty()) {
+            showToast("Fix draft errors before staging")
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val (record, report) = pluginStore.stageAndValidatePackage(
+                entries = preview.generatedPackageEntries,
+                hostProfile = hostCompatibilityProfile
+            )
+            _pendingStagedPluginRecord.value = record
+            _pendingStagedPluginReport.value = report
+            _pendingAiDraftPreview.value = null
+            refreshPluginsInternal()
+            evaluatePendingRelink(report)
+            if (!report.valid) {
+                showToast("Draft staging blocked: ${report.issues.firstOrNull { it.severity == "error" }?.code ?: "error"}")
+            } else {
+                showToast("Draft staged (local & unsigned) — review permissions below")
+            }
+        }
+    }
+
+    fun dismissAiDraftPreview() {
+        _pendingAiDraftPreview.value = null
     }
 }

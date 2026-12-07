@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
@@ -80,20 +83,26 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.selfcarehero.nativeapp.plugins.AiDraftValidationPreview
 import com.selfcarehero.nativeapp.plugins.EditorCanvasMode
+import com.selfcarehero.nativeapp.plugins.ExportContextPreview
 import com.selfcarehero.nativeapp.plugins.InstalledPluginRecord
+import com.selfcarehero.nativeapp.plugins.OrphanedPluginDataSummary
 import com.selfcarehero.nativeapp.plugins.PluginCapability
 import com.selfcarehero.nativeapp.plugins.PluginLifecycleState
 import com.selfcarehero.nativeapp.plugins.PluginNodeType
 import com.selfcarehero.nativeapp.plugins.PluginRenderResult
+import com.selfcarehero.nativeapp.plugins.PluginScreenPhase
 import com.selfcarehero.nativeapp.plugins.PluginSimulationPreset
 import com.selfcarehero.nativeapp.plugins.PluginValueType
 import com.selfcarehero.nativeapp.plugins.PluginVariableDef
 import com.selfcarehero.nativeapp.plugins.PluginVisualEditorEngine
-import com.selfcarehero.nativeapp.plugins.ProtectedBoundaryRegistry
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import kotlin.math.roundToInt
@@ -107,14 +116,21 @@ fun PluginsManagerScreen(
     modifier: Modifier = Modifier
 ) {
     val registry by viewModel.pluginRegistry.collectAsState()
+    val orphanedData by viewModel.orphanedPluginData.collectAsState()
     val pendingReport by viewModel.pendingStagedPluginReport.collectAsState()
+    val pendingRelink by viewModel.pendingRelinkPreview.collectAsState()
+    val pendingDataImport by viewModel.pendingDataImportPreview.collectAsState()
     val exportPreview by viewModel.pluginDataExportPreview.collectAsState()
+    val exportContextPreview by viewModel.exportContextPreview.collectAsState()
+    val pendingAiDraftPreview by viewModel.pendingAiDraftPreview.collectAsState()
     val hostProfile = viewModel.hostCompatibilityProfile
     val clipboard = LocalClipboardManager.current
 
     var backupImportText by rememberSaveable { mutableStateOf("") }
     var backupImportError by rememberSaveable { mutableStateOf<String?>(null) }
     var uninstallConfirmTarget by remember { mutableStateOf<InstalledPluginRecord?>(null) }
+    var orphanDeleteConfirmTarget by remember { mutableStateOf<OrphanedPluginDataSummary?>(null) }
+    var showImportAiDraftDialog by rememberSaveable { mutableStateOf(false) }
 
     val openZipLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -212,6 +228,22 @@ fun PluginsManagerScreen(
                             Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Import Folder")
+                        }
+                        OutlinedButton(
+                            onClick = { viewModel.prepareExportContextPreview() },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Export Context")
+                        }
+                        OutlinedButton(
+                            onClick = { showImportAiDraftDialog = true },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Import AI Draft")
                         }
                     }
                 }
@@ -344,6 +376,152 @@ fun PluginsManagerScreen(
                                 onClick = { viewModel.dismissStagedPlugin() },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             ) { Text("Cancel Stage") }
+
+                            pendingRelink?.takeIf { it.first.pluginId == manifest.pluginId }?.let { (orphan, relink) ->
+                                HorizontalDivider()
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (relink.allowed) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (relink.allowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                    )
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = if (relink.allowed) "Preserved Orphaned Data Ready to Re-link" else "Re-link Blocked by Validation Policy",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = "Records: ${relink.recordCount} • Old Schema: v${relink.oldSchemaVersion} -> New: v${relink.newSchemaVersion} • Old SHA: ${relink.oldPackageFingerprint.take(12).ifBlank { "none" }} -> New: ${relink.newPackageFingerprint.take(12)}",
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                        relink.warnings.forEach { w ->
+                                            Text(
+                                                text = "Notice: $w",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.secondary
+                                            )
+                                        }
+                                        if (!relink.allowed) {
+                                            Text(
+                                                text = relink.blockReason ?: "Replacement package cannot re-link preserved data.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                        } else {
+                                            Button(
+                                                onClick = {
+                                                    val granted = selectedCaps.filterValues { it }.keys.toList()
+                                                    viewModel.confirmAndExecuteRelink(orphan, granted, enableImmediately = true)
+                                                },
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                            ) { Text("Confirm Re-link & Enable (${orphan.recordCount} records)") }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // S4 Non-blocking Orphaned Plugin Data Alert(s)
+        if (orphanedData.isNotEmpty()) {
+            item {
+                SanctuarySectionCard(title = "PRESERVED ORPHANED PLUGIN DATA (${orphanedData.size})") {
+                    Text(
+                        text = "These isolated plugin-owned records were preserved when a plugin was uninstalled or went missing.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    orphanedData.forEach { orphan ->
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "${orphan.displayName} (${orphan.pluginId})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "Records: ${orphan.recordCount} • Schema v${orphan.dataSchemaVersion} • Size: ${orphan.byteSize} B • Fingerprint: ${orphan.packageFingerprint.take(12).ifBlank { "unknown" }}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            viewModel.exportOrphanedPluginDataToPreview(orphan.pluginId, orphan.installationId)
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) { Text("Export JSON") }
+                                    OutlinedButton(
+                                        onClick = {
+                                            openZipLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+                                            viewModel.showToast("Select replacement package to validate re-link compatibility")
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) { Text("Re-link Plugin") }
+                                    OutlinedButton(
+                                        onClick = { orphanDeleteConfirmTarget = orphan },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Delete Plugin Data")
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    orphanDeleteConfirmTarget?.let { target ->
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Permanently delete ${target.recordCount} preserved record(s) for ${target.pluginId}?",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Button(
+                                        onClick = {
+                                            viewModel.deleteOrphanedPluginDataConfirmed(target.pluginId, target.installationId)
+                                            orphanDeleteConfirmTarget = null
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    ) { Text("Confirm Delete") }
+                                    OutlinedButton(
+                                        onClick = { orphanDeleteConfirmTarget = null },
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    ) { Text("Cancel") }
+                                }
+                            }
                         }
                     }
                 }
@@ -438,6 +616,16 @@ fun PluginsManagerScreen(
                                             Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(Modifier.width(4.dp))
                                             Text("Rollback v${rec.previousVersion}")
+                                        }
+                                    }
+                                    if (isQuarantined) {
+                                        OutlinedButton(
+                                            onClick = { viewModel.recoverQuarantinedPlugin(rec.pluginId) },
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        ) {
+                                            Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Re-validate")
                                         }
                                     }
                                     OutlinedButton(
@@ -546,14 +734,93 @@ fun PluginsManagerScreen(
                         if (backupImportText.isBlank()) {
                             backupImportError = "Paste exported plugin data JSON first"
                         } else {
-                            viewModel.importPluginDataOnlyJson(backupImportText)
-                            backupImportText = ""
+                            viewModel.stagePluginDataImportForPreview(backupImportText)
                         }
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) { Text("Restore Plugin Data") }
+                ) { Text("Stage & Preview Data Restore") }
+
+                pendingDataImport?.let { staged ->
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (staged.valid) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
+                        border = BorderStroke(
+                            1.dp,
+                            if (staged.valid) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = if (staged.valid) {
+                                    "Staged Backup Ready: ${staged.pluginId} (${staged.incomingRecordCount} records, ${staged.incomingBytes} B, Schema v${staged.schemaVersion})"
+                                } else {
+                                    "Staged Backup Rejected"
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            staged.issues.filter { it.severity == "error" }.forEach { issue ->
+                                Text(
+                                    text = "• [${issue.code}] ${issue.message}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                if (staged.valid) {
+                                    Button(
+                                        onClick = {
+                                            viewModel.confirmStagedDataImport()
+                                            backupImportText = ""
+                                        },
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    ) { Text("Confirm Restore") }
+                                }
+                                OutlinedButton(
+                                    onClick = { viewModel.dismissStagedDataImport() },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) { Text("Cancel") }
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+
+    exportContextPreview?.let { preview ->
+        ExportContextDialog(
+            preview = preview,
+            installedPlugins = registry,
+            onRegenerate = { prompt, incMeta, attId ->
+                viewModel.prepareExportContextPreview(prompt, incMeta, attId)
+            },
+            onSaveToUri = { uri -> viewModel.saveExportContextToUri(uri) },
+            onDismiss = { viewModel.dismissExportContextPreview() }
+        )
+    }
+
+    if (showImportAiDraftDialog) {
+        ImportAiDraftDialog(
+            preview = pendingAiDraftPreview,
+            onChooseFile = { uri, updateText -> viewModel.importAiDraftFromUri(uri, updateText) },
+            onValidateText = { text -> viewModel.validateAiDraftText(text) },
+            onCopyErrors = { errText ->
+                clipboard.setText(AnnotatedString(errText))
+                viewModel.showToast("Copied draft errors to clipboard")
+            },
+            onStageDraft = {
+                viewModel.stageValidatedAiDraft()
+                showImportAiDraftDialog = false
+            },
+            onDismiss = {
+                viewModel.dismissAiDraftPreview()
+                showImportAiDraftDialog = false
+            }
+        )
     }
 }
 
@@ -565,12 +832,10 @@ fun PluginDetailScreen(
     onNavigateRoute: (SanctuaryRoute) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val selectedId by viewModel.selectedPluginId.collectAsState()
-    val bundle by viewModel.activePluginBundle.collectAsState()
-    val renderResult by viewModel.activePluginRender.collectAsState()
-    val instanceState by viewModel.activePluginState.collectAsState()
-    val registry by viewModel.pluginRegistry.collectAsState()
-    val activeRecord = registry.firstOrNull { it.pluginId == selectedId }
+    val slotUiState by viewModel.activePluginSlotUiState.collectAsState()
+    val bundle = slotUiState.bundle
+    val renderResult = slotUiState.renderResult
+    val instanceState = slotUiState.instanceState
 
     LazyColumn(
         modifier = modifier
@@ -579,51 +844,64 @@ fun PluginDetailScreen(
         contentPadding = PaddingValues(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (selectedId == null || bundle == null || renderResult == null) {
+        if (bundle == null || renderResult == null || slotUiState.phase in setOf(
+                PluginScreenPhase.UNINITIALIZED,
+                PluginScreenPhase.LOADING,
+                PluginScreenPhase.DISABLED,
+                PluginScreenPhase.QUARANTINED,
+                PluginScreenPhase.REMOVED,
+                PluginScreenPhase.RECOVERABLE_ERROR
+            )
+        ) {
             item {
                 SanctuarySectionCard(
-                    title = "SLOT: APPROVED.PLUGIN.DETAIL",
-                    actionLabel = "Open Manager",
+                    title = "SLOT: ${slotUiState.slotId.uppercase()} (${slotUiState.phase.id})",
+                    actionLabel = slotUiState.recoveryActionLabel ?: "Open Manager",
                     onAction = onOpenManager
                 ) {
                     Text(
-                        text = if (activeRecord?.lifecycleState == PluginLifecycleState.QUARANTINED.id) {
-                            "This plugin was quarantined due to integrity or validation failure: ${activeRecord.lastError ?: "review in Manager"}."
-                        } else if (activeRecord?.lifecycleState == PluginLifecycleState.DISABLED.id) {
-                            "Plugin '${activeRecord.displayName}' is disabled. Enable it in Plugins Manager to run."
-                        } else {
-                            "Select an enabled plugin from Plugins Manager to run it in this host-owned slot."
-                        },
-                        style = MaterialTheme.typography.bodySmall
+                        text = slotUiState.statusMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
                 }
             }
         } else {
-            val activeBundle = bundle!!
-            val activeRender = renderResult!!
             item {
                 SanctuarySectionCard(
-                    title = "${activeBundle.manifest.displayName} (v${activeBundle.manifest.version})",
+                    title = "${bundle.manifest.displayName} (v${bundle.manifest.version})",
                     actionLabel = "All Plugins",
                     onAction = onOpenManager
                 ) {
                     Text(
-                        text = "Slot: approved.plugin.detail • Offline • Namespace: ${activeBundle.manifest.pluginId}",
+                        text = "Slot: ${slotUiState.slotId} • ${if (slotUiState.isOffline) "Offline" else "Local"} • Phase: ${slotUiState.phase.id} • Quota: ${slotUiState.quotaUsedBytes}/${slotUiState.quotaLimitBytes} B",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
+                        color = if (slotUiState.phase == PluginScreenPhase.STORAGE_QUOTA_REACHED) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.secondary
+                        }
                     )
                     Text(
-                        text = activeBundle.manifest.description,
+                        text = bundle.manifest.description,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (slotUiState.phase == PluginScreenPhase.STORAGE_QUOTA_REACHED) {
+                        Text(
+                            text = slotUiState.statusMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        )
+                    }
                     PluginDeclarativeRenderer(
-                        pluginId = activeBundle.manifest.pluginId,
-                        renderResult = activeRender,
+                        pluginId = bundle.manifest.pluginId,
+                        renderResult = renderResult,
                         initialValues = instanceState?.values.orEmpty(),
                         onExecuteAction = { nodeId, inputs, cancelled ->
                             viewModel.executePluginNodeAction(
-                                pluginId = activeBundle.manifest.pluginId,
+                                pluginId = bundle.manifest.pluginId,
                                 nodeId = nodeId,
                                 formInputs = inputs,
                                 confirmed = !cancelled,
@@ -632,7 +910,7 @@ fun PluginDetailScreen(
                         },
                         onDeleteRecord = { nodeId, recordId, confirmed, cancelled ->
                             viewModel.executePluginNodeAction(
-                                pluginId = activeBundle.manifest.pluginId,
+                                pluginId = bundle.manifest.pluginId,
                                 nodeId = nodeId,
                                 formInputs = emptyMap(),
                                 targetRecordId = recordId,
@@ -1009,6 +1287,8 @@ fun PluginVisualEditorScreen(
     val session by viewModel.pluginEditorSession.collectAsState()
     val simReport by viewModel.pluginSimulationReport.collectAsState()
     val drafts by viewModel.pluginDrafts.collectAsState()
+    val registry by viewModel.pluginRegistry.collectAsState()
+    val exportContextPreview by viewModel.exportContextPreview.collectAsState()
 
     val exportZipLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip")
@@ -1136,6 +1416,14 @@ fun PluginVisualEditorScreen(
                             Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Export .bloomplugin")
+                        }
+                        OutlinedButton(
+                            onClick = { viewModel.prepareExportContextPreview() },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Export Context")
                         }
                         Button(
                             onClick = {
@@ -1509,5 +1797,423 @@ fun PluginVisualEditorScreen(
             }
         }
     }
+
+    exportContextPreview?.let { preview ->
+        ExportContextDialog(
+            preview = preview,
+            installedPlugins = registry,
+            onRegenerate = { prompt, incMeta, attId ->
+                viewModel.prepareExportContextPreview(prompt, incMeta, attId)
+            },
+            onSaveToUri = { uri -> viewModel.saveExportContextToUri(uri) },
+            onDismiss = { viewModel.dismissExportContextPreview() }
+        )
+    }
 }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ExportContextDialog(
+    preview: ExportContextPreview,
+    installedPlugins: List<InstalledPluginRecord>,
+    onRegenerate: (prompt: String, includeInstalledMetadata: Boolean, attachedPluginId: String?) -> Unit,
+    onSaveToUri: (android.net.Uri) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val clipboard = LocalClipboardManager.current
+    var promptText by rememberSaveable { mutableStateOf("") }
+    var includeInstalledMeta by rememberSaveable { mutableStateOf(false) }
+    var attachedPluginId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val saveMarkdownLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/markdown")
+    ) { uri ->
+        if (uri != null) {
+            onSaveToUri(uri)
+        }
+        // If uri == null (user cancelled), do nothing and never report success (S9.2).
+    }
+
+    val kbText = String.format(java.util.Locale.US, "%.1f KB", preview.byteSize / 1024.0)
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 680.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Export Context (Offline AI Spec)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("Close") }
+                }
+
+                Text(
+                    text = "File: ${preview.fileName} • Size: $kbText (${preview.byteSize} bytes • ${preview.lineCount} lines)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.secondary,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Privacy & Redaction Guard: ${if (preview.redactionPassed) "VERIFIED CLEAN" else "BLOCKED"}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text(preview.privacyNotice, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+
+                OutlinedTextField(
+                    value = promptText,
+                    onValueChange = { promptText = it },
+                    label = { Text("What do you want to make? (optional)") },
+                    placeholder = { Text("e.g., A quiet breathing reflection timer or habit check-in...") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable(role = Role.Switch) {
+                            includeInstalledMeta = !includeInstalledMeta
+                            onRegenerate(promptText, includeInstalledMeta, attachedPluginId)
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Include installed plugin IDs & versions (metadata only)",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = includeInstalledMeta,
+                        onCheckedChange = {
+                            includeInstalledMeta = it
+                            onRegenerate(promptText, it, attachedPluginId)
+                        }
+                    )
+                }
+
+                if (installedPlugins.isNotEmpty()) {
+                    Text(
+                        text = "Optionally attach one plugin's package files (never its stored records):",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(
+                            selected = attachedPluginId == null,
+                            onClick = {
+                                attachedPluginId = null
+                                onRegenerate(promptText, includeInstalledMeta, null)
+                            },
+                            label = { Text("None", fontSize = 11.sp) }
+                        )
+                        installedPlugins.forEach { rec ->
+                            FilterChip(
+                                selected = attachedPluginId == rec.pluginId,
+                                onClick = {
+                                    attachedPluginId = rec.pluginId
+                                    onRegenerate(promptText, includeInstalledMeta, rec.pluginId)
+                                },
+                                label = { Text("${rec.displayName} v${rec.activeVersion}", fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = { onRegenerate(promptText, includeInstalledMeta, attachedPluginId) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Update Preview with Request & Options")
+                }
+
+                Text("Included:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                preview.includedSummary.forEach { item ->
+                    Text("• $item", style = MaterialTheme.typography.labelSmall)
+                }
+                Text("Strictly Excluded:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
+                preview.excludedSummary.forEach { item ->
+                    Text("• $item", style = MaterialTheme.typography.labelSmall)
+                }
+
+                Text("Markdown Preview:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 120.dp, max = 200.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(10.dp)
+                    ) {
+                        Text(
+                            text = preview.markdownContent.take(6_000) + if (preview.markdownContent.length > 6_000) "\n\n... (${preview.markdownContent.length - 6_000} more characters in saved file) ..." else "",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace)
+                        )
+                    }
+                }
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { saveMarkdownLauncher.launch(preview.fileName) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) {
+                        Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Save .md File")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(preview.markdownContent))
+                            onRegenerate(promptText, includeInstalledMeta, attachedPluginId)
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Copy All")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ImportAiDraftDialog(
+    preview: AiDraftValidationPreview?,
+    onChooseFile: (android.net.Uri, (String) -> Unit) -> Unit,
+    onValidateText: (String) -> Unit,
+    onCopyErrors: (String) -> Unit,
+    onStageDraft: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var draftText by rememberSaveable { mutableStateOf("") }
+    val openDraftLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            onChooseFile(uri) { loaded -> draftText = loaded }
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 680.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Import AI Draft (.bloomdraft.json)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f).semantics { heading() }
+                    )
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("Close") }
+                }
+
+                Text(
+                    text = "Text files only (.json, .md, .txt, static .svg). Cairn validates against S2/v1 rules first, computes real SHA-256 checksums, and marks the package local and unsigned.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { openDraftLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Choose .bloomdraft.json")
+                    }
+                    Button(
+                        onClick = { onValidateText(draftText) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Validate Draft")
+                    }
+                }
+
+                OutlinedTextField(
+                    value = draftText,
+                    onValueChange = { draftText = it },
+                    label = { Text("Paste .bloomdraft.json text") },
+                    placeholder = { Text("""{"draftFormat":1,"contextVersion":"3.5.0/api-1","files":[...]}""") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 120.dp, max = 200.dp)
+                )
+
+                preview?.let { res ->
+                    res.contextVersionWarning?.let { warnMsg ->
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Icon(
+                                    Icons.Default.WarningAmber,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(warnMsg, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (res.valid) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
+                        border = BorderStroke(
+                            1.dp,
+                            if (res.valid) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
+                        ),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (!res.valid) {
+                                Text(
+                                    text = "Draft Validation Rejected",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                res.issues.filter { it.severity == "error" }.forEach { err ->
+                                    Text(
+                                        text = "• [${err.code}] ${err.message}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = { onCopyErrors(res.copyableErrorText) },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                ) {
+                                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Copy errors")
+                                }
+                            } else {
+                                Text(
+                                    text = "${res.displayName} (v${res.version}) • ${res.layoutType}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Plugin ID: ${res.pluginId} • Trust: LOCAL & UNSIGNED (${res.signatureLabel})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "Data Summary: ${res.dataEffectSummary} • Storage Namespace: ${res.storageNamespace} (${res.storageQuotaBytes} B max)",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                                Text(
+                                    text = "Capabilities Requested: ${res.requestedCapabilities.joinToString().ifBlank { "none" }} • Slots: ${res.targetSlots.joinToString()}",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                                Text(
+                                    text = "Checksums Generated After Validation: ${res.generatedSha256Sums.size} file(s) hashed • Manifest SHA-256: ${res.manifestSha256.take(16)}...",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                                res.issues.filter { it.severity == "warning" && it.code != "OLDER_CONTEXT_VERSION" }.forEach { warn ->
+                                    Text("• [${warn.code}] ${warn.message}", style = MaterialTheme.typography.labelSmall)
+                                }
+                                Button(
+                                    onClick = onStageDraft,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                ) {
+                                    Text("Stage Validated Draft")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 
