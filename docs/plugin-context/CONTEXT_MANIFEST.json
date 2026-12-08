@@ -7,7 +7,7 @@
     "pluginApiVersion": 1,
     "pluginApiSemverRange": ">=1.0.0 <2.0.0",
     "packageFormatVersion": 1,
-    "verificationState": "PHASE_3B_IMPORT_AI_DRAFT_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER",
+    "verificationState": "PHASE_4_TIER2_BIG_HUBS_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER",
     "sourceOfTruth": "native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginSchemaAndProfile.kt",
     "generatedFiles": [
         "CONTEXT_MANIFEST.json",

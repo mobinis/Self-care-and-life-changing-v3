@@ -1,36 +1,42 @@
 # AI Blockers and Unknowns — BloomQuest / Cairn
 
-Status: **Verified Blockers & Unknowns Ledger** (Updated 2026-12-05 — Container JDK 17 + Android SDK 35/36 provisioned; native `:app:testDebugUnitTest` (`176/176` PASS, `32` suites), `:app:lintDebug` (`0` errors), `:app:assembleDebug` (`Cairn-v3.5.0-debug.apk` signed/verified/hosted), `:app:assembleRelease` R8 compilation (`app-release-unsigned.apk`), Web `348/348`, `7/7` alarm-lock, `0` TS errors, Vite build, and Chromium QA ALL **`COMPLETE`**; **Signed Release APK** remains **`BLOCKED`** pending `.local-signing/cairn-release.keystore` (`DEC-006`), **Physical Device QA** remains **`BLOCKED` (`needs phone test`)**, and `OPEN-008` remains **`NEEDS_DECISION`**)  
+Status: **Verified Blockers & Unknowns Ledger** (Updated 2026-12-07 — Phases 2a–3c implemented & statically verified on disk; `npm run verify:alarm-lock` **`7/7` OK**, `21/21` protected native files byte-identical, `tsc --noEmit` `0` errors, Vite build PASS; **JDK 17 / Android SDK 36 / Gradle / ADB / apksigner / `.git` / `.local-signing/` are ABSENT in current container -> Native unit tests (`#01–#64`), `:app:lintDebug`, `:app:assembleDebug`, Release signing (`DEC-006`), Device/TalkBack QA, and S9.8 Fresh-AI testing remain `NOT_RUN` / `BLOCKED`**)  
 Rule: Never convert `BLOCKED`, `UNKNOWN`, `REPORTED`, or `NEEDS DECISION` into `CONFIRMED` or `PASS`.
 
 ---
 
 ## 1. Environment & Signing Blockers
 
-1. **Permanent `.local-signing/` Keystore Absent in `/app/applet` (`BLOCKED` Release Signing):**
+1. **Missing Native Toolchain in Current Container (`BLOCKED` Compile/Test/Lint/APK):**
+   - Verified on `2026-12-07`: `java`, `javac`, `keytool`, `gradle`, `adb`, `apksigner`, `/opt/jdk*`, `/opt/android-sdk*`, and `native/app/build/outputs/apk/debug/app-debug.apk` are ALL **missing** (`BLOCKED`).
+   - **Impact:** `:app:testDebugUnitTest` (contract tests `#01–#63` & `PluginHostRobolectricTest` `#18/#25/#64`), `:app:lintDebug`, `:app:assembleDebug`, and APK verification are strictly **`NOT_RUN`** here.
+2. **Permanent `.local-signing/` Keystore Absent in `/app/applet` (`BLOCKED` Release Signing):**
    - `.local-signing/cairn-release.keystore` (`OPEN-001` Option B / `DEC-006`) and `native/.local-signing/` are **not present** in `/app/applet`. Never regenerate a replacement keystore automatically (`AI_CORE_OPERATING_RULES.md` Rules 5 & 9).
-   - **Impact:** `:app:assembleRelease` compiled & shrank with R8 cleanly (`app-release-unsigned.apk`), **but** a Release-signed APK (`Cairn-v3.5.0-release.apk`) cannot be signed here (`localApkAvailable` remains `false`). Only the Debug-keystore-signed APK (`Cairn-v3.5.0-debug.apk`, `native/debug-only.keystore`) is signed and distributed.
-2. **Zero Physical Devices, Emulators, KVM, or Android Instrumentation Tests (`BLOCKED` `needs phone test`):**
+3. **Zero Physical Devices, Emulators, KVM, or Android Instrumentation Tests (`BLOCKED` `needs phone test`):**
    - No `adb` attached device, no `/dev/kvm`, and `native/app/src/androidTest/` does not exist (`BLOCKED`).
-   - All physical-phone checks (`C1–C18`, `GD1–GD20`, `AD1–AD20`, `PHONE_TEST_LIST.md` #1–#14), rotation/process-death device verification, TalkBack screen reader audit, Ink & Ember Dark/Light contrast checks on Android hardware, Direct Boot pre-unlock alarms, Doze/DND, OEM battery killing, and R8 release-APK runtime execution remain **`BLOCKED` (`needs phone test`)**.
-3. **Volatile Container SDK/JDK State (`CONFIRMED` Operational Note):**
-   - OpenJDK 17 (`/opt/jdk-17`) and Android SDK 35/36 (`/opt/android-sdk`) were installed for this session (`native/local.properties` kept absent); future container resets may require re-provisioning before invoking Gradle.
+   - TalkBack navigation order across Visual Canvas & Outline, `200%` large text, high-contrast, dark theme, reduced-motion, Direct Boot pre-unlock alarms, Doze/DND, and OEM battery checks remain **`UNVERIFIED`**.
 4. **No `.git` Repository (`CONFIRMED` Workspace Constraint):**
-   - `.git` does not exist inside `/app/applet` (`GIT=NO`); exact pre-container diff history beyond `f97a299e` is tracked via `/AI_CHANGE_LEDGER.md` and `/docs/BATCH8_IMPLEMENTATION_RECORD.md`.
+   - `.git` does not exist inside `/app/applet` (`GIT=NO`); change tracking relies on `/AI_CHANGE_LEDGER.md` and `/docs/BLOOMPLUGIN_PROGRESS.md`.
+5. **External Fresh-AI S9.8 Test (`UNVERIFIED` / `BLOCKED` Offline):**
+   - Handing exported `cairn-ai-context_v3.5.0_*.md` & `.bloomdraft.json` round-trip to external AI instances cannot run inside the offline container.
+6. **Missing Referenced Docs (`MISSING`):**
+   - `BLOOMPLUGIN_WHOLE_APP_PLATFORM_HANDOFF_FINAL.md`, `FULL_VISUAL_BUILDER_ARCHITECTURAL_BLUEPRINT.md`, and the 9-screen S13 parity PDF are absent anywhere under `/app/applet` (`[D-003]`).
 
 ---
 
 ## 2. Architectural & Test Coverage Notes (`COMPLETE` / `NEEDS_DECISION`)
 
-5. **Native & Web Parity (`compiled and tested here`):**
-   - Web (`src/`) and Native Kotlin (`native/`) both verified cleanly (`348/348` web tests; `176/176` native unit tests across `32` suites; `lintDebug` `0` errors; R8 release compile PASS; signed Debug APK `aapt2`/`zipalign`/`apksigner`/zero-WebView verified). Physical-phone UI/alarm execution remains `needs phone test`.
-6. **Missing `native/app/schemas/.../1.json` (`BLOCKED` Partial Schema Test):** Room `2.json`, `3.json`, `4.json` exist (`2->3->4` pass in `RoomMigrationContractTest`); `1.json` is absent (`v1 -> v2` migration test verification blocked).
-7. **Untouched Legacy `app/src/main/assets/web` Zip Bloat Audit (`CONFIRMED` Frozen Exception):** `tests/audit/expensive-device-reality-audit.test.ts` fails `1 / 23` specifically on frozen legacy `app/src/main/assets/web` containing pre-existing zip bloat (`app/` is strictly protected against edits under workspace boundary rules).
-8. **Gofile Guest Upload Expiration (`CONFIRMED` Hosting Constraint):** `https://gofile.io/d/lTIjvjqJ` is an unauthenticated temporary guest upload that expires after Gofile's inactivity window; local `/downloads/Cairn-v3.5.0-debug.apk` on the applet server and reproducible source/Gradle wrapper remain canonical.
+7. **Plugin Platform & Visual Builder v1 (`COMPLETE_ON_DISK` / `NOT_RUN_NO_JDK`):**
+   - Native Kotlin Phases 2a–3c (`PluginSchemaAndProfile.kt`, `PluginVisualBuilderContracts.kt`, `PluginDraftImporter.kt`, `PluginExportContext.kt`, `PluginArchiveAndS2Validator.kt`, `PluginLifecycleAndRuntime.kt`, `SanctuaryViewModel.kt`, `PluginsScreens.kt`, synced 15-file `docs/plugin-context/*`, `daily-calm-checkin.bloomplugin`, 34-row `docs/UI_PARITY_LEDGER.md`, and tests `#01–#64`) are written cleanly on disk. Web preview intentionally marks Phase 3c builder contracts `UNAVAILABLE IN PREVIEW`.
+8. **Missing `native/app/schemas/.../1.json` (`BLOCKED` Partial Schema Test):** Room `2.json`, `3.json`, `4.json` exist (`2->3->4` pass in `RoomMigrationContractTest`); `1.json` is absent (`v1 -> v2` migration test verification blocked).
 
 ---
 
 ## 3. Open `NEEDS_DECISION` & Protected Boundaries
 
-- **`OPEN-008` (`NEEDS_DECISION` / `DEFERRED`):** Dedicated relational schema / persistent `PracticeRecord` / `TransformationExperiment` / `CapacityMode` models (`v25 -> v26` or Room `v4 -> v5`) remain **unapproved and untouched** (`docs/BATCH8_MIGRATION_AND_DESIGN_PROPOSAL.md`).
-- **Protected Subsystems Unchanged:** Room `v4`, JSON `STORAGE_VERSION = 25`, all 7 alarm-lock files (`7/7` OK), `native/.../alarms/*`, `AndroidManifest.xml`, `native/app/build.gradle.kts`, and signing keystores remain completely untouched.
+- **`[D-001]` (`NEEDS_DECISION`):** Choose CI (`.github/workflows/native.yml`) vs local JDK 17 + Android SDK 36 provisioning to run `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug`.
+- **`[D-004]` (`NEEDS_DECISION`):** Tier-2 per-plugin storage ceiling above `65,536` bytes and whether `plugin.localAiAssist` will ever be permitted (`UNAVAILABLE_NEEDS_DECISION`).
+- **`[D-005]` (`NEEDS_DECISION`):** Canonical 4th tab (`Growth` vs `Systems`), Home section hierarchy, Time Blocking mode/Quick Add layout, and Insights 4 vs 5 radar axes across `UI_PARITY_LEDGER.md`.
+- **`[D-006]` (`NEEDS_DECISION`):** OS ringtone assignment module and specific wearable/watch target for Phase 6d–6e.
+- **`OPEN-008` (`NEEDS_DECISION` / `DEFERRED`):** Dedicated relational schema (`v25 -> v26` or Room `v4 -> v5`) remains **unapproved and untouched**.
+- **Protected Subsystems Unchanged:** Room `v4`, JSON `STORAGE_VERSION = 25`, all 7 alarm-lock files (`7/7` OK), and all `21/21` protected native files remain byte-identical to baseline.

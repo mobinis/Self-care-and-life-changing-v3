@@ -1,0 +1,25 @@
+{
+    "suite": "journal-hub-conformance",
+    "pluginId": "org.cairn.journal-hub",
+    "deterministicClockUtc": "2026-12-07T08:00:00Z",
+    "steps": [
+        {
+            "stepId": "jh-valid-entry-1",
+            "nodeId": "form_journal_entry",
+            "collection": "entries",
+            "input": {
+                "template": "Daily Reflection",
+                "title": "Quiet Evening Walk",
+                "mood_label": "grounded",
+                "body": "Slow walk cleared residual fatigue from deep work.",
+                "tags": "evening, outdoors",
+                "is_draft": "false",
+                "correlationId": "jh-corr-1"
+            },
+            "expectedOutcome": {
+                "status": "saved",
+                "recordsCreated": 1
+            }
+        }
+    ]
+}

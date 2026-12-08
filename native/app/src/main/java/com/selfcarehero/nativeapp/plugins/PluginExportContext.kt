@@ -64,11 +64,11 @@ object PluginAvailabilityRegistry {
             status = "AVAILABLE (ON DISK — GRADLE/DEVICE VERIFICATION PENDING)"
         ),
         WantedFeatureAvailability(
-            feature = "Visual builder v1 (Visual Canvas + Accessible Outline + Simulator + .bloomplugin ZIP export)",
+            feature = "Visual builder v1 (Visual Canvas + Accessible Outline + Live Compatibility + Property Form + 10-Gate Export + .bloomdraft Load/Export)",
             tierLabel = "Host feature",
-            requiresFromHost = "PluginVisualEditorEngine + PluginVisualEditorScreen",
-            plannedPhase = "Phase 2/3c",
-            status = "PARTIAL (V1 ON DISK; AI DRAFT & FULL COMPATIBILITY UPGRADES IN PHASE 3b-3c)"
+            requiresFromHost = "PluginVisualBuilderEngine + PluginVisualEditorEngine + PluginVisualEditorScreen + PluginDraftImporter",
+            plannedPhase = "Phase 3c (Implemented On Disk)",
+            status = "AVAILABLE (ON DISK — GRADLE/DEVICE VERIFICATION PENDING)"
         ),
         WantedFeatureAvailability(
             feature = "Import AI Draft (.bloomdraft.json / pasted text without checksums)",
@@ -78,18 +78,32 @@ object PluginAvailabilityRegistry {
             status = "AVAILABLE (ON DISK — GRADLE/DEVICE VERIFICATION PENDING)"
         ),
         WantedFeatureAvailability(
+            feature = "Tier 2 multi-screen local-domain runtime (route stack, 2 MiB store, search, [[WikiLink]] backlinks, 1-30m UI timer, 9-step deterministic non-AI distiller)",
+            tierLabel = "Tier 2",
+            requiresFromHost = "PluginTier2DomainEngine, PluginPackageValidator, PluginInterpreter, IsolatedPluginStore",
+            plannedPhase = "Phase 4a (Implemented On Disk)",
+            status = "AVAILABLE (ON DISK — GRADLE/DEVICE VERIFICATION PENDING)"
+        ),
+        WantedFeatureAvailability(
+            feature = "Psycho-Cybernetics reflective self-image & Theater of the Mind hub (non-clinical)",
+            tierLabel = "Tier 2",
+            requiresFromHost = "Bundled Tier-2 reference hub + bounded 1-30m UI countdown",
+            plannedPhase = "Phase 4b (Implemented On Disk)",
+            status = "AVAILABLE (ON DISK — GRADLE/DEVICE VERIFICATION PENDING)"
+        ),
+        WantedFeatureAvailability(
             feature = "Multi-screen Journaling hubs",
             tierLabel = "Tier 2",
             requiresFromHost = "Multi-screen local-domain router, drafts/tags, higher quota tier",
-            plannedPhase = "Phase 4",
-            status = "NOT SUPPORTED (PLANNED Phase 4)"
+            plannedPhase = "Phase 4d (Implemented On Disk)",
+            status = "AVAILABLE (ON DISK — GRADLE/DEVICE VERIFICATION PENDING)"
         ),
         WantedFeatureAvailability(
-            feature = "Second-brain and knowledge hubs (links, backlinks, local search)",
+            feature = "Second-brain and knowledge hubs (links, backlinks, local search, 9-step rule distiller)",
             tierLabel = "Tier 2",
-            requiresFromHost = "Local search index & entity graph schema",
-            plannedPhase = "Phase 4",
-            status = "NOT SUPPORTED (PLANNED Phase 4)"
+            requiresFromHost = "Local search index, [[WikiLink]] backlink graph & deterministic rule distiller",
+            plannedPhase = "Phase 4c (Implemented On Disk)",
+            status = "AVAILABLE (ON DISK — GRADLE/DEVICE VERIFICATION PENDING)"
         ),
         WantedFeatureAvailability(
             feature = "Growth / Systems specialist hubs (GROWTH_HUB, SYSTEMS_SPECIALIST_HUB)",
@@ -184,7 +198,7 @@ object PluginAvailabilityRegistry {
 object PluginValidationErrorCatalog {
     val entries: List<ValidationErrorCatalogEntry> = listOf(
         ValidationErrorCatalogEntry("EMPTY_PACKAGE", "error", "Archive or folder contains zero valid files.", "Include manifest.json, graph/document files, and checksums."),
-        ValidationErrorCatalogEntry("QUOTA_EXCEEDED", "error", "Package size or file count exceeds host quota (max 262,144 bytes, 32 files).", "Remove large unused files or compress SVG/docs cleanly."),
+        ValidationErrorCatalogEntry("QUOTA_EXCEEDED", "error", "Package size, timer duration (1..30m), or file count exceeds Tier-1 (262,144 B / 32 files) or Tier-2 (1,048,576 B / 64 files) quota.", "Trim unused files or keep timer within 1..30 minutes."),
         ValidationErrorCatalogEntry("ZIP_BOMB", "error", "Compressed archive stream exceeds size or 25x compression ratio limit.", "Re-pack standard uncompressed/low-ratio files under quota."),
         ValidationErrorCatalogEntry("PATH_TRAVERSAL", "error", "Entry path contains '..', leading '/', '\\', ':', NUL, dotfile, or non-NFC Unicode.", "Use clean ASCII/NFC relative paths like graph/screens.json."),
         ValidationErrorCatalogEntry("SYMLINK_PROHIBITED", "error", "Archive or folder contains a symbolic link.", "Replace symlinks with regular files."),
@@ -208,7 +222,9 @@ object PluginValidationErrorCatalog {
         ValidationErrorCatalogEntry("DENIED_SUBSYSTEM_REQUEST", "error", "networkAllowed, alarmsAllowed, notificationsAllowed, or backgroundWorkAllowed is true.", "Set all 4 flags to false."),
         ValidationErrorCatalogEntry("NETWORK_PROHIBITED", "error", "S2 manifest attempts to enable network access.", "Set offlineOnly = true and permissions/network disabled."),
         ValidationErrorCatalogEntry("STORAGE_NAMESPACE_MISMATCH", "error", "storage.namespace does not equal pluginId.", "Set storage.namespace (or S2 storage namespace) identically to pluginId."),
-        ValidationErrorCatalogEntry("INVALID_STORAGE_QUOTA", "error", "Requested storage quota exceeds host ceiling (65,536 bytes).", "Lower storage.quotaBytes / maxBytes to <= 65536."),
+        ValidationErrorCatalogEntry("UNSUPPORTED_TIER", "error", "Manifest tier is outside supported host tiers [1, 2].", "Set tier = 1 or tier = 2."),
+        ValidationErrorCatalogEntry("INVALID_ROUTE", "error", "Route declaration or navigate_route target is blank, duplicate, or escapes plugin namespace.", "Declare routeId/title in document.routes and match targetRouteId."),
+        ValidationErrorCatalogEntry("INVALID_STORAGE_QUOTA", "error", "Requested storage quota exceeds Tier-1 (65,536 B) or Tier-2 (2,097,152 B) ceiling.", "Adjust storage.quotaBytes within your selected tier ceiling."),
         ValidationErrorCatalogEntry("MISSING_SLOTS", "error", "No UI slot declared.", "Declare targetSlots = [\"approved.plugin.detail\"]."),
         ValidationErrorCatalogEntry("UNKNOWN_SLOT", "error", "Slot is not in host allowlist [approved.plugin.detail].", "Target only approved.plugin.detail."),
         ValidationErrorCatalogEntry("CAPABILITY_DENIED", "error", "Requested host.*, network, alarm, notification, or Direct Boot capability.", "Request only plugin.metadata, plugin.storage, plugin.themeTokens, plugin.localComputation."),
@@ -221,10 +237,10 @@ object PluginValidationErrorCatalog {
         ValidationErrorCatalogEntry("INTEGRITY_MISSING_FILE", "error", "Integrity manifest lists a file absent from the package.", "Remove stale entries or include the missing file."),
         ValidationErrorCatalogEntry("MISSING_DOCUMENT", "error", "document.json or S2 graph/*.json file is missing.", "Include document.json or complete graph/{screens,workflows,selectors,commands}.json."),
         ValidationErrorCatalogEntry("MALFORMED_DOCUMENT", "error", "Document/graph JSON fails strict decoding or contains unknown fields.", "Match published node/screen/workflow schema exactly."),
-        ValidationErrorCatalogEntry("UNKNOWN_NODE_TYPE", "error", "Node type is not in host Node Catalog.", "Use only card, form, record_list, state_write, delete_record, variable_set, confirmation (or S2 equivalents)."),
-        ValidationErrorCatalogEntry("TOO_MANY_NODES", "error", "Node count exceeds maxNodeCount (100).", "Reduce total graph/screen nodes <= 100."),
-        ValidationErrorCatalogEntry("TOO_MANY_EDGES", "error", "Edge count exceeds maxEdgeCount (128).", "Keep edges <= 128."),
-        ValidationErrorCatalogEntry("TOO_MANY_VARIABLES", "error", "Variable count exceeds maxVariableCount (24).", "Declare <= 24 variables."),
+        ValidationErrorCatalogEntry("UNKNOWN_NODE_TYPE", "error", "Node type is not in host Node Catalog.", "Use only card, container, form, record_list, state_write, delete_record, variable_set, confirmation, navigate_route, search_bar, timer_countdown, distill_note, wikilink_index."),
+        ValidationErrorCatalogEntry("TOO_MANY_NODES", "error", "Node count exceeds Tier-1 (100) or Tier-2 (250) maxNodeCount.", "Reduce total graph/screen nodes under your tier limit."),
+        ValidationErrorCatalogEntry("TOO_MANY_EDGES", "error", "Edge count exceeds Tier-1 (128) or Tier-2 (320) maxEdgeCount.", "Keep edges within your tier limit."),
+        ValidationErrorCatalogEntry("TOO_MANY_VARIABLES", "error", "Variable count exceeds Tier-1 (24) or Tier-2 (64) maxVariableCount.", "Declare variables within your tier limit."),
         ValidationErrorCatalogEntry("GRAPH_CYCLE_PROHIBITED", "error", "Workflow or node edges contain a cycle.", "Keep workflow graphs strictly acyclic (DAG only)."),
         ValidationErrorCatalogEntry("GRAPH_DEPTH_EXCEEDED", "error", "DAG depth exceeds maxGraphDepth (10).", "Keep maximum path depth <= 10."),
         ValidationErrorCatalogEntry("SELF_LOOP", "error", "Node edge connects a node back to itself.", "Remove self-referencing edge."),
@@ -237,8 +253,8 @@ object PluginValidationErrorCatalog {
         ValidationErrorCatalogEntry("EMPTY_DRAFT", "error", "AI draft payload is empty.", "Paste valid .bloomdraft.json content or select a file."),
         ValidationErrorCatalogEntry("MALFORMED_DRAFT", "error", "AI draft envelope fails strict JSON decoding or has unknown keys.", "Provide exact object with draftFormat, contextVersion, and files[]."),
         ValidationErrorCatalogEntry("UNSUPPORTED_DRAFT_FORMAT", "error", "draftFormat is not 1.", "Set draftFormat = 1."),
-        ValidationErrorCatalogEntry("TOO_MANY_FILES", "error", "Package/draft exceeds 32 file maximum.", "Keep file count <= 32."),
-        ValidationErrorCatalogEntry("PACKAGE_TOO_LARGE", "error", "Total package/draft byte size exceeds 262,144 bytes.", "Trim text/docs/SVG below 262,144 bytes total."),
+        ValidationErrorCatalogEntry("TOO_MANY_FILES", "error", "Package/draft exceeds Tier-1 (32) or Tier-2 (64) file maximum.", "Keep file count under your tier limit."),
+        ValidationErrorCatalogEntry("PACKAGE_TOO_LARGE", "error", "Total package/draft size exceeds Tier-1 (262,144 B) or Tier-2 (1,048,576 B).", "Trim text/docs/SVG below your tier byte limit."),
         ValidationErrorCatalogEntry("TEXT_FILES_ONLY_DRAFT", "error", "AI draft contains non-text/binary asset (.ttf, .mp3, .png, etc.).", "Include only .json, .md, .txt, and static .svg files in .bloomdraft.json.")
     )
 }
@@ -554,13 +570,14 @@ object PluginExportContextGenerator {
         appendLine("| `iconName` | String | Optional (`\"extension\"`) | Material fallback icon token |")
         appendLine("| `minHostVersionCode` | Int | Optional (`36`) | Must be `<= ${profile.hostVersionCode}` |")
         appendLine("| `maxHostVersionCode` | Int | Optional (`999`) | Must be `>= ${profile.hostVersionCode}` |")
+        appendLine("| `tier` | Int | Optional (`1`) | Active host tiers: `${profile.supportedTiers.joinToString()}` |")
         appendLine("| `targetSlots` | List<String> | Required | Must only contain `approved.plugin.detail` |")
         appendLine("| `requestedCapabilities` | List<String> | Required | Subset of `${profile.availableCapabilities.joinToString()}` |")
         appendLine("| `networkAllowed` | Boolean | Required (`false`) | Must be `false` |")
         appendLine("| `alarmsAllowed` | Boolean | Required (`false`) | Must be `false` |")
         appendLine("| `notificationsAllowed` | Boolean | Required (`false`) | Must be `false` |")
         appendLine("| `backgroundWorkAllowed` | Boolean | Required (`false`) | Must be `false` |")
-        appendLine("| `storage` | Object | Required | `{namespace (= pluginId), schemaVersion (>=1), quotaBytes (<= ${profile.quotas.maxInstanceStateBytes}), retention}` |")
+        appendLine("| `storage` | Object | Required | `{namespace (= pluginId), schemaVersion (>=1), quotaBytes (<= ${profile.quotas.maxInstanceStateBytes} Tier 1 / <= ${profile.quotas.maxTier2InstanceStateBytes} Tier 2), retention}` |")
         appendLine("| `entryDocument` | String | Optional (`\"document.json\"`) | Relative path |")
         appendLine("| `integrityFile` | String | Optional (`\"SHA256SUMS.json\"`) | Relative path |")
         appendLine("| `assets` | List<String> | Optional (`[]`) | Relative asset paths |")
@@ -572,7 +589,7 @@ object PluginExportContextGenerator {
         // 7. Building Blocks
         appendLine("## 7. Building Blocks")
         appendLine()
-        appendLine("Supported Node Types (`PluginNodeType` Registry — max `${profile.quotas.maxNodeCount}` nodes, max `${profile.quotas.maxEdgeCount}` edges, DAG depth `<= ${profile.quotas.maxGraphDepth}`, loop iterations `<= ${profile.quotas.maxLoopIterations}`, timeout `<= ${profile.quotas.maxExecutionMs}ms`, cancellation = `${profile.executionCancellable}`):")
+        appendLine("Supported Node Types (`PluginNodeType` Registry — Tier 1: max `${profile.quotas.maxNodeCount}` nodes / `${profile.quotas.maxEdgeCount}` edges; Tier 2: max `${profile.quotas.maxTier2NodeCount}` nodes / `${profile.quotas.maxTier2EdgeCount}` edges; DAG depth `<= ${profile.quotas.maxGraphDepth}`, loop iterations `<= ${profile.quotas.maxTier2LoopIterations}`, timeout `<= ${profile.quotas.maxExecutionMs}ms`, cancellation = `${profile.executionCancellable}`):")
         appendLine()
         appendLine("| Node Type | Label | Default Capability | Purpose & Example Properties |")
         appendLine("|---|---|---|---|")
@@ -580,12 +597,18 @@ object PluginExportContextGenerator {
             val cap = nt.requiredCapabilityDefault ?: "None (display-only)"
             val desc = when (nt) {
                 PluginNodeType.CARD -> "Static/templated card using `{{var}}` & themeToken."
+                PluginNodeType.CONTAINER -> "Optional visual section container nesting child blocks cleanly (`parentId`) on phone viewports."
                 PluginNodeType.FORM -> "Input form (`fields[]`, `actionLabel`, `recordCollection`) validating required/enum/range/length and saving an idempotent `PluginRecordItem`."
                 PluginNodeType.RECORD_LIST -> "Reads `recordCollection` inside plugin storage and binds per-row confirmable deletion."
                 PluginNodeType.STATE_WRITE -> "Deterministic single-record/state write in `recordCollection`."
                 PluginNodeType.DELETE_RECORD -> "Deletes target record inside own plugin namespace; enforces `requiresConfirmation = true`."
                 PluginNodeType.VARIABLE_SET -> "Sets declared `targetVariable` deterministically using `targetValue` template."
                 PluginNodeType.CONFIRMATION -> "Explicit confirm / cancel gate (`requiresConfirmation = true`)."
+                PluginNodeType.NAVIGATE_ROUTE -> "Navigates inside plugin-owned sub-screens (`routeId`, `targetRouteId`, bounded stack) within `approved.plugin.detail`."
+                PluginNodeType.SEARCH_BAR -> "Offline keyword, tag, PARA, draft, favorite, and archive search across plugin-owned `recordCollection`."
+                PluginNodeType.TIMER_COUNTDOWN -> "Bounded 1–30 minute in-memory UI countdown timer (zero AlarmManager, zero foreground services, zero notifications)."
+                PluginNodeType.DISTILL_NOTE -> "9-step deterministic offline rule-based note extraction (`DeterministicRuleDistiller`, zero AI used)."
+                PluginNodeType.WIKILINK_INDEX -> "Offline `[[WikiLink]]` backlink indexer with safe dangling target detection & manual note creation."
             }
             appendLine("| `${nt.id}` | ${nt.label} | `$cap` | $desc |")
         }
@@ -598,15 +621,8 @@ object PluginExportContextGenerator {
         appendLine()
         appendLine("- **Supported Value Types:** `${profile.supportedValueTypes.joinToString(", ")}`")
         appendLine("- **Record Shape (`PluginRecordItem`):** `id`, `pluginId`, `schemaVersion`, `fields: Map<String, String>`, `summary`, `createdAt` (ISO-8601 UTC), `updatedAt` (ISO-8601 UTC), `idempotencyKey` (required non-blank deduplication key).")
-        appendLine("- **Quotas & Limits:**")
-        appendLine("  - `maxPackageBytes`: `${profile.quotas.maxPackageBytes}`")
-        appendLine("  - `maxFileCount`: `${profile.quotas.maxFileCount}`")
-        appendLine("  - `maxInstanceStateBytes`: `${profile.quotas.maxInstanceStateBytes}`")
-        appendLine("  - `maxRecordsPerCollection`: `${profile.quotas.maxRecordsPerCollection}`")
-        appendLine("  - `maxPayloadStringChars`: `${profile.quotas.maxPayloadStringChars}`")
-        appendLine("  - `maxNoteUnicodeChars`: `${profile.quotas.maxNoteUnicodeChars}`")
-        appendLine("  - `maxAssetBytes`: `${profile.quotas.maxAssetBytes}`")
-        appendLine("  - `maxZipCompressionRatio`: `${profile.quotas.maxZipCompressionRatio}`")
+        appendLine("- **Tier 1 Quotas & Limits:** `maxPackageBytes=${profile.quotas.maxPackageBytes}`, `maxFileCount=${profile.quotas.maxFileCount}`, `maxInstanceStateBytes=${profile.quotas.maxInstanceStateBytes}`, `maxRecordsPerCollection=${profile.quotas.maxRecordsPerCollection}`, `maxPayloadStringChars=${profile.quotas.maxPayloadStringChars}`, `maxAssetBytes=${profile.quotas.maxAssetBytes}`, `maxZipCompressionRatio=${profile.quotas.maxZipCompressionRatio}`.")
+        appendLine("- **Tier 2 Quotas & Limits:** `maxTier2PackageBytes=${profile.quotas.maxTier2PackageBytes}`, `maxTier2FileCount=${profile.quotas.maxTier2FileCount}`, `maxTier2InstanceStateBytes=${profile.quotas.maxTier2InstanceStateBytes}`, `maxTier2RecordsPerCollection=${profile.quotas.maxTier2RecordsPerCollection}`, `maxTier2PayloadStringChars=${profile.quotas.maxTier2PayloadStringChars}` (`[D-004]`).")
         appendLine("- **Migrations, Orphaned Data & Re-link:** ${profile.migrationAndRollbackRules} ${profile.backupAndImportBehavior}")
         appendLine()
 
@@ -630,7 +646,7 @@ object PluginExportContextGenerator {
         appendLine()
         appendLine("**Status: `NOT SUPPORTED` in host API v1 (Planned for Phase 5).**")
         appendLine("- Contribution surfaces (`HOME_CARD`, `QUICK_ACTION`, `GROWTH_HUB`, `SYSTEMS_SPECIALIST_HUB`, `INSIGHTS_TOOL`, `TIME_BLOCK_COMPANION`, `SETTINGS_SECTION`, `SEARCH_PROVIDER`) and redacted host projections (`TodaySummaryProjection`, `TimeBlockSummaryProjection`, etc.) do not exist yet in this build.")
-        appendLine("- Target only slot `approved.plugin.detail` (`Tier 1`).")
+        appendLine("- Target only slot `approved.plugin.detail` (`Tier 1` or `Tier 2`).")
         appendLine()
 
         // 11. Design and Media Packs
@@ -734,6 +750,7 @@ object PluginExportContextGenerator {
         appendLine("- **Untested:** ...")
         appendLine("- **Unsupported Features Encountered:** None / `HOST API REQUIRED / NOT CURRENTLY SUPPORTED`: ...")
         appendLine("```")
+        appendLine("- **Visual Builder <-> AI Round-Trip (Phase 3c):** Visual Builder exports local drafts as `.bloomdraft.json` (`Export .bloomdraft`) and loads `.bloomdraft.json` directly into the builder (`Load .bloomdraft` or `Open in Visual Builder` from AI Draft preview). Invalid external drafts are rejected without overwriting the active studio draft; local studio drafts remain labeled `LOCAL DRAFT / UNSIGNED / NOT YET VERIFIED` and cannot export as `.bloomplugin` until all 10 pre-export gates pass.")
         appendLine()
 
         // 18. Known Limitations and Changelog
@@ -744,6 +761,8 @@ object PluginExportContextGenerator {
         appendLine("- Cryptographic publisher signature verification is not enabled yet; packages and AI drafts install as local unsigned development packages with explicit confirmation.")
         appendLine()
         appendLine("### Recent Platform Changelog")
+        appendLine("- **Phase 4a–4d (Tier-2 Big Hubs On Disk):** Added Tier-2 Multi-Screen Local-Domain runtime (`PluginTier2DomainEngine`) with isolated `routeId`/`routeStack` navigation, Tier-2 quotas (2 MiB state / 5,000 records per collection), offline filtered search (`search_bar`), `[[WikiLink]]` backlink graph & dangling note creation (`wikilink_index`), bounded 1–30 min in-memory UI timer (`timer_countdown`), 9-step deterministic non-AI `distill_note`, and bundled reference plugins `org.cairn.psycho-cybernetics`, `org.cairn.second-brain`, and `org.cairn.journal-hub`. `plugin.localAiAssist` remains `UNAVAILABLE_NEEDS_DECISION`.")
+        appendLine("- **Phase 3c (Visual Builder v1):** Upgraded `PluginVisualBuilderEngine` + `PluginVisualEditorScreen` with `container` nesting (`parentId`), pre-commit drag/drop & connection validation, accessible outline parity (`Indent`, `Outdent`, `Wrap in Container`, `Extract Component`, safe delete impact analysis), live 12-metric compatibility checker, catalog-driven property forms, `.bloomdraft.json` load/export, `SavedStateHandle` + disk process-death recovery (preserving invalid local drafts for correction), and 10-gate `.bloomplugin` export.")
         appendLine("- **Phase 3b (Import AI Draft):** Added `.bloomdraft.json` / pasted draft importer (`PluginDraftImporter` + `ImportAiDraftDialog`) with text-only enforcement, full S2/v1 validation, older-context warnings, post-validation SHA-256 generation, pre-stage summary, and `Copy errors`.")
         appendLine("- **Phase 3a (Export Context v1):** Added offline `Export Context` generator and preview/picker flow on Plugins Hub & Visual Builder.")
         appendLine("- **Phase 2a–2f (Tier-1 Core Platform On Disk):** Strict archive & S2/v1 dual validator, isolated storage, S4 orphaned-data export & Re-link, S12 slot state machine, S5 lifecycle/smoke-test/rollback/quarantine, and S10 offline conformance runner.")

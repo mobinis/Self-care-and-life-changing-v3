@@ -1,0 +1,17 @@
+{
+    "suite": "second-brain-conformance",
+    "pluginId": "org.cairn.second-brain",
+    "collection": "notes",
+    "seededRecord": {
+        "id": "rec-sb-seed-1",
+        "fields": {
+            "title": "Spacing Effect",
+            "para_category": "Resource",
+            "body": "Links cleanly back to [[Evergreen Synthesis]]",
+            "tags": "memory"
+        },
+        "summary": "Spacing Effect \u2022 Resource",
+        "correlationId": "sb-seed-1"
+    },
+    "deleteNodeId": "del_atomic_note"
+}

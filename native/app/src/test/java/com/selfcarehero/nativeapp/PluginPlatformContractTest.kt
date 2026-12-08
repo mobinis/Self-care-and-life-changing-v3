@@ -2,6 +2,12 @@ package com.selfcarehero.nativeapp
 
 import com.selfcarehero.nativeapp.plugins.AiDraftEnvelope
 import com.selfcarehero.nativeapp.plugins.AiDraftFileEntry
+import com.selfcarehero.nativeapp.plugins.BuilderAssetRef
+import com.selfcarehero.nativeapp.plugins.BuilderDropPlacement
+import com.selfcarehero.nativeapp.plugins.BuilderHostContributionDecl
+import com.selfcarehero.nativeapp.plugins.DeleteImpactReport
+import com.selfcarehero.nativeapp.plugins.DeterministicRuleDistiller
+import com.selfcarehero.nativeapp.plugins.DraftLoadIntoBuilderResult
 import com.selfcarehero.nativeapp.plugins.EditorCanvasMode
 import com.selfcarehero.nativeapp.plugins.ExportContextOptions
 import com.selfcarehero.nativeapp.plugins.HostCompatibilityProfile
@@ -28,9 +34,12 @@ import com.selfcarehero.nativeapp.plugins.PluginNodeDef
 import com.selfcarehero.nativeapp.plugins.PluginNodeType
 import com.selfcarehero.nativeapp.plugins.PluginPackageImporter
 import com.selfcarehero.nativeapp.plugins.PluginPackageValidator
+import com.selfcarehero.nativeapp.plugins.PluginPaletteItem
 import com.selfcarehero.nativeapp.plugins.PluginPlatformJson
+import com.selfcarehero.nativeapp.plugins.PluginQuotas
 import com.selfcarehero.nativeapp.plugins.PluginRecordItem
 import com.selfcarehero.nativeapp.plugins.PluginScreenPhase
+import com.selfcarehero.nativeapp.plugins.PluginScreenRouteDef
 import com.selfcarehero.nativeapp.plugins.PluginScreenStateMachine
 import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.plugins.PluginSlotRenderer
@@ -38,11 +47,16 @@ import com.selfcarehero.nativeapp.plugins.PluginStorageSpec
 import com.selfcarehero.nativeapp.plugins.PluginTestRunner
 import com.selfcarehero.nativeapp.plugins.PluginTextSanitizer
 import com.selfcarehero.nativeapp.plugins.PluginThemeTokenRegistry
+import com.selfcarehero.nativeapp.plugins.PluginTier2SearchEngine
 import com.selfcarehero.nativeapp.plugins.PluginValidationErrorCatalog
 import com.selfcarehero.nativeapp.plugins.PluginValueType
 import com.selfcarehero.nativeapp.plugins.PluginVariableDef
+import com.selfcarehero.nativeapp.plugins.PluginVisualBuilderEngine
 import com.selfcarehero.nativeapp.plugins.PluginVisualEditorEngine
+import com.selfcarehero.nativeapp.plugins.PluginWikiLinkEngine
 import com.selfcarehero.nativeapp.plugins.ProtectedBoundaryRegistry
+import com.selfcarehero.nativeapp.plugins.SearchQueryOptions
+import com.selfcarehero.nativeapp.plugins.Tier2ReferencePluginFactory
 import com.selfcarehero.nativeapp.plugins.UninstallDataPolicy
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -1811,17 +1825,19 @@ class PluginPlatformContractTest {
         }
     }
 
-    // 46. Phase 3b S1 HostCompatibilityProfile reflects discovered/removed lifecycle & Import AI Draft state
+    // 46. Phase 4 S1 HostCompatibilityProfile reflects discovered/removed lifecycle, Tier-2 hubs, & verificationState
     @Test
-    fun `46 context pack HOST_COMPATIBILITY_PROFILE reflects discovered removed and Phase 3b verificationState`() {
+    fun `46 context pack HOST_COMPATIBILITY_PROFILE reflects discovered removed and Phase 4 verificationState`() {
         val contextDir = File(resolveWorkspaceRoot(), "docs/plugin-context")
         val json = File(contextDir, "HOST_COMPATIBILITY_PROFILE.json").readText(Charsets.UTF_8)
         assertTrue(json.contains("\"discovered\""))
         assertTrue(json.contains("\"removed\""))
-        assertTrue(json.contains("PHASE_3B_IMPORT_AI_DRAFT_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER"))
+        assertTrue(json.contains("\"container\""))
+        assertTrue(json.contains("\"navigate_route\""))
+        assertTrue(json.contains("PHASE_4_TIER2_BIG_HUBS_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER"))
     }
 
-    // 47. Phase 3a S9.8 Completeness: Export Context includes all live registries, 19 sections, & availability honesty
+    // 47. Phase 3a/4 S9.8 Completeness: Export Context includes all live registries, 19 sections, & availability honesty
     @Test
     fun `47 export context includes all 19 sections live registries routes validation error codes and honest availability table`() {
         val profile = HostCompatibilityProfile()
@@ -1856,9 +1872,10 @@ class PluginPlatformContractTest {
         PluginAvailabilityRegistry.wantedFeatures.forEach { wf ->
             assertTrue("Missing wanted feature ${wf.feature}", md.contains(wf.feature))
         }
-        // Must explicitly keep Tier 2-4 hubs/contributions marked NOT SUPPORTED
+        // Must mark Phases 4a-4d AVAILABLE (ON DISK) while keeping Phases 5-6 and localAiAssist NOT SUPPORTED / UNAVAILABLE
         assertTrue(md.contains("HOST API REQUIRED / NOT CURRENTLY SUPPORTED"))
-        assertTrue(md.contains("NOT SUPPORTED (PLANNED Phase 4)"))
+        assertTrue(md.contains("Phase 4a (Implemented On Disk)"))
+        assertTrue(md.contains("UNAVAILABLE_NEEDS_DECISION"))
         assertTrue(md.contains("NOT SUPPORTED (PLANNED Phase 5)"))
         assertTrue(md.contains("NOT SUPPORTED (PLANNED Phase 6"))
     }
@@ -2230,5 +2247,789 @@ class PluginPlatformContractTest {
         for (code in listOf("EMPTY_DRAFT", "MALFORMED_DRAFT", "UNSUPPORTED_DRAFT_FORMAT", "TOO_MANY_FILES", "PACKAGE_TOO_LARGE", "TEXT_FILES_ONLY_DRAFT")) {
             assertTrue("Missing Phase 3b error code $code in catalog/export", PluginValidationErrorCatalog.entries.any { it.code == code } && md.contains("`$code`"))
         }
+    }
+
+    // 56. Phase 3c S8 Authoritative Model Parity across Canvas, Outline, Property Form & Export Metadata Stripping
+    @Test
+    fun `56 authoritative model synchronizes routes screens collections workflows and strips editorMetadata on export`() {
+        val containerPal = PluginVisualEditorEngine.paletteItems.first { it.nodeType == PluginNodeType.CONTAINER }
+        val cardPal = PluginVisualEditorEngine.paletteItems.first { it.nodeType == PluginNodeType.CARD }
+
+        // Start session and insert Section Container via Canvas placement, then add child via Outline parity
+        val start = PluginVisualEditorEngine.startSession()
+        val addContainer = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(
+            session = start,
+            item = containerPal,
+            targetNodeId = "card_header",
+            placement = BuilderDropPlacement.BEFORE
+        )
+        assertTrue(addContainer.accepted)
+        val containerId = addContainer.session.selectedNodeId!!
+
+        val addChildViaOutline = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(
+            session = addContainer.session,
+            item = cardPal,
+            targetNodeId = containerId,
+            placement = BuilderDropPlacement.INSIDE
+        )
+        assertTrue(addChildViaOutline.accepted)
+        val childId = addChildViaOutline.session.selectedNodeId!!
+        val childNode = addChildViaOutline.session.draft.document.nodes.first { it.nodeId == childId }
+        assertEquals(containerId, childNode.parentId)
+
+        // Wrap, extract component, and verify authoritative fields synced
+        val wrapRes = PluginVisualBuilderEngine.wrapInContainer(addChildViaOutline.session, "list_recent")
+        assertTrue(wrapRes.accepted)
+        val extractRes = PluginVisualBuilderEngine.extractComponent(wrapRes.session, "form_checkin")
+        assertTrue(extractRes.accepted)
+        val synced = extractRes.session.draft
+        assertTrue(synced.routes.any { it.slotId == PluginSlotId.APPROVED_PLUGIN_DETAIL.id })
+        assertTrue(synced.screens.isNotEmpty())
+        assertTrue(synced.collections.any { it.collectionId == "checkins" })
+        assertTrue(synced.workflows.isNotEmpty())
+        assertTrue(synced.components.isNotEmpty())
+        assertTrue(synced.tests.size >= 3)
+
+        // Switching Canvas <-> Outline preserves the exact same authoritative draft document
+        val outlineViewSession = extractRes.session.copy(mode = EditorCanvasMode.ACCESSIBLE_OUTLINE)
+        assertEquals(extractRes.session.draft, outlineViewSession.draft)
+
+        // Export strips editorMetadata (zoom, panel, selectedNodeId) completely
+        val dirtyMetadataDraft = synced.copy(
+            editorMetadata = synced.editorMetadata.copy(
+                selectedNodeId = containerId,
+                canvasZoom = 1.75f,
+                activeWorkspace = "inspector_panel_only"
+            )
+        )
+        val entries = PluginVisualEditorEngine.compileDraftToEntries(dirtyMetadataDraft)
+        val manifestStr = String(entries["manifest.json"]!!, Charsets.UTF_8)
+        val docStr = String(entries["document.json"]!!, Charsets.UTF_8)
+        assertFalse(manifestStr.contains("editorMetadata"))
+        assertFalse(docStr.contains("editorMetadata"))
+        assertFalse(docStr.contains("canvasZoom"))
+        assertFalse(docStr.contains("inspector_panel_only"))
+    }
+
+    // 57. Phase 3c S8 Undo/Redo, Subtree Duplication ID Rewriting, Indent/Outdent & Delete Impact Warnings
+    @Test
+    fun `57 undo redo subtree duplication ID rewriting and delete impact analysis protect references and prevent orphans`() {
+        val containerPal = PluginVisualEditorEngine.paletteItems.first { it.nodeType == PluginNodeType.CONTAINER }
+        val cardPal = PluginVisualEditorEngine.paletteItems.first { it.nodeType == PluginNodeType.CARD }
+
+        var sess = PluginVisualEditorEngine.startSession()
+        sess = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(sess, containerPal, "card_header", BuilderDropPlacement.BEFORE).session
+        val containerId = sess.selectedNodeId!!
+        sess = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(sess, cardPal, containerId, BuilderDropPlacement.INSIDE).session
+        val nestedCardId = sess.selectedNodeId!!
+
+        // Indent & outdent rules cleanly enable/disable with reasons
+        val indentCardCheck = PluginVisualBuilderEngine.canPerformOutlineOp(sess.draft, nestedCardId, BuilderOutlineOp.INDENT)
+        assertFalse(indentCardCheck.enabled)
+        assertNotNull(indentCardCheck.disabledReason)
+
+        val outdentRes = PluginVisualBuilderEngine.outdentNode(sess, nestedCardId)
+        assertTrue(outdentRes.accepted)
+        assertNull(outdentRes.session.draft.document.nodes.first { it.nodeId == nestedCardId }.parentId)
+        val reindentRes = PluginVisualBuilderEngine.indentNode(outdentRes.session, nestedCardId)
+        assertTrue(reindentRes.accepted)
+        assertEquals(containerId, reindentRes.session.draft.document.nodes.first { it.nodeId == nestedCardId }.parentId)
+
+        // Subtree duplication rewrites root + child node IDs deterministically without collision
+        val dupRes = PluginVisualBuilderEngine.duplicateNodeWithUniqueIds(reindentRes.session, containerId)
+        assertTrue(dupRes.accepted)
+        val clonedRootId = dupRes.session.selectedNodeId!!
+        assertFalse(clonedRootId == containerId)
+        val clonedChildren = dupRes.session.draft.document.nodes.filter { it.parentId == clonedRootId }
+        assertEquals(1, clonedChildren.size)
+        assertFalse(clonedChildren.first().nodeId == nestedCardId)
+
+        // Undo & Redo restore exact prior & next node graphs
+        val undone = PluginVisualEditorEngine.undo(dupRes.session)
+        assertEquals(reindentRes.session.draft.document.nodes.size, undone.draft.document.nodes.size)
+        val redone = PluginVisualEditorEngine.redo(undone)
+        assertEquals(dupRes.session.draft.document.nodes.size, redone.draft.document.nodes.size)
+
+        // Delete impact analysis reports child blocks & outgoing/incoming edges, and delete promotes children safely (no orphans)
+        val headerImpact = PluginVisualBuilderEngine.analyzeDeleteImpact(redone.draft, "card_header")
+        assertTrue(headerImpact.hasWarnings)
+        assertTrue(headerImpact.edgeIds.contains("edge_header_to_form"))
+
+        val containerImpact = PluginVisualBuilderEngine.analyzeDeleteImpact(redone.draft, containerId)
+        assertTrue(containerImpact.hasWarnings)
+        assertEquals(listOf(nestedCardId), containerImpact.childIds)
+
+        val deletedContainer = PluginVisualBuilderEngine.deleteNodeSafely(redone, containerId)
+        assertTrue(deletedContainer.accepted)
+        val promotedChild = deletedContainer.session.draft.document.nodes.first { it.nodeId == nestedCardId }
+        assertNull("Promoted child must not hold dangling deleted parentId", promotedChild.parentId)
+    }
+
+    // 58. Phase 3c S8 Pre-commit Drop & Mutation Guardrails (Cycle, Parent-Child, Orphan, Required Field, Types, 48dp, Caps, Limits)
+    @Test
+    fun `58 pre-commit validation rejects cycle invalid parent orphan missing field type mismatch under-48dp denied cap and depth limit`() {
+        val containerPal = PluginVisualEditorEngine.paletteItems.first { it.nodeType == PluginNodeType.CONTAINER }
+        var sess = PluginVisualEditorEngine.startSession()
+        sess = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(sess, containerPal, "card_header", BuilderDropPlacement.BEFORE).session
+        val outerId = sess.selectedNodeId!!
+        sess = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(sess, containerPal, outerId, BuilderDropPlacement.INSIDE).session
+        val innerId = sess.selectedNodeId!!
+
+        // 1. Cycle: cannot move outer container inside its own descendant inner container
+        val cycleRes = PluginVisualBuilderEngine.moveNodeRelative(sess, outerId, innerId, BuilderDropPlacement.INSIDE)
+        assertFalse(cycleRes.accepted)
+        assertTrue(cycleRes.rejectionReason?.contains("Cycle", ignoreCase = true) == true)
+
+        // 2. Invalid parent-child: cannot drop INSIDE a non-container node
+        val nonContainerRes = PluginVisualBuilderEngine.moveNodeRelative(sess, innerId, "form_checkin", BuilderDropPlacement.INSIDE)
+        assertFalse(nonContainerRes.accepted)
+        assertTrue(nonContainerRes.rejectionReason?.contains("Container", ignoreCase = true) == true)
+
+        // 3. Orphan target rejected
+        val orphanRes = PluginVisualBuilderEngine.moveNodeRelative(sess, innerId, "nonexistent_node", BuilderDropPlacement.AFTER)
+        assertFalse(orphanRes.accepted)
+        assertTrue(orphanRes.rejectionReason?.contains("orphaned", ignoreCase = true) == true)
+
+        // 4. Unknown node, denied capability, inaccessible <48dp, and blank required title rejected before drop commit
+        val badTypeRejection = PluginVisualBuilderEngine.validateDropPlacement(
+            draft = sess.draft,
+            movingNodeId = null,
+            targetNodeId = "card_header",
+            placement = BuilderDropPlacement.AFTER,
+            candidateNode = PluginNodeDef("n_bad", "audio.play", "Play Sound")
+        )
+        assertNotNull(badTypeRejection)
+
+        val deniedCapItem = PluginPaletteItem(
+            id = "pal_bad_cap",
+            category = "Logic",
+            title = "Bad Cap",
+            description = "Forbidden",
+            nodeType = PluginNodeType.CARD,
+            defaultTitle = "Forbidden Host Read",
+            defaultBody = "Blocked",
+            capabilityRequired = "host.read.today_summary"
+        )
+        val badCapRes = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(sess, deniedCapItem)
+        assertFalse(badCapRes.accepted)
+        assertTrue(badCapRes.rejectionReason?.contains("Denied", ignoreCase = true) == true)
+
+        val under48Rejection = PluginVisualBuilderEngine.validateDropPlacement(
+            draft = sess.draft,
+            movingNodeId = null,
+            targetNodeId = "card_header",
+            placement = BuilderDropPlacement.AFTER,
+            candidateNode = PluginNodeDef("n_tiny", PluginNodeType.STATE_WRITE.id, "Tiny", minTouchTargetDp = 32)
+        )
+        assertTrue(under48Rejection?.contains("48dp") == true)
+
+        val missingTitleRejection = PluginVisualBuilderEngine.validateDropPlacement(
+            draft = sess.draft,
+            movingNodeId = null,
+            targetNodeId = "card_header",
+            placement = BuilderDropPlacement.AFTER,
+            candidateNode = PluginNodeDef("n_blank", PluginNodeType.CARD.id, "   ")
+        )
+        assertTrue(missingTitleRejection?.contains("title", ignoreCase = true) == true)
+
+        // 5. Invalid typed connection rejected before commit
+        val varSetPal = PluginVisualEditorEngine.paletteItems.first { it.nodeType == PluginNodeType.VARIABLE_SET }
+        val withVarSet = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(sess, varSetPal).session
+        val varNodeId = withVarSet.selectedNodeId!!
+        val badEdgeRes = PluginVisualBuilderEngine.connectNodesValidated(
+            session = withVarSet,
+            fromNodeId = "card_header",
+            toNodeId = varNodeId,
+            dataType = PluginValueType.NUMBER.id // 'state' variable is enum, not number
+        )
+        assertFalse(badEdgeRes.accepted)
+        assertTrue(badEdgeRes.rejectionReason?.contains("mismatch", ignoreCase = true) == true)
+
+        // 6. Graph depth & node count ceiling enforced
+        val tightProfile = HostCompatibilityProfile(quotas = com.selfcarehero.nativeapp.plugins.PluginQuotas(maxNodeCount = sess.draft.document.nodes.size, maxGraphDepth = 2))
+        val overQuota = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(sess, containerPal, hostProfile = tightProfile)
+        assertFalse(overQuota.accepted)
+        assertTrue(overQuota.rejectionReason?.contains("limit", ignoreCase = true) == true)
+    }
+
+    // 59. Phase 3c S8 Live Compatibility Checker all 12 metrics & fail-closed on unsupported host projections/commands
+    @Test
+    fun `59 live compatibility checker surfaces all metrics and fails closed on host projections commands bad slots and bad nodes`() {
+        val baseDraft = PluginVisualBuilderEngine.syncAuthoritativeDraftModel(PluginVisualEditorEngine.createDefaultDraft())
+        val validCompat = PluginVisualBuilderEngine.evaluateCompatibility(baseDraft)
+        assertTrue(validCompat.valid)
+        assertTrue(validCompat.blockingErrors.isEmpty())
+        assertTrue(validCompat.accessibilityPassed)
+        assertTrue(validCompat.nodeCount == 4 && validCompat.maxNodeCount == 100)
+        assertTrue(validCompat.storageQuotaBytes == 65_536 && validCompat.packageQuotaBytes == 262_144)
+        assertTrue(validCompat.previewSupport.contains("UNAVAILABLE IN PREVIEW"))
+        assertTrue(validCompat.nativeSupport.contains("approved.plugin.detail"))
+
+        val unsafeDraft = baseDraft.copy(
+            requestedCapabilities = baseDraft.requestedCapabilities + "host.read.today_summary",
+            routes = listOf(BuilderRouteDef("bad_r", "plugin://other.ns/x", "s", "home.card")),
+            hostContributions = listOf(
+                BuilderHostContributionDecl(
+                    slotId = "home.card",
+                    label = "Home Projection",
+                    requestedProjection = "TodaySummaryProjection",
+                    requestedCommand = "host.navigate.approved_slot"
+                )
+            ),
+            assets = listOf(BuilderAssetRef("assets/chime.mp3", "audio/mpeg", 1024)),
+            document = baseDraft.document.copy(
+                nodes = baseDraft.document.nodes.map {
+                    if (it.nodeId == "form_checkin") it.copy(minTouchTargetDp = 36) else it
+                }
+            )
+        )
+        val unsafeCompat = PluginVisualBuilderEngine.evaluateCompatibility(unsafeDraft)
+        assertFalse(unsafeCompat.valid)
+        assertFalse(unsafeCompat.accessibilityPassed)
+        assertTrue(unsafeCompat.deniedCapabilities.contains("host.read.today_summary"))
+        assertTrue(unsafeCompat.hostProjectionsRequested.contains("TodaySummaryProjection"))
+        assertTrue(unsafeCompat.hostCommandsRequested.contains("host.navigate.approved_slot"))
+        assertEquals(1024, unsafeCompat.assetBytes)
+        assertTrue(unsafeCompat.blockingErrors.any { it.code == "UNSUPPORTED_SLOT" })
+        assertTrue(unsafeCompat.blockingErrors.any { it.code == "UNSUPPORTED_HOST_CONTRIBUTION" })
+        assertTrue(unsafeCompat.blockingErrors.any { it.code == "HOST_DATA_ACCESS_DENIED" })
+        assertTrue(unsafeCompat.blockingErrors.any { it.code == "HOST_COMMAND_DENIED" })
+        assertTrue(unsafeCompat.blockingErrors.any { it.code == "UNSUPPORTED_ASSET_TYPE" })
+        assertTrue(unsafeCompat.blockingErrors.any { it.code == "ACCESSIBILITY_VIOLATION" })
+    }
+
+    // 60. Phase 3c S8 Schema/Catalog Property Form Inspector Generation & Validated Apply
+    @Test
+    fun `60 property form specs derive from node catalog and validate accessibility theme tokens and required titles`() {
+        val sess = PluginVisualEditorEngine.startSession()
+        val formNode = sess.draft.document.nodes.first { it.nodeId == "form_checkin" }
+        val specs = PluginVisualBuilderEngine.buildPropertySpecsForNode(sess.draft, formNode)
+        val keys = specs.map { it.key }.toSet()
+        assertTrue(keys.containsAll(setOf("title", "body", "themeToken", "accessibilityLabel", "minTouchTargetDp", "actionLabel", "recordCollection", "emptyStateMessage")))
+
+        val invalidNode = formNode.copy(title = "", minTouchTargetDp = 40, recordCollection = "")
+        val badSpecs = PluginVisualBuilderEngine.buildPropertySpecsForNode(sess.draft, invalidNode)
+        assertNotNull(badSpecs.first { it.key == "title" }.validationError)
+        assertNotNull(badSpecs.first { it.key == "minTouchTargetDp" }.validationError)
+        assertNotNull(badSpecs.first { it.key == "recordCollection" }.validationError)
+
+        val applied = PluginVisualBuilderEngine.applyPropertyValues(
+            formNode,
+            mapOf(
+                "title" to "Evening Calm Check-in",
+                "themeToken" to "secondary",
+                "minTouchTargetDp" to "52",
+                "actionLabel" to "Record Calm State"
+            )
+        )
+        assertEquals("Evening Calm Check-in", applied.title)
+        assertEquals("secondary", applied.themeToken)
+        assertEquals(52, applied.minTouchTargetDp)
+        assertEquals("Record Calm State", applied.actionLabel)
+
+        val updatedSess = PluginVisualEditorEngine.updateNode(sess, applied)
+        assertTrue(updatedSess.draft.requestedCapabilities.contains(PluginCapability.PLUGIN_THEME_TOKENS.id))
+    }
+
+    // 61. Phase 3c .bloomdraft.json Bidirectional Load/Export Preserving Active Studio Draft on Rejection
+    @Test
+    fun `61 bloomdraft load export supports round trip stale context warning and preserves existing draft on invalid load`() {
+        val original = PluginVisualEditorEngine.startSession()
+        val edited = PluginVisualBuilderEngine.applyPropertyValues(
+            original.draft.document.nodes.first { it.nodeId == "card_header" },
+            mapOf("title" to "Custom Calm Builder Card")
+        )
+        val editedSess = PluginVisualEditorEngine.updateNode(original, edited)
+
+        val exportedJson = PluginVisualBuilderEngine.exportDraftAsBloomDraftJson(editedSess.draft)
+        val loaded = PluginVisualBuilderEngine.loadBloomDraftJsonIntoEditor(exportedJson)
+        assertTrue("Valid exported .bloomdraft.json must reload cleanly: ${loaded.rejectionReason}", loaded.accepted)
+        assertNull(loaded.contextVersionWarning)
+        assertEquals(PluginVisualBuilderEngine.LOCAL_DRAFT_TRUST_BANNER, loaded.session!!.draft.trustLabel)
+        assertEquals("Custom Calm Builder Card", loaded.session!!.draft.document.nodes.first { it.nodeId == "card_header" }.title)
+
+        // Stale contextVersion warns clearly while allowing valid draft editing
+        val staleJson = exportedJson.replace(PluginDraftImporter.currentContextVersion(), "3.3.0/api-1")
+        val staleLoaded = PluginVisualBuilderEngine.loadBloomDraftJsonIntoEditor(staleJson)
+        assertTrue(staleLoaded.accepted)
+        assertNotNull(staleLoaded.contextVersionWarning)
+
+        // Malformed, duplicate JSON keys, path traversal, binary asset, & network URL all reject cleanly with null session
+        val badInputs = listOf(
+            "{not_json",
+            """{"draftFormat":1,"draftFormat":1,"contextVersion":"3.5.0/api-1","files":[]}""",
+            """{"draftFormat":1,"contextVersion":"3.5.0/api-1","files":[{"path":"../evil.json","content":"{}"}]}""",
+            """{"draftFormat":1,"contextVersion":"3.5.0/api-1","files":[{"path":"assets/icon.png","content":"png"},{"path":"manifest.json","content":"{}"},{"path":"document.json","content":"{}"}]}"""
+        )
+        badInputs.forEach { bad ->
+            val rej = PluginVisualBuilderEngine.loadBloomDraftJsonIntoEditor(bad)
+            assertFalse(rej.accepted)
+            assertNull(rej.session)
+            assertFalse(rej.issues.isEmpty())
+        }
+    }
+
+    // 62. Phase 3c 10-Gate Pre-Export Pipeline, Local Invalid Draft Save, & Identical Round-Trip Re-Import
+    @Test
+    fun `62 pre-export 10-gate pipeline blocks invalid packages allows saving broken local drafts and exports verifiable ZIP`() {
+        val sess = PluginVisualEditorEngine.startSession()
+        val brokenDraft = sess.draft.copy(
+            document = sess.draft.document.copy(
+                nodes = sess.draft.document.nodes.map {
+                    if (it.nodeId == "form_checkin") it.copy(minTouchTargetDp = 32) else it
+                }
+            )
+        )
+        val failedGates = PluginVisualBuilderEngine.evaluatePreExportGates(brokenDraft)
+        assertFalse(failedGates.allPassed)
+        assertEquals(10, failedGates.gates.size)
+        assertFalse(failedGates.gates.first { it.gateNumber == 6 }.passed) // Accessibility gate blocked
+        assertTrue(failedGates.finalizedEntries.isEmpty())
+
+        // Invalid local draft MAY still be saved offline to recover/correct later
+        val tempDir = Files.createTempDirectory("cairn_draft_persist_").toFile()
+        try {
+            val store = IsolatedPluginStore(tempDir)
+            store.saveEditorDraft(brokenDraft)
+            val saved = store.listEditorDrafts()
+            assertEquals(1, saved.size)
+            assertEquals(32, saved.first().document.nodes.first { it.nodeId == "form_checkin" }.minTouchTargetDp)
+
+            // Valid 10-gate draft passes all 10 gates, produces verified checksums, and re-imports identically
+            val validGates = PluginVisualBuilderEngine.evaluatePreExportGates(sess.draft)
+            assertTrue("Expected all 10 gates to pass: ${validGates.gates.filter { !it.passed }}", validGates.allPassed)
+            assertEquals(10, validGates.gates.size)
+            assertTrue(validGates.manifestSha256.length == 64)
+
+            val zipBytes = PluginImporter.writeDeterministicZip(validGates.finalizedEntries)
+            val reimportStore = IsolatedPluginStore(File(tempDir, "reimport"))
+            val (rec, rep) = PluginImporter.importZipIntoStore(reimportStore, zipBytes)
+            assertTrue("Exported .bloomplugin must re-import cleanly: ${rep.issues}", rep.valid)
+            assertNotNull(rec)
+            assertEquals(validGates.manifestSha256, rep.manifestSha256)
+            assertEquals(PluginVisualEditorEngine.compileDraftToManifestAndDoc(sess.draft).second, rep.document)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    // 63. Phase 3c/4 S9 Export Context reflects Visual Builder v1 & Phase 4 Tier 2 AVAILABLE while keeping Tiers 3-5 NOT SUPPORTED
+    @Test
+    fun `63 export context reports Visual Builder v1 and Phase 4 Tier 2 AVAILABLE while keeping Tiers 3 to 5 NOT SUPPORTED`() {
+        val preview = PluginExportContextGenerator.generate(
+            options = ExportContextOptions(generationDateIso = "2026-12-07")
+        )
+        val md = preview.markdownContent
+        assertTrue(preview.redactionPassed)
+        assertTrue(
+            PluginAvailabilityRegistry.wantedFeatures.any {
+                it.feature.contains("Visual builder v1") && it.status.startsWith("AVAILABLE")
+            }
+        )
+        assertTrue(md.contains("`container`"))
+        assertTrue(md.contains("`navigate_route`"))
+        assertTrue(md.contains("## 18. Known Limitations and Changelog") && md.contains("Phase 3c") && md.contains("Phase 4"))
+        assertTrue(md.contains("NOT SUPPORTED (PLANNED Phase 5)"))
+        assertTrue(md.contains("NOT SUPPORTED (PLANNED Phase 6"))
+    }
+
+    // 65. Phase 4a Tier-2 Quotas vs Tier-1 Regression Rejection
+    @Test
+    fun `65 tier 2 quotas allow 2 MiB state and 64 files while strict Tier 1 regression limits still reject excess`() {
+        val profile = HostCompatibilityProfile()
+        val q1 = profile.quotasForTier(1)
+        val q2 = profile.quotasForTier(2)
+        assertEquals(65_536, q1.maxInstanceStateBytes)
+        assertEquals(500, q1.maxRecordsPerCollection)
+        assertEquals(32, q1.maxFileCount)
+        assertEquals(262_144, q1.maxPackageBytes)
+
+        assertEquals(2_097_152, q2.maxInstanceStateBytes)
+        assertEquals(5_000, q2.maxRecordsPerCollection)
+        assertEquals(64, q2.maxFileCount)
+        assertEquals(1_048_576, q2.maxPackageBytes)
+
+        val tempDir = Files.createTempDirectory("cairn_t2_quota_").toFile()
+        try {
+            val store = IsolatedPluginStore(tempDir)
+            val hugeRecords = (1..510).map { i ->
+                PluginRecordItem(
+                    id = "rec_$i",
+                    pluginId = "org.cairn.test.t1",
+                    schemaVersion = 1,
+                    summary = "item $i",
+                    createdAt = "2026-12-07T08:00:00Z",
+                    updatedAt = "2026-12-07T08:00:00Z",
+                    idempotencyKey = "k_$i"
+                )
+            }
+            val t1OverLimit = PluginInstanceState(
+                pluginId = "org.cairn.test.t1",
+                installationId = "inst_1",
+                records = mapOf("items" to hugeRecords)
+            )
+            assertTrue(store.saveInstanceState(t1OverLimit, profile, tierOverride = 1).isFailure)
+
+            val t2Ok = t1OverLimit.copy(pluginId = "org.cairn.test.t2")
+            assertTrue(store.saveInstanceState(t2Ok, profile, tierOverride = 2).isSuccess)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    // 66. Phase 4a Multi-Screen Route Stack Navigation & Validation
+    @Test
+    fun `66 multi screen navigation pushes and pops isolated routeStack and rejects undeclared or Tier 1 routes`() {
+        val manifest = Tier2ReferencePluginFactory.psychoCyberneticsManifest()
+        val doc = Tier2ReferencePluginFactory.psychoCyberneticsDocument()
+        val caps = manifest.requestedCapabilities.toSet()
+        var state = PluginInstanceState(manifest.pluginId, "inst_nav", activeRouteId = "overview")
+
+        // Render overview first -> navigates to belief_audit
+        val r0 = PluginInterpreter.render(manifest, doc, state, caps)
+        assertTrue(r0.ok)
+        assertEquals("overview", r0.activeRouteId)
+        assertTrue(r0.visibleNodes.all { it.node.routeId == "overview" })
+
+        val nav1 = PluginInterpreter.executeAction(
+            manifest, doc, state, caps, "nav_pc_belief", emptyMap(),
+            PluginActionExecutionContext(manifest.pluginId, "inst_nav", 1, PluginCapability.PLUGIN_LOCAL_COMPUTATION.id, "nav_1", 1_765_000_000_000L)
+        )
+        assertEquals("applied", nav1.status)
+        state = nav1.nextState
+        assertEquals("belief_audit", state.activeRouteId)
+        assertEquals(listOf("overview"), state.routeStack)
+
+        val r1 = PluginInterpreter.render(manifest, doc, state, caps)
+        assertTrue(r1.visibleNodes.all { it.node.routeId == "belief_audit" })
+
+        // Backstack pop restores overview cleanly
+        val backed = PluginInterpreter.navigateBack(state, doc, 1_765_000_001_000L)
+        assertEquals("overview", backed.nextState.activeRouteId)
+        assertTrue(backed.nextState.routeStack.isEmpty())
+
+        // Undeclared route is rejected
+        val badNav = PluginInterpreter.executeAction(
+            manifest, doc, state, caps, "nav_pc_belief", mapOf("targetRouteId" to "nonexistent_route"),
+            PluginActionExecutionContext(manifest.pluginId, "inst_nav", 1, PluginCapability.PLUGIN_LOCAL_COMPUTATION.id, "nav_bad", 1_765_000_002_000L)
+        )
+        assertEquals("rejected", badNav.status)
+
+        // Tier-1 package with multiple routes must fail validation cleanly
+        val badT1Manifest = manifest.copy(tier = 1, storage = manifest.storage.copy(quotaBytes = 65_536))
+        val badT1Entries = buildValidEntries(badT1Manifest, doc)
+        val rep = PluginPackageValidator.validateEntries(badT1Entries)
+        assertFalse(rep.valid)
+        assertTrue(rep.issues.any { it.code == "INVALID_ROUTE" })
+    }
+
+    // 67. Phase 4a Local Filtered Search (Keyword, PARA, Tags, Favorites, Drafts, Archived)
+    @Test
+    fun `67 Tier 2 search engine filters deterministically by keyword PARA tag favorite draft and archive flags`() {
+        val collections = mapOf(
+            "notes" to listOf(
+                PluginRecordItem(
+                    id = "n1",
+                    pluginId = "org.cairn.second-brain",
+                    schemaVersion = 1,
+                    fields = mapOf("title" to "Zettelkasten Flow", "para_category" to "Resource", "body" to "Connect atomic ideas [[Evergreen]]"),
+                    summary = "Zettelkasten Flow",
+                    createdAt = "2026-12-07T08:00:00Z",
+                    updatedAt = "2026-12-07T09:00:00Z",
+                    idempotencyKey = "k1",
+                    tags = listOf("pkm", "learning"),
+                    isFavorite = true
+                ),
+                PluginRecordItem(
+                    id = "n2",
+                    pluginId = "org.cairn.second-brain",
+                    schemaVersion = 1,
+                    fields = mapOf("title" to "Sprint Draft", "para_category" to "Project", "body" to "Finish design review"),
+                    summary = "Sprint Draft",
+                    createdAt = "2026-12-07T08:00:00Z",
+                    updatedAt = "2026-12-07T08:30:00Z",
+                    idempotencyKey = "k2",
+                    tags = listOf("work"),
+                    isDraft = true
+                ),
+                PluginRecordItem(
+                    id = "n3",
+                    pluginId = "org.cairn.second-brain",
+                    schemaVersion = 1,
+                    fields = mapOf("title" to "Old Archive", "para_category" to "Archive", "body" to "Zettelkasten legacy"),
+                    summary = "Old Archive",
+                    createdAt = "2026-12-06T08:00:00Z",
+                    updatedAt = "2026-12-06T08:00:00Z",
+                    idempotencyKey = "k3",
+                    isArchived = true
+                )
+            )
+        )
+
+        val keywordHits = PluginTier2SearchEngine.searchRecords(collections, SearchQueryOptions(queryText = "Zettelkasten"))
+        assertEquals(listOf("n1"), keywordHits.map { it.record.id }) // excludes archived by default
+
+        val withArchive = PluginTier2SearchEngine.searchRecords(collections, SearchQueryOptions(queryText = "Zettelkasten", includeArchived = true))
+        assertEquals(setOf("n1", "n3"), withArchive.map { it.record.id }.toSet())
+
+        val draftsOnly = PluginTier2SearchEngine.searchRecords(collections, SearchQueryOptions(draftsOnly = true))
+        assertEquals(listOf("n2"), draftsOnly.map { it.record.id })
+
+        val favTagPara = PluginTier2SearchEngine.searchRecords(
+            collections,
+            SearchQueryOptions(paraFilter = "Resource", tagFilter = "learning", favoritesOnly = true)
+        )
+        assertEquals(listOf("n1"), favTagPara.map { it.record.id })
+    }
+
+    // 68. Phase 4a/4c [[WikiLink]] Parsing, Backlinks & Dangling Note Creation
+    @Test
+    fun `68 wikilink engine indexes backlinks surfaces dangling targets safely and resolves after Create Note`() {
+        val manifest = Tier2ReferencePluginFactory.secondBrainManifest()
+        val doc = Tier2ReferencePluginFactory.secondBrainDocument()
+        val caps = manifest.requestedCapabilities.toSet()
+
+        val sourceNote = PluginRecordItem(
+            id = "rec_source",
+            pluginId = manifest.pluginId,
+            schemaVersion = 1,
+            fields = mapOf(
+                "title" to "Atomic Note One",
+                "para_category" to "Resource",
+                "body" to "Links to [[Missing Target]] and [[Atomic Note Two|Alias]]"
+            ),
+            summary = "Atomic Note One",
+            createdAt = "2026-12-07T08:00:00Z",
+            updatedAt = "2026-12-07T08:00:00Z",
+            idempotencyKey = "wl_1"
+        )
+        val noteTwo = PluginRecordItem(
+            id = "rec_two",
+            pluginId = manifest.pluginId,
+            schemaVersion = 1,
+            fields = mapOf("title" to "Atomic Note Two", "para_category" to "Area", "body" to "Existing target"),
+            summary = "Atomic Note Two",
+            createdAt = "2026-12-07T08:00:00Z",
+            updatedAt = "2026-12-07T08:00:00Z",
+            idempotencyKey = "wl_2"
+        )
+        val initialIdx = PluginWikiLinkEngine.buildIndex(listOf(sourceNote, noteTwo))
+        assertEquals(1, initialIdx.backlinksByRecordId["rec_two"]?.size)
+        assertEquals(1, initialIdx.danglingLinks.size)
+        assertEquals("Missing Target", initialIdx.danglingLinks.first().targetTitle)
+
+        // Create dangling note safely via PluginInterpreter WIKILINK_INDEX action
+        val created = PluginInterpreter.executeAction(
+            manifest = manifest,
+            document = doc,
+            currentState = PluginInstanceState(manifest.pluginId, "inst_sb", activeRouteId = "notes", records = mapOf("notes" to listOf(sourceNote, noteTwo))),
+            approvedCapabilities = caps,
+            nodeId = "wikilinks_notes",
+            formInputs = mapOf("create_title" to "Missing Target", "para_category" to "Resource"),
+            context = PluginActionExecutionContext(manifest.pluginId, "inst_sb", 1, PluginCapability.PLUGIN_STORAGE.id, "wl_create_1", 1_765_000_005_000L)
+        )
+        assertEquals("applied", created.status)
+        val resolvedIdx = PluginWikiLinkEngine.buildIndex(created.nextState.records["notes"].orEmpty())
+        assertTrue(resolvedIdx.danglingLinks.isEmpty())
+    }
+
+    // 69. Phase 4a/4c Deterministic 9-Step Non-AI Distiller & localAiAssist UNAVAILABLE
+    @Test
+    fun `69 deterministic rule distiller runs all 9 steps with zero AI notice while localAiAssist stays UNAVAILABLE_NEEDS_DECISION`() {
+        val sample = """
+            # Weekly Review
+            - Finished deep focus sprint cleanly
+            1. Keep mornings free of email
+            Todo: Draft outline for [[Evergreen Synthesis]]
+            What slowed momentum after noon?
+            Unstructured context line kept verbatim.
+        """.trimIndent()
+        val res = DeterministicRuleDistiller.distill(sample)
+        assertEquals(DeterministicRuleDistiller.NON_AI_NOTICE, res.noticeBanner)
+        assertEquals(listOf("Weekly Review"), res.headings)
+        assertTrue(res.bullets.size >= 2)
+        assertEquals(listOf("Todo: Draft outline for [[Evergreen Synthesis]]"), res.nextActions)
+        assertEquals(listOf("What slowed momentum after noon?"), res.openQuestions)
+        assertEquals(listOf("Evergreen Synthesis"), res.wikiLinks)
+        assertTrue(res.preservedSourceLines.contains("Unstructured context line kept verbatim."))
+        assertTrue(res.structuredMarkdown.contains(DeterministicRuleDistiller.NON_AI_NOTICE))
+
+        val profile = HostCompatibilityProfile()
+        assertEquals("UNAVAILABLE_NEEDS_DECISION", profile.localAiAssistStatus)
+    }
+
+    // 70. Phase 4a/4b Bounded TIMER_COUNTDOWN Validator Rules & Zero System Alarms
+    @Test
+    fun `70 bounded countdown timer validates 1 to 30 min rejects out-of-range with QUOTA_EXCEEDED and forbids alarms`() {
+        val manifest = Tier2ReferencePluginFactory.psychoCyberneticsManifest()
+        val baseDoc = Tier2ReferencePluginFactory.psychoCyberneticsDocument()
+        assertTrue(PluginPackageValidator.validateEntries(Tier2ReferencePluginFactory.buildPsychoCyberneticsPackageEntries()).valid)
+
+        val badZeroTimerDoc = baseDoc.copy(
+            nodes = baseDoc.nodes.map { if (it.nodeId == "timer_theater") it.copy(timerMinutes = 0) else it }
+        )
+        val badZeroRep = PluginPackageValidator.validateEntries(buildValidEntries(manifest, badZeroTimerDoc))
+        assertFalse(badZeroRep.valid)
+        assertTrue(badZeroRep.issues.any { it.code == "QUOTA_EXCEEDED" })
+
+        val badLongTimerDoc = baseDoc.copy(
+            nodes = baseDoc.nodes.map { if (it.nodeId == "timer_theater") it.copy(timerMinutes = 31) else it }
+        )
+        val badLongRep = PluginPackageValidator.validateEntries(buildValidEntries(manifest, badLongTimerDoc))
+        assertFalse(badLongRep.valid)
+        assertTrue(badLongRep.issues.any { it.code == "QUOTA_EXCEEDED" })
+        assertFalse(manifest.alarmsAllowed)
+        assertFalse(manifest.notificationsAllowed)
+        assertFalse(manifest.backgroundWorkAllowed)
+    }
+
+    // 71. Phase 4b Psycho-Cybernetics Conformance Suite & Bundled Asset Parity
+    @Test
+    fun `71 psycho-cybernetics package passes validation S10 conformance suite and non-clinical checks`() {
+        val entries = Tier2ReferencePluginFactory.buildPsychoCyberneticsPackageEntries()
+        val rep = PluginPackageValidator.validateEntries(entries)
+        assertTrue("Psycho-Cybernetics failed validation: ${rep.issues}", rep.valid)
+        assertEquals(2, rep.manifest?.tier)
+
+        val tempDir = Files.createTempDirectory("cairn_pc_s10_").toFile()
+        try {
+            val s10 = PluginTestRunner.runSuiteFromPackageEntries(entries, tempDir)
+            assertTrue("Psycho-Cybernetics S10 checks failed: ${s10.results}", s10.passed)
+            assertEquals(0, s10.hostRecordsDelta)
+            assertEquals(0, s10.networkCallsMade)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+
+        val assetZip = File(resolveNativeAppDir(), "src/main/assets/sample_plugins/psycho-cybernetics.bloomplugin")
+        if (assetZip.exists()) {
+            val zipEntries = PluginArchiveValidator.validateZipArchive(assetZip.readBytes(), HostCompatibilityProfile()).getOrThrow()
+            assertTrue(PluginPackageValidator.validateEntries(zipEntries).valid)
+        }
+    }
+
+    // 72. Phase 4c Second Brain Notes Conformance Suite & Bundled Asset Parity
+    @Test
+    fun `72 second-brain package passes validation S10 conformance suite and non-AI distiller rules`() {
+        val entries = Tier2ReferencePluginFactory.buildSecondBrainPackageEntries()
+        val rep = PluginPackageValidator.validateEntries(entries)
+        assertTrue("Second Brain failed validation: ${rep.issues}", rep.valid)
+        assertEquals(2, rep.manifest?.tier)
+
+        val tempDir = Files.createTempDirectory("cairn_sb_s10_").toFile()
+        try {
+            val s10 = PluginTestRunner.runSuiteFromPackageEntries(entries, tempDir)
+            assertTrue("Second Brain S10 checks failed: ${s10.results}", s10.passed)
+            assertEquals(0, s10.hostRecordsDelta)
+            assertEquals(0, s10.networkCallsMade)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+
+        val assetZip = File(resolveNativeAppDir(), "src/main/assets/sample_plugins/second-brain.bloomplugin")
+        if (assetZip.exists()) {
+            val zipEntries = PluginArchiveValidator.validateZipArchive(assetZip.readBytes(), HostCompatibilityProfile()).getOrThrow()
+            assertTrue(PluginPackageValidator.validateEntries(zipEntries).valid)
+        }
+    }
+
+    // 73. Phase 4d Journal Hub Conformance Suite & Export Context Isolation
+    @Test
+    fun `73 journal-hub package passes validation S10 conformance suite and remains isolated from Export Context`() {
+        val entries = Tier2ReferencePluginFactory.buildJournalHubPackageEntries()
+        val rep = PluginPackageValidator.validateEntries(entries)
+        assertTrue("Journal Hub failed validation: ${rep.issues}", rep.valid)
+        assertEquals(2, rep.manifest?.tier)
+
+        val tempDir = Files.createTempDirectory("cairn_jh_s10_").toFile()
+        try {
+            val s10 = PluginTestRunner.runSuiteFromPackageEntries(entries, tempDir)
+            assertTrue("Journal Hub S10 checks failed: ${s10.results}", s10.passed)
+            assertEquals(0, s10.hostRecordsDelta)
+            assertEquals(0, s10.networkCallsMade)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+
+        val secretJournalBody = "PRIVATE_JOURNAL_ENTRY_SHOULD_NEVER_EXPORT_9412"
+        val preview = PluginExportContextGenerator.generate(
+            options = ExportContextOptions(generationDateIso = "2026-12-07"),
+            knownSensitiveMarkers = listOf(secretJournalBody)
+        )
+        assertTrue(preview.redactionPassed)
+        assertFalse(preview.markdownContent.contains(secretJournalBody))
+
+        val assetZip = File(resolveNativeAppDir(), "src/main/assets/sample_plugins/journal-hub.bloomplugin")
+        if (assetZip.exists()) {
+            val zipEntries = PluginArchiveValidator.validateZipArchive(assetZip.readBytes(), HostCompatibilityProfile()).getOrThrow()
+            assertTrue(PluginPackageValidator.validateEntries(zipEntries).valid)
+        }
+    }
+
+    // 74. Phase 4 Visual Builder Tier-2 Starter Templates & 10-Gate Pre-Export Pipeline
+    @Test
+    fun `74 visual builder compiles all 3 Tier 2 starter templates through 10 pre-export gates with preview UNAVAILABLE`() {
+        val t2Templates = Tier2ReferencePluginFactory.starterTemplatesForTier2()
+        assertEquals(3, t2Templates.size)
+
+        t2Templates.forEach { tpl ->
+            val synced = PluginVisualBuilderEngine.syncAuthoritativeDraftModel(tpl.draft)
+            val compat = PluginVisualBuilderEngine.evaluateCompatibility(synced)
+            assertTrue("Template ${tpl.title} compat failed: ${compat.blockingErrors}", compat.valid)
+            assertTrue("Template ${tpl.title} preview disclaimer missing", compat.previewSupport.contains("UNAVAILABLE IN PREVIEW"))
+
+            val gates = PluginVisualBuilderEngine.evaluatePreExportGates(synced)
+            assertTrue("Template ${tpl.title} gates failed: ${gates.gates.filter { !it.passed }}", gates.allPassed)
+            assertTrue(gates.finalizedEntries.isNotEmpty())
+        }
+    }
+
+    // 75. Phase 4 Context Pack Regeneration & Digest Consistency
+    @Test
+    fun `75 context pack docs match live PluginContextPackGenerator and Phase 4 catalog`() {
+        val generated = PluginContextPackGenerator.generateFilesMap()
+        assertTrue(generated["HOST_COMPATIBILITY_PROFILE.json"]!!.contains("PHASE_4_TIER2_BIG_HUBS_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER"))
+        assertTrue(generated["GRAPH_NODE_CATALOG.json"]!!.contains("distill_note"))
+        assertTrue(generated["GRAPH_NODE_CATALOG.json"]!!.contains("wikilink_index"))
+        assertTrue(generated["STORAGE_CONTRACT.md"]!!.contains("2097152"))
+    }
+
+    // 76. Phase 4 Tier-2 .bloomdraft.json Import & Strict Tier-1 Over-File Rejection
+    @Test
+    fun `76 draft importer accepts Tier 2 drafts up to 64 files while still rejecting over-32-file Tier 1 or unmarked drafts`() {
+        // Explicit Tier 2 manifest allows 40 files (< 64)
+        val t2Manifest = Tier2ReferencePluginFactory.secondBrainManifest()
+        val t2Doc = Tier2ReferencePluginFactory.secondBrainDocument()
+        val t2ExtraDocs = (1..36).map { AiDraftFileEntry("docs/note_$it.md", "# Note $it") }
+        val t2DraftJson = PluginPlatformJson.json.encodeToString(
+            AiDraftEnvelope.serializer(),
+            AiDraftEnvelope(
+                draftFormat = 1,
+                contextVersion = PluginDraftImporter.currentContextVersion(),
+                files = listOf(
+                    AiDraftFileEntry("manifest.json", PluginPlatformJson.json.encodeToString(PluginManifest.serializer(), t2Manifest)),
+                    AiDraftFileEntry("document.json", PluginPlatformJson.json.encodeToString(PluginDocument.serializer(), t2Doc))
+                ) + t2ExtraDocs
+            )
+        )
+        val t2Prev = PluginDraftImporter.validateDraftJson(t2DraftJson)
+        assertTrue("Tier 2 38-file draft should validate cleanly: ${t2Prev.issues}", t2Prev.valid)
+
+        // Unmarked / Tier 1 draft with 35 files must STILL fail TOO_MANY_FILES
+        val t1Manifest = t2Manifest.copy(tier = 1, storage = t2Manifest.storage.copy(quotaBytes = 65_536))
+        val t1DraftJson = PluginPlatformJson.json.encodeToString(
+            AiDraftEnvelope.serializer(),
+            AiDraftEnvelope(
+                draftFormat = 1,
+                contextVersion = PluginDraftImporter.currentContextVersion(),
+                files = listOf(
+                    AiDraftFileEntry("manifest.json", PluginPlatformJson.json.encodeToString(PluginManifest.serializer(), t1Manifest)),
+                    AiDraftFileEntry("document.json", "{}")
+                ) + (1..33).map { AiDraftFileEntry("docs/extra_$it.md", "# $it") }
+            )
+        )
+        val t1Prev = PluginDraftImporter.validateDraftJson(t1DraftJson)
+        assertFalse(t1Prev.valid)
+        assertTrue(t1Prev.issues.any { it.code == "TOO_MANY_FILES" })
     }
 }

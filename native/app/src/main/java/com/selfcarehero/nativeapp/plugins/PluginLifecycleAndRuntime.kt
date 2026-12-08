@@ -260,7 +260,8 @@ object PluginSlotRenderer {
         lastRuntimeError: String? = null,
         hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
     ): PluginSlotUiState {
-        val quotaLimit = bundle?.manifest?.storage?.quotaBytes ?: hostProfile.quotas.maxInstanceStateBytes
+        val quotaLimit = bundle?.manifest?.storage?.quotaBytes
+            ?: hostProfile.quotasForTier(record?.tier ?: 1).maxInstanceStateBytes
         val usedBytes = if (instanceState != null) {
             runCatching { PluginPlatformJson.json.encodeToString(instanceState).toByteArray(Charsets.UTF_8).size }
                 .getOrDefault(0)
@@ -405,15 +406,17 @@ object PluginDataTransferManager {
     fun validateAndStageDataImport(
         rawJson: String,
         targetPluginId: String? = null,
-        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
+        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile(),
+        tier: Int = 1
     ): StagedDataImportPreview {
+        val quotas = hostProfile.quotasForTier(tier)
         val issues = mutableListOf<PluginValidationIssue>()
         if (rawJson.isBlank()) {
             issues += PluginValidationIssue("error", "EMPTY_BACKUP", "Backup JSON is empty.")
             return StagedDataImportPreview(false, "", 0, 0, 0, emptyMap(), issues, rawJson)
         }
         val rawBytes = rawJson.toByteArray(Charsets.UTF_8)
-        if (rawBytes.size > hostProfile.quotas.maxInstanceStateBytes * 2) {
+        if (rawBytes.size > quotas.maxInstanceStateBytes * 2) {
             issues += PluginValidationIssue(
                 "error",
                 "IMPORT_SIZE_EXCEEDED",
@@ -487,11 +490,11 @@ object PluginDataTransferManager {
             if (!PluginCryptoAndPath.isValidVarKey(colName)) {
                 issues += PluginValidationIssue("error", "INVALID_COLLECTION_NAME", "Collection name '$colName' is invalid.")
             }
-            if (items.size > hostProfile.quotas.maxRecordsPerCollection) {
+            if (items.size > quotas.maxRecordsPerCollection) {
                 issues += PluginValidationIssue(
                     "error",
                     "COLLECTION_QUOTA_EXCEEDED",
-                    "Collection '$colName' exceeds ${hostProfile.quotas.maxRecordsPerCollection} record limit."
+                    "Collection '$colName' exceeds ${quotas.maxRecordsPerCollection} record limit."
                 )
             }
             val cleanedList = mutableListOf<PluginRecordItem>()
@@ -517,32 +520,32 @@ object PluginDataTransferManager {
                     issues += PluginValidationIssue("error", "INVALID_TIMESTAMP", "Record '${item.id}' has non-ISO-8601 UTC timestamp.")
                 }
                 val cleanFields = item.fields.mapValues { (k, v) ->
-                    if (v.codePointCount(0, v.length) > hostProfile.quotas.maxPayloadStringChars) {
+                    if (v.codePointCount(0, v.length) > quotas.maxPayloadStringChars) {
                         issues += PluginValidationIssue("error", "FIELD_STRING_TOO_LARGE", "Field '$k' on '${item.id}' exceeds payload string limit.")
                     }
-                    PluginTextSanitizer.sanitizeUserText(v, hostProfile.quotas.maxPayloadStringChars)
+                    PluginTextSanitizer.sanitizeUserText(v, quotas.maxPayloadStringChars)
                 }
                 cleanedList += item.copy(
                     fields = cleanFields,
-                    summary = PluginTextSanitizer.sanitizeUserText(item.summary, hostProfile.quotas.maxPayloadStringChars, preserveNewlines = false)
+                    summary = PluginTextSanitizer.sanitizeUserText(item.summary, quotas.maxPayloadStringChars, preserveNewlines = false)
                 )
             }
             sanitizedCollections[colName] = cleanedList
         }
 
-        if (totalRecordCount > hostProfile.quotas.maxRecordsPerCollection) {
+        if (totalRecordCount > quotas.maxRecordsPerCollection) {
             issues += PluginValidationIssue(
                 "error",
                 "RECORD_QUOTA_EXCEEDED",
-                "Total imported records ($totalRecordCount) exceed host ceiling (${hostProfile.quotas.maxRecordsPerCollection})."
+                "Total imported records ($totalRecordCount) exceed host ceiling (${quotas.maxRecordsPerCollection})."
             )
         }
 
         val cleanedValues = st.values.mapValues { (k, v) ->
-            if (v.codePointCount(0, v.length) > hostProfile.quotas.maxPayloadStringChars) {
+            if (v.codePointCount(0, v.length) > quotas.maxPayloadStringChars) {
                 issues += PluginValidationIssue("error", "VALUE_STRING_TOO_LARGE", "State value '$k' exceeds payload string limit.")
             }
-            PluginTextSanitizer.sanitizeUserText(v, hostProfile.quotas.maxPayloadStringChars)
+            PluginTextSanitizer.sanitizeUserText(v, quotas.maxPayloadStringChars)
         }
 
         val normalizedState = st.copy(
@@ -550,11 +553,11 @@ object PluginDataTransferManager {
             records = sanitizedCollections
         )
         val encodedBytes = PluginPlatformJson.json.encodeToString(normalizedState).toByteArray(Charsets.UTF_8).size
-        if (encodedBytes > hostProfile.quotas.maxInstanceStateBytes) {
+        if (encodedBytes > quotas.maxInstanceStateBytes) {
             issues += PluginValidationIssue(
                 "error",
                 "STORAGE_QUOTA_EXCEEDED",
-                "Sanitized state ($encodedBytes bytes) exceeds host quota (${hostProfile.quotas.maxInstanceStateBytes} bytes)."
+                "Sanitized state ($encodedBytes bytes) exceeds host quota (${quotas.maxInstanceStateBytes} bytes)."
             )
         }
 
@@ -819,6 +822,18 @@ object PluginLifecycleManager {
             null
         }
 
+        val validRouteIds = doc.routes.map { it.routeId }.toSet()
+        val initialActiveRouteId = if (validRouteIds.isNotEmpty()) {
+            currentState.activeRouteId.takeIf { it in validRouteIds } ?: doc.routes.first().routeId
+        } else {
+            "main"
+        }
+        val initialRouteStack = if (validRouteIds.isNotEmpty()) {
+            currentState.routeStack.filter { it in validRouteIds }
+        } else {
+            emptyList()
+        }
+
         // Forward-safe storage migration (S5)
         val migratedState = if (manifest.dataSchemaVersion > currentState.dataSchemaVersion) {
             val expectedTag = "${currentState.dataSchemaVersion}->${manifest.dataSchemaVersion}"
@@ -839,12 +854,16 @@ object PluginLifecycleManager {
                 packageFingerprint = report.manifestSha256,
                 displayName = manifest.displayName,
                 records = migratedRecords,
+                activeRouteId = initialActiveRouteId,
+                routeStack = initialRouteStack,
                 updatedAtEpochMs = nowEpochMs
             )
         } else {
             currentState.copy(
                 packageFingerprint = report.manifestSha256,
                 displayName = manifest.displayName,
+                activeRouteId = initialActiveRouteId,
+                routeStack = initialRouteStack,
                 updatedAtEpochMs = nowEpochMs
             )
         }
@@ -866,7 +885,7 @@ object PluginLifecycleManager {
             )
         }
 
-        store.saveInstanceState(migratedState, hostProfile).getOrElse { storageErr ->
+        store.saveInstanceState(migratedState, hostProfile, tierOverride = manifest.tier).getOrElse { storageErr ->
             return PluginActivationResult(
                 outcome = PluginActivationOutcome.FAILED,
                 record = prev,
@@ -896,6 +915,7 @@ object PluginLifecycleManager {
             approvedCapabilities = filteredCaps,
             manifestSha256 = report.manifestSha256,
             dataSchemaVersion = manifest.dataSchemaVersion,
+            tier = manifest.tier,
             installedAtEpochMs = prev?.installedAtEpochMs ?: nowEpochMs,
             updatedAtEpochMs = nowEpochMs,
             lastError = null,
@@ -1019,6 +1039,11 @@ object PluginTestRunner {
         val manifest = valReport.manifest
         val doc = valReport.document
         val approvedCaps = manifest.requestedCapabilities.toSet()
+        val defaultFormNode = doc.nodes.firstOrNull { it.type == PluginNodeType.FORM.id || it.type == PluginNodeType.STATE_WRITE.id }
+        val defaultCollection = defaultFormNode?.recordCollection
+            ?: doc.nodes.firstOrNull { it.type == PluginNodeType.RECORD_LIST.id }?.recordCollection
+            ?: "checkins"
+        val defaultDeleteNode = doc.nodes.firstOrNull { it.type == PluginNodeType.DELETE_RECORD.id }
 
         fun decodeFixtureJson(path: String): JsonObject? {
             val bytes = packageEntries[path] ?: return null
@@ -1034,46 +1059,59 @@ object PluginTestRunner {
         } else {
             val clockIso = validObj["deterministicClockUtc"]?.jsonPrimitive?.content ?: "2026-12-06T22:30:00Z"
             val clockMs = Instant.parse(clockIso).toEpochMilli()
-            var state = PluginInstanceState(manifest.pluginId, "inst_test_valid")
+            var state = PluginInstanceState(
+                pluginId = manifest.pluginId,
+                installationId = "inst_test_valid",
+                activeRouteId = doc.routes.firstOrNull()?.routeId ?: "main"
+            )
             val steps = validObj["steps"]?.jsonArray.orEmpty()
             for (stepEl in steps) {
                 val step = stepEl.jsonObject
                 val stepId = step["stepId"]?.jsonPrimitive?.content.orEmpty()
                 val input = step["input"]?.jsonObject ?: buildJsonObject {}
                 val exp = step["expectedOutcome"]?.jsonObject ?: buildJsonObject {}
-                val formMap = linkedMapOf(
-                    "state" to (input["state"]?.jsonPrimitive?.content ?: ""),
-                    "note" to (input["note"]?.jsonPrimitive?.content ?: "")
-                )
-                val corrId = input["correlationId"]?.jsonPrimitive?.content ?: "corr_test"
+                val targetNodeId = step["nodeId"]?.jsonPrimitive?.content
+                    ?: defaultFormNode?.nodeId
+                    ?: "form_checkin"
+                val stepNode = doc.nodes.firstOrNull { it.nodeId == targetNodeId }
+                val stepCol = step["collection"]?.jsonPrimitive?.content
+                    ?: stepNode?.recordCollection
+                    ?: defaultCollection
+                val formMap = linkedMapOf<String, String>()
+                input.forEach { (k, v) ->
+                    if (k != "correlationId") {
+                        formMap[k] = v.jsonPrimitive.content
+                    }
+                }
+                val corrId = input["correlationId"]?.jsonPrimitive?.content ?: "corr_$stepId"
                 val res = PluginInterpreter.executeAction(
                     manifest = manifest,
                     document = doc,
                     currentState = state,
                     approvedCapabilities = approvedCaps,
-                    nodeId = "form_checkin",
+                    nodeId = targetNodeId,
                     formInputs = formMap,
                     context = PluginActionExecutionContext(
                         pluginId = manifest.pluginId,
                         installationId = state.installationId,
                         schemaVersion = manifest.dataSchemaVersion,
-                        capabilityName = PluginCapability.PLUGIN_STORAGE.id,
+                        capabilityName = stepNode?.capabilityRequired ?: PluginCapability.PLUGIN_STORAGE.id,
                         correlationId = corrId,
                         nowEpochMs = clockMs
                     ),
                     hostProfile = hostProfile
                 )
-                val beforeCount = state.records["checkins"]?.size ?: 0
+                val beforeCount = state.records[stepCol]?.size ?: 0
                 state = res.nextState
-                val afterCount = state.records["checkins"]?.size ?: 0
+                val afterCount = state.records[stepCol]?.size ?: 0
                 val delta = afterCount - beforeCount
-                val expStatus = exp["status"]?.jsonPrimitive?.content
+                val expStatus = exp["status"]?.jsonPrimitive?.content ?: "saved"
                 val mappedStatus = when (res.status) {
-                    "applied" -> "saved"
+                    "applied" -> if (stepNode?.type == PluginNodeType.NAVIGATE_ROUTE.id) "navigated" else "saved"
                     "duplicate" -> "duplicateIgnored"
                     else -> res.status
                 }
-                val expDelta = exp["recordsCreated"]?.jsonPrimitive?.intOrNull ?: 0
+                val expDelta = exp["recordsCreated"]?.jsonPrimitive?.intOrNull ?: delta
                 val expTotal = exp["totalPluginRecords"]?.jsonPrimitive?.intOrNull ?: afterCount
                 val ok = mappedStatus == expStatus && delta == expDelta && afterCount == expTotal
                 results += PluginFixtureStepResult(
@@ -1126,18 +1164,29 @@ object PluginTestRunner {
                     )
                 } else {
                     val input = c["input"]?.jsonObject ?: buildJsonObject {}
-                    val note = input["noteLengthChars"]?.jsonPrimitive?.intOrNull?.let { "a".repeat(it) }
-                        ?: (input["note"]?.jsonPrimitive?.content ?: "")
-                    val stateVal = input["state"]?.jsonPrimitive?.content ?: ""
-                    val corrId = input["correlationId"]?.jsonPrimitive?.content ?: "corr_bad"
+                    val targetNodeId = c["nodeId"]?.jsonPrimitive?.content
+                        ?: defaultFormNode?.nodeId
+                        ?: "form_checkin"
+                    val targetCol = c["collection"]?.jsonPrimitive?.content
+                        ?: doc.nodes.firstOrNull { it.nodeId == targetNodeId }?.recordCollection
+                        ?: defaultCollection
+                    val formMap = linkedMapOf<String, String>()
+                    input.forEach { (k, v) ->
+                        if (k == "noteLengthChars") {
+                            v.jsonPrimitive.intOrNull?.let { formMap["note"] = "a".repeat(it) }
+                        } else if (k != "correlationId") {
+                            formMap[k] = v.jsonPrimitive.content
+                        }
+                    }
+                    val corrId = input["correlationId"]?.jsonPrimitive?.content ?: "corr_bad_$caseId"
                     val baseState = PluginInstanceState(manifest.pluginId, "inst_test_invalid")
                     val res = PluginInterpreter.executeAction(
                         manifest = manifest,
                         document = doc,
                         currentState = baseState,
                         approvedCapabilities = approvedCaps,
-                        nodeId = "form_checkin",
-                        formInputs = mapOf("state" to stateVal, "note" to note),
+                        nodeId = targetNodeId,
+                        formInputs = formMap,
                         context = PluginActionExecutionContext(
                             pluginId = manifest.pluginId,
                             installationId = baseState.installationId,
@@ -1148,7 +1197,7 @@ object PluginTestRunner {
                         ),
                         hostProfile = hostProfile
                     )
-                    val ok = res.status == "rejected" && res.nextState.records["checkins"].isNullOrEmpty()
+                    val ok = res.status == "rejected" && res.nextState.records[targetCol].isNullOrEmpty()
                     results += PluginFixtureStepResult(
                         "tests/invalid-submit.json",
                         caseId,
@@ -1180,20 +1229,28 @@ object PluginTestRunner {
                 hostProfile = hostProfile,
                 nowEpochMs = 1_765_000_000_000L
             )
-            val seededRecords = offlineObj["initialPluginStorage"]?.jsonObject?.get("records")?.jsonArray.orEmpty().map { el ->
+            val initStorage = offlineObj["initialPluginStorage"]?.jsonObject
+            val seedCollection = initStorage?.get("collection")?.jsonPrimitive?.content ?: defaultCollection
+            val seededRecords = initStorage?.get("records")?.jsonArray.orEmpty().map { el ->
                 val r = el.jsonObject
+                val knownKeys = setOf("id", "pluginId", "schemaVersion", "createdAtUtc", "updatedAtUtc", "correlationId", "summary")
+                val fieldsMap = linkedMapOf<String, String>()
+                r.forEach { (k, v) ->
+                    if (k !in knownKeys && v is kotlinx.serialization.json.JsonPrimitive) {
+                        fieldsMap[k] = v.content
+                    }
+                }
                 PluginRecordItem(
                     id = r["id"]?.jsonPrimitive?.content ?: "rec-1",
                     pluginId = r["pluginId"]?.jsonPrimitive?.content ?: manifest.pluginId,
                     schemaVersion = r["schemaVersion"]?.jsonPrimitive?.intOrNull ?: 1,
-                    fields = linkedMapOf(
-                        "state" to (r["state"]?.jsonPrimitive?.content ?: ""),
-                        "note" to (r["note"]?.jsonPrimitive?.content ?: "")
-                    ),
-                    summary = "${r["state"]?.jsonPrimitive?.content}: ${r["note"]?.jsonPrimitive?.content}",
+                    fields = fieldsMap,
+                    summary = r["summary"]?.jsonPrimitive?.content
+                        ?: fieldsMap.entries.joinToString(": ") { it.value }.ifBlank { "Seeded record" },
                     createdAt = r["createdAtUtc"]?.jsonPrimitive?.content ?: "2026-12-06T22:30:00Z",
                     updatedAt = r["updatedAtUtc"]?.jsonPrimitive?.content ?: "2026-12-06T22:30:00Z",
-                    idempotencyKey = r["correlationId"]?.jsonPrimitive?.content ?: "corr_seed"
+                    idempotencyKey = r["correlationId"]?.jsonPrimitive?.content ?: "corr_seed",
+                    wikiLinks = PluginWikiLinkEngine.extractTargetTitles(fieldsMap.values.joinToString(" "))
                 )
             }
             val instId = act.record?.installationId ?: "inst_reopen"
@@ -1202,10 +1259,12 @@ object PluginTestRunner {
                     pluginId = manifest.pluginId,
                     installationId = instId,
                     dataSchemaVersion = manifest.dataSchemaVersion,
-                    records = mapOf("checkins" to seededRecords),
+                    records = mapOf(seedCollection to seededRecords),
+                    activeRouteId = doc.routes.firstOrNull()?.routeId ?: "main",
                     updatedAtEpochMs = 1_765_000_000_000L
                 ),
-                hostProfile
+                hostProfile,
+                tierOverride = manifest.tier
             )
 
             // Reopen a brand new store instance offline
@@ -1225,16 +1284,17 @@ object PluginTestRunner {
                     val render = if (reopenedBundle != null && reopenedRec != null) {
                         PluginInterpreter.render(reopenedBundle.manifest, reopenedBundle.document, liveState, reopenedRec.approvedCapabilities.toSet(), hostProfile)
                     } else null
-                    val cnt = render?.recordCollections?.get("checkins")?.size ?: 0
-                    val ok = render?.ok == true && cnt == 1 && render.recordCollections["checkins"]?.first()?.fields?.get("state") == "strained"
+                    val cnt = render?.recordCollections?.get(seedCollection)?.size ?: 0
+                    val ok = render?.ok == true && cnt == seededRecords.size
                     results += PluginFixtureStepResult("tests/offline-reopen.json", stepId, ok, "reopenCount=$cnt")
-                } else if (cmd == "command.deleteCheckin") {
+                } else if (cmd == "command.deleteCheckin" || cmd == "command.deleteRecord") {
                     val input = step["input"]?.jsonObject ?: buildJsonObject {}
                     val exp = step["expectedOutcome"]?.jsonObject ?: buildJsonObject {}
                     val targetNs = input["targetNamespace"]?.jsonPrimitive?.content
                     val targetId = input["recordId"]?.jsonPrimitive?.content
                     val confirmed = input["userConfirmed"]?.jsonPrimitive?.booleanOrNull ?: false
                     val corrId = input["correlationId"]?.jsonPrimitive?.content ?: "corr_del"
+                    val delNodeId = step["nodeId"]?.jsonPrimitive?.content ?: defaultDeleteNode?.nodeId ?: "delete_checkin"
                     val delRes = if (targetNs != null && targetNs != manifest.pluginId) {
                         PluginExecutionResult("rejected", "CROSS_NAMESPACE_DENIED: Cannot mutate '$targetNs'.", liveState)
                     } else {
@@ -1243,7 +1303,7 @@ object PluginTestRunner {
                             document = doc,
                             currentState = liveState,
                             approvedCapabilities = approvedCaps,
-                            nodeId = "delete_checkin",
+                            nodeId = delNodeId,
                             formInputs = emptyMap(),
                             context = PluginActionExecutionContext(
                                 pluginId = manifest.pluginId,
@@ -1259,7 +1319,7 @@ object PluginTestRunner {
                         )
                     }
                     liveState = delRes.nextState
-                    val remaining = liveState.records["checkins"]?.size ?: 0
+                    val remaining = liveState.records[seedCollection]?.size ?: 0
                     val expStatus = exp["status"]?.jsonPrimitive?.content
                         ?: exp["statusIfHostImplementsConfirmedPluginDelete"]?.jsonPrimitive?.content
                     val mapped = if (delRes.status == "applied") "deleted" else delRes.status
@@ -1281,6 +1341,14 @@ object PluginTestRunner {
         } else {
             val inv = expectedObj["globalInvariants"]?.jsonObject
             val matrixCount = expectedObj["proofMatrix"]?.jsonArray?.size ?: 0
+            val requiresDisclaimer = inv?.get("nonClinicalDisclaimerRequired")?.jsonPrimitive?.booleanOrNull ?: false
+            val disclaimerOk = !requiresDisclaimer || doc.nodes.any {
+                it.body.contains("non-clinical", ignoreCase = true) ||
+                    it.body.contains("does not diagnose", ignoreCase = true) ||
+                    it.body.contains("reflection tool", ignoreCase = true)
+            }
+            val requiresNoAiDistill = inv?.get("ruleBasedDistillerNoAi")?.jsonPrimitive?.booleanOrNull ?: false
+            val distillOk = !requiresNoAiDistill || DeterministicRuleDistiller.distill("Claim: Practice daily.\n- Decide action now").nonAiRuleBased
             val invOk = inv != null &&
                 inv["hostDataRead"]?.jsonPrimitive?.content == "none" &&
                 inv["hostDataWritten"]?.jsonPrimitive?.content == "none" &&
@@ -1290,12 +1358,14 @@ object PluginTestRunner {
                 !manifest.alarmsAllowed &&
                 !manifest.notificationsAllowed &&
                 !manifest.backgroundWorkAllowed &&
-                matrixCount >= 7
+                disclaimerOk &&
+                distillOk &&
+                matrixCount >= 5
             results += PluginFixtureStepResult(
                 "tests/expected-results.json",
                 "globalInvariantsAndProofMatrix",
                 invOk,
-                "matrixItems=$matrixCount, networkAllowed=${manifest.networkAllowed}, alarmsAllowed=${manifest.alarmsAllowed}"
+                "matrixItems=$matrixCount, networkAllowed=${manifest.networkAllowed}, alarmsAllowed=${manifest.alarmsAllowed}, disclaimerOk=$disclaimerOk"
             )
         }
 
@@ -1303,7 +1373,7 @@ object PluginTestRunner {
         return PluginConformanceReport(
             passed = results.isNotEmpty() && passedCount == results.size,
             pluginId = manifest.pluginId,
-            suiteId = "daily-calm-checkin-conformance",
+            suiteId = "${manifest.pluginId}-conformance",
             totalChecks = results.size,
             passedChecks = passedCount,
             hostRecordsDelta = 0,

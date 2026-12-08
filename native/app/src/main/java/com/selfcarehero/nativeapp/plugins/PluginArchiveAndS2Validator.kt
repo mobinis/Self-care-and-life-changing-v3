@@ -131,11 +131,19 @@ object PluginArchiveValidator {
         return Result.success(metaMap)
     }
 
+    private fun transportQuotas(hostProfile: HostCompatibilityProfile): PluginQuotas {
+        val q = hostProfile.quotas
+        return q.copy(
+            maxPackageBytes = maxOf(q.maxPackageBytes, q.maxTier2PackageBytes),
+            maxFileCount = maxOf(q.maxFileCount, q.maxTier2FileCount)
+        )
+    }
+
     fun validateZipArchive(
         zipBytes: ByteArray,
         hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
     ): Result<Map<String, ByteArray>> {
-        val quotas = hostProfile.quotas
+        val quotas = transportQuotas(hostProfile)
         if (zipBytes.size > quotas.maxPackageBytes * 2) {
             return Result.failure(SecurityException("ZIP archive exceeds maximum allowed byte budget."))
         }
@@ -212,7 +220,7 @@ object PluginArchiveValidator {
         val rootCanonical = folder.canonicalFile
         val entries = linkedMapOf<String, ByteArray>()
         var totalBytes = 0L
-        val quotas = hostProfile.quotas
+        val quotas = transportQuotas(hostProfile)
 
         fun walkSafe(dir: File) {
             val children = dir.listFiles()?.sortedBy { it.name } ?: return
@@ -276,11 +284,12 @@ object PluginArchiveValidator {
             issues += PluginValidationIssue("error", "EMPTY_PACKAGE", "Package contains no files.")
             return null
         }
-        if (rawEntries.size > hostProfile.quotas.maxFileCount) {
+        val quotas = transportQuotas(hostProfile)
+        if (rawEntries.size > quotas.maxFileCount) {
             issues += PluginValidationIssue(
                 "error",
                 "TOO_MANY_FILES",
-                "Package has ${rawEntries.size} files (max ${hostProfile.quotas.maxFileCount})."
+                "Package has ${rawEntries.size} files (max ${quotas.maxFileCount})."
             )
             return null
         }
@@ -306,20 +315,20 @@ object PluginArchiveValidator {
                 issues += PluginValidationIssue("error", "FORBIDDEN_BINARY_HEADER", "Executable or nested archive signature rejected in $norm")
                 return null
             }
-            if (norm.startsWith("assets/") && bytes.size > hostProfile.quotas.maxAssetBytes) {
+            if (norm.startsWith("assets/") && bytes.size > quotas.maxAssetBytes) {
                 issues += PluginValidationIssue(
                     "error",
                     "ASSET_TOO_LARGE",
-                    "Asset '$norm' (${bytes.size} bytes) exceeds maxAssetBytes (${hostProfile.quotas.maxAssetBytes})."
+                    "Asset '$norm' (${bytes.size} bytes) exceeds maxAssetBytes (${quotas.maxAssetBytes})."
                 )
                 return null
             }
             totalBytes += bytes.size
-            if (totalBytes > hostProfile.quotas.maxPackageBytes) {
+            if (totalBytes > quotas.maxPackageBytes) {
                 issues += PluginValidationIssue(
                     "error",
                     "PACKAGE_TOO_LARGE",
-                    "Uncompressed package size exceeds ${hostProfile.quotas.maxPackageBytes} bytes."
+                    "Uncompressed package size exceeds ${quotas.maxPackageBytes} bytes."
                 )
                 return null
             }
@@ -436,7 +445,8 @@ data class S2PluginManifest(
     val localization: S2LocalizationDecl,
     val integrity: S2IntegrityDecl,
     val provenance: S2ProvenanceDecl,
-    val humanReviewStatus: String = "UNSIGNED_DEVELOPMENT_HUMAN_REVIEW_REQUIRED"
+    val humanReviewStatus: String = "UNSIGNED_DEVELOPMENT_HUMAN_REVIEW_REQUIRED",
+    val tier: Int = 1
 )
 
 @Serializable
@@ -707,6 +717,22 @@ object S2PluginPackageNormalizer {
             )
         }
 
+        val s2Quotas = hostProfile.quotasForTier(s2Manifest.tier)
+        if (cleanEntries.size > s2Quotas.maxFileCount) {
+            issues += PluginValidationIssue(
+                "error",
+                "TOO_MANY_FILES",
+                "S2 package has ${cleanEntries.size} files (max ${s2Quotas.maxFileCount} for Tier-${s2Manifest.tier})."
+            )
+        }
+        val s2TotalBytes = cleanEntries.values.sumOf { it.size }
+        if (s2TotalBytes > s2Quotas.maxPackageBytes) {
+            issues += PluginValidationIssue(
+                "error",
+                "PACKAGE_TOO_LARGE",
+                "S2 package uncompressed size ($s2TotalBytes B) exceeds Tier-${s2Manifest.tier} ceiling (${s2Quotas.maxPackageBytes} B)."
+            )
+        }
         validateS2Manifest(s2Manifest, cleanEntries, hostProfile, issues)
 
         val requiredPaths = buildList {
@@ -795,6 +821,7 @@ object S2PluginPackageNormalizer {
             pluginId = s2Manifest.pluginId,
             version = s2Manifest.version,
             versionCode = 1,
+            tier = s2Manifest.tier,
             displayName = s2Manifest.displayName,
             description = s2Manifest.description,
             author = s2Manifest.author.name,
@@ -905,8 +932,12 @@ object S2PluginPackageNormalizer {
         if (manifest.storage.schemaVersion !in hostProfile.supportedPackageSchemaVersions) {
             issues += PluginValidationIssue("error", "UNSUPPORTED_SCHEMA", "storage.schemaVersion=${manifest.storage.schemaVersion} unsupported.")
         }
-        if (manifest.storage.quotaBytes <= 0 || manifest.storage.quotaBytes > hostProfile.quotas.maxInstanceStateBytes) {
-            issues += PluginValidationIssue("error", "INVALID_STORAGE_QUOTA", "storage.quotaBytes (${manifest.storage.quotaBytes}) exceeds host ceiling (${hostProfile.quotas.maxInstanceStateBytes}).")
+        if (manifest.tier !in hostProfile.supportedTiers) {
+            issues += PluginValidationIssue("error", "UNSUPPORTED_TIER", "S2 tier=${manifest.tier} unsupported; active host tiers=${hostProfile.supportedTiers}.")
+        }
+        val tierQuotas = hostProfile.quotasForTier(manifest.tier)
+        if (manifest.storage.quotaBytes <= 0 || manifest.storage.quotaBytes > tierQuotas.maxInstanceStateBytes) {
+            issues += PluginValidationIssue("error", "INVALID_STORAGE_QUOTA", "storage.quotaBytes (${manifest.storage.quotaBytes}) exceeds Tier-${manifest.tier} ceiling (${tierQuotas.maxInstanceStateBytes}).")
         }
         if (manifest.slots.isEmpty()) {
             issues += PluginValidationIssue("error", "MISSING_SLOTS", "At least one target slot is required.")
@@ -1010,7 +1041,7 @@ object S2PluginPackageNormalizer {
         hostProfile: HostCompatibilityProfile,
         issues: MutableList<PluginValidationIssue>
     ) {
-        val quotas = hostProfile.quotas
+        val quotas = hostProfile.quotasForTier(manifest.tier)
         val screenIds = screensDoc.screens.map { it.id }.toSet()
         manifest.entrypoints.screens.forEach { sId ->
             if (sId !in screenIds) {

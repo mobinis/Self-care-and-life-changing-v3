@@ -118,6 +118,14 @@ import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import android.provider.DocumentsContract
 import com.selfcarehero.nativeapp.importexport.BackupSafManager
 import com.selfcarehero.nativeapp.plugins.AiDraftValidationPreview
+import com.selfcarehero.nativeapp.plugins.BuilderCompatibilityReport
+import com.selfcarehero.nativeapp.plugins.BuilderDropPlacement
+import com.selfcarehero.nativeapp.plugins.BuilderOperationAvailability
+import com.selfcarehero.nativeapp.plugins.BuilderOutlineOp
+import com.selfcarehero.nativeapp.plugins.BuilderPropertySpec
+import com.selfcarehero.nativeapp.plugins.DeleteImpactReport
+import com.selfcarehero.nativeapp.plugins.DeterministicRuleDistiller
+import com.selfcarehero.nativeapp.plugins.DraftLoadIntoBuilderResult
 import com.selfcarehero.nativeapp.plugins.EditorCanvasMode
 import com.selfcarehero.nativeapp.plugins.EditorDraftDocument
 import com.selfcarehero.nativeapp.plugins.ExportContextOptions
@@ -130,6 +138,7 @@ import com.selfcarehero.nativeapp.plugins.OrphanedPluginDataSummary
 import com.selfcarehero.nativeapp.plugins.PluginActionExecutionContext
 import com.selfcarehero.nativeapp.plugins.PluginActivationOutcome
 import com.selfcarehero.nativeapp.plugins.PluginCapability
+import com.selfcarehero.nativeapp.plugins.PluginCapabilityBroker
 import com.selfcarehero.nativeapp.plugins.PluginCryptoAndPath
 import com.selfcarehero.nativeapp.plugins.PluginDraftImporter
 import com.selfcarehero.nativeapp.plugins.PluginEditorSession
@@ -143,15 +152,22 @@ import com.selfcarehero.nativeapp.plugins.PluginNodeDef
 import com.selfcarehero.nativeapp.plugins.PluginNodeType
 import com.selfcarehero.nativeapp.plugins.PluginPackageBundle
 import com.selfcarehero.nativeapp.plugins.PluginPaletteItem
+import com.selfcarehero.nativeapp.plugins.PluginPlatformJson
 import com.selfcarehero.nativeapp.plugins.PluginRenderResult
+import com.selfcarehero.nativeapp.plugins.PluginScreenRouteDef
 import com.selfcarehero.nativeapp.plugins.PluginSimulationPreset
 import com.selfcarehero.nativeapp.plugins.PluginSimulationReport
 import com.selfcarehero.nativeapp.plugins.PluginSlotRenderer
 import com.selfcarehero.nativeapp.plugins.PluginSlotUiState
 import com.selfcarehero.nativeapp.plugins.PluginStarterTemplate
+import com.selfcarehero.nativeapp.plugins.PluginTextSanitizer
+import com.selfcarehero.nativeapp.plugins.PluginValidationIssue
 import com.selfcarehero.nativeapp.plugins.PluginValidationReport
 import com.selfcarehero.nativeapp.plugins.PluginVariableDef
+import com.selfcarehero.nativeapp.plugins.PluginVisualBuilderEngine
 import com.selfcarehero.nativeapp.plugins.PluginVisualEditorEngine
+import com.selfcarehero.nativeapp.plugins.PluginWikiLinkEngine
+import com.selfcarehero.nativeapp.plugins.PreExportGateReport
 import com.selfcarehero.nativeapp.plugins.RelinkValidationReport
 import com.selfcarehero.nativeapp.plugins.StagedDataImportPreview
 import com.selfcarehero.nativeapp.plugins.UninstallDataPolicy
@@ -395,8 +411,19 @@ class SanctuaryViewModel(
     )
     val activePluginSlotUiState: StateFlow<PluginSlotUiState> = _activePluginSlotUiState.asStateFlow()
 
-    private val _pluginEditorSession = MutableStateFlow(PluginVisualEditorEngine.startSession())
+    private val _pluginEditorSession = MutableStateFlow(restoreInitialEditorSession())
     val pluginEditorSession: StateFlow<PluginEditorSession> = _pluginEditorSession.asStateFlow()
+
+    private val _editorCompatibilityReport = MutableStateFlow(
+        PluginVisualBuilderEngine.evaluateCompatibility(_pluginEditorSession.value.draft, hostCompatibilityProfile)
+    )
+    val editorCompatibilityReport: StateFlow<BuilderCompatibilityReport> = _editorCompatibilityReport.asStateFlow()
+
+    private val _editorGateReport = MutableStateFlow<PreExportGateReport?>(null)
+    val editorGateReport: StateFlow<PreExportGateReport?> = _editorGateReport.asStateFlow()
+
+    private val _editorExportedBloomDraftJson = MutableStateFlow<String?>(null)
+    val editorExportedBloomDraftJson: StateFlow<String?> = _editorExportedBloomDraftJson.asStateFlow()
 
     private val _pluginSimulationReport = MutableStateFlow<PluginSimulationReport?>(null)
     val pluginSimulationReport: StateFlow<PluginSimulationReport?> = _pluginSimulationReport.asStateFlow()
@@ -410,8 +437,28 @@ class SanctuaryViewModel(
     private val _pendingAiDraftPreview = MutableStateFlow<AiDraftValidationPreview?>(null)
     val pendingAiDraftPreview: StateFlow<AiDraftValidationPreview?> = _pendingAiDraftPreview.asStateFlow()
 
+    private var editorDiskRecoveryChecked = false
     private var guidedCountdownJob: Job? = null
     private var screenTourDeferred: CompletableDeferred<String>? = null
+
+    private fun restoreInitialEditorSession(): PluginEditorSession {
+        val rawJson = savedStateHandle.get<String>("editorDraftJson")
+        val savedSelected = savedStateHandle.get<String>("editorSelectedNodeId")
+        val savedMode = savedStateHandle.get<String>("editorMode")
+            ?.let { rawMode -> EditorCanvasMode.entries.firstOrNull { it.name == rawMode } }
+        val base = if (!rawJson.isNullOrBlank()) {
+            runCatching {
+                val restored = PluginPlatformJson.tolerantJson.decodeFromString(EditorDraftDocument.serializer(), rawJson)
+                PluginVisualEditorEngine.startSession(restored)
+            }.getOrNull() ?: PluginVisualEditorEngine.startSession()
+        } else {
+            PluginVisualEditorEngine.startSession()
+        }
+        return base.copy(
+            selectedNodeId = savedSelected?.takeIf { sid -> base.draft.document.nodes.any { it.nodeId == sid } } ?: base.selectedNodeId,
+            mode = savedMode ?: base.mode
+        )
+    }
 
     init {
         loadInitialState()
@@ -465,6 +512,7 @@ class SanctuaryViewModel(
                 if (changed) {
                     repository.persistFullState(updated)
                 }
+                restoreEditorSessionFromDiskIfNeeded()
                 refreshPluginsInternal()
             }.onFailure { err ->
                 _stateLoadError.value = err.message ?: "Unable to restore local workspace state."
@@ -4217,16 +4265,18 @@ class SanctuaryViewModel(
         }
     }
 
-    fun loadBundledSamplePlugin() {
+    fun loadBundledSamplePlugin(assetFileName: String = "daily-calm-checkin.bloomplugin") {
+        val safeName = assetFileName.substringAfterLast('/').substringAfterLast('\\')
+            .takeIf { it.endsWith(".bloomplugin") } ?: "daily-calm-checkin.bloomplugin"
         val app = getApplication<Application>()
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
-                app.assets.open("sample_plugins/daily-calm-checkin.bloomplugin").use { input ->
+                app.assets.open("sample_plugins/$safeName").use { input ->
                     val bytes = input.readBytes()
                     stageImportedZipBytes(bytes)
                 }
             }.onFailure { err ->
-                showToast("Could not load bundled sample: ${err.message ?: "missing asset"}")
+                showToast("Could not load bundled plugin: ${err.message ?: "missing asset"}")
             }
         }
     }
@@ -4235,7 +4285,7 @@ class SanctuaryViewModel(
         val app = getApplication<Application>()
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
-                val maxRead = hostCompatibilityProfile.quotas.maxPackageBytes * 2
+                val maxRead = hostCompatibilityProfile.quotasForTier(2).maxPackageBytes * 2
                 app.contentResolver.openInputStream(uri)?.use { stream ->
                     val baos = ByteArrayOutputStream()
                     val buf = ByteArray(8192)
@@ -4265,8 +4315,9 @@ class SanctuaryViewModel(
                 val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
                 val entries = linkedMapOf<String, ByteArray>()
                 var totalBytes = 0L
-                val maxBytes = hostCompatibilityProfile.quotas.maxPackageBytes.toLong()
-                val maxFiles = hostCompatibilityProfile.quotas.maxFileCount
+                val transportQuotas = hostCompatibilityProfile.quotasForTier(2)
+                val maxBytes = transportQuotas.maxPackageBytes.toLong()
+                val maxFiles = transportQuotas.maxFileCount
 
                 fun walkTree(parentDocId: String, prefix: String) {
                     val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
@@ -4589,7 +4640,7 @@ class SanctuaryViewModel(
                 showToast(result.reason)
                 return@launch
             }
-            pluginStore.saveInstanceState(result.nextState, hostCompatibilityProfile).onFailure { quotaErr ->
+            pluginStore.saveInstanceState(result.nextState, hostCompatibilityProfile, tierOverride = rec.tier).onFailure { quotaErr ->
                 _lastPluginRuntimeError.value = quotaErr.message ?: "Plugin storage quota reached"
                 refreshPluginsInternal()
                 showToast(_lastPluginRuntimeError.value.orEmpty())
@@ -4599,10 +4650,173 @@ class SanctuaryViewModel(
             val msg = when {
                 result.status == "duplicate" -> "Already saved"
                 node?.type == PluginNodeType.DELETE_RECORD.id -> "Deleted from plugin storage"
+                node?.type == PluginNodeType.NAVIGATE_ROUTE.id -> "Opened ${result.nextState.activeRouteId}"
+                node?.type == PluginNodeType.TIMER_COUNTDOWN.id -> "In-memory timer recorded (${result.nextState.values["last_timer_minutes"] ?: "5"}m)"
+                node?.type == PluginNodeType.DISTILL_NOTE.id -> DeterministicRuleDistiller.NON_AI_NOTICE
+                node?.type == PluginNodeType.WIKILINK_INDEX.id -> "Created linked note in plugin storage"
+                node?.type == PluginNodeType.SEARCH_BAR.id -> "Updated local filter"
                 else -> "Saved in plugin storage"
             }
             showToast(msg)
         }
+    }
+
+    fun navigatePluginRoute(pluginId: String, targetRouteId: String, args: Map<String, String> = emptyMap()) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val rec = pluginStore.loadRegistrySafe().plugins.firstOrNull { it.pluginId == pluginId } ?: return@launch
+            val bundle = pluginStore.loadActivePackage(pluginId, hostCompatibilityProfile).getOrNull() ?: return@launch
+            val declaredIds = bundle.document.routes.map { it.routeId }.toSet()
+            if (declaredIds.isNotEmpty() && targetRouteId !in declaredIds) {
+                showToast("Unknown plugin route '$targetRouteId'")
+                return@launch
+            }
+            val currentState = pluginStore.loadInstanceState(pluginId, rec.installationId)
+            if (currentState.activeRouteId == targetRouteId) return@launch
+            val nextStack = (currentState.routeStack + currentState.activeRouteId).takeLast(16)
+            val nextState = currentState.copy(
+                activeRouteId = targetRouteId,
+                routeStack = nextStack,
+                routeArgs = args,
+                updatedAtEpochMs = System.currentTimeMillis()
+            )
+            pluginStore.saveInstanceState(nextState, hostCompatibilityProfile, tierOverride = rec.tier)
+            refreshPluginsInternal()
+        }
+    }
+
+    fun navigatePluginBack(pluginId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val rec = pluginStore.loadRegistrySafe().plugins.firstOrNull { it.pluginId == pluginId } ?: return@launch
+            val bundle = pluginStore.loadActivePackage(pluginId, hostCompatibilityProfile).getOrNull() ?: return@launch
+            val currentState = pluginStore.loadInstanceState(pluginId, rec.installationId)
+            val res = PluginInterpreter.navigateBack(currentState, bundle.document, System.currentTimeMillis())
+            pluginStore.saveInstanceState(res.nextState, hostCompatibilityProfile, tierOverride = rec.tier)
+            refreshPluginsInternal()
+        }
+    }
+
+    fun createNoteFromDanglingWikiLink(
+        pluginId: String,
+        targetTitle: String,
+        paraCategory: String = "Resource",
+        collection: String = "notes"
+    ) {
+        val cleanTitle = PluginTextSanitizer.sanitizeUserText(targetTitle, 120, preserveNewlines = false)
+        if (cleanTitle.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val rec = pluginStore.loadRegistrySafe().plugins.firstOrNull { it.pluginId == pluginId }
+                ?: return@launch
+            if (rec.lifecycleState != PluginLifecycleState.ENABLED.id) {
+                showToast("Plugin is not enabled")
+                return@launch
+            }
+            val bundle = pluginStore.loadActivePackage(pluginId, hostCompatibilityProfile).getOrElse { err ->
+                showToast(err.message ?: "Plugin package unavailable")
+                return@launch
+            }
+            val auth = PluginCapabilityBroker.authorize(
+                manifest = bundle.manifest,
+                approvedCapabilities = rec.approvedCapabilities.toSet(),
+                requiredCapability = PluginCapability.PLUGIN_STORAGE.id
+            )
+            if (!auth.allowed) {
+                showToast(auth.reason)
+                return@launch
+            }
+            val state = pluginStore.loadInstanceState(pluginId, rec.installationId)
+            val nextRecords = state.records.mapValues { it.value.toMutableList() }.toMutableMap()
+            val list = nextRecords.getOrPut(collection) { mutableListOf() }
+            val normalizedKey = PluginWikiLinkEngine.normalizeTargetKey(cleanTitle)
+            if (list.any { !it.isArchived && PluginWikiLinkEngine.normalizeTargetKey(PluginWikiLinkEngine.resolveNoteTitle(it)) == normalizedKey }) {
+                showToast("Note '$cleanTitle' already exists")
+                return@launch
+            }
+            val nowMs = System.currentTimeMillis()
+            val noteRecord = PluginWikiLinkEngine.createNoteRecordForDanglingTarget(
+                pluginId = pluginId,
+                schemaVersion = bundle.manifest.dataSchemaVersion,
+                targetTitle = cleanTitle,
+                paraCategory = paraCategory,
+                nowEpochMs = nowMs,
+                correlationId = "dangling_${pluginId}_${normalizedKey}_$nowMs"
+            )
+            list.add(0, noteRecord)
+            val nextState = state.copy(records = nextRecords, updatedAtEpochMs = nowMs)
+            pluginStore.saveInstanceState(nextState, hostCompatibilityProfile, tierOverride = rec.tier)
+                .onSuccess {
+                    refreshPluginsInternal()
+                    showToast("Created note '[[$cleanTitle]]'")
+                }
+                .onFailure { err ->
+                    showToast(err.message ?: "Unable to create linked note")
+                }
+        }
+    }
+
+    fun togglePluginRecordFlag(
+        pluginId: String,
+        collection: String,
+        recordId: String,
+        favorite: Boolean? = null,
+        archived: Boolean? = null,
+        draft: Boolean? = null
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val rec = pluginStore.loadRegistrySafe().plugins.firstOrNull { it.pluginId == pluginId } ?: return@launch
+            val bundle = pluginStore.loadActivePackage(pluginId, hostCompatibilityProfile).getOrNull() ?: return@launch
+            val auth = PluginCapabilityBroker.authorize(
+                manifest = bundle.manifest,
+                approvedCapabilities = rec.approvedCapabilities.toSet(),
+                requiredCapability = PluginCapability.PLUGIN_STORAGE.id
+            )
+            if (!auth.allowed) {
+                showToast(auth.reason)
+                return@launch
+            }
+            val state = pluginStore.loadInstanceState(pluginId, rec.installationId)
+            val nowMs = System.currentTimeMillis()
+            val nowIso = java.time.Instant.ofEpochMilli(nowMs).toString()
+            var updatedAny = false
+            val nextRecords = state.records.mapValues { (col, items) ->
+                if (col != collection) items
+                else items.map { item ->
+                    if (item.id == recordId && item.pluginId == pluginId) {
+                        updatedAny = true
+                        item.copy(
+                            isFavorite = favorite ?: item.isFavorite,
+                            isArchived = archived ?: item.isArchived,
+                            isDraft = draft ?: item.isDraft,
+                            updatedAt = nowIso,
+                            editHistoryCount = item.editHistoryCount + 1
+                        )
+                    } else {
+                        item
+                    }
+                }
+            }
+            if (!updatedAny) return@launch
+            val nextState = state.copy(records = nextRecords, updatedAtEpochMs = nowMs)
+            pluginStore.saveInstanceState(nextState, hostCompatibilityProfile, tierOverride = rec.tier)
+                .onSuccess {
+                    refreshPluginsInternal()
+                }
+                .onFailure { err ->
+                    showToast(err.message ?: "Unable to update entry")
+                }
+        }
+    }
+
+    fun runRuleBasedDistillation(
+        pluginId: String,
+        nodeId: String,
+        sourceText: String,
+        title: String = "Distilled Note"
+    ) {
+        executePluginNodeAction(
+            pluginId = pluginId,
+            nodeId = nodeId,
+            formInputs = mapOf("source_text" to sourceText, "title" to title)
+        )
     }
 
     fun exportPluginDataOnlyToPreview(pluginId: String) {
@@ -4661,27 +4875,74 @@ class SanctuaryViewModel(
         }
     }
 
-    // Visual Drag-and-Drop Editor Controller
+    // Visual Drag-and-Drop & Accessible Outline Builder Controller (Phase 3c)
+
+    private fun restoreEditorSessionFromDiskIfNeeded() {
+        if (editorDiskRecoveryChecked) return
+        editorDiskRecoveryChecked = true
+        if (!savedStateHandle.get<String>("editorDraftJson").isNullOrBlank()) return
+        val snap = pluginStore.loadRecoveryEditorSession() ?: return
+        val mode = EditorCanvasMode.entries.firstOrNull { it.name == snap.mode } ?: EditorCanvasMode.VISUAL_DRAG_DROP
+        val started = PluginVisualEditorEngine.startSession(snap.draft)
+        val recovered = started.copy(
+            selectedNodeId = snap.selectedNodeId?.takeIf { sid -> started.draft.document.nodes.any { it.nodeId == sid } } ?: started.selectedNodeId,
+            mode = mode
+        )
+        _pluginEditorSession.value = recovered
+        _editorCompatibilityReport.value = PluginVisualBuilderEngine.evaluateCompatibility(recovered.draft, hostCompatibilityProfile)
+        savedStateHandle["editorDraftJson"] = PluginPlatformJson.json.encodeToString(EditorDraftDocument.serializer(), recovered.draft)
+        savedStateHandle["editorSelectedNodeId"] = recovered.selectedNodeId
+        savedStateHandle["editorMode"] = recovered.mode.name
+    }
+
+    private fun commitEditorSession(
+        nextSession: PluginEditorSession,
+        clearGateReport: Boolean = true
+    ) {
+        val syncedDraft = PluginVisualBuilderEngine.syncAuthoritativeDraftModel(
+            nextSession.draft.copy(
+                editorMetadata = nextSession.draft.editorMetadata.copy(
+                    selectedNodeId = nextSession.selectedNodeId,
+                    activeWorkspace = nextSession.mode.name
+                )
+            )
+        )
+        val finalizedSession = nextSession.copy(draft = syncedDraft)
+        _pluginEditorSession.value = finalizedSession
+        _editorCompatibilityReport.value = PluginVisualBuilderEngine.evaluateCompatibility(syncedDraft, hostCompatibilityProfile)
+        if (clearGateReport) {
+            _editorGateReport.value = null
+        }
+        savedStateHandle["editorDraftJson"] = PluginPlatformJson.json.encodeToString(EditorDraftDocument.serializer(), syncedDraft)
+        savedStateHandle["editorSelectedNodeId"] = finalizedSession.selectedNodeId
+        savedStateHandle["editorMode"] = finalizedSession.mode.name
+        viewModelScope.launch(Dispatchers.IO) {
+            pluginStore.saveRecoveryEditorSession(finalizedSession)
+        }
+    }
 
     fun startNewEditorDraft() {
-        _pluginEditorSession.value = PluginVisualEditorEngine.startSession(
+        val started = PluginVisualEditorEngine.startSession(
             PluginVisualEditorEngine.createDefaultDraft(
                 pluginId = "org.cairn.custom.addon.${System.currentTimeMillis() % 10000L}",
                 displayName = "New Custom Add-On"
             )
         )
         _pluginSimulationReport.value = null
+        commitEditorSession(started.copy(lastActionNotice = "Started fresh local unsigned draft", lastContextVersionWarning = null))
     }
 
     fun loadEditorTemplate(template: PluginStarterTemplate) {
-        _pluginEditorSession.value = PluginVisualEditorEngine.startSession(template.draft.copy(updatedAtEpochMs = System.currentTimeMillis()))
+        val started = PluginVisualEditorEngine.startSession(template.draft.copy(updatedAtEpochMs = System.currentTimeMillis()))
         _pluginSimulationReport.value = null
+        commitEditorSession(started.copy(lastActionNotice = "Loaded template: ${template.title}", lastContextVersionWarning = null))
         showToast("Loaded template: ${template.title}")
     }
 
     fun openSavedEditorDraft(draft: EditorDraftDocument) {
-        _pluginEditorSession.value = PluginVisualEditorEngine.startSession(draft)
+        val started = PluginVisualEditorEngine.startSession(draft)
         _pluginSimulationReport.value = null
+        commitEditorSession(started.copy(lastActionNotice = "Reopened saved draft '${draft.displayName.ifBlank { draft.pluginId }}'"))
     }
 
     fun updateEditorDraftMetadata(
@@ -4689,24 +4950,46 @@ class SanctuaryViewModel(
         displayName: String? = null,
         description: String? = null,
         version: String? = null,
-        requestedCapabilities: List<String>? = null
+        requestedCapabilities: List<String>? = null,
+        tier: Int? = null
     ) {
         val sess = _pluginEditorSession.value
         val cur = sess.draft
-        _pluginEditorSession.value = PluginVisualEditorEngine.applyDraftChange(
+        val nextTier = tier?.coerceIn(1, 2) ?: cur.tier
+        val nextDoc = if (nextTier >= 2 && cur.document.routes.isEmpty()) {
+            val defaultRouteId = cur.document.nodes.firstOrNull()?.routeId?.ifBlank { "overview" } ?: "overview"
+            cur.document.copy(
+                routes = listOf(PluginScreenRouteDef(routeId = defaultRouteId, title = "Overview", description = "Primary plugin screen"))
+            )
+        } else if (nextTier == 1 && tier == 1 && cur.document.routes.size > 1) {
+            cur.document.copy(
+                routes = emptyList(),
+                nodes = cur.document.nodes.map { it.copy(routeId = "main", targetRouteId = null) }
+            )
+        } else {
+            cur.document
+        }
+        val next = PluginVisualEditorEngine.applyDraftChange(
             session = sess,
             nextDraft = cur.copy(
                 pluginId = pluginId ?: cur.pluginId,
                 displayName = displayName ?: cur.displayName,
                 description = description ?: cur.description,
                 version = version ?: cur.version,
+                tier = nextTier,
+                document = nextDoc,
                 requestedCapabilities = requestedCapabilities ?: cur.requestedCapabilities
             )
         )
+        commitEditorSession(next)
+    }
+
+    fun setEditorDraftTier(tier: Int) {
+        updateEditorDraftMetadata(tier = tier)
     }
 
     fun setEditorCanvasMode(mode: EditorCanvasMode) {
-        _pluginEditorSession.value = _pluginEditorSession.value.copy(mode = mode)
+        commitEditorSession(_pluginEditorSession.value.copy(mode = mode), clearGateReport = false)
     }
 
     fun setEditorPaletteFilter(query: String, category: String) {
@@ -4717,59 +5000,216 @@ class SanctuaryViewModel(
     }
 
     fun selectEditorNode(nodeId: String) {
-        _pluginEditorSession.value = _pluginEditorSession.value.copy(selectedNodeId = nodeId)
+        commitEditorSession(_pluginEditorSession.value.copy(selectedNodeId = nodeId), clearGateReport = false)
+    }
+
+    fun dismissEditorNotice() {
+        _pluginEditorSession.value = _pluginEditorSession.value.copy(lastActionNotice = null)
+    }
+
+    fun openValidationError(issue: PluginValidationIssue) {
+        val targetId = issue.nodeId ?: _pluginEditorSession.value.selectedNodeId
+        commitEditorSession(
+            _pluginEditorSession.value.copy(
+                selectedNodeId = targetId,
+                lastActionNotice = "[${issue.code}] ${issue.message}"
+            ),
+            clearGateReport = false
+        )
     }
 
     fun addEditorPaletteItem(item: PluginPaletteItem) {
-        _pluginEditorSession.value = PluginVisualEditorEngine.addNodeFromPalette(_pluginEditorSession.value, item)
+        insertEditorPaletteItemRelative(item, null, BuilderDropPlacement.AFTER)
+    }
+
+    fun insertEditorPaletteItemRelative(
+        item: PluginPaletteItem,
+        targetNodeId: String?,
+        placement: BuilderDropPlacement
+    ) {
+        val res = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(
+            session = _pluginEditorSession.value,
+            item = item,
+            targetNodeId = targetNodeId,
+            placement = placement,
+            hostProfile = hostCompatibilityProfile
+        )
+        if (!res.accepted) {
+            val msg = res.rejectionReason ?: "Drop rejected"
+            _pluginEditorSession.value = _pluginEditorSession.value.copy(lastActionNotice = msg)
+            showToast(msg)
+        } else {
+            commitEditorSession(res.session.copy(lastActionNotice = res.noticeMessage))
+        }
+    }
+
+    fun addEditorChildNode(containerId: String, item: PluginPaletteItem) {
+        insertEditorPaletteItemRelative(item, containerId, BuilderDropPlacement.INSIDE)
+    }
+
+    fun moveEditorNodeRelative(
+        nodeId: String,
+        targetNodeId: String,
+        placement: BuilderDropPlacement
+    ) {
+        val res = PluginVisualBuilderEngine.moveNodeRelative(
+            session = _pluginEditorSession.value,
+            nodeId = nodeId,
+            targetNodeId = targetNodeId,
+            placement = placement,
+            hostProfile = hostCompatibilityProfile
+        )
+        if (!res.accepted) {
+            val msg = res.rejectionReason ?: "Reorder rejected"
+            _pluginEditorSession.value = _pluginEditorSession.value.copy(lastActionNotice = msg)
+            showToast(msg)
+        } else {
+            commitEditorSession(res.session.copy(lastActionNotice = res.noticeMessage))
+        }
     }
 
     fun moveEditorNodeToIndex(nodeId: String, targetIndex: Int) {
-        _pluginEditorSession.value = PluginVisualEditorEngine.moveNodeToIndex(_pluginEditorSession.value, nodeId, targetIndex)
+        val nodes = _pluginEditorSession.value.draft.document.nodes.sortedBy { it.orderIndex }
+        val target = nodes.getOrNull(targetIndex) ?: return
+        if (target.nodeId == nodeId) return
+        val fromIdx = nodes.indexOfFirst { it.nodeId == nodeId }
+        val placement = if (fromIdx in 0 until targetIndex) BuilderDropPlacement.AFTER else BuilderDropPlacement.BEFORE
+        moveEditorNodeRelative(nodeId, target.nodeId, placement)
     }
 
     fun moveEditorNodeByStep(nodeId: String, delta: Int) {
-        _pluginEditorSession.value = PluginVisualEditorEngine.moveNodeByStep(_pluginEditorSession.value, nodeId, delta)
+        val res = PluginVisualBuilderEngine.moveSiblingByStep(_pluginEditorSession.value, nodeId, delta)
+        if (!res.accepted) {
+            val msg = res.rejectionReason ?: "Cannot move block"
+            _pluginEditorSession.value = _pluginEditorSession.value.copy(lastActionNotice = msg)
+        } else {
+            commitEditorSession(res.session.copy(lastActionNotice = res.noticeMessage))
+        }
+    }
+
+    fun indentEditorNode(nodeId: String) {
+        val res = PluginVisualBuilderEngine.indentNode(_pluginEditorSession.value, nodeId, hostCompatibilityProfile)
+        if (!res.accepted) {
+            val msg = res.rejectionReason ?: "Cannot indent"
+            _pluginEditorSession.value = _pluginEditorSession.value.copy(lastActionNotice = msg)
+            showToast(msg)
+        } else {
+            commitEditorSession(res.session.copy(lastActionNotice = res.noticeMessage))
+        }
+    }
+
+    fun outdentEditorNode(nodeId: String) {
+        val res = PluginVisualBuilderEngine.outdentNode(_pluginEditorSession.value, nodeId, hostCompatibilityProfile)
+        if (!res.accepted) {
+            val msg = res.rejectionReason ?: "Cannot outdent"
+            _pluginEditorSession.value = _pluginEditorSession.value.copy(lastActionNotice = msg)
+            showToast(msg)
+        } else {
+            commitEditorSession(res.session.copy(lastActionNotice = res.noticeMessage))
+        }
+    }
+
+    fun wrapEditorNodeInContainer(nodeId: String) {
+        val res = PluginVisualBuilderEngine.wrapInContainer(_pluginEditorSession.value, nodeId, hostCompatibilityProfile)
+        if (!res.accepted) {
+            val msg = res.rejectionReason ?: "Cannot wrap"
+            _pluginEditorSession.value = _pluginEditorSession.value.copy(lastActionNotice = msg)
+            showToast(msg)
+        } else {
+            commitEditorSession(res.session.copy(lastActionNotice = res.noticeMessage))
+        }
+    }
+
+    fun extractEditorComponent(nodeId: String) {
+        val res = PluginVisualBuilderEngine.extractComponent(_pluginEditorSession.value, nodeId)
+        if (!res.accepted) {
+            showToast(res.rejectionReason ?: "Cannot extract component")
+        } else {
+            commitEditorSession(res.session.copy(lastActionNotice = res.noticeMessage))
+            showToast(res.noticeMessage ?: "Extracted component")
+        }
+    }
+
+    fun getEditorOutlineOpAvailability(nodeId: String?, op: BuilderOutlineOp): BuilderOperationAvailability =
+        PluginVisualBuilderEngine.canPerformOutlineOp(_pluginEditorSession.value.draft, nodeId, op, hostCompatibilityProfile)
+
+    fun getEditorDeleteImpact(nodeId: String): DeleteImpactReport =
+        PluginVisualBuilderEngine.analyzeDeleteImpact(_pluginEditorSession.value.draft, nodeId)
+
+    fun getPropertySpecsForSelectedNode(node: PluginNodeDef): List<BuilderPropertySpec> =
+        PluginVisualBuilderEngine.buildPropertySpecsForNode(_pluginEditorSession.value.draft, node, hostCompatibilityProfile)
+
+    fun applyEditorPropertyValues(nodeId: String, values: Map<String, String>) {
+        val sess = _pluginEditorSession.value
+        val cur = sess.draft.document.nodes.firstOrNull { it.nodeId == nodeId } ?: return
+        val updated = PluginVisualBuilderEngine.applyPropertyValues(cur, values)
+        commitEditorSession(PluginVisualEditorEngine.updateNode(sess, updated).copy(lastActionNotice = "Updated '${updated.title.ifBlank { updated.nodeId }}'"))
     }
 
     fun duplicateEditorNode(nodeId: String) {
-        _pluginEditorSession.value = PluginVisualEditorEngine.duplicateNode(_pluginEditorSession.value, nodeId)
+        val res = PluginVisualBuilderEngine.duplicateNodeWithUniqueIds(_pluginEditorSession.value, nodeId, hostCompatibilityProfile)
+        if (!res.accepted) {
+            val msg = res.rejectionReason ?: "Duplicate blocked"
+            _pluginEditorSession.value = _pluginEditorSession.value.copy(lastActionNotice = msg)
+            showToast(msg)
+        } else {
+            commitEditorSession(res.session.copy(lastActionNotice = res.noticeMessage))
+        }
     }
 
     fun deleteEditorNode(nodeId: String) {
-        _pluginEditorSession.value = PluginVisualEditorEngine.deleteNode(_pluginEditorSession.value, nodeId)
+        val res = PluginVisualBuilderEngine.deleteNodeSafely(_pluginEditorSession.value, nodeId)
+        if (!res.accepted) {
+            showToast(res.rejectionReason ?: "Delete failed")
+        } else {
+            commitEditorSession(res.session.copy(lastActionNotice = res.noticeMessage))
+        }
     }
 
     fun updateEditorNode(updated: PluginNodeDef) {
-        _pluginEditorSession.value = PluginVisualEditorEngine.updateNode(_pluginEditorSession.value, updated)
+        commitEditorSession(PluginVisualEditorEngine.updateNode(_pluginEditorSession.value, updated))
     }
 
     fun addEditorVariable(variable: PluginVariableDef) {
-        _pluginEditorSession.value = PluginVisualEditorEngine.addVariable(_pluginEditorSession.value, variable)
+        commitEditorSession(PluginVisualEditorEngine.addVariable(_pluginEditorSession.value, variable))
     }
 
     fun connectEditorNodes(fromNodeId: String, toNodeId: String, dataType: String) {
-        _pluginEditorSession.value = PluginVisualEditorEngine.connectNodes(_pluginEditorSession.value, fromNodeId, toNodeId, dataType)
+        val res = PluginVisualBuilderEngine.connectNodesValidated(_pluginEditorSession.value, fromNodeId, toNodeId, dataType, hostCompatibilityProfile)
+        if (!res.accepted) {
+            val msg = res.rejectionReason ?: "Connection rejected"
+            _pluginEditorSession.value = _pluginEditorSession.value.copy(lastActionNotice = msg)
+            showToast(msg)
+        } else {
+            commitEditorSession(res.session.copy(lastActionNotice = res.noticeMessage))
+        }
     }
 
     fun disconnectEditorEdge(edgeId: String) {
-        _pluginEditorSession.value = PluginVisualEditorEngine.disconnectEdge(_pluginEditorSession.value, edgeId)
+        commitEditorSession(PluginVisualEditorEngine.disconnectEdge(_pluginEditorSession.value, edgeId))
     }
 
     fun undoEditor() {
-        _pluginEditorSession.value = PluginVisualEditorEngine.undo(_pluginEditorSession.value)
+        val next = PluginVisualEditorEngine.undo(_pluginEditorSession.value)
+        commitEditorSession(next.copy(lastActionNotice = "Undid change"))
     }
 
     fun redoEditor() {
-        _pluginEditorSession.value = PluginVisualEditorEngine.redo(_pluginEditorSession.value)
+        val next = PluginVisualEditorEngine.redo(_pluginEditorSession.value)
+        commitEditorSession(next.copy(lastActionNotice = "Redid change"))
     }
 
     fun saveEditorDraft() {
         val draft = _pluginEditorSession.value.draft
         viewModelScope.launch(Dispatchers.IO) {
             pluginStore.saveEditorDraft(draft)
+            pluginStore.saveRecoveryEditorSession(_pluginEditorSession.value)
             _pluginDrafts.value = pluginStore.listEditorDrafts()
-            showToast("Draft saved offline")
+            val hasErrors = _editorCompatibilityReport.value.blockingErrors.isNotEmpty()
+            showToast(
+                if (hasErrors) "Saved incomplete local draft (recoverable; export stays blocked until valid)"
+                else "Local draft saved offline"
+            )
         }
     }
 
@@ -4783,18 +5223,136 @@ class SanctuaryViewModel(
         _pluginSimulationReport.value = report
     }
 
+    fun evaluateEditorPreExportGates(): PreExportGateReport {
+        val report = PluginVisualBuilderEngine.evaluatePreExportGates(
+            draft = _pluginEditorSession.value.draft,
+            hostProfile = hostCompatibilityProfile
+        )
+        _editorGateReport.value = report
+        return report
+    }
+
+    fun dismissEditorGateReport() {
+        _editorGateReport.value = null
+    }
+
+    fun prepareExportBloomDraftJson() {
+        _editorExportedBloomDraftJson.value = PluginVisualBuilderEngine.exportDraftAsBloomDraftJson(
+            draft = _pluginEditorSession.value.draft,
+            hostProfile = hostCompatibilityProfile
+        )
+    }
+
+    fun dismissExportBloomDraftJson() {
+        _editorExportedBloomDraftJson.value = null
+    }
+
+    fun saveBloomDraftJsonToUri(uri: Uri) {
+        val app = getApplication<Application>()
+        val content = _editorExportedBloomDraftJson.value ?: PluginVisualBuilderEngine.exportDraftAsBloomDraftJson(
+            draft = _pluginEditorSession.value.draft,
+            hostProfile = hostCompatibilityProfile
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val bytes = content.toByteArray(Charsets.UTF_8)
+                app.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(bytes)
+                    out.flush()
+                } ?: throw IllegalStateException("Unable to open chosen document")
+                showToast("Exported ${_pluginEditorSession.value.draft.pluginId}.bloomdraft.json (${bytes.size} bytes)")
+            }.onFailure { err ->
+                showToast("Draft save failed (nothing exported): ${err.message ?: "error"}")
+            }
+        }
+    }
+
+    fun loadBloomDraftJsonIntoEditor(rawDraftJson: String): DraftLoadIntoBuilderResult {
+        val result = PluginVisualBuilderEngine.loadBloomDraftJsonIntoEditor(rawDraftJson, hostCompatibilityProfile)
+        if (result.accepted && result.session != null) {
+            val loadedSession = result.session.copy(
+                lastActionNotice = "Loaded AI draft (${result.session.draft.displayName}) as LOCAL DRAFT / UNSIGNED",
+                lastContextVersionWarning = result.contextVersionWarning
+            )
+            _pluginSimulationReport.value = null
+            commitEditorSession(loadedSession)
+            showToast(
+                result.contextVersionWarning?.let { "Draft loaded with stale context warning" }
+                    ?: "AI draft loaded into Visual Builder (local & unsigned)"
+            )
+        } else {
+            val msg = result.rejectionReason ?: "Draft rejected"
+            _pluginEditorSession.value = _pluginEditorSession.value.copy(lastActionNotice = msg)
+            showToast("Draft rejected (active studio draft unchanged)")
+        }
+        return result
+    }
+
+    fun loadBloomDraftIntoEditorFromUri(uri: Uri, onResult: (DraftLoadIntoBuilderResult) -> Unit = {}) {
+        val app = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            val maxRead = hostCompatibilityProfile.quotasForTier(2).maxPackageBytes * 2
+            val res = runCatching {
+                val rawBytes = app.contentResolver.openInputStream(uri)?.use { stream ->
+                    val baos = ByteArrayOutputStream()
+                    val buf = ByteArray(8192)
+                    var total = 0
+                    var read = stream.read(buf)
+                    while (read > 0) {
+                        total += read
+                        if (total > maxRead) throw SecurityException("QUOTA_EXCEEDED: Draft exceeds ${maxRead}B.")
+                        baos.write(buf, 0, read)
+                        read = stream.read(buf)
+                    }
+                    baos.toByteArray()
+                } ?: throw IllegalStateException("Unable to read selected .bloomdraft.json")
+                val text = PluginCryptoAndPath.decodeUtf8Strict(rawBytes)
+                    ?: throw IllegalArgumentException("INVALID_UTF8: Draft file is not UTF-8 text.")
+                loadBloomDraftJsonIntoEditor(text)
+            }.getOrElse { err ->
+                val failed = DraftLoadIntoBuilderResult(
+                    accepted = false,
+                    rejectionReason = err.message ?: "Unable to load .bloomdraft.json",
+                    issues = listOf(PluginValidationIssue("error", "MALFORMED_DRAFT", err.message ?: "Draft read error"))
+                )
+                showToast("Draft load failed (existing draft kept)")
+                failed
+            }
+            onResult(res)
+        }
+    }
+
+    fun loadValidatedAiDraftPreviewIntoEditor(onLoaded: () -> Unit = {}) {
+        val preview = _pendingAiDraftPreview.value ?: return
+        if (!preview.valid) {
+            showToast("Fix draft errors before opening in Visual Builder")
+            return
+        }
+        val res = loadBloomDraftJsonIntoEditor(preview.rawDraftJson)
+        if (res.accepted) {
+            _pendingAiDraftPreview.value = null
+            onLoaded()
+        }
+    }
+
     fun stageCompiledEditorDraftForInstall() {
         val draft = _pluginEditorSession.value.draft
         viewModelScope.launch(Dispatchers.IO) {
-            val entries = PluginVisualEditorEngine.compileDraftToEntries(draft)
-            val (record, report) = pluginStore.stageAndValidatePackage(entries)
+            val gateReport = PluginVisualBuilderEngine.evaluatePreExportGates(draft, hostCompatibilityProfile)
+            _editorGateReport.value = gateReport
+            if (!gateReport.allPassed) {
+                val firstFail = gateReport.gates.firstOrNull { !it.passed }
+                showToast("Staging blocked at Gate ${firstFail?.gateNumber ?: ""}: ${firstFail?.detail ?: "Fix validation errors"}")
+                return@launch
+            }
+            val (record, report) = pluginStore.stageAndValidatePackage(gateReport.finalizedEntries, hostCompatibilityProfile)
             _pendingStagedPluginRecord.value = record
             _pendingStagedPluginReport.value = report
             refreshPluginsInternal()
             if (!report.valid) {
                 showToast("Fix validation errors before installing: ${report.issues.firstOrNull { it.severity == "error" }?.message.orEmpty()}")
             } else {
-                showToast("Add-on compiled & staged — confirm permissions in Manager")
+                showToast("All 10 gates passed — staged for permission confirmation")
             }
         }
     }
@@ -4804,14 +5362,20 @@ class SanctuaryViewModel(
         val draft = _pluginEditorSession.value.draft
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
-                val zipBytes = PluginVisualEditorEngine.compileDraftToZipBytes(draft)
+                val gateReport = PluginVisualBuilderEngine.evaluatePreExportGates(draft, hostCompatibilityProfile)
+                _editorGateReport.value = gateReport
+                if (!gateReport.allPassed || gateReport.finalizedEntries.isEmpty()) {
+                    val failGate = gateReport.gates.firstOrNull { !it.passed }
+                    throw IllegalStateException("Gate ${failGate?.gateNumber ?: "?"} blocked export: ${failGate?.detail ?: "validation errors"}")
+                }
+                val zipBytes = PluginImporter.writeDeterministicZip(gateReport.finalizedEntries)
                 app.contentResolver.openOutputStream(uri)?.use { out ->
                     out.write(zipBytes)
                     out.flush()
                 } ?: throw IllegalStateException("Unable to open output stream")
-                showToast("Exported ${draft.pluginId}.bloomplugin (${zipBytes.size} bytes)")
+                showToast("Exported ${draft.pluginId}.bloomplugin (${zipBytes.size} bytes, SHA-256 verified)")
             }.onFailure { err ->
-                showToast("ZIP export failed: ${err.message ?: "error"}")
+                showToast("ZIP export blocked (nothing written): ${err.message ?: "error"}")
             }
         }
     }
@@ -4927,7 +5491,7 @@ class SanctuaryViewModel(
         val app = getApplication<Application>()
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
-                val maxRead = hostCompatibilityProfile.quotas.maxPackageBytes * 2
+                val maxRead = hostCompatibilityProfile.quotasForTier(2).maxPackageBytes * 2
                 val rawBytes = app.contentResolver.openInputStream(uri)?.use { stream ->
                     val baos = ByteArrayOutputStream()
                     val buf = ByteArray(8192)

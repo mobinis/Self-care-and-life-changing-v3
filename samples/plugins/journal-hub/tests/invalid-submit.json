@@ -1,0 +1,30 @@
+{
+    "suite": "journal-hub-conformance",
+    "pluginId": "org.cairn.journal-hub",
+    "deterministicClockUtc": "2026-12-07T08:00:00Z",
+    "cases": [
+        {
+            "caseId": "jh-missing-title",
+            "nodeId": "form_journal_entry",
+            "input": {
+                "template": "Gratitude",
+                "title": "",
+                "body": "Grateful for quiet morning",
+                "correlationId": "jh-bad-1"
+            },
+            "expectedOutcome": {
+                "status": "rejected"
+            }
+        },
+        {
+            "caseId": "jh-denied-room-cap",
+            "syntheticPackageMutation": {
+                "screenNodeType": "card",
+                "requestedCapability": "host.room.raw_query"
+            },
+            "expectedOutcome": {
+                "status": "rejected"
+            }
+        }
+    ]
+}

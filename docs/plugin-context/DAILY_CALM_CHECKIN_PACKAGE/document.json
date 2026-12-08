@@ -46,7 +46,9 @@
             "emptyStateMessage": "No saved entries yet.",
             "visibilityCondition": null,
             "fields": [],
-            "accessibilityLabel": "Daily Calm Check-in overview card"
+            "accessibilityLabel": "Daily Calm Check-in overview card",
+            "parentId": null,
+            "minTouchTargetDp": 48
         },
         {
             "nodeId": "form_checkin",
@@ -92,7 +94,9 @@
                     "accessibilityHint": "Optional short note of up to 280 Unicode characters"
                 }
             ],
-            "accessibilityLabel": "Daily Calm Check-in input form"
+            "accessibilityLabel": "Daily Calm Check-in input form",
+            "parentId": null,
+            "minTouchTargetDp": 48
         },
         {
             "nodeId": "list_recent",
@@ -111,7 +115,9 @@
             "emptyStateMessage": "No check-ins recorded yet. Choose calm, mixed, or strained above to add one.",
             "visibilityCondition": null,
             "fields": [],
-            "accessibilityLabel": "Recent plugin-owned check-ins"
+            "accessibilityLabel": "Recent plugin-owned check-ins",
+            "parentId": null,
+            "minTouchTargetDp": 48
         },
         {
             "nodeId": "delete_checkin",
@@ -130,7 +136,9 @@
             "emptyStateMessage": "No saved entries yet.",
             "visibilityCondition": null,
             "fields": [],
-            "accessibilityLabel": "Delete plugin-owned check-in record"
+            "accessibilityLabel": "Delete plugin-owned check-in record",
+            "parentId": null,
+            "minTouchTargetDp": 48
         }
     ],
     "connections": [

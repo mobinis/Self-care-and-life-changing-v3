@@ -70,7 +70,17 @@ data class PluginQuotas(
     val maxPayloadStringChars: Int = 2_000,
     val maxNoteUnicodeChars: Int = 280,
     val maxAssetBytes: Int = 65_536,
-    val maxZipCompressionRatio: Int = 25
+    val maxZipCompressionRatio: Int = 25,
+    // Phase 4 Tier-2 quota ceilings [D-004]
+    val maxTier2PackageBytes: Int = 1_048_576,
+    val maxTier2FileCount: Int = 64,
+    val maxTier2NodeCount: Int = 250,
+    val maxTier2EdgeCount: Int = 320,
+    val maxTier2VariableCount: Int = 64,
+    val maxTier2LoopIterations: Int = 256,
+    val maxTier2InstanceStateBytes: Int = 2_097_152,
+    val maxTier2RecordsPerCollection: Int = 5_000,
+    val maxTier2PayloadStringChars: Int = 12_000
 )
 
 @Serializable
@@ -85,7 +95,7 @@ data class HostCompatibilityProfile(
     val packageFormatVersion: Int = 1,
     val supportedPackageSchemaVersions: List<Int> = listOf(1),
     val acceptedManifestFields: List<String> = listOf(
-        "schemaVersion", "pluginApiVersion", "pluginId", "version", "versionCode",
+        "schemaVersion", "pluginApiVersion", "pluginId", "version", "versionCode", "tier",
         "displayName", "description", "author", "license", "provenance",
         "signatureStatus", "iconName", "minHostVersionCode", "maxHostVersionCode",
         "targetSlots", "requestedCapabilities", "networkAllowed", "alarmsAllowed",
@@ -99,8 +109,8 @@ data class HostCompatibilityProfile(
     val availableCapabilities: List<String> = PluginCapability.entries.map { it.id },
     val deniedCapabilities: List<String> = CapabilityRegistry.explicitlyDeniedCapabilities,
     val localAiAssistStatus: String = "UNAVAILABLE_NEEDS_DECISION",
-    val supportedTiers: List<Int> = listOf(1),
-    val plannedOrDeferredTiers: List<Int> = listOf(2, 3, 4),
+    val supportedTiers: List<Int> = listOf(1, 2),
+    val plannedOrDeferredTiers: List<Int> = listOf(3, 4),
     val hostNativeOnlyTiers: List<Int> = listOf(5),
     val allowedThemeTokens: List<String> = PluginThemeTokenRegistry.allowedTokens,
     val lifecycleStates: List<String> = PluginLifecycleState.entries.map { it.id },
@@ -118,15 +128,29 @@ data class HostCompatibilityProfile(
     val quotas: PluginQuotas = PluginQuotas(),
     val protectedBoundaries: List<String> = ProtectedBoundaryRegistry.protectedSubsystems,
     val unsupportedFeatures: List<String> = listOf(
-        "Tier 2 multi-screen local domain hubs (Journal, Second Brain, Psycho-Cybernetics)",
         "Tier 3 host-surface projections & contributions (HOME_CARD, QUICK_ACTION, GROWTH_HUB, SYSTEMS_SPECIALIST_HUB, INSIGHTS_TOOL, TIME_BLOCK_COMPANION)",
         "Tier 4 host-mediated theme/font/animation/audio packs & editors",
-        "Tier 4/5 OS ringtone assignment & wearable watch/dial sync",
-        "S8 Visual Builder live compatibility checklist & .bloomdraft load-into-builder flow (Phase 3c)"
+        "Tier 4/5 OS ringtone assignment & wearable watch/dial sync"
     ),
     val profileContractVersion: Int = 1,
-    val verificationState: String = "PHASE_3B_IMPORT_AI_DRAFT_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER"
-)
+    val verificationState: String = "PHASE_4_TIER2_BIG_HUBS_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER"
+) {
+    fun quotasForTier(tier: Int): PluginQuotas = if (tier == 2) {
+        quotas.copy(
+            maxPackageBytes = quotas.maxTier2PackageBytes,
+            maxFileCount = quotas.maxTier2FileCount,
+            maxNodeCount = quotas.maxTier2NodeCount,
+            maxEdgeCount = quotas.maxTier2EdgeCount,
+            maxVariableCount = quotas.maxTier2VariableCount,
+            maxLoopIterations = quotas.maxTier2LoopIterations,
+            maxInstanceStateBytes = quotas.maxTier2InstanceStateBytes,
+            maxRecordsPerCollection = quotas.maxTier2RecordsPerCollection,
+            maxPayloadStringChars = quotas.maxTier2PayloadStringChars
+        )
+    } else {
+        quotas
+    }
+}
 
 object ProtectedBoundaryRegistry {
     val protectedSubsystems: List<String> = listOf(
@@ -370,7 +394,13 @@ enum class PluginNodeType(val id: String, val label: String, val requiredCapabil
     STATE_WRITE("state_write", "Write Plugin Record", PluginCapability.PLUGIN_STORAGE.id),
     DELETE_RECORD("delete_record", "Delete Plugin Record (Confirmed)", PluginCapability.PLUGIN_STORAGE.id),
     VARIABLE_SET("variable_set", "Set Local Variable", PluginCapability.PLUGIN_LOCAL_COMPUTATION.id),
-    CONFIRMATION("confirmation", "Confirm Step", PluginCapability.PLUGIN_LOCAL_COMPUTATION.id);
+    CONFIRMATION("confirmation", "Confirm Step", PluginCapability.PLUGIN_LOCAL_COMPUTATION.id),
+    CONTAINER("container", "Section Container", null),
+    NAVIGATE_ROUTE("navigate_route", "Sub-Screen Route Link", PluginCapability.PLUGIN_LOCAL_COMPUTATION.id),
+    SEARCH_BAR("search_bar", "Local Search & Filter", PluginCapability.PLUGIN_STORAGE.id),
+    TIMER_COUNTDOWN("timer_countdown", "Bounded UI Countdown", PluginCapability.PLUGIN_LOCAL_COMPUTATION.id),
+    DISTILL_NOTE("distill_note", "Rule-Based Distiller", PluginCapability.PLUGIN_LOCAL_COMPUTATION.id),
+    WIKILINK_INDEX("wikilink_index", "[[WikiLink]] Backlinks", PluginCapability.PLUGIN_STORAGE.id);
 
     companion object {
         fun fromId(id: String): PluginNodeType? = entries.firstOrNull { it.id == id }
@@ -423,6 +453,7 @@ data class PluginManifest(
     val pluginId: String,
     val version: String = "1.0.0",
     val versionCode: Int = 1,
+    val tier: Int = 1,
     val displayName: String,
     val description: String = "",
     val author: String = "",
@@ -450,6 +481,22 @@ data class PluginManifest(
     val localizationKeys: Map<String, String> = emptyMap(),
     val dataSchemaVersion: Int = 1,
     val migrations: List<String> = emptyList()
+)
+
+@Serializable
+data class PluginScreenRouteDef(
+    val routeId: String = "main",
+    val title: String = "Main Screen",
+    val description: String = ""
+)
+
+@Serializable
+data class PluginCollectionDef(
+    val collectionId: String,
+    val title: String = "",
+    val searchableFields: List<String> = emptyList(),
+    val supportsTags: Boolean = true,
+    val supportsDrafts: Boolean = true
 )
 
 @Serializable
@@ -503,7 +550,16 @@ data class PluginNodeDef(
     val emptyStateMessage: String = "No saved entries yet.",
     val visibilityCondition: PluginVisibilityCondition? = null,
     val fields: List<PluginFieldDef> = emptyList(),
-    val accessibilityLabel: String = ""
+    val accessibilityLabel: String = "",
+    val parentId: String? = null,
+    val minTouchTargetDp: Int = 48,
+    // Phase 4 Tier-2 multi-screen & local domain properties
+    val routeId: String = "main",
+    val targetRouteId: String? = null,
+    val targetRouteArgs: Map<String, String> = emptyMap(),
+    val timerMinutes: Int = 5,
+    val sourceNodeId: String? = null,
+    val linkTargetCollection: String? = null
 )
 
 @Serializable
@@ -519,6 +575,8 @@ data class PluginConnectionDef(
 @Serializable
 data class PluginDocument(
     val schemaVersion: Int = 1,
+    val routes: List<PluginScreenRouteDef> = emptyList(),
+    val collections: List<PluginCollectionDef> = emptyList(),
     val variables: List<PluginVariableDef> = emptyList(),
     val nodes: List<PluginNodeDef> = emptyList(),
     val connections: List<PluginConnectionDef> = emptyList()
@@ -542,6 +600,7 @@ data class InstalledPluginRecord(
     val description: String = "",
     val activeVersion: String,
     val activeVersionCode: Int,
+    val tier: Int = 1,
     val previousVersion: String? = null,
     val previousVersionCode: Int? = null,
     val lifecycleState: String = PluginLifecycleState.INSTALLED.id,
@@ -572,7 +631,13 @@ data class PluginRecordItem(
     val summary: String = "",
     val createdAt: String,
     val updatedAt: String,
-    val idempotencyKey: String
+    val idempotencyKey: String,
+    val tags: List<String> = emptyList(),
+    val isDraft: Boolean = false,
+    val isFavorite: Boolean = false,
+    val isArchived: Boolean = false,
+    val wikiLinks: List<String> = emptyList(),
+    val editHistoryCount: Int = 0
 )
 
 @Serializable
@@ -587,7 +652,10 @@ data class PluginInstanceState(
     val lists: Map<String, List<String>> = emptyMap(),
     val records: Map<String, List<PluginRecordItem>> = emptyMap(),
     val processedCorrelationIds: List<String> = emptyList(),
-    val updatedAtEpochMs: Long = 0L
+    val updatedAtEpochMs: Long = 0L,
+    val activeRouteId: String = "main",
+    val routeStack: List<String> = emptyList(),
+    val routeArgs: Map<String, String> = emptyMap()
 )
 
 @Serializable
@@ -622,7 +690,11 @@ data class PluginRenderResult(
     val visibleNodes: List<PluginRenderedNode> = emptyList(),
     val resolvedVariables: Map<String, String> = emptyMap(),
     val recordCollections: Map<String, List<PluginRecordItem>> = emptyMap(),
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val activeRouteId: String = "main",
+    val availableRoutes: List<PluginScreenRouteDef> = emptyList(),
+    val routeStack: List<String> = emptyList(),
+    val wikiLinkIndex: WikiLinkIndexReport? = null
 )
 
 data class PluginActionExecutionContext(
@@ -650,6 +722,7 @@ data class EditorDraftDocument(
     val displayName: String,
     val description: String,
     val version: String = "1.0.0",
+    val tier: Int = 1,
     val targetSlots: List<String> = listOf(PluginSlotId.APPROVED_PLUGIN_DETAIL.id),
     val requestedCapabilities: List<String> = listOf(
         PluginCapability.PLUGIN_METADATA.id,
@@ -658,7 +731,20 @@ data class EditorDraftDocument(
         PluginCapability.PLUGIN_LOCAL_COMPUTATION.id
     ),
     val document: PluginDocument = PluginDocument(),
-    val updatedAtEpochMs: Long = 0L
+    val updatedAtEpochMs: Long = 0L,
+    val contextVersion: String = "3.5.0/api-1",
+    val originType: String = "local_draft_unsigned",
+    val trustLabel: String = "LOCAL DRAFT / UNSIGNED / NOT YET VERIFIED",
+    val routes: List<BuilderRouteDef> = emptyList(),
+    val screens: List<BuilderScreenDef> = emptyList(),
+    val components: List<BuilderComponentDef> = emptyList(),
+    val workflows: List<BuilderWorkflowDef> = emptyList(),
+    val collections: List<BuilderCollectionDef> = emptyList(),
+    val queries: List<BuilderQueryDef> = emptyList(),
+    val hostContributions: List<BuilderHostContributionDecl> = emptyList(),
+    val assets: List<BuilderAssetRef> = emptyList(),
+    val tests: List<BuilderTestCaseDecl> = emptyList(),
+    val editorMetadata: BuilderEditorMetadata = BuilderEditorMetadata()
 )
 
 data class PluginPaletteItem(
@@ -689,7 +775,9 @@ data class PluginEditorSession(
     val paletteCategory: String = "All",
     val undoStack: List<EditorDraftDocument> = emptyList(),
     val redoStack: List<EditorDraftDocument> = emptyList(),
-    val issues: List<PluginValidationIssue> = emptyList()
+    val issues: List<PluginValidationIssue> = emptyList(),
+    val lastActionNotice: String? = null,
+    val lastContextVersionWarning: String? = null
 )
 
 data class PluginSimulationReport(
@@ -998,6 +1086,29 @@ object PluginPackageValidator {
         }
 
         val manifestSha = PluginCryptoAndPath.sha256Hex(manifestBytes)
+        if (manifest.tier !in hostProfile.supportedTiers) {
+            issues += PluginValidationIssue(
+                "error",
+                "UNSUPPORTED_TIER",
+                "Plugin tier=${manifest.tier} is unsupported; active host tiers=${hostProfile.supportedTiers}."
+            )
+        }
+        val effectiveQuotas = hostProfile.quotasForTier(manifest.tier)
+        if (cleanEntries.size > effectiveQuotas.maxFileCount) {
+            issues += PluginValidationIssue(
+                "error",
+                "TOO_MANY_FILES",
+                "Package file count (${cleanEntries.size}) exceeds Tier-${manifest.tier} ceiling (${effectiveQuotas.maxFileCount})."
+            )
+        }
+        val totalPackageBytes = cleanEntries.values.sumOf { it.size }
+        if (totalPackageBytes > effectiveQuotas.maxPackageBytes) {
+            issues += PluginValidationIssue(
+                "error",
+                "PACKAGE_TOO_LARGE",
+                "Package uncompressed size ($totalPackageBytes bytes) exceeds Tier-${manifest.tier} ceiling (${effectiveQuotas.maxPackageBytes} bytes)."
+            )
+        }
         validateManifestCompatibility(manifest, cleanEntries, hostProfile, issues)
 
         val docPath = PluginCryptoAndPath.normalizeRelativePath(manifest.entryDocument)
@@ -1131,8 +1242,9 @@ object PluginPackageValidator {
         if (manifest.storage.namespace.isNotBlank() && manifest.storage.namespace != manifest.pluginId) {
             issues += PluginValidationIssue("error", "STORAGE_NAMESPACE_MISMATCH", "storage.namespace '${manifest.storage.namespace}' must match pluginId '${manifest.pluginId}'.")
         }
-        if (manifest.storage.quotaBytes <= 0 || manifest.storage.quotaBytes > hostProfile.quotas.maxInstanceStateBytes) {
-            issues += PluginValidationIssue("error", "INVALID_STORAGE_QUOTA", "storage.quotaBytes exceeds host ceiling (${hostProfile.quotas.maxInstanceStateBytes}).")
+        val tierQuotas = hostProfile.quotasForTier(manifest.tier)
+        if (manifest.storage.quotaBytes <= 0 || manifest.storage.quotaBytes > tierQuotas.maxInstanceStateBytes) {
+            issues += PluginValidationIssue("error", "INVALID_STORAGE_QUOTA", "storage.quotaBytes exceeds Tier-${manifest.tier} ceiling (${tierQuotas.maxInstanceStateBytes}).")
         }
         if (manifest.targetSlots.isEmpty()) {
             issues += PluginValidationIssue("error", "MISSING_SLOTS", "At least one target slot is required.")
@@ -1212,7 +1324,7 @@ object PluginPackageValidator {
         hostProfile: HostCompatibilityProfile = HostCompatibilityProfile(),
         issues: MutableList<PluginValidationIssue>
     ) {
-        val quotas = hostProfile.quotas
+        val quotas = hostProfile.quotasForTier(manifest.tier)
         if (document.schemaVersion !in hostProfile.supportedPackageSchemaVersions) {
             issues += PluginValidationIssue("error", "UNSUPPORTED_DOC_SCHEMA", "Document schemaVersion=${document.schemaVersion} unsupported.")
         }
@@ -1224,6 +1336,25 @@ object PluginPackageValidator {
         }
         if (document.connections.size > quotas.maxEdgeCount) {
             issues += PluginValidationIssue("error", "TOO_MANY_EDGES", "Connection count exceeds ${quotas.maxEdgeCount}.")
+        }
+        if (manifest.tier == 1 && document.routes.size > 1) {
+            issues += PluginValidationIssue("error", "TIER1_SINGLE_SCREEN_ONLY", "Tier-1 plugins may define at most 1 route; declare manifest.tier = 2 for multi-screen hubs.")
+        }
+        val declaredRoutes = linkedSetOf<String>()
+        document.routes.forEach { route ->
+            if (route.routeId.isBlank() || route.title.isBlank()) {
+                issues += PluginValidationIssue("error", "INVALID_ROUTE", "Every screen route must declare non-blank routeId and title.")
+            } else if (!declaredRoutes.add(route.routeId)) {
+                issues += PluginValidationIssue("error", "DUPLICATE_ROUTE_ID", "Duplicate routeId '${route.routeId}'.")
+            }
+        }
+        val declaredCollections = linkedSetOf<String>()
+        document.collections.forEach { col ->
+            if (col.collectionId.isBlank() || col.title.isBlank()) {
+                issues += PluginValidationIssue("error", "INVALID_COLLECTION", "Collection entries must declare non-blank collectionId and title.")
+            } else if (!declaredCollections.add(col.collectionId)) {
+                issues += PluginValidationIssue("error", "DUPLICATE_COLLECTION", "Duplicate collectionId '${col.collectionId}'.")
+            }
         }
 
         val variableMap = linkedMapOf<String, PluginVariableDef>()
@@ -1285,10 +1416,55 @@ object PluginPackageValidator {
                 }
             }
 
-            if (node.type in setOf(PluginNodeType.FORM.id, PluginNodeType.RECORD_LIST.id, PluginNodeType.DELETE_RECORD.id) &&
-                node.recordCollection.isNullOrBlank()
+            if (declaredRoutes.isNotEmpty() && node.routeId !in declaredRoutes) {
+                issues += PluginValidationIssue("error", "UNKNOWN_ROUTE_ID", "Node '${node.nodeId}' references undeclared routeId '${node.routeId}'.", node.nodeId)
+            }
+            if (node.type == PluginNodeType.NAVIGATE_ROUTE.id) {
+                val target = node.targetRouteId
+                if (target.isNullOrBlank() || (declaredRoutes.isNotEmpty() && target !in declaredRoutes)) {
+                    issues += PluginValidationIssue("error", "INVALID_ROUTE", "Navigation node '${node.nodeId}' targets missing/undeclared route '$target'.", node.nodeId)
+                }
+            }
+            if (node.type == PluginNodeType.TIMER_COUNTDOWN.id && node.timerMinutes !in 1..30) {
+                issues += PluginValidationIssue("error", "QUOTA_EXCEEDED", "Bounded UI countdown timer '${node.nodeId}' must stay within 1..30 minutes.", node.nodeId)
+            }
+            if (node.type in setOf(
+                    PluginNodeType.FORM.id,
+                    PluginNodeType.RECORD_LIST.id,
+                    PluginNodeType.DELETE_RECORD.id,
+                    PluginNodeType.SEARCH_BAR.id,
+                    PluginNodeType.WIKILINK_INDEX.id
+                ) && node.recordCollection.isNullOrBlank()
             ) {
                 issues += PluginValidationIssue("error", "MISSING_RECORD_COLLECTION", "Node '${node.nodeId}' (${node.type}) must declare recordCollection.", node.nodeId)
+            }
+            if (node.type == PluginNodeType.VARIABLE_SET.id && node.targetVariable.isNullOrBlank()) {
+                issues += PluginValidationIssue("error", "MISSING_TARGET_VARIABLE", "Set Local Variable block '${node.nodeId}' must declare targetVariable.", node.nodeId)
+            }
+            if (node.type == PluginNodeType.DELETE_RECORD.id && !node.requiresConfirmation) {
+                issues += PluginValidationIssue("error", "DELETE_REQUIRES_CONFIRMATION", "Delete block '${node.nodeId}' must enforce requiresConfirmation = true.", node.nodeId)
+            }
+            val interactiveNode = node.type in setOf(
+                PluginNodeType.FORM.id,
+                PluginNodeType.RECORD_LIST.id,
+                PluginNodeType.STATE_WRITE.id,
+                PluginNodeType.DELETE_RECORD.id,
+                PluginNodeType.VARIABLE_SET.id,
+                PluginNodeType.CONFIRMATION.id,
+                PluginNodeType.NAVIGATE_ROUTE.id,
+                PluginNodeType.SEARCH_BAR.id,
+                PluginNodeType.TIMER_COUNTDOWN.id,
+                PluginNodeType.DISTILL_NOTE.id,
+                PluginNodeType.WIKILINK_INDEX.id
+            ) || node.actionLabel.isNotBlank()
+            if (interactiveNode && node.minTouchTargetDp < 48) {
+                issues += PluginValidationIssue("error", "ACCESSIBILITY_VIOLATION", "Interactive block '${node.nodeId}' touch target ${node.minTouchTargetDp}dp < 48dp minimum.", node.nodeId)
+            }
+            if (node.type == PluginNodeType.RECORD_LIST.id && node.emptyStateMessage.isBlank()) {
+                issues += PluginValidationIssue("warning", "MISSING_EMPTY_STATE", "Record list '${node.nodeId}' should provide emptyStateMessage.", node.nodeId)
+            }
+            if (node.accessibilityLabel.isBlank()) {
+                issues += PluginValidationIssue("warning", "ACCESSIBILITY_MISSING_LABEL", "Block '${node.nodeId}' has no custom accessibilityLabel; falling back to title.", node.nodeId)
             }
 
             node.visibilityCondition?.let { vc ->
@@ -1309,6 +1485,37 @@ object PluginPackageValidator {
                 }
                 if (f.valueType == PluginValueType.ENUM.id && f.enumOptions.isEmpty() && declaredVar?.enumOptions.isNullOrEmpty()) {
                     issues += PluginValidationIssue("error", "EMPTY_ENUM_OPTIONS", "Enum field '${f.label}' must define allowed options.", node.nodeId)
+                }
+            }
+        }
+
+        // Container parent-child hierarchy validation (cycles, orphans, non-container parents, maxGraphDepth)
+        document.nodes.forEach { node ->
+            val pid = node.parentId ?: return@forEach
+            if (pid == node.nodeId) {
+                issues += PluginValidationIssue("error", "SELF_LOOP", "Block '${node.nodeId}' cannot be its own container parent.", node.nodeId)
+            } else {
+                val parent = nodeMap[pid]
+                if (parent == null) {
+                    issues += PluginValidationIssue("error", "ORPHANED_NODE", "Block '${node.nodeId}' references missing parentId '$pid'.", node.nodeId)
+                } else if (parent.type != PluginNodeType.CONTAINER.id) {
+                    issues += PluginValidationIssue("error", "INVALID_PARENT_CHILD", "Block '${node.nodeId}' parent '$pid' is '${parent.type}' instead of Section Container.", node.nodeId)
+                } else {
+                    var cur: String? = pid
+                    var hops = 1
+                    val seen = hashSetOf(node.nodeId)
+                    while (cur != null) {
+                        if (!seen.add(cur)) {
+                            issues += PluginValidationIssue("error", "GRAPH_CYCLE_PROHIBITED", "Container nesting cycle detected involving '${node.nodeId}'.", node.nodeId)
+                            break
+                        }
+                        hops++
+                        if (hops > quotas.maxGraphDepth) {
+                            issues += PluginValidationIssue("error", "GRAPH_DEPTH_EXCEEDED", "Container nesting depth ($hops) exceeds maxGraphDepth=${quotas.maxGraphDepth}.", node.nodeId)
+                            break
+                        }
+                        cur = nodeMap[cur]?.parentId
+                    }
                 }
             }
         }
@@ -1576,6 +1783,8 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
             targetSlots = manifest.targetSlots,
             approvedCapabilities = existing?.approvedCapabilities ?: emptyList(),
             manifestSha256 = report.manifestSha256,
+            dataSchemaVersion = manifest.dataSchemaVersion,
+            tier = manifest.tier,
             installedAtEpochMs = existing?.installedAtEpochMs ?: nowEpochMs,
             updatedAtEpochMs = nowEpochMs,
             lastError = null
@@ -1789,7 +1998,8 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
                     packageFingerprint = cur.packageFingerprint.ifBlank { target.manifestSha256 },
                     dataSchemaVersion = maxOf(cur.dataSchemaVersion, target.dataSchemaVersion),
                     updatedAtEpochMs = nowEpochMs
-                )
+                ),
+                tierOverride = target.tier
             )
         }
         saveRegistry(reg.copy(plugins = reg.plugins.filterNot { it.pluginId == pluginId }))
@@ -1919,16 +2129,21 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
 
     fun saveInstanceState(
         state: PluginInstanceState,
-        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
+        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile(),
+        tierOverride: Int? = null
     ): Result<Unit> {
+        val effectiveTier = tierOverride
+            ?: loadRegistrySafe().plugins.firstOrNull { it.pluginId == state.pluginId }?.tier
+            ?: 1
+        val quotas = hostProfile.quotasForTier(effectiveTier)
         val totalRecords = state.records.values.sumOf { it.size }
-        if (totalRecords > hostProfile.quotas.maxRecordsPerCollection) {
-            return Result.failure(SecurityException("Plugin record limit exceeded ($totalRecords > ${hostProfile.quotas.maxRecordsPerCollection})."))
+        if (totalRecords > quotas.maxRecordsPerCollection) {
+            return Result.failure(SecurityException("Plugin record limit exceeded ($totalRecords > ${quotas.maxRecordsPerCollection})."))
         }
         val encoded = PluginPlatformJson.json.encodeToString(state)
         val bytes = encoded.toByteArray(Charsets.UTF_8)
-        if (bytes.size > hostProfile.quotas.maxInstanceStateBytes) {
-            return Result.failure(SecurityException("Plugin isolated storage quota exceeded (${bytes.size} > ${hostProfile.quotas.maxInstanceStateBytes} bytes)."))
+        if (bytes.size > quotas.maxInstanceStateBytes) {
+            return Result.failure(SecurityException("Plugin isolated storage quota exceeded (${bytes.size} > ${quotas.maxInstanceStateBytes} bytes)."))
         }
         val file = instanceStateFile(state.pluginId, state.installationId)
         file.parentFile?.mkdirs()
@@ -2015,9 +2230,9 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
             displayName = rec.displayName,
             updatedAtEpochMs = nowEpochMs
         )
-        val saveRes = saveInstanceState(boundState, hostProfile)
+        val saveRes = saveInstanceState(boundState, hostProfile, tierOverride = rec.tier)
         if (saveRes.isFailure) {
-            saveInstanceState(priorState, hostProfile)
+            saveInstanceState(priorState, hostProfile, tierOverride = rec.tier)
         }
         return saveRes
     }
@@ -2035,15 +2250,19 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         val safeId = draft.draftId.replace(Regex("[^a-zA-Z0-9._-]"), "_")
         val file = File(draftsDir, "$safeId.json")
         file.parentFile?.mkdirs()
-        file.writeText(
-            PluginPlatformJson.json.encodeToString(draft.copy(updatedAtEpochMs = nowEpochMs)),
-            Charsets.UTF_8
-        )
+        val stamped = PluginVisualBuilderEngine.syncAuthoritativeDraftModel(draft.copy(updatedAtEpochMs = nowEpochMs))
+        val encoded = PluginPlatformJson.json.encodeToString(stamped)
+        val tmp = File(draftsDir, "$safeId.json.tmp")
+        tmp.writeText(encoded, Charsets.UTF_8)
+        if (!tmp.renameTo(file)) {
+            file.writeText(encoded, Charsets.UTF_8)
+            tmp.delete()
+        }
     }
 
     fun listEditorDrafts(): List<EditorDraftDocument> {
         return draftsDir.listFiles()
-            ?.filter { it.isFile && it.extension == "json" }
+            ?.filter { it.isFile && it.extension == "json" && it.name != "__active_recovery_draft.json" }
             ?.mapNotNull { file ->
                 runCatching {
                     PluginPlatformJson.tolerantJson.decodeFromString<EditorDraftDocument>(file.readText(Charsets.UTF_8))
@@ -2051,6 +2270,39 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
             }
             ?.sortedByDescending { it.updatedAtEpochMs }
             .orEmpty()
+    }
+
+    fun saveRecoveryEditorSession(
+        session: PluginEditorSession,
+        nowEpochMs: Long = System.currentTimeMillis()
+    ) {
+        val file = File(draftsDir, "__active_recovery_draft.json")
+        file.parentFile?.mkdirs()
+        val snap = EditorRecoverySnapshot(
+            draft = session.draft.copy(
+                editorMetadata = session.draft.editorMetadata.copy(
+                    selectedNodeId = session.selectedNodeId
+                )
+            ),
+            selectedNodeId = session.selectedNodeId,
+            mode = session.mode.name,
+            savedAtEpochMs = nowEpochMs
+        )
+        val encoded = PluginPlatformJson.json.encodeToString(EditorRecoverySnapshot.serializer(), snap)
+        val tmp = File(draftsDir, "__active_recovery_draft.json.tmp")
+        tmp.writeText(encoded, Charsets.UTF_8)
+        if (!tmp.renameTo(file)) {
+            file.writeText(encoded, Charsets.UTF_8)
+            tmp.delete()
+        }
+    }
+
+    fun loadRecoveryEditorSession(): EditorRecoverySnapshot? {
+        val file = File(draftsDir, "__active_recovery_draft.json")
+        if (!file.exists()) return null
+        return runCatching {
+            PluginPlatformJson.tolerantJson.decodeFromString<EditorRecoverySnapshot>(file.readText(Charsets.UTF_8))
+        }.getOrNull()
     }
 }
 
@@ -2072,7 +2324,7 @@ object PluginInterpreter {
         isCancelled: () -> Boolean = { false }
     ): PluginRenderResult {
         val startNs = System.nanoTime()
-        val quotas = hostProfile.quotas
+        val quotas = hostProfile.quotasForTier(manifest.tier)
         if (isCancelled()) {
             return PluginRenderResult(ok = false, errorMessage = "Render cancelled before starting.")
         }
@@ -2083,6 +2335,13 @@ object PluginInterpreter {
         val resolvedVars = linkedMapOf<String, String>()
         document.variables.take(quotas.maxVariableCount).forEach { v ->
             resolvedVars[v.key] = instanceState.values[v.key] ?: v.defaultValue
+        }
+
+        val routeIds = document.routes.map { it.routeId }.toSet()
+        val activeRouteId = if (routeIds.isNotEmpty()) {
+            instanceState.activeRouteId.takeIf { it in routeIds } ?: document.routes.first().routeId
+        } else {
+            "main"
         }
 
         val metadataAllowed = PluginCapabilityBroker.authorize(
@@ -2109,6 +2368,10 @@ object PluginInterpreter {
             }
             val nodeType = PluginNodeType.fromId(node.type)
                 ?: return PluginRenderResult(ok = false, errorMessage = "Unknown node type rejected cleanly: ${node.type}")
+
+            if (routeIds.isNotEmpty() && node.routeId != activeRouteId) {
+                continue
+            }
 
             val visCond = node.visibilityCondition
             val isVisible = if (visCond != null) evaluateCondition(visCond, resolvedVars) else true
@@ -2149,17 +2412,56 @@ object PluginInterpreter {
             )
         }
 
-        val visibleCollections = if (PluginCapabilityBroker.authorize(manifest, approvedCapabilities, PluginCapability.PLUGIN_STORAGE.id).allowed) {
+        val storageAllowed = PluginCapabilityBroker.authorize(manifest, approvedCapabilities, PluginCapability.PLUGIN_STORAGE.id).allowed
+        val visibleCollections = if (storageAllowed) {
             instanceState.records
         } else {
             emptyMap()
+        }
+
+        val wikiCollection = document.nodes.firstNotNullOfOrNull { n ->
+            if (n.type == PluginNodeType.WIKILINK_INDEX.id || !n.linkTargetCollection.isNullOrBlank()) {
+                n.linkTargetCollection ?: n.recordCollection
+            } else null
+        } ?: if ("notes" in visibleCollections) "notes" else null
+
+        val wikiReport = if (storageAllowed && wikiCollection != null) {
+            PluginWikiLinkEngine.buildIndex(visibleCollections[wikiCollection].orEmpty())
+        } else {
+            null
         }
 
         return PluginRenderResult(
             ok = true,
             visibleNodes = visible,
             resolvedVariables = resolvedVars,
-            recordCollections = visibleCollections
+            recordCollections = visibleCollections,
+            activeRouteId = activeRouteId,
+            availableRoutes = document.routes,
+            routeStack = instanceState.routeStack,
+            wikiLinkIndex = wikiReport
+        )
+    }
+
+    fun navigateBack(
+        currentState: PluginInstanceState,
+        document: PluginDocument,
+        nowEpochMs: Long = System.currentTimeMillis()
+    ): PluginExecutionResult {
+        val validRoutes = document.routes.map { it.routeId }.toSet()
+        val prevRoute = currentState.routeStack.lastOrNull()?.takeIf { validRoutes.isEmpty() || it in validRoutes }
+            ?: document.routes.firstOrNull()?.routeId
+            ?: "main"
+        val nextStack = if (currentState.routeStack.isNotEmpty()) currentState.routeStack.dropLast(1) else emptyList()
+        return PluginExecutionResult(
+            status = "applied",
+            reason = "Navigated back inside isolated plugin routes.",
+            nextState = currentState.copy(
+                activeRouteId = prevRoute,
+                routeStack = nextStack,
+                routeArgs = emptyMap(),
+                updatedAtEpochMs = nowEpochMs
+            )
         )
     }
 
@@ -2188,6 +2490,10 @@ object PluginInterpreter {
             return PluginExecutionResult("duplicate", "Duplicate submission prevented (idempotent key already committed).", currentState)
         }
 
+        if (nodeId == "__nav_back__") {
+            return navigateBack(currentState, document, context.nowEpochMs)
+        }
+        val quotas = hostProfile.quotasForTier(manifest.tier)
         val node = document.nodes.firstOrNull { it.nodeId == nodeId }
             ?: return PluginExecutionResult("rejected", "Target node '$nodeId' not found.", currentState)
         val nodeType = PluginNodeType.fromId(node.type)
@@ -2225,7 +2531,7 @@ object PluginInterpreter {
                     return PluginExecutionResult("rejected", "${field.label} is required.", currentState)
                 }
                 val def = varMap[field.targetVariable]
-                val maxCp = field.maxLength ?: def?.maxLength ?: hostProfile.quotas.maxPayloadStringChars
+                val maxCp = field.maxLength ?: def?.maxLength ?: quotas.maxPayloadStringChars
                 val unicodeCount = rawTrimmed.codePointCount(0, rawTrimmed.length)
                 if (unicodeCount > maxCp) {
                     return PluginExecutionResult(
@@ -2260,7 +2566,7 @@ object PluginInterpreter {
         }
 
         // Propagate downstream VariableSet / connected nodes in DAG order (bounded depth)
-        val outgoing = document.connections.filter { it.fromNodeId == node.nodeId }.take(hostProfile.quotas.maxGraphDepth)
+        val outgoing = document.connections.filter { it.fromNodeId == node.nodeId }.take(quotas.maxGraphDepth)
         outgoing.forEach { edge ->
             val dst = document.nodes.firstOrNull { it.nodeId == edge.toNodeId }
             val dstVar = dst?.targetVariable
@@ -2271,6 +2577,9 @@ object PluginInterpreter {
 
         val nextRecords = currentState.records.mapValues { it.value.toMutableList() }.toMutableMap()
         val nowIso = Instant.ofEpochMilli(context.nowEpochMs).toString()
+        var nextRouteId = currentState.activeRouteId
+        var nextRouteStack = currentState.routeStack
+        var nextRouteArgs = currentState.routeArgs
 
         when (nodeType) {
             PluginNodeType.FORM, PluginNodeType.STATE_WRITE -> {
@@ -2292,6 +2601,16 @@ object PluginInterpreter {
                         summaryParts += "${f.label}: $v"
                     }
                 }
+                val rawTags = formInputs["tags"].orEmpty().ifBlank { fieldMap["tags"].orEmpty() }
+                val parsedTags = rawTags.split(',', ';')
+                    .map { PluginTextSanitizer.sanitizeUserText(it.trim(), 40) }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .take(12)
+                val fullTextForLinks = buildString {
+                    append(fieldMap.values.joinToString(" "))
+                }
+                val extractedLinks = PluginWikiLinkEngine.extractTargetTitles(fullTextForLinks)
                 val recId = "rec_${context.nowEpochMs}_${PluginCryptoAndPath.sha256Hex((context.correlationId + ":" + collection + ":" + existingList.size).toByteArray()).take(8)}"
                 val item = PluginRecordItem(
                     id = recId,
@@ -2301,11 +2620,20 @@ object PluginInterpreter {
                     summary = summaryParts.joinToString(" • ").ifBlank { node.title },
                     createdAt = nowIso,
                     updatedAt = nowIso,
-                    idempotencyKey = context.correlationId.ifBlank { recId }
+                    idempotencyKey = context.correlationId.ifBlank { recId },
+                    tags = parsedTags,
+                    isDraft = formInputs["is_draft"].equals("true", ignoreCase = true) ||
+                        fieldMap["is_draft"].equals("true", ignoreCase = true),
+                    isFavorite = formInputs["is_favorite"].equals("true", ignoreCase = true) ||
+                        fieldMap["is_favorite"].equals("true", ignoreCase = true),
+                    isArchived = formInputs["is_archived"].equals("true", ignoreCase = true) ||
+                        fieldMap["is_archived"].equals("true", ignoreCase = true),
+                    wikiLinks = extractedLinks,
+                    editHistoryCount = 1
                 )
                 existingList.add(0, item)
-                if (existingList.size > hostProfile.quotas.maxRecordsPerCollection) {
-                    return PluginExecutionResult("rejected", "Collection quota reached (${hostProfile.quotas.maxRecordsPerCollection} records).", currentState)
+                if (existingList.size > quotas.maxRecordsPerCollection) {
+                    return PluginExecutionResult("rejected", "Collection quota reached (${quotas.maxRecordsPerCollection} records).", currentState)
                 }
             }
             PluginNodeType.DELETE_RECORD -> {
@@ -2342,7 +2670,91 @@ object PluginInterpreter {
                     nextValues[tv] = node.targetValue ?: "confirmed"
                 }
             }
-            PluginNodeType.CARD, PluginNodeType.RECORD_LIST -> Unit
+            PluginNodeType.NAVIGATE_ROUTE -> {
+                val targetRoute = formInputs["targetRouteId"]?.takeIf { it.isNotBlank() }
+                    ?: node.targetRouteId
+                    ?: return PluginExecutionResult("rejected", "Missing target route.", currentState)
+                val declaredIds = document.routes.map { it.routeId }.toSet()
+                if (declaredIds.isNotEmpty() && targetRoute !in declaredIds) {
+                    return PluginExecutionResult("rejected", "Undeclared plugin route '$targetRoute'.", currentState)
+                }
+                if (targetRoute != currentState.activeRouteId) {
+                    nextRouteStack = (currentState.routeStack + currentState.activeRouteId).takeLast(16)
+                    nextRouteId = targetRoute
+                    nextRouteArgs = node.targetRouteArgs + formInputs.filterKeys { it != "targetRouteId" }
+                }
+            }
+            PluginNodeType.TIMER_COUNTDOWN -> {
+                val boundedMin = node.timerMinutes.coerceIn(1, 30)
+                nextValues["last_timer_minutes"] = boundedMin.toString()
+                nextValues["last_timer_completed_at"] = nowIso
+            }
+            PluginNodeType.SEARCH_BAR -> {
+                val query = PluginTextSanitizer.sanitizeUserText(formInputs["query"].orEmpty(), 120)
+                val tv = node.targetVariable ?: "search_query"
+                nextValues[tv] = query
+            }
+            PluginNodeType.DISTILL_NOTE -> {
+                val src = formInputs["source_text"]?.takeIf { it.isNotBlank() }
+                    ?: formInputs["sourceText"]?.takeIf { it.isNotBlank() }
+                    ?: node.sourceNodeId?.let { nextValues[it] }?.takeIf { it.isNotBlank() }
+                    ?: nextValues["note"]?.takeIf { it.isNotBlank() }
+                    ?: nextValues["source_text"].orEmpty()
+                if (src.isBlank()) {
+                    return PluginExecutionResult("rejected", "Enter note text before running deterministic rule distillation.", currentState)
+                }
+                val distilled = DeterministicRuleDistiller.distill(src)
+                nextValues["distill_output"] = PluginTextSanitizer.sanitizeUserText(distilled.structuredMarkdown, quotas.maxPayloadStringChars)
+                nextValues["distill_notice"] = DeterministicRuleDistiller.NON_AI_NOTICE
+                val targetCollection = node.recordCollection?.takeIf { it.isNotBlank() }
+                if (targetCollection != null &&
+                    PluginCapabilityBroker.authorize(manifest, approvedCapabilities, PluginCapability.PLUGIN_STORAGE.id).allowed
+                ) {
+                    val existingList = nextRecords.getOrPut(targetCollection) { mutableListOf() }
+                    val recId = "rec_${context.nowEpochMs}_${PluginCryptoAndPath.sha256Hex((context.correlationId + ":" + targetCollection + ":" + existingList.size).toByteArray()).take(8)}"
+                    val item = PluginRecordItem(
+                        id = recId,
+                        pluginId = manifest.pluginId,
+                        schemaVersion = manifest.dataSchemaVersion,
+                        fields = linkedMapOf(
+                            "title" to (formInputs["title"]?.takeIf { it.isNotBlank() } ?: "Distilled Note"),
+                            "distilled_summary" to distilled.structuredMarkdown,
+                            "method" to DeterministicRuleDistiller.NON_AI_NOTICE
+                        ),
+                        summary = "${distilled.bullets.size} bullets • ${distilled.nextActions.size} actions • ${distilled.openQuestions.size} questions",
+                        createdAt = nowIso,
+                        updatedAt = nowIso,
+                        idempotencyKey = context.correlationId.ifBlank { recId },
+                        tags = listOf("distilled", "rule-based"),
+                        wikiLinks = distilled.wikiLinks
+                    )
+                    existingList.add(0, item)
+                }
+            }
+            PluginNodeType.WIKILINK_INDEX -> {
+                val targetTitle = PluginTextSanitizer.sanitizeUserText(formInputs["create_title"].orEmpty(), 120)
+                if (targetTitle.isNotBlank()) {
+                    val storageAuth = PluginCapabilityBroker.authorize(manifest, approvedCapabilities, PluginCapability.PLUGIN_STORAGE.id)
+                    if (!storageAuth.allowed) {
+                        return PluginExecutionResult("rejected", storageAuth.reason, currentState)
+                    }
+                    val targetCol = node.linkTargetCollection ?: node.recordCollection ?: "notes"
+                    val existingList = nextRecords.getOrPut(targetCol) { mutableListOf() }
+                    val item = PluginWikiLinkEngine.createNoteRecordForDanglingTarget(
+                        pluginId = manifest.pluginId,
+                        schemaVersion = manifest.dataSchemaVersion,
+                        targetTitle = targetTitle,
+                        paraCategory = formInputs["para_category"]?.takeIf { it.isNotBlank() } ?: "Resource",
+                        nowEpochMs = context.nowEpochMs,
+                        correlationId = context.correlationId.ifBlank { "wikilink_${context.nowEpochMs}_${existingList.size}" }
+                    )
+                    existingList.add(0, item)
+                    if (existingList.size > quotas.maxRecordsPerCollection) {
+                        return PluginExecutionResult("rejected", "Collection quota reached (${quotas.maxRecordsPerCollection} records).", currentState)
+                    }
+                }
+            }
+            PluginNodeType.CARD, PluginNodeType.RECORD_LIST, PluginNodeType.CONTAINER -> Unit
         }
 
         val updatedCorr = (currentState.processedCorrelationIds + context.correlationId)
@@ -2353,7 +2765,10 @@ object PluginInterpreter {
             values = nextValues,
             records = nextRecords,
             processedCorrelationIds = updatedCorr,
-            updatedAtEpochMs = context.nowEpochMs
+            updatedAtEpochMs = context.nowEpochMs,
+            activeRouteId = nextRouteId,
+            routeStack = nextRouteStack,
+            routeArgs = nextRouteArgs
         )
         return PluginExecutionResult(
             status = "applied",
@@ -2383,7 +2798,7 @@ object PluginInterpreter {
 
 object PluginVisualEditorEngine {
 
-    val paletteCategories: List<String> = listOf("All", "Display", "Forms & Storage", "Logic")
+    val paletteCategories: List<String> = listOf("All", "Display", "Forms & Storage", "Logic", "Tier-2 Hubs")
 
     val paletteItems: List<PluginPaletteItem> = listOf(
         PluginPaletteItem(
@@ -2395,6 +2810,16 @@ object PluginVisualEditorEngine {
             defaultTitle = "Offline Note Card",
             defaultBody = "Plugin-owned offline display.",
             capabilityRequired = PluginCapability.PLUGIN_METADATA.id
+        ),
+        PluginPaletteItem(
+            id = "pal_container",
+            category = "Display",
+            title = "Section Container",
+            description = "Visual group container accepting nested child blocks cleanly.",
+            nodeType = PluginNodeType.CONTAINER,
+            defaultTitle = "Section Group",
+            defaultBody = "Grouped offline blocks.",
+            capabilityRequired = null
         ),
         PluginPaletteItem(
             id = "pal_form",
@@ -2452,6 +2877,64 @@ object PluginVisualEditorEngine {
             defaultBody = "Proceed only on explicit tap.",
             defaultActionLabel = "Confirm",
             capabilityRequired = PluginCapability.PLUGIN_LOCAL_COMPUTATION.id
+        ),
+        PluginPaletteItem(
+            id = "pal_nav_route",
+            category = "Tier-2 Hubs",
+            title = "Navigate Route",
+            description = "Switch between plugin-owned sub-screens inside approved.plugin.detail.",
+            nodeType = PluginNodeType.NAVIGATE_ROUTE,
+            defaultTitle = "Open Sub-Screen",
+            defaultBody = "Stays strictly inside host plugin slot.",
+            defaultActionLabel = "Open Screen",
+            capabilityRequired = PluginCapability.PLUGIN_LOCAL_COMPUTATION.id
+        ),
+        PluginPaletteItem(
+            id = "pal_search",
+            category = "Tier-2 Hubs",
+            title = "Search & Filter Bar",
+            description = "Offline keyword, tag, PARA, draft, favorite, and archive search.",
+            nodeType = PluginNodeType.SEARCH_BAR,
+            defaultTitle = "Search Records",
+            defaultBody = "Searches isolated plugin records offline.",
+            defaultActionLabel = "Search",
+            capabilityRequired = PluginCapability.PLUGIN_STORAGE.id,
+            defaultCollection = "notes"
+        ),
+        PluginPaletteItem(
+            id = "pal_timer",
+            category = "Tier-2 Hubs",
+            title = "Bounded UI Countdown",
+            description = "In-memory 1-30 min UI countdown timer (zero alarms/FGS/notifications).",
+            nodeType = PluginNodeType.TIMER_COUNTDOWN,
+            defaultTitle = "Focus Countdown",
+            defaultBody = "Bounded in-memory UI timer only.",
+            defaultActionLabel = "Start 5-Min Timer",
+            capabilityRequired = PluginCapability.PLUGIN_LOCAL_COMPUTATION.id
+        ),
+        PluginPaletteItem(
+            id = "pal_distill",
+            category = "Tier-2 Hubs",
+            title = "Rule-Based Distiller",
+            description = "9-step deterministic offline rule extraction (no AI used).",
+            nodeType = PluginNodeType.DISTILL_NOTE,
+            defaultTitle = "Distill Note (Rule-Based)",
+            defaultBody = DeterministicRuleDistiller.NON_AI_NOTICE,
+            defaultActionLabel = "Distill Note",
+            capabilityRequired = PluginCapability.PLUGIN_LOCAL_COMPUTATION.id,
+            defaultCollection = "distillations"
+        ),
+        PluginPaletteItem(
+            id = "pal_wikilinks",
+            category = "Tier-2 Hubs",
+            title = "WikiLink & Backlinks Index",
+            description = "Offline [[WikiLink]] graph, backlinks, and safe dangling note creation.",
+            nodeType = PluginNodeType.WIKILINK_INDEX,
+            defaultTitle = "WikiLinks & Backlinks",
+            defaultBody = "Indexed deterministically from isolated plugin notes.",
+            defaultActionLabel = "Create Linked Note",
+            capabilityRequired = PluginCapability.PLUGIN_STORAGE.id,
+            defaultCollection = "notes"
         )
     )
 
@@ -2518,7 +3001,7 @@ object PluginVisualEditorEngine {
                 )
             )
         )
-    )
+    ) + Tier2ReferencePluginFactory.starterTemplatesForTier2()
 
     fun createDefaultDraft(
         draftId: String = "draft_calm",
@@ -2636,42 +3119,33 @@ object PluginVisualEditorEngine {
     }
 
     fun startSession(draft: EditorDraftDocument = createDefaultDraft()): PluginEditorSession {
-        val issues = validateDraft(draft)
+        val synced = PluginVisualBuilderEngine.syncAuthoritativeDraftModel(draft)
+        val issues = validateDraft(synced)
         return PluginEditorSession(
-            draft = draft,
-            selectedNodeId = draft.document.nodes.minByOrNull { it.orderIndex }?.nodeId,
+            draft = synced,
+            selectedNodeId = synced.editorMetadata.selectedNodeId
+                ?.takeIf { sid -> synced.document.nodes.any { it.nodeId == sid } }
+                ?: synced.document.nodes.minByOrNull { it.orderIndex }?.nodeId,
             issues = issues
         )
     }
 
     fun applyDraftChange(session: PluginEditorSession, nextDraft: EditorDraftDocument): PluginEditorSession {
-        if (nextDraft == session.draft) return session
-        val syncedDraft = syncRequestedCapabilities(nextDraft)
+        val normalized = PluginVisualBuilderEngine.syncAuthoritativeDraftModel(syncRequestedCapabilities(nextDraft))
+        if (normalized == session.draft) return session
         val nextUndo = (session.undoStack + session.draft).takeLast(32)
         return session.copy(
-            draft = syncedDraft,
+            draft = normalized,
             undoStack = nextUndo,
             redoStack = emptyList(),
-            issues = validateDraft(syncedDraft)
+            issues = validateDraft(normalized)
         )
     }
 
-    fun addNodeFromPalette(session: PluginEditorSession, item: PluginPaletteItem): PluginEditorSession {
-        val curNodes = session.draft.document.nodes.sortedBy { it.orderIndex }
-        val newId = "node_${curNodes.size + 1}_${item.nodeType.id}"
-        val newNode = PluginNodeDef(
-            nodeId = newId,
-            type = item.nodeType.id,
-            title = item.defaultTitle,
-            body = item.defaultBody,
-            orderIndex = curNodes.size,
-            actionLabel = item.defaultActionLabel,
-            capabilityRequired = item.capabilityRequired,
-            recordCollection = item.defaultCollection
-        )
-        val nextDoc = session.draft.document.copy(nodes = reindexNodes(curNodes + newNode))
-        return applyDraftChange(session.copy(selectedNodeId = newId), session.draft.copy(document = nextDoc))
-    }
+    fun addNodeFromPalette(session: PluginEditorSession, item: PluginPaletteItem): PluginEditorSession =
+        PluginVisualBuilderEngine.insertNodeFromPaletteRelative(session, item).let { res ->
+            res.session.copy(lastActionNotice = res.rejectionReason ?: res.noticeMessage)
+        }
 
     fun moveNodeToIndex(session: PluginEditorSession, nodeId: String, targetIndex: Int): PluginEditorSession {
         val ordered = session.draft.document.nodes.sortedBy { it.orderIndex }.toMutableList()
@@ -2694,33 +3168,15 @@ object PluginVisualEditorEngine {
         return moveNodeToIndex(session, nodeId, idx + delta)
     }
 
-    fun duplicateNode(session: PluginEditorSession, nodeId: String): PluginEditorSession {
-        val ordered = session.draft.document.nodes.sortedBy { it.orderIndex }.toMutableList()
-        val idx = ordered.indexOfFirst { it.nodeId == nodeId }
-        if (idx < 0) return session
-        val src = ordered[idx]
-        val copyId = "${src.nodeId}_copy_${ordered.size + 1}"
-        val copyNode = src.copy(
-            nodeId = copyId,
-            title = "${src.title} (Copy)",
-            orderIndex = idx + 1
-        )
-        ordered.add(idx + 1, copyNode)
-        return applyDraftChange(
-            session.copy(selectedNodeId = copyId),
-            session.draft.copy(document = session.draft.document.copy(nodes = reindexNodes(ordered)))
-        )
-    }
+    fun duplicateNode(session: PluginEditorSession, nodeId: String): PluginEditorSession =
+        PluginVisualBuilderEngine.duplicateNodeWithUniqueIds(session, nodeId).let { res ->
+            res.session.copy(lastActionNotice = res.rejectionReason ?: res.noticeMessage)
+        }
 
-    fun deleteNode(session: PluginEditorSession, nodeId: String): PluginEditorSession {
-        val remaining = session.draft.document.nodes.filterNot { it.nodeId == nodeId }.sortedBy { it.orderIndex }
-        val remainingEdges = session.draft.document.connections.filterNot { it.fromNodeId == nodeId || it.toNodeId == nodeId }
-        val nextSelected = if (session.selectedNodeId == nodeId) remaining.firstOrNull()?.nodeId else session.selectedNodeId
-        return applyDraftChange(
-            session.copy(selectedNodeId = nextSelected),
-            session.draft.copy(document = session.draft.document.copy(nodes = reindexNodes(remaining), connections = remainingEdges))
-        )
-    }
+    fun deleteNode(session: PluginEditorSession, nodeId: String): PluginEditorSession =
+        PluginVisualBuilderEngine.deleteNodeSafely(session, nodeId).let { res ->
+            res.session.copy(lastActionNotice = res.rejectionReason ?: res.noticeMessage)
+        }
 
     fun updateNode(session: PluginEditorSession, updated: PluginNodeDef): PluginEditorSession {
         val nextNodes = session.draft.document.nodes.map { if (it.nodeId == updated.nodeId) updated else it }
@@ -2732,11 +3188,10 @@ object PluginVisualEditorEngine {
         return applyDraftChange(session, session.draft.copy(document = session.draft.document.copy(variables = existing + variable)))
     }
 
-    fun connectNodes(session: PluginEditorSession, fromNodeId: String, toNodeId: String, dataType: String): PluginEditorSession {
-        val edgeId = "edge_${fromNodeId}_to_${toNodeId}_${session.draft.document.connections.size + 1}"
-        val edge = PluginConnectionDef(edgeId = edgeId, fromNodeId = fromNodeId, toNodeId = toNodeId, dataType = dataType)
-        return applyDraftChange(session, session.draft.copy(document = session.draft.document.copy(connections = session.draft.document.connections + edge)))
-    }
+    fun connectNodes(session: PluginEditorSession, fromNodeId: String, toNodeId: String, dataType: String): PluginEditorSession =
+        PluginVisualBuilderEngine.connectNodesValidated(session, fromNodeId, toNodeId, dataType).let { res ->
+            res.session.copy(lastActionNotice = res.rejectionReason ?: res.noticeMessage)
+        }
 
     fun disconnectEdge(session: PluginEditorSession, edgeId: String): PluginEditorSession {
         val nextEdges = session.draft.document.connections.filterNot { it.edgeId == edgeId }
@@ -2860,12 +3315,22 @@ object PluginVisualEditorEngine {
     fun compileDraftToManifestAndDoc(draft: EditorDraftDocument): Pair<PluginManifest, PluginDocument> {
         val synced = syncRequestedCapabilities(draft)
         val cleanId = synced.pluginId.trim()
+        val effectiveTier = if (synced.tier >= 2 || synced.document.routes.size > 1) 2 else 1
+        val compiledDoc = if (effectiveTier >= 2 && synced.document.routes.isEmpty() && synced.routes.isNotEmpty()) {
+            synced.document.copy(
+                routes = synced.routes.map { PluginScreenRouteDef(routeId = it.routeId, title = it.title) }
+            )
+        } else {
+            synced.document
+        }
+        val storageQuota = if (effectiveTier >= 2) 2_097_152 else 65_536
         val manifest = PluginManifest(
             schemaVersion = 1,
             pluginApiVersion = 1,
             pluginId = cleanId,
             version = synced.version.trim().ifBlank { "1.0.0" },
             versionCode = 1,
+            tier = effectiveTier,
             displayName = synced.displayName.trim(),
             description = synced.description.trim(),
             author = "Cairn Visual Studio",
@@ -2880,9 +3345,9 @@ object PluginVisualEditorEngine {
             alarmsAllowed = false,
             notificationsAllowed = false,
             backgroundWorkAllowed = false,
-            storage = PluginStorageSpec(namespace = cleanId, schemaVersion = 1, quotaBytes = 65_536, retention = "user-controlled")
+            storage = PluginStorageSpec(namespace = cleanId, schemaVersion = 1, quotaBytes = storageQuota, retention = "user-controlled")
         )
-        return manifest to synced.document
+        return manifest to compiledDoc
     }
 
     private fun syncRequestedCapabilities(draft: EditorDraftDocument): EditorDraftDocument {
@@ -2890,10 +3355,26 @@ object PluginVisualEditorEngine {
         draft.document.nodes.forEach { n ->
             n.capabilityRequired?.takeIf { it.isNotBlank() && it in CapabilityRegistry.allowedIds }?.let { derived += it }
             if (n.themeToken != "surface") derived += PluginCapability.PLUGIN_THEME_TOKENS.id
-            if (n.type in setOf(PluginNodeType.FORM.id, PluginNodeType.RECORD_LIST.id, PluginNodeType.STATE_WRITE.id, PluginNodeType.DELETE_RECORD.id)) {
+            if (n.type in setOf(
+                    PluginNodeType.FORM.id,
+                    PluginNodeType.RECORD_LIST.id,
+                    PluginNodeType.STATE_WRITE.id,
+                    PluginNodeType.DELETE_RECORD.id,
+                    PluginNodeType.SEARCH_BAR.id,
+                    PluginNodeType.WIKILINK_INDEX.id
+                )
+            ) {
                 derived += PluginCapability.PLUGIN_STORAGE.id
             }
-            if (n.type in setOf(PluginNodeType.FORM.id, PluginNodeType.VARIABLE_SET.id, PluginNodeType.CONFIRMATION.id)) {
+            if (n.type in setOf(
+                    PluginNodeType.FORM.id,
+                    PluginNodeType.VARIABLE_SET.id,
+                    PluginNodeType.CONFIRMATION.id,
+                    PluginNodeType.NAVIGATE_ROUTE.id,
+                    PluginNodeType.TIMER_COUNTDOWN.id,
+                    PluginNodeType.DISTILL_NOTE.id
+                )
+            ) {
                 derived += PluginCapability.PLUGIN_LOCAL_COMPUTATION.id
             }
         }
@@ -3045,9 +3526,9 @@ object PluginContextPackGenerator {
             appendLine()
             appendLine("- **Plugin ID Syntax**: Canonical `^[a-z][a-z0-9]*(\\.[a-z0-9]+(-[a-z0-9]+)*)+$` with NFC Unicode normalization and control/whitespace/format char rejection.")
             appendLine("- **JSON Strictness**: `ignoreUnknownKeys = false`, `isLenient = false`, strict UTF-8 decoding, duplicate JSON keys rejected (`DUPLICATE_JSON_KEY`) across all `.json` package files.")
-            appendLine("- **Archive & Folder Safety (`PluginArchiveValidator`)**: Rejects `..`, leading `/`, `\\`, NUL, `:`, hidden dotfiles (`.`), non-NFC Unicode paths, symlinks (`SYMLINK_PROHIBITED`), special files (`SPECIAL_FILE_PROHIBITED` via ZIP central directory `S_IFIFO`/`S_IFCHR`/`S_IFBLK`/`S_IFSOCK` and `LinkOption.NOFOLLOW_LINKS`), duplicate/case-colliding paths, zip bombs (central directory & stream > `${profile.quotas.maxPackageBytes}` bytes or ratio > `${profile.quotas.maxZipCompressionRatio}`), > `${profile.quotas.maxFileCount}` files, assets > `${profile.quotas.maxAssetBytes}` bytes, forbidden extensions (`${ProtectedBoundaryRegistry.forbiddenExtensions.joinToString(", ")}`), ELF/DEX/PK headers, network URLs, and unsafe SVG tags/handlers.")
-            appendLine("- **Manifest & Capability Broker**: Only `${profile.availableCapabilities.joinToString(", ")}` are permitted. `networkAllowed`, `alarmsAllowed`, `notificationsAllowed`, `backgroundWorkAllowed`, `hostDataRead`, `hostDataWrite`, `hostSelectors`, and `hostCommands` must all be disabled/empty.")
-            appendLine("- **Graph Bounds**: Max `${profile.quotas.maxNodeCount}` nodes, `${profile.quotas.maxEdgeCount}` edges, `${profile.quotas.maxVariableCount}` variables, DAG depth <= `${profile.quotas.maxGraphDepth}`, zero cycles (`GRAPH_CYCLE_PROHIBITED`), zero self-loops (`SELF_LOOP`), `allowRecursion = false`, min touch target >= 48dp, strict port & field type matching.")
+            appendLine("- **Archive & Folder Safety (`PluginArchiveValidator`)**: Rejects `..`, leading `/`, `\\`, NUL, `:`, hidden dotfiles (`.`), non-NFC Unicode paths, symlinks (`SYMLINK_PROHIBITED`), special files (`SPECIAL_FILE_PROHIBITED` via ZIP central directory `S_IFIFO`/`S_IFCHR`/`S_IFBLK`/`S_IFSOCK` and `LinkOption.NOFOLLOW_LINKS`), duplicate/case-colliding paths, zip bombs (compression ratio > `${profile.quotas.maxZipCompressionRatio}`), Tier-1 > `${profile.quotas.maxPackageBytes}` B / `${profile.quotas.maxFileCount}` files, Tier-2 > `${profile.quotas.maxTier2PackageBytes}` B / `${profile.quotas.maxTier2FileCount}` files, assets > `${profile.quotas.maxAssetBytes}` bytes, forbidden extensions (`${ProtectedBoundaryRegistry.forbiddenExtensions.joinToString(", ")}`), ELF/DEX/PK headers, network URLs, and unsafe SVG tags/handlers.")
+            appendLine("- **Manifest & Capability Broker**: Only `${profile.availableCapabilities.joinToString(", ")}` are permitted. `tier` must be in `${profile.supportedTiers}`. `networkAllowed`, `alarmsAllowed`, `notificationsAllowed`, `backgroundWorkAllowed`, `hostDataRead`, `hostDataWrite`, `hostSelectors`, and `hostCommands` must all be disabled/empty.")
+            appendLine("- **Graph Bounds**: Tier-1 max `${profile.quotas.maxNodeCount}` nodes, `${profile.quotas.maxEdgeCount}` edges, `${profile.quotas.maxVariableCount}` variables; Tier-2 max `${profile.quotas.maxTier2NodeCount}` nodes, `${profile.quotas.maxTier2EdgeCount}` edges, `${profile.quotas.maxTier2VariableCount}` variables. DAG depth <= `${profile.quotas.maxGraphDepth}`, zero cycles (`GRAPH_CYCLE_PROHIBITED`), zero self-loops (`SELF_LOOP`), `allowRecursion = false`, min touch target >= 48dp, bounded countdown timer (1..30 min), strict port & field type matching.")
             appendLine("- **Checksums**: Supports both Native v1 `SHA256SUMS.json` and S2 `checksums.sha256`; every package entry except the integrity file must match its 64-char SHA-256 hex digest.")
         }
 
@@ -3056,7 +3537,8 @@ object PluginContextPackGenerator {
             appendLine()
             appendLine("- Root directory: `context.filesDir/cairn_plugins_v1/` (`packages/`, `state/`, `snapshots/`, `retained/`, `drafts/`, `registry.json`).")
             appendLine("- Per-plugin state file: `state/<pluginId>__<installationId>.json`.")
-            appendLine("- Per-plugin quota ceiling: `${profile.quotas.maxInstanceStateBytes}` bytes, max `${profile.quotas.maxRecordsPerCollection}` records per collection.")
+            appendLine("- Tier-1 quota ceiling: `${profile.quotas.maxInstanceStateBytes}` bytes, max `${profile.quotas.maxRecordsPerCollection}` records per collection.")
+            appendLine("- Tier-2 quota ceiling: `${profile.quotas.maxTier2InstanceStateBytes}` bytes, max `${profile.quotas.maxTier2RecordsPerCollection}` records per collection (`[D-004]` payload char cap `${profile.quotas.maxTier2PayloadStringChars}`).")
             appendLine("- Uninstall & orphan policy: `PRESERVE_DATA` keeps state JSON in orphaned state with `Export JSON`, validated `Re-link Plugin` (exact ID, compatible schemaVersion, forward migration, zero broadened capabilities, explicit confirmation), and confirmed `Delete Plugin Data`. `DELETE_DATA` wipes state and rollback snapshots cleanly.")
             appendLine("- Export/import security: Strict JSON schema parsing (`ignoreUnknownKeys = false`), duplicate-key rejection, sanitized control/formula handling, quota validation, and staged user-confirmed transactional restore.")
             appendLine("- Host boundaries: Plugins NEVER touch `AppDatabase` (host Room DB), `StateVaultEntity` (`STORAGE_VERSION=25`), DataStore, or Direct Boot CE/DE storage.")
@@ -3068,13 +3550,13 @@ object PluginContextPackGenerator {
             appendLine("- Archive extension: `.bloomplugin` (standard deterministic ZIP) or unpacked folder containing identical paths; both normalize to `PluginPackageBundle`.")
             appendLine("- Supported layouts:")
             appendLine("  1. **S2 Declarative Package Layout**: `manifest.json` (`formatVersion: 1`), `graph/{screens,workflows,selectors,commands}.json`, `SIGNATURE_STATUS.txt`, `checksums.sha256`, plus optional/validated `assets/*.svg`, `migrations/README.md`, `docs/*.md`, `tests/*.json`.")
-            appendLine("  2. **Native v1 Builder Layout**: `manifest.json` (`schemaVersion: 1`), `document.json`, `SHA256SUMS.json`, plus optional/validated `assets/*.svg` and `docs/*.md`.")
+            appendLine("  2. **Native v1 Builder Layout**: `manifest.json` (`schemaVersion: 1`, `tier: 1|2`), `document.json`, `SHA256SUMS.json`, plus optional/validated `assets/*.svg` and `docs/*.md`.")
         }
 
         val testFixtureMd = buildString {
             appendLine("# Test Fixture Format (v1 Contract)")
             appendLine()
-            appendLine("- Status: `PluginTestRunner` implemented for offline deterministic S2 fixture execution (`tests/valid-submit.json`, `tests/invalid-submit.json`, `tests/offline-reopen.json`, `tests/expected-results.json`); JVM/Gradle execution remains `NOT_RUN` in container without JDK 17 + SDK 36.")
+            appendLine("- Status: `PluginTestRunner` implemented for offline deterministic S2 & Tier-2 fixture execution (`tests/valid-submit.json`, `tests/invalid-submit.json`, `tests/offline-reopen.json`, `tests/expected-results.json`); JVM/Gradle execution remains `NOT_RUN` in container without JDK 17 + SDK 36.")
             appendLine("- Required fixture files for target package conformance: `tests/valid-submit.json`, `tests/invalid-submit.json`, `tests/offline-reopen.json`, `tests/expected-results.json`.")
             appendLine("- Simulation presets currently runnable in `PluginVisualEditorEngine.simulate(...)`: `EMPTY_OFFLINE`, `SAVED_RECORD`, `MISSING_PERMISSIONS`, `BOUNDARY_QUOTA`.")
             appendLine("- Determinism rule: tests supply explicit epoch timestamps and correlation IDs; ambient wall-clock randomness is forbidden.")
@@ -3087,15 +3569,23 @@ object PluginContextPackGenerator {
         }
 
         val limitationsMd = buildString {
-            appendLine("# Known Limitations (Phase 3b Import AI Draft On Disk)")
+            appendLine("# Known Limitations (Phase 4 Tier-2 Big Hubs On Disk)")
             appendLine()
             profile.unsupportedFeatures.forEach { appendLine("- $it") }
             appendLine("- `plugin.localAiAssist` status: `${profile.localAiAssistStatus}`.")
+            appendLine("- Rule-based note distillation uses 9 deterministic local steps (ZERO AI/LLM calls) and displays an explicit banner stating no AI is used.")
             appendLine("- Third-party package cryptographic signature verification is not yet enabled; packages and AI drafts carry explicit local/unsigned warnings pending signing infrastructure.")
         }
 
         val changelogMd = buildString {
             appendLine("# Plugin Platform Changelog")
+            appendLine()
+            appendLine("## v1.7.0-phase4-tier2-big-hubs (Phase 4a-4d — Host v3.5.0 / versionCode 36)")
+            appendLine("- Added Tier-2 Multi-Screen Local-Domain runtime (`PluginTier2DomainEngine`): isolated `routeId`/`routeStack` navigation inside `approved.plugin.detail`, Tier-2 isolated storage quotas (2 MiB state / 5,000 records per collection), offline filtered search (`SEARCH_BAR`), deterministic `[[WikiLink]]` backlink indexing & dangling note creation (`WIKILINK_INDEX`), bounded 1-30 min in-memory countdown (`TIMER_COUNTDOWN`), and 9-step deterministic non-AI `DISTILL_NOTE`.")
+            appendLine("- Added 3 bundled Tier-2 reference hubs (`org.cairn.psycho-cybernetics`, `org.cairn.second-brain`, `org.cairn.journal-hub`), Tier-2 Visual Builder templates & palette blocks, while keeping `plugin.localAiAssist = UNAVAILABLE_NEEDS_DECISION` and Phases 5-6 deferred.")
+            appendLine()
+            appendLine("## v1.6.0-phase3c-visual-builder-v1 (Phase 3c — Host v3.5.0 / versionCode 36)")
+            appendLine("- Upgraded Visual Builder v1 (`PluginVisualBuilderContracts` + `PluginVisualEditorScreen`) with Section Container nesting (`container`), pre-commit drag/drop & connection validation, live compatibility checklist, schema-driven property forms, `.bloomdraft.json` bidirectional load/export, SavedStateHandle/disk process-death recovery, and 10-gate pre-export verification.")
             appendLine()
             appendLine("## v1.5.0-phase3b-import-ai-draft (Phase 3b — Host v3.5.0 / versionCode 36)")
             appendLine("- Added S9.6 `Import AI Draft` (`PluginDraftImporter` + `ImportAiDraftDialog`) accepting `.bloomdraft.json` files or pasted JSON, enforcing text-files-only & S2/v1 validation, flagging older export `contextVersion` stamps, computing SHA-256 checksums only after validation, marking packages local/unsigned, displaying pre-stage capability & data summaries, and providing `Copy errors` on rejection.")

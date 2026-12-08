@@ -1,0 +1,11 @@
+{
+    "suite": "journal-hub-conformance",
+    "tier": 2,
+    "globalInvariants": {
+        "hostDataRead": "none",
+        "hostDataWritten": "none",
+        "networkCallsAllowed": 0,
+        "alarmAccess": "denied",
+        "isolatedFromExportContext": true
+    }
+}

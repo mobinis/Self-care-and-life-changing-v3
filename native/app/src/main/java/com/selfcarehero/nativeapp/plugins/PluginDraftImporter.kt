@@ -6,7 +6,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 @Serializable
@@ -84,12 +86,12 @@ object PluginDraftImporter {
         }
 
         val rawDraftBytes = rawDraftJson.toByteArray(Charsets.UTF_8)
-        val maxEnvelopeBytes = hostProfile.quotas.maxPackageBytes * 2
-        if (rawDraftBytes.size > maxEnvelopeBytes) {
+        val maxTransportEnvelopeBytes = maxOf(hostProfile.quotas.maxPackageBytes, hostProfile.quotas.maxTier2PackageBytes) * 2
+        if (rawDraftBytes.size > maxTransportEnvelopeBytes) {
             issues += PluginValidationIssue(
                 "error",
                 "QUOTA_EXCEEDED",
-                "AI draft JSON (${rawDraftBytes.size} bytes) exceeds maximum allowed budget ($maxEnvelopeBytes bytes)."
+                "AI draft JSON (${rawDraftBytes.size} bytes) exceeds maximum allowed budget ($maxTransportEnvelopeBytes bytes)."
             )
             return buildFailurePreview(rawDraftJson, "", expectedContext, null, issues)
         }
@@ -141,11 +143,20 @@ object PluginDraftImporter {
             return buildFailurePreview(rawDraftJson, envelope.contextVersion, expectedContext, contextWarning, issues)
         }
 
-        if (envelope.files.size > hostProfile.quotas.maxFileCount) {
+        val peekedTier = runCatching {
+            val rawManifest = envelope.files.firstOrNull {
+                PluginCryptoAndPath.normalizeRelativePath(it.path) == "manifest.json"
+            }?.content ?: return@runCatching 1
+            val obj = Json.parseToJsonElement(rawManifest).jsonObject
+            obj["tier"]?.jsonPrimitive?.intOrNull ?: 1
+        }.getOrDefault(1)
+        val quotas = hostProfile.quotasForTier(if (peekedTier in hostProfile.supportedTiers) peekedTier else 1)
+
+        if (envelope.files.size > quotas.maxFileCount) {
             issues += PluginValidationIssue(
                 "error",
                 "TOO_MANY_FILES",
-                "Draft contains ${envelope.files.size} files (max ${hostProfile.quotas.maxFileCount})."
+                "Draft contains ${envelope.files.size} files (max ${quotas.maxFileCount} for Tier-$peekedTier)."
             )
             return buildFailurePreview(rawDraftJson, envelope.contextVersion, expectedContext, contextWarning, issues)
         }
@@ -214,20 +225,20 @@ object PluginDraftImporter {
                 )
                 continue
             }
-            if (normPath.startsWith("assets/") && bytes.size > hostProfile.quotas.maxAssetBytes) {
+            if (normPath.startsWith("assets/") && bytes.size > quotas.maxAssetBytes) {
                 issues += PluginValidationIssue(
                     "error",
                     "ASSET_TOO_LARGE",
-                    "Asset '$normPath' (${bytes.size} bytes) exceeds maxAssetBytes (${hostProfile.quotas.maxAssetBytes})."
+                    "Asset '$normPath' (${bytes.size} bytes) exceeds maxAssetBytes (${quotas.maxAssetBytes})."
                 )
                 continue
             }
             totalBytes += bytes.size
-            if (totalBytes > hostProfile.quotas.maxPackageBytes) {
+            if (totalBytes > quotas.maxPackageBytes) {
                 issues += PluginValidationIssue(
                     "error",
                     "PACKAGE_TOO_LARGE",
-                    "Draft file content total (${totalBytes} bytes) exceeds maxPackageBytes (${hostProfile.quotas.maxPackageBytes})."
+                    "Draft file content total (${totalBytes} bytes) exceeds Tier-$peekedTier maxPackageBytes (${quotas.maxPackageBytes})."
                 )
                 break
             }

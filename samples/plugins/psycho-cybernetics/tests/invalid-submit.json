@@ -1,0 +1,30 @@
+{
+    "suite": "psycho-cybernetics-conformance",
+    "pluginId": "org.cairn.psycho-cybernetics",
+    "deterministicClockUtc": "2026-12-07T08:00:00Z",
+    "cases": [
+        {
+            "caseId": "pc-missing-facts",
+            "nodeId": "form_belief_audit",
+            "input": {
+                "belief": "Hard task",
+                "evidence_facts": "",
+                "assumptions_opinion": "Maybe too hard",
+                "correlationId": "pc-bad-1"
+            },
+            "expectedOutcome": {
+                "status": "rejected"
+            }
+        },
+        {
+            "caseId": "pc-host-read-denied",
+            "syntheticPackageMutation": {
+                "screenNodeType": "audio.play",
+                "requestedCapability": "host.read.today_summary"
+            },
+            "expectedOutcome": {
+                "status": "rejected"
+            }
+        }
+    ]
+}

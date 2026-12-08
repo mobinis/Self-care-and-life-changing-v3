@@ -1,0 +1,11 @@
+{
+    "suite": "psycho-cybernetics-conformance",
+    "tier": 2,
+    "globalInvariants": {
+        "hostDataRead": "none",
+        "hostDataWritten": "none",
+        "networkCallsAllowed": 0,
+        "alarmAccess": "denied",
+        "nonClinicalDisclaimerRequired": true
+    }
+}

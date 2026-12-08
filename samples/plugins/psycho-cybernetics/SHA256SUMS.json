@@ -1,0 +1,10 @@
+{
+    "assets/icon.svg": "f8abb7efbe316244f8e2ecac6718ecc708c974780924067bb60dd390edd66422",
+    "docs/README.md": "32e32cf11f42f9e65a77e55938dd1b4f33ac5ecd70d9302c4157b208c26461f6",
+    "document.json": "938c78dc4e4f2f0341d49d440da94b1aac6dab68dc58f70617b9d129ebfd9139",
+    "manifest.json": "f32de9eab2d13dec6d39338ae017795fe6bfd07e12b1d264a82cd554435c7d64",
+    "tests/expected-results.json": "8d21d80b4b83c6649426dbb896d8429d146c9ef1e55d8cb88bd82375911770ab",
+    "tests/invalid-submit.json": "e05efa089b7281935e291ff45ba8450f157be787b3f90a8c036cf586b74af084",
+    "tests/offline-reopen.json": "61afb8962d460ccfcb514a52918fcc38e4a825f070455510286e3838680ed900",
+    "tests/valid-submit.json": "352169abd5bd7cce1055d3896cf8eb09b83cdde2edb9249c92f2b30b5fb5219d"
+}

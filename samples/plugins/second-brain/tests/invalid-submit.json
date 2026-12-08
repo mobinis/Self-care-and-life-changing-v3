@@ -1,0 +1,30 @@
+{
+    "suite": "second-brain-conformance",
+    "pluginId": "org.cairn.second-brain",
+    "deterministicClockUtc": "2026-12-07T08:00:00Z",
+    "cases": [
+        {
+            "caseId": "sb-invalid-para-enum",
+            "nodeId": "form_atomic_note",
+            "input": {
+                "title": "Bad Note",
+                "para_category": "UnknownBucket",
+                "body": "Test",
+                "correlationId": "sb-bad-1"
+            },
+            "expectedOutcome": {
+                "status": "rejected"
+            }
+        },
+        {
+            "caseId": "sb-script-blocked",
+            "syntheticPackageMutation": {
+                "screenNodeType": "webview",
+                "requestedCapability": "host.network.fetch"
+            },
+            "expectedOutcome": {
+                "status": "rejected"
+            }
+        }
+    ]
+}

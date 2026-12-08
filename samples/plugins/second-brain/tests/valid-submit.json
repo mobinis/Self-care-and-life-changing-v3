@@ -1,0 +1,24 @@
+{
+    "suite": "second-brain-conformance",
+    "pluginId": "org.cairn.second-brain",
+    "deterministicClockUtc": "2026-12-07T08:00:00Z",
+    "steps": [
+        {
+            "stepId": "sb-valid-note-1",
+            "nodeId": "form_atomic_note",
+            "collection": "notes",
+            "input": {
+                "title": "Evergreen Synthesis",
+                "para_category": "Resource",
+                "body": "Atomic notes connect to [[Spacing Effect]] for review.\nAction: draft summary",
+                "tags": "learning, pkm",
+                "is_draft": "false",
+                "correlationId": "sb-corr-1"
+            },
+            "expectedOutcome": {
+                "status": "saved",
+                "recordsCreated": 1
+            }
+        }
+    ]
+}

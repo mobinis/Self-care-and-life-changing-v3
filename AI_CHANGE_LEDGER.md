@@ -637,3 +637,26 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
   - Uploaded `Cairn-v3.5.0-debug.apk` to Gofile.io: `https://gofile.io/d/lTIjvjqJ` (`HTTP 200` verified; temporary guest upload).
   - Restarted dev server (`localhost:3000`): `GET /api/apk-status` (`200`), `HEAD /downloads/Cairn-v3.5.0-debug.apk` (`200`, `23356465` B), Chromium headless (`playwright-cli`, `1440x900`) Downloads modal `0` console/page errors.
 - **Session Log:** `AI_SESSION_LOGS/2026-12-05_0925_apk-build-and-full-verification.md`.
+
+---
+
+## Session 2026-12-07 (Part 24) — Phase 3c: Visual Builder v1 (`COMPLETE ON DISK` / `NOT_RUN` Native Build & Device)
+
+- **Audit & Protected Boundaries Verified First (`CONFIRMED`):**
+  - Workspace `/app/applet` lacks `.git`, JDK 17, Android SDK, `gradle`, `adb`, `apksigner`, `.local-signing/`, and `app-debug.apk`.
+  - Confirmed `npm run verify:alarm-lock` (**7/7 OK**) and **21/21** protected native files match Phase 1 SHA-256 baseline before & after edits.
+- **Created / Updated Native Source & Test Files (`7` files):**
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginVisualBuilderContracts.kt` (NEW): Authoritative route/screen/component/workflow/collection/query/hostContribution/asset/test/editorMetadata schema, `PluginNodeType.CONTAINER` support, `PluginVisualBuilderEngine` with `evaluateCompatibility` (12 metrics, fail-closed on host projections/commands), pre-commit drop/connection guardrails, Canvas + Outline parity ops, catalog Property Form specs, `.bloomdraft.json` bidirectional load/export, and 10-gate pre-export pipeline.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginSchemaAndProfile.kt` (MODIFIED): Added `PluginNodeType.CONTAINER`, `PluginNodeDef.parentId` & `minTouchTargetDp`, orphan/hierarchy/48dp graph checks, `IsolatedPluginStore` recovery snapshot persistence, and `HostCompatibilityProfile` + `PluginContextPackGenerator` Phase 3c updates.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginExportContext.kt` (MODIFIED): Marked `Visual builder v1` as `AVAILABLE (ON DISK — GRADLE/DEVICE VERIFICATION PENDING)`, documented `.bloomdraft.json` round-trip & `container` node while keeping Tiers 2–5 strictly `NOT SUPPORTED`.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt` (MODIFIED): Wired `SavedStateHandle` + disk process-death recovery preserving valid and incomplete/invalid local drafts, Canvas/Outline/Property Form/Draft load-export actions, and 10-gate gated `.bloomplugin` ZIP/stage exports.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/PluginsScreens.kt` (MODIFIED): Upgraded `PluginVisualEditorScreen` (`LOCAL DRAFT / UNSIGNED / NOT YET VERIFIED` banner, 12-metric live compatibility card, Canvas & Outline parity toolbar, Delete Impact modal, catalog Property Form inspector, `.bloomdraft.json` Load/Export dialogs, 10-gate Pre-Export dialog), nested `CONTAINER` rendering in `PluginDeclarativeRenderer`, and `"Open in Builder"` handoff in `ImportAiDraftDialog`.
+  - `native/app/src/test/java/com/selfcarehero/nativeapp/PluginPlatformContractTest.kt` (MODIFIED): Updated `#46` + added Phase 3c contract tests `#56`–`#63`.
+  - `native/app/src/test/java/com/selfcarehero/nativeapp/PluginHostRobolectricTest.kt` (MODIFIED): Added `#64` process-death recovery (valid + invalid drafts) and invalid export gating test.
+- **Synchronized Context Pack, Sample Bundle, Parity Ledger & Continuity Docs:**
+  - Synced `docs/plugin-context/{CONTEXT_MANIFEST.json,HOST_COMPATIBILITY_PROFILE.json,GRAPH_NODE_CATALOG.json,KNOWN_LIMITATIONS.md,CHANGELOG.md}`, `DAILY_CALM_CHECKIN_PACKAGE/{document.json,SHA256SUMS.json}`, and `native/app/src/main/assets/sample_plugins/daily-calm-checkin.bloomplugin`.
+  - Expanded `docs/UI_PARITY_LEDGER.md` to track all **34** Section 7 surface rows across 10 columns, keeping web preview Phase 3c items explicitly marked `UNAVAILABLE IN PREVIEW`.
+- **Verification Executed (`2026-12-07`):**
+  - `npm run verify:alarm-lock` **7/7 OK**; **21/21** protected native SHA-256 unchanged; `npx tsc --noEmit` **0 errors**; `npm run build` **PASS**; Python Kotlin delimiter/symbol/context-pack/sample-ZIP check **PASS**.
+  - `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, Device/TalkBack QA, and S9.8 Fresh-AI external test remain **`NOT_RUN` / `BLOCKED`** in container.
+- **Session Log:** `AI_SESSION_LOGS/2026-12-07_phase3c-visual-builder-v1.md`.

@@ -34,6 +34,36 @@
             "id": "confirmation",
             "label": "Confirm Step",
             "defaultCapability": "plugin.localComputation"
+        },
+        {
+            "id": "container",
+            "label": "Section Container",
+            "defaultCapability": ""
+        },
+        {
+            "id": "navigate_route",
+            "label": "Sub-Screen Route Link",
+            "defaultCapability": "plugin.localComputation"
+        },
+        {
+            "id": "search_bar",
+            "label": "Local Search & Filter",
+            "defaultCapability": "plugin.storage"
+        },
+        {
+            "id": "timer_countdown",
+            "label": "Bounded UI Countdown",
+            "defaultCapability": "plugin.localComputation"
+        },
+        {
+            "id": "distill_note",
+            "label": "Rule-Based Distiller",
+            "defaultCapability": "plugin.localComputation"
+        },
+        {
+            "id": "wikilink_index",
+            "label": "[[WikiLink]] Backlinks",
+            "defaultCapability": "plugin.storage"
         }
     ]
 }

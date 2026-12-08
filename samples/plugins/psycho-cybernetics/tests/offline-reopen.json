@@ -1,0 +1,18 @@
+{
+    "suite": "psycho-cybernetics-conformance",
+    "pluginId": "org.cairn.psycho-cybernetics",
+    "collection": "success_logs",
+    "seededRecord": {
+        "id": "rec-pc-seed-1",
+        "fields": {
+            "success_win": "Calm start",
+            "trigger": "Morning",
+            "automatic_response": "Hesitate",
+            "objective_observation": "2m start helped",
+            "next_small_adjustment": "Keep timer visible"
+        },
+        "summary": "Calm start \u2022 Next: Keep timer visible",
+        "correlationId": "pc-seed-1"
+    },
+    "deleteNodeId": "del_success"
+}

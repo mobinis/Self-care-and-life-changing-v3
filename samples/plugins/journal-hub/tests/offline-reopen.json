@@ -1,0 +1,18 @@
+{
+    "suite": "journal-hub-conformance",
+    "pluginId": "org.cairn.journal-hub",
+    "collection": "entries",
+    "seededRecord": {
+        "id": "rec-jh-seed-1",
+        "fields": {
+            "template": "Gratitude",
+            "title": "Morning Tea",
+            "mood_label": "calm",
+            "body": "Ten minutes before screens.",
+            "tags": "morning"
+        },
+        "summary": "Morning Tea \u2022 calm",
+        "correlationId": "jh-seed-1"
+    },
+    "deleteNodeId": "del_journal_entry"
+}

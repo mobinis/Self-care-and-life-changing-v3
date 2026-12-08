@@ -16,6 +16,7 @@
         "pluginId",
         "version",
         "versionCode",
+        "tier",
         "displayName",
         "description",
         "author",
@@ -46,7 +47,13 @@
         "state_write",
         "delete_record",
         "variable_set",
-        "confirmation"
+        "confirmation",
+        "container",
+        "navigate_route",
+        "search_bar",
+        "timer_countdown",
+        "distill_note",
+        "wikilink_index"
     ],
     "supportedValueTypes": [
         "text",
@@ -96,10 +103,10 @@
     ],
     "localAiAssistStatus": "UNAVAILABLE_NEEDS_DECISION",
     "supportedTiers": [
-        1
+        1,
+        2
     ],
     "plannedOrDeferredTiers": [
-        2,
         3,
         4
     ],
@@ -149,7 +156,16 @@
         "maxPayloadStringChars": 2000,
         "maxNoteUnicodeChars": 280,
         "maxAssetBytes": 65536,
-        "maxZipCompressionRatio": 25
+        "maxZipCompressionRatio": 25,
+        "maxTier2PackageBytes": 1048576,
+        "maxTier2FileCount": 64,
+        "maxTier2NodeCount": 250,
+        "maxTier2EdgeCount": 320,
+        "maxTier2VariableCount": 64,
+        "maxTier2LoopIterations": 256,
+        "maxTier2InstanceStateBytes": 2097152,
+        "maxTier2RecordsPerCollection": 5000,
+        "maxTier2PayloadStringChars": 12000
     },
     "protectedBoundaries": [
         "AlarmManager and alarm scheduling (alarms/*)",
@@ -164,12 +180,10 @@
         "Host migrations (1->2->3->4) and host backup/import (BackupEngine, BackupSafManager)"
     ],
     "unsupportedFeatures": [
-        "Tier 2 multi-screen local domain hubs (Journal, Second Brain, Psycho-Cybernetics)",
         "Tier 3 host-surface projections & contributions (HOME_CARD, QUICK_ACTION, GROWTH_HUB, SYSTEMS_SPECIALIST_HUB, INSIGHTS_TOOL, TIME_BLOCK_COMPANION)",
         "Tier 4 host-mediated theme/font/animation/audio packs & editors",
-        "Tier 4/5 OS ringtone assignment & wearable watch/dial sync",
-        "S8 Visual Builder live compatibility checklist & .bloomdraft load-into-builder flow (Phase 3c)"
+        "Tier 4/5 OS ringtone assignment & wearable watch/dial sync"
     ],
     "profileContractVersion": 1,
-    "verificationState": "PHASE_3B_IMPORT_AI_DRAFT_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER"
+    "verificationState": "PHASE_4_TIER2_BIG_HUBS_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER"
 }

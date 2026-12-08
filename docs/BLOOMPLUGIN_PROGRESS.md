@@ -5,36 +5,35 @@
 **App identity:** Cairn (`io.github.mobinis.cairn`, namespace `com.selfcarehero.nativeapp`, `v3.5.0`, `versionCode = 36`, Room `v4`, Vault `STORAGE_VERSION = 25`).
 
 ```text
-Current phase and step: Phase 3b (Import AI Draft — S9.6 & S9.8 tests) — COMPLETE ON DISK (written & statically verified; native Gradle compile/unit-test/lint/APK/device checks remain NOT_RUN / BLOCKED because JDK 17 & Android SDK 36 are absent in container)
+Current phase and step: Phase 4 (Tier 2 Multi-Screen Local-Domain Big Hubs — S10 / Phase 4a–4d) — COMPLETE ON DISK (written & statically verified; native Gradle compile/unit-test/lint/APK/device checks remain NOT_RUN / BLOCKED because JDK 17 & Android SDK 36 are absent in container)
 Done and proven (command and result):
   - Phase 1 read-only audit completed cleanly.
   - Phase 2a–2f (S1–S5, S10, S12, S14 Tier-1 core engine, archive/S2/v1 dual validator, isolated storage, orphan/re-link/staged-import, slot state machine, lifecycle/smoke-test/rollback/quarantine, S10 runner, tests #01–#46) completed on disk.
   - Phase 3a (`PluginExportContext.kt`, `SanctuaryViewModel.kt`, `PluginsScreens.kt`, `PluginSchemaAndProfile.kt`, synced `docs/plugin-context/*`, tests #47–#50) completed on disk.
   - Phase 3b (`PluginDraftImporter.kt`, `PluginArchiveAndS2Validator.kt`, `PluginSchemaAndProfile.kt`, `PluginExportContext.kt`, `SanctuaryViewModel.kt`, `PluginsScreens.kt`, synced `docs/plugin-context/*`, tests #51–#55) completed on disk.
+  - Phase 3c (`PluginVisualBuilderContracts.kt`, `PluginSchemaAndProfile.kt`, `PluginExportContext.kt`, `SanctuaryViewModel.kt`, `PluginsScreens.kt`, synced `docs/plugin-context/*` + updated `DAILY_CALM_CHECKIN_PACKAGE` & `daily-calm-checkin.bloomplugin`, expanded 34-surface `docs/UI_PARITY_LEDGER.md`, tests #46/#56–#64) completed on disk.
+  - Phase 4a–4d (`PluginTier2DomainEngine.kt`, `PluginSchemaAndProfile.kt`, `SanctuaryViewModel.kt`, `PluginsScreens.kt`, deterministic ZIPs for `psycho-cybernetics`, `second-brain`, `journal-hub`, 15-file context pack regenerated, contract tests #65–#76 & Robolectric test #77) completed on disk.
   - `npm run verify:alarm-lock` -> PASS (7/7 protected web/bridge files match baseline SHA-256).
   - `sha256sum` across all 21 protected native files -> PASS (21/21 byte-identical to Phase 1 baseline).
-  - Kotlin brace/paren/bracket & unused import static check -> PASS across `PluginDraftImporter.kt`, `PluginExportContext.kt`, `PluginLifecycleAndRuntime.kt`, `PluginSchemaAndProfile.kt`, `PluginArchiveAndS2Validator.kt`, `SanctuaryViewModel.kt`, `PluginsScreens.kt`, `PluginPlatformContractTest.kt` (0 unclosed delimiters).
-  - `docs/plugin-context/*` -> PASS (15/15 files valid JSON/Markdown, byte-for-byte synced to `HostCompatibilityProfile` & `PluginContextPackGenerator`).
+  - Python check of all 3 .bloomplugin ZIP packages -> PASS (all 8 checksum entries match in each package; deterministic timestamp 1980-01-01).
+  - Static alarm-safety grep across all plugin source -> PASS (0 AlarmManager/DirectBoot/BroadcastReceiver/Ringtone imports).
 Written but untested at JVM/Android runtime (`NOT_RUN` / `UNVERIFIED` here):
-  - `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginDraftImporter.kt` (new: `AiDraftFileEntry`, `AiDraftEnvelope`, `AiDraftValidationPreview`, `PluginDraftImporter` accepting `.bloomdraft.json` file or pasted text, enforcing strict JSON + duplicate-key check + text-files-only `.json/.md/.txt/.svg`, discarding AI-supplied checksums, running full S2/v1 validation BEFORE computing SHA-256 checksums, stamping forced `local_unsigned` provenance/signature labels, warning on older/missing `contextVersion`, formatting `Copy errors`, and providing capability/data summary).
-  - `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginArchiveAndS2Validator.kt` (`S2PluginPackageNormalizer.validateAndNormalize(..., skipIntegrityCheck)` added so pre-checksum draft validation checks full S2 graph rules while strict ZIP/folder imports keep integrity checks mandatory).
-  - `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginSchemaAndProfile.kt` (`PluginPackageValidator.validateEntries(..., skipIntegrityCheck)`, `HostCompatibilityProfile.verificationState` -> `PHASE_3B_IMPORT_AI_DRAFT_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER`, updated `unsupportedFeatures`, and `PluginContextPackGenerator.generateFilesMap()`).
-  - `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginExportContext.kt` (`Import AI Draft` updated to `AVAILABLE (ON DISK — GRADLE/DEVICE VERIFICATION PENDING)` in Section 4 & Section 17 with `.bloomdraft.json` schema, 6 draft error codes in Section 12, and Phase 3b Changelog).
-  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt` (`pendingAiDraftPreview`, `importAiDraftFromUri`, `validateAiDraftText`, `stageValidatedAiDraft`, `dismissAiDraftPreview`).
-  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/PluginsScreens.kt` (`Import AI Draft` button + `ImportAiDraftDialog` with `.bloomdraft.json` file picker, paste field, `OLDER_CONTEXT_VERSION` banner, `Copy errors` clipboard action, `LOCAL & UNSIGNED` pre-stage capability/data card, and Stage handoff).
-  - `native/app/src/test/java/com/selfcarehero/nativeapp/PluginPlatformContractTest.kt` (updated `#46` + new S9.6/S9.8 contract tests `#51`–`#55`).
-  - `docs/plugin-context/{CONTEXT_MANIFEST.json,HOST_COMPATIBILITY_PROFILE.json,KNOWN_LIMITATIONS.md,CHANGELOG.md}` (synced 1:1 with `PluginContextPackGenerator`).
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginTier2DomainEngine.kt` (new: `PluginTier2SearchEngine`, `PluginWikiLinkEngine`, `DeterministicRuleDistiller` with 9 non-AI steps, and `Tier2ReferencePluginFactory`).
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginSchemaAndProfile.kt` (Tier-2 quota caps: 2MB state, 5,000 records, 64 files; 5 new node types: `NAVIGATE_ROUTE`, `SEARCH_BAR`, `TIMER_COUNTDOWN`, `DISTILL_NOTE`, `WIKILINK_INDEX`; visual builder palette & starter templates; context pack generator).
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt` (`navigatePluginRoute`, `navigatePluginBack`, `createNoteFromDanglingWikiLink`, `togglePluginRecordFlag`, `runRuleBasedDistillation`, Tier 2 builder metadata and draft import caps).
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/PluginsScreens.kt` (Tier-2 multi-screen sub-routing, back navigation bar, in-memory timer UI with pause/start, keyword + PARA + tag search, wiki backlink index with dangling note creation, 9-step rule distiller with non-AI notice, builder Tier 1 vs Tier 2 draft selector).
+  - `native/app/src/test/java/com/selfcarehero/nativeapp/PluginPlatformContractTest.kt` (tests #65–#76) and `PluginHostRobolectricTest.kt` (test #77).
 Blocked (`BLOCKED` — missing container toolchain):
   - Container has NO `.git`, NO `java`/`javac`/`keytool`, NO Android SDK (`/opt/android-sdk` absent), NO `adb`/`apksigner`, NO compiled APKs, and NO `.local-signing/` release keystore.
-  - `./gradlew :app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, live device checks, and the **S9.8 Fresh-AI external test** remain `NOT_RUN` / `UNVERIFIED` here.
+  - `./gradlew :app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, live device/TalkBack checks, and external AI validation remain `NOT_RUN` / `UNVERIFIED` here.
 Owner decisions (NEEDS_DECISION / Doubts & Open Questions):
-  - [D-001 BUILD ROUTE] Run native tests (#01–#55) & APK build via `.github/workflows/native.yml` (CI) OR install OpenJDK 17 + Android SDK 36 locally via `scripts/build_native_signed_apk.sh`?
-  - [D-003 MISSING S13 PDF] Zero `.pdf` files exist on disk (`NO_PDF_FOUND`). Attach the 9-screen PDF if full parity diffing beyond Master Plan S13 summary is needed.
-  - [D-004 PHASE 4 QUOTA & AI] Phase 4 needs owner decision on storage quota above 64 KB for Tier-2 multi-screen plugins, and `plugin.localAiAssist` remains `UNAVAILABLE_NEEDS_DECISION`.
-  - [D-005 PHASE 5 FOURTH TAB & LAYOUT] Confirm canonical 4th bottom-nav tab (`Growth` vs `Systems`), Home section hierarchy, and Insights radar axes (4 vs 5).
+  - [D-001 BUILD ROUTE] Run native tests (#01–#77) & APK build via `.github/workflows/native.yml` (CI) OR provision OpenJDK 17 + Android SDK 36 locally via `scripts/build_native_signed_apk.sh`.
+  - [D-003 MISSING S13 PDF] Zero `.pdf` files exist on disk (`NO_PDF_FOUND`), and `BLOOMPLUGIN_WHOLE_APP_PLATFORM_HANDOFF_FINAL.md` / `FULL_VISUAL_BUILDER_ARCHITECTURAL_BLUEPRINT.md` are absent (`MISSING`). Attach if needed for Phase 5c parity.
+  - [D-004 PHASE 4 QUOTA & AI] Confirmed 2 MiB / 5,000 records quota for Tier 2 in isolated storage; `plugin.localAiAssist` set to `UNAVAILABLE_NEEDS_DECISION`.
+  - [D-005 PHASE 5 FOURTH TAB & LAYOUT] Confirm canonical 4th bottom-nav tab (`Growth` vs `Systems`), Home section hierarchy, Time Blocking layout, and Insights radar axes (4 vs 5).
   - [D-006 PHASE 6 MEDIA/WATCH] Confirm whether OS ringtone assignment and a specific wearable/watch target are wanted later.
 Next action:
-  - Proceed to **Phase 3c (`Visual Builder v1 Upgrades` — live pre-export compatibility/accessibility checklist, full outline parity, `.bloomdraft` load-into-builder flow)** OR run **Phase 2–3b Gradle test + debug APK verification** `[D-001]`.
+  - Run web build & lint check, alarm-lock security verify, and prepare for Phase 5 (Host Extension Surfaces & S13 UI Parity).
 ```
 
 ---
@@ -100,11 +99,10 @@ b19eeac0030aa66f0d7fda82071a3e5b826ddd871963d1b3ccbc2bcc7877d690  native/app/src
 - **Phase 2f — S10 Offline Conformance Runner:** `COMPLETE ON DISK` (`PluginTestRunner` & tests `#45`–`#46`) — **Phase 2 APK/device gate stays `BLOCKED` on `[D-001]`**
 - **Phase 3a — Export Context (S9.1–S9.5, S9.7, S9.8):** `COMPLETE ON DISK` (`PluginExportContextGenerator`, UI triggers + modal + `CreateDocument` save flow, tests `#47`–`#50`; **Fresh-AI live test & Gradle execution `NOT_RUN`**)
 - **Phase 3b — Import AI Draft (S9.6 & S9.8):** `COMPLETE ON DISK` (`PluginDraftImporter`, `ImportAiDraftDialog`, `.bloomdraft.json` / pasted text validation, pre-checksum validation & forced `local_unsigned` stamping, tests `#51`–`#55`; **Fresh-AI live test & Gradle execution `NOT_RUN`**)
+- **Phase 3c — Visual Builder v1 Upgrades (S8 / S9):** `COMPLETE ON DISK` (`PluginVisualBuilderContracts.kt`, `PluginNodeType.CONTAINER`, live 12-metric compatibility checker, Canvas + Accessible Outline parity, catalog Property Form inspector, `.bloomdraft.json` bidirectional load/export, `SavedStateHandle`/disk recovery preserving invalid drafts, 10-gate pre-export ZIP/stage pipeline, synchronized 15-file context pack + updated `daily-calm-checkin.bloomplugin`, 34-row `UI_PARITY_LEDGER.md`, tests `#46` & `#56`–`#64`; **Gradle compile/unit-test/lint/APK/device/TalkBack & Fresh-AI verification `NOT_RUN` / `BLOCKED` on `[D-001]`**)
 
 ### Remaining Detailed Phases
-- **Phase 3 (Remaining: 3c & Exit Verification — Make Plugins):**
-  - **Phase 3c (`Visual Builder v1 Upgrades` — S8 / S9):** Add live pre-export compatibility & accessibility checklist panel inside `PluginVisualEditorScreen`, ensure full non-drag outline parity, direct `.bloomdraft.json` load-into-builder flow, and update Export Context.
-  - **Phase 3 Exit Verification:** All S9.8 automated tests + Fresh-AI test (tested with two AIs on a small plugin + unsupported request) + live device check `[D-001]`.
+- **Phase 3 Exit Verification:** Run all S9.8 & Phase 3c Gradle unit/Robolectric tests (`#01`–`#64`), `:app:lintDebug`, `:app:assembleDebug`, Fresh-AI test (external AIs on Context + `.bloomdraft.json` + unsupported request) & live device/TalkBack check `[D-001]`.
 - **Phase 4 (4a–4d — Multi-Screen Tier-2 Local Plugins):**
   - **Phase 4a (`Tier-2 Local-Domain Runtime Schema`):** Multi-screen internal navigation graph routes (`routes`, `route` arguments, back stack inside `approved.plugin.detail`), typed multi-collection storage, indexed local query/filter/search, drafts/tags, forward-safe schema migrations, per-tier quota decision `[D-004]`, and updated Export Context.
   - **Phase 4b (`Psycho-Cybernetics Reference Plugin` — S10 Reference 2):** Non-clinical Self-Image Belief Audit, fact vs opinion split, optional reframe, Theater of the Mind guided steps, bounded optional timer/countdown, relaxation cue, sensory rehearsal, plus full offline test fixtures.

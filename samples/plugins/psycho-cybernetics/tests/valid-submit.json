@@ -1,0 +1,41 @@
+{
+    "suite": "psycho-cybernetics-conformance",
+    "pluginId": "org.cairn.psycho-cybernetics",
+    "deterministicClockUtc": "2026-12-07T08:00:00Z",
+    "steps": [
+        {
+            "stepId": "pc-valid-belief-1",
+            "nodeId": "form_belief_audit",
+            "collection": "beliefs",
+            "input": {
+                "belief": "I lose momentum after interruptions",
+                "evidence_facts": "Resumed task twice within 3 minutes today",
+                "assumptions_opinion": "Interruptions always ruin the whole block",
+                "reframe_optional": "Restarting takes one calm breath",
+                "tags": "focus, self-image",
+                "correlationId": "pc-corr-1"
+            },
+            "expectedOutcome": {
+                "status": "saved",
+                "recordsCreated": 1
+            }
+        },
+        {
+            "stepId": "pc-valid-success-2",
+            "nodeId": "form_success_log",
+            "collection": "success_logs",
+            "input": {
+                "success_win": "Returned cleanly after midday pause",
+                "trigger": "Inbox alert",
+                "automatic_response": "Tab switching",
+                "objective_observation": "Single step note kept focus grounded",
+                "next_small_adjustment": "Mute tabs during 25m block",
+                "correlationId": "pc-corr-2"
+            },
+            "expectedOutcome": {
+                "status": "saved",
+                "recordsCreated": 1
+            }
+        }
+    ]
+}
