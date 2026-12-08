@@ -2062,7 +2062,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
             PluginDataTransferManager.validateRelinkCandidate(
                 orphan = orphan,
                 candidateManifest = candidateManifest,
-                candidateSha256 = candidateSha256,
+                candidateManifestSha256 = candidateSha256,
                 previousApprovedCapabilities = previousApprovedCapabilities
             )
         )
@@ -3318,7 +3318,11 @@ object PluginVisualEditorEngine {
         val effectiveTier = if (synced.tier >= 2 || synced.document.routes.size > 1) 2 else 1
         val compiledDoc = if (effectiveTier >= 2 && synced.document.routes.isEmpty() && synced.routes.isNotEmpty()) {
             synced.document.copy(
-                routes = synced.routes.map { PluginScreenRouteDef(routeId = it.routeId, title = it.title) }
+                routes = synced.routes.map { r ->
+                    val screenTitle = synced.screens.firstOrNull { it.screenId == r.screenId }?.title
+                        ?: r.routeId.replaceFirstChar { it.uppercase() }
+                    PluginScreenRouteDef(routeId = r.routeId, title = screenTitle)
+                }
             )
         } else {
             synced.document
@@ -3524,7 +3528,7 @@ object PluginContextPackGenerator {
         val validationMd = buildString {
             appendLine("# Validation Rules (Authoritative Native Validator)")
             appendLine()
-            appendLine("- **Plugin ID Syntax**: Canonical `^[a-z][a-z0-9]*(\\.[a-z0-9]+(-[a-z0-9]+)*)+$` with NFC Unicode normalization and control/whitespace/format char rejection.")
+            appendLine("- **Plugin ID Syntax**: Canonical `^[a-z][a-z0-9]*(\\.[a-z0-9]+(-[a-z0-9]+)*)+\$` with NFC Unicode normalization and control/whitespace/format char rejection.")
             appendLine("- **JSON Strictness**: `ignoreUnknownKeys = false`, `isLenient = false`, strict UTF-8 decoding, duplicate JSON keys rejected (`DUPLICATE_JSON_KEY`) across all `.json` package files.")
             appendLine("- **Archive & Folder Safety (`PluginArchiveValidator`)**: Rejects `..`, leading `/`, `\\`, NUL, `:`, hidden dotfiles (`.`), non-NFC Unicode paths, symlinks (`SYMLINK_PROHIBITED`), special files (`SPECIAL_FILE_PROHIBITED` via ZIP central directory `S_IFIFO`/`S_IFCHR`/`S_IFBLK`/`S_IFSOCK` and `LinkOption.NOFOLLOW_LINKS`), duplicate/case-colliding paths, zip bombs (compression ratio > `${profile.quotas.maxZipCompressionRatio}`), Tier-1 > `${profile.quotas.maxPackageBytes}` B / `${profile.quotas.maxFileCount}` files, Tier-2 > `${profile.quotas.maxTier2PackageBytes}` B / `${profile.quotas.maxTier2FileCount}` files, assets > `${profile.quotas.maxAssetBytes}` bytes, forbidden extensions (`${ProtectedBoundaryRegistry.forbiddenExtensions.joinToString(", ")}`), ELF/DEX/PK headers, network URLs, and unsafe SVG tags/handlers.")
             appendLine("- **Manifest & Capability Broker**: Only `${profile.availableCapabilities.joinToString(", ")}` are permitted. `tier` must be in `${profile.supportedTiers}`. `networkAllowed`, `alarmsAllowed`, `notificationsAllowed`, `backgroundWorkAllowed`, `hostDataRead`, `hostDataWrite`, `hostSelectors`, and `hostCommands` must all be disabled/empty.")
@@ -3606,7 +3610,7 @@ object PluginContextPackGenerator {
             appendLine()
             appendLine("## v1.1.0-contract (Phase 2a — Host v3.5.0 / versionCode 36)")
             appendLine("- Aligned `HostCompatibilityProfile` with S1 contract fields, Tier 1 active vs Tiers 2-4 deferred boundaries, and `unsupportedFeatures` list.")
-            appendLine("- Tightened canonical `pluginId` regex per S2 (`^[a-z][a-z0-9]*(\\.[a-z0-9]+(-[a-z0-9]+)*)+$`) and updated default `maxNodeCount` to 100 / `maxEdgeCount` to 128.")
+            appendLine("- Tightened canonical `pluginId` regex per S2 (`^[a-z][a-z0-9]*(\\.[a-z0-9]+(-[a-z0-9]+)*)+\$`) and updated default `maxNodeCount` to 100 / `maxEdgeCount` to 128.")
             appendLine("- Expanded S1 published context artifacts to 15 files (added `ACCESSIBILITY_RULES.md` and `TEST_FIXTURE_FORMAT.md`).")
             appendLine()
             appendLine("## v1.0.0 (Host v3.5.0 / versionCode 36)")

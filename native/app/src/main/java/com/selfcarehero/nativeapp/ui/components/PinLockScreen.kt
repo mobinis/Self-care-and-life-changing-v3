@@ -19,15 +19,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Backspace
-import androidx.compose.material.icons.filled.Fingerprint
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.selfcarehero.nativeapp.domain.PinAttemptLimiter
 import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.PinSecurity
+import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.performIfEnabled
 import kotlinx.coroutines.Dispatchers
@@ -152,7 +148,7 @@ fun PinLockGateScreen(
 
     Surface(
         modifier = modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+        color = style.bg
     ) {
         Column(
             modifier = Modifier
@@ -163,17 +159,18 @@ fun PinLockGateScreen(
             verticalArrangement = Arrangement.Center
         ) {
             Surface(
-                modifier = Modifier.size(72.dp),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                modifier = Modifier.size(64.dp),
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Default.Lock,
+                        imageVector = CairnIcons.Lock,
                         contentDescription = "Locked",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(34.dp)
+                        tint = style.emberText,
+                        modifier = Modifier.size(28.dp)
                     )
                 }
             }
@@ -182,8 +179,8 @@ fun PinLockGateScreen(
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.SemiBold,
+                color = style.text,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(6.dp))
@@ -198,9 +195,9 @@ fun PinLockGateScreen(
                 text = statusMessage,
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (isError || remainingCooldownSec > 0 || !biometricError.isNullOrBlank()) {
-                    MaterialTheme.colorScheme.error
+                    style.danger
                 } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                    style.text2
                 },
                 textAlign = TextAlign.Center
             )
@@ -211,21 +208,21 @@ fun PinLockGateScreen(
                 repeat(4) { idx ->
                     val filled = pinInput.length > idx
                     val dotColor = when {
-                        isError || remainingCooldownSec > 0 -> MaterialTheme.colorScheme.error
-                        filled -> MaterialTheme.colorScheme.primary
-                        else -> MaterialTheme.colorScheme.background
+                        isError || remainingCooldownSec > 0 -> style.danger
+                        filled -> style.ember
+                        else -> style.surfaceSunken
                     }
                     val borderColor = when {
-                        isError || remainingCooldownSec > 0 -> MaterialTheme.colorScheme.error
-                        filled -> MaterialTheme.colorScheme.primary
-                        else -> MaterialTheme.colorScheme.outline
+                        isError || remainingCooldownSec > 0 -> style.danger
+                        filled -> style.ember
+                        else -> style.lineStrong
                     }
                     Box(
                         modifier = Modifier
                             .size(16.dp)
                             .clip(CircleShape)
                             .background(dotColor)
-                            .border(2.dp, borderColor, CircleShape)
+                            .border(1.5.dp, borderColor, CircleShape)
                     )
                 }
             }
@@ -241,18 +238,18 @@ fun PinLockGateScreen(
             val padEnabled = remainingCooldownSec <= 0 && !isVerifying
             Column(
                 modifier = Modifier.widthIn(max = 300.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 rows.forEach { row ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         row.forEach { key ->
                             if (key.isEmpty()) {
                                 Spacer(modifier = Modifier.weight(1f).height(56.dp))
                             } else if (key == "DEL") {
-                                OutlinedButton(
+                                CairnSecondaryButton(
                                     onClick = {
                                         if (pinInput.isNotEmpty()) {
                                             haptic.performIfEnabled(style.hapticsEnabled)
@@ -263,10 +260,9 @@ fun PinLockGateScreen(
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(56.dp)
-                                        .semantics { contentDescription = "Delete PIN digit" },
-                                    shape = RoundedCornerShape(16.dp)
+                                        .semantics { contentDescription = "Delete PIN digit" }
                                 ) {
-                                    Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = "Delete")
+                                    Icon(CairnIcons.Delete, contentDescription = "Delete", tint = style.text2, modifier = Modifier.size(20.dp))
                                 }
                             } else {
                                 Button(
@@ -275,17 +271,21 @@ fun PinLockGateScreen(
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(56.dp),
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(style.controlCorner),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.surface,
-                                        contentColor = MaterialTheme.colorScheme.onSurface
+                                        containerColor = style.surface,
+                                        contentColor = style.text,
+                                        disabledContainerColor = style.surfaceSunken,
+                                        disabledContentColor = style.text3
                                     ),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                    border = BorderStroke(1.dp, style.line),
+                                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp)
                                 ) {
                                     Text(
                                         text = key,
                                         style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold
+                                        fontFamily = CairnMonoFamily,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
@@ -296,12 +296,11 @@ fun PinLockGateScreen(
 
             if (biometricReady) {
                 Spacer(modifier = Modifier.height(16.dp))
-                OutlinedButton(
+                CairnSecondaryButton(
                     onClick = { triggerBiometricPrompt() },
-                    modifier = Modifier.height(48.dp),
-                    shape = RoundedCornerShape(16.dp)
+                    modifier = Modifier.height(48.dp)
                 ) {
-                    Icon(Icons.Default.Fingerprint, contentDescription = "Unlock with biometrics")
+                    Icon(CairnIcons.Fingerprint, contentDescription = "Unlock with biometrics", tint = style.emberText, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Unlock with Biometrics")
                 }
@@ -309,7 +308,7 @@ fun PinLockGateScreen(
 
             if (onDismiss != null) {
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedButton(
+                CairnSecondaryButton(
                     onClick = onDismiss,
                     modifier = Modifier.height(48.dp)
                 ) {

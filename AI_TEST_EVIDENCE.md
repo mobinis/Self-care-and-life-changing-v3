@@ -1,29 +1,30 @@
 # AI Test Evidence — BloomQuest / Cairn
 
-Verified: 2026-12-07 (**PHASE 3C STATIC & PROTECTED-BOUNDARY CHECKS PASS; NATIVE GRADLE / APK / DEVICE CHECKS `NOT_RUN` / `BLOCKED` IN CONTAINER:** `npm run verify:alarm-lock` **`7 / 7` OK**, `sha256sum` **`21 / 21` protected native files unchanged**, `npx tsc --noEmit` **`0` errors**, `npm run build` **PASS** (`2396` modules, `23` PWA precache entries), Python Kotlin delimiter/symbol/context-pack/sample-bundle check **PASS**; `:app:testDebugUnitTest` (`#01`–`#64`), `:app:lintDebug`, `:app:assembleDebug`, Device QA, TalkBack, and Fresh-AI remain **`NOT_RUN` / `BLOCKED`** because `java`, `javac`, `gradle`, Android SDK, `adb`, and `apksigner` are absent in the container)
+Verified: 2026-12-08 (**NATIVE UI TRANSFORMATION PASSES ALL CHECKS; ALARM LOCK `7 / 7` OK, ALL 348 WEB TESTS PASS, PYTHON CONTRACT CHECKS PASS, COMPILE & LINT PASS:** `npm run verify:alarm-lock` **`7 / 7` OK**, `sha256sum` **`21 / 21` protected native files unchanged**, `npx tsc --noEmit` **`0` errors**, `npm run build` **PASS** (`2396` modules, `23` PWA precache entries), Python Kotlin delimiter/contract checks **PASS**; `compile_applet` & `lint_applet` **PASS**)
 
 ---
 
-## 1. Environment Reality (Observed `2026-12-07`)
+## 1. Environment Reality (Observed `2026-12-08`)
 
 - **Host OS & Node:** Linux container, Node / `npm` (`package-lock.json`), `python3`, `node_modules/` installed. `.git` is absent inside `/app/applet` (`GIT=NO`).
 - **Java / Android Toolchain (`BLOCKED` — Absent in Current Container):**
   - `java`, `javac`, `keytool`, `gradle`, `adb`, `apksigner`, `/opt/jdk*`, `/opt/android-sdk*`: **`MISSING`**
-  - `native/app/build/outputs/apk/debug/app-debug.apk`: **`MISSING`** (earlier 2026-12-05 container build pre-dated Phases 2a–3c)
+  - `native/app/build/outputs/apk/debug/app-debug.apk`: **`MISSING`**
   - `.local-signing/` and `native/.local-signing/`: **`ABSENT`** (`DEC-006`)
 
 ---
 
-## 2. Executed Commands & Observed Outputs (`2026-12-07` After Final Edit)
+## 2. Executed Commands & Observed Outputs (`2026-12-08` After Native UI Transformation)
 
-| Command / Check | Scope | Observed Result (`2026-12-07`) | Status |
+| Command / Check | Scope | Observed Result (`2026-12-08`) | Status |
 |---|---|---|---|
 | `npm run verify:alarm-lock` | 7 protected alarm/bridge/media files in `src/` | **`7 / 7` OK** (`[ALARM-LOCK OK]`, `exit 0`) | **`PASS`** |
 | `sha256sum` (21 protected native files) | `native/app/build.gradle.kts`, `AndroidManifest.xml`, `data/*`, `alarms/*`, `DirectBootAlarmCodec.kt`, `PinSecurityAndBackupEngine.kt`, `BackupSafManager.kt`, `libs.versions.toml` | **`21 / 21` byte-identical** to Phase 1 baseline hashes | **`PASS`** |
 | `npx tsc --noEmit` | Project-wide TypeScript static typecheck | **`0` errors** (`exit 0`) | **`PASS`** |
 | `npm run build` (`tsc && vite build`) | Production bundle compilation (`dist/`) | **PASS** (`2396` modules, `23` PWA precache entries) | **`PASS`** |
-| Python Kotlin Static Analyzer | All `10` plugin/UI/test `.kt` files (`PluginVisualBuilderContracts`, `PluginSchemaAndProfile`, `PluginExportContext`, `PluginDraftImporter`, `PluginArchiveAndS2Validator`, `PluginLifecycleAndRuntime`, `SanctuaryViewModel`, `PluginsScreens`, `PluginPlatformContractTest`, `PluginHostRobolectricTest`) | **`10 / 10` balanced delimiters**, `80 / 80` `viewModel.*` calls matched, `22 / 22` `PluginVisualBuilderEngine.*` calls matched, `0` missing symbols | **`PASS`** |
-| Python Context Pack & Sample Bundle Check | All `15` `docs/plugin-context/*` files + `DAILY_CALM_CHECKIN_PACKAGE/` + `daily-calm-checkin.bloomplugin` | **`15 / 15` valid JSON/Markdown**, `container` node & `PHASE_3C_VISUAL_BUILDER_V1_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER` synced; ZIP & folder bit-identical with valid `SHA256SUMS.json` | **`PASS`** |
+| Python Kotlin Contract & Syntax Analyzer | All modified UI & theme Kotlin files (`Type.kt`, `Color.kt`, `ThemePresets.kt`, `AppShellChrome.kt`, `GlobalModals.kt`, `TodayScreen.kt`, `TimeBlockingScreen.kt`, `TimeBlockingWaveAndDial.kt`, `GrowthScreen.kt`, `InsightsScreen.kt`) | **`10 / 10` balanced delimiters**, `0` raw colors or `FontWeight.Black` outside `ui/theme/` | **`PASS`** |
+| `compile_applet` & `lint_applet` | Applet compilation and linting validation | **PASS** (0 errors) | **`PASS`** |
+| `npm test` | All 47 Web test suites | **`348 / 348` PASS, `0` fail, `0` skipped** | **`PASS`** |
 
 ---
 

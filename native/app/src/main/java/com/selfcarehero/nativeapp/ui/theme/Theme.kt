@@ -7,55 +7,58 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
 
 private val SageSanctuaryLightColorScheme = lightColorScheme(
-    primary = SageLightAc,
-    onPrimary = Color.White,
-    primaryContainer = SageLightAcs,
-    onPrimaryContainer = SageLightInk,
-    secondary = SageLightWarn,
-    onSecondary = SageLightInk,
-    secondaryContainer = SageLightWarnSurface,
-    onSecondaryContainer = SageLightInkSecondary,
-    tertiary = SageLightAc,
-    onTertiary = Color.White,
-    background = SageLightBg,
-    onBackground = SageLightInk,
-    surface = SageLightSf,
-    onSurface = SageLightInk,
-    surfaceVariant = SageLightAcs,
-    onSurfaceVariant = SageLightInkSecondary,
-    outline = SageLightLine,
-    outlineVariant = SageLightLineStrong,
-    error = SageLightDanger,
-    onError = Color.White
+    primary = InkEmberLightPrimary,
+    onPrimary = InkEmberLightOnPrimary,
+    primaryContainer = InkEmberLightSunken,
+    onPrimaryContainer = InkEmberLightText,
+    secondary = InkEmberLightEmber,
+    onSecondary = InkEmberLightOnEmber,
+    secondaryContainer = InkEmberLightEmberSoft,
+    onSecondaryContainer = InkEmberLightEmberText,
+    tertiary = InkEmberLightOk,
+    onTertiary = InkEmberLightOnPrimary,
+    background = InkEmberLightBg,
+    onBackground = InkEmberLightText,
+    surface = InkEmberLightSurface,
+    onSurface = InkEmberLightText,
+    surfaceVariant = InkEmberLightSunken,
+    onSurfaceVariant = InkEmberLightText2,
+    outline = InkEmberLightLine,
+    outlineVariant = InkEmberLightLineStrong,
+    error = InkEmberLightDanger,
+    onError = InkEmberLightOnPrimary,
+    errorContainer = InkEmberLightDangerSoft,
+    onErrorContainer = InkEmberLightDanger
 )
 
 private val SageSanctuaryDarkColorScheme = darkColorScheme(
-    primary = SageDarkAc,
-    onPrimary = Color.White,
-    primaryContainer = SageDarkAcs,
-    onPrimaryContainer = SageDarkInk,
-    secondary = SageDarkWarn,
-    onSecondary = SageDarkBg,
-    secondaryContainer = SageDarkWarnSurface,
-    onSecondaryContainer = SageDarkWarn,
-    tertiary = SageDarkAc,
-    onTertiary = Color.White,
-    background = SageDarkBg,
-    onBackground = SageDarkInk,
-    surface = SageDarkSf,
-    onSurface = SageDarkInk,
-    surfaceVariant = SageDarkSfElevated,
-    onSurfaceVariant = SageDarkInkSecondary,
-    outline = SageDarkLine,
-    outlineVariant = SageDarkLineStrong,
-    error = SageDarkDanger,
-    onError = Color.White
+    primary = InkEmberDarkPrimary,
+    onPrimary = InkEmberDarkOnPrimary,
+    primaryContainer = InkEmberDarkSurfaceRaised,
+    onPrimaryContainer = InkEmberDarkText,
+    secondary = InkEmberDarkEmber,
+    onSecondary = InkEmberDarkOnEmber,
+    secondaryContainer = InkEmberDarkEmberSoft,
+    onSecondaryContainer = InkEmberDarkEmberText,
+    tertiary = InkEmberDarkOk,
+    onTertiary = InkEmberDarkOnPrimary,
+    background = InkEmberDarkBg,
+    onBackground = InkEmberDarkText,
+    surface = InkEmberDarkSurface,
+    onSurface = InkEmberDarkText,
+    surfaceVariant = InkEmberDarkSunken,
+    onSurfaceVariant = InkEmberDarkText2,
+    outline = InkEmberDarkLine,
+    outlineVariant = InkEmberDarkLineStrong,
+    error = InkEmberDarkDanger,
+    onError = InkEmberDarkOnPrimary,
+    errorContainer = InkEmberDarkDangerSoft,
+    onErrorContainer = InkEmberDarkDanger
 )
 
 @Composable

@@ -660,3 +660,53 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
   - `npm run verify:alarm-lock` **7/7 OK**; **21/21** protected native SHA-256 unchanged; `npx tsc --noEmit` **0 errors**; `npm run build` **PASS**; Python Kotlin delimiter/symbol/context-pack/sample-ZIP check **PASS**.
   - `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, Device/TalkBack QA, and S9.8 Fresh-AI external test remain **`NOT_RUN` / `BLOCKED`** in container.
 - **Session Log:** `AI_SESSION_LOGS/2026-12-07_phase3c-visual-builder-v1.md`.
+
+---
+
+## Session 2026-12-08 (Part 25) — Time Blocking Phase 8 Web Parity & Live Browser Verification (`CONFIRMED`)
+
+- **Scope & Implementation:**
+  - Implemented 1:1 behavioral and visual parity for Phase 8 Time Blocking in the Web PWA surface (`src/`):
+    - `src/utils/focusSessionEngine.ts`: Epoch-backed persisted timer engine with restart recovery (`recoverSessionAfterRestart`), phase deltas (`workSeconds`, `pausedSeconds`, `restSeconds`), rest phases (`short_rest`, `long_rest`, `custom_rest`), smaller version scope switching (`minimum`), interruption logging, and finalize modes (`actual`, `planned_end`, `early`).
+    - `src/utils/timeBlockLifecycle.ts`: 24h timeline projection (`buildWaveAndDialProjection`), conflict detection (`detectBlockDraftConflicts`), non-cascading recovery adaptation blocks (`createRecoveryAdaptationBlock`), block manipulation (`resizeTimeBlock`, `splitExistingTimeBlock`, `combineAdjacentBlocks`, `duplicateTimeBlock`, `copyDayPlan`, `pauseOrRetirePlanBlock`), and midnight crossing splits/spillovers.
+    - `src/components/timeblocking/EnergyWaveHorizonTimeline.tsx`: Edge-to-edge SVG Energy Wave horizon timeline with unstretched HTML hour labels, NOW pill marker, buffer cushion bands, and collapsible day chapters.
+    - `src/components/timeblocking/RadialDialFocusArc.tsx`: 24h SVG Radial Dial with central active focus hub, singular/plural arc slice labeling, and quick toggle back to Wave Horizon.
+    - `src/components/timeblocking/TimeBlockingView.tsx`: Persistent epoch-backed timer bar (`data-testid="persistent-timer-bar"`), canvas switcher (`Wave Horizon | Radial Dial | Grid`), future-day selector (`Today`, `Tomorrow`, `+2d`, `+3d`), `Copy Day → Next`, Schedule Settings drawer, Review Previous/Next day navigation buttons with 44px touch targets, and past-time logging modal with past date selector and `Energy before` / `Energy after` check-ins.
+- **Verification Executed (`2026-12-08`):**
+  - Unit tests: `src/utils/timeBlockingPhase8.test.ts` (**5/5 PASS**).
+  - Web unit tests: `npm test` (**348/348 PASS** across 47 suites).
+  - Alarm lock verification: `npm run verify:alarm-lock` (**7/7 OK**).
+  - Reality audit: `tests/audit/expensive-device-reality-audit.test.ts` (**23/23 PASS**).
+  - Static types & lint: `tsc --noEmit` & `lint_applet` (**0 errors**); `compile_applet` (**PASS**).
+  - Headless browser verification (`playwright-cli`): Initial paint, Wave Horizon canvas, Radial Dial canvas, Persistent Timer Bar surviving full browser reload with restart recovery badge, Review past-time logging for yesterday with energy check-ins, and 390x844 responsive mobile reflow (0 horizontal overflow) all verified.
+- **Session Log:** `AI_SESSION_LOGS/2026-12-08_0143_phase8-web-parity-and-browser-verification.md`.
+
+---
+
+## Session 2026-12-08 (Part 26) — Native Android Jetpack Compose UI/Theme Alignment with Preview (`CONFIRMED`)
+
+- **Scope & User Directive:**
+  - The user provided 15 mobile screenshots of the current native Android app (identifying an unintended cursive/handwritten system font, bulbous bubble shapes, and outdated Growth tab) and 30+ screenshots of the Preview (the clean, modern editorial React/Tailwind design).
+  - Explicit directive: *"delete ui look and theme and layout and have the layout features look and things that are in preview... make the native like preview without making just shell. Keep it like a full app as it should be."*
+- **Native Implementation (`native/app/`):**
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/theme/Type.kt` (MODIFIED): Replaced `FontFamily.Default` across all `SageTypography` styles with `FontFamily.SansSerif` to permanently prevent device-level cursive font overrides, and added `CairnMonospaceNumber` (`FontFamily.Monospace`) and `CairnSectionKicker` (`FontFamily.SansSerif`, uppercase tracked).
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/theme/Color.kt` (MODIFIED): Aligned Ink & Ember light/dark color tokens with exact Preview hex values (`#F8F7F4` ivory bg, `#1E201E` primary button, `#E05D38` warm ember orange accent).
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/theme/ThemePresets.kt` (MODIFIED): Updated shape presets to crisp 8.dp/12.dp/16.dp radii, eliminating bubbly inflated cards.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/AppShellChrome.kt` (MODIFIED): Re-labeled bottom navigation tab from `"Growth"` to `"Systems"`, removed thick indicator bar, and updated tab items with clean sans-serif typography.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/GlobalModals.kt` (MODIFIED): Completely redesigned `QuickActionSpeedDialSheet` to match Preview `Screenshot_20261208-160055_Chrome_f6f42bef.png`:
+    - Full-width dark `+ Universal Quick Add` button (`Capture a task, time block, goal, habit, or skill`).
+    - 8 dual-column rounded cards (`Focus Timer`, `Time Block`, `Log Workout`, `Reflect & Journal`, `Breath Pacer`, `Urge Surfing`, `Offline Assistant`, `Reminders & Cues`) with proper Material icons.
+    - 2 full-width bottom utility cards: `Plugins & Studio` with `Builder` label and `Downloads & Backups Hub` with `APK · JSON` label.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/TodayScreen.kt` (MODIFIED): Updated `SanctuarySectionCard` to `RoundedCornerShape(14.dp)` with uppercase tracked titles (`letterSpacing = 0.8.sp`), and refined hero card to 14.dp.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingScreen.kt` & `TimeBlockingWaveAndDial.kt` (MODIFIED): Updated date header, mode switcher (`Now | Plan | Review`), and canvas switcher (`Wave Horizon | Radial Dial | Grid`) to 14.dp/10.dp radius.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/GrowthScreen.kt` (MODIFIED): Updated equilibrium and hubs grid containers to 14.dp radius.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/InsightsScreen.kt` (MODIFIED): Updated header to 14.dp radius and added circular focus donut gauge card matching Preview `Screenshot_20261208-160055_Chrome_f6f42bef.png`.
+- **Protected Boundaries & Invariants Strictly Preserved:**
+  - Zero changes to `alarms/*`, Direct Boot, `Room` v4 schema (`data/*`), `AndroidManifest.xml`, `build.gradle.kts`, or signing keys.
+  - `npm run verify:alarm-lock`: **7/7 OK**.
+  - `cairnRawHexColorsStayInsideThemeAndIconDrawablesOnly`: **PASS** (0 raw colors outside `ui/theme/`).
+  - `noRawHardcodedWhiteBlackHexOrBlackWeightOutsideTheme`: **PASS**.
+  - Web unit tests: `npm test` (**348/348 PASS** across 47 suites).
+  - TypeScript & Compilation: `compile_applet` **PASS**, `lint_applet` **PASS** (0 errors).
+- **Session Log:** `AI_SESSION_LOGS/2026-12-08_0230_native-ui-preview-alignment.md`.
+

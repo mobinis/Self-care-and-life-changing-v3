@@ -1348,7 +1348,7 @@ object PluginTestRunner {
                     it.body.contains("reflection tool", ignoreCase = true)
             }
             val requiresNoAiDistill = inv?.get("ruleBasedDistillerNoAi")?.jsonPrimitive?.booleanOrNull ?: false
-            val distillOk = !requiresNoAiDistill || DeterministicRuleDistiller.distill("Claim: Practice daily.\n- Decide action now").nonAiRuleBased
+            val distillOk = !requiresNoAiDistill || DeterministicRuleDistiller.distill("Claim: Practice daily.\n- Decide action now").noticeBanner == DeterministicRuleDistiller.NON_AI_NOTICE
             val invOk = inv != null &&
                 inv["hostDataRead"]?.jsonPrimitive?.content == "none" &&
                 inv["hostDataWritten"]?.jsonPrimitive?.content == "none" &&

@@ -5,41 +5,32 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -64,6 +56,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -80,10 +73,17 @@ import com.selfcarehero.nativeapp.domain.TimeBlockTimerEngine
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
-import com.selfcarehero.nativeapp.ui.theme.CairnStatusPass
-import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
+import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.delay
+
+private data class QuickActionTile(
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val isEmber: Boolean = false,
+    val action: () -> Unit
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,12 +97,29 @@ fun QuickActionSpeedDialSheet(
     onOpenCopilot: () -> Unit,
     onOpenBackupHub: () -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val style = LocalSanctuaryStyle.current
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = style.surfaceRaised,
+        contentColor = style.text,
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        tonalElevation = 0.dp,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 10.dp, bottom = 4.dp)
+                    .size(width = 40.dp, height = 4.dp)
+                    .clip(CircleShape)
+                    .background(style.lineStrong)
+            )
+        }
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
@@ -113,81 +130,262 @@ fun QuickActionSpeedDialSheet(
                 Text(
                     text = "Quick Actions",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
+                    color = style.text,
                     modifier = Modifier.semantics { heading() }
                 )
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "Close")
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(style.controlCorner))
+                        .clickable(role = Role.Button, onClick = onDismiss)
+                        .semantics { contentDescription = "Close action sheet" },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(style.controlCorner))
+                            .background(style.surfaceSunken)
+                            .border(1.dp, style.line, RoundedCornerShape(style.controlCorner)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = CairnIcons.X,
+                            contentDescription = null,
+                            tint = style.text2,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
 
-            Button(
-                onClick = { onDismiss(); onOpenQuickAdd() },
+            HorizontalDivider(color = style.line, thickness = 1.dp)
+
+            // Primary Action: Universal Quick Add (matches Preview ActionSheet.tsx)
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                    .heightIn(min = 56.dp)
+                    .clip(RoundedCornerShape(style.cardCorner))
+                    .clickable(role = Role.Button) {
+                        onDismiss()
+                        onOpenQuickAdd()
+                    }
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = "Universal Quick Add: Capture a task, time block, goal, habit, or skill"
+                    },
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.primary,
+                tonalElevation = 0.dp
             ) {
-                Icon(Icons.Default.Add, contentDescription = null)
-                Spacer(Modifier.size(8.dp))
-                Text("Universal Quick Add (Task, Block, Goal, Habit)", fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(style.controlCorner))
+                            .border(1.dp, style.onPrimary.copy(alpha = 0.25f), RoundedCornerShape(style.controlCorner)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = CairnIcons.Plus,
+                            contentDescription = null,
+                            tint = style.onPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Universal Quick Add",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = style.onPrimary
+                        )
+                        Text(
+                            text = "Capture a task, time block, goal, habit, or skill",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.onPrimary.copy(alpha = 0.8f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
 
-            val gridItems = listOf(
-                Triple("Time Block", "Plan schedule slots") { onNavigate(SanctuaryRoute.TIME_BLOCK, null) },
-                Triple("Life Systems", "Minimum & recovery plans") { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.SYSTEMS) },
-                Triple("Feynman Recall", "Active recall practice") { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.RECALL) },
-                Triple("Domains & Skills", "Practice & skill trees") { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.DOMAINS) },
-                Triple("Focus Timer", "Live Pomodoro sprint") { onOpenFocusTimer() },
-                Triple("Reflect & Journal", "Mood & weekly review") { onNavigate(SanctuaryRoute.REFLECT, null) },
-                Triple("Offline Copilot", "Schedule & XP helper") { onOpenCopilot() },
-                Triple("Breath Pacer", "Cyclic Sigh & Box") { onOpenBreathPacer() },
-                Triple("Alarm Health", "10s test & 1-tap fixes") { onOpenAlarmHealth() },
-                Triple("Urge Surfing", "Ride wave & pause") { onNavigate(SanctuaryRoute.URGE, null) },
-                Triple("Log Workout", "Calisthenics & reps") { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.BODY) },
-                Triple("Alarms & Alerts", "Hard & adaptive rules") { onNavigate(SanctuaryRoute.REMINDERS, null) },
-                Triple("Backup & Sync", "SAF .scb & JSON") { onOpenBackupHub() },
-                Triple("Plugins & Studio", "Add-ons & visual builder") { onNavigate(SanctuaryRoute.PLUGINS, null) },
-                Triple("Settings", "Theme, PIN & MVD") { onNavigate(SanctuaryRoute.SETTINGS, null) }
+            // 8 Grid tiles
+            val gridTiles = listOf(
+                QuickActionTile("Focus Timer", "Start timed focus sprint", CairnIcons.Timer, isEmber = true) { onOpenFocusTimer() },
+                QuickActionTile("Time Block", "Plan schedule slots", CairnIcons.Clock) { onNavigate(SanctuaryRoute.TIME_BLOCK, null) },
+                QuickActionTile("Log Workout", "Reps, sets & recovery", CairnIcons.Dumbbell) { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.BODY) },
+                QuickActionTile("Reflect & Journal", "Mood & day review", CairnIcons.BookOpen) { onNavigate(SanctuaryRoute.REFLECT, null) },
+                QuickActionTile("Breath Pacer", "Cyclic sighing, coherence & box", CairnIcons.Wind) { onOpenBreathPacer() },
+                QuickActionTile("Urge Surfing", "Pause & wait out urges", CairnIcons.Waves) { onNavigate(SanctuaryRoute.URGE, null) },
+                QuickActionTile("Offline Assistant", "Local notes & planner", CairnIcons.Bot) { onOpenCopilot() },
+                QuickActionTile("Reminders & Cues", "Open cue & alarm center", CairnIcons.Bell) { onOpenAlarmHealth() }
             )
 
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                gridItems.chunked(2).forEach { pair ->
+                gridTiles.chunked(2).forEach { pair ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        pair.forEach { (title, sub, action) ->
+                        pair.forEach { tile ->
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 56.dp)
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .heightIn(min = 84.dp)
+                                    .clip(RoundedCornerShape(style.cardCorner))
                                     .clickable(role = Role.Button) {
                                         onDismiss()
-                                        action()
+                                        tile.action()
                                     }
                                     .semantics(mergeDescendants = true) {
                                         role = Role.Button
-                                        contentDescription = "$title: $sub"
+                                        contentDescription = "${tile.title}: ${tile.subtitle}"
                                     },
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                shape = RoundedCornerShape(style.cardCorner),
+                                color = style.surfaceSunken,
+                                border = BorderStroke(1.dp, style.line),
+                                tonalElevation = 0.dp
                             ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
-                                    Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                                    Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Icon(
+                                        imageVector = tile.icon,
+                                        contentDescription = null,
+                                        tint = if (tile.isEmber) style.emberText else style.text,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = tile.title,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Medium,
+                                            color = style.text,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = tile.subtitle,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = style.text2,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
+                    }
+                }
+
+                // Bottom utility rows (matching Preview ActionSheet footer)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(style.cardCorner))
+                        .clickable(role = Role.Button) {
+                            onDismiss()
+                            onNavigate(SanctuaryRoute.PLUGINS, null)
+                        }
+                        .semantics(mergeDescendants = true) {
+                            role = Role.Button
+                            contentDescription = "Plugins and Studio: Builder"
+                        },
+                    shape = RoundedCornerShape(style.cardCorner),
+                    color = style.surfaceSunken,
+                    border = BorderStroke(1.dp, style.line),
+                    tonalElevation = 0.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = CairnIcons.Puzzle,
+                                contentDescription = null,
+                                tint = style.emberText,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Plugins & Studio",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = style.text
+                            )
+                        }
+                        Text(
+                            text = "Builder",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(style.cardCorner))
+                        .clickable(role = Role.Button) {
+                            onDismiss()
+                            onOpenBackupHub()
+                        }
+                        .semantics(mergeDescendants = true) {
+                            role = Role.Button
+                            contentDescription = "Downloads and Backups Hub: APK and JSON"
+                        },
+                    shape = RoundedCornerShape(style.cardCorner),
+                    color = style.surfaceSunken,
+                    border = BorderStroke(1.dp, style.line),
+                    tonalElevation = 0.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = CairnIcons.Download,
+                                contentDescription = null,
+                                tint = style.text2,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Downloads & Backups Hub",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = style.text
+                            )
+                        }
+                        Text(
+                            text = "APK · JSON",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = CairnMonoFamily,
+                            color = style.text2
+                        )
                     }
                 }
             }
@@ -210,8 +408,8 @@ fun BreathPacerModal(
     val style = LocalSanctuaryStyle.current
     val targetScale = when {
         style.reducedMotion -> 1.0f
-        stepState.phase == BreathPhase.INHALE || stepState.phase == BreathPhase.TOP_UP_INHALE || stepState.phase == BreathPhase.HOLD -> 1.25f
-        else -> 0.85f
+        stepState.phase == BreathPhase.INHALE || stepState.phase == BreathPhase.TOP_UP_INHALE || stepState.phase == BreathPhase.HOLD -> 1.2f
+        else -> 0.88f
     }
     val circleScale by animateFloatAsState(
         targetValue = targetScale,
@@ -233,85 +431,111 @@ fun BreathPacerModal(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surfaceRaised,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .imePadding()
-                    .padding(20.dp)
+                    .padding(18.dp)
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    protocol.label,
+                    text = protocol.label,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
+                    color = style.text,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.semantics { heading() }
                 )
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     BreathTechniqueId.entries.forEach { tech ->
                         val spec = BreathProtocolEngine.getBreathProtocol(tech)
-                        FilterChip(
+                        CairnSelectChip(
+                            label = spec.shortLabel,
                             selected = selectedTechnique == tech,
+                            isEmberHighlight = true,
                             onClick = {
                                 selectedTechnique = tech
                                 stepState = BreathProtocolEngine.createInitialBreathState(tech)
                                 elapsedSec = 0
-                            },
-                            label = { Text(spec.shortLabel, fontSize = 11.sp) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            }
                         )
                     }
                 }
                 Box(
                     modifier = Modifier
-                        .size(152.dp)
+                        .size(148.dp)
                         .scale(circleScale)
-                        .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                        .background(style.emberSoft, CircleShape)
+                        .border(2.dp, style.ember, CircleShape)
                         .semantics(mergeDescendants = true) {
                             liveRegion = LiveRegionMode.Polite
                         },
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(stepState.phase.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text("${stepState.secondsRemaining}s", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            text = stepState.phase.label,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        Text(
+                            text = "${stepState.secondsRemaining}s",
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontFamily = CairnMonoFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.emberText
+                        )
                     }
                 }
                 Text(
                     text = protocol.timingLabel,
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text,
                     textAlign = TextAlign.Center
                 )
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(protocol.citation, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        Text(protocol.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                    Text(
+                        text = protocol.citation,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.emberText
+                    )
+                    Text(
+                        text = protocol.summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
                 }
                 Text(
                     text = "Cycles completed: ${stepState.cyclesCompleted} • Elapsed: ${elapsedSec}s",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    fontFamily = CairnMonoFamily,
+                    color = style.text2
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = { running = !running }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    CairnPrimaryButton(
+                        onClick = { running = !running },
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Text(if (running) "Pause" else "Resume")
                     }
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                    CairnSecondaryButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Text("Close")
                     }
                 }
@@ -341,6 +565,7 @@ fun FocusSessionModal(
     onFinishPersisted: ((outcomeOverride: String?, notes: String?) -> Unit)? = null,
     onCancelPersisted: (() -> Unit)? = null
 ) {
+    val style = LocalSanctuaryStyle.current
     val presets = XpAndStreakEngine.FOCUS_PRESET_CONFIGS.values.toList()
     var selectedPresetKey by remember { mutableStateOf("pomodoro") }
     var targetMinutes by remember { mutableIntStateOf(25) }
@@ -375,23 +600,25 @@ fun FocusSessionModal(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surfaceRaised,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .imePadding()
-                    .padding(20.dp)
+                    .padding(18.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    "Work & Rest Timer",
+                    text = "Work & Rest Timer",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
+                    color = style.text,
                     modifier = Modifier.semantics { heading() }
                 )
 
@@ -401,15 +628,17 @@ fun FocusSessionModal(
                     }
                     if (activePersisted.recoveredFromRestart) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            border = BorderStroke(1.dp, CairnStatusWarn),
-                            modifier = Modifier.fillMaxWidth()
+                            shape = RoundedCornerShape(style.controlCorner),
+                            color = style.warnSoft,
+                            border = BorderStroke(1.dp, style.warn),
+                            modifier = Modifier.fillMaxWidth(),
+                            tonalElevation = 0.dp
                         ) {
                             Text(
                                 text = "Recovered persisted session cleanly after restart.",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
+                                color = style.warn,
                                 modifier = Modifier.padding(10.dp)
                             )
                         }
@@ -418,20 +647,22 @@ fun FocusSessionModal(
                     Text(
                         text = activePersisted.title,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
                         textAlign = TextAlign.Center
                     )
                     Text(
                         text = "${snap.phaseLabel} · ${activePersisted.activeVariant.replaceFirstChar { it.uppercase() }} scope",
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (snap.phase == "paused") CairnStatusWarn else MaterialTheme.colorScheme.primary
+                        color = if (snap.phase == "paused") style.warn else style.emberText
                     )
 
                     Text(
                         text = snap.formattedRemaining,
                         style = MaterialTheme.typography.displaySmall,
+                        fontFamily = CairnMonoFamily,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (snap.phase == "paused") CairnStatusWarn else MaterialTheme.colorScheme.primary,
+                        color = if (snap.phase == "paused") style.warn else style.text,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
 
@@ -445,72 +676,70 @@ fun FocusSessionModal(
                     Text(
                         text = "Paused time is excluded from work totals. Extensions only happen when tapped.",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = style.text2,
                         textAlign = TextAlign.Center
                     )
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         when (snap.phase) {
-                            "paused" -> Button(
+                            "paused" -> CairnPrimaryButton(
                                 onClick = { onResumePersisted?.invoke() },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Default.PlayArrow, contentDescription = null)
-                                Spacer(Modifier.width(4.dp))
+                                Icon(CairnIcons.Play, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
                                 Text("Resume")
                             }
-                            "short_rest", "long_rest", "custom_rest" -> Button(
+                            "short_rest", "long_rest", "custom_rest" -> CairnPrimaryButton(
                                 onClick = { onResumeWorkFromRest?.invoke() },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Default.PlayArrow, contentDescription = null)
-                                Spacer(Modifier.width(4.dp))
+                                Icon(CairnIcons.Play, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
                                 Text("Back to Work")
                             }
-                            else -> Button(
+                            else -> CairnPrimaryButton(
                                 onClick = { onPausePersisted?.invoke() },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Default.Pause, contentDescription = null)
-                                Spacer(Modifier.width(4.dp))
+                                Icon(CairnIcons.Pause, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
                                 Text("Pause")
                             }
                         }
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = {
                                 onFinishPersisted("completed", sessionNotes.ifBlank { null })
                                 onDismiss()
                             },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            modifier = Modifier.weight(1f)
                         ) { Text("Finish") }
                     }
 
-                    Text("Explicit Extensions & Scope", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text("Explicit Extensions & Scope", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(5, 10, 15).forEach { ext ->
-                            OutlinedButton(
+                            CairnSecondaryButton(
                                 onClick = { onExtendPersisted?.invoke(ext) },
-                                modifier = Modifier.heightIn(min = 48.dp),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                            ) { Text("+${ext}m", fontSize = 11.sp) }
+                            ) { Text("+${ext}m", fontSize = 11.sp, fontFamily = CairnMonoFamily) }
                         }
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = { onSwitchSmallerPersisted?.invoke(15, null) },
-                            modifier = Modifier.heightIn(min = 48.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                         ) { Text("Smaller 15m step", fontSize = 11.sp) }
                     }
 
-                    Text("Rest Intervals", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text("Rest Intervals", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = { onStartRestPersisted?.invoke("short_rest", shortRestDefaultMinutes) },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                         ) { Text("Short (${shortRestDefaultMinutes}m)", fontSize = 11.sp) }
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = { onStartRestPersisted?.invoke("long_rest", longRestDefaultMinutes) },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                         ) { Text("Long (${longRestDefaultMinutes}m)", fontSize = 11.sp) }
                     }
@@ -522,38 +751,37 @@ fun FocusSessionModal(
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = {
                                 val mins = (customRestMinutesStr.toIntOrNull() ?: 10).coerceIn(1, 90)
                                 onStartRestPersisted?.invoke("custom_rest", mins)
-                            },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            }
                         ) { Text("Start Rest") }
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = { showInterruptionBox = !showInterruptionBox },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            modifier = Modifier.weight(1f)
                         ) { Text("Interruption (${activePersisted.interruptionsCount})", fontSize = 11.sp) }
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = {
                                 onFinishPersisted("partly_done", sessionNotes.ifBlank { null })
                                 onDismiss()
                             },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            modifier = Modifier.weight(1f)
                         ) { Text("Finish Early", fontSize = 11.sp) }
                     }
 
                     if (showInterruptionBox) {
                         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf("Call / Message", "Context switch", "Need reset").forEach { tag ->
-                                    FilterChip(
+                                    CairnSelectChip(
+                                        label = tag,
                                         selected = interruptionNote == tag,
-                                        onClick = { interruptionNote = tag },
-                                        label = { Text(tag, fontSize = 11.sp) },
-                                        modifier = Modifier.heightIn(min = 48.dp)
+                                        isEmberHighlight = true,
+                                        onClick = { interruptionNote = tag }
                                     )
                                 }
                             }
@@ -564,13 +792,13 @@ fun FocusSessionModal(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            Button(
+                            CairnPrimaryButton(
                                 onClick = {
                                     onLogInterruptionPersisted?.invoke(interruptionNote.ifBlank { "External interruption" }, true)
                                     interruptionNote = ""
                                     showInterruptionBox = false
                                 },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                modifier = Modifier.fillMaxWidth()
                             ) { Text("Log & Pause Timer") }
                         }
                     }
@@ -584,17 +812,16 @@ fun FocusSessionModal(
                     )
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = {
                                 onCancelPersisted?.invoke()
                                 onDismiss()
                             },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        ) { Text("Cancel Session") }
-                        OutlinedButton(
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Cancel Session", color = style.danger) }
+                        CairnSecondaryButton(
                             onClick = onDismiss,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            modifier = Modifier.weight(1f)
                         ) { Text("Keep Running") }
                     }
                 } else {
@@ -607,20 +834,21 @@ fun FocusSessionModal(
                     )
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         presets.forEach { p ->
-                            FilterChip(
+                            CairnSelectChip(
+                                label = "${p.label} (${p.minutes}m)",
                                 selected = selectedPresetKey == p.key,
+                                isEmberHighlight = true,
                                 onClick = {
                                     if (!running) {
                                         selectedPresetKey = p.key
                                         targetMinutes = p.minutes
                                         remainingSeconds = p.minutes * 60
                                     }
-                                },
-                                label = { Text("${p.label} (${p.minutes}m)", fontSize = 11.sp) },
-                                modifier = Modifier.heightIn(min = 48.dp)
+                                }
                             )
                         }
                     }
@@ -629,8 +857,9 @@ fun FocusSessionModal(
                     Text(
                         text = "%02d:%02d".format(mins, secs),
                         style = MaterialTheme.typography.displaySmall,
+                        fontFamily = CairnMonoFamily,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = style.text
                     )
                     val completedMins = ((targetMinutes * 60 - remainingSeconds) / 60).coerceAtLeast(1)
                     val previewComparison = FocusSessionEngine.computePlannedVsActualComparison(
@@ -642,74 +871,74 @@ fun FocusSessionModal(
                     Text(
                         text = "Planned ${targetMinutes}m • Elapsed ${completedMins}m (${previewComparison.differenceLabel})",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = style.text2,
                         textAlign = TextAlign.Center
                     )
                     val breakRec = remember(completedMins) {
                         FocusSessionEngine.getRestorativeBreakRecommendation(completedMins)
                     }
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Text(
-                                text = "Recovery Break: ${breakRec.title}",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = CairnStatusPass
-                            )
-                            Text(
-                                text = breakRec.guidance,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                    CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                        Text(
+                            text = "Recovery Break: ${breakRec.title}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.ok
+                        )
+                        Text(
+                            text = breakRec.guidance,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2
+                        )
                     }
                     if (onStartPersisted != null) {
-                        Button(
+                        CairnPrimaryButton(
                             onClick = { onStartPersisted(linkedBlockId, sessionTitle, targetMinutes) },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null)
+                            Icon(CairnIcons.Play, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.size(6.dp))
                             Text("Start Persisted Timer (${targetMinutes}m)")
                         }
                     } else {
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             FocusSessionOutcome.entries.forEach { outcome ->
-                                FilterChip(
+                                CairnSelectChip(
+                                    label = outcome.label,
                                     selected = selectedOutcome == outcome,
-                                    onClick = { selectedOutcome = outcome },
-                                    label = { Text(outcome.label, fontSize = 11.sp) },
-                                    modifier = Modifier.heightIn(min = 48.dp)
+                                    isEmberHighlight = true,
+                                    onClick = { selectedOutcome = outcome }
                                 )
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(onClick = { running = !running }, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Icon(if (running) Icons.Default.Stop else Icons.Default.PlayArrow, contentDescription = null)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            CairnPrimaryButton(
+                                onClick = { running = !running },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(if (running) CairnIcons.Square else CairnIcons.Play, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.size(6.dp))
                                 Text(if (running) "Pause" else "Start")
                             }
-                            OutlinedButton(onClick = {
-                                running = false
-                                onFinishFocus(linkedBlockId, completedMins, sessionTitle, targetMinutes, selectedOutcome.id)
-                                onDismiss()
-                            }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            CairnSecondaryButton(
+                                onClick = {
+                                    running = false
+                                    onFinishFocus(linkedBlockId, completedMins, sessionTitle, targetMinutes, selectedOutcome.id)
+                                    onDismiss()
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Text("Save (+${previewRewards.xp} XP)")
                             }
                         }
                     }
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    CairnSecondaryButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Text("Close")
                     }
                 }
@@ -720,10 +949,20 @@ fun FocusSessionModal(
 
 @Composable
 private fun TimerMetricBox(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier, shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-        Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+    val style = LocalSanctuaryStyle.current
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(style.smallCorner),
+        color = style.surfaceSunken,
+        border = BorderStroke(1.dp, style.line),
+        tonalElevation = 0.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(label, fontSize = 10.sp, color = style.text2)
+            Text(value, style = MaterialTheme.typography.labelSmall, fontFamily = CairnMonoFamily, fontWeight = FontWeight.Bold, color = style.text)
         }
     }
 }
@@ -734,6 +973,7 @@ fun UniversalQuickAddDialog(
     onDismiss: () -> Unit,
     onCreate: (kind: String, title: String, categoryOrPillar: String, duration: Int, startTime: String, date: String) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     val kinds = listOf(
         "task" to "Task",
         "timeblock" to "Time Block",
@@ -752,29 +992,39 @@ fun UniversalQuickAddDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surfaceRaised,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .imePadding()
-                    .padding(20.dp)
+                    .padding(18.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Universal Quick Add", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Universal Quick Add",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text,
+                    modifier = Modifier.semantics { heading() }
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     kinds.forEach { (id, label) ->
-                        FilterChip(
+                        CairnSelectChip(
+                            label = label,
                             selected = kind == id,
+                            isEmberHighlight = true,
                             onClick = {
                                 kind = id
                                 category = if (id == "timeblock") "deep-work" else "build"
-                            },
-                            label = { Text(label) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            }
                         )
                     }
                 }
@@ -795,13 +1045,15 @@ fun UniversalQuickAddDialog(
                 } else {
                     listOf("learn", "build", "body", "mind", "care")
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     options.forEach { opt ->
-                        FilterChip(
+                        CairnSelectChip(
+                            label = opt,
                             selected = category == opt,
-                            onClick = { category = opt },
-                            label = { Text(opt) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            onClick = { category = opt }
                         )
                     }
                 }
@@ -826,11 +1078,11 @@ fun UniversalQuickAddDialog(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
+                    CairnSecondaryButton(
                         onClick = onDismiss,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) { Text("Cancel") }
-                    Button(
+                    CairnPrimaryButton(
                         onClick = {
                             if (title.isBlank()) {
                                 titleError = "Enter a short title before saving."
@@ -846,7 +1098,7 @@ fun UniversalQuickAddDialog(
                                 onDismiss()
                             }
                         },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) { Text("Create") }
                 }
             }
@@ -862,13 +1114,15 @@ fun OfflineCopilotDialog(
     onSendPrompt: (String) -> Unit,
     onTriggerBriefingAction: (CopilotRecommendation) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     var input by remember { mutableStateOf("") }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surfaceRaised,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier
@@ -882,22 +1136,41 @@ fun OfflineCopilotDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Offline Copilot", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Close") }
+                    Text(
+                        text = "Offline Assistant",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(style.controlCorner))
+                            .clickable(role = Role.Button, onClick = onDismiss)
+                            .semantics { contentDescription = "Close" },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(CairnIcons.X, contentDescription = null, tint = style.text2, modifier = Modifier.size(18.dp))
+                    }
                 }
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
+                    shape = RoundedCornerShape(style.controlCorner),
+                    color = style.emberSoft,
+                    border = BorderStroke(1.dp, style.ember.copy(alpha = 0.35f)),
+                    tonalElevation = 0.dp
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(briefing.headline, fontWeight = FontWeight.Bold)
-                        Text(briefing.summary, style = MaterialTheme.typography.bodySmall)
-                        Button(onClick = { onDismiss(); onTriggerBriefingAction(briefing) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(briefing.headline, fontWeight = FontWeight.SemiBold, color = style.text)
+                        Text(briefing.summary, style = MaterialTheme.typography.bodySmall, color = style.text2)
+                        CairnPrimaryButton(
+                            onClick = { onDismiss(); onTriggerBriefingAction(briefing) }
+                        ) {
                             Text(briefing.suggestedActionLabel)
                         }
                     }
                 }
-                HorizontalDivider()
+                HorizontalDivider(color = style.line)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -908,22 +1181,25 @@ fun OfflineCopilotDialog(
                     val msgs = appState.aiChatHistory.takeLast(8)
                     if (msgs.isEmpty()) {
                         Text(
-                            "Ask offline about free schedule slots, XP streak, or urge regulation.",
+                            text = "Ask offline about free schedule slots, XP streak, or urge regulation.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = style.text2,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth().padding(12.dp)
                         )
                     } else {
                         msgs.forEach { msg ->
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (msg.isUser) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier.fillMaxWidth()
+                                shape = RoundedCornerShape(style.controlCorner),
+                                color = if (msg.isUser) style.emberSoft else style.surfaceSunken,
+                                border = BorderStroke(1.dp, style.line),
+                                modifier = Modifier.fillMaxWidth(),
+                                tonalElevation = 0.dp
                             ) {
                                 Text(
-                                    text = (if (msg.isUser) "You: " else "Copilot: ") + msg.text,
+                                    text = (if (msg.isUser) "You: " else "Assistant: ") + msg.text,
                                     style = MaterialTheme.typography.bodySmall,
+                                    color = style.text,
                                     modifier = Modifier.padding(10.dp)
                                 )
                             }
@@ -938,14 +1214,13 @@ fun OfflineCopilotDialog(
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
-                    Button(
+                    CairnPrimaryButton(
                         onClick = {
                             if (input.isNotBlank()) {
                                 onSendPrompt(input)
                                 input = ""
                             }
-                        },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        }
                     ) { Text("Ask") }
                 }
             }

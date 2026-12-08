@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
@@ -105,7 +106,7 @@ fun InsightsScreen(
         // 1. Header + Horizon Filter + Quick Screen Jumps
         item {
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
@@ -499,6 +500,80 @@ fun InsightsScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+                item {
+                    SanctuarySectionCard(title = "CATEGORY & FOCUS ALLOCATION") {
+                        val totalHours = String.format(java.util.Locale.US, "%.1fh", execution.totalActualMinutes / 60f)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val trackColor = MaterialTheme.colorScheme.surfaceVariant
+                            val activeColor = MaterialTheme.colorScheme.secondary
+                            Canvas(modifier = Modifier.size(170.dp)) {
+                                val strokeWidth = 18.dp.toPx()
+                                val radius = (size.minDimension - strokeWidth) / 2f
+                                drawCircle(
+                                    color = trackColor,
+                                    radius = radius,
+                                    style = Stroke(width = strokeWidth)
+                                )
+                                val sweep = (execution.completionRatePercent.toFloat() / 100f).coerceIn(0f, 1f) * 360f
+                                if (sweep > 0f) {
+                                    drawArc(
+                                        color = activeColor,
+                                        startAngle = -90f,
+                                        sweepAngle = sweep,
+                                        useCenter = false,
+                                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                                    )
+                                }
+                            }
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = "TOTAL FOCUS",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 10.sp,
+                                    letterSpacing = 0.5.sp
+                                )
+                                Text(
+                                    text = totalHours,
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Logged",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "CATEGORY ALLOCATION",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "$totalHours total",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
                         }
                     }
                 }

@@ -63,6 +63,8 @@ import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.components.BreathPacerModal
+import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.FloatingToastBanner
 import com.selfcarehero.nativeapp.ui.components.FocusSessionModal
 import com.selfcarehero.nativeapp.ui.components.OfflineCopilotDialog
@@ -83,6 +85,7 @@ import com.selfcarehero.nativeapp.ui.screens.SettingsScreen
 import com.selfcarehero.nativeapp.ui.screens.TimeBlockingScreen
 import com.selfcarehero.nativeapp.ui.screens.TodayScreen
 import com.selfcarehero.nativeapp.ui.screens.UrgeSurfingScreen
+import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.SelfCareHeroNativeTheme
 
 object NativeCoreMetadata {
@@ -528,25 +531,27 @@ private fun SanctuaryAppRoot(
         if (showBackupHub) {
             val preview by viewModel.pendingImportPreview.collectAsState()
             val preImportRestoreMs by viewModel.preImportRestorePointMs.collectAsState()
+            val style = LocalSanctuaryStyle.current
             Dialog(onDismissRequest = { viewModel.setBackupHubOpen(false) }) {
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    shape = RoundedCornerShape(style.cardCorner),
+                    color = style.surfaceRaised,
+                    border = BorderStroke(1.dp, style.lineStrong),
+                    tonalElevation = 0.dp
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .imePadding()
                             .verticalScroll(rememberScrollState())
-                            .padding(20.dp),
+                            .padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("SAF Backup & Restore", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Text("SAF Backup & Restore", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         Text(
                             "Export encrypted .scb ZIP archives (AES-256-GCM + 600k PBKDF2) or portable JSON (v20–v25).",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = style.text2
                         )
                         OutlinedTextField(
                             value = hubPassphrase,
@@ -557,14 +562,14 @@ private fun SanctuaryAppRoot(
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            Button(
+                            CairnPrimaryButton(
                                 onClick = {
                                     createEncryptedBackupLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.scb")
                                 },
                                 enabled = hubPassphrase.length >= 6,
                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                             ) { Text("Export .scb") }
-                            OutlinedButton(
+                            CairnSecondaryButton(
                                 onClick = {
                                     openEncryptedBackupLauncher.launch(arrayOf("application/octet-stream", "*/*"))
                                 },
@@ -572,15 +577,15 @@ private fun SanctuaryAppRoot(
                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                             ) { Text("Import .scb") }
                         }
-                        HorizontalDivider()
+                        HorizontalDivider(color = style.line)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedButton(
+                            CairnSecondaryButton(
                                 onClick = {
                                     createBackupLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.json")
                                 },
                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                             ) { Text("Export JSON") }
-                            OutlinedButton(
+                            CairnSecondaryButton(
                                 onClick = {
                                     openBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                                 },
@@ -588,7 +593,7 @@ private fun SanctuaryAppRoot(
                             ) { Text("Import JSON") }
                         }
                         if (preImportRestoreMs != null) {
-                            OutlinedButton(
+                            CairnSecondaryButton(
                                 onClick = { viewModel.restoreLastPreImportSnapshot() },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             ) { Text("Restore Pre-Import Snapshot") }
@@ -596,26 +601,28 @@ private fun SanctuaryAppRoot(
                         if (preview != null) {
                             val p = preview!!
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant
+                                shape = RoundedCornerShape(style.controlCorner),
+                                color = style.surfaceSunken,
+                                border = BorderStroke(1.dp, style.line),
+                                tonalElevation = 0.dp
                             ) {
                                 Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     if (!p.valid) {
-                                        Text("Invalid backup: ${p.error}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                        Text("Invalid backup: ${p.error}", color = style.danger, style = MaterialTheme.typography.bodySmall)
                                     } else {
-                                        Text("Ready: ${p.sourceFormat}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                                        Text("Ready: ${p.sourceFormat}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall, color = style.text)
                                         p.inventoryDiff.take(4).forEach { diff ->
-                                            Text("${diff.label}: ${diff.current} -> ${diff.incoming}", style = MaterialTheme.typography.labelSmall)
+                                            Text("${diff.label}: ${diff.current} -> ${diff.incoming}", style = MaterialTheme.typography.labelSmall, color = style.text2)
                                         }
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Button(onClick = { viewModel.commitPendingImport() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Commit") }
-                                            OutlinedButton(onClick = { viewModel.dismissPendingImport() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
+                                            CairnPrimaryButton(onClick = { viewModel.commitPendingImport() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Commit") }
+                                            CairnSecondaryButton(onClick = { viewModel.dismissPendingImport() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
                                         }
                                     }
                                 }
                             }
                         }
-                        OutlinedButton(onClick = { viewModel.setBackupHubOpen(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        CairnSecondaryButton(onClick = { viewModel.setBackupHubOpen(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                             Text("Close")
                         }
                     }
@@ -627,33 +634,37 @@ private fun SanctuaryAppRoot(
         if (activeCrash != null && activeCrash.hasCrash) {
             val crashClipboard = LocalClipboardManager.current
             val formattedCrash = LocalCrashReporter.formatCrashSummary(activeCrash)
+            val style = LocalSanctuaryStyle.current
             Dialog(onDismissRequest = { viewModel.dismissCrashReport() }) {
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                    shape = RoundedCornerShape(style.cardCorner),
+                    color = style.surfaceRaised,
+                    border = BorderStroke(1.dp, style.danger),
+                    tonalElevation = 0.dp
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
-                            .padding(20.dp),
+                            .padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
                             text = "Crash Recovery Report",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.error
+                            color = style.danger
                         )
                         Text(
                             text = "Last run stopped unexpectedly${activeCrash.activeScreenTourRoute?.let { " on screen '$it'" } ?: ""}. Copy this log to share.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = style.text2
                         )
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(style.controlCorner),
+                            color = style.surfaceSunken,
+                            border = BorderStroke(1.dp, style.line),
+                            tonalElevation = 0.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 240.dp)
@@ -665,12 +676,13 @@ private fun SanctuaryAppRoot(
                             ) {
                                 Text(
                                     text = formattedCrash,
-                                    style = MaterialTheme.typography.labelSmall
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.text
                                 )
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedButton(
+                            CairnSecondaryButton(
                                 onClick = {
                                     crashClipboard.setText(AnnotatedString(formattedCrash))
                                     viewModel.showToast("Crash log copied")
@@ -679,7 +691,7 @@ private fun SanctuaryAppRoot(
                             ) {
                                 Text("Copy Crash Log")
                             }
-                            Button(
+                            CairnPrimaryButton(
                                 onClick = { viewModel.dismissCrashReport() },
                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                             ) {

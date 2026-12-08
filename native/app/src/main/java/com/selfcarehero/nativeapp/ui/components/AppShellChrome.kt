@@ -21,24 +21,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Analytics
-import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -114,90 +102,50 @@ fun SanctuaryHeaderBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 900.dp)
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surface,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            border = BorderStroke(1.dp, style.line)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 if (currentRoute == SanctuaryRoute.TODAY) {
                     Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics(mergeDescendants = true) { heading() },
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            modifier = Modifier.size(40.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                CairnMark(
-                                    size = 28.dp,
-                                    emberTopStone = true,
-                                    isDark = isDarkMode,
-                                    description = "Cairn"
-                                )
-                            }
-                        }
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .semantics(mergeDescendants = true) { heading() }
-                        ) {
-                            Text(
-                                text = screenMeta.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = screenMeta.subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = screenMeta.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = style.text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 } else {
                     Row(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Surface(
-                            modifier = Modifier
-                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable(role = Role.Button) {
-                                    haptic.performIfEnabled(style.hapticsEnabled)
-                                    onBack()
-                                }
-                                .semantics {
-                                    contentDescription = backButtonLabel
-                                    role = Role.Button
-                                },
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface
-                                )
+                        HeaderSquareButton(
+                            icon = CairnIcons.ChevronLeft,
+                            contentDescription = backButtonLabel,
+                            onClick = {
+                                haptic.performIfEnabled(style.hapticsEnabled)
+                                onBack()
                             }
-                        }
+                        )
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -205,15 +153,16 @@ fun SanctuaryHeaderBar(
                         ) {
                             Text(
                                 text = screenMeta.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = style.text,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = screenMeta.subtitle,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = style.text2,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -221,152 +170,125 @@ fun SanctuaryHeaderBar(
                     }
                 }
 
+                // Preview HeaderBar utility cluster: Shield (MVD) | Bell (Badge) | Sun/Moon | MoreHorizontal
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    // Active MVD / Low-Energy quick status pill (taps cleanly to restore standard view)
-                    if (lowEnergyOrMvdOn) {
-                        Surface(
-                            modifier = Modifier
-                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable(role = Role.Button) {
-                                    haptic.performIfEnabled(style.hapticsEnabled)
-                                    onToggleLowEnergyMvd()
-                                }
-                                .semantics {
-                                    contentDescription = "Low-Energy and Minimum Viable Day active. Tap to restore standard view"
-                                    stateDescription = "Active"
-                                    role = Role.Button
-                                },
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Shield,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp),
-                                    tint = MaterialTheme.colorScheme.secondary
-                                )
-                                Text(
-                                    text = "MVD",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    color = MaterialTheme.colorScheme.secondary
-                                )
-                            }
+                    HeaderSquareButton(
+                        icon = CairnIcons.Shield,
+                        contentDescription = if (lowEnergyOrMvdOn) {
+                            "Minimum Viable Day active, tap to restore full view"
+                        } else {
+                            "Switch to Minimum Viable Day"
+                        },
+                        isActiveEmber = lowEnergyOrMvdOn,
+                        onClick = {
+                            haptic.performIfEnabled(style.hapticsEnabled)
+                            onToggleLowEnergyMvd()
                         }
-                    }
+                    )
 
-                    // Reminder Bell
                     Box(contentAlignment = Alignment.Center) {
-                        IconButton(
+                        HeaderSquareButton(
+                            icon = CairnIcons.Bell,
+                            contentDescription = if (activeReminderCount > 0) {
+                                "Notifications ($activeReminderCount active)"
+                            } else {
+                                "Notifications"
+                            },
+                            isActiveEmber = currentRoute == SanctuaryRoute.REMINDERS,
                             onClick = {
                                 haptic.performIfEnabled(style.hapticsEnabled)
                                 onOpenReminders()
-                            },
-                            modifier = Modifier
-                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                .semantics {
-                                    contentDescription = if (activeReminderCount > 0) {
-                                        "Alarms and Reminders, $activeReminderCount active"
-                                    } else {
-                                        "Alarms and Reminders"
-                                    }
-                                    role = Role.Button
-                                }
-                        ) {
-                            Icon(
-                                Icons.Default.Notifications,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = if (currentRoute == SanctuaryRoute.REMINDERS) {
-                                    MaterialTheme.colorScheme.secondary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                        }
+                            }
+                        )
                         if (activeReminderCount > 0) {
-                            Surface(
+                            Box(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
-                                    .offset(x = (-4).dp, y = 4.dp)
-                                    .size(16.dp),
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.secondary
+                                    .offset(x = (-2).dp, y = 2.dp)
+                                    .size(16.dp)
+                                    .clip(CircleShape)
+                                    .background(style.ember),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = if (activeReminderCount > 9) "9+" else "$activeReminderCount",
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSecondary
-                                    )
-                                }
+                                Text(
+                                    text = if (activeReminderCount > 9) "9+" else "$activeReminderCount",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.onEmber
+                                )
                             }
                         }
                     }
 
-                    // Theme toggle
-                    IconButton(
+                    HeaderSquareButton(
+                        icon = if (isDarkMode) CairnIcons.Sun else CairnIcons.Moon,
+                        contentDescription = if (isDarkMode) "Switch to Light Mode" else "Switch to Dark Mode",
+                        tint = style.text,
                         onClick = {
                             haptic.performIfEnabled(style.hapticsEnabled)
                             onToggleTheme()
-                        },
-                        modifier = Modifier
-                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            .semantics {
-                                contentDescription = if (isDarkMode) "Switch to light theme" else "Switch to dark theme"
-                                role = Role.Button
-                            }
-                    ) {
-                        Icon(
-                            imageVector = if (isDarkMode) Icons.Default.LightMode else Icons.Default.DarkMode,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                            tint = if (isDarkMode) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
-                        )
-                    }
-
-                    // Overflow More Utilities Menu (unified single Low-Energy / MVD control)
-                    Box(contentAlignment = Alignment.Center) {
-                        IconButton(
-                            onClick = { moreExpanded = true },
-                            modifier = Modifier
-                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                .semantics {
-                                    contentDescription = "More utilities and settings menu"
-                                    role = Role.Button
-                                }
-                        ) {
-                            Icon(
-                                Icons.Default.MoreHoriz,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp)
-                            )
                         }
+                    )
+
+                    Box(contentAlignment = Alignment.Center) {
+                        HeaderSquareButton(
+                            icon = CairnIcons.MoreHorizontal,
+                            contentDescription = "More Options",
+                            isActiveInk = moreExpanded,
+                            onClick = {
+                                haptic.performIfEnabled(style.hapticsEnabled)
+                                moreExpanded = !moreExpanded
+                            }
+                        )
                         DropdownMenu(
                             expanded = moreExpanded,
-                            onDismissRequest = { moreExpanded = false }
+                            onDismissRequest = { moreExpanded = false },
+                            containerColor = style.surfaceRaised
                         ) {
+                            Text(
+                                text = "Tools & Settings",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = style.text2,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                            )
+                            HorizontalDivider(color = style.line)
                             DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(CairnIcons.Settings, contentDescription = null, tint = style.text2, modifier = Modifier.size(18.dp))
+                                },
                                 text = {
-                                    Text(
-                                        if (lowEnergyOrMvdOn) {
-                                            "Exit Low-Energy / MVD Mode"
-                                        } else {
-                                            "Enable Low-Energy / MVD Mode"
-                                        }
+                                    Column {
+                                        Text("Settings & Controls", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
+                                        Text("Appearance, backups & defaults", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                    }
+                                },
+                                onClick = {
+                                    moreExpanded = false
+                                    onOpenSettings()
+                                }
+                            )
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(
+                                        CairnIcons.Shield,
+                                        contentDescription = null,
+                                        tint = if (lowEnergyOrMvdOn) style.emberText else style.text2,
+                                        modifier = Modifier.size(18.dp)
                                     )
+                                },
+                                text = {
+                                    Column {
+                                        Text(
+                                            if (lowEnergyOrMvdOn) "Exit Low-Energy / MVD" else "Low-Energy / MVD Mode",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
+                                            color = style.text
+                                        )
+                                        Text("Essential items & smaller daily actions", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                    }
                                 },
                                 onClick = {
                                     moreExpanded = false
@@ -374,36 +296,58 @@ fun SanctuaryHeaderBar(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Breath Pacer (4-4-4-4)") },
+                                leadingIcon = {
+                                    Icon(CairnIcons.Wind, contentDescription = null, tint = style.text2, modifier = Modifier.size(18.dp))
+                                },
+                                text = {
+                                    Column {
+                                        Text("Breath Pacer (4-4-4-4)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
+                                        Text("Guided breathing reset", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                    }
+                                },
                                 onClick = {
                                     moreExpanded = false
                                     onOpenBreathPacer()
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Offline Copilot") },
+                                leadingIcon = {
+                                    Icon(CairnIcons.Bot, contentDescription = null, tint = style.text2, modifier = Modifier.size(18.dp))
+                                },
+                                text = {
+                                    Column {
+                                        Text("Offline Assistant", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
+                                        Text("Local schedule & note lookup", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                    }
+                                },
                                 onClick = {
                                     moreExpanded = false
                                     onOpenCopilot()
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Export & Backup Hub") },
+                                leadingIcon = {
+                                    Icon(CairnIcons.Smartphone, contentDescription = null, tint = style.text2, modifier = Modifier.size(18.dp))
+                                },
+                                text = {
+                                    Column {
+                                        Text("Export & Backups", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
+                                        Text("Encrypted .scb & JSON archive", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                    }
+                                },
                                 onClick = {
                                     moreExpanded = false
                                     onOpenBackupHub()
                                 }
                             )
-                            DropdownMenuItem(
-                                text = { Text("Settings & Themes") },
-                                onClick = {
-                                    moreExpanded = false
-                                    onOpenSettings()
-                                }
-                            )
                             if (appState.pinLockEnabled) {
                                 DropdownMenuItem(
-                                    text = { Text("Lock App Now") },
+                                    leadingIcon = {
+                                        Icon(CairnIcons.Lock, contentDescription = null, tint = style.danger, modifier = Modifier.size(18.dp))
+                                    },
+                                    text = {
+                                        Text("Lock App Now", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.danger)
+                                    },
                                     onClick = {
                                         moreExpanded = false
                                         onLockApp()
@@ -414,6 +358,60 @@ fun SanctuaryHeaderBar(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HeaderSquareButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    isActiveEmber: Boolean = false,
+    isActiveInk: Boolean = false,
+    tint: androidx.compose.ui.graphics.Color? = null
+) {
+    val style = LocalSanctuaryStyle.current
+    val bg = when {
+        isActiveEmber -> style.emberSoft
+        isActiveInk -> style.primary
+        else -> style.surfaceSunken
+    }
+    val bd = when {
+        isActiveEmber -> style.ember
+        isActiveInk -> style.primary
+        else -> style.line
+    }
+    val fg = tint ?: when {
+        isActiveEmber -> style.emberText
+        isActiveInk -> style.onPrimary
+        else -> style.text2
+    }
+    Surface(
+        modifier = Modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(RoundedCornerShape(style.controlCorner))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics {
+                role = Role.Button
+                this.contentDescription = contentDescription
+                if (isActiveEmber || isActiveInk) {
+                    stateDescription = "Active"
+                }
+            },
+        shape = RoundedCornerShape(style.controlCorner),
+        color = bg,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        border = BorderStroke(1.dp, bd)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }
@@ -432,85 +430,104 @@ fun SanctuaryBottomBar(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        color = style.surface,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
     ) {
-        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 900.dp)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceAround
-            ) {
-                BottomNavTabItem(
-                    label = "Home",
-                    icon = Icons.Default.CalendarToday,
-                    selected = activeNavGroup == BottomNavGroupId.TODAY,
-                    onClick = {
-                        haptic.performIfEnabled(style.hapticsEnabled)
-                        onSelectRoute(SanctuaryRoute.TODAY)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                BottomNavTabItem(
-                    label = "Time Block",
-                    icon = Icons.Default.Schedule,
-                    selected = activeNavGroup == BottomNavGroupId.TIME_BLOCK,
-                    onClick = {
-                        haptic.performIfEnabled(style.hapticsEnabled)
-                        onSelectRoute(SanctuaryRoute.TIME_BLOCK)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-
-                // Center Floating Action Speed Dial (+)
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.Center
+        Column(modifier = Modifier.fillMaxWidth()) {
+            HorizontalDivider(thickness = 1.dp, color = style.line)
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 900.dp)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceAround
                 ) {
-                    FloatingActionButton(
+                    BottomNavTabItem(
+                        label = "Home",
+                        icon = CairnIcons.CalendarCheck,
+                        selected = activeNavGroup == BottomNavGroupId.TODAY,
                         onClick = {
-                            haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
-                            onOpenSpeedDial()
+                            haptic.performIfEnabled(style.hapticsEnabled)
+                            onSelectRoute(SanctuaryRoute.TODAY)
                         },
-                        shape = CircleShape,
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
-                        modifier = Modifier
-                            .size(52.dp)
-                            .semantics {
-                                contentDescription = "Open Quick Actions"
-                                role = Role.Button
-                            }
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(26.dp))
-                    }
-                }
+                        modifier = Modifier.weight(1f)
+                    )
+                    BottomNavTabItem(
+                        label = "Time Block",
+                        icon = CairnIcons.Clock,
+                        selected = activeNavGroup == BottomNavGroupId.TIME_BLOCK,
+                        onClick = {
+                            haptic.performIfEnabled(style.hapticsEnabled)
+                            onSelectRoute(SanctuaryRoute.TIME_BLOCK)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
 
-                BottomNavTabItem(
-                    label = "Growth",
-                    icon = Icons.Default.Spa,
-                    selected = activeNavGroup == BottomNavGroupId.GROWTH,
-                    onClick = {
-                        haptic.performIfEnabled(style.hapticsEnabled)
-                        onSelectRoute(SanctuaryRoute.GROWTH)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                BottomNavTabItem(
-                    label = "Insights",
-                    icon = Icons.Default.Analytics,
-                    selected = activeNavGroup == BottomNavGroupId.INSIGHTS,
-                    onClick = {
-                        haptic.performIfEnabled(style.hapticsEnabled)
-                        onSelectRoute(SanctuaryRoute.INSIGHTS)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
+                    // Center Flat Ink Quick Action (+) matching Preview BottomNav
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .offset(y = (-4).dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(
+                            modifier = Modifier.size(56.dp),
+                            shape = CircleShape,
+                            color = style.surface,
+                            border = BorderStroke(2.dp, style.surface),
+                            tonalElevation = 0.dp
+                        ) {
+                            FloatingActionButton(
+                                onClick = {
+                                    haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
+                                    onOpenSpeedDial()
+                                },
+                                shape = CircleShape,
+                                containerColor = style.primary,
+                                contentColor = style.onPrimary,
+                                elevation = FloatingActionButtonDefaults.elevation(
+                                    defaultElevation = 0.dp,
+                                    pressedElevation = 0.dp,
+                                    hoveredElevation = 0.dp,
+                                    focusedElevation = 0.dp
+                                ),
+                                modifier = Modifier
+                                    .size(54.dp)
+                                    .semantics {
+                                        contentDescription = "Quick Action Speed Dial"
+                                        role = Role.Button
+                                    }
+                            ) {
+                                Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(24.dp))
+                            }
+                        }
+                    }
+
+                    BottomNavTabItem(
+                        label = "Systems",
+                        icon = CairnIcons.Sprout,
+                        selected = activeNavGroup == BottomNavGroupId.GROWTH,
+                        onClick = {
+                            haptic.performIfEnabled(style.hapticsEnabled)
+                            onSelectRoute(SanctuaryRoute.GROWTH)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    BottomNavTabItem(
+                        label = "Insights",
+                        icon = CairnIcons.BarChart3,
+                        selected = activeNavGroup == BottomNavGroupId.INSIGHTS,
+                        onClick = {
+                            haptic.performIfEnabled(style.hapticsEnabled)
+                            onSelectRoute(SanctuaryRoute.INSIGHTS)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
@@ -524,11 +541,13 @@ private fun BottomNavTabItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val tint = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
-    Column(
+    val style = LocalSanctuaryStyle.current
+    val iconTint = if (selected) style.ember else style.text2
+    val labelTint = if (selected) style.emberText else style.text2
+    Box(
         modifier = modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(style.controlCorner))
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics(mergeDescendants = true) {
                 role = Role.Tab
@@ -539,33 +558,38 @@ private fun BottomNavTabItem(
                 }
             }
             .padding(vertical = 4.dp, horizontal = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        contentAlignment = Alignment.Center
     ) {
         if (selected) {
             Box(
                 modifier = Modifier
-                    .width(24.dp)
-                    .height(3.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(MaterialTheme.colorScheme.secondary)
+                    .align(Alignment.TopCenter)
+                    .width(20.dp)
+                    .height(2.dp)
+                    .clip(CircleShape)
+                    .background(style.ember)
             )
-            Box(modifier = Modifier.height(2.dp))
         }
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(22.dp)
-        )
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = tint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.padding(top = 4.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                color = labelTint,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -574,14 +598,17 @@ fun FloatingToastBanner(
     message: String?,
     modifier: Modifier = Modifier
 ) {
+    val style = LocalSanctuaryStyle.current
     AnimatedVisibility(visible = !message.isNullOrBlank(), modifier = modifier) {
         Surface(
             modifier = Modifier.semantics {
                 liveRegion = LiveRegionMode.Polite
             },
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surfaceRaised,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            border = BorderStroke(1.dp, style.lineStrong)
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -592,7 +619,7 @@ fun FloatingToastBanner(
                     text = message.orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = style.text,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )

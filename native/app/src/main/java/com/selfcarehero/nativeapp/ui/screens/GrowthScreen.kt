@@ -121,7 +121,7 @@ fun GrowthScreen(
         // 1. Growth Lab Equilibrium & Companion Strip
         item {
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
@@ -193,7 +193,7 @@ fun GrowthScreen(
         // 2. Direct Grid of All 12 Hubs (Zero Nested Discovery)
         item {
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {

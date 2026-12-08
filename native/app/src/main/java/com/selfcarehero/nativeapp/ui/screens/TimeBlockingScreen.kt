@@ -361,7 +361,7 @@ fun TimeBlockingScreen(
         // 1. Calm Header: Date Navigator + Live Clock + Schedule Window Settings + Quiet Summary
         item {
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
@@ -488,7 +488,7 @@ fun TimeBlockingScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
@@ -500,7 +500,7 @@ fun TimeBlockingScreen(
                             TimeBlockingMode.entries.forEach { mode ->
                                 val isSelected = activeMode == mode
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(10.dp),
                                     color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                                     modifier = Modifier
                                         .weight(1f)

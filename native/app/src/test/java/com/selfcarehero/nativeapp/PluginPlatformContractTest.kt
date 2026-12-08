@@ -5,6 +5,8 @@ import com.selfcarehero.nativeapp.plugins.AiDraftFileEntry
 import com.selfcarehero.nativeapp.plugins.BuilderAssetRef
 import com.selfcarehero.nativeapp.plugins.BuilderDropPlacement
 import com.selfcarehero.nativeapp.plugins.BuilderHostContributionDecl
+import com.selfcarehero.nativeapp.plugins.BuilderOutlineOp
+import com.selfcarehero.nativeapp.plugins.BuilderRouteDef
 import com.selfcarehero.nativeapp.plugins.DeleteImpactReport
 import com.selfcarehero.nativeapp.plugins.DeterministicRuleDistiller
 import com.selfcarehero.nativeapp.plugins.DraftLoadIntoBuilderResult
@@ -1254,6 +1256,7 @@ class PluginPlatformContractTest {
                     schemaVersion = 1,
                     createdAt = "2026-12-06T22:30:00Z",
                     updatedAt = "2026-12-06T22:30:00Z",
+                    idempotencyKey = "idem_csv_1",
                     summary = "=CMD() alert"
                 )
             )
@@ -2059,7 +2062,7 @@ class PluginPlatformContractTest {
                 nowEpochMs = 1_765_000_001_000L
             )
             assertEquals(PluginActivationOutcome.ENABLED, activated.outcome)
-            val bundle = store.loadPackageBundle(staged.pluginId)!!
+            val bundle = store.loadActivePackage(staged.pluginId).getOrThrow()
             val exec = PluginInterpreter.executeAction(
                 manifest = bundle.manifest,
                 document = bundle.document,

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="sage_canvas_light">#F7F6F2</color>
-    <color name="sage_canvas_dark">#121413</color>
-    <color name="sage_primary">#2D6A4F</color>
+    <color name="sage_canvas_light">#F6F5F2</color>
+    <color name="sage_canvas_dark">#0C0C0C</color>
+    <color name="sage_primary">#151515</color>
     <color name="cairn_paper_dark">#0C0C0C</color>
     <color name="cairn_widget_bg">#161616</color>
     <color name="cairn_widget_title">#F1F0EC</color>
