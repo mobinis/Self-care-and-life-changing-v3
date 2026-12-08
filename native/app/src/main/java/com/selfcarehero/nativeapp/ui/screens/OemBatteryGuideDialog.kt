@@ -3,36 +3,25 @@ package com.selfcarehero.nativeapp.ui.screens
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BatteryChargingFull
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.NotificationsOff
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,12 +32,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.selfcarehero.nativeapp.alarms.NativeAlarmScheduler
+import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnIcons
+import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
+import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 
 private data class OemGuideEntry(
     val id: String,
@@ -136,6 +135,7 @@ fun OemBatteryGuideDialog(
     scheduler: NativeAlarmScheduler,
     onDismiss: () -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     val context = LocalContext.current
     val detectedBrandId = remember { detectDeviceBrandId() }
     var selectedBrandId by remember { mutableStateOf(detectedBrandId) }
@@ -145,187 +145,229 @@ fun OemBatteryGuideDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Scaffold(
-            topBar = {
-                Surface(tonalElevation = 2.dp) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Phone Kill-Protection Guide",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                "Detected device: ${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding(),
+            color = style.bg,
+            tonalElevation = 0.dp
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Surface(
+                    color = style.surface,
+                    tonalElevation = 0.dp
+                ) {
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Phone Kill-Protection Guide",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text,
+                                    modifier = Modifier.semantics { heading() }
+                                )
+                                Text(
+                                    text = "Detected device: ${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                    color = style.text2
+                                )
+                            }
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = CairnIcons.X,
+                                    contentDescription = "Close Guide",
+                                    tint = style.text
+                                )
+                            }
                         }
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, contentDescription = "Close Guide")
-                        }
+                        HorizontalDivider(color = style.line)
                     }
                 }
-            }
-        ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                            Text("Brand-Specific Battery Steps", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    CairnCard(
+                        color = style.surface,
+                        borderColor = style.ember.copy(alpha = 0.45f)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = CairnIcons.Smartphone,
+                                contentDescription = null,
+                                tint = style.emberText,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Brand-Specific Battery Steps",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text
+                            )
                         }
                         Text(
-                            "Android phone makers add extra task killers beyond standard Doze. Pick your phone brand below and set it once (concepts referenced from dontkillmyapp.com).",
-                            style = MaterialTheme.typography.bodySmall
+                            text = "Android phone makers add extra task killers beyond standard Doze. Pick your phone brand below and set it once (concepts referenced from dontkillmyapp.com).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            Button(
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            CairnPrimaryButton(
                                 onClick = { launchGuideIntent(context, scheduler.buildAppDetailsSettingsIntent(), scheduler) },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(CairnIcons.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Open App Info", fontSize = 12.sp)
                             }
-                            OutlinedButton(
+                            CairnSecondaryButton(
                                 onClick = { launchGuideIntent(context, scheduler.buildBatteryOptimizationSettingsIntent(), scheduler) },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Default.BatteryChargingFull, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(CairnIcons.Zap, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Battery List", fontSize = 12.sp)
                             }
                         }
                     }
-                }
 
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OEM_GUIDE_ENTRIES.forEach { entry ->
-                        FilterChip(
-                            selected = selectedBrandId == entry.id,
-                            onClick = { selectedBrandId = entry.id },
-                            label = {
-                                Text(
-                                    if (entry.id == detectedBrandId) "${entry.brandLabel} (This phone)" else entry.brandLabel,
-                                    fontSize = 11.sp
-                                )
-                            }
-                        )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OEM_GUIDE_ENTRIES.forEach { entry ->
+                            CairnSelectChip(
+                                label = if (entry.id == detectedBrandId) "${entry.brandLabel} (This phone)" else entry.brandLabel,
+                                selected = selectedBrandId == entry.id,
+                                onClick = { selectedBrandId = entry.id }
+                            )
+                        }
                     }
-                }
 
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CairnSunkenBox(
+                        borderColor = style.lineStrong,
+                        contentPadding = PaddingValues(14.dp)
+                    ) {
                         Text(
-                            activeEntry.brandLabel,
+                            text = activeEntry.brandLabel,
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
                         )
                         Text(
-                            activeEntry.summary,
+                            text = activeEntry.summary,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = style.text2
                         )
-                        HorizontalDivider()
+                        HorizontalDivider(color = style.line)
                         activeEntry.steps.forEachIndexed { idx, step ->
                             Text(
-                                "${idx + 1}. $step",
+                                text = "${idx + 1}. $step",
                                 style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.Medium,
+                                color = style.text
                             )
                         }
                     }
-                }
 
-                // Unused-app restrictions & hibernation
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // Unused-app restrictions & hibernation
+                    CairnCard {
                         Text(
-                            "Unused-App Auto-Hibernation (Android 11+)",
+                            text = "Unused-App Auto-Hibernation (Android 11+)",
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
                         )
                         Text(
-                            "If an app is not opened for 2–3 months, Android automatically revokes permissions, stops background jobs, and clears scheduled alarms. In App Info -> Unused app settings, turn OFF 'Pause app activity if unused'.",
-                            style = MaterialTheme.typography.bodySmall
+                            text = "If an app is not opened for 2–3 months, Android automatically revokes permissions, stops background jobs, and clears scheduled alarms. In App Info -> Unused app settings, turn OFF 'Pause app activity if unused'.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2
                         )
                     }
-                }
 
-                // Do Not Disturb vs "Treat as Alarm"
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Default.NotificationsOff, contentDescription = null, modifier = Modifier.size(18.dp))
+                    // Do Not Disturb vs "Treat as Alarm"
+                    CairnCard {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = CairnIcons.Bell,
+                                contentDescription = null,
+                                tint = style.text2,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Text(
-                                "Do Not Disturb vs Reminders",
+                                text = "Do Not Disturb vs Reminders",
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text
                             )
                         }
                         Text(
-                            "• Hard Alarms use Android's Alarm Clock path (setAlarmClock) + Alarm audio stream and can bypass Do Not Disturb if 'Alarms' are allowed in DND settings.\n" +
+                            text = "• Hard Alarms use Android's Alarm Clock path (setAlarmClock) + Alarm audio stream and can bypass Do Not Disturb if 'Alarms' are allowed in DND settings.\n" +
                                 "• Normal Reminders follow notification DND rules and may stay silent while DND is ON.\n" +
                                 "• Tip: Turn ON 'Treat as Hard Alarm' on any important Quick/Med/Prayer alert in the Alarms tab so it rings loudly on the Alarm stream.",
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2
                         )
                     }
-                }
 
-                // OS Force-Stop limitation (Playbook 2.6 & 2.7)
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                    // OS Force-Stop limitation (Playbook 2.6 & 2.7)
+                    CairnCard(
+                        color = style.dangerSoft,
+                        borderColor = style.danger.copy(alpha = 0.55f)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = CairnIcons.AlertTriangle,
+                                contentDescription = null,
+                                tint = style.danger,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Text(
-                                "Android OS Limit: Force Stop",
+                                text = "Android OS Limit: Force Stop",
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.error
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.danger
                             )
                         }
                         Text(
-                            "Swiping the app away from Recents is safe — scheduled alarms stay armed. However, tapping 'Force stop' inside Android App Info puts the app into a stopped state where Android cancels every alarm and blocks boot/watchdog recovery until you open the app again manually.",
+                            text = "Swiping the app away from Recents is safe — scheduled alarms stay armed. However, tapping 'Force stop' inside Android App Info puts the app into a stopped state where Android cancels every alarm and blocks boot/watchdog recovery until you open the app again manually.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer
+                            color = style.text
                         )
                     }
-                }
 
-                Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text("Done")
+                    CairnPrimaryButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Done")
+                    }
                 }
             }
         }

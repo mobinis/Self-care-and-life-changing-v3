@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.unit.Dp
@@ -77,11 +79,35 @@ data class SanctuaryStyleConfig(
 
 val LocalSanctuaryStyle = staticCompositionLocalOf { SanctuaryStyleConfig() }
 
+private val DEFAULT_AND_LEGACY_ACCENT_HEXES = setOf(
+    "#151515",
+    "#E4572E",
+    "#B33F1C",
+    "#FF7A45",
+    "#87A96B",
+    "#3D7D62",
+    "#4A6B53"
+)
+
+fun isDefaultOrLegacyAccentHex(hex: String?): Boolean {
+    val normalized = hex?.trim()?.uppercase() ?: return true
+    return normalized.isBlank() || normalized in DEFAULT_AND_LEGACY_ACCENT_HEXES
+}
+
 fun normalizeStylePresetId(raw: String?): String {
     return when (raw?.trim()?.lowercase()) {
         "editorial_paper", "clean_minimal", "deep_editorial" -> "editorial_paper"
         "compact_grid", "compact_productivity" -> "compact_grid"
         else -> "ink_ember_default"
+    }
+}
+
+fun normalizeDensityId(raw: String?, presetId: String): String {
+    return when (raw?.trim()?.lowercase()) {
+        "spacious" -> "spacious"
+        "compact" -> "compact"
+        "comfortable" -> "comfortable"
+        else -> if (presetId == "compact_grid") "compact" else "comfortable"
     }
 }
 
@@ -103,44 +129,110 @@ fun parseHexColorOrNull(hex: String?): Color? {
     }
 }
 
-fun buildStyleConfig(
+fun buildScreenStyleConfig(
+    screenKey: String?,
     settings: ThemePersonalizationSettings?,
     presetOverride: String?,
     isDark: Boolean
 ): SanctuaryStyleConfig {
-    val rawPreset = settings?.activePreset ?: settings?.preset ?: presetOverride ?: "ink_ember_default"
+    val screenOverride = screenKey?.let { settings?.screenOverrides?.get(it) }
+    val rawPreset = screenOverride?.preset ?: settings?.activePreset ?: settings?.preset ?: presetOverride ?: "ink_ember_default"
     val preset = normalizeStylePresetId(rawPreset)
-    val density = settings?.layoutDensity ?: settings?.density ?: if (preset == "compact_grid") "compact" else "comfortable"
+    val density = normalizeDensityId(screenOverride?.density ?: settings?.layoutDensity ?: settings?.density, preset)
     val radiusFactor = (settings?.borderRadiusFactor ?: when (preset) {
         "editorial_paper" -> 0.85
-        "compact_grid" -> 0.65
+        "compact_grid" -> 0.72
         else -> 1.0
     }).toFloat().coerceIn(0.4f, 1.5f)
 
-    val rawAccentHex = settings?.customAccentColor ?: settings?.accentColor
-    // Upgrade legacy Sage defaults to clean Ink & Ember
-    val customAccent = if (rawAccentHex.equals("#87A96B", ignoreCase = true) || rawAccentHex.equals("#3D7D62", ignoreCase = true)) {
-        null
-    } else {
-        parseHexColorOrNull(rawAccentHex)
+    // Only apply explicit custom accent overrides; Ink (#151515) & defaults preserve Light Ink / Dark Ivory primary
+    val rawCustomHex = settings?.customAccentColor?.takeIf { !isDefaultOrLegacyAccentHex(it) }
+        ?: settings?.accentColor?.takeIf { !isDefaultOrLegacyAccentHex(it) }
+    val customAccent = parseHexColorOrNull(rawCustomHex)
+
+    val padding = when (density) {
+        "spacious" -> 20.dp
+        "compact" -> 10.dp
+        else -> 14.dp
+    }
+    val spacing = when (density) {
+        "spacious" -> 14.dp
+        "compact" -> 8.dp
+        else -> 10.dp
     }
 
-    val baseEmber = if (isDark) InkEmberDarkEmber else InkEmberLightEmber
-    val resolvedAccent = customAccent ?: baseEmber
-    val isCustomNonDefault = customAccent != null &&
-        customAccent != InkEmberLightEmber &&
-        customAccent != InkEmberDarkEmber
-
-    val padding = if (density == "compact" || preset == "compact_grid") 10.dp else 14.dp
-    val spacing = if (density == "compact" || preset == "compact_grid") 8.dp else 10.dp
-
-    return if (isDark) {
-        val resolvedPrimary = if (isCustomNonDefault && customAccent != InkEmberLightPrimary) {
-            resolvedAccent
-        } else {
-            InkEmberDarkPrimary
+    if (isDark) {
+        val bg = when (preset) {
+            "editorial_paper" -> EditorialDarkBg
+            "compact_grid" -> CompactDarkBg
+            else -> InkEmberDarkBg
         }
-        SanctuaryStyleConfig(
+        val surface = when (preset) {
+            "editorial_paper" -> EditorialDarkSurface
+            "compact_grid" -> CompactDarkSurface
+            else -> InkEmberDarkSurface
+        }
+        val surfaceRaised = when (preset) {
+            "editorial_paper" -> EditorialDarkSurfaceRaised
+            "compact_grid" -> CompactDarkSurfaceRaised
+            else -> InkEmberDarkSurfaceRaised
+        }
+        val surfaceSunken = when (preset) {
+            "editorial_paper" -> EditorialDarkSunken
+            "compact_grid" -> CompactDarkSunken
+            else -> InkEmberDarkSunken
+        }
+        val line = when (preset) {
+            "editorial_paper" -> EditorialDarkLine
+            "compact_grid" -> CompactDarkLine
+            else -> InkEmberDarkLine
+        }
+        val lineStrong = when (preset) {
+            "editorial_paper" -> EditorialDarkLineStrong
+            "compact_grid" -> CompactDarkLineStrong
+            else -> InkEmberDarkLineStrong
+        }
+        val outline = when (preset) {
+            "editorial_paper" -> EditorialDarkOutline
+            "compact_grid" -> CompactDarkOutline
+            else -> InkEmberDarkOutline
+        }
+        val text = when (preset) {
+            "editorial_paper" -> EditorialDarkText
+            "compact_grid" -> CompactDarkText
+            else -> InkEmberDarkText
+        }
+        val text2 = when (preset) {
+            "editorial_paper" -> EditorialDarkText2
+            "compact_grid" -> CompactDarkText2
+            else -> InkEmberDarkText2
+        }
+        val text3 = when (preset) {
+            "editorial_paper" -> EditorialDarkText3
+            "compact_grid" -> CompactDarkText3
+            else -> InkEmberDarkText3
+        }
+        val primary = if (preset == "editorial_paper") EditorialDarkPrimary else InkEmberDarkPrimary
+        val ember = customAccent ?: InkEmberDarkEmber
+        val onEmber = if (customAccent != null) {
+            if (customAccent.luminance() > 0.42f) InkEmberDarkOnPrimary else Color.White
+        } else {
+            InkEmberDarkOnEmber
+        }
+        val emberText = if (customAccent != null) {
+            if (customAccent.luminance() < 0.32f) lerp(customAccent, InkEmberDarkText, 0.55f) else customAccent
+        } else {
+            InkEmberDarkEmberText
+        }
+        val emberSoft = if (customAccent != null) {
+            lerp(surface, customAccent, 0.16f)
+        } else if (preset == "editorial_paper") {
+            EditorialDarkEmberSoft
+        } else {
+            InkEmberDarkEmberSoft
+        }
+
+        return SanctuaryStyleConfig(
             presetId = preset,
             density = density,
             borderRadiusFactor = radiusFactor,
@@ -148,27 +240,27 @@ fun buildStyleConfig(
             hapticsEnabled = settings?.enableHaptics ?: true,
             soundEnabled = settings?.soundTunePreference != "muted",
             isDark = true,
-            accentColor = resolvedAccent,
-            warmSurface = InkEmberDarkSurface,
-            amberAccent = if (isCustomNonDefault) resolvedAccent else InkEmberDarkEmberText,
+            accentColor = ember,
+            warmSurface = surface,
+            amberAccent = emberText,
             cardPadding = padding,
             listSpacing = spacing,
-            bg = InkEmberDarkBg,
-            surface = InkEmberDarkSurface,
-            surfaceRaised = InkEmberDarkSurfaceRaised,
-            surfaceSunken = InkEmberDarkSunken,
-            line = if (preset == "compact_grid") InkEmberDarkLineStrong else InkEmberDarkLine,
-            lineStrong = InkEmberDarkLineStrong,
-            outline = InkEmberDarkOutline,
-            text = InkEmberDarkText,
-            text2 = InkEmberDarkText2,
-            text3 = InkEmberDarkText3,
-            primary = resolvedPrimary,
+            bg = bg,
+            surface = surface,
+            surfaceRaised = surfaceRaised,
+            surfaceSunken = surfaceSunken,
+            line = line,
+            lineStrong = lineStrong,
+            outline = outline,
+            text = text,
+            text2 = text2,
+            text3 = text3,
+            primary = primary,
             onPrimary = InkEmberDarkOnPrimary,
-            ember = if (isCustomNonDefault) resolvedAccent else InkEmberDarkEmber,
-            onEmber = InkEmberDarkOnEmber,
-            emberText = if (isCustomNonDefault) resolvedAccent else InkEmberDarkEmberText,
-            emberSoft = InkEmberDarkEmberSoft,
+            ember = ember,
+            onEmber = onEmber,
+            emberText = emberText,
+            emberSoft = emberSoft,
             ok = InkEmberDarkOk,
             okSoft = InkEmberDarkOkSoft,
             warn = InkEmberDarkWarn,
@@ -188,8 +280,74 @@ fun buildStyleConfig(
             heat4 = HeatDark4
         )
     } else {
-        val resolvedPrimary = if (isCustomNonDefault) resolvedAccent else InkEmberLightPrimary
-        SanctuaryStyleConfig(
+        val bg = when (preset) {
+            "editorial_paper" -> EditorialLightBg
+            "compact_grid" -> CompactLightBg
+            else -> InkEmberLightBg
+        }
+        val surface = when (preset) {
+            "editorial_paper" -> EditorialLightSurface
+            "compact_grid" -> CompactLightSurface
+            else -> InkEmberLightSurface
+        }
+        val surfaceRaised = when (preset) {
+            "editorial_paper" -> EditorialLightSurfaceRaised
+            "compact_grid" -> CompactLightSurfaceRaised
+            else -> InkEmberLightSurfaceRaised
+        }
+        val surfaceSunken = when (preset) {
+            "editorial_paper" -> EditorialLightSunken
+            "compact_grid" -> CompactLightSunken
+            else -> InkEmberLightSunken
+        }
+        val line = when (preset) {
+            "editorial_paper" -> EditorialLightLine
+            "compact_grid" -> CompactLightLine
+            else -> InkEmberLightLine
+        }
+        val lineStrong = when (preset) {
+            "editorial_paper" -> EditorialLightLineStrong
+            "compact_grid" -> CompactLightLineStrong
+            else -> InkEmberLightLineStrong
+        }
+        val outline = when (preset) {
+            "editorial_paper" -> EditorialLightOutline
+            "compact_grid" -> CompactLightOutline
+            else -> InkEmberLightOutline
+        }
+        val text = when (preset) {
+            "editorial_paper" -> EditorialLightText
+            "compact_grid" -> CompactLightText
+            else -> InkEmberLightText
+        }
+        val text2 = when (preset) {
+            "editorial_paper" -> EditorialLightText2
+            "compact_grid" -> CompactLightText2
+            else -> InkEmberLightText2
+        }
+        val text3 = when (preset) {
+            "editorial_paper" -> EditorialLightText3
+            "compact_grid" -> CompactLightText3
+            else -> InkEmberLightText3
+        }
+        val ember = customAccent ?: InkEmberLightEmber
+        val onEmber = if (customAccent != null) {
+            if (customAccent.luminance() > 0.42f) InkEmberDarkOnPrimary else Color.White
+        } else {
+            InkEmberLightOnEmber
+        }
+        val emberText = if (customAccent != null) {
+            if (customAccent.luminance() > 0.45f) lerp(customAccent, InkEmberLightText, 0.28f) else customAccent
+        } else {
+            InkEmberLightEmberText
+        }
+        val emberSoft = if (customAccent != null) {
+            lerp(surface, customAccent, 0.12f)
+        } else {
+            InkEmberLightEmberSoft
+        }
+
+        return SanctuaryStyleConfig(
             presetId = preset,
             density = density,
             borderRadiusFactor = radiusFactor,
@@ -197,27 +355,27 @@ fun buildStyleConfig(
             hapticsEnabled = settings?.enableHaptics ?: true,
             soundEnabled = settings?.soundTunePreference != "muted",
             isDark = false,
-            accentColor = resolvedAccent,
-            warmSurface = InkEmberLightSurface,
-            amberAccent = if (isCustomNonDefault) resolvedAccent else InkEmberLightEmberText,
+            accentColor = ember,
+            warmSurface = surface,
+            amberAccent = emberText,
             cardPadding = padding,
             listSpacing = spacing,
-            bg = if (preset == "editorial_paper") EditorialLightBg else InkEmberLightBg,
-            surface = InkEmberLightSurface,
-            surfaceRaised = InkEmberLightSurfaceRaised,
-            surfaceSunken = InkEmberLightSunken,
-            line = if (preset == "compact_grid") InkEmberLightLineStrong else InkEmberLightLine,
-            lineStrong = InkEmberLightLineStrong,
-            outline = InkEmberLightOutline,
-            text = InkEmberLightText,
-            text2 = InkEmberLightText2,
-            text3 = InkEmberLightText3,
-            primary = resolvedPrimary,
+            bg = bg,
+            surface = surface,
+            surfaceRaised = surfaceRaised,
+            surfaceSunken = surfaceSunken,
+            line = line,
+            lineStrong = lineStrong,
+            outline = outline,
+            text = text,
+            text2 = text2,
+            text3 = text3,
+            primary = InkEmberLightPrimary,
             onPrimary = InkEmberLightOnPrimary,
-            ember = resolvedAccent,
-            onEmber = InkEmberLightOnEmber,
-            emberText = if (isCustomNonDefault) resolvedAccent else InkEmberLightEmberText,
-            emberSoft = InkEmberLightEmberSoft,
+            ember = ember,
+            onEmber = onEmber,
+            emberText = emberText,
+            emberSoft = emberSoft,
             ok = InkEmberLightOk,
             okSoft = InkEmberLightOkSoft,
             warn = InkEmberLightWarn,
@@ -238,6 +396,17 @@ fun buildStyleConfig(
         )
     }
 }
+
+fun buildStyleConfig(
+    settings: ThemePersonalizationSettings?,
+    presetOverride: String?,
+    isDark: Boolean
+): SanctuaryStyleConfig = buildScreenStyleConfig(
+    screenKey = null,
+    settings = settings,
+    presetOverride = presetOverride,
+    isDark = isDark
+)
 
 fun buildColorSchemeForPreset(style: SanctuaryStyleConfig, isDark: Boolean): ColorScheme {
     return if (isDark) {
@@ -263,10 +432,10 @@ fun buildColorSchemeForPreset(style: SanctuaryStyleConfig, isDark: Boolean): Col
             surfaceContainer = style.surface,
             surfaceContainerHigh = style.surfaceRaised,
             surfaceContainerHighest = style.surfaceRaised,
-            outline = style.line,
-            outlineVariant = style.lineStrong,
+            outline = style.lineStrong,
+            outlineVariant = style.line,
             error = style.danger,
-            onError = style.onPrimary,
+            onError = Color.White,
             errorContainer = style.dangerSoft,
             onErrorContainer = style.danger
         )
@@ -293,10 +462,10 @@ fun buildColorSchemeForPreset(style: SanctuaryStyleConfig, isDark: Boolean): Col
             surfaceContainer = style.surface,
             surfaceContainerHigh = style.surfaceRaised,
             surfaceContainerHighest = style.surfaceRaised,
-            outline = style.line,
-            outlineVariant = style.lineStrong,
+            outline = style.lineStrong,
+            outlineVariant = style.line,
             error = style.danger,
-            onError = style.onPrimary,
+            onError = Color.White,
             errorContainer = style.dangerSoft,
             onErrorContainer = style.danger
         )
@@ -322,4 +491,33 @@ fun ProvideSanctuaryStyle(
     content: @Composable () -> Unit
 ) {
     CompositionLocalProvider(LocalSanctuaryStyle provides style, content = content)
+}
+
+@Composable
+fun ResolveScreenSanctuaryStyle(
+    screenKey: String?,
+    themeSettings: ThemePersonalizationSettings?,
+    presetOverride: String?,
+    isDarkMode: Boolean,
+    content: @Composable () -> Unit
+) {
+    val hasOverride = screenKey != null && themeSettings?.screenOverrides?.containsKey(screenKey) == true
+    if (!hasOverride) {
+        content()
+        return
+    }
+    val resolvedStyle = buildScreenStyleConfig(
+        screenKey = screenKey,
+        settings = themeSettings,
+        presetOverride = presetOverride,
+        isDark = isDarkMode
+    )
+    CompositionLocalProvider(LocalSanctuaryStyle provides resolvedStyle) {
+        androidx.compose.material3.MaterialTheme(
+            colorScheme = buildColorSchemeForPreset(resolvedStyle, isDarkMode),
+            typography = SageTypography,
+            shapes = buildShapesForPreset(resolvedStyle.borderRadiusFactor),
+            content = content
+        )
+    }
 }

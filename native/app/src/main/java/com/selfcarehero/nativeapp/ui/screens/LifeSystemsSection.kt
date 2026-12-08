@@ -222,7 +222,7 @@ fun TodaysPrimaryLifeSystemCard(
             LifeSystemEngine.selectActionForCondition(primary, condition)
         }
         val isMinimumFocus = appState.lowEnergyMode || appState.mvdModeEnabled == true ||
-            condition == SystemConditionMode.LOW_ENERGY || condition == SystemConditionMode.TIME_CRUNCH
+            condition == SystemConditionMode.LOW_ENERGY || condition == SystemConditionMode.TIME_PRESSURE
         val (statusLabel, badgeColor) = resolveStatusBadge(primary, summary, statusPass, statusWarn)
 
         val primaryActionLabel = when (summary.status) {
@@ -301,7 +301,7 @@ fun TodaysPrimaryLifeSystemCard(
                                 style = CairnSectionKicker,
                                 color = style.text2
                             )
-                            if (primary.isPrimaryForToday == true) {
+                            if (primary.priority == "essential" || primary.isVisibleToday) {
                                 CairnTagBadge(text = "Priority", isEmber = true)
                             }
                             if (isMinimumFocus) {
@@ -423,7 +423,7 @@ fun TodaysPrimaryLifeSystemCard(
                 )
 
                 val anchorText = primary.trigger?.let { "After $it" }
-                    ?: primary.backupCue?.let { "Backup cue: $it" }
+                    ?: primary.recoveryAction?.let { "Recovery cue: $it" }
                 if (anchorText != null) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

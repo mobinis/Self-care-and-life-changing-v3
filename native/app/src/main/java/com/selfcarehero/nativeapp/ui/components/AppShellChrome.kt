@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -478,31 +479,38 @@ fun SanctuaryBottomBar(
                             modifier = Modifier.size(56.dp),
                             shape = CircleShape,
                             color = style.surface,
-                            border = BorderStroke(2.dp, style.surface),
+                            border = BorderStroke(1.dp, style.lineStrong),
                             tonalElevation = 0.dp
                         ) {
-                            FloatingActionButton(
-                                onClick = {
-                                    haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
-                                    onOpenSpeedDial()
-                                },
-                                shape = CircleShape,
-                                containerColor = style.primary,
-                                contentColor = style.onPrimary,
-                                elevation = FloatingActionButtonDefaults.elevation(
-                                    defaultElevation = 0.dp,
-                                    pressedElevation = 0.dp,
-                                    hoveredElevation = 0.dp,
-                                    focusedElevation = 0.dp
-                                ),
+                            Box(
                                 modifier = Modifier
-                                    .size(54.dp)
-                                    .semantics {
-                                        contentDescription = "Quick Action Speed Dial"
-                                        role = Role.Button
-                                    }
+                                    .fillMaxSize()
+                                    .padding(3.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(24.dp))
+                                FloatingActionButton(
+                                    onClick = {
+                                        haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
+                                        onOpenSpeedDial()
+                                    },
+                                    shape = CircleShape,
+                                    containerColor = style.primary,
+                                    contentColor = style.onPrimary,
+                                    elevation = FloatingActionButtonDefaults.elevation(
+                                        defaultElevation = 0.dp,
+                                        pressedElevation = 0.dp,
+                                        hoveredElevation = 0.dp,
+                                        focusedElevation = 0.dp
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .semantics {
+                                            contentDescription = "Quick Action Speed Dial"
+                                            role = Role.Button
+                                        }
+                                ) {
+                                    Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(22.dp))
+                                }
                             }
                         }
                     }

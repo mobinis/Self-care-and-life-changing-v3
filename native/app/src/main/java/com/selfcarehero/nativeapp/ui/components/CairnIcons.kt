@@ -843,4 +843,76 @@ object CairnIcons {
             }
         }
     }
+
+    val CloudRain: ImageVector by lazy {
+        lucideIcon("CloudRain") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(4f, 14.9f)
+                curveTo(3.1f, 13.9f, 2.5f, 12.6f, 2.5f, 11f)
+                curveTo(2.5f, 7.7f, 5.2f, 5f, 8.5f, 5f)
+                curveTo(11f, 5f, 13.2f, 6.5f, 14f, 8.7f)
+                curveTo(14.5f, 8.3f, 15.2f, 8f, 16f, 8f)
+                curveTo(18.5f, 8f, 20.5f, 10f, 20.5f, 12.5f)
+                curveTo(20.5f, 13.7f, 20f, 14.8f, 19.2f, 15.6f)
+                moveTo(8f, 15f); verticalLineTo(21f)
+                moveTo(12f, 17f); verticalLineTo(22f)
+                moveTo(16f, 15f); verticalLineTo(21f)
+            }
+        }
+    }
+
+    val Frown: ImageVector by lazy {
+        lucideIcon("Frown") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(22f, 12f); arcTo(10f, 10f, 0f, true, true, 2f, 12f); arcTo(10f, 10f, 0f, true, true, 22f, 12f); close()
+                moveTo(16f, 16f); curveTo(14.8f, 14.3f, 13.5f, 13.8f, 12f, 13.8f); curveTo(10.5f, 13.8f, 9.2f, 14.3f, 8f, 16f)
+                moveTo(9f, 9f); horizontalLineTo(9.01f)
+                moveTo(15f, 9f); horizontalLineTo(15.01f)
+            }
+        }
+    }
+
+    val Meh: ImageVector by lazy {
+        lucideIcon("Meh") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(22f, 12f); arcTo(10f, 10f, 0f, true, true, 2f, 12f); arcTo(10f, 10f, 0f, true, true, 22f, 12f); close()
+                moveTo(8f, 15f); horizontalLineTo(16f)
+                moveTo(9f, 9f); horizontalLineTo(9.01f)
+                moveTo(15f, 9f); horizontalLineTo(15.01f)
+            }
+        }
+    }
+
+    val Smile: ImageVector by lazy {
+        lucideIcon("Smile") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(22f, 12f); arcTo(10f, 10f, 0f, true, true, 2f, 12f); arcTo(10f, 10f, 0f, true, true, 22f, 12f); close()
+                moveTo(8f, 14f); curveTo(9.2f, 15.7f, 10.5f, 16.2f, 12f, 16.2f); curveTo(13.5f, 16.2f, 14.8f, 15.7f, 16f, 14f)
+                moveTo(9f, 9f); horizontalLineTo(9.01f)
+                moveTo(15f, 9f); horizontalLineTo(15.01f)
+            }
+        }
+    }
+
+    val Wrench: ImageVector by lazy {
+        lucideIcon("Wrench") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(14.7f, 6.3f)
+                curveTo(14.3f, 6.7f, 14.3f, 7.3f, 14.7f, 7.7f)
+                lineTo(16.3f, 9.3f)
+                curveTo(16.7f, 9.7f, 17.3f, 9.7f, 17.7f, 9.3f)
+                lineTo(21.47f, 5.53f)
+                curveTo(22.1f, 7.1f, 21.8f, 9f, 20.5f, 10.5f)
+                curveTo(19f, 12.2f, 16.5f, 12.6f, 14.6f, 11.7f)
+                lineTo(6.9f, 19.4f)
+                curveTo(6.1f, 20.2f, 4.9f, 20.2f, 4.1f, 19.4f)
+                curveTo(3.3f, 18.6f, 3.3f, 17.4f, 4.1f, 16.6f)
+                lineTo(11.8f, 8.9f)
+                curveTo(10.9f, 7f, 11.3f, 4.5f, 13f, 3f)
+                curveTo(14.5f, 1.7f, 16.4f, 1.4f, 17.97f, 2.03f)
+                lineTo(14.7f, 6.3f)
+                close()
+            }
+        }
+    }
 }

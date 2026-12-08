@@ -44,8 +44,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -167,7 +170,13 @@ fun CalisthenicsWorkoutHubSection(
                     label = label,
                     selected = active,
                     onClick = { workoutTab = id },
-                    isEmberHighlight = true
+                    isEmberHighlight = true,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .semantics {
+                            role = Role.Tab
+                            selected = active
+                        }
                 )
             }
         }

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,8 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,42 +38,40 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.selfcarehero.nativeapp.domain.AppState
-import com.selfcarehero.nativeapp.domain.ConnectedTask
-import com.selfcarehero.nativeapp.domain.DailyCommandCenterEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
-import com.selfcarehero.nativeapp.domain.HabitNode
-import com.selfcarehero.nativeapp.domain.HeroPillar
-import com.selfcarehero.nativeapp.domain.ProgressionEngine
+import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.RescheduleTarget
-import com.selfcarehero.nativeapp.domain.RoutineTemplate
-import com.selfcarehero.nativeapp.domain.ThemePreference
+import com.selfcarehero.nativeapp.domain.RoutineFlow
+import com.selfcarehero.nativeapp.domain.RoutineStep
 import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
+import com.selfcarehero.nativeapp.domain.TimeBlockTimerEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
-import com.selfcarehero.nativeapp.domain.TimelineBlockEntry
-import com.selfcarehero.nativeapp.services.AlarmReliabilityAudit
+import com.selfcarehero.nativeapp.domain.TimelineAgendaEntry
+import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
+import com.selfcarehero.nativeapp.domain.UnscheduledAgendaItem
+import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
+import com.selfcarehero.nativeapp.plugins.PluginLifecycleState
+import com.selfcarehero.nativeapp.ui.GrowthHub
+import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
-import com.selfcarehero.nativeapp.ui.components.CairnSlider
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
-import com.selfcarehero.nativeapp.ui.components.TodayPluginsWidget
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
@@ -89,26 +84,20 @@ import kotlinx.coroutines.delay
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TodayScreen(
-    appState: AppState,
-    alarmAudit: AlarmReliabilityAudit,
     viewModel: SanctuaryViewModel,
-    onOpenTimeBlocking: () -> Unit,
-    onOpenTimeBlockingNow: () -> Unit = onOpenTimeBlocking,
-    onOpenTimeBlockingPlan: () -> Unit = onOpenTimeBlocking,
-    onOpenTimeBlockingReview: () -> Unit = onOpenTimeBlocking,
-    onOpenGrowth: () -> Unit,
-    onOpenSystemsHub: () -> Unit,
-    onOpenRecall: () -> Unit,
-    onOpenMindMap: () -> Unit,
-    onOpenReflect: () -> Unit,
-    onOpenReminders: () -> Unit,
-    onOpenPlugins: () -> Unit,
-    onOpenPluginDetail: (String) -> Unit,
-    onOpenAlarmHealth: () -> Unit,
-    onOpenOemGuide: () -> Unit,
+    onNavigate: (SanctuaryRoute) -> Unit,
+    onNavigateGrowth: (GrowthHub) -> Unit = { hub ->
+        viewModel.selectGrowthHub(hub)
+        onNavigate(SanctuaryRoute.GROWTH)
+    },
     modifier: Modifier = Modifier
 ) {
     val style = LocalSanctuaryStyle.current
+    val appState by viewModel.appState.collectAsState()
+    val prefs by viewModel.prefs.collectAsState()
+    val alarmHealth by viewModel.alarmHealth.collectAsState()
+    val pluginRegistry by viewModel.pluginRegistry.collectAsState()
+
     val today = remember { DateTimeUtils.todayStr() }
     val dateFmt = remember(today) {
         runCatching {
@@ -126,15 +115,22 @@ fun TodayScreen(
         }
     }
 
-    val cmd = remember(appState, today, nowMinutes) {
-        DailyCommandCenterEngine.compute(appState, today, nowMinutes)
+    val activeAlertsCount = remember(appState.rm, appState.multiDayAlarms) {
+        appState.rm.count { it.active != false } +
+            appState.multiDayAlarms.orEmpty().count { it.enabled }
     }
-    val progression = remember(appState.xp, appState.dailyThreeStreak.cur) {
-        ProgressionEngine.computeUserProgress(appState.xp, appState.dailyThreeStreak.cur)
+    val cmd = remember(appState, today, nowMinutes, activeAlertsCount) {
+        TodayNavigationEngine.buildTodayCommandCenterState(
+            state = appState,
+            todayStr = today,
+            nowMinutes = nowMinutes,
+            activeAlertsCount = activeAlertsCount
+        )
     }
-    val welcomeBackOffer = remember(appState.lastActiveDate, today) {
-        ProgressionEngine.checkWelcomeBackOffer(appState.lastActiveDate, today)
+    val progression = remember(appState.ev) {
+        XpAndStreakEngine.computeProgression(appState.ev)
     }
+    val comebackOffer = appState.comebackBonus?.takeIf { it.pending }
 
     var showMoreForToday by rememberSaveable { mutableStateOf(false) }
     var showAllRecovery by rememberSaveable { mutableStateOf(false) }
@@ -146,42 +142,35 @@ fun TodayScreen(
     var showHorizonModal by rememberSaveable { mutableStateOf(false) }
     var editingHorizonPlan by remember { mutableStateOf<FutureHorizonPlan?>(null) }
     var showBreathModal by rememberSaveable { mutableStateOf(false) }
-    var activeRoutine by remember { mutableStateOf<RoutineTemplate?>(null) }
+    var activeRoutine by remember { mutableStateOf<RoutineFlow?>(null) }
     var confirmDeleteHorizonId by remember { mutableStateOf<String?>(null) }
-    var pastLogBlockTarget by remember { mutableStateOf<com.selfcarehero.nativeapp.domain.TimeBlockTask?>(null) }
+    var showOemGuide by rememberSaveable { mutableStateOf(false) }
 
-    val activeTimerState by viewModel.activeTimerState.collectAsState()
-    val customRoutines = remember {
-        listOf(
-            RoutineTemplate(
-                id = "morning-ground",
-                name = "Morning Grounding Flow",
-                description = "Hydrate, 3 mindful breaths, and pick your anchor practice.",
-                xpBonus = 25,
-                steps = listOf(
-                    com.selfcarehero.nativeapp.domain.RoutineStep("r1", "Glass of water", "Hydrate cleanly before screens", 45),
-                    com.selfcarehero.nativeapp.domain.RoutineStep("r2", "Three slow breaths", "4s inhale, 6s exhale", 45),
-                    com.selfcarehero.nativeapp.domain.RoutineStep("r3", "First minimum step", "Commit to your smallest daily focus", 60)
-                )
-            ),
-            RoutineTemplate(
-                id = "evening-unwind",
-                name = "Evening Decompression",
-                description = "Close open loops, capture one gratitude, and lower stimulation.",
-                xpBonus = 30,
-                steps = listOf(
-                    com.selfcarehero.nativeapp.domain.RoutineStep("r4", "Clear mental tabs", "Write down what remains for tomorrow", 60),
-                    com.selfcarehero.nativeapp.domain.RoutineStep("r5", "Gratitude note", "Name one quiet win from today", 45),
-                    com.selfcarehero.nativeapp.domain.RoutineStep("r6", "Screen-off cue", "Step gently into rest", 45)
-                )
+    val defaultMorningRoutine = remember {
+        RoutineFlow(
+            id = "morning-ground",
+            name = "Morning Grounding Flow",
+            icon = "🌅",
+            targetTime = "morning",
+            description = "Hydrate, take three mindful breaths, and commit to your smallest daily step.",
+            steps = listOf(
+                RoutineStep("r1", "Glass of water", 45, null, "💧", "Hydrate cleanly before screens"),
+                RoutineStep("r2", "Three slow breaths", 45, null, "🌬️", "4s inhale, 6s exhale"),
+                RoutineStep("r3", "First minimum step", 60, null, "🪨", "Commit to your smallest daily focus")
             )
         )
     }
+    val primaryRoutine = remember(appState.routines, defaultMorningRoutine) {
+        appState.routines.firstOrNull() ?: defaultMorningRoutine
+    }
 
-    val themePref = appState.themePreference ?: ThemePreference()
+    val presetKey = appState.themePersonalization?.activePreset
+        ?: appState.themePersonalization?.preset
+        ?: prefs.stylePreset
     val focusPresetName = when {
-        themePref.accentPalette == "amber" -> "Warm Focus"
-        themePref.density == "compact" -> "Compact Grid"
+        presetKey.contains("amber", ignoreCase = true) || presetKey.contains("warm", ignoreCase = true) -> "Warm Focus"
+        presetKey.contains("slate", ignoreCase = true) -> "Slate Focus"
+        presetKey.contains("sage", ignoreCase = true) -> "Sage Focus"
         else -> "Ink & Ember"
     }
 
@@ -192,39 +181,49 @@ fun TodayScreen(
         else -> "Good evening"
     }
 
-    val habits = remember(appState.nodes, appState.mvdModeEnabled) {
-        val all = appState.nodes.filter { !it.archived && !it.deleted }
-        if (appState.mvdModeEnabled == true) all.filter { it.essential == true }.ifEmpty { all } else all
+    val habits = cmd.visibleHabits
+    val habitCountsToday = remember(appState.ev, today) {
+        appState.ev
+            .filter { it.d == today }
+            .groupBy { it.n }
+            .mapValues { (_, list) -> list.sumOf { it.c } }
     }
-    val todayEv = appState.ev[today].orEmpty()
-    val habitsDoneCount = habits.count { h -> (todayEv[h.id] ?: 0) >= h.g }
-    val latestMood = appState.moodLogs.lastOrNull()
-    val pillars = appState.pillars.orEmpty()
-    val tbState = appState.timeBlocks
-    val tbCats = remember(tbState) { TimeBlockingEngine.resolveCategories(tbState) }
-    val pastLogsForToday = remember(tbState, today) {
-        tbState?.unplannedTimeLogs.orEmpty().filter { it.date == today }
+    val habitsDoneCount = habits.count { h -> (habitCountsToday[h.id] ?: 0) >= h.g }
+    val latestJournalToday = remember(appState.jr, today) {
+        appState.jr.firstOrNull { it.d == today }
+    }
+    val latestJournalOverall = latestJournalToday ?: appState.jr.firstOrNull()
+    val isRestDayActive = today in appState.usedRestDays
+
+    val tbCats = remember(appState.customCategories) {
+        (appState.customCategories.orEmpty() + TimeBlockingEngine.DEFAULT_CATEGORY_REGISTRY).distinctBy { it.id }
     }
 
-    val dueRecallCount = remember(appState.learned, appState.nodes, today) {
-        val nowMs = System.currentTimeMillis()
-        appState.learned.count { item ->
-            val nextReview = item.srsNextReview ?: return@count false
-            nextReview <= nowMs
-        }
-    }
-
-    val nextReminder = remember(appState.advancedReminders, appState.rm) {
-        val adv = appState.advancedReminders.orEmpty()
-            .filter { it.enabled && it.paused != true }
-            .sortedBy { it.time }
+    val nextReminder = remember(appState.multiDayAlarms, appState.rm) {
+        val multi = appState.multiDayAlarms.orEmpty()
+            .filter { it.enabled && it.times.isNotEmpty() }
+            .sortedBy { it.times.firstOrNull() ?: "99:99" }
             .firstOrNull()
-        if (adv != null) {
-            adv.title to adv.time
-        } else {
-            val leg = appState.rm.filter { it.enabled }.sortedBy { it.time }.firstOrNull()
-            leg?.let { it.title to it.time }
+        val leg = appState.rm
+            .filter { it.active != false }
+            .sortedBy { it.tm }
+            .firstOrNull()
+        when {
+            multi != null && leg != null -> {
+                val mTime = multi.times.firstOrNull() ?: "09:00"
+                if (mTime <= leg.tm) multi.label.ifBlank { "Alarm" } to mTime
+                else leg.n.ifBlank { "Reminder" } to leg.tm
+            }
+            multi != null -> multi.label.ifBlank { "Alarm" } to (multi.times.firstOrNull() ?: "09:00")
+            leg != null -> leg.n.ifBlank { "Reminder" } to leg.tm
+            else -> null
         }
+    }
+
+    val activeTimerSession = appState.activeTimeBlockTimer?.takeIf { it.phase != "ended" }
+    val activeTimerSnap = activeTimerSession?.let { TimeBlockTimerEngine.computeSnapshot(it) }
+    val enabledPlugins = remember(pluginRegistry) {
+        pluginRegistry.filter { it.lifecycleState == PluginLifecycleState.ENABLED.id }
     }
 
     LazyColumn(
@@ -235,7 +234,7 @@ fun TodayScreen(
         verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
         // 1. Contextual Banners (Ink & Ember flat cards)
-        if (alarmAudit.requiresAttention) {
+        if (!alarmHealth.allCriticalReady) {
             item(key = "alarm-banner") {
                 CairnCard(
                     color = style.dangerSoft,
@@ -259,7 +258,7 @@ fun TodayScreen(
                         )
                     }
                     Text(
-                        text = alarmAudit.headline,
+                        text = "${alarmHealth.passedChecksCount}/${alarmHealth.totalChecksCount} checks passing · ${alarmHealth.lastResultSummary}",
                         style = MaterialTheme.typography.bodySmall,
                         color = style.text2
                     )
@@ -268,7 +267,10 @@ fun TodayScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         CairnPrimaryButton(
-                            onClick = onOpenAlarmHealth,
+                            onClick = {
+                                viewModel.selectRemindersSubTab("health")
+                                onNavigate(SanctuaryRoute.REMINDERS)
+                            },
                             containerColor = style.danger,
                             contentColor = style.onEmber,
                             modifier = Modifier.weight(1f)
@@ -276,7 +278,7 @@ fun TodayScreen(
                             Text("Fix Alarm Health", style = MaterialTheme.typography.labelMedium)
                         }
                         CairnSecondaryButton(
-                            onClick = onOpenOemGuide,
+                            onClick = { showOemGuide = true },
                             modifier = Modifier.weight(1f)
                         ) {
                             Text("Device Guide", style = MaterialTheme.typography.labelMedium)
@@ -286,7 +288,7 @@ fun TodayScreen(
             }
         }
 
-        if (cmd.lowEnergyMode || appState.mvdModeEnabled == true) {
+        if (cmd.lowEnergyMode) {
             item(key = "low-energy-banner") {
                 CairnCard(
                     color = style.emberSoft,
@@ -323,7 +325,10 @@ fun TodayScreen(
                             }
                         }
                         CairnSecondaryButton(
-                            onClick = { viewModel.toggleMvdMode() },
+                            onClick = {
+                                if (appState.mvdModeEnabled == true) viewModel.toggleMvdMode()
+                                else viewModel.exitLowEnergyMode()
+                            },
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                         ) {
                             Text("Turn Off", style = MaterialTheme.typography.labelMedium)
@@ -333,7 +338,7 @@ fun TodayScreen(
             }
         }
 
-        if (welcomeBackOffer != null) {
+        if (comebackOffer != null) {
             item(key = "welcome-back-banner") {
                 CairnCard(
                     color = style.okSoft,
@@ -345,37 +350,33 @@ fun TodayScreen(
                     ) {
                         Icon(CairnIcons.Heart, contentDescription = null, tint = style.ok, modifier = Modifier.size(18.dp))
                         Text(
-                            text = welcomeBackOffer.headline,
+                            text = "Welcome back (${comebackOffer.missedDays}d away)",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = style.text
                         )
                     }
                     Text(
-                        text = welcomeBackOffer.subcopy,
+                        text = comebackOffer.welcomeMessage,
                         style = MaterialTheme.typography.bodySmall,
                         color = style.text2
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CairnPrimaryButton(
-                            onClick = { viewModel.activateWelcomeBackBoost() },
-                            containerColor = style.ok,
-                            contentColor = style.onEmber,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Activate 2× XP Boost", style = MaterialTheme.typography.labelMedium)
-                        }
-                        CairnSecondaryButton(
-                            onClick = { viewModel.dismissWelcomeBackOffer() }
-                        ) {
-                            Text("Dismiss", style = MaterialTheme.typography.labelMedium)
-                        }
+                    CairnPrimaryButton(
+                        onClick = { viewModel.claimComebackBonus() },
+                        containerColor = style.ok,
+                        contentColor = style.onEmber,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            "Claim +${comebackOffer.bonusXp} XP & +${comebackOffer.bonusCoins} Coins",
+                            style = MaterialTheme.typography.labelMedium
+                        )
                     }
                 }
             }
         }
 
-        // 2. Greeting & Focus Command Card (TodayScreen.tsx Header Card)
+        // 2. Greeting & Focus Command Card
         item(key = "command-center") {
             CairnCard {
                 Row(
@@ -448,8 +449,7 @@ fun TodayScreen(
                     }
                 }
 
-                // Inline active timer indicator if running
-                if (activeTimerState.isRunning && activeTimerState.blockId != null) {
+                if (activeTimerSession != null && activeTimerSnap != null) {
                     CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.45f)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -463,7 +463,7 @@ fun TodayScreen(
                             ) {
                                 Icon(CairnIcons.Timer, contentDescription = null, tint = style.emberText, modifier = Modifier.size(16.dp))
                                 Text(
-                                    text = "Timer running · ${activeTimerState.phase.uppercase()} (${activeTimerState.elapsedSeconds / 60}m elapsed)",
+                                    text = "${activeTimerSnap.phaseLabel} · ${activeTimerSnap.formattedRemaining}",
                                     style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily),
                                     color = style.text,
                                     maxLines = 1,
@@ -471,53 +471,16 @@ fun TodayScreen(
                                 )
                             }
                             CairnSecondaryButton(
-                                onClick = onOpenTimeBlockingNow,
+                                onClick = { viewModel.openFocusSession(activeTimerSession.linkedBlockId) },
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                             ) {
-                                Text("Open Now", style = MaterialTheme.typography.labelSmall)
+                                Text("Open Timer", style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
                 }
 
-                HorizontalDivider(thickness = 1.dp, color = style.line)
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = "Rest-Day Shields:",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = style.text2
-                        )
-                        Text(
-                            text = "${appState.restDayTokens}",
-                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily),
-                            fontWeight = FontWeight.SemiBold,
-                            color = style.text
-                        )
-                    }
-                    CairnSecondaryButton(
-                        onClick = { viewModel.activateRestDayShield() },
-                        enabled = !cmd.isRestDayActive && appState.restDayTokens > 0,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Icon(CairnIcons.Shield, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = if (cmd.isRestDayActive) "Protected Today" else "Use Shield",
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                }
-            }
-        }
 
         // 3. Today's Primary Life System Card
         item(key = "primary-life-system") {
@@ -525,9 +488,9 @@ fun TodayScreen(
                 appState = appState,
                 today = today,
                 viewModel = viewModel,
-                onOpenSystemsHub = onOpenSystemsHub,
+                onOpenSystemsHub = { onNavigateGrowth(GrowthHub.SYSTEMS) },
                 onLogFriction = { id, name -> frictionTarget = Triple(id, name, null) },
-                onOpenTimeBlocking = onOpenTimeBlocking
+                onOpenTimeBlocking = { onNavigate(SanctuaryRoute.TIME_BLOCK) }
             )
         }
 
@@ -536,9 +499,9 @@ fun TodayScreen(
             SanctuarySectionCard(
                 title = "IMMEDIATE CONTEXT",
                 actionLabel = "Agenda View",
-                onAction = onOpenTimeBlocking
+                onAction = { onNavigate(SanctuaryRoute.TIME_BLOCK) }
             ) {
-                val active = cmd.happeningNow
+                val active = cmd.nowBlock
                 if (active != null) {
                     val activeCat = tbCats.firstOrNull { it.id == active.block.category }
                     CairnSunkenBox(borderColor = style.ember) {
@@ -549,7 +512,7 @@ fun TodayScreen(
                         ) {
                             CairnTagBadge(text = "ACTIVE BLOCK", isEmber = true)
                             Text(
-                                text = "${active.startTime} – ${active.endTime}",
+                                text = active.derived.timeRangeLabel,
                                 style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily),
                                 fontWeight = FontWeight.SemiBold,
                                 color = style.text
@@ -567,19 +530,6 @@ fun TodayScreen(
                                 color = style.text
                             )
                         }
-                        if (active.hasBufferConflict) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(CairnIcons.AlertTriangle, contentDescription = null, tint = style.warn, modifier = Modifier.size(14.dp))
-                                Text(
-                                    text = "Back-to-back block — consider a 5m reset buffer",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = style.warn
-                                )
-                            }
-                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -595,7 +545,7 @@ fun TodayScreen(
                                 Text("Finish Block", style = MaterialTheme.typography.labelMedium)
                             }
                             CairnSecondaryButton(
-                                onClick = onOpenTimeBlockingNow
+                                onClick = { viewModel.openFocusSession(active.block.id) }
                             ) {
                                 Icon(CairnIcons.Timer, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(4.dp))
@@ -603,7 +553,11 @@ fun TodayScreen(
                             }
                             CairnSecondaryButton(
                                 onClick = {
-                                    frictionTarget = Triple(active.block.id, active.block.title, active.startTime)
+                                    frictionTarget = Triple(
+                                        active.block.id,
+                                        active.block.title,
+                                        active.derived.timeRangeLabel
+                                    )
                                 }
                             ) {
                                 Text("Friction", style = MaterialTheme.typography.labelMedium)
@@ -623,7 +577,7 @@ fun TodayScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = "UP NEXT · ${next.startTime} – ${next.endTime}",
+                                    text = "UP NEXT · ${next.derived.timeRangeLabel}",
                                     style = CairnSectionKicker.copy(fontFamily = CairnMonoFamily),
                                     color = style.text2
                                 )
@@ -635,7 +589,7 @@ fun TodayScreen(
                                 )
                             }
                             CairnSecondaryButton(
-                                onClick = onOpenTimeBlockingPlan,
+                                onClick = { onNavigate(SanctuaryRoute.TIME_BLOCK) },
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                             ) {
                                 Text("Open Plan", style = MaterialTheme.typography.labelSmall)
@@ -669,22 +623,25 @@ fun TodayScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "${recEntry.startTime} · ${recEntry.block.title}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.Medium,
-                                        color = style.text,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                                Text(
+                                    text = "${recEntry.derived.timeRangeLabel} · ${recEntry.block.title}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = style.text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     CairnSecondaryButton(
                                         onClick = {
                                             viewModel.rescheduleTimeBlock(
                                                 recEntry.block.id,
-                                                RescheduleTarget.NextFree(dateStr = today, nowMinutes = nowMinutes, todayStr = today)
+                                                RescheduleTarget.NextFree(
+                                                    dateStr = today,
+                                                    nowMinutes = nowMinutes,
+                                                    todayStr = today
+                                                )
                                             )
                                         },
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
@@ -727,13 +684,17 @@ fun TodayScreen(
                             categoryIcon = tbCats.firstOrNull { it.id == entry.block.category }?.icon ?: "⏳",
                             onToggle = { viewModel.toggleCompleteTimeBlock(entry.block.id) },
                             onLogFriction = {
-                                frictionTarget = Triple(entry.block.id, entry.block.title, entry.startTime)
+                                frictionTarget = Triple(
+                                    entry.block.id,
+                                    entry.block.title,
+                                    entry.derived.timeRangeLabel
+                                )
                             }
                         )
                     }
                     if (cmd.plannedBlocks.size > plannedCap) {
                         CairnSecondaryButton(
-                            onClick = onOpenTimeBlockingPlan,
+                            onClick = { onNavigate(SanctuaryRoute.TIME_BLOCK) },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("See all ${cmd.plannedBlocks.size} planned blocks", style = MaterialTheme.typography.labelMedium)
@@ -741,18 +702,27 @@ fun TodayScreen(
                     }
                 }
 
-                if (cmd.unscheduledTasks.isNotEmpty()) {
+                if (cmd.unscheduledBlocks.isNotEmpty()) {
                     val unschedCap = if (cmd.lowEnergyMode) 2 else 4
                     Text(
-                        text = "UNSCHEDULED BACKLOG (${cmd.unscheduledTasks.size})",
+                        text = "UNSCHEDULED BACKLOG (${cmd.unscheduledBlocks.size})",
                         style = CairnSectionKicker,
                         color = style.text2
                     )
-                    cmd.unscheduledTasks.take(unschedCap).forEach { task ->
-                        UnscheduledTaskRow(
-                            task = task,
-                            onScheduleNextFree = { viewModel.scheduleConnectedTaskNextFree(task) },
-                            onToggleComplete = { viewModel.toggleConnectedTask(task.id) }
+                    cmd.unscheduledBlocks.take(unschedCap).forEach { item ->
+                        UnscheduledAgendaRow(
+                            item = item,
+                            onScheduleNextFree = {
+                                viewModel.rescheduleTimeBlock(
+                                    item.block.id,
+                                    RescheduleTarget.NextFree(
+                                        dateStr = today,
+                                        nowMinutes = nowMinutes,
+                                        todayStr = today
+                                    )
+                                )
+                            },
+                            onToggleComplete = { viewModel.toggleCompleteTimeBlock(item.block.id) }
                         )
                     }
                 }
@@ -785,16 +755,16 @@ fun TodayScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             CairnSecondaryButton(
-                                onClick = onOpenTimeBlockingPlan,
+                                onClick = { onNavigate(SanctuaryRoute.TIME_BLOCK) },
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text("Plan Schedule", style = MaterialTheme.typography.labelMedium)
                             }
                             CairnSecondaryButton(
-                                onClick = onOpenTimeBlockingReview,
+                                onClick = { showQuickAddModal = true },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Log Past Time", style = MaterialTheme.typography.labelMedium)
+                                Text("Quick Capture", style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
@@ -830,25 +800,25 @@ fun TodayScreen(
                     }
                     AnimatedVisibility(visible = showCompletedBlocks) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            cmd.completedBlocks.forEach { entry ->
-                                CairSunkenRowDone(entry)
+                            cmd.completedBlocks.forEach { item ->
+                                CompletedAgendaRow(item)
                             }
                         }
                     }
                 }
 
-                if (dueRecallCount > 0 || nextReminder != null) {
+                if (cmd.dueRecallCount > 0 || nextReminder != null) {
                     HorizontalDivider(thickness = 1.dp, color = style.line)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        if (dueRecallCount > 0) {
+                        if (cmd.dueRecallCount > 0) {
                             CairnSunkenBox(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(style.controlCorner))
-                                    .clickable { onOpenRecall() }
+                                    .clickable { onNavigateGrowth(GrowthHub.RECALL) }
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -856,7 +826,7 @@ fun TodayScreen(
                                 ) {
                                     Icon(CairnIcons.Brain, contentDescription = null, tint = style.emberText, modifier = Modifier.size(15.dp))
                                     Text(
-                                        text = "$dueRecallCount Recall Due",
+                                        text = "${cmd.dueRecallCount} Recall Due",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = style.text
@@ -874,7 +844,7 @@ fun TodayScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(style.controlCorner))
-                                    .clickable { onOpenReminders() }
+                                    .clickable { onNavigate(SanctuaryRoute.REMINDERS) }
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -915,23 +885,23 @@ fun TodayScreen(
                 ) {
                     QuickAccessTile(
                         title = "Systems",
-                        subtitle = "${appState.systems.orEmpty().size} active",
+                        subtitle = "${cmd.activeSystemsCount} active",
                         icon = CairnIcons.SlidersHorizontal,
-                        onClick = onOpenSystemsHub,
+                        onClick = { onNavigateGrowth(GrowthHub.SYSTEMS) },
                         modifier = Modifier.weight(1f)
                     )
                     QuickAccessTile(
                         title = "Time Block",
-                        subtitle = "${cmd.plannedBlocks.size + (if (cmd.happeningNow != null) 1 else 0)} today",
+                        subtitle = "${cmd.plannedBlocks.size + (if (cmd.nowBlock != null) 1 else 0)} today",
                         icon = CairnIcons.Clock,
-                        onClick = onOpenTimeBlocking,
+                        onClick = { onNavigate(SanctuaryRoute.TIME_BLOCK) },
                         modifier = Modifier.weight(1f)
                     )
                     QuickAccessTile(
                         title = "Recall",
-                        subtitle = if (dueRecallCount > 0) "$dueRecallCount due" else "Up to date",
+                        subtitle = if (cmd.dueRecallCount > 0) "${cmd.dueRecallCount} due" else "Up to date",
                         icon = CairnIcons.Brain,
-                        onClick = onOpenRecall,
+                        onClick = { onNavigateGrowth(GrowthHub.RECALL) },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -943,21 +913,21 @@ fun TodayScreen(
                         title = "Mind Map",
                         subtitle = "Goal tree",
                         icon = CairnIcons.Compass,
-                        onClick = onOpenMindMap,
+                        onClick = { onNavigateGrowth(GrowthHub.MINDMAP) },
                         modifier = Modifier.weight(1f)
                     )
                     QuickAccessTile(
                         title = "Reflect",
-                        subtitle = if (latestMood != null) "Mood ${latestMood.mood}/5" else "Check-in",
+                        subtitle = if (latestJournalOverall != null) "Mood ${latestJournalOverall.m + 1}/5" else "Check-in",
                         icon = CairnIcons.BookOpen,
-                        onClick = onOpenReflect,
+                        onClick = { onNavigate(SanctuaryRoute.REFLECT) },
                         modifier = Modifier.weight(1f)
                     )
                     QuickAccessTile(
                         title = "Alerts",
                         subtitle = nextReminder?.second ?: "Cues",
                         icon = CairnIcons.Bell,
-                        onClick = onOpenReminders,
+                        onClick = { onNavigate(SanctuaryRoute.REMINDERS) },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -966,7 +936,7 @@ fun TodayScreen(
 
         // 6. Future Horizon Plans
         item(key = "horizon-plans") {
-            val horizons = appState.futurePlans.orEmpty().sortedBy { it.startDate }
+            val horizons = appState.futureHorizonPlans.orEmpty().sortedBy { it.startDate }
             SanctuarySectionCard(
                 title = "FUTURE HORIZONS",
                 actionLabel = "+ Add Horizon",
@@ -993,7 +963,7 @@ fun TodayScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
-                                        text = "${plan.emoji ?: "🗓️"} ${plan.title}",
+                                        text = "🗓️ ${plan.title}",
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = style.text,
@@ -1003,7 +973,7 @@ fun TodayScreen(
                                     Text(
                                         text = buildString {
                                             append(plan.startDate)
-                                            if (plan.isRange == true && !plan.endDate.isNullOrBlank()) append(" → ${plan.endDate}")
+                                            if (plan.isRange && !plan.endDate.isNullOrBlank()) append(" → ${plan.endDate}")
                                             if (!plan.startTime.isNullOrBlank()) append(" @ ${plan.startTime}")
                                             if (!plan.location.isNullOrBlank()) append(" · ${plan.location}")
                                         },
@@ -1055,14 +1025,84 @@ fun TodayScreen(
             }
         }
 
-        // 7. Plugins Widget
-        item(key = "plugins-widget") {
-            TodayPluginsWidget(
-                appState = appState,
-                viewModel = viewModel,
-                onOpenPlugins = onOpenPlugins,
-                onOpenPluginDetail = onOpenPluginDetail
-            )
+        // 7. Offline Plugins Shortcut (Dedicated slot stays on approved.plugin.detail)
+        item(key = "plugins-launcher") {
+            SanctuarySectionCard(
+                title = "PLUGINS & BUILDER",
+                actionLabel = "Plugin Studio",
+                onAction = { onNavigate(SanctuaryRoute.PLUGINS) }
+            ) {
+                if (enabledPlugins.isEmpty()) {
+                    CairnSunkenBox {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "Offline Declarative Plugins",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    color = style.text
+                                )
+                                Text(
+                                    text = "${pluginRegistry.size} installed · open Plugin Studio to manage or build packages.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.text2
+                                )
+                            }
+                            CairnSecondaryButton(
+                                onClick = { onNavigate(SanctuaryRoute.PLUGINS) },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Text("Browse", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        enabledPlugins.take(3).forEach { plugin ->
+                            CairnSunkenBox(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(style.controlCorner))
+                                    .clickable {
+                                        viewModel.openPluginRunner(plugin.pluginId)
+                                        onNavigate(SanctuaryRoute.PLUGIN_DETAIL)
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = plugin.displayName.ifBlank { plugin.pluginId },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
+                                            color = style.text,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "v${plugin.activeVersion} · Open dedicated runner slot",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                            color = style.text2
+                                        )
+                                    }
+                                    Icon(
+                                        CairnIcons.ChevronRight,
+                                        contentDescription = "Open ${plugin.displayName}",
+                                        tint = style.emberText,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // 8. More for Today (Collapsible Secondary Deck)
@@ -1072,8 +1112,9 @@ fun TodayScreen(
                 actionLabel = if (showMoreForToday) "Collapse" else "Expand",
                 onAction = { showMoreForToday = !showMoreForToday }
             ) {
+                val moodText = latestJournalOverall?.let { "${it.m + 1}/5" } ?: "—"
                 Text(
-                    text = "$habitsDoneCount/${habits.size} practices · Mood ${latestMood?.mood ?: "—"}/5 · ${if (appState.mvdModeEnabled == true) "MVD On" else "Standard Scope"}",
+                    text = "$habitsDoneCount/${habits.size} practices · Mood $moodText · ${if (appState.mvdModeEnabled == true) "MVD On" else "Standard Scope"}",
                     style = MaterialTheme.typography.bodySmall,
                     color = style.text2
                 )
@@ -1121,11 +1162,17 @@ fun TodayScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                listOf(1 to "1", 2 to "2", 3 to "3", 4 to "4", 5 to "5").forEach { (score, label) ->
+                                listOf(0 to "1", 1 to "2", 2 to "3", 3 to "4", 4 to "5").forEach { (score, label) ->
                                     CairnSelectChip(
                                         label = label,
-                                        selected = latestMood?.mood == score,
-                                        onClick = { viewModel.addMoodLog(score, emptyList(), "") },
+                                        selected = latestJournalToday?.m == score,
+                                        onClick = {
+                                            viewModel.saveJournalEntry(
+                                                text = "Quick mood check-in ($label/5)",
+                                                mood = score,
+                                                tags = listOf("checkin")
+                                            )
+                                        },
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
@@ -1161,7 +1208,11 @@ fun TodayScreen(
                             }
                         }
 
-                        val displayedHabits = if (showCompletedHabits) habits else habits.filter { (todayEv[it.id] ?: 0) < it.g }
+                        val displayedHabits = if (showCompletedHabits) {
+                            habits
+                        } else {
+                            habits.filter { (habitCountsToday[it.id] ?: 0) < it.g }
+                        }
                         if (displayedHabits.isEmpty()) {
                             CairnSunkenBox {
                                 Text(
@@ -1175,16 +1226,22 @@ fun TodayScreen(
                                 displayedHabits.forEach { habit ->
                                     HabitChecklistRow(
                                         habit = habit,
-                                        currentCount = todayEv[habit.id] ?: 0,
+                                        currentCount = habitCountsToday[habit.id] ?: 0,
                                         onToggle = { viewModel.toggleHabit(habit.id) },
-                                        onIncrement = { delta -> viewModel.incrementCountHabit(habit.id, delta) }
+                                        onIncrement = { delta ->
+                                            viewModel.logHabitDelta(
+                                                habitId = habit.id,
+                                                countDelta = delta,
+                                                xpDelta = if (delta > 0) 5 else 0
+                                            )
+                                        }
                                     )
                                 }
                             }
                         }
 
                         // Growth Pillars Snapshot
-                        if (pillars.isNotEmpty()) {
+                        if (cmd.activePillars.isNotEmpty()) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -1199,7 +1256,7 @@ fun TodayScreen(
                                     Box(
                                         modifier = Modifier
                                             .heightIn(min = 48.dp)
-                                            .clickable { onOpenGrowth() }
+                                            .clickable { onNavigate(SanctuaryRoute.GROWTH) }
                                             .padding(horizontal = 6.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -1210,9 +1267,20 @@ fun TodayScreen(
                                         )
                                     }
                                 }
-                                pillars.take(3).forEach { pillar ->
+                                cmd.activePillars.take(3).forEach { pillar ->
+                                    val children = appState.nodes.filter { it.p == pillar.id && it.isArchived != true }
+                                    val directDone = appState.ev.any { it.n == pillar.id && it.d == today }
+                                    val pct = when {
+                                        children.isNotEmpty() -> {
+                                            val doneChildren = children.count { c -> (habitCountsToday[c.id] ?: 0) >= c.g }
+                                            (doneChildren * 100) / children.size
+                                        }
+                                        directDone -> 100
+                                        else -> 0
+                                    }
                                     PillarSnapshotRow(
                                         pillar = pillar,
+                                        progressPercent = pct,
                                         onClick = { viewModel.togglePillar(pillar.id) }
                                     )
                                 }
@@ -1239,12 +1307,12 @@ fun TodayScreen(
                                     Text("Breath Pacer", style = MaterialTheme.typography.labelMedium)
                                 }
                                 CairnPrimaryButton(
-                                    onClick = { activeRoutine = customRoutines.firstOrNull() },
+                                    onClick = { activeRoutine = primaryRoutine },
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(CairnIcons.Play, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Routine Flow (+${customRoutines.first().xpBonus} XP)", style = MaterialTheme.typography.labelMedium)
+                                    Text("Routine Flow (+30 XP)", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
                         }
@@ -1260,19 +1328,52 @@ fun TodayScreen(
             today = today,
             onDismiss = { showQuickAddModal = false },
             onSaveHabit = { name, emoji, anchor, cue, essential ->
-                viewModel.addHabit(name, emoji, ifThenAnchor = anchor, linkedCue = cue, essential = essential)
+                val now = System.currentTimeMillis()
+                val newId = "n_$now"
+                val parentPillar = appState.nodes.firstOrNull { it.p == "0" && it.isArchived != true }?.id ?: "learn"
+                viewModel.upsertNodeItem(
+                    NodeItem(
+                        id = newId,
+                        p = parentPillar,
+                        e = emoji,
+                        n = name,
+                        k = "check",
+                        g = 1,
+                        nature = "habit",
+                        ifThenAnchor = anchor,
+                        routineTime = "anytime",
+                        note = cue
+                    )
+                )
+                if (essential) {
+                    val merged = (appState.mvdEssentialTaskIds.orEmpty() + newId).distinct()
+                    viewModel.setMvdEssentialIds(merged)
+                }
             },
             onSaveTask = { title, duration, todayDate ->
-                viewModel.addConnectedTask(title, estimatedMinutes = duration, dateStr = todayDate)
+                viewModel.submitQuickAdd(
+                    kind = "task",
+                    title = title,
+                    categoryOrPillar = "build",
+                    durationMinutes = duration,
+                    startTime = "",
+                    dateStr = todayDate
+                )
             },
             onSaveHorizon = { title, startDate, isRange, endDate, startTime, loc ->
+                val now = System.currentTimeMillis()
                 viewModel.addFutureHorizonPlan(
-                    title = title,
-                    startDate = startDate,
-                    isRange = isRange,
-                    endDate = endDate,
-                    startTime = startTime,
-                    location = loc
+                    FutureHorizonPlan(
+                        id = "hor_$now",
+                        title = title,
+                        startDate = startDate,
+                        endDate = endDate,
+                        startTime = startTime,
+                        isRange = isRange,
+                        location = loc,
+                        createdAt = now,
+                        updatedAt = now
+                    )
                 )
             }
         )
@@ -1284,7 +1385,12 @@ fun TodayScreen(
             scheduledTime = scheduledTime,
             onDismiss = { frictionTarget = null },
             onSave = { reason, adjustment ->
-                viewModel.logFrictionEvent(id, title, reason, adjustment)
+                viewModel.logFrictionReason(
+                    taskId = id,
+                    taskTitle = title,
+                    reason = reason,
+                    note = adjustment.ifBlank { null }
+                )
                 frictionTarget = null
             }
         )
@@ -1299,27 +1405,32 @@ fun TodayScreen(
                 editingHorizonPlan = null
             },
             onSave = { title, startDate, isRange, endDate, startTime, loc, id ->
-                if (id == null) {
-                    viewModel.addFutureHorizonPlan(
+                val now = System.currentTimeMillis()
+                val existing = editingHorizonPlan
+                val plan = if (id != null && existing != null) {
+                    existing.copy(
                         title = title,
                         startDate = startDate,
                         isRange = isRange,
                         endDate = endDate,
                         startTime = startTime,
-                        location = loc
+                        location = loc,
+                        updatedAt = now
                     )
                 } else {
-                    viewModel.updateFutureHorizonPlan(id) { existing ->
-                        existing.copy(
-                            title = title,
-                            startDate = startDate,
-                            isRange = isRange,
-                            endDate = endDate,
-                            startTime = startTime,
-                            location = loc
-                        )
-                    }
+                    FutureHorizonPlan(
+                        id = "hor_$now",
+                        title = title,
+                        startDate = startDate,
+                        isRange = isRange,
+                        endDate = endDate,
+                        startTime = startTime,
+                        location = loc,
+                        createdAt = now,
+                        updatedAt = now
+                    )
                 }
+                viewModel.addFutureHorizonPlan(plan)
                 showHorizonModal = false
                 editingHorizonPlan = null
             }
@@ -1337,42 +1448,17 @@ fun TodayScreen(
         RoutinePlayerDialog(
             routine = routine,
             onDismiss = { activeRoutine = null },
-            onComplete = { bonus ->
-                viewModel.completeRoutineXp(bonus)
+            onComplete = {
+                viewModel.completeRoutine(routine)
                 activeRoutine = null
             }
         )
     }
 
-    pastLogBlockTarget?.let { target ->
-        UnplannedTimeLogDialog(
-            dateStr = today,
-            plannedTasks = tbState?.tasks.orEmpty(),
-            categories = tbCats,
-            initialLog = null,
-            initialOriginBlockId = target.id,
-            connectedTasks = appState.connectedTasks.orEmpty(),
-            nodes = appState.nodes,
-            onDismiss = { pastLogBlockTarget = null },
-            onSave = { start, end, title, cat, notes ->
-                viewModel.savePastTimeLog(
-                    TimeBlockLifecycleEngine.PastTimeLogDraft(
-                        date = today,
-                        title = title,
-                        category = cat,
-                        timePrecision = "exact",
-                        startTime = start,
-                        endTime = end,
-                        durationMinutes = 30,
-                        origin = "planned",
-                        linkedBlockId = target.id,
-                        notes = notes
-                    )
-                )
-            },
-            onSaveDraft = { draft ->
-                viewModel.savePastTimeLog(draft)
-            }
+    if (showOemGuide) {
+        OemBatteryGuideDialog(
+            scheduler = viewModel.scheduler,
+            onDismiss = { showOemGuide = false }
         )
     }
 }
@@ -1381,7 +1467,7 @@ fun TodayScreen(
 private fun QuickAccessTile(
     title: String,
     subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1429,14 +1515,18 @@ private fun QuickAccessTile(
 
 @Composable
 private fun PlannedTodayRow(
-    entry: TimelineBlockEntry,
+    entry: TimelineAgendaEntry,
     categoryIcon: String,
     onToggle: () -> Unit,
     onLogFriction: () -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
     CairnSunkenBox(
-        borderColor = if (entry.hasBufferConflict) style.warn.copy(alpha = 0.45f) else style.line
+        borderColor = if (entry.gapBeforeMinutes == 0 && entry.gapStartTime != null) {
+            style.warn.copy(alpha = 0.45f)
+        } else {
+            style.line
+        }
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1445,7 +1535,7 @@ private fun PlannedTodayRow(
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "${entry.startTime} – ${entry.endTime}",
+                    text = entry.derived.timeRangeLabel,
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
                     color = style.emberText
                 )
@@ -1477,7 +1567,7 @@ private fun PlannedTodayRow(
 }
 
 @Composable
-private fun CairSunkenRowDone(entry: TimelineBlockEntry) {
+private fun CompletedAgendaRow(item: UnscheduledAgendaItem) {
     val style = LocalSanctuaryStyle.current
     CairnSunkenBox {
         Row(
@@ -1492,7 +1582,7 @@ private fun CairSunkenRowDone(entry: TimelineBlockEntry) {
             ) {
                 Icon(CairnIcons.CheckCircle2, contentDescription = null, tint = style.ok, modifier = Modifier.size(16.dp))
                 Text(
-                    text = entry.block.title,
+                    text = item.block.title,
                     style = MaterialTheme.typography.bodySmall,
                     textDecoration = TextDecoration.LineThrough,
                     color = style.text2,
@@ -1501,7 +1591,7 @@ private fun CairSunkenRowDone(entry: TimelineBlockEntry) {
                 )
             }
             Text(
-                text = "${entry.startTime}–${entry.endTime}",
+                text = item.derived.timeRangeLabel,
                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
                 color = style.text2
             )
@@ -1510,8 +1600,8 @@ private fun CairSunkenRowDone(entry: TimelineBlockEntry) {
 }
 
 @Composable
-private fun UnscheduledTaskRow(
-    task: ConnectedTask,
+private fun UnscheduledAgendaRow(
+    item: UnscheduledAgendaItem,
     onScheduleNextFree: () -> Unit,
     onToggleComplete: () -> Unit
 ) {
@@ -1524,27 +1614,44 @@ private fun UnscheduledTaskRow(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Checkbox(
-                    checked = task.completed,
-                    onCheckedChange = { onToggleComplete() },
-                    colors = CheckboxDefaults.colors(
-                        checkedColor = style.primary,
-                        checkmarkColor = style.onPrimary,
-                        uncheckedColor = style.lineStrong
-                    )
-                )
-                Column {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(style.smallCorner))
+                        .background(if (item.block.completed) style.primary else style.surface)
+                        .clickable { onToggleComplete() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (item.block.completed) {
+                        Icon(
+                            CairnIcons.Check,
+                            contentDescription = "Completed",
+                            tint = style.onPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(style.surfaceSunken)
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = task.title,
+                        text = item.block.title,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (task.completed) style.text2 else style.text,
-                        textDecoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None
+                        color = if (item.block.completed) style.text2 else style.text,
+                        textDecoration = if (item.block.completed) TextDecoration.LineThrough else TextDecoration.None,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${task.estimatedMinutes}m",
+                        text = "${item.derived.durationMinutes}m · Flexible",
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
                         color = style.text2
                     )
@@ -1564,7 +1671,7 @@ private fun UnscheduledTaskRow(
 
 @Composable
 private fun HabitChecklistRow(
-    habit: HabitNode,
+    habit: NodeItem,
     currentCount: Int,
     onToggle: () -> Unit,
     onIncrement: (Int) -> Unit
@@ -1657,11 +1764,12 @@ private fun HabitChecklistRow(
 
 @Composable
 private fun PillarSnapshotRow(
-    pillar: HeroPillar,
+    pillar: NodeItem,
+    progressPercent: Int,
     onClick: () -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
-    val pct = pillar.pct.coerceIn(0, 100)
+    val pct = progressPercent.coerceIn(0, 100)
     CairnSunkenBox(
         modifier = Modifier
             .clip(RoundedCornerShape(style.controlCorner))

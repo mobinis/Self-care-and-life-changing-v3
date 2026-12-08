@@ -6,36 +6,22 @@ import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -57,6 +45,15 @@ import com.selfcarehero.nativeapp.alarms.AlarmChannelManager
 import com.selfcarehero.nativeapp.alarms.AlarmHealthReport
 import com.selfcarehero.nativeapp.alarms.NativeAlarmScheduler
 import com.selfcarehero.nativeapp.data.AlarmEventEntity
+import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnIcons
+import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
+import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
+import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
@@ -72,6 +69,7 @@ fun AlarmHealthCheckSection(
     onTriggerQuickTest: (delaySeconds: Int, hardMode: Boolean) -> Unit,
     onToast: (String) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
     var testCountdownSec by remember { mutableIntStateOf(0) }
@@ -94,206 +92,226 @@ fun AlarmHealthCheckSection(
     }
 
     val scoreRatio = (health.passedChecksCount.toFloat() / health.totalChecksCount.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val accentStatusColor = if (health.allCriticalReady) style.ok else style.danger
 
     // 1. Readiness Overview & 10-Second Live Test Card
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = if (health.allCriticalReady) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-        else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
-        border = BorderStroke(
-            1.dp,
-            if (health.allCriticalReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-        )
+    CairnCard(
+        color = if (health.allCriticalReady) style.surface else style.dangerSoft,
+        borderColor = if (health.allCriticalReady) style.ok else style.danger
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(
-                        imageVector = if (health.allCriticalReady) Icons.Default.Security else Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = if (health.allCriticalReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                Icon(
+                    imageVector = if (health.allCriticalReady) CairnIcons.Shield else CairnIcons.AlertTriangle,
+                    contentDescription = null,
+                    tint = accentStatusColor,
+                    modifier = Modifier.size(20.dp)
+                )
+                Column {
+                    Text(
+                        text = if (health.allCriticalReady) "ALARM HEALTH READY" else "ACTION NEEDED FOR RELIABLE ALARMS",
+                        style = CairnSectionKicker,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentStatusColor,
+                        modifier = Modifier.semantics { heading() }
                     )
-                    Column {
-                        Text(
-                            text = if (health.allCriticalReady) "ALARM HEALTH READY" else "ACTION NEEDED FOR RELIABLE ALARMS",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (health.allCriticalReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                        )
-                        Text(
-                            text = "${health.passedChecksCount}/${health.totalChecksCount} reliability checks passing",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-                OutlinedButton(
-                    onClick = {
-                        onRefresh()
-                        onToast("Alarm health refreshed")
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Recheck", fontSize = 11.sp)
+                    Text(
+                        text = "${health.passedChecksCount}/${health.totalChecksCount} reliability checks passing",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
+                    )
                 }
             }
+            CairnSecondaryButton(
+                onClick = {
+                    onRefresh()
+                    onToast("Alarm health refreshed")
+                },
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Icon(CairnIcons.RefreshCw, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Recheck", fontSize = 11.sp)
+            }
+        }
 
-            LinearProgressIndicator(
-                progress = { scoreRatio },
-                modifier = Modifier.fillMaxWidth()
+        LinearProgressIndicator(
+            progress = { scoreRatio },
+            modifier = Modifier.fillMaxWidth(),
+            color = if (health.allCriticalReady) style.ok else style.ember,
+            trackColor = style.lineStrong
+        )
+
+        // Live Schedule Telemetry Strip
+        CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+            val nextStr = health.nextAlarmAtMs?.let { ms ->
+                "${formatEpochShort(ms)} (${health.nextAlarmTitle ?: "Scheduled"})"
+            } ?: "None queued in AlarmManager"
+            Text(
+                text = "• Active queued schedules: ${health.scheduledCount} (${health.lastScheduleMode})",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                fontWeight = FontWeight.SemiBold,
+                color = style.text
             )
+            Text(
+                text = "• Next system AlarmClock: $nextStr",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                color = style.text2
+            )
+            if (health.lastRescheduledAtMs > 0L) {
+                Text(
+                    text = "• Last rescheduled: ${formatEpochShort(health.lastRescheduledAtMs)}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                    color = style.text2
+                )
+            }
+            if (health.lastFiredAtMs > 0L) {
+                Text(
+                    text = "• Last fired: ${formatEpochShort(health.lastFiredAtMs)} — ${health.lastFiredTitle ?: "OK"}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                    color = style.text2
+                )
+            }
+            Text(
+                text = "• Last alarm result: ${health.lastResultSummary}",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                fontWeight = FontWeight.SemiBold,
+                color = style.emberText
+            )
+        }
 
-            // Live Schedule Telemetry Strip
-            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    val nextStr = health.nextAlarmAtMs?.let { ms ->
-                        "${formatEpochShort(ms)} (${health.nextAlarmTitle ?: "Scheduled"})"
-                    } ?: "None queued in AlarmManager"
-                    Text("• Active queued schedules: ${health.scheduledCount} (${health.lastScheduleMode})", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
-                    Text("• Next system AlarmClock: $nextStr", style = MaterialTheme.typography.labelSmall)
-                    if (health.lastRescheduledAtMs > 0L) {
-                        Text("• Last rescheduled: ${formatEpochShort(health.lastRescheduledAtMs)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (health.lastFiredAtMs > 0L) {
-                        Text("• Last fired: ${formatEpochShort(health.lastFiredAtMs)} — ${health.lastFiredTitle ?: "OK"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text(
-                        text = "• Last alarm result: ${health.lastResultSummary}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
+        HorizontalDivider(color = style.line)
 
-            HorizontalDivider()
-
-            Text("LIVE PHONE VERIFICATION", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-            val preflightWarnings = buildList {
-                if (!health.permissions.exactAlarmGranted) {
-                    add("Exact Alarms denied -> 10s test falls back to delayed inexact timing.")
-                }
-                if (!health.permissions.notificationsGranted || !health.notificationsEnabledInSystem) {
-                    add("Notifications disabled -> test alerts cannot be displayed.")
-                }
-                if (!health.permissions.fullScreenIntentGranted) {
-                    add("Full-Screen Alerts denied -> lockscreen test posts banner only.")
-                }
-                if (health.isAlarmVolumeZero) {
-                    add("Alarm Volume is 0 -> hard alarm will vibrate/flash silently.")
-                }
+        Text(
+            text = "LIVE PHONE VERIFICATION",
+            style = CairnSectionKicker,
+            fontWeight = FontWeight.SemiBold,
+            color = style.text2
+        )
+        val preflightWarnings = buildList {
+            if (!health.permissions.exactAlarmGranted) {
+                add("Exact Alarms denied -> 10s test falls back to delayed inexact timing.")
             }
-            if (preflightWarnings.isNotEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
-                ) {
-                    Text(
-                        text = preflightWarnings.joinToString("\n• ", prefix = "• "),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp)
-                    )
-                }
+            if (!health.permissions.notificationsGranted || !health.notificationsEnabledInSystem) {
+                add("Notifications disabled -> test alerts cannot be displayed.")
             }
-            if (testCountdownSec > 0) {
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                    Text(
-                        text = "⏳ $testModeLabel firing in ${testCountdownSec}s — lock your phone screen now or swipe app away to test!",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp)
-                    )
-                }
+            if (!health.permissions.fullScreenIntentGranted) {
+                add("Full-Screen Alerts denied -> lockscreen test posts banner only.")
             }
-            Button(
-                onClick = {
-                    testModeLabel = "Hard Lockscreen Test Alarm"
-                    testCountdownSec = 10
-                    onTriggerQuickTest(10, true)
-                },
-                modifier = Modifier.fillMaxWidth()
+            if (health.isAlarmVolumeZero) {
+                add("Alarm Volume is 0 -> hard alarm will vibrate/flash silently.")
+            }
+        }
+        if (preflightWarnings.isNotEmpty()) {
+            CairnCard(
+                color = style.dangerSoft,
+                borderColor = style.danger.copy(alpha = 0.6f),
+                cornerRadius = style.controlCorner,
+                contentPadding = PaddingValues(10.dp)
             ) {
-                Icon(Icons.Default.Alarm, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Test alarm in 10 seconds", fontWeight = FontWeight.Bold)
+                Text(
+                    text = preflightWarnings.joinToString("\n• ", prefix = "• "),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.danger
+                )
             }
-            OutlinedButton(
-                onClick = {
-                    testModeLabel = "10s Normal Reminder"
-                    testCountdownSec = 10
-                    onTriggerQuickTest(10, false)
-                },
-                modifier = Modifier.fillMaxWidth()
+        }
+        if (testCountdownSec > 0) {
+            CairnCard(
+                color = style.emberSoft,
+                borderColor = style.ember.copy(alpha = 0.45f),
+                cornerRadius = style.controlCorner,
+                contentPadding = PaddingValues(10.dp)
             ) {
-                Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
+                Text(
+                    text = "$testModeLabel firing in ${testCountdownSec}s — lock your phone screen now or swipe app away to test!",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = CairnMonoFamily),
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.emberText
+                )
+            }
+        }
+        CairnPrimaryButton(
+            onClick = {
+                testModeLabel = "Hard Lockscreen Test Alarm"
+                testCountdownSec = 10
+                onTriggerQuickTest(10, true)
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(CairnIcons.Clock, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Test alarm in 10 seconds", fontWeight = FontWeight.SemiBold)
+        }
+        CairnSecondaryButton(
+            onClick = {
+                testModeLabel = "10s Normal Reminder"
+                testCountdownSec = 10
+                onTriggerQuickTest(10, false)
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(CairnIcons.Bell, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Test notification reminder in 10 seconds")
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            CairnSecondaryButton(
+                onClick = {
+                    val logText = onBuildDiagnosticLog()
+                    clipboardManager.setText(AnnotatedString(logText))
+                    onToast("Copied non-PII diagnostic log (${alarmEvents.size} events)")
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(CairnIcons.Copy, contentDescription = "Copy Log", modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Test notification reminder in 10 seconds")
+                Text("Copy Log", fontSize = 12.sp)
             }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = {
-                        val logText = onBuildDiagnosticLog()
-                        clipboardManager.setText(AnnotatedString(logText))
-                        onToast("📋 Copied non-PII diagnostic log (${alarmEvents.size} events)")
-                    },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy Log", modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Copy Log", fontSize = 12.sp)
-                }
-                OutlinedButton(
-                    onClick = { showEventHistory = !showEventHistory },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(if (showEventHistory) "Hide Events" else "Events (${alarmEvents.size})", fontSize = 12.sp)
-                }
+            CairnSecondaryButton(
+                onClick = { showEventHistory = !showEventHistory },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(if (showEventHistory) "Hide Events" else "Events (${alarmEvents.size})", fontSize = 12.sp)
             }
+        }
 
-            if (showEventHistory) {
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text("ALARM DIAGNOSTIC EVENTS (ZERO PERSONAL TEXT)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                        if (alarmEvents.isEmpty()) {
-                            Text("No events recorded yet.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else {
-                            alarmEvents.take(20).forEach { ev ->
-                                Text(
-                                    text = "${formatEpochShort(ev.timestampMs)} • ${ev.eventType} • ${ev.alarmId}${if (ev.detail.isNotBlank()) " (${ev.detail})" else ""}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (ev.eventType == "error" || ev.eventType == "missed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+        if (showEventHistory) {
+            CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                Text(
+                    text = "ALARM DIAGNOSTIC EVENTS (ZERO PERSONAL TEXT)",
+                    style = CairnSectionKicker,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text2
+                )
+                if (alarmEvents.isEmpty()) {
+                    Text(
+                        text = "No events recorded yet.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                } else {
+                    alarmEvents.take(20).forEach { ev ->
+                        Text(
+                            text = "${formatEpochShort(ev.timestampMs)} • ${ev.eventType} • ${ev.alarmId}${if (ev.detail.isNotBlank()) " (${ev.detail})" else ""}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                            color = if (ev.eventType == "error" || ev.eventType == "missed") style.danger else style.text2
+                        )
                     }
                 }
             }
@@ -463,9 +481,9 @@ fun AlarmHealthCheckSection(
             onFix = { launchSafeSettings(context, scheduler.buildAppDetailsSettingsIntent(), scheduler) }
         )
 
-        OutlinedButton(
+        CairnSecondaryButton(
             onClick = { showOemGuideModal = true },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Text("Phone Battery Survival Guide (7 Brands + DND Rules)")
         }
@@ -473,19 +491,27 @@ fun AlarmHealthCheckSection(
 
     if (showOemGuideModal) {
         Dialog(onDismissRequest = { showOemGuideModal = false }) {
-            Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface) {
+            CairnCard(
+                color = style.surface,
+                borderColor = style.lineStrong,
+                modifier = Modifier.imePadding()
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Phone Settings That Stop Alarms (7 Brands)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        "Reference summary adapted from dontkillmyapp.com & Android OS alarm rules. Pick your phone brand below and set App Battery to Unrestricted.",
+                        text = "Phone Settings That Stop Alarms (7 Brands)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
+                    )
+                    Text(
+                        text = "Reference summary adapted from dontkillmyapp.com & Android OS alarm rules. Pick your phone brand below and set App Battery to Unrestricted.",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = style.text2
                     )
 
                     listOf(
@@ -500,25 +526,38 @@ fun AlarmHealthCheckSection(
                         "Do Not Disturb & Reminder Strength" to "Android normally lets real Clock/Alarm channels ring during DND while silencing normal reminders. Toggle 'Alarm' ON for critical Quick Alerts or choose Hard Lockscreen mode, and enable 'Override Do Not Disturb' on Hard Lockscreen Alarms channel.",
                         "Force Stop vs Swiping App Away" to "Swiping an app out of Recents preserves scheduled AlarmManager alarms. Using 'Force stop' in App Info stops all receivers & alarms until you manually open the app again."
                     ).forEach { (brand, steps) ->
-                        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                            Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(brand, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                                Text(steps, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                        CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                            Text(
+                                text = brand,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text
+                            )
+                            Text(
+                                text = steps,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text2
+                            )
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        CairnSecondaryButton(
                             onClick = { launchSafeSettings(context, scheduler.buildAppDetailsSettingsIntent(), scheduler) },
                             modifier = Modifier.weight(1f)
                         ) { Text("App Info", fontSize = 11.sp) }
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = { launchSafeSettings(context, scheduler.buildBatteryOptimizationSettingsIntent(), scheduler) },
                             modifier = Modifier.weight(1f)
                         ) { Text("Battery", fontSize = 11.sp) }
                     }
-                    Button(onClick = { showOemGuideModal = false }, modifier = Modifier.fillMaxWidth()) {
+                    CairnPrimaryButton(
+                        onClick = { showOemGuideModal = false },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Text("Close Guide")
                     }
                 }
@@ -535,18 +574,18 @@ private fun HealthCheckRow(
     fixLabel: String,
     onFix: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = if (healthy) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
-        border = BorderStroke(
-            1.dp,
-            if (healthy) MaterialTheme.colorScheme.outline.copy(alpha = 0.4f) else MaterialTheme.colorScheme.error.copy(alpha = 0.6f)
-        )
+    val style = LocalSanctuaryStyle.current
+    val statusColor = if (healthy) style.ok else style.danger
+    val statusBg = if (healthy) style.okSoft else style.dangerSoft
+
+    CairnCard(
+        color = if (healthy) style.surfaceSunken else style.dangerSoft,
+        borderColor = if (healthy) style.line else style.danger.copy(alpha = 0.55f),
+        cornerRadius = style.controlCorner,
+        contentPadding = PaddingValues(10.dp)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(10.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -558,46 +597,45 @@ private fun HealthCheckRow(
                     .padding(end = 8.dp)
             ) {
                 Icon(
-                    imageVector = if (healthy) Icons.Default.CheckCircle else Icons.Default.Warning,
+                    imageVector = if (healthy) CairnIcons.CheckCircle2 else CairnIcons.AlertTriangle,
                     contentDescription = null,
-                    tint = if (healthy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    tint = statusColor,
                     modifier = Modifier
                         .padding(top = 2.dp)
                         .size(18.dp)
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = if (healthy) "READY" else "FIX NEEDED",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (healthy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                        )
-                        Text(title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    CairnTagBadge(
+                        text = if (healthy) "READY" else "FIX NEEDED",
+                        tint = statusColor,
+                        background = statusBg,
+                        border = statusColor.copy(alpha = 0.35f)
+                    )
                     Text(
-                        detail,
+                        text = title,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
+                    )
+                    Text(
+                        text = detail,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (healthy) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                        color = if (healthy) style.text2 else style.danger
                     )
                 }
             }
             if (healthy) {
-                OutlinedButton(
+                CairnSecondaryButton(
                     onClick = onFix,
-                    modifier = Modifier.heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text("Inspect", fontSize = 11.sp)
                 }
             } else {
-                Button(
+                CairnPrimaryButton(
                     onClick = onFix,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    containerColor = style.danger,
+                    contentColor = style.onPrimary,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(fixLabel, fontSize = 11.sp)

@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
-import com.selfcarehero.nativeapp.domain.RoutineTemplate
+import com.selfcarehero.nativeapp.domain.RoutineFlow
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
@@ -603,9 +603,9 @@ fun BreathPacerDialog(
 
 @Composable
 fun RoutinePlayerDialog(
-    routine: RoutineTemplate,
+    routine: RoutineFlow,
     onDismiss: () -> Unit,
-    onComplete: (Int) -> Unit
+    onComplete: () -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
     var stepIndex by remember { mutableIntStateOf(0) }
@@ -640,7 +640,11 @@ fun RoutinePlayerDialog(
                     color = style.text
                 )
                 Text(
-                    text = "Step ${stepIndex + 1} of ${routine.steps.size}",
+                    text = if (routine.steps.isNotEmpty()) {
+                        "Step ${stepIndex + 1} of ${routine.steps.size}"
+                    } else {
+                        "Ready to complete"
+                    },
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
                     color = style.emberText
                 )
@@ -653,14 +657,14 @@ fun RoutinePlayerDialog(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = step?.title ?: "Complete",
+                            text = step?.name ?: "Complete",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center,
                             color = style.text
                         )
                         Text(
-                            text = step?.instruction ?: "",
+                            text = step?.guidanceNote ?: routine.description,
                             style = MaterialTheme.typography.bodySmall,
                             textAlign = TextAlign.Center,
                             color = style.text2
@@ -683,13 +687,13 @@ fun RoutinePlayerDialog(
                             if (stepIndex + 1 < routine.steps.size) {
                                 stepIndex++
                             } else {
-                                onComplete(routine.xpBonus)
+                                onComplete()
                             }
                         },
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(
-                            if (stepIndex + 1 < routine.steps.size) "Next Step" else "Finish (+${routine.xpBonus} XP)",
+                            if (stepIndex + 1 < routine.steps.size) "Next Step" else "Finish (+30 XP)",
                             style = MaterialTheme.typography.labelLarge
                         )
                     }

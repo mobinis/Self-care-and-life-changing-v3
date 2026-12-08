@@ -3,6 +3,7 @@ package com.selfcarehero.nativeapp.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
@@ -25,50 +26,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Redo
-import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.Upload
-import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -84,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -96,7 +62,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -134,6 +99,17 @@ import com.selfcarehero.nativeapp.plugins.PreExportGateReport
 import com.selfcarehero.nativeapp.plugins.SearchQueryOptions
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnIcons
+import com.selfcarehero.nativeapp.ui.components.CairnKickerHeader
+import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.components.CairnSwitch
+import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
+import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -145,6 +121,7 @@ fun PluginsManagerScreen(
     onOpenVisualEditor: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val style = LocalSanctuaryStyle.current
     val registry by viewModel.pluginRegistry.collectAsState()
     val orphanedData by viewModel.orphanedPluginData.collectAsState()
     val pendingReport by viewModel.pendingStagedPluginReport.collectAsState()
@@ -177,130 +154,117 @@ fun PluginsManagerScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
+            .background(style.bg)
             .imePadding(),
         contentPadding = PaddingValues(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
         item {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+            CairnCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Offline Plugin & Add-On Studio",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.semantics { heading() }
-                            )
-                            Text(
-                                text = "API v${hostProfile.pluginApiVersion} • Host v${hostProfile.hostVersionName} (${hostProfile.hostVersionCode}) • Declarative schema only",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.Default.Extension,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Offline Plugin & Add-On Studio",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        Text(
+                            text = "API v${hostProfile.pluginApiVersion} • Host v${hostProfile.hostVersionName} (${hostProfile.hostVersionCode}) • Declarative schema only",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2
                         )
                     }
+                    CairnSunkenBox(
+                        cornerRadius = style.controlCorner,
+                        contentPadding = PaddingValues(9.dp),
+                        modifier = Modifier.width(40.dp)
+                    ) {
+                        Icon(
+                            imageVector = CairnIcons.Puzzle,
+                            contentDescription = null,
+                            tint = style.emberText,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
 
+                CairnSunkenBox(
+                    borderColor = style.ember.copy(alpha = 0.3f),
+                    contentPadding = PaddingValues(10.dp)
+                ) {
                     Text(
                         text = "Protected boundaries enforced: zero code execution, zero WebView, zero internet permissions, zero alarm or Room table mutations.",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
+                        color = style.emberText
                     )
+                }
 
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = onOpenVisualEditor,
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Visual Drag & Drop Builder")
-                        }
-                        OutlinedButton(
-                            onClick = { viewModel.loadBundledSamplePlugin() },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Load Sample .bloomplugin")
-                        }
-                        OutlinedButton(
-                            onClick = { openZipLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Import .bloomplugin")
-                        }
-                        OutlinedButton(
-                            onClick = { openFolderLauncher.launch(null) },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Import Folder")
-                        }
-                        OutlinedButton(
-                            onClick = { viewModel.prepareExportContextPreview() },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Export Context")
-                        }
-                        OutlinedButton(
-                            onClick = { showImportAiDraftDialog = true },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Import AI Draft")
-                        }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CairnPrimaryButton(onClick = onOpenVisualEditor) {
+                        Icon(CairnIcons.Edit3, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Visual Drag & Drop Builder")
                     }
-
-                    HorizontalDivider()
-                    Text(
-                        text = "Bundled Offline Reference Hubs (Tier 1 & Tier 2 — zero AI, zero network):",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    CairnSecondaryButton(onClick = { viewModel.loadBundledSamplePlugin() }) {
+                        Icon(CairnIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Load Sample .bloomplugin")
+                    }
+                    CairnSecondaryButton(
+                        onClick = { openZipLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
                     ) {
-                        listOf(
-                            "psycho-cybernetics.bloomplugin" to "Psycho-Cybernetics (T2)",
-                            "second-brain.bloomplugin" to "Second Brain Notes (T2)",
-                            "journal-hub.bloomplugin" to "Journal Hub (T2)"
-                        ).forEach { (assetName, label) ->
-                            OutlinedButton(
-                                onClick = { viewModel.loadBundledSamplePlugin(assetName) },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(label, fontSize = 12.sp)
-                            }
+                        Icon(CairnIcons.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Import .bloomplugin")
+                    }
+                    CairnSecondaryButton(onClick = { openFolderLauncher.launch(null) }) {
+                        Icon(CairnIcons.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Import Folder")
+                    }
+                    CairnSecondaryButton(onClick = { viewModel.prepareExportContextPreview() }) {
+                        Icon(CairnIcons.FileText, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Export Context")
+                    }
+                    CairnSecondaryButton(onClick = { showImportAiDraftDialog = true }) {
+                        Icon(CairnIcons.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Import AI Draft")
+                    }
+                }
+
+                HorizontalDivider(color = style.line)
+                Text(
+                    text = "Bundled Offline Reference Hubs (Tier 1 & Tier 2 — zero AI, zero network):",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        "psycho-cybernetics.bloomplugin" to "Psycho-Cybernetics (T2)",
+                        "second-brain.bloomplugin" to "Second Brain Notes (T2)",
+                        "journal-hub.bloomplugin" to "Journal Hub (T2)"
+                    ).forEach { (assetName, label) ->
+                        CairnSecondaryButton(onClick = { viewModel.loadBundledSamplePlugin(assetName) }) {
+                            Icon(CairnIcons.Download, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(label, style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -316,18 +280,13 @@ fun PluginsManagerScreen(
                         manifest?.requestedCapabilities?.forEach { put(it, true) }
                     }
                 }
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = if (report.valid) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
-                    border = BorderStroke(
-                        1.dp,
-                        if (report.valid) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
-                    )
+                CairnCard(
+                    color = if (report.valid) style.surface else style.dangerSoft,
+                    borderColor = if (report.valid) style.ember.copy(alpha = 0.5f) else style.danger.copy(alpha = 0.6f)
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp)
                             .semantics { liveRegion = LiveRegionMode.Polite },
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -339,25 +298,32 @@ fun PluginsManagerScreen(
                             },
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
+                            color = if (report.valid) style.text else style.danger,
                             modifier = Modifier.semantics { heading() }
                         )
 
                         if (report.isDevelopmentWarningRequired) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            CairnSunkenBox(
+                                borderColor = style.warn.copy(alpha = 0.45f),
+                                contentPadding = PaddingValues(10.dp)
                             ) {
-                                Icon(
-                                    Icons.Default.WarningAmber,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = "Local unsigned development package — verify requested permissions carefully before activating.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        CairnIcons.AlertTriangle,
+                                        contentDescription = null,
+                                        tint = style.warn,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Local unsigned development package — verify requested permissions carefully before activating.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.text
+                                    )
+                                }
                             }
                         }
 
@@ -366,27 +332,30 @@ fun PluginsManagerScreen(
                                 Text(
                                     text = "• [${issue.code}] ${issue.message}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error
+                                    color = style.danger
                                 )
                             }
-                            OutlinedButton(
+                            CairnSecondaryButton(
                                 onClick = { viewModel.dismissStagedPlugin() },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                modifier = Modifier.fillMaxWidth()
                             ) { Text("Dismiss Rejected Package") }
                         } else if (manifest != null) {
                             Text(
                                 text = "Data effect: ${report.dataEffectSummary}",
-                                style = MaterialTheme.typography.bodySmall
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text2
                             )
                             Text(
                                 text = "Permissions (deny-by-default — approve what you trust):",
                                 style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text
                             )
                             if (manifest.requestedCapabilities.isEmpty()) {
                                 Text(
                                     text = "None requested (display-only declarative layout).",
-                                    style = MaterialTheme.typography.bodySmall
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = style.text2
                                 )
                             } else {
                                 manifest.requestedCapabilities.forEach { capId ->
@@ -396,16 +365,32 @@ fun PluginsManagerScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .heightIn(min = 48.dp)
-                                            .clickable(role = Role.Checkbox) { selectedCaps[capId] = !checked },
+                                            .clip(RoundedCornerShape(style.smallCorner))
+                                            .clickable(role = Role.Checkbox) { selectedCaps[capId] = !checked }
+                                            .padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Checkbox(
                                             checked = checked,
-                                            onCheckedChange = { selectedCaps[capId] = it }
+                                            onCheckedChange = { selectedCaps[capId] = it },
+                                            colors = CheckboxDefaults.colors(
+                                                checkedColor = style.ember,
+                                                uncheckedColor = style.text2,
+                                                checkmarkColor = style.onEmber
+                                            )
                                         )
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text(cap?.title ?: capId, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                                            Text(cap?.description ?: "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(
+                                                cap?.title ?: capId,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = style.text
+                                            )
+                                            Text(
+                                                cap?.description ?: "",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = style.text2
+                                            )
                                         }
                                     }
                                 }
@@ -414,71 +399,64 @@ fun PluginsManagerScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Button(
+                                CairnPrimaryButton(
                                     onClick = {
                                         val granted = selectedCaps.filterValues { it }.keys.toList()
                                         viewModel.approveAndActivateStagedPlugin(granted, enableImmediately = true)
                                     },
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    modifier = Modifier.weight(1f)
                                 ) { Text("Approve & Enable") }
-                                OutlinedButton(
+                                CairnSecondaryButton(
                                     onClick = {
                                         val granted = selectedCaps.filterValues { it }.keys.toList()
                                         viewModel.approveAndActivateStagedPlugin(granted, enableImmediately = false)
                                     },
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    modifier = Modifier.weight(1f)
                                 ) { Text("Install Off") }
                             }
-                            OutlinedButton(
+                            CairnSecondaryButton(
                                 onClick = { viewModel.dismissStagedPlugin() },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                modifier = Modifier.fillMaxWidth()
                             ) { Text("Cancel Stage") }
 
                             pendingRelink?.takeIf { it.first.pluginId == manifest.pluginId }?.let { (orphan, relink) ->
-                                HorizontalDivider()
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = if (relink.allowed) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (relink.allowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                                    )
+                                HorizontalDivider(color = style.line)
+                                CairnSunkenBox(
+                                    borderColor = if (relink.allowed) style.ok.copy(alpha = 0.55f) else style.danger.copy(alpha = 0.55f)
                                 ) {
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
+                                    Text(
+                                        text = if (relink.allowed) "Preserved Orphaned Data Ready to Re-link" else "Re-link Blocked by Validation Policy",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (relink.allowed) style.ok else style.danger
+                                    )
+                                    Text(
+                                        text = "Records: ${relink.recordCount} • Old Schema: v${relink.oldSchemaVersion} -> New: v${relink.newSchemaVersion} • Old SHA: ${relink.oldPackageFingerprint.take(12).ifBlank { "none" }} -> New: ${relink.newPackageFingerprint.take(12)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontFamily = CairnMonoFamily,
+                                        color = style.text2
+                                    )
+                                    relink.warnings.forEach { w ->
                                         Text(
-                                            text = if (relink.allowed) "Preserved Orphaned Data Ready to Re-link" else "Re-link Blocked by Validation Policy",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold
+                                            text = "Notice: $w",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = style.warn
                                         )
+                                    }
+                                    if (!relink.allowed) {
                                         Text(
-                                            text = "Records: ${relink.recordCount} • Old Schema: v${relink.oldSchemaVersion} -> New: v${relink.newSchemaVersion} • Old SHA: ${relink.oldPackageFingerprint.take(12).ifBlank { "none" }} -> New: ${relink.newPackageFingerprint.take(12)}",
-                                            style = MaterialTheme.typography.labelSmall
+                                            text = relink.blockReason ?: "Replacement package cannot re-link preserved data.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = style.danger
                                         )
-                                        relink.warnings.forEach { w ->
-                                            Text(
-                                                text = "Notice: $w",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.secondary
-                                            )
-                                        }
-                                        if (!relink.allowed) {
-                                            Text(
-                                                text = relink.blockReason ?: "Replacement package cannot re-link preserved data.",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.error
-                                            )
-                                        } else {
-                                            Button(
-                                                onClick = {
-                                                    val granted = selectedCaps.filterValues { it }.keys.toList()
-                                                    viewModel.confirmAndExecuteRelink(orphan, granted, enableImmediately = true)
-                                                },
-                                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                            ) { Text("Confirm Re-link & Enable (${orphan.recordCount} records)") }
-                                        }
+                                    } else {
+                                        CairnPrimaryButton(
+                                            onClick = {
+                                                val granted = selectedCaps.filterValues { it }.keys.toList()
+                                                viewModel.confirmAndExecuteRelink(orphan, granted, enableImmediately = true)
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text("Confirm Re-link & Enable (${orphan.recordCount} records)") }
                                     }
                                 }
                             }
@@ -495,89 +473,73 @@ fun PluginsManagerScreen(
                     Text(
                         text = "These isolated plugin-owned records were preserved when a plugin was uninstalled or went missing.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = style.text2
                     )
                     orphanedData.forEach { orphan ->
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
+                        CairnSunkenBox(
+                            borderColor = style.warn.copy(alpha = 0.45f),
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            Text(
+                                text = "${orphan.displayName} (${orphan.pluginId})",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text
+                            )
+                            Text(
+                                text = "Records: ${orphan.recordCount} • Schema v${orphan.dataSchemaVersion} • Size: ${orphan.byteSize} B • Fingerprint: ${orphan.packageFingerprint.take(12).ifBlank { "unknown" }}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = CairnMonoFamily,
+                                color = style.text2
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text(
-                                    text = "${orphan.displayName} (${orphan.pluginId})",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = "Records: ${orphan.recordCount} • Schema v${orphan.dataSchemaVersion} • Size: ${orphan.byteSize} B • Fingerprint: ${orphan.packageFingerprint.take(12).ifBlank { "unknown" }}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            viewModel.exportOrphanedPluginDataToPreview(orphan.pluginId, orphan.installationId)
-                                        },
-                                        modifier = Modifier.heightIn(min = 48.dp)
-                                    ) { Text("Export JSON") }
-                                    OutlinedButton(
-                                        onClick = {
-                                            openZipLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
-                                            viewModel.showToast("Select replacement package to validate re-link compatibility")
-                                        },
-                                        modifier = Modifier.heightIn(min = 48.dp)
-                                    ) { Text("Re-link Plugin") }
-                                    OutlinedButton(
-                                        onClick = { orphanDeleteConfirmTarget = orphan },
-                                        modifier = Modifier.heightIn(min = 48.dp)
-                                    ) {
-                                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Delete Plugin Data")
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        viewModel.exportOrphanedPluginDataToPreview(orphan.pluginId, orphan.installationId)
                                     }
+                                ) { Text("Export JSON") }
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        openZipLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+                                        viewModel.showToast("Select replacement package to validate re-link compatibility")
+                                    }
+                                ) { Text("Re-link Plugin") }
+                                CairnSecondaryButton(
+                                    onClick = { orphanDeleteConfirmTarget = orphan }
+                                ) {
+                                    Icon(CairnIcons.Trash2, contentDescription = null, modifier = Modifier.size(16.dp), tint = style.danger)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Delete Plugin Data", color = style.danger)
                                 }
                             }
                         }
                     }
 
                     orphanDeleteConfirmTarget?.let { target ->
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = "Permanently delete ${target.recordCount} preserved record(s) for ${target.pluginId}?",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    Button(
-                                        onClick = {
-                                            viewModel.deleteOrphanedPluginDataConfirmed(target.pluginId, target.installationId)
-                                            orphanDeleteConfirmTarget = null
-                                        },
-                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                    ) { Text("Confirm Delete") }
-                                    OutlinedButton(
-                                        onClick = { orphanDeleteConfirmTarget = null },
-                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                    ) { Text("Cancel") }
-                                }
+                        CairnSunkenBox(borderColor = style.danger.copy(alpha = 0.6f)) {
+                            Text(
+                                text = "Permanently delete ${target.recordCount} preserved record(s) for ${target.pluginId}?",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = style.danger
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                CairnPrimaryButton(
+                                    onClick = {
+                                        viewModel.deleteOrphanedPluginDataConfirmed(target.pluginId, target.installationId)
+                                        orphanDeleteConfirmTarget = null
+                                    },
+                                    containerColor = style.danger,
+                                    contentColor = style.onPrimary,
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Confirm Delete") }
+                                CairnSecondaryButton(
+                                    onClick = { orphanDeleteConfirmTarget = null },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Cancel") }
                             }
                         }
                     }
@@ -592,111 +554,94 @@ fun PluginsManagerScreen(
                     Text(
                         text = "No plugins installed yet. Load the bundled sample or create your own in the Visual Builder.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = style.text2
                     )
                 } else {
                     registry.forEach { rec ->
                         val isEnabled = rec.lifecycleState == PluginLifecycleState.ENABLED.id
                         val isQuarantined = rec.lifecycleState == PluginLifecycleState.QUARANTINED.id
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(
-                                1.dp,
-                                if (isQuarantined) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
-                            )
+                        CairnSunkenBox(
+                            borderColor = if (isQuarantined) style.danger else style.lineStrong
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                        Text(
-                                            text = "${rec.displayName} (v${rec.activeVersion})",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Text(
-                                            text = "${rec.pluginId} • Tier ${rec.tier} • State: ${rec.lifecycleState} • ${rec.provenance}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    if (rec.lifecycleState in setOf(
-                                            PluginLifecycleState.ENABLED.id,
-                                            PluginLifecycleState.DISABLED.id,
-                                            PluginLifecycleState.INSTALLED.id
-                                        )
-                                    ) {
-                                        Switch(
-                                            checked = isEnabled,
-                                            onCheckedChange = { viewModel.togglePluginEnabled(rec.pluginId, it) },
-                                            modifier = Modifier.semantics {
-                                                contentDescription = "Toggle ${rec.displayName}"
-                                                stateDescription = if (isEnabled) "Enabled" else "Disabled"
-                                            }
-                                        )
-                                    }
-                                }
-                                Text(rec.description, style = MaterialTheme.typography.bodySmall)
-                                if (!rec.lastError.isNullOrBlank()) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
-                                        text = "Last status: ${rec.lastError}",
+                                        text = "${rec.displayName} (v${rec.activeVersion})",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.text
+                                    )
+                                    Text(
+                                        text = "${rec.pluginId} • Tier ${rec.tier} • State: ${rec.lifecycleState} • ${rec.provenance}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.error
+                                        color = style.text2
                                     )
                                 }
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                if (rec.lifecycleState in setOf(
+                                        PluginLifecycleState.ENABLED.id,
+                                        PluginLifecycleState.DISABLED.id,
+                                        PluginLifecycleState.INSTALLED.id
+                                    )
                                 ) {
-                                    if (isEnabled || rec.lifecycleState == PluginLifecycleState.INSTALLED.id) {
-                                        Button(
-                                            onClick = { onOpenRunner(rec.pluginId) },
-                                            modifier = Modifier.heightIn(min = 48.dp)
-                                        ) {
-                                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("Open")
-                                        }
-                                    }
-                                    if (!rec.previousVersion.isNullOrBlank()) {
-                                        OutlinedButton(
-                                            onClick = { viewModel.rollbackPluginVersion(rec.pluginId) },
-                                            modifier = Modifier.heightIn(min = 48.dp)
-                                        ) {
-                                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("Rollback v${rec.previousVersion}")
-                                        }
-                                    }
-                                    if (isQuarantined) {
-                                        OutlinedButton(
-                                            onClick = { viewModel.recoverQuarantinedPlugin(rec.pluginId) },
-                                            modifier = Modifier.heightIn(min = 48.dp)
-                                        ) {
-                                            Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("Re-validate")
-                                        }
-                                    }
-                                    OutlinedButton(
-                                        onClick = { viewModel.exportPluginDataOnlyToPreview(rec.pluginId) },
-                                        modifier = Modifier.heightIn(min = 48.dp)
-                                    ) { Text("Export Data") }
-                                    OutlinedButton(
-                                        onClick = { uninstallConfirmTarget = rec },
-                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    CairnSwitch(
+                                        checked = isEnabled,
+                                        onCheckedChange = { viewModel.togglePluginEnabled(rec.pluginId, it) },
+                                        contentDescriptionLabel = "Toggle ${rec.displayName}"
+                                    )
+                                }
+                            }
+                            Text(rec.description, style = MaterialTheme.typography.bodySmall, color = style.text2)
+                            if (!rec.lastError.isNullOrBlank()) {
+                                Text(
+                                    text = "Last status: ${rec.lastError}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.danger
+                                )
+                            }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (isEnabled || rec.lifecycleState == PluginLifecycleState.INSTALLED.id) {
+                                    CairnPrimaryButton(
+                                        onClick = { onOpenRunner(rec.pluginId) }
                                     ) {
-                                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
+                                        Icon(CairnIcons.Play, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(4.dp))
-                                        Text("Uninstall")
+                                        Text("Open")
                                     }
+                                }
+                                if (!rec.previousVersion.isNullOrBlank()) {
+                                    CairnSecondaryButton(
+                                        onClick = { viewModel.rollbackPluginVersion(rec.pluginId) }
+                                    ) {
+                                        Icon(CairnIcons.RefreshCw, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Rollback v${rec.previousVersion}")
+                                    }
+                                }
+                                if (isQuarantined) {
+                                    CairnSecondaryButton(
+                                        onClick = { viewModel.recoverQuarantinedPlugin(rec.pluginId) }
+                                    ) {
+                                        Icon(CairnIcons.Shield, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Re-validate")
+                                    }
+                                }
+                                CairnSecondaryButton(
+                                    onClick = { viewModel.exportPluginDataOnlyToPreview(rec.pluginId) }
+                                ) { Text("Export Data") }
+                                CairnSecondaryButton(
+                                    onClick = { uninstallConfirmTarget = rec }
+                                ) {
+                                    Icon(CairnIcons.Trash2, contentDescription = null, modifier = Modifier.size(16.dp), tint = style.danger)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Uninstall", color = style.danger)
                                 }
                             }
                         }
@@ -708,43 +653,43 @@ fun PluginsManagerScreen(
         // Uninstall policy selector
         uninstallConfirmTarget?.let { target ->
             item {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                CairnCard(
+                    color = style.dangerSoft,
+                    borderColor = style.danger.copy(alpha = 0.65f)
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "Uninstall ${target.displayName}?",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Choose whether to preserve isolated plugin data for future reinstall or wipe its namespace completely.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedButton(
-                                onClick = {
-                                    viewModel.uninstallPluginPackage(target.pluginId, wipeData = false)
-                                    uninstallConfirmTarget = null
-                                },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text("Keep Data") }
-                            Button(
-                                onClick = {
-                                    viewModel.uninstallPluginPackage(target.pluginId, wipeData = true)
-                                    uninstallConfirmTarget = null
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text("Wipe Data") }
-                        }
-                        OutlinedButton(
-                            onClick = { uninstallConfirmTarget = null },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        ) { Text("Cancel") }
+                    Text(
+                        text = "Uninstall ${target.displayName}?",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = style.danger
+                    )
+                    Text(
+                        text = "Choose whether to preserve isolated plugin data for future reinstall or wipe its namespace completely.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        CairnSecondaryButton(
+                            onClick = {
+                                viewModel.uninstallPluginPackage(target.pluginId, wipeData = false)
+                                uninstallConfirmTarget = null
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Keep Data") }
+                        CairnPrimaryButton(
+                            onClick = {
+                                viewModel.uninstallPluginPackage(target.pluginId, wipeData = true)
+                                uninstallConfirmTarget = null
+                            },
+                            containerColor = style.danger,
+                            contentColor = style.onPrimary,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Wipe Data") }
                     }
+                    CairnSecondaryButton(
+                        onClick = { uninstallConfirmTarget = null },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Cancel") }
                 }
             }
         }
@@ -753,25 +698,29 @@ fun PluginsManagerScreen(
         item {
             SanctuarySectionCard(title = "PLUGIN-ONLY DATA BACKUP (ISOLATED)") {
                 if (!exportPreview.isNullOrBlank()) {
-                    Text(
-                        text = exportPreview.orEmpty().take(360) + if ((exportPreview?.length ?: 0) > 360) "..." else "",
-                        style = MaterialTheme.typography.labelSmall
-                    )
+                    CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                        Text(
+                            text = exportPreview.orEmpty().take(360) + if ((exportPreview?.length ?: 0) > 360) "..." else "",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = CairnMonoFamily,
+                            color = style.text2
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = {
                                 clipboard.setText(AnnotatedString(exportPreview.orEmpty()))
                                 viewModel.showToast("Plugin backup JSON copied")
                             },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(CairnIcons.Copy, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Copy Export")
                         }
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = { viewModel.clearPluginDataExportPreview() },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            modifier = Modifier.weight(1f)
                         ) { Text("Close") }
                     }
                 }
@@ -786,7 +735,7 @@ fun PluginsManagerScreen(
                     label = { Text("Paste cairn_plugin_data_v1 JSON to restore") },
                     modifier = Modifier.fillMaxWidth()
                 )
-                Button(
+                CairnPrimaryButton(
                     onClick = {
                         if (backupImportText.isBlank()) {
                             backupImportError = "Paste exported plugin data JSON first"
@@ -794,53 +743,44 @@ fun PluginsManagerScreen(
                             viewModel.stagePluginDataImportForPreview(backupImportText)
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    modifier = Modifier.fillMaxWidth()
                 ) { Text("Stage & Preview Data Restore") }
 
                 pendingDataImport?.let { staged ->
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (staged.valid) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
-                        border = BorderStroke(
-                            1.dp,
-                            if (staged.valid) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
-                        )
+                    CairnSunkenBox(
+                        borderColor = if (staged.valid) style.ok.copy(alpha = 0.55f) else style.danger.copy(alpha = 0.6f)
                     ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
+                        Text(
+                            text = if (staged.valid) {
+                                "Staged Backup Ready: ${staged.pluginId} (${staged.incomingRecordCount} records, ${staged.incomingBytes} B, Schema v${staged.schemaVersion})"
+                            } else {
+                                "Staged Backup Rejected"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (staged.valid) style.ok else style.danger
+                        )
+                        staged.issues.filter { it.severity == "error" }.forEach { issue ->
                             Text(
-                                text = if (staged.valid) {
-                                    "Staged Backup Ready: ${staged.pluginId} (${staged.incomingRecordCount} records, ${staged.incomingBytes} B, Schema v${staged.schemaVersion})"
-                                } else {
-                                    "Staged Backup Rejected"
-                                },
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold
+                                text = "• [${issue.code}] ${issue.message}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.danger
                             )
-                            staged.issues.filter { it.severity == "error" }.forEach { issue ->
-                                Text(
-                                    text = "• [${issue.code}] ${issue.message}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.error
-                                )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            if (staged.valid) {
+                                CairnPrimaryButton(
+                                    onClick = {
+                                        viewModel.confirmStagedDataImport()
+                                        backupImportText = ""
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Confirm Restore") }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                if (staged.valid) {
-                                    Button(
-                                        onClick = {
-                                            viewModel.confirmStagedDataImport()
-                                            backupImportText = ""
-                                        },
-                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                    ) { Text("Confirm Restore") }
-                                }
-                                OutlinedButton(
-                                    onClick = { viewModel.dismissStagedDataImport() },
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                ) { Text("Cancel") }
-                            }
+                            CairnSecondaryButton(
+                                onClick = { viewModel.dismissStagedDataImport() },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Cancel") }
                         }
                     }
                 }
@@ -895,6 +835,7 @@ fun PluginDetailScreen(
     onNavigateRoute: (SanctuaryRoute) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val style = LocalSanctuaryStyle.current
     val slotUiState by viewModel.activePluginSlotUiState.collectAsState()
     val bundle = slotUiState.bundle
     val renderResult = slotUiState.renderResult
@@ -903,9 +844,10 @@ fun PluginDetailScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
+            .background(style.bg)
             .imePadding(),
         contentPadding = PaddingValues(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
         if (bundle == null || renderResult == null || slotUiState.phase in setOf(
                 PluginScreenPhase.UNINITIALIZED,
@@ -925,6 +867,7 @@ fun PluginDetailScreen(
                     Text(
                         text = slotUiState.statusMessage,
                         style = MaterialTheme.typography.bodySmall,
+                        color = style.text2,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
                 }
@@ -939,22 +882,23 @@ fun PluginDetailScreen(
                     Text(
                         text = "Slot: ${slotUiState.slotId} • Tier ${bundle.manifest.tier} • ${if (slotUiState.isOffline) "Offline" else "Local"} • Phase: ${slotUiState.phase.id} • Quota: ${slotUiState.quotaUsedBytes}/${slotUiState.quotaLimitBytes} B",
                         style = MaterialTheme.typography.labelSmall,
+                        fontFamily = CairnMonoFamily,
                         color = if (slotUiState.phase == PluginScreenPhase.STORAGE_QUOTA_REACHED) {
-                            MaterialTheme.colorScheme.error
+                            style.danger
                         } else {
-                            MaterialTheme.colorScheme.secondary
+                            style.emberText
                         }
                     )
                     Text(
                         text = bundle.manifest.description,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = style.text2
                     )
                     if (slotUiState.phase == PluginScreenPhase.STORAGE_QUOTA_REACHED) {
                         Text(
                             text = slotUiState.statusMessage,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
+                            color = style.danger,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                         )
                     }
@@ -1025,6 +969,7 @@ fun PluginDeclarativeRenderer(
     onRunDistill: (nodeId: String, sourceText: String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
+    val style = LocalSanctuaryStyle.current
     val formDraft = remember(pluginId, initialValues) {
         mutableStateMapOf<String, String>().apply {
             putAll(renderResult.resolvedVariables)
@@ -1046,14 +991,15 @@ fun PluginDeclarativeRenderer(
     ) {
         if (!renderResult.ok) {
             Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.errorContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                shape = RoundedCornerShape(style.controlCorner),
+                color = style.dangerSoft,
+                border = BorderStroke(1.dp, style.danger.copy(alpha = 0.6f)),
+                tonalElevation = 0.dp
             ) {
                 Text(
                     text = renderResult.errorMessage ?: "Plugin render halted cleanly",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
+                    color = style.danger,
                     modifier = Modifier.padding(12.dp)
                 )
             }
@@ -1061,53 +1007,42 @@ fun PluginDeclarativeRenderer(
         }
 
         if (renderResult.availableRoutes.size > 1) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Hub Screens (${renderResult.activeRouteId})",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                        if (renderResult.routeStack.isNotEmpty()) {
-                            OutlinedButton(
-                                onClick = onNavigateBack,
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Back (${renderResult.routeStack.last()})")
-                            }
+                    Text(
+                        text = "Hub Screens (${renderResult.activeRouteId})",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    if (renderResult.routeStack.isNotEmpty()) {
+                        CairnSecondaryButton(onClick = onNavigateBack) {
+                            Icon(CairnIcons.ChevronLeft, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Back (${renderResult.routeStack.last()})")
                         }
                     }
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        renderResult.availableRoutes.forEach { route ->
-                            val isActive = route.routeId == renderResult.activeRouteId
-                            FilterChip(
-                                selected = isActive,
-                                onClick = { onNavigatePluginRoute(route.routeId, emptyMap()) },
-                                label = { Text(route.title, fontSize = 12.sp) },
-                                modifier = Modifier.heightIn(min = 48.dp).semantics {
-                                    selected = isActive
-                                    contentDescription = "Open ${route.title} screen"
-                                }
-                            )
-                        }
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    renderResult.availableRoutes.forEach { route ->
+                        val isActive = route.routeId == renderResult.activeRouteId
+                        CairnSelectChip(
+                            label = route.title,
+                            selected = isActive,
+                            onClick = { onNavigatePluginRoute(route.routeId, emptyMap()) },
+                            isEmberHighlight = true,
+                            modifier = Modifier.semantics {
+                                contentDescription = "Open ${route.title} screen"
+                            }
+                        )
                     }
                 }
             }
@@ -1117,16 +1052,17 @@ fun PluginDeclarativeRenderer(
             Text(
                 text = "No visible plugin blocks for current screen.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = style.text2
             )
             return@Column
         }
 
         pendingDeleteRecord?.let { (delNodeId, recId, summary) ->
             Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.errorContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                shape = RoundedCornerShape(style.controlCorner),
+                color = style.dangerSoft,
+                border = BorderStroke(1.dp, style.danger.copy(alpha = 0.6f)),
+                tonalElevation = 0.dp,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             ) {
                 Column(
@@ -1138,30 +1074,32 @@ fun PluginDeclarativeRenderer(
                             ?: "Delete this entry from plugin storage?",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.error
+                        color = style.danger
                     )
                     Text(
                         text = summary,
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Button(
+                        CairnPrimaryButton(
                             onClick = {
                                 onDeleteRecord(delNodeId, recId, true, false)
                                 pendingDeleteRecord = null
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            containerColor = style.danger,
+                            contentColor = style.onPrimary,
+                            modifier = Modifier.weight(1f)
                         ) { Text("Confirm Delete") }
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = {
                                 onDeleteRecord(delNodeId, recId, false, true)
                                 pendingDeleteRecord = null
                             },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            modifier = Modifier.weight(1f)
                         ) { Text("Cancel") }
                     }
                 }
@@ -1179,17 +1117,18 @@ fun PluginDeclarativeRenderer(
             if (node.type == PluginNodeType.DELETE_RECORD.id) {
                 return
             }
-            val cardColor = when (node.themeToken) {
-                "primary" -> MaterialTheme.colorScheme.primaryContainer
-                "secondary" -> MaterialTheme.colorScheme.secondaryContainer
-                "error" -> MaterialTheme.colorScheme.errorContainer
-                "surface" -> MaterialTheme.colorScheme.surface
-                else -> MaterialTheme.colorScheme.surfaceVariant
+            val (cardColor, cardBorder) = when (node.themeToken) {
+                "primary" -> style.surfaceRaised to style.lineStrong
+                "secondary" -> style.emberSoft to style.ember.copy(alpha = 0.4f)
+                "error" -> style.dangerSoft to style.danger.copy(alpha = 0.5f)
+                "surface" -> style.surface to style.line
+                else -> style.surfaceSunken to style.line
             }
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(style.controlCorner),
                 color = cardColor,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                border = BorderStroke(1.dp, cardBorder),
+                tonalElevation = 0.dp
             ) {
                 Column(
                     modifier = Modifier
@@ -1206,13 +1145,14 @@ fun PluginDeclarativeRenderer(
                         text = rendered.resolvedTitle,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
+                        color = if (node.themeToken == "error") style.danger else style.text,
                         modifier = Modifier.semantics { heading() }
                     )
                     if (rendered.resolvedBody.isNotBlank()) {
                         Text(
                             text = rendered.resolvedBody,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = style.text2
                         )
                     }
                     if (node.type == PluginNodeType.CONTAINER.id) {
@@ -1221,7 +1161,7 @@ fun PluginDeclarativeRenderer(
                             Text(
                                 text = "Empty section container.",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = style.text2
                             )
                         } else {
                             children.forEach { childRendered ->
@@ -1237,7 +1177,8 @@ fun PluginDeclarativeRenderer(
                                 Text(
                                     text = if (field.required) "${field.label} *" else field.label,
                                     style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text
                                 )
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1248,7 +1189,7 @@ fun PluginDeclarativeRenderer(
                                         Surface(
                                             modifier = Modifier
                                                 .heightIn(min = 48.dp)
-                                                .clip(RoundedCornerShape(12.dp))
+                                                .clip(RoundedCornerShape(style.smallCorner))
                                                 .clickable(role = Role.RadioButton) {
                                                     formDraft[field.targetVariable] = option
                                                     fieldError = null
@@ -1259,12 +1200,13 @@ fun PluginDeclarativeRenderer(
                                                     contentDescription = "${field.label}: $option"
                                                     stateDescription = if (isPicked) "Selected" else "Not selected"
                                                 },
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = if (isPicked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+                                            shape = RoundedCornerShape(style.smallCorner),
+                                            color = if (isPicked) style.emberSoft else style.surface,
                                             border = BorderStroke(
-                                                if (isPicked) 2.dp else 1.dp,
-                                                if (isPicked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
-                                            )
+                                                if (isPicked) 1.5.dp else 1.dp,
+                                                if (isPicked) style.ember else style.lineStrong
+                                            ),
+                                            tonalElevation = 0.dp
                                         ) {
                                             Box(
                                                 contentAlignment = Alignment.Center,
@@ -1273,7 +1215,8 @@ fun PluginDeclarativeRenderer(
                                                 Text(
                                                     text = option,
                                                     style = MaterialTheme.typography.labelLarge,
-                                                    fontWeight = if (isPicked) FontWeight.Bold else FontWeight.Medium
+                                                    fontWeight = if (isPicked) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isPicked) style.emberText else style.text
                                                 )
                                             }
                                         }
@@ -1285,6 +1228,7 @@ fun PluginDeclarativeRenderer(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 48.dp)
+                                        .clip(RoundedCornerShape(style.smallCorner))
                                         .clickable(role = Role.Switch) {
                                             val next = if (currentVal == "true") "false" else "true"
                                             formDraft[field.targetVariable] = next
@@ -1292,10 +1236,11 @@ fun PluginDeclarativeRenderer(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(field.label, style = MaterialTheme.typography.bodySmall)
-                                    Switch(
+                                    Text(field.label, style = MaterialTheme.typography.bodySmall, color = style.text)
+                                    CairnSwitch(
                                         checked = currentVal == "true",
-                                        onCheckedChange = { formDraft[field.targetVariable] = if (it) "true" else "false" }
+                                        onCheckedChange = { formDraft[field.targetVariable] = if (it) "true" else "false" },
+                                        contentDescriptionLabel = field.label
                                     )
                                 }
                             }
@@ -1315,7 +1260,8 @@ fun PluginDeclarativeRenderer(
                                         {
                                             Text(
                                                 text = "$countCp / $max characters",
-                                                color = if (overLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                                fontFamily = CairnMonoFamily,
+                                                color = if (overLimit) style.danger else style.text2
                                             )
                                         }
                                     },
@@ -1329,7 +1275,7 @@ fun PluginDeclarativeRenderer(
 
                     if (node.type == PluginNodeType.NAVIGATE_ROUTE.id) {
                         val destRoute = node.targetRouteId.orEmpty()
-                        Button(
+                        CairnPrimaryButton(
                             onClick = {
                                 if (destRoute.isNotBlank()) {
                                     onNavigatePluginRoute(destRoute, node.targetRouteArgs)
@@ -1337,9 +1283,9 @@ fun PluginDeclarativeRenderer(
                                 }
                             },
                             enabled = destRoute.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(CairnIcons.Play, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(node.actionLabel.ifBlank { "Open $destRoute" })
                         }
@@ -1363,9 +1309,10 @@ fun PluginDeclarativeRenderer(
                         val mins = remainingSecs / 60
                         val secs = remainingSecs % 60
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                            shape = RoundedCornerShape(style.controlCorner),
+                            color = style.surface,
+                            border = BorderStroke(1.dp, style.line),
+                            tonalElevation = 0.dp
                         ) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -1375,11 +1322,13 @@ fun PluginDeclarativeRenderer(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Icon(Icons.Default.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                                    Icon(CairnIcons.Timer, contentDescription = null, tint = style.emberText, modifier = Modifier.size(18.dp))
                                     Text(
                                         text = String.format(java.util.Locale.US, "%02d:%02d", mins, secs),
                                         style = MaterialTheme.typography.headlineSmall,
+                                        fontFamily = CairnMonoFamily,
                                         fontWeight = FontWeight.Bold,
+                                        color = style.text,
                                         modifier = Modifier.semantics {
                                             liveRegion = LiveRegionMode.Polite
                                             contentDescription = "Countdown remaining $mins minutes $secs seconds"
@@ -1389,29 +1338,28 @@ fun PluginDeclarativeRenderer(
                                 Text(
                                     text = "In-memory UI countdown only (1-30 min max; zero alarms, foreground services, or notifications).",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = style.text2
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    Button(
+                                    CairnPrimaryButton(
                                         onClick = { isRunning = !isRunning },
-                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                        modifier = Modifier.weight(1f)
                                     ) {
                                         Icon(
-                                            if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                            if (isRunning) CairnIcons.Pause else CairnIcons.Play,
                                             contentDescription = null,
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(Modifier.width(4.dp))
                                         Text(if (isRunning) "Pause" else "Start")
                                     }
-                                    OutlinedButton(
+                                    CairnSecondaryButton(
                                         onClick = {
                                             isRunning = false
                                             remainingSecs = initialSecs
-                                        },
-                                        modifier = Modifier.heightIn(min = 48.dp)
+                                        }
                                     ) {
-                                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Icon(CairnIcons.RefreshCw, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(4.dp))
                                         Text("Reset")
                                     }
@@ -1446,33 +1394,36 @@ fun PluginDeclarativeRenderer(
                         OutlinedTextField(
                             value = query,
                             onValueChange = { query = it },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                            leadingIcon = { Icon(CairnIcons.Search, contentDescription = null, tint = style.text2, modifier = Modifier.size(18.dp)) },
                             label = { Text("Search keywords or tags") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FilterChip(
+                            CairnSelectChip(
+                                label = "Favorites",
                                 selected = favOnly,
                                 onClick = { favOnly = !favOnly },
-                                label = { Text("Favorites", fontSize = 11.sp) }
+                                isEmberHighlight = true
                             )
-                            FilterChip(
+                            CairnSelectChip(
+                                label = "Drafts",
                                 selected = draftOnly,
                                 onClick = { draftOnly = !draftOnly },
-                                label = { Text("Drafts", fontSize = 11.sp) }
+                                isEmberHighlight = true
                             )
-                            FilterChip(
+                            CairnSelectChip(
+                                label = "Include Archived",
                                 selected = includeArch,
                                 onClick = { includeArch = !includeArch },
-                                label = { Text("Include Archived", fontSize = 11.sp) }
+                                isEmberHighlight = true
                             )
                             if (collectionKey == "notes" || collectionKey == null) {
                                 listOf("Project", "Area", "Resource", "Archive").forEach { para ->
-                                    FilterChip(
+                                    CairnSelectChip(
+                                        label = para,
                                         selected = paraFilter == para,
-                                        onClick = { paraFilter = if (paraFilter == para) "" else para },
-                                        label = { Text(para, fontSize = 11.sp) }
+                                        onClick = { paraFilter = if (paraFilter == para) "" else para }
                                     )
                                 }
                             }
@@ -1480,15 +1431,17 @@ fun PluginDeclarativeRenderer(
                         Text(
                             text = "${matches.size} matching entry(ies)",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary,
+                            fontFamily = CairnMonoFamily,
+                            color = style.emberText,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                         )
                         matches.take(12).forEach { hit ->
                             val item = hit.record
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                shape = RoundedCornerShape(style.smallCorner),
+                                color = style.surface,
+                                border = BorderStroke(1.dp, style.line),
+                                tonalElevation = 0.dp
                             ) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth().padding(10.dp),
@@ -1497,10 +1450,11 @@ fun PluginDeclarativeRenderer(
                                     Text(
                                         text = "${item.summary} [${hit.collectionId}]",
                                         style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.text
                                     )
                                     if (hit.matchSnippet.isNotBlank() && hit.matchSnippet != item.summary) {
-                                        Text(hit.matchSnippet, style = MaterialTheme.typography.labelSmall)
+                                        Text(hit.matchSnippet, style = MaterialTheme.typography.labelSmall, color = style.text2)
                                     }
                                     val badges = buildList {
                                         if (item.isFavorite) add("Favorite")
@@ -1512,7 +1466,7 @@ fun PluginDeclarativeRenderer(
                                         Text(
                                             text = badges.joinToString(" • "),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = style.text2
                                         )
                                     }
                                 }
@@ -1526,7 +1480,7 @@ fun PluginDeclarativeRenderer(
                             Text(
                                 text = "Grant Storage permission to index [[WikiLinks]] across isolated plugin notes.",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = style.text2
                             )
                         } else {
                             val totalBacklinks = idxReport.backlinksByRecordId.values.sumOf { it.size }
@@ -1534,22 +1488,24 @@ fun PluginDeclarativeRenderer(
                                 text = "Indexed ${idxReport.totalNotes} note(s) • $totalBacklinks resolved backlink(s) • ${idxReport.danglingLinks.size} uncreated link(s)",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.secondary
+                                color = style.emberText
                             )
                             idxReport.backlinksByRecordId.forEach { (_, refs) ->
                                 if (refs.isNotEmpty()) {
                                     val first = refs.first()
                                     Text(
                                         text = "• [[${first.targetTitle}]] <- linked from ${refs.joinToString { "[[${it.sourceTitle}]]" }}",
-                                        style = MaterialTheme.typography.labelSmall
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = style.text2
                                     )
                                 }
                             }
                             idxReport.danglingLinks.forEach { dangling ->
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary)
+                                    shape = RoundedCornerShape(style.smallCorner),
+                                    color = style.surface,
+                                    border = BorderStroke(1.dp, style.ember.copy(alpha = 0.45f)),
+                                    tonalElevation = 0.dp
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(8.dp),
@@ -1561,15 +1517,14 @@ fun PluginDeclarativeRenderer(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.secondary)
+                                            Icon(CairnIcons.Link2, contentDescription = null, modifier = Modifier.size(16.dp), tint = style.emberText)
                                             Column {
-                                                Text("[[${dangling.targetTitle}]] (uncreated)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                                                Text("Referenced in ${dangling.referencedByIds.size} note(s)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text("[[${dangling.targetTitle}]] (uncreated)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text)
+                                                Text("Referenced in ${dangling.referencedByIds.size} note(s)", style = MaterialTheme.typography.labelSmall, color = style.text2)
                                             }
                                         }
-                                        OutlinedButton(
-                                            onClick = { onCreateWikiNote(dangling.targetTitle) },
-                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        CairnSecondaryButton(
+                                            onClick = { onCreateWikiNote(dangling.targetTitle) }
                                         ) { Text("Create Note") }
                                     }
                                 }
@@ -1579,16 +1534,15 @@ fun PluginDeclarativeRenderer(
 
                     if (node.type == PluginNodeType.DISTILL_NOTE.id) {
                         var distillInput by rememberSaveable(pluginId, node.nodeId) { mutableStateOf("") }
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary)
+                        CairnSunkenBox(
+                            borderColor = style.ember.copy(alpha = 0.4f),
+                            contentPadding = PaddingValues(10.dp)
                         ) {
                             Text(
                                 text = DeterministicRuleDistiller.NON_AI_NOTICE,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.fillMaxWidth().padding(10.dp)
+                                color = style.emberText
                             )
                         }
                         OutlinedTextField(
@@ -1598,21 +1552,23 @@ fun PluginDeclarativeRenderer(
                             placeholder = { Text("# Heading\n- Key bullet\nAction: Next step\nOpen question?\n[[WikiLink]]") },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 200.dp)
                         )
-                        Button(
+                        CairnPrimaryButton(
                             onClick = { onRunDistill(node.nodeId, distillInput) },
                             enabled = distillInput.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) { Text(node.actionLabel.ifBlank { "Run 9-Step Rule Distillation" }) }
                         val latestOut = renderResult.resolvedVariables["distill_output"].orEmpty()
                         if (latestOut.isNotBlank()) {
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                shape = RoundedCornerShape(style.smallCorner),
+                                color = style.surface,
+                                border = BorderStroke(1.dp, style.line),
+                                tonalElevation = 0.dp
                             ) {
                                 Text(
                                     text = latestOut,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                    color = style.text,
                                     modifier = Modifier.fillMaxWidth().padding(10.dp)
                                 )
                             }
@@ -1626,7 +1582,7 @@ fun PluginDeclarativeRenderer(
                             Text(
                                 text = node.emptyStateMessage.ifBlank { "No saved entries yet." },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = style.text2
                             )
                         } else {
                             records.take(15).forEach { entry ->
@@ -1663,7 +1619,7 @@ fun PluginDeclarativeRenderer(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Button(
+                            CairnPrimaryButton(
                                 onClick = {
                                     val missing = node.fields.firstOrNull {
                                         it.required && formDraft[it.targetVariable].orEmpty().isBlank()
@@ -1688,16 +1644,15 @@ fun PluginDeclarativeRenderer(
                                         }
                                     }
                                 },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(CairnIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text(node.actionLabel.ifBlank { "Apply" })
                             }
                             if (node.type == PluginNodeType.CONFIRMATION.id) {
-                                OutlinedButton(
-                                    onClick = { onExecuteAction(node.nodeId, formDraft.toMap(), true) },
-                                    modifier = Modifier.heightIn(min = 48.dp)
+                                CairnSecondaryButton(
+                                    onClick = { onExecuteAction(node.nodeId, formDraft.toMap(), true) }
                                 ) { Text("Cancel") }
                             }
                         }
@@ -1706,7 +1661,7 @@ fun PluginDeclarativeRenderer(
                         Text(
                             text = fieldError.orEmpty(),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error,
+                            color = style.danger,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                         )
                     }
@@ -1730,10 +1685,12 @@ private fun PluginRecordCardRow(
     onToggleArchived: () -> Unit,
     onRequestDelete: () -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        shape = RoundedCornerShape(style.smallCorner),
+        color = style.surface,
+        border = BorderStroke(1.dp, style.line),
+        tonalElevation = 0.dp
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
@@ -1745,11 +1702,12 @@ private fun PluginRecordCardRow(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text(entry.summary, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                    Text(entry.summary, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = style.text)
                     Text(
                         text = entry.createdAt,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        fontFamily = CairnMonoFamily,
+                        color = style.text3
                     )
                 }
                 if (hasDelete) {
@@ -1758,9 +1716,10 @@ private fun PluginRecordCardRow(
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Delete,
+                            imageVector = CairnIcons.Trash2,
                             contentDescription = "Delete ${entry.summary}",
-                            tint = MaterialTheme.colorScheme.error
+                            tint = style.danger,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -1776,28 +1735,29 @@ private fun PluginRecordCardRow(
                 Text(
                     text = metaParts.joinToString(" • "),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary
+                    color = style.emberText
                 )
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                FilterChip(
+                CairnSelectChip(
+                    label = if (entry.isFavorite) "Starred" else "Star",
                     selected = entry.isFavorite,
                     onClick = onToggleFavorite,
-                    label = { Text(if (entry.isFavorite) "Starred" else "Star", fontSize = 11.sp) }
+                    isEmberHighlight = true
                 )
-                FilterChip(
+                CairnSelectChip(
+                    label = if (entry.isDraft) "Draft" else "Mark Draft",
                     selected = entry.isDraft,
-                    onClick = onToggleDraft,
-                    label = { Text(if (entry.isDraft) "Draft" else "Mark Draft", fontSize = 11.sp) }
+                    onClick = onToggleDraft
                 )
-                FilterChip(
+                CairnSelectChip(
+                    label = if (entry.isArchived) "Archived" else "Archive",
                     selected = entry.isArchived,
                     onClick = onToggleArchived,
-                    label = { Text(if (entry.isArchived) "Archived" else "Archive", fontSize = 11.sp) },
-                    leadingIcon = { Icon(Icons.Default.Archive, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                    icon = CairnIcons.Archive
                 )
             }
         }
@@ -1811,6 +1771,7 @@ fun PluginVisualEditorScreen(
     onOpenManager: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val style = LocalSanctuaryStyle.current
     val session by viewModel.pluginEditorSession.collectAsState()
     val compatReport by viewModel.editorCompatibilityReport.collectAsState()
     val gateReport by viewModel.editorGateReport.collectAsState()
@@ -1850,100 +1811,103 @@ fun PluginVisualEditorScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
+            .background(style.bg)
             .imePadding(),
         contentPadding = PaddingValues(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
         item {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = PluginVisualBuilderEngine.LOCAL_DRAFT_TRUST_BANNER,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = draft.originType,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
+            CairnCard {
+                CairnSunkenBox(
+                    borderColor = style.ember.copy(alpha = 0.4f),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Visual Plugin Studio",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                        Text(
-                            text = "${compatReport.nodeCount} blocks • Tier ${draft.tier} • ${compatReport.blockingErrors.size} err • ${compatReport.warnings.size} warn",
+                            text = PluginVisualBuilderEngine.LOCAL_DRAFT_TRUST_BANNER,
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (compatReport.blockingErrors.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary
+                            fontWeight = FontWeight.Bold,
+                            color = style.emberText,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
                         )
+                        CairnTagBadge(text = draft.originType)
                     }
+                }
 
-                    session.lastContextVersionWarning?.let { staleWarn ->
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Visual Plugin Studio",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        text = "${compatReport.nodeCount} blocks • Tier ${draft.tier} • ${compatReport.blockingErrors.size} err • ${compatReport.warnings.size} warn",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = CairnMonoFamily,
+                        color = if (compatReport.blockingErrors.isNotEmpty()) style.danger else style.emberText
+                    )
+                }
+
+                session.lastContextVersionWarning?.let { staleWarn ->
+                    CairnSunkenBox(
+                        borderColor = style.warn.copy(alpha = 0.5f),
+                        contentPadding = PaddingValues(10.dp),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Icon(CairnIcons.AlertTriangle, contentDescription = null, tint = style.warn, modifier = Modifier.size(16.dp))
+                            Text(staleWarn, style = MaterialTheme.typography.labelSmall, color = style.text, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+
+                session.lastActionNotice?.let { notice ->
+                    CairnSunkenBox(
+                        borderColor = style.lineStrong,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(notice, style = MaterialTheme.typography.labelSmall, color = style.text2, modifier = Modifier.weight(1f))
+                            IconButton(
+                                onClick = { viewModel.dismissEditorNotice() },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             ) {
-                                Icon(Icons.Default.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(18.dp))
-                                Text(staleWarn, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+                                Icon(CairnIcons.X, contentDescription = "Dismiss studio notice", tint = style.text2, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
+                }
 
-                    session.lastActionNotice?.let { notice ->
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(notice, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-                                IconButton(
-                                    onClick = { viewModel.dismissEditorNotice() },
-                                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                ) {
-                                    Icon(Icons.Default.Close, contentDescription = "Dismiss studio notice")
-                                }
-                            }
-                        }
-                    }
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(style.controlCorner),
+                    color = style.surfaceSunken,
+                    border = BorderStroke(1.dp, style.line),
+                    tonalElevation = 0.dp
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         listOf(
                             EditorCanvasMode.VISUAL_DRAG_DROP to "Visual Canvas (Drag & Drop)",
                             EditorCanvasMode.ACCESSIBLE_OUTLINE to "Accessible Outline / List"
@@ -1953,116 +1917,99 @@ fun PluginVisualEditorScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(style.smallCorner))
                                     .clickable(role = Role.Tab) { viewModel.setEditorCanvasMode(mode) }
                                     .semantics {
                                         role = Role.Tab
                                         selected = isSelected
                                         contentDescription = label
                                     },
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
-                                )
+                                shape = RoundedCornerShape(style.smallCorner),
+                                color = if (isSelected) style.primary else Color.Transparent,
+                                tonalElevation = 0.dp
                             ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
-                                    Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                                    Text(
+                                        label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isSelected) style.onPrimary else style.text2
+                                    )
                                 }
                             }
                         }
                     }
+                }
 
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CairnSecondaryButton(
+                        onClick = { viewModel.undoEditor() },
+                        enabled = session.undoStack.isNotEmpty()
                     ) {
-                        OutlinedButton(
-                            onClick = { viewModel.undoEditor() },
-                            enabled = session.undoStack.isNotEmpty(),
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Undo (${session.undoStack.size})")
+                        Icon(CairnIcons.Undo2, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Undo (${session.undoStack.size})")
+                    }
+                    CairnSecondaryButton(
+                        onClick = { viewModel.redoEditor() },
+                        enabled = session.redoStack.isNotEmpty()
+                    ) {
+                        Icon(CairnIcons.Redo2, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Redo (${session.redoStack.size})")
+                    }
+                    CairnSecondaryButton(onClick = { viewModel.saveEditorDraft() }) {
+                        Icon(CairnIcons.Save, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Save Draft")
+                    }
+                    CairnSecondaryButton(onClick = { showLoadDraftDialog = true }) {
+                        Icon(CairnIcons.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Load .bloomdraft")
+                    }
+                    CairnSecondaryButton(onClick = { viewModel.prepareExportBloomDraftJson() }) {
+                        Icon(CairnIcons.Code2, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Export .bloomdraft")
+                    }
+                    CairnSecondaryButton(onClick = { viewModel.evaluateEditorPreExportGates() }) {
+                        Icon(CairnIcons.CheckCircle2, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("10-Gate Export Check")
+                    }
+                    CairnSecondaryButton(
+                        onClick = {
+                            val rep = viewModel.evaluateEditorPreExportGates()
+                            if (rep.allPassed) {
+                                exportZipLauncher.launch("${draft.pluginId.ifBlank { "custom-addon" }}.bloomplugin")
+                            }
                         }
-                        OutlinedButton(
-                            onClick = { viewModel.redoEditor() },
-                            enabled = session.redoStack.isNotEmpty(),
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Redo (${session.redoStack.size})")
+                    ) {
+                        Icon(CairnIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Export .bloomplugin")
+                    }
+                    CairnSecondaryButton(onClick = { viewModel.prepareExportContextPreview() }) {
+                        Icon(CairnIcons.FileText, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Export Context")
+                    }
+                    CairnPrimaryButton(
+                        onClick = {
+                            val rep = viewModel.evaluateEditorPreExportGates()
+                            if (rep.allPassed) {
+                                viewModel.stageCompiledEditorDraftForInstall()
+                                onOpenManager()
+                            }
                         }
-                        OutlinedButton(
-                            onClick = { viewModel.saveEditorDraft() },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Save Draft")
-                        }
-                        OutlinedButton(
-                            onClick = { showLoadDraftDialog = true },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Load .bloomdraft")
-                        }
-                        OutlinedButton(
-                            onClick = { viewModel.prepareExportBloomDraftJson() },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.Default.Code, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Export .bloomdraft")
-                        }
-                        OutlinedButton(
-                            onClick = { viewModel.evaluateEditorPreExportGates() },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("10-Gate Export Check")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                val rep = viewModel.evaluateEditorPreExportGates()
-                                if (rep.allPassed) {
-                                    exportZipLauncher.launch("${draft.pluginId.ifBlank { "custom-addon" }}.bloomplugin")
-                                }
-                            },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Export .bloomplugin")
-                        }
-                        OutlinedButton(
-                            onClick = { viewModel.prepareExportContextPreview() },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Export Context")
-                        }
-                        Button(
-                            onClick = {
-                                val rep = viewModel.evaluateEditorPreExportGates()
-                                if (rep.allPassed) {
-                                    viewModel.stageCompiledEditorDraftForInstall()
-                                    onOpenManager()
-                                }
-                            },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Install & Review")
-                        }
+                    ) {
+                        Icon(CairnIcons.Shield, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Install & Review")
                     }
                 }
             }
@@ -2087,45 +2034,47 @@ fun PluginVisualEditorScreen(
                 Text(
                     text = "Plugin Tier:",
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(
                         1 to "Tier 1 (Single Screen, 64 KB)",
                         2 to "Tier 2 (Multi-Screen Hub, 2 MB)"
                     ).forEach { (tierNum, label) ->
-                        FilterChip(
-                            selected = draft.tier == tierNum,
+                        CairnSecondaryButton(
                             onClick = { viewModel.setEditorDraftTier(tierNum) },
-                            label = { Text(label, fontSize = 11.sp) },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        )
+                            isActive = draft.tier == tierNum,
+                            modifier = Modifier.weight(1f)
+                        ) { Text(label, style = MaterialTheme.typography.labelSmall) }
                     }
                 }
                 if (draft.document.routes.isNotEmpty()) {
                     Text(
                         text = "Declared Sub-Screens (${draft.document.routes.size}): ${draft.document.routes.joinToString { "${it.title} (${it.routeId})" }}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
+                        color = style.emberText
                     )
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     PluginVisualEditorEngine.starterTemplates.forEach { tpl ->
-                        FilterChip(
+                        CairnSelectChip(
+                            label = tpl.title,
                             selected = draft.draftId == tpl.draft.draftId,
                             onClick = { viewModel.loadEditorTemplate(tpl) },
-                            label = { Text(tpl.title, fontSize = 11.sp) }
+                            isEmberHighlight = true
                         )
                     }
                 }
                 if (drafts.isNotEmpty()) {
-                    Text("Reopen Offline Draft:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Reopen Offline Draft:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         drafts.forEach { saved ->
-                            FilterChip(
+                            CairnSelectChip(
+                                label = saved.displayName.ifBlank { saved.pluginId },
                                 selected = saved.draftId == draft.draftId && saved.pluginId == draft.pluginId,
                                 onClick = { viewModel.openSavedEditorDraft(saved) },
-                                label = { Text(saved.displayName.ifBlank { saved.pluginId }, fontSize = 11.sp) }
+                                isEmberHighlight = true
                             )
                         }
                     }
@@ -2165,33 +2114,31 @@ fun PluginVisualEditorScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     PluginVisualEditorEngine.paletteCategories.forEach { cat ->
-                        FilterChip(
+                        CairnSelectChip(
+                            label = cat,
                             selected = session.paletteCategory == cat,
                             onClick = { viewModel.setEditorPaletteFilter(session.paletteQuery, cat) },
-                            label = { Text(cat, fontSize = 11.sp) }
+                            isEmberHighlight = true
                         )
                     }
                 }
                 Text(
                     text = "Insertion Placement relative to '${selectedNode?.title ?: "end of screen"}':",
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     BuilderDropPlacement.entries.forEach { placement ->
                         val insideBlocked = placement == BuilderDropPlacement.INSIDE &&
                             selectedNode?.type != PluginNodeType.CONTAINER.id
-                        FilterChip(
+                        CairnSelectChip(
+                            label = if (insideBlocked) "${placement.label} (Select Container)" else placement.label,
                             selected = insertPlacement == placement,
                             onClick = { insertPlacement = placement },
-                            label = {
-                                Text(
-                                    text = if (insideBlocked) "${placement.label} (Select Container)" else placement.label,
-                                    fontSize = 11.sp
-                                )
-                            }
+                            isEmberHighlight = true
                         )
                     }
                 }
@@ -2217,17 +2164,38 @@ fun PluginVisualEditorScreen(
                                 )
                             )
                         }
-                        OutlinedButton(
-                            onClick = { viewModel.insertEditorPaletteItemRelative(item, selectedNode?.nodeId, insertPlacement) },
+                        Surface(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(style.controlCorner))
+                                .clickable(role = Role.Button) {
+                                    viewModel.insertEditorPaletteItemRelative(item, selectedNode?.nodeId, insertPlacement)
+                                },
+                            shape = RoundedCornerShape(style.controlCorner),
+                            color = if (dropBlockReason == null) style.surfaceSunken else style.dangerSoft,
                             border = BorderStroke(
                                 1.dp,
-                                if (dropBlockReason == null) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.error
+                                if (dropBlockReason == null) style.lineStrong else style.danger
                             ),
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            tonalElevation = 0.dp
                         ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(item.title, fontSize = 12.sp)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    CairnIcons.Plus,
+                                    contentDescription = null,
+                                    tint = if (dropBlockReason == null) style.text else style.danger,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    item.title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (dropBlockReason == null) style.text else style.danger
+                                )
+                            }
                         }
                     }
                 }
@@ -2246,66 +2214,57 @@ fun PluginVisualEditorScreen(
                     Text(
                         text = "Canvas is empty — tap any block above to begin.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = style.text2
                     )
                 } else {
                     if (session.mode == EditorCanvasMode.ACCESSIBLE_OUTLINE) {
                         val opAvail = BuilderOutlineOp.entries
                             .filter { it != BuilderOutlineOp.SELECT }
                             .map { it to viewModel.getEditorOutlineOpAvailability(selectedNode?.nodeId, it) }
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = "Outline Actions for: ${selectedNode?.title ?: "(Select a block below)"}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    opAvail.forEach { (op, avail) ->
-                                        OutlinedButton(
-                                            onClick = {
-                                                val id = selectedNode?.nodeId ?: return@OutlinedButton
-                                                when (op) {
-                                                    BuilderOutlineOp.ADD_CHILD -> showAddChildSheetForId = id
-                                                    BuilderOutlineOp.MOVE_UP -> viewModel.moveEditorNodeByStep(id, -1)
-                                                    BuilderOutlineOp.MOVE_DOWN -> viewModel.moveEditorNodeByStep(id, 1)
-                                                    BuilderOutlineOp.INDENT -> viewModel.indentEditorNode(id)
-                                                    BuilderOutlineOp.OUTDENT -> viewModel.outdentEditorNode(id)
-                                                    BuilderOutlineOp.WRAP_IN_CONTAINER -> viewModel.wrapEditorNodeInContainer(id)
-                                                    BuilderOutlineOp.EXTRACT_COMPONENT -> viewModel.extractEditorComponent(id)
-                                                    BuilderOutlineOp.DUPLICATE -> viewModel.duplicateEditorNode(id)
-                                                    BuilderOutlineOp.DELETE -> {
-                                                        val impact = viewModel.getEditorDeleteImpact(id)
-                                                        if (impact.hasWarnings) pendingDeleteImpact = impact
-                                                        else viewModel.deleteEditorNode(id)
-                                                    }
-                                                    BuilderOutlineOp.SELECT -> {}
+                        CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                            Text(
+                                text = "Outline Actions for: ${selectedNode?.title ?: "(Select a block below)"}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = style.text
+                            )
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                opAvail.forEach { (op, avail) ->
+                                    CairnSecondaryButton(
+                                        onClick = {
+                                            val id = selectedNode?.nodeId ?: return@CairnSecondaryButton
+                                            when (op) {
+                                                BuilderOutlineOp.ADD_CHILD -> showAddChildSheetForId = id
+                                                BuilderOutlineOp.MOVE_UP -> viewModel.moveEditorNodeByStep(id, -1)
+                                                BuilderOutlineOp.MOVE_DOWN -> viewModel.moveEditorNodeByStep(id, 1)
+                                                BuilderOutlineOp.INDENT -> viewModel.indentEditorNode(id)
+                                                BuilderOutlineOp.OUTDENT -> viewModel.outdentEditorNode(id)
+                                                BuilderOutlineOp.WRAP_IN_CONTAINER -> viewModel.wrapEditorNodeInContainer(id)
+                                                BuilderOutlineOp.EXTRACT_COMPONENT -> viewModel.extractEditorComponent(id)
+                                                BuilderOutlineOp.DUPLICATE -> viewModel.duplicateEditorNode(id)
+                                                BuilderOutlineOp.DELETE -> {
+                                                    val impact = viewModel.getEditorDeleteImpact(id)
+                                                    if (impact.hasWarnings) pendingDeleteImpact = impact
+                                                    else viewModel.deleteEditorNode(id)
                                                 }
-                                            },
-                                            enabled = avail.enabled,
-                                            modifier = Modifier.heightIn(min = 48.dp)
-                                        ) {
-                                            Text(op.label, fontSize = 11.sp)
-                                        }
+                                                BuilderOutlineOp.SELECT -> {}
+                                            }
+                                        },
+                                        enabled = avail.enabled
+                                    ) {
+                                        Text(op.label, style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
-                                val disabledReasons = opAvail.filter { !it.second.enabled && !it.second.disabledReason.isNullOrBlank() }
-                                if (disabledReasons.isNotEmpty()) {
-                                    Text(
-                                        text = "Unavailable here: " + disabledReasons.joinToString(" • ") {
-                                            "${it.first.label}: ${it.second.disabledReason}"
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                            }
+                            val disabledReasons = opAvail.filter { !it.second.enabled && !it.second.disabledReason.isNullOrBlank() }
+                            if (disabledReasons.isNotEmpty()) {
+                                Text(
+                                    text = "Unavailable here: " + disabledReasons.joinToString(" • ") {
+                                        "${it.first.label}: ${it.second.disabledReason}"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.text2
+                                )
                             }
                         }
                     }
@@ -2325,7 +2284,7 @@ fun PluginVisualEditorScreen(
                             Text(
                                 text = "▼ Insertion marker (${insertPlacement.label.uppercase()}) anchored here",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = style.emberText,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -2334,7 +2293,7 @@ fun PluginVisualEditorScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(start = (depth * 18).coerceAtMost(72).dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(style.controlCorner))
                                 .clickable { viewModel.selectEditorNode(node.nodeId) }
                                 .then(
                                     if (session.mode == EditorCanvasMode.VISUAL_DRAG_DROP) {
@@ -2362,20 +2321,21 @@ fun PluginVisualEditorScreen(
                                     contentDescription = spokenSummary
                                     selected = isSelected
                                 },
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(style.controlCorner),
                             color = when {
-                                isSelected -> MaterialTheme.colorScheme.primaryContainer
-                                isContainer -> MaterialTheme.colorScheme.secondaryContainer
-                                else -> MaterialTheme.colorScheme.surfaceVariant
+                                isSelected -> style.emberSoft
+                                isContainer -> style.surfaceRaised
+                                else -> style.surfaceSunken
                             },
                             border = BorderStroke(
-                                if (isSelected) 2.dp else 1.dp,
+                                if (isSelected) 1.5.dp else 1.dp,
                                 when {
-                                    isSelected -> MaterialTheme.colorScheme.primary
-                                    isContainer -> MaterialTheme.colorScheme.secondary
-                                    else -> MaterialTheme.colorScheme.outline
+                                    isSelected -> style.ember
+                                    isContainer -> style.lineStrong
+                                    else -> style.line
                                 }
-                            )
+                            ),
+                            tonalElevation = 0.dp
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(10.dp),
@@ -2389,25 +2349,32 @@ fun PluginVisualEditorScreen(
                                 ) {
                                     if (session.mode == EditorCanvasMode.VISUAL_DRAG_DROP) {
                                         Icon(
-                                            if (isContainer) Icons.Default.Layers else Icons.Default.DragHandle,
+                                            if (isContainer) CairnIcons.Layers else CairnIcons.Menu,
                                             contentDescription = "Drag handle for ${node.title}",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            tint = if (isSelected) style.emberText else style.text2,
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     } else {
                                         Text(
                                             text = "L$depth",
                                             fontWeight = FontWeight.Bold,
+                                            fontFamily = CairnMonoFamily,
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.primary
+                                            color = style.emberText
                                         )
                                     }
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(node.title.ifBlank { "(Untitled block)" }, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                                        Text(
+                                            node.title.ifBlank { "(Untitled block)" },
+                                            fontWeight = FontWeight.SemiBold,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = style.text
+                                        )
                                         val parentTag = node.parentId?.let { pid -> "Inside ${nodeMap[pid]?.title ?: pid} • " } ?: ""
                                         Text(
                                             text = "$parentTag${PluginNodeType.fromId(node.type)?.label ?: node.type} • ${node.capabilityRequired ?: "Display only"}",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = style.text2
                                         )
                                     }
                                 }
@@ -2418,16 +2385,16 @@ fun PluginVisualEditorScreen(
                                         onClick = { viewModel.moveEditorNodeByStep(node.nodeId, -1) },
                                         enabled = upAvail.enabled,
                                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                    ) { Icon(Icons.Default.ArrowUpward, contentDescription = "Move ${node.title} up") }
+                                    ) { Icon(CairnIcons.ArrowUp, contentDescription = "Move ${node.title} up", tint = if (upAvail.enabled) style.text else style.text3, modifier = Modifier.size(18.dp)) }
                                     IconButton(
                                         onClick = { viewModel.moveEditorNodeByStep(node.nodeId, 1) },
                                         enabled = downAvail.enabled,
                                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                    ) { Icon(Icons.Default.ArrowDownward, contentDescription = "Move ${node.title} down") }
+                                    ) { Icon(CairnIcons.ArrowDown, contentDescription = "Move ${node.title} down", tint = if (downAvail.enabled) style.text else style.text3, modifier = Modifier.size(18.dp)) }
                                     IconButton(
                                         onClick = { viewModel.duplicateEditorNode(node.nodeId) },
                                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                    ) { Icon(Icons.Default.ContentCopy, contentDescription = "Copy ${node.title}") }
+                                    ) { Icon(CairnIcons.Copy, contentDescription = "Copy ${node.title}", tint = style.text2, modifier = Modifier.size(18.dp)) }
                                     IconButton(
                                         onClick = {
                                             val impact = viewModel.getEditorDeleteImpact(node.nodeId)
@@ -2435,7 +2402,7 @@ fun PluginVisualEditorScreen(
                                             else viewModel.deleteEditorNode(node.nodeId)
                                         },
                                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                    ) { Icon(Icons.Default.Delete, contentDescription = "Delete ${node.title}", tint = MaterialTheme.colorScheme.error) }
+                                    ) { Icon(CairnIcons.Trash2, contentDescription = "Delete ${node.title}", tint = style.danger, modifier = Modifier.size(18.dp)) }
                                 }
                             }
                         }
@@ -2463,9 +2430,9 @@ fun PluginVisualEditorScreen(
                     Text(
                         text = "Extracted Components (${draft.components.size}): ${draft.components.joinToString { it.name }}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
+                        color = style.emberText
                     )
-                    HorizontalDivider()
+                    HorizontalDivider(color = style.line)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
@@ -2483,17 +2450,22 @@ fun PluginVisualEditorScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(
                         PluginValueType.TEXT.id,
                         PluginValueType.ENUM.id,
                         PluginValueType.NUMBER.id,
                         PluginValueType.BOOLEAN.id
                     ).forEach { vt ->
-                        FilterChip(selected = newVarType == vt, onClick = { newVarType = vt }, label = { Text(vt, fontSize = 11.sp) })
+                        CairnSelectChip(
+                            label = vt,
+                            selected = newVarType == vt,
+                            onClick = { newVarType = vt },
+                            isEmberHighlight = true
+                        )
                     }
                 }
-                OutlinedButton(
+                CairnSecondaryButton(
                     onClick = {
                         if (newVarKey.isNotBlank()) {
                             viewModel.addEditorVariable(
@@ -2508,43 +2480,46 @@ fun PluginVisualEditorScreen(
                             newVarLabel = ""
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    modifier = Modifier.fillMaxWidth()
                 ) { Text("Add Typed Variable") }
 
                 if (orderedNodes.size >= 2) {
-                    HorizontalDivider()
-                    Text("Connect Nodes (checked for cycles, depth & port type compatibility):", style = MaterialTheme.typography.labelSmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    HorizontalDivider(color = style.line)
+                    Text("Connect Nodes (checked for cycles, depth & port type compatibility):", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         orderedNodes.take(6).forEach { n ->
-                            FilterChip(
+                            CairnSelectChip(
+                                label = "From: ${n.title.take(12)}",
                                 selected = connectFromId == n.nodeId,
                                 onClick = { connectFromId = n.nodeId },
-                                label = { Text("From: ${n.title.take(12)}", fontSize = 10.sp) }
+                                isEmberHighlight = true
                             )
                         }
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         orderedNodes.take(6).forEach { n ->
-                            FilterChip(
+                            CairnSelectChip(
+                                label = "To: ${n.title.take(12)}",
                                 selected = connectToId == n.nodeId,
                                 onClick = { connectToId = n.nodeId },
-                                label = { Text("To: ${n.title.take(12)}", fontSize = 10.sp) }
+                                isEmberHighlight = true
                             )
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        CairnSecondaryButton(
                             onClick = {
                                 if (connectFromId.isNotBlank() && connectToId.isNotBlank()) {
                                     viewModel.connectEditorNodes(connectFromId, connectToId, connectType)
                                 }
                             },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            modifier = Modifier.weight(1f)
                         ) { Text("Connect ($connectType)") }
-                        FilterChip(
+                        CairnSelectChip(
+                            label = "Type: $connectType",
                             selected = connectType == PluginValueType.TEXT.id,
                             onClick = { connectType = if (connectType == PluginValueType.TEXT.id) PluginValueType.ENUM.id else PluginValueType.TEXT.id },
-                            label = { Text("Type: $connectType") }
+                            isEmberHighlight = true
                         )
                     }
                 }
@@ -2555,10 +2530,10 @@ fun PluginVisualEditorScreen(
             SanctuarySectionCard(title = "DETERMINISTIC PLUGIN SIMULATOR") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     PluginSimulationPreset.entries.forEach { preset ->
-                        Button(
+                        CairnSecondaryButton(
                             onClick = { viewModel.runEditorSimulation(preset) },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) { Text(preset.label, fontSize = 12.sp) }
+                            isActive = simReport?.preset == preset
+                        ) { Text(preset.label, style = MaterialTheme.typography.labelMedium) }
                     }
                 }
                 simReport?.let { rep ->
@@ -2566,6 +2541,7 @@ fun PluginVisualEditorScreen(
                         text = "Preset: ${rep.preset.label} • Status: ${rep.simulatedActionStatus} • ${rep.simulatedActionMessage}",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
+                        color = style.emberText,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
                     PluginDeclarativeRenderer(
@@ -2582,32 +2558,34 @@ fun PluginVisualEditorScreen(
     pendingDeleteImpact?.let { impact ->
         Dialog(onDismissRequest = { pendingDeleteImpact = null }) {
             Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.danger.copy(alpha = 0.65f)),
+                tonalElevation = 0.dp
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = "Confirm Delete: ${impact.nodeTitle}",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.error
+                        color = style.danger
                     )
                     impact.warnings.forEach { w ->
-                        Text("• $w", style = MaterialTheme.typography.bodySmall)
+                        Text("• $w", style = MaterialTheme.typography.bodySmall, color = style.text)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(
+                        CairnPrimaryButton(
                             onClick = {
                                 viewModel.deleteEditorNode(impact.nodeId)
                                 pendingDeleteImpact = null
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            containerColor = style.danger,
+                            contentColor = style.onPrimary,
+                            modifier = Modifier.weight(1f)
                         ) { Text("Delete Block") }
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = { pendingDeleteImpact = null },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            modifier = Modifier.weight(1f)
                         ) { Text("Cancel") }
                     }
                 }
@@ -2618,24 +2596,28 @@ fun PluginVisualEditorScreen(
     showAddChildSheetForId?.let { containerId ->
         Dialog(onDismissRequest = { showAddChildSheetForId = null }) {
             Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
             ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Add Child inside Container", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 580.dp).verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Add Child inside Container", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = style.text)
                     PluginVisualEditorEngine.paletteItems.forEach { item ->
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = {
                                 viewModel.addEditorChildNode(containerId, item)
                                 showAddChildSheetForId = null
                             },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) { Text("Add ${item.title}") }
                     }
-                    OutlinedButton(
+                    CairnSecondaryButton(
                         onClick = { showAddChildSheetForId = null },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        modifier = Modifier.fillMaxWidth()
                     ) { Text("Cancel") }
                 }
             }
@@ -2709,101 +2691,106 @@ private fun LiveCompatibilityCard(
     onClickIssue: (PluginValidationIssue) -> Unit,
     onCopyErrors: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = if (report.valid) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
-        border = BorderStroke(1.dp, if (report.valid) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error)
+    val style = LocalSanctuaryStyle.current
+    CairnCard(
+        color = if (report.valid) style.surface else style.dangerSoft,
+        borderColor = if (report.valid) style.ok.copy(alpha = 0.55f) else style.danger.copy(alpha = 0.65f)
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (report.valid) "LIVE COMPATIBILITY: VALID" else "LIVE COMPATIBILITY: BLOCKED (${report.blockingErrors.size} error(s))",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = if (report.valid) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
-                )
-                OutlinedButton(
-                    onClick = onToggleExpand,
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text(if (expanded) "Hide Metrics" else "All 12 Checks") }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (report.valid) "LIVE COMPATIBILITY: VALID" else "LIVE COMPATIBILITY: BLOCKED (${report.blockingErrors.size} error(s))",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (report.valid) style.ok else style.danger,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
+            )
+            CairnSecondaryButton(onClick = onToggleExpand) {
+                Text(if (expanded) "Hide Metrics" else "All 12 Checks")
             }
+        }
 
-            Text(
-                text = "Native: ${report.nativeSupport}",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = "Preview: ${report.previewSupport}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        Text(
+            text = "Native: ${report.nativeSupport}",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = style.text
+        )
+        Text(
+            text = "Preview: ${report.previewSupport}",
+            style = MaterialTheme.typography.labelSmall,
+            color = style.text2
+        )
 
-            if (expanded || !report.valid || report.warnings.isNotEmpty()) {
-                Text("Capabilities: ${report.requiredCapabilities.joinToString { it.id }.ifBlank { "none" }}", style = MaterialTheme.typography.labelSmall)
-                if (report.undeclaredCapabilities.isNotEmpty() || report.deniedCapabilities.isNotEmpty()) {
-                    Text(
-                        text = "Undeclared: ${report.undeclaredCapabilities.joinToString().ifBlank { "none" }} • Denied: ${report.deniedCapabilities.joinToString().ifBlank { "none" }}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
+        if (expanded || !report.valid || report.warnings.isNotEmpty()) {
+            Text("Capabilities: ${report.requiredCapabilities.joinToString { it.id }.ifBlank { "none" }}", style = MaterialTheme.typography.labelSmall, color = style.text2)
+            if (report.undeclaredCapabilities.isNotEmpty() || report.deniedCapabilities.isNotEmpty()) {
                 Text(
-                    text = "Host Projections: ${report.hostProjectionsRequested.ifEmpty { listOf("none (Tier 1 clean)") }.joinToString()} • Host Commands: ${report.hostCommandsRequested.ifEmpty { listOf("none") }.joinToString()}",
-                    style = MaterialTheme.typography.labelSmall
-                )
-                Text(
-                    text = "Storage Est: ${report.estimatedStorageBytes}/${report.storageQuotaBytes} B • Assets: ${report.assetBytes}/${report.maxAssetBytes} B • Pkg: ${report.estimatedPackageBytes}/${report.packageQuotaBytes} B",
-                    style = MaterialTheme.typography.labelSmall
-                )
-                Text(
-                    text = "Nodes: ${report.nodeCount}/${report.maxNodeCount} • Max Depth: ${report.graphDepth}/${report.maxGraphDepth}",
-                    style = MaterialTheme.typography.labelSmall
-                )
-                Text(
-                    text = "Accessibility: ${report.accessibilitySummary}",
+                    text = "Undeclared: ${report.undeclaredCapabilities.joinToString().ifBlank { "none" }} • Denied: ${report.deniedCapabilities.joinToString().ifBlank { "none" }}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (report.accessibilityPassed) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
+                    color = style.danger
                 )
             }
+            Text(
+                text = "Host Projections: ${report.hostProjectionsRequested.ifEmpty { listOf("none (Tier 1 clean)") }.joinToString()} • Host Commands: ${report.hostCommandsRequested.ifEmpty { listOf("none") }.joinToString()}",
+                style = MaterialTheme.typography.labelSmall,
+                color = style.text2
+            )
+            Text(
+                text = "Storage Est: ${report.estimatedStorageBytes}/${report.storageQuotaBytes} B • Assets: ${report.assetBytes}/${report.maxAssetBytes} B • Pkg: ${report.estimatedPackageBytes}/${report.packageQuotaBytes} B",
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = CairnMonoFamily,
+                color = style.text2
+            )
+            Text(
+                text = "Nodes: ${report.nodeCount}/${report.maxNodeCount} • Max Depth: ${report.graphDepth}/${report.maxGraphDepth}",
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = CairnMonoFamily,
+                color = style.text2
+            )
+            Text(
+                text = "Accessibility: ${report.accessibilitySummary}",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (report.accessibilityPassed) style.ok else style.danger
+            )
+        }
 
-            if (report.blockingErrors.isNotEmpty()) {
-                HorizontalDivider()
-                Text("Tap any blocking error to inspect its block:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                report.blockingErrors.forEach { err ->
-                    OutlinedButton(
-                        onClick = { onClickIssue(err) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    ) {
-                        Text(
-                            text = "[${err.code}] ${err.message}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-                OutlinedButton(
-                    onClick = onCopyErrors,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        if (report.blockingErrors.isNotEmpty()) {
+            HorizontalDivider(color = style.line)
+            Text("Tap any blocking error to inspect its block:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = style.text)
+            report.blockingErrors.forEach { err ->
+                CairnSecondaryButton(
+                    onClick = { onClickIssue(err) },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Copy Validation Errors")
-                }
-            }
-
-            if (report.warnings.isNotEmpty()) {
-                report.warnings.forEach { warn ->
                     Text(
-                        text = "[WARN ${warn.code}] ${warn.message}",
+                        text = "[${err.code}] ${err.message}",
                         style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.clickable { onClickIssue(warn) }
+                        color = style.danger
                     )
                 }
+            }
+            CairnSecondaryButton(
+                onClick = onCopyErrors,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(CairnIcons.Copy, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Copy Validation Errors")
+            }
+        }
+
+        if (report.warnings.isNotEmpty()) {
+            report.warnings.forEach { warn ->
+                Text(
+                    text = "[WARN ${warn.code}] ${warn.message}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.warn,
+                    modifier = Modifier.clickable { onClickIssue(warn) }
+                )
             }
         }
     }
@@ -2816,6 +2803,7 @@ private fun PropertyFormInspectorCard(
     specs: List<BuilderPropertySpec>,
     onApplyValues: (Map<String, String>) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     val formValues = remember(node.nodeId, node) {
         mutableStateMapOf<String, String>().apply {
             specs.forEach { put(it.key, it.currentValue) }
@@ -2829,25 +2817,27 @@ private fun PropertyFormInspectorCard(
                 Text(
                     text = "${spec.label} ${if (spec.required) "(Required)" else "(Optional)"}",
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
                 )
                 Text(
                     text = "Allowed: ${spec.allowedValuesOrRange} • A11y: ${spec.accessibilityMeaning} • Impact: ${spec.capabilityImpact}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = style.text2
                 )
 
                 when (spec.kind) {
                     BuilderPropertyFieldKind.ENUM_CHIPS, BuilderPropertyFieldKind.VARIABLE_PICKER -> {
                         if (spec.allowedValues.isEmpty()) {
-                            Text("Declare a variable first in the section below.", style = MaterialTheme.typography.labelSmall)
+                            Text("Declare a variable first in the section below.", style = MaterialTheme.typography.labelSmall, color = style.text2)
                         } else {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 spec.allowedValues.forEach { option ->
-                                    FilterChip(
+                                    CairnSelectChip(
+                                        label = option,
                                         selected = currentVal == option,
                                         onClick = { formValues[spec.key] = option },
-                                        label = { Text(option, fontSize = 11.sp) }
+                                        isEmberHighlight = true
                                     )
                                 }
                             }
@@ -2859,14 +2849,16 @@ private fun PropertyFormInspectorCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(style.smallCorner))
                                 .clickable(role = Role.Switch) { formValues[spec.key] = if (isTrue) "false" else "true" },
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(if (isTrue) "Enabled (true)" else "Disabled (false)", style = MaterialTheme.typography.bodySmall)
-                            Switch(
+                            Text(if (isTrue) "Enabled (true)" else "Disabled (false)", style = MaterialTheme.typography.bodySmall, color = style.text)
+                            CairnSwitch(
                                 checked = isTrue,
-                                onCheckedChange = { formValues[spec.key] = if (it) "true" else "false" }
+                                onCheckedChange = { formValues[spec.key] = if (it) "true" else "false" },
+                                contentDescriptionLabel = spec.label
                             )
                         }
                     }
@@ -2877,14 +2869,12 @@ private fun PropertyFormInspectorCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            OutlinedButton(
-                                onClick = { formValues[spec.key] = (num - 4).coerceIn(range).toString() },
-                                modifier = Modifier.heightIn(min = 48.dp)
+                            CairnSecondaryButton(
+                                onClick = { formValues[spec.key] = (num - 4).coerceIn(range).toString() }
                             ) { Text("-4") }
-                            Text("${num}dp", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                            OutlinedButton(
-                                onClick = { formValues[spec.key] = (num + 4).coerceIn(range).toString() },
-                                modifier = Modifier.heightIn(min = 48.dp)
+                            Text("${num}dp", fontWeight = FontWeight.Bold, fontFamily = CairnMonoFamily, style = MaterialTheme.typography.bodyMedium, color = style.text)
+                            CairnSecondaryButton(
+                                onClick = { formValues[spec.key] = (num + 4).coerceIn(range).toString() }
                             ) { Text("+4") }
                         }
                     }
@@ -2903,30 +2893,28 @@ private fun PropertyFormInspectorCard(
                     Text(
                         text = err,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
+                        color = style.danger,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
                 }
             }
-            HorizontalDivider()
+            HorizontalDivider(color = style.line)
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(
+            CairnPrimaryButton(
                 onClick = { onApplyValues(formValues.toMap()) },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                Icon(CairnIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
                 Text("Apply Properties")
             }
-            OutlinedButton(
-                onClick = { specs.forEach { formValues[it.key] = it.defaultValue } },
-                modifier = Modifier.heightIn(min = 48.dp)
+            CairnSecondaryButton(
+                onClick = { specs.forEach { formValues[it.key] = it.defaultValue } }
             ) { Text("Defaults") }
-            OutlinedButton(
-                onClick = { specs.forEach { formValues[it.key] = it.currentValue } },
-                modifier = Modifier.heightIn(min = 48.dp)
+            CairnSecondaryButton(
+                onClick = { specs.forEach { formValues[it.key] = it.currentValue } }
             ) { Text("Reset") }
         }
     }
@@ -2939,6 +2927,7 @@ private fun LoadBloomDraftIntoBuilderDialog(
     onCopyErrors: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     var rawJson by rememberSaveable { mutableStateOf("") }
     var lastResult by remember { mutableStateOf<DraftLoadIntoBuilderResult?>(null) }
 
@@ -2955,36 +2944,37 @@ private fun LoadBloomDraftIntoBuilderDialog(
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            modifier = Modifier.fillMaxWidth().padding(14.dp).imePadding(),
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surface,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 640.dp).verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Load .bloomdraft.json into Studio", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Close") }
+                    Text("Load .bloomdraft.json into Studio", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = style.text, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                    CairnSecondaryButton(onClick = onDismiss) { Text("Close") }
                 }
                 Text(
                     text = "Validates strict JSON/S2/v1 schema BEFORE opening. Invalid external drafts are rejected without overwriting your current studio draft.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = style.text2
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
+                    CairnSecondaryButton(
                         onClick = { openLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) { Text("Pick File") }
-                    Button(
+                    CairnPrimaryButton(
                         onClick = {
                             val res = onLoadJson(rawJson)
                             lastResult = res
                             if (res.accepted) onDismiss()
                         },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) { Text("Load Text") }
                 }
                 OutlinedTextField(
@@ -2995,16 +2985,17 @@ private fun LoadBloomDraftIntoBuilderDialog(
                 )
                 lastResult?.takeIf { !it.accepted }?.let { failed ->
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                        shape = RoundedCornerShape(style.controlCorner),
+                        color = style.dangerSoft,
+                        border = BorderStroke(1.dp, style.danger.copy(alpha = 0.65f)),
+                        tonalElevation = 0.dp
                     ) {
                         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Draft Rejected (active studio draft unchanged):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
-                            Text(failed.rejectionReason ?: "Invalid draft", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-                            OutlinedButton(
+                            Text("Draft Rejected (active studio draft unchanged):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = style.danger)
+                            Text(failed.rejectionReason ?: "Invalid draft", style = MaterialTheme.typography.labelSmall, color = style.danger)
+                            CairnSecondaryButton(
                                 onClick = { onCopyErrors(failed.issues.joinToString("\n") { "[${it.code}] ${it.message}" }.ifBlank { failed.rejectionReason.orEmpty() }) },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                modifier = Modifier.fillMaxWidth()
                             ) { Text("Copy errors") }
                         }
                     }
@@ -3022,6 +3013,7 @@ private fun ExportBloomDraftDialog(
     onCopy: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     val saveLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
@@ -3030,30 +3022,31 @@ private fun ExportBloomDraftDialog(
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            modifier = Modifier.fillMaxWidth().padding(14.dp).imePadding(),
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surface,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp).verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Export Draft ($fileName)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Close") }
+                    Text("Export Draft ($fileName)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = style.text, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                    CairnSecondaryButton(onClick = onDismiss) { Text("Close") }
                 }
-                Text("Status: ${PluginVisualBuilderEngine.LOCAL_DRAFT_TRUST_BANNER}. Shareable with another AI for edits.", style = MaterialTheme.typography.labelSmall)
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+                Text("Status: ${PluginVisualBuilderEngine.LOCAL_DRAFT_TRUST_BANNER}. Shareable with another AI for edits.", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
                     Text(
                         text = rawJson.take(2_500) + if (rawJson.length > 2_500) "\n... (${rawJson.length - 2_500} more chars)" else "",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                        modifier = Modifier.padding(10.dp)
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                        color = style.text
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(onClick = { saveLauncher.launch(fileName) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Save .bloomdraft.json") }
-                    OutlinedButton(onClick = onCopy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Copy") }
+                    CairnPrimaryButton(onClick = { saveLauncher.launch(fileName) }, modifier = Modifier.weight(1f)) { Text("Save .bloomdraft.json") }
+                    CairnSecondaryButton(onClick = onCopy) { Text("Copy") }
                 }
             }
         }
@@ -3068,12 +3061,14 @@ private fun PreExportGatesDialog(
     onProceedStage: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, if (report.allPassed) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error)
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surface,
+            border = BorderStroke(1.dp, if (report.allPassed) style.ok.copy(alpha = 0.6f) else style.danger.copy(alpha = 0.7f)),
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 680.dp).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -3084,33 +3079,35 @@ private fun PreExportGatesDialog(
                         text = if (report.allPassed) "All 10 Export Gates Passed" else "Export Blocked (Fix Failing Gates)",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (report.allPassed) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
+                        color = if (report.allPassed) style.ok else style.danger,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Close") }
+                    CairnSecondaryButton(onClick = onDismiss) { Text("Close") }
                 }
 
                 report.gates.forEach { gate ->
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (gate.passed) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
-                        border = BorderStroke(1.dp, if (gate.passed) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error)
+                        shape = RoundedCornerShape(style.controlCorner),
+                        color = if (gate.passed) style.okSoft else style.dangerSoft,
+                        border = BorderStroke(1.dp, if (gate.passed) style.ok.copy(alpha = 0.45f) else style.danger.copy(alpha = 0.55f)),
+                        tonalElevation = 0.dp
                     ) {
                         Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(
-                                    if (gate.passed) Icons.Default.CheckCircle else Icons.Default.Error,
+                                    if (gate.passed) CairnIcons.CheckCircle2 else CairnIcons.AlertTriangle,
                                     contentDescription = if (gate.passed) "Passed" else "Failed",
-                                    tint = if (gate.passed) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
+                                    tint = if (gate.passed) style.ok else style.danger,
                                     modifier = Modifier.size(18.dp)
                                 )
-                                Text("${gate.gateNumber}. ${gate.name}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                Text("${gate.gateNumber}. ${gate.name}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = style.text)
                             }
-                            Text(gate.detail, style = MaterialTheme.typography.labelSmall)
+                            Text(gate.detail, style = MaterialTheme.typography.labelSmall, color = style.text2)
                             gate.blockingIssues.firstOrNull()?.let { firstErr ->
                                 Text(
                                     text = "Inspect [${firstErr.code}] ->",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.error,
+                                    color = style.danger,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.clickable { onClickIssue(firstErr) }
                                 )
@@ -3121,10 +3118,10 @@ private fun PreExportGatesDialog(
 
                 if (report.allPassed) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = onProceedExportZip, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        CairnSecondaryButton(onClick = onProceedExportZip, modifier = Modifier.weight(1f)) {
                             Text("Save .bloomplugin")
                         }
-                        Button(onClick = onProceedStage, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        CairnPrimaryButton(onClick = onProceedStage, modifier = Modifier.weight(1f)) {
                             Text("Stage for Install")
                         }
                     }
@@ -3143,6 +3140,7 @@ private fun ExportContextDialog(
     onSaveToUri: (android.net.Uri) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     val clipboard = LocalClipboardManager.current
     var promptText by rememberSaveable { mutableStateOf("") }
     var includeInstalledMeta by rememberSaveable { mutableStateOf(false) }
@@ -3166,10 +3164,12 @@ private fun ExportContextDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                .padding(14.dp)
+                .imePadding(),
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surface,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier
@@ -3188,30 +3188,31 @@ private fun ExportContextDialog(
                         text = "Export Context (Offline AI Spec)",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.semantics { heading() }
+                        color = style.text,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp).semantics { heading() }
                     )
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) { Text("Close") }
+                    CairnSecondaryButton(onClick = onDismiss) { Text("Close") }
                 }
 
                 Text(
                     text = "File: ${preview.fileName} • Size: $kbText (${preview.byteSize} bytes • ${preview.lineCount} lines)",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.secondary,
+                    fontFamily = CairnMonoFamily,
+                    color = style.emberText,
                     fontWeight = FontWeight.SemiBold
                 )
 
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary)
+                CairnSunkenBox(
+                    borderColor = if (preview.redactionPassed) style.ok.copy(alpha = 0.45f) else style.danger.copy(alpha = 0.6f),
+                    contentPadding = PaddingValues(12.dp)
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Privacy & Redaction Guard: ${if (preview.redactionPassed) "VERIFIED CLEAN" else "BLOCKED"}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        Text(preview.privacyNotice, style = MaterialTheme.typography.labelSmall)
-                    }
+                    Text(
+                        "Privacy & Redaction Guard: ${if (preview.redactionPassed) "VERIFIED CLEAN" else "BLOCKED"}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (preview.redactionPassed) style.ok else style.danger
+                    )
+                    Text(preview.privacyNotice, style = MaterialTheme.typography.labelSmall, color = style.text2)
                 }
 
                 OutlinedTextField(
@@ -3226,6 +3227,7 @@ private fun ExportContextDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(style.smallCorner))
                         .clickable(role = Role.Switch) {
                             includeInstalledMeta = !includeInstalledMeta
                             onRegenerate(promptText, includeInstalledMeta, attachedPluginId)
@@ -3236,14 +3238,16 @@ private fun ExportContextDialog(
                     Text(
                         text = "Include installed plugin IDs & versions (metadata only)",
                         style = MaterialTheme.typography.bodySmall,
+                        color = style.text,
                         modifier = Modifier.weight(1f)
                     )
-                    Switch(
+                    CairnSwitch(
                         checked = includeInstalledMeta,
                         onCheckedChange = {
                             includeInstalledMeta = it
                             onRegenerate(promptText, it, attachedPluginId)
-                        }
+                        },
+                        contentDescriptionLabel = "Include installed plugin IDs and versions"
                     )
                 }
 
@@ -3251,64 +3255,63 @@ private fun ExportContextDialog(
                     Text(
                         text = "Optionally attach one plugin's package files (never its stored records):",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(
+                        CairnSelectChip(
+                            label = "None",
                             selected = attachedPluginId == null,
                             onClick = {
                                 attachedPluginId = null
                                 onRegenerate(promptText, includeInstalledMeta, null)
                             },
-                            label = { Text("None", fontSize = 11.sp) }
+                            isEmberHighlight = true
                         )
                         installedPlugins.forEach { rec ->
-                            FilterChip(
+                            CairnSelectChip(
+                                label = "${rec.displayName} v${rec.activeVersion}",
                                 selected = attachedPluginId == rec.pluginId,
                                 onClick = {
                                     attachedPluginId = rec.pluginId
                                     onRegenerate(promptText, includeInstalledMeta, rec.pluginId)
                                 },
-                                label = { Text("${rec.displayName} v${rec.activeVersion}", fontSize = 11.sp) }
+                                isEmberHighlight = true
                             )
                         }
                     }
                 }
 
-                OutlinedButton(
+                CairnSecondaryButton(
                     onClick = { onRegenerate(promptText, includeInstalledMeta, attachedPluginId) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(CairnIcons.RefreshCw, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Update Preview with Request & Options")
                 }
 
-                Text("Included:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text("Included:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = style.text)
                 preview.includedSummary.forEach { item ->
-                    Text("• $item", style = MaterialTheme.typography.labelSmall)
+                    Text("• $item", style = MaterialTheme.typography.labelSmall, color = style.text2)
                 }
-                Text("Strictly Excluded:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
+                Text("Strictly Excluded:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = style.emberText)
                 preview.excludedSummary.forEach { item ->
-                    Text("• $item", style = MaterialTheme.typography.labelSmall)
+                    Text("• $item", style = MaterialTheme.typography.labelSmall, color = style.text2)
                 }
 
-                Text("Markdown Preview:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
+                Text("Markdown Preview:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = style.text)
+                CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 120.dp, max = 200.dp)
                             .verticalScroll(rememberScrollState())
-                            .padding(10.dp)
                     ) {
                         Text(
                             text = preview.markdownContent.take(6_000) + if (preview.markdownContent.length > 6_000) "\n\n... (${preview.markdownContent.length - 6_000} more characters in saved file) ..." else "",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace)
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                            color = style.text
                         )
                     }
                 }
@@ -3318,22 +3321,21 @@ private fun ExportContextDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
+                    CairnPrimaryButton(
                         onClick = { saveMarkdownLauncher.launch(preview.fileName) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(CairnIcons.Save, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Save .md File")
                     }
-                    OutlinedButton(
+                    CairnSecondaryButton(
                         onClick = {
                             clipboard.setText(AnnotatedString(preview.markdownContent))
                             onRegenerate(promptText, includeInstalledMeta, attachedPluginId)
-                        },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        }
                     ) {
-                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(CairnIcons.Copy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Copy All")
                     }
@@ -3354,6 +3356,7 @@ private fun ImportAiDraftDialog(
     onOpenInBuilder: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     var draftText by rememberSaveable { mutableStateOf("") }
     val openDraftLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -3370,10 +3373,12 @@ private fun ImportAiDraftDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                .padding(14.dp)
+                .imePadding(),
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surface,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier
@@ -3392,18 +3397,16 @@ private fun ImportAiDraftDialog(
                         text = "Import AI Draft (.bloomdraft.json)",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f).semantics { heading() }
+                        color = style.text,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp).semantics { heading() }
                     )
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) { Text("Close") }
+                    CairnSecondaryButton(onClick = onDismiss) { Text("Close") }
                 }
 
                 Text(
                     text = "Text files only (.json, .md, .txt, static .svg). Cairn validates against S2/v1 rules first, computes real SHA-256 checksums, and marks the package local and unsigned.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = style.text2
                 )
 
                 FlowRow(
@@ -3411,19 +3414,17 @@ private fun ImportAiDraftDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = { openDraftLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                    CairnSecondaryButton(
+                        onClick = { openDraftLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }
                     ) {
-                        Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(CairnIcons.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Choose .bloomdraft.json")
                     }
-                    Button(
-                        onClick = { onValidateText(draftText) },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                    CairnPrimaryButton(
+                        onClick = { onValidateText(draftText) }
                     ) {
-                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(CairnIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Validate Draft")
                     }
@@ -3441,35 +3442,35 @@ private fun ImportAiDraftDialog(
 
                 preview?.let { res ->
                     res.contextVersionWarning?.let { warnMsg ->
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
+                        CairnSunkenBox(
+                            borderColor = style.warn.copy(alpha = 0.5f),
+                            contentPadding = PaddingValues(12.dp),
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.Top
                             ) {
                                 Icon(
-                                    Icons.Default.WarningAmber,
+                                    CairnIcons.AlertTriangle,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.size(20.dp)
+                                    tint = style.warn,
+                                    modifier = Modifier.size(18.dp)
                                 )
-                                Text(warnMsg, style = MaterialTheme.typography.labelSmall)
+                                Text(warnMsg, style = MaterialTheme.typography.labelSmall, color = style.text)
                             }
                         }
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (res.valid) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(style.controlCorner),
+                        color = if (res.valid) style.surfaceRaised else style.dangerSoft,
                         border = BorderStroke(
                             1.dp,
-                            if (res.valid) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
+                            if (res.valid) style.ok.copy(alpha = 0.5f) else style.danger.copy(alpha = 0.65f)
                         ),
+                        tonalElevation = 0.dp,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     ) {
                         Column(
@@ -3481,20 +3482,20 @@ private fun ImportAiDraftDialog(
                                     text = "Draft Validation Rejected",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.error
+                                    color = style.danger
                                 )
                                 res.issues.filter { it.severity == "error" }.forEach { err ->
                                     Text(
                                         text = "• [${err.code}] ${err.message}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.error
+                                        color = style.danger
                                     )
                                 }
-                                OutlinedButton(
+                                CairnSecondaryButton(
                                     onClick = { onCopyErrors(res.copyableErrorText) },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(CairnIcons.Copy, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("Copy errors")
                                 }
@@ -3502,39 +3503,44 @@ private fun ImportAiDraftDialog(
                                 Text(
                                     text = "${res.displayName} (v${res.version}) • ${res.layoutType}",
                                     style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    color = style.text
                                 )
                                 Text(
                                     text = "Plugin ID: ${res.pluginId} • Trust: LOCAL & UNSIGNED (${res.signatureLabel})",
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text
                                 )
                                 Text(
                                     text = "Data Summary: ${res.dataEffectSummary} • Storage Namespace: ${res.storageNamespace} (${res.storageQuotaBytes} B max)",
-                                    style = MaterialTheme.typography.labelSmall
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.text2
                                 )
                                 Text(
                                     text = "Capabilities Requested: ${res.requestedCapabilities.joinToString().ifBlank { "none" }} • Slots: ${res.targetSlots.joinToString()}",
-                                    style = MaterialTheme.typography.labelSmall
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.text2
                                 )
                                 Text(
                                     text = "Checksums Generated After Validation: ${res.generatedSha256Sums.size} file(s) hashed • Manifest SHA-256: ${res.manifestSha256.take(16)}...",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.secondary
+                                    fontFamily = CairnMonoFamily,
+                                    color = style.ok
                                 )
                                 res.issues.filter { it.severity == "warning" && it.code != "OLDER_CONTEXT_VERSION" }.forEach { warn ->
-                                    Text("• [${warn.code}] ${warn.message}", style = MaterialTheme.typography.labelSmall)
+                                    Text("• [${warn.code}] ${warn.message}", style = MaterialTheme.typography.labelSmall, color = style.warn)
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    OutlinedButton(
+                                    CairnSecondaryButton(
                                         onClick = onOpenInBuilder,
-                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                        modifier = Modifier.weight(1f)
                                     ) {
                                         Text("Open in Builder")
                                     }
-                                    Button(
+                                    CairnPrimaryButton(
                                         onClick = onStageDraft,
-                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                        modifier = Modifier.weight(1f)
                                     ) {
                                         Text("Stage Validated Draft")
                                     }
@@ -3547,5 +3553,3 @@ private fun ImportAiDraftDialog(
         }
     }
 }
-
-

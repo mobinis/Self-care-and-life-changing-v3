@@ -1,7 +1,9 @@
 package com.selfcarehero.nativeapp.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -14,22 +16,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,7 +59,17 @@ import com.selfcarehero.nativeapp.domain.HabitAutomaticityAndCbtEngine
 import com.selfcarehero.nativeapp.domain.LifeSystemEngine
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.components.CairnIcons
+import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnSlider
+import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.components.PinLockGateScreen
+import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
+import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
+import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlin.math.roundToInt
 
 private data class FranklinVirtueSpec(val key: String, val name: String, val motto: String, val icon: String)
@@ -93,6 +99,7 @@ fun ReflectScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val style = LocalSanctuaryStyle.current
     val appState by viewModel.appState.collectAsState()
     val prefs by viewModel.prefs.collectAsState()
     val isUnlocked by viewModel.isUnlocked.collectAsState()
@@ -138,33 +145,39 @@ fun ReflectScreen(
     )
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = modifier
+            .fillMaxSize()
+            .background(style.bg),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
         item {
-            SanctuarySectionCard(title = "DAILY REFLECTION & MINDFULNESS") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(
-                        "journal" to "Journal",
-                        "reviews" to "Reviews",
-                        "virtues" to "Virtues",
-                        "recall" to "Recall Deck",
-                        "kindness" to "Kindness"
-                    ).forEach { (id, label) ->
-                        val active = subTab == id
-                        FilterChip(
-                            selected = active,
-                            onClick = { subTab = id },
-                            label = { Text(label, fontSize = 11.sp, maxLines = 1) },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .semantics {
-                                    role = Role.Tab
-                                    selected = active
-                                }
-                        )
-                    }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    "journal" to "Journal",
+                    "reviews" to "Reviews",
+                    "virtues" to "Virtues",
+                    "recall" to "Recall Deck",
+                    "kindness" to "Kindness"
+                ).forEach { (id, label) ->
+                    val active = subTab == id
+                    CairnSelectChip(
+                        label = label,
+                        selected = active,
+                        onClick = { subTab = id },
+                        isEmberHighlight = true,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .semantics {
+                                role = Role.Tab
+                                selected = active
+                            }
+                    )
                 }
             }
         }
@@ -179,8 +192,8 @@ fun ReflectScreen(
                                 Surface(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .heightIn(min = 56.dp)
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .heightIn(min = 58.dp)
+                                        .clip(RoundedCornerShape(style.controlCorner))
                                         .clickable(role = Role.RadioButton) {
                                             mood = lvl
                                             viewModel.saveJournalEntry("Mood check-in: $lbl", lvl, listOf("#mood_checkin"))
@@ -190,13 +203,28 @@ fun ReflectScreen(
                                             selected = isMoodSelected
                                             contentDescription = "Mood $lbl"
                                         },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = if (isMoodSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                    border = BorderStroke(1.dp, if (isMoodSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                                    shape = RoundedCornerShape(style.controlCorner),
+                                    color = if (isMoodSelected) style.emberSoft else style.surfaceSunken,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isMoodSelected) style.ember.copy(alpha = 0.6f) else style.line
+                                    ),
+                                    tonalElevation = 0.dp
                                 ) {
-                                    Column(modifier = Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
                                         Text(em, fontSize = 20.sp)
-                                        Text(lbl, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            text = lbl,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = if (isMoodSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (isMoodSelected) style.emberText else style.text2,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
@@ -226,29 +254,34 @@ fun ReflectScreen(
                         }
                     ) {
                         Text(
-                            text = "Name the feeling (Lieberman, 2007)",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.secondary
+                            text = "NAME THE FEELING (LIEBERMAN, 2007)",
+                            style = CairnSectionKicker,
+                            color = style.emberText
                         )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             HabitAutomaticityAndCbtEngine.AFFECT_LABELS.forEach { opt ->
-                                FilterChip(
+                                CairnSelectChip(
+                                    label = opt.label,
                                     selected = selectedAffect?.id == opt.id,
                                     onClick = {
                                         selectedAffect = opt
                                         entryText = HabitAutomaticityAndCbtEngine.appendAffectLabelPrefix(entryText, opt)
                                     },
-                                    label = { Text(opt.label, fontSize = 11.sp) }
+                                    isEmberHighlight = true
                                 )
                             }
                         }
                         selectedAffect?.let { affect ->
-                            Text(
-                                text = affect.regulationNote,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            CairnSunkenBox {
+                                Text(
+                                    text = affect.regulationNote,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = style.text2
+                                )
+                            }
                         }
                         OutlinedTextField(
                             value = entryText,
@@ -258,54 +291,43 @@ fun ReflectScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                         if (thoughtMatches.isNotEmpty()) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = "CBT Thought Pattern Check (Beck & Burns)",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.secondary
-                                    )
-                                    thoughtMatches.take(2).forEach { match ->
-                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(
-                                                text = "${match.name} (\"${match.matchedPhrase}\")",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                            Text(
-                                                text = match.explanation,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            Text(
-                                                text = "Socratic check: ${match.socraticQuestion}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                            OutlinedButton(
-                                                onClick = {
-                                                    if (!entryText.contains(match.suggestedReframeSnippet)) {
-                                                        entryText = if (entryText.isBlank()) {
-                                                            match.suggestedReframeSnippet
-                                                        } else {
-                                                            "${entryText.trimEnd()}\n\n${match.suggestedReframeSnippet}"
-                                                        }
+                            CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.45f)) {
+                                Text(
+                                    text = "CBT THOUGHT PATTERN CHECK (BECK & BURNS)",
+                                    style = CairnSectionKicker,
+                                    color = style.emberText
+                                )
+                                thoughtMatches.take(2).forEach { match ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(
+                                            text = "${match.name} (\"${match.matchedPhrase}\")",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = style.text
+                                        )
+                                        Text(
+                                            text = match.explanation,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = style.text2
+                                        )
+                                        Text(
+                                            text = "Socratic check: ${match.socraticQuestion}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = style.emberText
+                                        )
+                                        CairnSecondaryButton(
+                                            onClick = {
+                                                if (!entryText.contains(match.suggestedReframeSnippet)) {
+                                                    entryText = if (entryText.isBlank()) {
+                                                        match.suggestedReframeSnippet
+                                                    } else {
+                                                        "${entryText.trimEnd()}\n\n${match.suggestedReframeSnippet}"
                                                     }
-                                                },
-                                                modifier = Modifier.heightIn(min = 48.dp),
-                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                                            ) {
-                                                Text("Insert Reframe", fontSize = 11.sp)
-                                            }
+                                                }
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                        ) {
+                                            Text("Insert Reframe", style = MaterialTheme.typography.labelMedium)
                                         }
                                     }
                                 }
@@ -319,14 +341,24 @@ fun ReflectScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = onOpenBreathPacer, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            CairnSecondaryButton(
+                                onClick = onOpenBreathPacer,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(CairnIcons.Wind, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
                                 Text("Breath Pacer", maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            OutlinedButton(onClick = { onNavigate(SanctuaryRoute.URGE) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            CairnSecondaryButton(
+                                onClick = { onNavigate(SanctuaryRoute.URGE) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(CairnIcons.Waves, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
                                 Text("Urge Surfing", maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                        Button(
+                        CairnPrimaryButton(
                             onClick = {
                                 if (entryText.isNotBlank()) {
                                     val tags = tagInput.split(",").map { it.trim() }.filter { it.isNotBlank() }.map { if (it.startsWith("#")) it else "#$it" }
@@ -336,7 +368,7 @@ fun ReflectScreen(
                                 }
                             },
                             enabled = entryText.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Save Reflection (+20 XP, +2 coins)")
                         }
@@ -346,23 +378,45 @@ fun ReflectScreen(
                 item {
                     SanctuarySectionCard(title = "PAST REFLECTIONS (${appState.jr.size})") {
                         if (appState.jr.isEmpty()) {
-                            Text("No journal entries saved yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                "No journal entries saved yet.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text2
+                            )
                         } else {
                             appState.jr.take(10).forEach { j ->
-                                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                                    Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            Text("${moods.getOrNull(j.m)?.second ?: "🙂"} ${moods.getOrNull(j.m)?.third ?: "Good"}", fontWeight = FontWeight.Bold)
-                                            Text(j.d, style = MaterialTheme.typography.labelSmall)
-                                        }
-                                        Text(j.t, style = MaterialTheme.typography.bodySmall)
-                                        if (!j.timeBlockingSessionDate.isNullOrBlank()) {
-                                            OutlinedButton(
-                                                onClick = { onNavigate(SanctuaryRoute.TIME_BLOCK) },
-                                                modifier = Modifier.heightIn(min = 48.dp)
-                                            ) {
-                                                Text("Open Time Block (${j.timeBlockingSessionDate})", fontSize = 11.sp)
-                                            }
+                                CairnSunkenBox {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "${moods.getOrNull(j.m)?.second ?: "🙂"} ${moods.getOrNull(j.m)?.third ?: "Good"}",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = style.text
+                                        )
+                                        Text(
+                                            text = j.d,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontFamily = CairnMonoFamily,
+                                            color = style.text3
+                                        )
+                                    }
+                                    Text(
+                                        text = j.t,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = style.text2
+                                    )
+                                    if (!j.timeBlockingSessionDate.isNullOrBlank()) {
+                                        CairnSecondaryButton(
+                                            onClick = { onNavigate(SanctuaryRoute.TIME_BLOCK) }
+                                        ) {
+                                            Text(
+                                                "Open Time Block (${j.timeBlockingSessionDate})",
+                                                style = MaterialTheme.typography.labelMedium
+                                            )
                                         }
                                     }
                                 }
@@ -376,10 +430,19 @@ fun ReflectScreen(
                 item {
                     val weeklyDue = remember(appState) { AnalyticsAndReviewEngine.isReviewDue(appState, "weekly") }
                     SanctuarySectionCard(title = "WEEKLY & MONTHLY SYNTHESIS WIZARD") {
-                        Text(weeklyDue.title, fontWeight = FontWeight.SemiBold)
-                        Text(weeklyDue.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            weeklyDue.title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        Text(
+                            weeklyDue.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2
+                        )
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
+                            CairnPrimaryButton(
                                 onClick = {
                                     if (appState.pinLockEnabled && appState.lockReviews == true && !isUnlocked && appState.pinHash.isNotBlank()) {
                                         reviewPinGateFor = "weekly"
@@ -387,9 +450,9 @@ fun ReflectScreen(
                                         reviewWizardType = "weekly"
                                     }
                                 },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text("Start Weekly Review", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                            OutlinedButton(
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Weekly Review", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            CairnSecondaryButton(
                                 onClick = {
                                     if (appState.pinLockEnabled && appState.lockReviews == true && !isUnlocked && appState.pinHash.isNotBlank()) {
                                         reviewPinGateFor = "monthly"
@@ -397,33 +460,49 @@ fun ReflectScreen(
                                         reviewWizardType = "monthly"
                                     }
                                 },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                modifier = Modifier.weight(1f)
                             ) { Text("Monthly Audit", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
-                        HorizontalDivider()
+                        HorizontalDivider(color = style.line)
                         val clipboard = LocalClipboardManager.current
-                        Text("Past Reviews (${appState.weeklyReviews.size})", fontWeight = FontWeight.Bold)
+                        Text(
+                            "PAST REVIEWS (${appState.weeklyReviews.size})",
+                            style = CairnSectionKicker,
+                            color = style.text2
+                        )
                         appState.weeklyReviews.take(6).forEach { rev ->
-                            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                                Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                            CairnSunkenBox {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${(rev.periodType ?: "weekly").uppercase()} • ${rev.weekStartDate} → ${rev.weekEndDate}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontFamily = CairnMonoFamily,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.text,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    CairnSecondaryButton(
+                                        onClick = {
+                                            val md = AnalyticsAndReviewEngine.generateReviewMarkdownExport(rev)
+                                            clipboard.setText(AnnotatedString(md))
+                                            viewModel.showToast("Copied review Markdown to clipboard")
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                                     ) {
-                                        Text("${(rev.periodType ?: "weekly").uppercase()} • ${rev.weekStartDate} → ${rev.weekEndDate}", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                        OutlinedButton(
-                                            onClick = {
-                                                val md = AnalyticsAndReviewEngine.generateReviewMarkdownExport(rev)
-                                                clipboard.setText(AnnotatedString(md))
-                                                viewModel.showToast("Copied review Markdown to clipboard")
-                                            },
-                                            modifier = Modifier.heightIn(min = 48.dp),
-                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                        ) { Text("Copy MD", fontSize = 11.sp) }
+                                        Icon(CairnIcons.Copy, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Copy MD", style = MaterialTheme.typography.labelMedium)
                                     }
-                                    Text("Vitality: ${rev.vitalityRating ?: "-"}/5 • Wins: ${rev.winsText}", style = MaterialTheme.typography.bodySmall)
                                 }
+                                Text(
+                                    text = "Vitality: ${rev.vitalityRating ?: "-"}/5 • Wins: ${rev.winsText}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = style.text2
+                                )
                             }
                         }
                     }
@@ -441,22 +520,40 @@ fun ReflectScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 56.dp)
+                                    .clip(RoundedCornerShape(style.controlCorner))
                                     .clickable { viewModel.toggleVirtue(v.key) },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isOn) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                border = BorderStroke(1.dp, if (isOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                                shape = RoundedCornerShape(style.controlCorner),
+                                color = if (isOn) style.emberSoft else style.surfaceSunken,
+                                border = BorderStroke(1.dp, if (isOn) style.ember.copy(alpha = 0.55f) else style.line),
+                                tonalElevation = 0.dp
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(10.dp),
+                                    modifier = Modifier.padding(12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     Text(v.icon, fontSize = 20.sp)
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(v.name, fontWeight = FontWeight.Bold)
-                                        Text(v.motto, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = v.name,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = style.text
+                                        )
+                                        Text(
+                                            text = v.motto,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = style.text2
+                                        )
                                     }
-                                    if (isOn) Icon(Icons.Default.Check, contentDescription = "Practiced", tint = MaterialTheme.colorScheme.primary)
+                                    if (isOn) {
+                                        Icon(
+                                            CairnIcons.Check,
+                                            contentDescription = "Practiced",
+                                            tint = style.emberText,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -469,20 +566,35 @@ fun ReflectScreen(
                 item {
                     SanctuarySectionCard(title = "ACTIVE RECALL REFLECTION PROMPTS (${prompts.size})") {
                         if (prompts.isEmpty()) {
-                            Text("No active recall prompts loaded.", style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                "No active recall prompts loaded.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text2
+                            )
                         } else {
                             val current = prompts[recallIdx % prompts.size]
-                            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                                Text(current.question, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().padding(14.dp))
+                            CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.4f)) {
+                                Text(
+                                    text = current.question,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text
+                                )
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                OutlinedButton(onClick = { recallIdx = (recallIdx + 1) % prompts.size }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                CairnSecondaryButton(
+                                    onClick = { recallIdx = (recallIdx + 1) % prompts.size },
+                                    modifier = Modifier.weight(1f)
+                                ) {
                                     Text("Next Prompt", maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Button(onClick = {
-                                    entryText = "${current.question}\n\n"
-                                    subTab = "journal"
-                                }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                CairnPrimaryButton(
+                                    onClick = {
+                                        entryText = "${current.question}\n\n"
+                                        subTab = "journal"
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                ) {
                                     Text("Answer in Journal", maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
@@ -495,11 +607,27 @@ fun ReflectScreen(
                 item {
                     SanctuarySectionCard(title = "KINDNESS & GOOD DEEDS") {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = deedTarget == "others", onClick = { deedTarget = "others" }, label = { Text("For Others") }, modifier = Modifier.heightIn(min = 48.dp))
-                            FilterChip(selected = deedTarget == "self", onClick = { deedTarget = "self" }, label = { Text("For Self") }, modifier = Modifier.heightIn(min = 48.dp))
+                            CairnSelectChip(
+                                label = "For Others",
+                                selected = deedTarget == "others",
+                                onClick = { deedTarget = "others" },
+                                isEmberHighlight = true
+                            )
+                            CairnSelectChip(
+                                label = "For Self",
+                                selected = deedTarget == "self",
+                                onClick = { deedTarget = "self" },
+                                isEmberHighlight = true
+                            )
                         }
-                        OutlinedTextField(value = deedText, onValueChange = { deedText = it }, label = { Text("Describe the kind action...") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-                        Button(
+                        OutlinedTextField(
+                            value = deedText,
+                            onValueChange = { deedText = it },
+                            label = { Text("Describe the kind action...") },
+                            minLines = 2,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        CairnPrimaryButton(
                             onClick = {
                                 if (deedText.isNotBlank()) {
                                     viewModel.logImpactOrGoodDeed(deedText, deedTarget)
@@ -507,10 +635,25 @@ fun ReflectScreen(
                                 }
                             },
                             enabled = deedText.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) { Text("Record Good Deed (+15 XP)") }
                         appState.goodDeeds.take(6).forEach { gd ->
-                            Text("• [${gd.d} • ${gd.target}] ${gd.text}", style = MaterialTheme.typography.bodySmall)
+                            CairnSunkenBox {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    CairnTagBadge(text = gd.target.uppercase(), isEmber = gd.target == "self")
+                                    Text(
+                                        text = gd.d,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontFamily = CairnMonoFamily,
+                                        color = style.text3
+                                    )
+                                }
+                                Text(gd.text, style = MaterialTheme.typography.bodySmall, color = style.text)
+                            }
                         }
                     }
                 }
@@ -561,6 +704,7 @@ private fun ReviewWizardDialog(
     onDismiss: () -> Unit,
     onComplete: (wins: String, frictionTags: List<String>, frictionNotes: String, vitality: Int, commitments: String) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     var step by remember { mutableIntStateOf(1) }
     var wins by remember { mutableStateOf("") }
     var selectedTags by remember { mutableStateOf(listOf<String>()) }
@@ -571,7 +715,12 @@ private fun ReviewWizardDialog(
     val frictionOptions = AnalyticsAndReviewEngine.FRICTION_TAG_OPTIONS
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+        Surface(
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surfaceRaised,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -584,59 +733,116 @@ private fun ReviewWizardDialog(
                     text = "${periodType.replaceFirstChar { it.uppercase() }} Review (Step $step/4)",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
+                    color = style.text,
                     modifier = Modifier.semantics { heading() }
                 )
                 when (step) {
                     1 -> {
-                        Text("Period: ${summary.startDate} → ${summary.endDate}", style = MaterialTheme.typography.bodySmall)
-                        Text("• Focus Execution: ${summary.focusCompletionRate}% (${summary.focusMinutesCompleted}/${summary.focusMinutesPlanned}m)")
-                        Text("• Habit Consistency: ${summary.habitConsistencyPercent}% (Best streak ${summary.bestHabitStreak}d)")
-                        Text("• Workouts: ${summary.workoutSessionsCount} | Reading pages: ${summary.readingPagesCount}")
-                        Text("• Avg Mood: ${summary.averageMoodScore}/4 • Intentional Screen: ${summary.intentionalScreenTimePercent}%")
+                        CairnSunkenBox {
+                            Text(
+                                "Period: ${summary.startDate} → ${summary.endDate}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = CairnMonoFamily,
+                                color = style.text2
+                            )
+                            Text("• Focus Execution: ${summary.focusCompletionRate}% (${summary.focusMinutesCompleted}/${summary.focusMinutesPlanned}m)", style = MaterialTheme.typography.bodySmall, color = style.text)
+                            Text("• Habit Consistency: ${summary.habitConsistencyPercent}% (Best streak ${summary.bestHabitStreak}d)", style = MaterialTheme.typography.bodySmall, color = style.text)
+                            Text("• Workouts: ${summary.workoutSessionsCount} | Reading pages: ${summary.readingPagesCount}", style = MaterialTheme.typography.bodySmall, color = style.text)
+                            Text("• Avg Mood: ${summary.averageMoodScore}/4 • Intentional Screen: ${summary.intentionalScreenTimePercent}%", style = MaterialTheme.typography.bodySmall, color = style.text)
+                        }
                     }
                     2 -> {
-                        OutlinedTextField(value = wins, onValueChange = { wins = it }, label = { Text("Top Wins & Breakthroughs") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-                        Text("Friction Tags", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(
+                            value = wins,
+                            onValueChange = { wins = it },
+                            label = { Text("Top Wins & Breakthroughs") },
+                            minLines = 2,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text("FRICTION TAGS", style = CairnSectionKicker, color = style.text2)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             frictionOptions.forEach { t ->
                                 val on = t in selectedTags
-                                FilterChip(selected = on, onClick = { selectedTags = if (on) selectedTags - t else selectedTags + t }, label = { Text(t, fontSize = 11.sp) })
+                                CairnSelectChip(
+                                    label = t,
+                                    selected = on,
+                                    onClick = { selectedTags = if (on) selectedTags - t else selectedTags + t },
+                                    isEmberHighlight = true
+                                )
                             }
                         }
-                        OutlinedButton(onClick = { showSystemPrompts = !showSystemPrompts }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        CairnSecondaryButton(
+                            onClick = { showSystemPrompts = !showSystemPrompts },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Text(if (showSystemPrompts) "Hide Life System Prompts" else "Show Life System Reflection Prompts")
                         }
                         if (showSystemPrompts) {
-                            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    LifeSystemEngine.getWeeklySystemReflectionQuestions().forEach { q ->
-                                        Text("• $q", style = MaterialTheme.typography.bodySmall)
-                                    }
+                            CairnSunkenBox {
+                                LifeSystemEngine.getWeeklySystemReflectionQuestions().forEach { q ->
+                                    Text("• $q", style = MaterialTheme.typography.bodySmall, color = style.text2)
                                 }
                             }
                         }
-                        OutlinedTextField(value = frictionNotes, onValueChange = { frictionNotes = it }, label = { Text("Friction Notes") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(
+                            value = frictionNotes,
+                            onValueChange = { frictionNotes = it },
+                            label = { Text("Friction Notes") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                     3 -> {
-                        Text("Vitality Rating: $vitality / 5", fontWeight = FontWeight.Bold)
-                        Slider(value = vitality.toFloat(), onValueChange = { vitality = it.roundToInt().coerceIn(1, 5) }, valueRange = 1f..5f, steps = 3)
-                        OutlinedTextField(value = commitments, onValueChange = { commitments = it }, label = { Text("Next Period Commitments") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+                        Text(
+                            "Vitality Rating: $vitality / 5",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontFamily = CairnMonoFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        CairnSlider(
+                            value = vitality.toFloat(),
+                            onValueChange = { vitality = it.roundToInt().coerceIn(1, 5) },
+                            valueRange = 1f..5f,
+                            steps = 3
+                        )
+                        OutlinedTextField(
+                            value = commitments,
+                            onValueChange = { commitments = it },
+                            label = { Text("Next Period Commitments") },
+                            minLines = 3,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                     else -> {
-                        Text("Ready to seal your $periodType synthesis?", fontWeight = FontWeight.Bold)
-                        Text("Completing this review awards +50 XP and +10 coins.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            "Ready to seal your $periodType synthesis?",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        Text(
+                            "Completing this review awards +50 XP and +10 coins.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.emberText
+                        )
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { if (step > 1) step-- else onDismiss() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    CairnSecondaryButton(
+                        onClick = { if (step > 1) step-- else onDismiss() },
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Text(if (step > 1) "Back" else "Cancel")
                     }
-                    Button(
+                    CairnPrimaryButton(
                         onClick = {
                             if (step < 4) step++
                             else onComplete(wins.ifBlank { "Steady period progress" }, selectedTags, frictionNotes, vitality, commitments)
                         },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) { Text(if (step < 4) "Next" else "Seal & Earn") }
                 }
             }

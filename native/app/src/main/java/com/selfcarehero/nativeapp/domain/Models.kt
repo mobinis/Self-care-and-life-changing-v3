@@ -703,6 +703,7 @@ data class ThemePersonalizationSettings(
     val preset: String? = null,
     val layoutDensity: String? = "comfortable",
     val density: String? = null,
+    val desktopLayoutMode: String? = null,
     val accentColor: String? = "#E4572E",
     val customAccentColor: String? = null,
     val borderRadiusFactor: Double? = 1.0,

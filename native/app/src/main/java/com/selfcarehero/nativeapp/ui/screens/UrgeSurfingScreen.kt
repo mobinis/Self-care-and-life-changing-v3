@@ -2,6 +2,7 @@ package com.selfcarehero.nativeapp.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -15,25 +16,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,11 +48,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.components.CairnIcons
+import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnSlider
+import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.PinLockGateScreen
+import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
+import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
+import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
@@ -76,6 +75,7 @@ fun UrgeSurfingScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val style = LocalSanctuaryStyle.current
     val appState by viewModel.appState.collectAsState()
     val prefs by viewModel.prefs.collectAsState()
     val isUnlocked by viewModel.isUnlocked.collectAsState()
@@ -119,10 +119,10 @@ fun UrgeSurfingScreen(
     var showAddAntiGoal by rememberSaveable { mutableStateOf(false) }
     val wavePath = remember { Path() }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(style.reducedMotion) {
         while (true) {
-            delay(32L)
-            wavePhase += 0.08f
+            delay(if (style.reducedMotion) 180L else 32L)
+            wavePhase += if (style.reducedMotion) 0.03f else 0.08f
         }
     }
 
@@ -142,23 +142,21 @@ fun UrgeSurfingScreen(
     val contextOptions = listOf("Late Evening", "Boredom / Aimless", "Screen Trigger", "Fatigue", "Work Stress", "Social Friction")
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = modifier
+            .fillMaxSize()
+            .background(style.bg),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
         // 1. Live Sine Wave + 10:00 Timer
         item {
-            val waveColor = MaterialTheme.colorScheme.secondary
+            val waveColor = style.ember
             SanctuarySectionCard(
                 title = "CLINICAL URGE SURFING PROTOCOL",
                 actionLabel = "Breath Pacer",
                 onAction = onOpenBreathPacer
             ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                CairnSunkenBox(contentPadding = PaddingValues(0.dp)) {
                     Canvas(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -189,25 +187,38 @@ fun UrgeSurfingScreen(
                     Text(
                         text = "%d:%02d".format(secondsLeft / 60, secondsLeft % 60),
                         style = MaterialTheme.typography.displaySmall,
+                        fontFamily = CairnMonoFamily,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.secondary
+                        color = style.emberText
                     )
-                    Text("Tap Breath Pacer for Cyclic Sigh (2-1-6), Resonance (5-5), or Box (4-4-4-4)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Tap Breath Pacer for Cyclic Sigh (2-1-6), Resonance (5-5), or Box (4-4-4-4)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
+                    Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Button(
-                            onClick = { running = !running },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                        CairnPrimaryButton(
+                            onClick = { running = !running }
                         ) {
-                            Icon(if (running) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null)
-                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                if (running) CairnIcons.Pause else CairnIcons.Play,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
                             Text(if (running) "Pause Wave" else "Ride The Wave")
                         }
-                        IconButton(
-                            onClick = { running = false; secondsLeft = 600 },
-                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        CairnSecondaryButton(
+                            onClick = { running = false; secondsLeft = 600 }
                         ) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Reset Timer")
+                            Icon(
+                                CairnIcons.RefreshCw,
+                                contentDescription = "Reset Timer",
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text("Reset")
                         }
                     }
                 }
@@ -217,43 +228,71 @@ fun UrgeSurfingScreen(
         // 2. Urge Logger
         item {
             SanctuarySectionCard(title = "URGE WAVE LOGGER") {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Pre-Wave: $preIntensity / 10", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
-                        Slider(value = preIntensity.toFloat(), onValueChange = { preIntensity = it.roundToInt() }, valueRange = 1f..10f, steps = 8)
+                        Text(
+                            "Pre-Wave: $preIntensity / 10",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontFamily = CairnMonoFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        CairnSlider(
+                            value = preIntensity.toFloat(),
+                            onValueChange = { preIntensity = it.roundToInt() },
+                            valueRange = 1f..10f,
+                            steps = 8
+                        )
                     }
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Post-Wave: $postIntensity / 10", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
-                        Slider(value = postIntensity.toFloat(), onValueChange = { postIntensity = it.roundToInt() }, valueRange = 0f..10f, steps = 9)
+                        Text(
+                            "Post-Wave: $postIntensity / 10",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontFamily = CairnMonoFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        CairnSlider(
+                            value = postIntensity.toFloat(),
+                            onValueChange = { postIntensity = it.roundToInt() },
+                            valueRange = 0f..10f,
+                            steps = 9
+                        )
                     }
                 }
-                Text("Somatic Sensations", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("SOMATIC SENSATIONS", style = CairnSectionKicker, color = style.text2)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     somaticOptions.forEach { s ->
                         val on = s in selectedSensations
-                        FilterChip(
+                        CairnSelectChip(
+                            label = s,
                             selected = on,
                             onClick = {
                                 val next = if (on) selectedSensations - s else selectedSensations + s
                                 selectedSensationsRaw = next.joinToString("||")
                             },
-                            label = { Text(s, fontSize = 11.sp) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            isEmberHighlight = true
                         )
                     }
                 }
-                Text("DBT Context Triggers", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("DBT CONTEXT TRIGGERS", style = CairnSectionKicker, color = style.text2)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     contextOptions.forEach { c ->
                         val on = c in selectedContexts
-                        FilterChip(
+                        CairnSelectChip(
+                            label = c,
                             selected = on,
                             onClick = {
                                 val next = if (on) selectedContexts - c else selectedContexts + c
                                 selectedContextsRaw = next.joinToString("||")
                             },
-                            label = { Text(c, fontSize = 11.sp) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            isEmberHighlight = true
                         )
                     }
                 }
@@ -264,30 +303,30 @@ fun UrgeSurfingScreen(
 
                 val duration = (600 - secondsLeft).takeIf { it > 0 } ?: 600
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
+                    CairnPrimaryButton(
                         onClick = {
                             viewModel.logUrgeWave(trigger, preIntensity, postIntensity, selectedSensations, selectedContexts, want, choice, note, "SURFED", duration)
                             secondsLeft = 600; running = false
                         },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) { Text("Surfed (+25 XP)", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    OutlinedButton(
+                    CairnSecondaryButton(
                         onClick = {
                             viewModel.logUrgeWave(trigger, preIntensity, postIntensity, selectedSensations, selectedContexts, want, choice, note, "RESISTED", duration)
                             secondsLeft = 600; running = false
                         },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) { Text("Resisted (+25 XP)", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
+                    CairnSecondaryButton(
                         onClick = { viewModel.logUrgeWave(trigger, preIntensity, postIntensity, selectedSensations, selectedContexts, want, choice, note, "PARTIAL_LAPSE", duration) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) { Text("Partial Lapse", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    OutlinedButton(
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Partial Lapse", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    CairnSecondaryButton(
                         onClick = { viewModel.logUrgeWave(trigger, preIntensity, postIntensity, selectedSensations, selectedContexts, want, choice, note, "FULL_LAPSE", duration) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) { Text("Full Lapse", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Full Lapse", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
             }
         }
@@ -300,25 +339,51 @@ fun UrgeSurfingScreen(
                 onAction = { showAddAntiGoal = true }
             ) {
                 if (appState.antiGoals.isEmpty()) {
-                    Text("Add habits you are releasing to track clean-day streaks.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "Add habits you are releasing to track clean-day streaks.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
                 } else {
                     appState.antiGoals.forEach { ag ->
-                        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                            Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("${ag.icon} ${ag.name}", fontWeight = FontWeight.SemiBold)
-                                    Text("${ag.cleanStreakDays}d clean", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.secondary)
+                        CairnSunkenBox {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "${ag.icon} ${ag.name}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text
+                                )
+                                Text(
+                                    "${ag.cleanStreakDays}d clean",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontFamily = CairnMonoFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.emberText
+                                )
+                            }
+                            Text(
+                                "Trigger: ${ag.triggerCue} • Swap: ${ag.replacementAction}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text2
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                CairnPrimaryButton(
+                                    onClick = { viewModel.incrementAntiGoalCleanDay(ag.id) },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("+1 Clean Day", maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Text("Trigger: ${ag.triggerCue} • Swap: ${ag.replacementAction}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(onClick = { viewModel.incrementAntiGoalCleanDay(ag.id) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                                        Text("+1 Clean Day", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                    OutlinedButton(
-                                        onClick = { viewModel.logAntiGoalSlip(ag.id) },
-                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                    ) { Text("Log Slip (${ag.slipsCountToday})", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                CairnSecondaryButton(
+                                    onClick = { viewModel.logAntiGoalSlip(ag.id) },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        "Log Slip (${ag.slipsCountToday})",
+                                        color = style.danger,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
@@ -330,13 +395,30 @@ fun UrgeSurfingScreen(
         // 4. Urge Analytics & History
         item {
             SanctuarySectionCard(title = "URGE ANALYTICS & HISTORY (${urgeAnalytics.totalUrges})") {
-                Text("Success Rate: ${urgeAnalytics.successRate}% • Avg Drop: -${urgeAnalytics.avgIntensityDrop} • Delayed: ${urgeAnalytics.delayedCount}", fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Success Rate: ${urgeAnalytics.successRate}% • Avg Drop: -${urgeAnalytics.avgIntensityDrop} • Delayed: ${urgeAnalytics.delayedCount}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontFamily = CairnMonoFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
+                )
                 if (urgeAnalytics.topTriggers.isNotEmpty()) {
-                    Text("Top Triggers: ${urgeAnalytics.topTriggers.joinToString { "${it.first} (${it.second})" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "Top Triggers: ${urgeAnalytics.topTriggers.joinToString { "${it.first} (${it.second})" }}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
                 }
                 appState.urges.take(8).forEach { u ->
                     val drop = u.preIntensity - (u.postIntensity ?: u.preIntensity)
-                    Text("• [${u.d} ${u.tm}] ${u.trigger} • ${u.outcomeStatus} (↓$drop)", style = MaterialTheme.typography.bodySmall)
+                    CairnSunkenBox {
+                        Text(
+                            "[${u.d} ${u.tm}] ${u.trigger} • ${u.outcomeStatus} (↓$drop)",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = CairnMonoFamily,
+                            color = style.text
+                        )
+                    }
                 }
             }
         }
@@ -348,7 +430,12 @@ fun UrgeSurfingScreen(
         var swap by rememberSaveable { mutableStateOf("") }
         var nameError by remember { mutableStateOf<String?>(null) }
         Dialog(onDismissRequest = { showAddAntiGoal = false }) {
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surfaceRaised,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -361,6 +448,7 @@ fun UrgeSurfingScreen(
                         text = "New Anti-Goal",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
+                        color = style.text,
                         modifier = Modifier.semantics { heading() }
                     )
                     OutlinedTextField(
@@ -371,22 +459,25 @@ fun UrgeSurfingScreen(
                         },
                         label = { Text("Behavior to release") },
                         isError = nameError != null,
-                        supportingText = nameError?.let { err -> { Text(err) } },
+                        supportingText = nameError?.let { err -> { Text(err, color = style.danger) } },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(value = cue, onValueChange = { cue = it }, label = { Text("Trigger cue") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = swap, onValueChange = { swap = it }, label = { Text("Replacement action") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { showAddAntiGoal = false }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                        Button(onClick = {
-                            if (name.isBlank()) {
-                                nameError = "Enter a behavior you want to release."
-                            } else {
-                                viewModel.addAntiGoal(name, cue, swap)
-                                showAddAntiGoal = false
-                            }
-                        }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Save") }
+                        CairnSecondaryButton(onClick = { showAddAntiGoal = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        CairnPrimaryButton(
+                            onClick = {
+                                if (name.isBlank()) {
+                                    nameError = "Enter a behavior you want to release."
+                                } else {
+                                    viewModel.addAntiGoal(name, cue, swap)
+                                    showAddAntiGoal = false
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Save") }
                     }
                 }
             }

@@ -6,7 +6,6 @@ import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -22,25 +21,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -78,8 +66,16 @@ import com.selfcarehero.nativeapp.domain.SelfTestInspectorSnapshot
 import com.selfcarehero.nativeapp.domain.SelfTestStatus
 import com.selfcarehero.nativeapp.domain.SelfTestSummary
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
-import com.selfcarehero.nativeapp.ui.theme.CairnStatusPass
-import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
+import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnIcons
+import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
+import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
+import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -157,12 +153,15 @@ fun LazyListScope.selfTestAndChecklistItems(
     }
 
     item(key = "selftest_section_deep_title") {
+        val style = LocalSanctuaryStyle.current
         Text(
             text = "1) DEEP ALARM TESTS AD1-AD20 (${summary.deepPassed}/${summary.deepTotal})",
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 4.dp)
+            style = CairnSectionKicker,
+            fontWeight = FontWeight.SemiBold,
+            color = style.emberText,
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .semantics { heading() }
         )
     }
 
@@ -178,12 +177,15 @@ fun LazyListScope.selfTestAndChecklistItems(
     }
 
     item(key = "selftest_section_auto_title") {
+        val style = LocalSanctuaryStyle.current
         Text(
             text = "2) AUTOMATIC DEVICE CHECKS A1-A13 (${summary.autoPassed}/${summary.autoTotal})",
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 6.dp)
+            style = CairnSectionKicker,
+            fontWeight = FontWeight.SemiBold,
+            color = style.emberText,
+            modifier = Modifier
+                .padding(top = 6.dp)
+                .semantics { heading() }
         )
     }
 
@@ -199,12 +201,15 @@ fun LazyListScope.selfTestAndChecklistItems(
     }
 
     item(key = "selftest_section_guided_title") {
+        val style = LocalSanctuaryStyle.current
         Text(
             text = "3) GUIDED LIVE PHONE TESTS GD1-GD20 (${summary.guidedPassed}/${summary.guidedTotal})",
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 8.dp)
+            style = CairnSectionKicker,
+            fontWeight = FontWeight.SemiBold,
+            color = style.emberText,
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .semantics { heading() }
         )
     }
 
@@ -218,12 +223,15 @@ fun LazyListScope.selfTestAndChecklistItems(
     }
 
     item(key = "selftest_section_checklist_title") {
+        val style = LocalSanctuaryStyle.current
         Text(
             text = "4) MY PHONE CHECKLIST C1-C18 (${summary.checklistPassed}/${summary.checklistTotal})",
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 8.dp)
+            style = CairnSectionKicker,
+            fontWeight = FontWeight.SemiBold,
+            color = style.emberText,
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .semantics { heading() }
         )
     }
 
@@ -253,6 +261,7 @@ private fun SelfTestSummaryCard(
     onBuildCopyReport: () -> String,
     onToast: (String) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val exportJsonLauncher = rememberLauncherForActivityResult(
@@ -269,132 +278,128 @@ private fun SelfTestSummaryCard(
             viewModel.exportDiagnosticReportToUri(uri, asJson = false)
         }
     }
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+
+    CairnCard(
+        color = style.surface,
+        borderColor = style.lineStrong
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        Text(
+            text = "DEVICE SELF-TEST & CHECKLIST",
+            style = CairnSectionKicker,
+            fontWeight = FontWeight.SemiBold,
+            color = style.emberText,
+            modifier = Modifier.semantics { heading() }
+        )
+        Text(
+            text = summary.headline,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = style.text
+        )
+        Text(
+            text = summary.fullChecklistHeadline,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
+            color = style.text
+        )
+        Text(
+            text = "Auto ${summary.autoPassed}/${summary.autoTotal} · Deep ${summary.deepPassed}/${summary.deepTotal} · Features ${summary.featureCovered}/${summary.featureTotal} · Tour ${summary.tourPassed}/${summary.tourTotal} · Guided ${summary.guidedPassed}/${summary.guidedTotal} · Checklist ${summary.checklistPassed}/${summary.checklistTotal}",
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = CairnMonoFamily),
+            color = style.text2
+        )
+        if (state.lastAutoRunAtMs > 0L) {
+            Text(
+                text = "Last run: ${formatSelfTestTimestamp(state.lastAutoRunAtMs)}",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                color = style.text3
+            )
+        }
+        if (isRunning) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = style.ember,
+                trackColor = style.lineStrong
+            )
+        }
+        if (countdownSeconds > 0 && countdownLabel.isNotBlank()) {
+            CairnSunkenBox(
+                borderColor = style.ember.copy(alpha = 0.45f),
+                contentPadding = PaddingValues(10.dp)
+            ) {
+                Text(
+                    text = "$countdownLabel — ${countdownSeconds}s left",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = CairnMonoFamily),
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.emberText
+                )
+            }
+        }
+        CairnPrimaryButton(
+            onClick = onRunEverything,
+            enabled = !isRunning,
+            modifier = Modifier.fillMaxWidth()
         ) {
+            Icon(CairnIcons.Play, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
             Text(
-                text = "DEVICE SELF-TEST & CHECKLIST",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
+                text = if (isRunning) "Running full suite..." else "Run everything",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
             )
-            Text(
-                text = summary.headline,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = summary.fullChecklistHeadline,
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "Auto ${summary.autoPassed}/${summary.autoTotal} · Deep ${summary.deepPassed}/${summary.deepTotal} · Features ${summary.featureCovered}/${summary.featureTotal} · Tour ${summary.tourPassed}/${summary.tourTotal} · Guided ${summary.guidedPassed}/${summary.guidedTotal} · Checklist ${summary.checklistPassed}/${summary.checklistTotal}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (state.lastAutoRunAtMs > 0L) {
-                Text(
-                    text = "Last run: ${formatSelfTestTimestamp(state.lastAutoRunAtMs)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (isRunning) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
-            if (countdownSeconds > 0 && countdownLabel.isNotBlank()) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.tertiaryContainer
-                ) {
-                    Text(
-                        text = "$countdownLabel — ${countdownSeconds}s left",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.fillMaxWidth().padding(10.dp)
-                    )
-                }
-            }
-            Button(
-                onClick = onRunEverything,
-                enabled = !isRunning,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CairnSecondaryButton(
+                onClick = onRunAllAuto,
+                enabled = !isRunning
             ) {
-                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = if (isRunning) "Running full suite..." else "Run everything",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Text("Run automatic only", fontSize = 12.sp)
             }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+            CairnSecondaryButton(
+                onClick = {
+                    val txt = onBuildCopyReport()
+                    clipboard.setText(AnnotatedString(txt))
+                    onToast("Full self-test report + last 100 events copied (zero PII)")
+                }
             ) {
-                OutlinedButton(
-                    onClick = onRunAllAuto,
-                    enabled = !isRunning,
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("Run automatic only", fontSize = 12.sp)
+                Icon(CairnIcons.Copy, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Copy report", fontSize = 12.sp)
+            }
+            CairnSecondaryButton(
+                onClick = {
+                    val txt = onBuildCopyReport()
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "Cairn Native Self-Test Report")
+                        putExtra(Intent.EXTRA_TEXT, txt)
+                    }
+                    runCatching {
+                        context.startActivity(Intent.createChooser(shareIntent, "Share Self-Test Report"))
+                    }.onFailure {
+                        onToast("No share target available — use Copy report")
+                    }
                 }
-                OutlinedButton(
-                    onClick = {
-                        val txt = onBuildCopyReport()
-                        clipboard.setText(AnnotatedString(txt))
-                        onToast("Full self-test report + last 100 events copied (zero PII)")
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Copy report", fontSize = 12.sp)
+            ) {
+                Icon(CairnIcons.Share2, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Share", fontSize = 12.sp)
+            }
+            CairnSecondaryButton(
+                onClick = {
+                    exportJsonLauncher.launch("cairn-selftest-${DateTimeUtils.todayStr()}.json")
                 }
-                OutlinedButton(
-                    onClick = {
-                        val txt = onBuildCopyReport()
-                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "Cairn Native Self-Test Report")
-                            putExtra(Intent.EXTRA_TEXT, txt)
-                        }
-                        runCatching {
-                            context.startActivity(Intent.createChooser(shareIntent, "Share Self-Test Report"))
-                        }.onFailure {
-                            onToast("No share target available — use Copy report")
-                        }
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Share", fontSize = 12.sp)
+            ) {
+                Text("Export JSON", fontSize = 12.sp)
+            }
+            CairnSecondaryButton(
+                onClick = {
+                    exportMdLauncher.launch("cairn-selftest-${DateTimeUtils.todayStr()}.md")
                 }
-                OutlinedButton(
-                    onClick = {
-                        exportJsonLauncher.launch("cairn-selftest-${DateTimeUtils.todayStr()}.json")
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("Export JSON", fontSize = 12.sp)
-                }
-                OutlinedButton(
-                    onClick = {
-                        exportMdLauncher.launch("cairn-selftest-${DateTimeUtils.todayStr()}.md")
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("Export Markdown", fontSize = 12.sp)
-                }
+            ) {
+                Text("Export Markdown", fontSize = 12.sp)
             }
         }
     }
@@ -407,47 +412,43 @@ private fun CrashRecoveryCard(
     onClearCrash: () -> Unit,
     onToast: (String) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     val clipboard = LocalClipboardManager.current
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+    CairnCard(
+        color = style.dangerSoft,
+        borderColor = style.danger
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Text(
+            text = "CRASH RECOVERY LOG${activeRoute?.let { " — Screen: $it" } ?: ""}",
+            style = CairnSectionKicker,
+            fontWeight = FontWeight.SemiBold,
+            color = style.danger
+        )
+        Text(
+            text = crashSummaryText.take(1200),
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = CairnMonoFamily),
+            color = style.text
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Text(
-                text = "CRASH RECOVERY LOG${activeRoute?.let { " — Screen: $it" } ?: ""}",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.error
-            )
-            Text(
-                text = crashSummaryText.take(1200),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
+            CairnSecondaryButton(
+                onClick = {
+                    clipboard.setText(AnnotatedString(crashSummaryText))
+                    onToast("Crash log copied")
+                },
+                modifier = Modifier.weight(1f)
             ) {
-                OutlinedButton(
-                    onClick = {
-                        clipboard.setText(AnnotatedString(crashSummaryText))
-                        onToast("Crash log copied")
-                    },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                ) {
-                    Text("Copy Crash Log", fontSize = 12.sp)
-                }
-                Button(
-                    onClick = onClearCrash,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                ) {
-                    Text("Clear Crash Log", fontSize = 12.sp)
-                }
+                Text("Copy Crash Log", fontSize = 12.sp)
+            }
+            CairnPrimaryButton(
+                onClick = onClearCrash,
+                containerColor = style.danger,
+                contentColor = style.onPrimary,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Clear Crash Log", fontSize = 12.sp)
             }
         }
     }
@@ -458,6 +459,7 @@ private fun FeatureCoverageCard(
     features: List<FeatureCoverageResult>,
     summary: SelfTestSummary
 ) {
+    val style = LocalSanctuaryStyle.current
     var showAll by remember { mutableStateOf(false) }
     val uncoveredOrFailed = features.filter { !it.covered || it.status == SelfTestStatus.FAIL }
     val visibleItems = if (showAll) features else uncoveredOrFailed
@@ -465,97 +467,82 @@ private fun FeatureCoverageCard(
         summary.featureCovered.toFloat() / summary.featureTotal.toFloat()
     } else 0f
 
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            1.dp,
-            if (uncoveredOrFailed.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
-        )
+    CairnCard(
+        color = style.surface,
+        borderColor = if (uncoveredOrFailed.isNotEmpty()) style.danger else style.line
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "FEATURE TEST REGISTRY (${summary.featureCovered} of ${summary.featureTotal} features covered)",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (uncoveredOrFailed.isNotEmpty()) MaterialTheme.colorScheme.error else CairnStatusPass
-            )
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Text(
-                text = "Passed: ${summary.featurePassed} · Failed: ${summary.featureFailed} · Uncovered: ${(summary.featureTotal - summary.featureCovered).coerceAtLeast(0)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        Text(
+            text = "FEATURE TEST REGISTRY (${summary.featureCovered} of ${summary.featureTotal} features covered)",
+            style = CairnSectionKicker,
+            fontWeight = FontWeight.SemiBold,
+            color = if (uncoveredOrFailed.isNotEmpty()) style.danger else style.ok
+        )
+        LinearProgressIndicator(
+            progress = { progress },
+            modifier = Modifier.fillMaxWidth(),
+            color = if (uncoveredOrFailed.isNotEmpty()) style.ember else style.ok,
+            trackColor = style.lineStrong
+        )
+        Text(
+            text = "Passed: ${summary.featurePassed} · Failed: ${summary.featureFailed} · Uncovered: ${(summary.featureTotal - summary.featureCovered).coerceAtLeast(0)}",
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = CairnMonoFamily),
+            color = style.text2
+        )
 
-            visibleItems.forEach { feat ->
-                val isUncovered = !feat.covered
-                val badgeColor = when {
-                    isUncovered || feat.status == SelfTestStatus.FAIL -> MaterialTheme.colorScheme.error
-                    feat.status == SelfTestStatus.PASS -> CairnStatusPass
-                    else -> CairnStatusWarn
-                }
-                val badgeText = if (isUncovered) "NOT COVERED" else feat.status.name
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "${feat.title} [${feat.paritySection}]",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = badgeColor.copy(alpha = 0.16f)
-                            ) {
-                                Text(
-                                    text = badgeText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = badgeColor,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                        Text(
-                            text = feat.detail,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+        visibleItems.forEach { feat ->
+            val isUncovered = !feat.covered
+            val (badgeColor, badgeBg) = when {
+                isUncovered || feat.status == SelfTestStatus.FAIL -> style.danger to style.dangerSoft
+                feat.status == SelfTestStatus.PASS -> style.ok to style.okSoft
+                else -> style.warn to style.warnSoft
             }
-
-            OutlinedButton(
-                onClick = { showAll = !showAll },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            val badgeText = if (isUncovered) "NOT COVERED" else feat.status.name
+            CairnSunkenBox(
+                borderColor = style.line,
+                contentPadding = PaddingValues(10.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${feat.title} [${feat.paritySection}]",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
+                    )
+                    CairnTagBadge(
+                        text = badgeText,
+                        tint = badgeColor,
+                        background = badgeBg,
+                        border = badgeColor.copy(alpha = 0.35f)
+                    )
+                }
                 Text(
-                    text = if (showAll) {
-                        "Show uncovered / failed only (${uncoveredOrFailed.size})"
-                    } else {
-                        "Show all ${features.size} parity feature checks"
-                    },
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
+                    text = feat.detail,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text2
                 )
             }
+        }
+
+        CairnSecondaryButton(
+            onClick = { showAll = !showAll },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = if (showAll) {
+                    "Show uncovered / failed only (${uncoveredOrFailed.size})"
+                } else {
+                    "Show all ${features.size} parity feature checks"
+                },
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }
@@ -565,58 +552,49 @@ private fun ScreenTourCard(
     entries: List<ScreenTourEntry>,
     summary: SelfTestSummary
 ) {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "PROGRAMMATIC SCREEN TOUR (${summary.tourPassed}/${summary.tourTotal} routes verified)",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = "'Run everything' opens every screen in Navigation and confirms layout completion without uncaught crashes.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            entries.forEach { entry ->
-                val (badgeColor, badgeLabel) = statusColorAndLabel(entry.status)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+    val style = LocalSanctuaryStyle.current
+    CairnCard {
+        Text(
+            text = "PROGRAMMATIC SCREEN TOUR (${summary.tourPassed}/${summary.tourTotal} routes verified)",
+            style = CairnSectionKicker,
+            fontWeight = FontWeight.SemiBold,
+            color = style.emberText
+        )
+        Text(
+            text = "'Run everything' opens every screen in Navigation and confirms layout completion without uncaught crashes.",
+            style = MaterialTheme.typography.bodySmall,
+            color = style.text2
+        )
+        entries.forEach { entry ->
+            val (badgeColor, badgeBg, badgeLabel) = statusColorsAndLabel(entry.status)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "${entry.title} (/${entry.route})",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = entry.detail,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = badgeColor.copy(alpha = 0.14f)
-                    ) {
-                        Text(
-                            text = badgeLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = badgeColor,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
+                    Text(
+                        text = "${entry.title} (/${entry.route})",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
+                    )
+                    Text(
+                        text = entry.detail,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
                 }
+                CairnTagBadge(
+                    text = badgeLabel,
+                    tint = badgeColor,
+                    background = badgeBg,
+                    border = badgeColor.copy(alpha = 0.35f)
+                )
             }
         }
     }
@@ -634,136 +612,130 @@ private fun SelfTestDiagnosticsLabCard(
     onProbeCollision: () -> Unit,
     onVisualPreview: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+    val style = LocalSanctuaryStyle.current
+    CairnCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Text(
+                text = "DIAGNOSTICS LAB & LIVE INSPECTOR",
+                style = CairnSectionKicker,
+                fontWeight = FontWeight.SemiBold,
+                color = style.emberText,
+                modifier = Modifier.weight(1f)
+            )
+            CairnSecondaryButton(
+                onClick = onRefreshInspector,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Icon(CairnIcons.RefreshCw, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Refresh", fontSize = 12.sp)
+            }
+        }
+
+        if (inspector != null) {
+            CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                val nextStr = inspector.nextSystemAlarmClockMs?.let { formatSelfTestTimestamp(it) } ?: "none"
+                Text(
+                    text = "Next OS AlarmClock: $nextStr",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
+                )
+                Text(
+                    text = "Watchdog: ${inspector.watchdogStates.ifEmpty { listOf("NONE") }.joinToString(", ")} | Pending Snoozes: ${inspector.pendingSnoozeCount}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                    color = style.text2
+                )
+                Text(
+                    text = "Room active instances: ${inspector.activeRoomInstances.size} | Direct Boot snapshot: ${inspector.directBootInstanceCount}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                    color = style.text2
+                )
+                Text(
+                    text = "Trigger drift: ${inspector.recentDriftSummary}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                    color = style.emberText
+                )
+            }
+        }
+
+        Text(
+            text = "Firing Matrix & Wakeup Drift Probes",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = style.text
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CairnSecondaryButton(onClick = { onFireMatrix(5, false) }) {
+                Text("5s Normal", fontSize = 12.sp)
+            }
+            CairnSecondaryButton(onClick = { onFireMatrix(5, true) }) {
+                Text("5s Hard", fontSize = 12.sp)
+            }
+            CairnSecondaryButton(onClick = { onFireMatrix(15, true) }) {
+                Text("15s Hard", fontSize = 12.sp)
+            }
+            CairnSecondaryButton(onClick = { onFireMatrix(60, true) }) {
+                Text("60s Hard", fontSize = 12.sp)
+            }
+        }
+
+        Text(
+            text = "Subsystem Verification Probes",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = style.text
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CairnSecondaryButton(onClick = onProbeSoundFallback) {
+                Text("Test Presets & Missing Fallback", fontSize = 12.sp)
+            }
+            CairnSecondaryButton(onClick = onProbeCollision) {
+                Text("Test Same-Minute Collision", fontSize = 12.sp)
+            }
+            CairnSecondaryButton(onClick = onVisualPreview) {
+                Text("Visual FSI Preview (Muted)", fontSize = 12.sp)
+            }
+        }
+
+        if (lastProbeOutput.isNotBlank()) {
+            CairnSunkenBox(
+                borderColor = style.ember.copy(alpha = 0.45f),
+                contentPadding = PaddingValues(10.dp)
             ) {
                 Text(
-                    text = "DIAGNOSTICS LAB & LIVE INSPECTOR",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    text = lastProbeOutput,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = CairnMonoFamily),
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.emberText
                 )
-                OutlinedButton(
-                    onClick = onRefreshInspector,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Refresh", fontSize = 12.sp)
-                }
             }
+        }
 
-            if (inspector != null) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        val nextStr = inspector.nextSystemAlarmClockMs?.let { formatSelfTestTimestamp(it) } ?: "none"
-                        Text("Next OS AlarmClock: $nextStr", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Watchdog: ${inspector.watchdogStates.ifEmpty { listOf("NONE") }.joinToString(", ")} | Pending Snoozes: ${inspector.pendingSnoozeCount}",
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                        Text(
-                            "Room active instances: ${inspector.activeRoomInstances.size} | Direct Boot snapshot: ${inspector.directBootInstanceCount}",
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                        Text(
-                            "Trigger drift: ${inspector.recentDriftSummary}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            }
-
+        if (recentEvents.isNotEmpty()) {
+            HorizontalDivider(color = style.line)
             Text(
-                text = "Firing Matrix & Wakeup Drift Probes",
+                text = "Recent Technical Events & Trigger Drift (last ${recentEvents.take(8).size})",
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold,
+                color = style.text
             )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                OutlinedButton(onClick = { onFireMatrix(5, false) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("5s Normal", fontSize = 12.sp)
-                }
-                OutlinedButton(onClick = { onFireMatrix(5, true) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("5s Hard", fontSize = 12.sp)
-                }
-                OutlinedButton(onClick = { onFireMatrix(15, true) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("15s Hard", fontSize = 12.sp)
-                }
-                OutlinedButton(onClick = { onFireMatrix(60, true) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("60s Hard", fontSize = 12.sp)
-                }
-            }
-
-            Text(
-                text = "Subsystem Verification Probes",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                OutlinedButton(onClick = onProbeSoundFallback, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Test Presets & Missing Fallback", fontSize = 12.sp)
-                }
-                OutlinedButton(onClick = onProbeCollision, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Test Same-Minute Collision", fontSize = 12.sp)
-                }
-                OutlinedButton(onClick = onVisualPreview, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Visual FSI Preview (Muted)", fontSize = 12.sp)
-                }
-            }
-
-            if (lastProbeOutput.isNotBlank()) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                ) {
-                    Text(
-                        text = lastProbeOutput,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.fillMaxWidth().padding(10.dp)
-                    )
-                }
-            }
-
-            if (recentEvents.isNotEmpty()) {
-                HorizontalDivider()
+            recentEvents.take(8).forEach { ev ->
                 Text(
-                    text = "Recent Technical Events & Trigger Drift (last ${recentEvents.take(8).size})",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold
+                    text = "[${formatSelfTestTimestamp(ev.timestampMs)}] ${ev.eventType} (${ev.alarmId}) ${ev.detail}".trim(),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                    color = style.text2
                 )
-                recentEvents.take(8).forEach { ev ->
-                    Text(
-                        text = "[${formatSelfTestTimestamp(ev.timestampMs)}] ${ev.eventType} (${ev.alarmId}) ${ev.detail}".trim(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
             }
         }
     }
@@ -778,6 +750,7 @@ private fun SelfTestAutoCheckCard(
     onRunAll: () -> Unit,
     onToast: (String) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     val context = LocalContext.current
     val notifPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -786,84 +759,73 @@ private fun SelfTestAutoCheckCard(
         onRunAll()
     }
 
-    val (badgeColor, badgeLabel) = statusColorAndLabel(item.status)
+    val (badgeColor, badgeBg, badgeLabel) = statusColorsAndLabel(item.status)
     val displayTitle = if (item.title.startsWith("$prefix${item.number}:")) {
         item.title
     } else {
         "$prefix${item.number}. ${item.title}"
     }
 
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    CairnCard(
+        contentPadding = PaddingValues(12.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    StatusIcon(item.status, badgeColor)
-                    Text(
-                        text = displayTitle,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = badgeColor.copy(alpha = 0.14f)
-                ) {
-                    Text(
-                        text = badgeLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = badgeColor,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
+                StatusIcon(item.status, badgeColor)
+                Text(
+                    text = displayTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
+                )
             }
-
-            Text(
-                text = item.reason,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            CairnTagBadge(
+                text = badgeLabel,
+                tint = badgeColor,
+                background = badgeBg,
+                border = badgeColor.copy(alpha = 0.35f)
             )
+        }
 
-            val fixAction = item.fixAction
-            if (fixAction != null && item.status != SelfTestStatus.PASS) {
-                OutlinedButton(
-                    onClick = {
-                        dispatchSelfTestFixAction(
-                            context = context,
-                            scheduler = scheduler,
-                            action = fixAction,
-                            requestNotifPermission = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                            },
-                            onEnsureWatchdog = onEnsureWatchdog,
-                            onRunAll = onRunAll,
-                            onToast = onToast
-                        )
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(item.fixLabel ?: "Fix", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
+        Text(
+            text = item.reason,
+            style = MaterialTheme.typography.bodySmall,
+            color = style.text2
+        )
+
+        val fixAction = item.fixAction
+        if (fixAction != null && item.status != SelfTestStatus.PASS) {
+            CairnSecondaryButton(
+                onClick = {
+                    dispatchSelfTestFixAction(
+                        context = context,
+                        scheduler = scheduler,
+                        action = fixAction,
+                        requestNotifPermission = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        },
+                        onEnsureWatchdog = onEnsureWatchdog,
+                        onRunAll = onRunAll,
+                        onToast = onToast
+                    )
+                },
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Icon(CairnIcons.SlidersHorizontal, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(item.fixLabel ?: "Fix", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -877,80 +839,76 @@ private fun SelfTestGuidedCard(
     onTrigger: () -> Unit,
     onAnswer: (questionId: String, answer: GuidedAnswer) -> Unit
 ) {
-    val (badgeColor, badgeLabel) = statusColorAndLabel(item.overallStatus)
+    val style = LocalSanctuaryStyle.current
+    val (badgeColor, badgeBg, badgeLabel) = statusColorsAndLabel(item.overallStatus)
     val displayTitle = if (item.title.startsWith("$prefix${item.number}:")) {
         item.title
     } else {
         "$prefix${item.number}. ${item.title}"
     }
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    CairnCard(
+        contentPadding = PaddingValues(12.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = displayTitle,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = badgeColor.copy(alpha = 0.14f)
-                ) {
-                    Text(
-                        text = badgeLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = badgeColor,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
             Text(
-                text = item.instructions,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = displayTitle,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = style.text,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp)
             )
+            CairnTagBadge(
+                text = badgeLabel,
+                tint = badgeColor,
+                background = badgeBg,
+                border = badgeColor.copy(alpha = 0.35f)
+            )
+        }
 
-            Button(
-                onClick = onTrigger,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            ) {
-                Text(item.actionLabel, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            }
+        Text(
+            text = item.instructions,
+            style = MaterialTheme.typography.bodySmall,
+            color = style.text2
+        )
 
-            HorizontalDivider()
+        CairnPrimaryButton(
+            onClick = onTrigger,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(item.actionLabel, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+        }
 
-            item.questions.forEach { q: GuidedQuestion ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = q.prompt,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(
-                            GuidedAnswer.YES to "Yes",
-                            GuidedAnswer.NO to "No",
-                            GuidedAnswer.SKIP to "Skip"
-                        ).forEach { (choice, lbl) ->
-                            FilterChip(
-                                selected = q.answer == choice,
-                                onClick = { onAnswer(q.id, choice) },
-                                label = { Text(lbl, fontSize = 11.sp) }
-                            )
-                        }
+        HorizontalDivider(color = style.line)
+
+        item.questions.forEach { q: GuidedQuestion ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = q.prompt,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        GuidedAnswer.YES to "Yes",
+                        GuidedAnswer.NO to "No",
+                        GuidedAnswer.SKIP to "Skip"
+                    ).forEach { (choice, lbl) ->
+                        CairnSelectChip(
+                            label = lbl,
+                            selected = q.answer == choice,
+                            onClick = { onAnswer(q.id, choice) },
+                            isEmberHighlight = choice == GuidedAnswer.YES
+                        )
                     }
                 }
             }
@@ -968,143 +926,140 @@ private fun SelfTestChecklistCard(
     onArm3MinReboot: () -> Unit,
     onCheckRebootLog: () -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     var noteDraft by remember(item.id) { mutableStateOf(item.note) }
-    val statusColor = when (item.status) {
-        ChecklistStatus.PASS -> CairnStatusPass
-        ChecklistStatus.FAIL -> MaterialTheme.colorScheme.error
-        ChecklistStatus.NOT_TRIED -> MaterialTheme.colorScheme.onSurfaceVariant
+    val (statusColor, statusBg, statusLabel) = when (item.status) {
+        ChecklistStatus.PASS -> Triple(style.ok, style.okSoft, "PASS")
+        ChecklistStatus.FAIL -> Triple(style.danger, style.dangerSoft, "FAIL")
+        ChecklistStatus.NOT_TRIED -> Triple(style.text2, style.surfaceSunken, "NOT TRIED")
     }
 
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    CairnCard(
+        contentPadding = PaddingValues(12.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "C${item.number}. ${item.title}",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = statusColor.copy(alpha = 0.14f)
-                ) {
-                    Text(
-                        text = when (item.status) {
-                            ChecklistStatus.PASS -> "PASS"
-                            ChecklistStatus.FAIL -> "FAIL"
-                            ChecklistStatus.NOT_TRIED -> "NOT TRIED"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = statusColor,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
             Text(
-                text = item.howTo,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = "C${item.number}. ${item.title}",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = style.text,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp)
             )
+            CairnTagBadge(
+                text = statusLabel,
+                tint = statusColor,
+                background = statusBg,
+                border = statusColor.copy(alpha = 0.35f)
+            )
+        }
 
-            if (item.id == SelfTestEngine.CHECKLIST_C02_REBOOT_AFTER_UNLOCK ||
-                item.id == SelfTestEngine.CHECKLIST_C01_REBOOT_BEFORE_UNLOCK
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant
+        Text(
+            text = item.howTo,
+            style = MaterialTheme.typography.bodySmall,
+            color = style.text2
+        )
+
+        if (item.id == SelfTestEngine.CHECKLIST_C02_REBOOT_AFTER_UNLOCK ||
+            item.id == SelfTestEngine.CHECKLIST_C01_REBOOT_BEFORE_UNLOCK
+        ) {
+            CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                Text(
+                    text = "Reboot Probe: ${rebootProbe.summary}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    CairnPrimaryButton(
+                        onClick = onArm3MinReboot,
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Text(
-                            text = "Reboot Probe: ${rebootProbe.summary}",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Button(
-                                onClick = onArm3MinReboot,
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                            ) {
-                                Text("Set 3-Min Reboot Alarm", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                            OutlinedButton(
-                                onClick = onCheckRebootLog,
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) {
-                                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Check Reboot Log", fontSize = 11.sp)
-                            }
-                        }
+                        Text("Set 3-Min Reboot Alarm", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    CairnSecondaryButton(
+                        onClick = onCheckRebootLog,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(CairnIcons.RefreshCw, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Check Reboot Log", fontSize = 11.sp)
                     }
                 }
             }
-
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(
-                    ChecklistStatus.NOT_TRIED to "Not tried",
-                    ChecklistStatus.PASS to "Pass",
-                    ChecklistStatus.FAIL to "Fail"
-                ).forEach { (st, lbl) ->
-                    FilterChip(
-                        selected = item.status == st,
-                        onClick = { onStatusChange(st) },
-                        label = { Text(lbl, fontSize = 11.sp) }
-                    )
-                }
-            }
-
-            OutlinedTextField(
-                value = noteDraft,
-                onValueChange = {
-                    noteDraft = it
-                    onNoteChange(it)
-                },
-                label = { Text("Note (saved on device; omitted from Copy report)") },
-                modifier = Modifier.fillMaxWidth()
-            )
         }
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf(
+                ChecklistStatus.NOT_TRIED to "Not tried",
+                ChecklistStatus.PASS to "Pass",
+                ChecklistStatus.FAIL to "Fail"
+            ).forEach { (st, lbl) ->
+                CairnSelectChip(
+                    label = lbl,
+                    selected = item.status == st,
+                    onClick = { onStatusChange(st) },
+                    isEmberHighlight = st == ChecklistStatus.PASS
+                )
+            }
+        }
+
+        OutlinedTextField(
+            value = noteDraft,
+            onValueChange = {
+                noteDraft = it
+                onNoteChange(it)
+            },
+            label = { Text("Note (saved on device; omitted from Copy report)") },
+            shape = RoundedCornerShape(style.controlCorner),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = style.text,
+                unfocusedTextColor = style.text,
+                focusedBorderColor = style.ember,
+                unfocusedBorderColor = style.lineStrong,
+                focusedContainerColor = style.surfaceSunken,
+                unfocusedContainerColor = style.surfaceSunken
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+        )
     }
 }
 
 @Composable
 private fun StatusIcon(status: SelfTestStatus, tint: Color) {
     val vector = when (status) {
-        SelfTestStatus.PASS -> Icons.Default.CheckCircle
-        SelfTestStatus.FAIL -> Icons.Default.Error
+        SelfTestStatus.PASS -> CairnIcons.CheckCircle2
+        SelfTestStatus.FAIL,
         SelfTestStatus.NEEDS_ATTENTION,
         SelfTestStatus.COULD_NOT_RUN,
-        SelfTestStatus.NOT_RUN -> Icons.Default.Warning
+        SelfTestStatus.NOT_RUN -> CairnIcons.AlertTriangle
     }
     Icon(vector, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
 }
 
 @Composable
-private fun statusColorAndLabel(status: SelfTestStatus): Pair<Color, String> = when (status) {
-    SelfTestStatus.PASS -> CairnStatusPass to "PASS"
-    SelfTestStatus.FAIL -> MaterialTheme.colorScheme.error to "FAIL"
-    SelfTestStatus.NEEDS_ATTENTION -> CairnStatusWarn to "NEEDS ATTENTION"
-    SelfTestStatus.COULD_NOT_RUN -> MaterialTheme.colorScheme.error to "COULD NOT RUN"
-    SelfTestStatus.NOT_RUN -> MaterialTheme.colorScheme.onSurfaceVariant to "NOT RUN"
+private fun statusColorsAndLabel(status: SelfTestStatus): Triple<Color, Color, String> {
+    val style = LocalSanctuaryStyle.current
+    return when (status) {
+        SelfTestStatus.PASS -> Triple(style.ok, style.okSoft, "PASS")
+        SelfTestStatus.FAIL -> Triple(style.danger, style.dangerSoft, "FAIL")
+        SelfTestStatus.NEEDS_ATTENTION -> Triple(style.warn, style.warnSoft, "NEEDS ATTENTION")
+        SelfTestStatus.COULD_NOT_RUN -> Triple(style.danger, style.dangerSoft, "COULD NOT RUN")
+        SelfTestStatus.NOT_RUN -> Triple(style.text2, style.surfaceSunken, "NOT RUN")
+    }
 }
 
 private fun dispatchSelfTestFixAction(

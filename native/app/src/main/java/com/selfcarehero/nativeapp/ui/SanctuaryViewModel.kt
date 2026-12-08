@@ -25,6 +25,8 @@ import com.selfcarehero.nativeapp.domain.AlertItem
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.AntiGoalItem
 import com.selfcarehero.nativeapp.domain.AppState
+import com.selfcarehero.nativeapp.domain.BackupEngine
+import com.selfcarehero.nativeapp.domain.BackupSnapshot
 import com.selfcarehero.nativeapp.domain.BackupValidationResult
 import com.selfcarehero.nativeapp.domain.BookResourceItem
 import com.selfcarehero.nativeapp.domain.CategoryTag
@@ -86,10 +88,12 @@ import com.selfcarehero.nativeapp.domain.LocalCrashReporter
 import com.selfcarehero.nativeapp.domain.PersistedSelfTestState
 import com.selfcarehero.nativeapp.domain.SanctuaryJson
 import com.selfcarehero.nativeapp.domain.ScreenTourEntry
+import com.selfcarehero.nativeapp.domain.ScreenThemeOverride
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
 import com.selfcarehero.nativeapp.domain.SelfTestEngine
 import com.selfcarehero.nativeapp.domain.SelfTestInspectorSnapshot
 import com.selfcarehero.nativeapp.domain.SelfTestStatus
+import com.selfcarehero.nativeapp.domain.SharedTag
 import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
 import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
 import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
@@ -3361,6 +3365,53 @@ class SanctuaryViewModel(
         }
     }
 
+    fun setScreenLayoutOverride(screenId: String, preset: String?, density: String? = null) {
+        updateState(toast = "Updated screen override for $screenId") { s ->
+            val current = s.themePersonalization ?: ThemePersonalizationSettings()
+            val nextOverrides = current.screenOverrides.orEmpty().toMutableMap()
+            nextOverrides[screenId] = ScreenThemeOverride(preset = preset, density = density)
+            s.copy(themePersonalization = current.copy(screenOverrides = nextOverrides))
+        }
+    }
+
+    fun clearScreenLayoutOverride(screenId: String) {
+        updateState(toast = "Cleared screen override for $screenId") { s ->
+            val current = s.themePersonalization ?: ThemePersonalizationSettings()
+            val nextOverrides = current.screenOverrides.orEmpty().toMutableMap()
+            nextOverrides.remove(screenId)
+            s.copy(themePersonalization = current.copy(screenOverrides = nextOverrides))
+        }
+    }
+
+    fun upsertSharedTag(name: String, colorHex: String, scope: String = "universal") {
+        val cleanName = name.trim()
+        if (cleanName.isBlank()) return
+        val now = System.currentTimeMillis()
+        updateState(toast = "🏷️ Tag '$cleanName' saved") { s ->
+            val existing = s.sharedTags.firstOrNull { it.name.equals(cleanName, ignoreCase = true) }
+            val nextList = if (existing != null) {
+                s.sharedTags.map {
+                    if (it.id == existing.id) it.copy(name = cleanName, color = colorHex, scope = scope) else it
+                }
+            } else {
+                s.sharedTags + SharedTag(
+                    id = "tag_$now",
+                    name = cleanName,
+                    color = colorHex,
+                    scope = scope,
+                    createdAt = now
+                )
+            }
+            s.copy(sharedTags = nextList)
+        }
+    }
+
+    fun deleteSharedTag(tagId: String) {
+        updateState(toast = "Removed tag") { s ->
+            s.copy(sharedTags = s.sharedTags.filterNot { it.id == tagId })
+        }
+    }
+
     fun savePinConfiguration(
         rawPin: String,
         lockAppLaunch: Boolean,
@@ -3550,6 +3601,91 @@ class SanctuaryViewModel(
                 sendWidgetUpdateBroadcast()
             }.onFailure { err ->
                 showToast("Decrypt failed: ${err.message}")
+            }
+        }
+    }
+
+    suspend fun buildExportJsonForClipboard(): String = withContext(Dispatchers.IO) {
+        repository.buildNativeExportJson()
+    }
+
+    fun previewPastedBackupJson(rawJson: String) {
+        val validation = BackupEngine.validateAndPrepareImport(rawJson, appState.value)
+        _pendingImportPreview.value = validation
+        showToast(if (validation.valid) "Parsed ${validation.sourceFormat}" else "Rejected: ${validation.error}")
+    }
+
+    fun exportMarkdownSummaryToUri(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val s = appState.value
+            val inv = BackupEngine.getAppStateInventory(s)
+            val md = buildString {
+                appendLine("# Cairn Sanctuary System Report (${DateTimeUtils.todayStr()})")
+                appendLine()
+                appendLine("- **Level**: ${inv.level} (${inv.xp} XP · ${inv.coins} coins)")
+                appendLine("- **Habits & Skills**: ${inv.habitsCount}")
+                appendLine("- **Connected Goals / Tasks**: ${inv.goalsCount} / ${inv.tasksCount}")
+                appendLine("- **Life Systems**: ${inv.systemsCount}")
+                appendLine("- **Time Blocks**: ${inv.timeBlocksCount}")
+                appendLine("- **Workout Sessions**: ${inv.workoutsCount}")
+                appendLine("- **Reading Sessions**: ${inv.readingSessionsCount}")
+                appendLine("- **Journal Entries**: ${inv.journalEntriesCount}")
+                appendLine("- **Period Reviews**: ${inv.reviewsCount}")
+                appendLine()
+                appendLine("## Active Life Systems")
+                s.systems.orEmpty().forEach { sys ->
+                    appendLine("- ${sys.icon} **${sys.name}** (${sys.status}) — Min: ${sys.minimum.title}")
+                }
+                appendLine()
+                appendLine("## Recent Reflections")
+                s.jr.takeLast(5).reversed().forEach { j ->
+                    appendLine("- **${j.d}** (Mood ${j.m}/5): ${j.t.take(180)}")
+                }
+            }
+            safManager.writeUtf8ToUri(uri, md).onSuccess { bytes ->
+                showToast("📄 Markdown summary saved ($bytes bytes)")
+            }.onFailure { err ->
+                showToast("Summary export failed: ${err.message}")
+            }
+        }
+    }
+
+    fun createManualSnapshot(label: String) {
+        val now = System.currentTimeMillis()
+        updateState(toast = "📸 Snapshot checkpoint saved") { s ->
+            val inv = BackupEngine.getAppStateInventory(s)
+            val snap = BackupSnapshot(
+                id = "snap_$now",
+                timestamp = now,
+                label = label.trim().ifBlank { "Manual Checkpoint" },
+                level = inv.level,
+                xp = inv.xp,
+                skillsCount = inv.habitsCount,
+                stateJson = SanctuaryJson.encodeToString(AppState.serializer(), s)
+            )
+            val next = (listOf(snap) + s.snapshots).take(10)
+            s.copy(snapshots = next)
+        }
+    }
+
+    fun restoreLocalSnapshot(snapshotId: String) {
+        val snap = appState.value.snapshots.firstOrNull { it.id == snapshotId } ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            val validation = BackupEngine.validateAndPrepareImport(snap.stateJson, appState.value)
+            if (!validation.valid || validation.parsedState == null) {
+                showToast("Snapshot unreadable: ${validation.error}")
+            } else {
+                val snapshotJson = runCatching { repository.buildNativeExportJson() }.getOrNull()
+                if (snapshotJson != null) {
+                    safManager.savePreImportRestorePoint(snapshotJson).onSuccess { ts ->
+                        _preImportRestorePointMs.value = ts
+                    }
+                }
+                repository.persistFullState(validation.parsedState, importSource = "local_snapshot_${snap.id}")
+                scheduler.scheduleAllFromRoom()
+                refreshAlarmHealth()
+                showToast("⏪ Restored '${snap.label}' (Pre-import checkpoint saved)")
+                sendWidgetUpdateBroadcast()
             }
         }
     }

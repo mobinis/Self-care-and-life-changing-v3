@@ -86,6 +86,7 @@ import com.selfcarehero.nativeapp.ui.screens.TimeBlockingScreen
 import com.selfcarehero.nativeapp.ui.screens.TodayScreen
 import com.selfcarehero.nativeapp.ui.screens.UrgeSurfingScreen
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
+import com.selfcarehero.nativeapp.ui.theme.ResolveScreenSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.SelfCareHeroNativeTheme
 
 object NativeCoreMetadata {
@@ -365,19 +366,33 @@ private fun SanctuaryAppRoot(
                         .widthIn(max = 900.dp)
                 ) {
                     composable(SanctuaryRoute.TODAY.route) {
-                        TodayScreen(
-                            viewModel = viewModel,
-                            onNavigate = { route -> navigateTo(route) },
-                            onNavigateGrowth = { hub -> navigateTo(SanctuaryRoute.GROWTH, hub) }
-                        )
+                        ResolveScreenSanctuaryStyle(
+                            screenKey = "today",
+                            themeSettings = appState.themePersonalization,
+                            presetOverride = prefs.stylePreset,
+                            isDarkMode = isDarkMode
+                        ) {
+                            TodayScreen(
+                                viewModel = viewModel,
+                                onNavigate = { route -> navigateTo(route) },
+                                onNavigateGrowth = { hub -> navigateTo(SanctuaryRoute.GROWTH, hub) }
+                            )
+                        }
                     }
                     composable(SanctuaryRoute.REFLECT.route) {
-                        ReflectScreen(
-                            viewModel = viewModel,
-                            onNavigate = { route -> navigateTo(route) },
-                            onOpenBreathPacer = { viewModel.setBreathPacerOpen(true) },
-                            onBack = { handleBack() }
-                        )
+                        ResolveScreenSanctuaryStyle(
+                            screenKey = "reflect",
+                            themeSettings = appState.themePersonalization,
+                            presetOverride = prefs.stylePreset,
+                            isDarkMode = isDarkMode
+                        ) {
+                            ReflectScreen(
+                                viewModel = viewModel,
+                                onNavigate = { route -> navigateTo(route) },
+                                onOpenBreathPacer = { viewModel.setBreathPacerOpen(true) },
+                                onBack = { handleBack() }
+                            )
+                        }
                     }
                     composable(SanctuaryRoute.URGE.route) {
                         UrgeSurfingScreen(
@@ -387,33 +402,67 @@ private fun SanctuaryAppRoot(
                         )
                     }
                     composable(SanctuaryRoute.TIME_BLOCK.route) {
-                        TimeBlockingScreen(viewModel = viewModel)
+                        ResolveScreenSanctuaryStyle(
+                            screenKey = "timeblocking",
+                            themeSettings = appState.themePersonalization,
+                            presetOverride = prefs.stylePreset,
+                            isDarkMode = isDarkMode
+                        ) {
+                            TimeBlockingScreen(viewModel = viewModel)
+                        }
                     }
                     composable(SanctuaryRoute.GROWTH.route) {
-                        GrowthScreen(
-                            viewModel = viewModel,
-                            onNavigate = { route -> navigateTo(route) }
-                        )
+                        val growthOverrideKey = when (selectedGrowthHub) {
+                            GrowthHub.BODY -> "workout"
+                            GrowthHub.STUDIO -> "studio"
+                            GrowthHub.SYSTEMS -> "growth"
+                            else -> "body"
+                        }
+                        ResolveScreenSanctuaryStyle(
+                            screenKey = growthOverrideKey,
+                            themeSettings = appState.themePersonalization,
+                            presetOverride = prefs.stylePreset,
+                            isDarkMode = isDarkMode
+                        ) {
+                            GrowthScreen(
+                                viewModel = viewModel,
+                                onNavigate = { route -> navigateTo(route) }
+                            )
+                        }
                     }
                     composable(SanctuaryRoute.INSIGHTS.route) {
-                        InsightsScreen(
-                            viewModel = viewModel,
-                            onNavigate = { route -> navigateTo(route) }
-                        )
+                        ResolveScreenSanctuaryStyle(
+                            screenKey = "insights",
+                            themeSettings = appState.themePersonalization,
+                            presetOverride = prefs.stylePreset,
+                            isDarkMode = isDarkMode
+                        ) {
+                            InsightsScreen(
+                                viewModel = viewModel,
+                                onNavigate = { route -> navigateTo(route) }
+                            )
+                        }
                     }
                     composable(SanctuaryRoute.REMINDERS.route) {
                         RemindersScreen(viewModel = viewModel)
                     }
                     composable(SanctuaryRoute.SETTINGS.route) {
-                        SettingsScreen(
-                            viewModel = viewModel,
-                            isDarkMode = isDarkMode,
-                            onOpenAlarmHealth = {
-                                viewModel.selectRemindersSubTab("health")
-                                navigateTo(SanctuaryRoute.REMINDERS)
-                            },
-                            onOpenPlugins = { navigateTo(SanctuaryRoute.PLUGINS) }
-                        )
+                        ResolveScreenSanctuaryStyle(
+                            screenKey = "settings",
+                            themeSettings = appState.themePersonalization,
+                            presetOverride = prefs.stylePreset,
+                            isDarkMode = isDarkMode
+                        ) {
+                            SettingsScreen(
+                                viewModel = viewModel,
+                                isDarkMode = isDarkMode,
+                                onOpenAlarmHealth = {
+                                    viewModel.selectRemindersSubTab("health")
+                                    navigateTo(SanctuaryRoute.REMINDERS)
+                                },
+                                onOpenPlugins = { navigateTo(SanctuaryRoute.PLUGINS) }
+                            )
+                        }
                     }
                     composable(SanctuaryRoute.PLUGINS.route) {
                         PluginsManagerScreen(

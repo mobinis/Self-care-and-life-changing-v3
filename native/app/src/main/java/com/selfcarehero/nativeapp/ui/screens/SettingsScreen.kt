@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,28 +27,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CleaningServices
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Upload
-import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,12 +54,13 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.BuildConfig
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
@@ -81,8 +70,19 @@ import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.components.BiometricAuthHelper
+import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnMark
+import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnSlider
+import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.ScreenSecurityEffect
+import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
+import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
+import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.normalizeStylePresetId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -101,6 +101,7 @@ fun SettingsScreen(
     onOpenAlarmHealth: () -> Unit = {},
     onOpenPlugins: () -> Unit = {}
 ) {
+    val style = LocalSanctuaryStyle.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -212,30 +213,40 @@ fun SettingsScreen(
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = modifier
+            .fillMaxSize()
+            .background(style.bg),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
         item {
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Settings, Themes & Vault", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(
-                            "profile" to "Profile & MVD",
-                            "selftest" to "Device self-test & checklist",
-                            "about" to "About",
-                            "themes" to "Themes & Feel",
-                            "security" to "PIN Security",
-                            "rewards" to "Reward Shop",
-                            "backup" to "Backup & Reset"
-                        ).forEach { (id, label) ->
-                            FilterChip(selected = subTab == id, onClick = { subTab = id }, label = { Text(label, fontSize = 11.sp) })
-                        }
+            CairnCard {
+                Text(
+                    "Settings, Themes & Vault",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text,
+                    modifier = Modifier.semantics { heading() }
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        "profile" to "Profile & MVD",
+                        "selftest" to "Device self-test & checklist",
+                        "about" to "About",
+                        "themes" to "Themes & Feel",
+                        "security" to "PIN Security",
+                        "rewards" to "Reward Shop",
+                        "backup" to "Backup & Reset"
+                    ).forEach { (id, label) ->
+                        CairnSelectChip(
+                            label = label,
+                            selected = subTab == id,
+                            onClick = { subTab = id },
+                            isEmberHighlight = true
+                        )
                     }
                 }
             }
@@ -254,14 +265,14 @@ fun SettingsScreen(
                     ) {
                         Text(
                             text = if (alarmHealth.allCriticalReady) {
-                                "✅ Exact alarms, notifications, lockscreen alerts, and alarm volume look healthy. ${alarmHealth.scheduledCount} schedules armed."
+                                "Exact alarms, notifications, lockscreen alerts, and alarm volume look healthy. ${alarmHealth.scheduledCount} schedules armed."
                             } else {
-                                "⚠️ One or more critical settings need attention so reminders and hard alarms always fire on time."
+                                "One or more critical settings need attention so reminders and hard alarms always fire on time."
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (alarmHealth.allCriticalReady) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                            color = if (alarmHealth.allCriticalReady) style.text2 else style.danger
                         )
-                        Button(
+                        CairnPrimaryButton(
                             onClick = {
                                 viewModel.selectRemindersSubTab("health")
                                 onOpenAlarmHealth()
@@ -270,16 +281,18 @@ fun SettingsScreen(
                         ) {
                             Text("Open Alarm Health Check & 10s Test")
                         }
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = { subTab = "selftest" },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Open Device Self-Test & Checklist")
                         }
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = onOpenPlugins,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
+                            Icon(CairnIcons.Puzzle, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
                             Text("Open Plugins & Visual Builder")
                         }
                     }
@@ -320,7 +333,7 @@ fun SettingsScreen(
                         OutlinedTextField(value = coreStatement, onValueChange = { coreStatement = it }, label = { Text("Identity Statement") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = sprintTitle, onValueChange = { sprintTitle = it }, label = { Text("90-Day Sprint Focus") }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
-                        Text("Custom icon", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Text("CUSTOM ICON", style = CairnSectionKicker, color = style.text2)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -328,13 +341,14 @@ fun SettingsScreen(
                         ) {
                             Surface(
                                 modifier = Modifier.size(48.dp),
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(style.controlCorner),
+                                color = style.surfaceSunken,
                                 border = BorderStroke(
                                     1.dp,
-                                    if (customAvatarPath.isNotBlank() && !avatarReadable) MaterialTheme.colorScheme.error
-                                    else MaterialTheme.colorScheme.outline
-                                )
+                                    if (customAvatarPath.isNotBlank() && !avatarReadable) style.danger
+                                    else style.lineStrong
+                                ),
+                                tonalElevation = 0.dp
                             ) {
                                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                                     val bmp = avatarBitmap
@@ -346,16 +360,16 @@ fun SettingsScreen(
                                             modifier = Modifier.fillMaxSize()
                                         )
                                         customAvatarPath.isNotBlank() && !avatarReadable -> Icon(
-                                            Icons.Default.WarningAmber,
+                                            CairnIcons.AlertTriangle,
                                             contentDescription = "Missing custom icon",
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(22.dp)
+                                            tint = style.danger,
+                                            modifier = Modifier.size(20.dp)
                                         )
-                                        else -> Icon(
-                                            Icons.Default.Image,
-                                            contentDescription = "Default icon",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(22.dp)
+                                        else -> CairnMark(
+                                            size = 28.dp,
+                                            emberTopStone = true,
+                                            isDark = isDarkMode,
+                                            description = "Default icon"
                                         )
                                     }
                                 }
@@ -369,7 +383,7 @@ fun SettingsScreen(
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (customAvatarPath.isNotBlank() && !avatarReadable) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                                    color = if (customAvatarPath.isNotBlank() && !avatarReadable) style.danger else style.text
                                 )
                                 Text(
                                     text = if (customAvatarPath.isNotBlank() && !avatarReadable) {
@@ -378,38 +392,38 @@ fun SettingsScreen(
                                         "PNG, JPG, or WebP up to 5 MiB stored privately on device."
                                     },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = style.text2
                                 )
                             }
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedButton(
+                            CairnSecondaryButton(
                                 onClick = { imagePicker.launch(arrayOf("image/*")) },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(CairnIcons.Layers, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Choose image")
                             }
                             if (customAvatarPath.isNotBlank()) {
-                                OutlinedButton(
+                                CairnSecondaryButton(
                                     onClick = {
                                         customAvatarPath = ""
                                         viewModel.saveProfile(userName, coreStatement, sprintTitle, "")
                                         viewModel.showToast("Custom icon removed")
                                     },
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
+                                    Icon(CairnIcons.Trash2, contentDescription = null, modifier = Modifier.size(16.dp), tint = style.danger)
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Remove custom icon")
+                                    Text("Remove custom icon", color = style.danger)
                                 }
                             }
                         }
-                        Button(
+                        CairnPrimaryButton(
                             onClick = { viewModel.saveProfile(userName, coreStatement, sprintTitle, customAvatarPath) },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Save Profile")
                         }
@@ -431,11 +445,18 @@ fun SettingsScreen(
                                         viewModel.setMvdEssentialIds(next.toList())
                                     }
                             ) {
-                                Checkbox(checked = isChecked, onCheckedChange = {
-                                    val next = if (it) selectedIds + h.id else selectedIds - h.id
-                                    viewModel.setMvdEssentialIds(next.toList())
-                                })
-                                Text("${h.e} ${h.n}", style = MaterialTheme.typography.bodySmall)
+                                Checkbox(
+                                    checked = isChecked,
+                                    onCheckedChange = {
+                                        val next = if (it) selectedIds + h.id else selectedIds - h.id
+                                        viewModel.setMvdEssentialIds(next.toList())
+                                    },
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = style.primary,
+                                        checkmarkColor = style.onPrimary
+                                    )
+                                )
+                                Text("${h.e} ${h.n}", style = MaterialTheme.typography.bodySmall, color = style.text)
                             }
                         }
                     }
@@ -444,26 +465,58 @@ fun SettingsScreen(
 
             "themes" -> item {
                 SanctuarySectionCard(title = "STYLE PRESETS & TACTILE FEEL") {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Dark Mode", fontWeight = FontWeight.Bold)
-                        Switch(checked = isDarkMode, onCheckedChange = { viewModel.toggleDarkMode() })
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Dark Mode",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        CairnSwitch(
+                            checked = isDarkMode,
+                            onCheckedChange = { viewModel.toggleDarkMode() },
+                            contentDescriptionLabel = "Dark Mode"
+                        )
                     }
-                    Text("3 Ink & Ember Presets", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("3 INK & EMBER PRESETS", style = CairnSectionKicker, color = style.text2)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         listOf(
                             "ink_ember_default" to "Ink & Ember Default",
                             "editorial_paper" to "Editorial Paper",
                             "compact_grid" to "Compact Grid"
                         ).forEach { (id, label) ->
-                            FilterChip(selected = preset == id, onClick = { preset = id }, label = { Text(label, fontSize = 11.sp) })
+                            CairnSelectChip(
+                                label = label,
+                                selected = preset == id,
+                                onClick = { preset = id },
+                                isEmberHighlight = true
+                            )
                         }
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         listOf("comfortable" to "Comfortable Density", "compact" to "Compact Density").forEach { (id, label) ->
-                            FilterChip(selected = density == id, onClick = { density = id }, label = { Text(label, fontSize = 11.sp) })
+                            CairnSelectChip(
+                                label = label,
+                                selected = density == id,
+                                onClick = { density = id },
+                                isEmberHighlight = true
+                            )
                         }
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         listOf(
                             "#E4572E" to "Ember",
                             "#151515" to "Ink",
@@ -471,25 +524,35 @@ fun SettingsScreen(
                             "#3B82F6" to "Cobalt",
                             "#B56E18" to "Amber"
                         ).forEach { (hex, lbl) ->
-                            FilterChip(selected = accentHex.equals(hex, true), onClick = { accentHex = hex }, label = { Text(lbl, fontSize = 11.sp) })
+                            CairnSelectChip(
+                                label = lbl,
+                                selected = accentHex.equals(hex, true),
+                                onClick = { accentHex = hex },
+                                isEmberHighlight = true
+                            )
                         }
                     }
                     OutlinedTextField(value = accentHex, onValueChange = { accentHex = it }, label = { Text("Custom Accent Hex") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Text("Corner Radius Scale: ${(radiusFactor * 100).roundToInt()}%", style = MaterialTheme.typography.labelSmall)
-                    Slider(value = radiusFactor, onValueChange = { radiusFactor = it }, valueRange = 0.5f..1.4f)
+                    Text(
+                        "Corner Radius Scale: ${(radiusFactor * 100).roundToInt()}%",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontFamily = CairnMonoFamily,
+                        color = style.text2
+                    )
+                    CairnSlider(value = radiusFactor, onValueChange = { radiusFactor = it }, valueRange = 0.5f..1.4f)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Tactile Haptics", style = MaterialTheme.typography.bodySmall)
-                        Switch(checked = haptics, onCheckedChange = { haptics = it })
+                        Text("Tactile Haptics", style = MaterialTheme.typography.bodySmall, color = style.text)
+                        CairnSwitch(checked = haptics, onCheckedChange = { haptics = it }, contentDescriptionLabel = "Tactile Haptics")
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Reduced Motion", style = MaterialTheme.typography.bodySmall)
-                        Switch(checked = reducedMotion, onCheckedChange = { reducedMotion = it })
+                        Text("Reduced Motion", style = MaterialTheme.typography.bodySmall, color = style.text)
+                        CairnSwitch(checked = reducedMotion, onCheckedChange = { reducedMotion = it }, contentDescriptionLabel = "Reduced Motion")
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Mute Chime Sounds", style = MaterialTheme.typography.bodySmall)
-                        Switch(checked = soundMuted, onCheckedChange = { soundMuted = it })
+                        Text("Mute Chime Sounds", style = MaterialTheme.typography.bodySmall, color = style.text)
+                        CairnSwitch(checked = soundMuted, onCheckedChange = { soundMuted = it }, contentDescriptionLabel = "Mute Chime Sounds")
                     }
-                    Button(
+                    CairnPrimaryButton(
                         onClick = {
                             viewModel.updateThemePersonalization(
                                 ThemePersonalizationSettings(
@@ -520,7 +583,7 @@ fun SettingsScreen(
                             "Enter any 4-digit PIN to protect private vaults with PBKDF2-HMAC-SHA256."
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = style.text2
                     )
                     OutlinedTextField(
                         value = newPin,
@@ -532,39 +595,43 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Lock App Launch", style = MaterialTheme.typography.bodySmall)
-                        Switch(checked = lockApp, onCheckedChange = { lockApp = it })
+                        Text("Lock App Launch", style = MaterialTheme.typography.bodySmall, color = style.text)
+                        CairnSwitch(checked = lockApp, onCheckedChange = { lockApp = it }, contentDescriptionLabel = "Lock App Launch")
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Lock Journal & Reflections", style = MaterialTheme.typography.bodySmall)
-                        Switch(checked = lockJournal, onCheckedChange = { lockJournal = it })
+                        Text("Lock Journal & Reflections", style = MaterialTheme.typography.bodySmall, color = style.text)
+                        CairnSwitch(checked = lockJournal, onCheckedChange = { lockJournal = it }, contentDescriptionLabel = "Lock Journal & Reflections")
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Lock Urge Surfing Recovery", style = MaterialTheme.typography.bodySmall)
-                        Switch(checked = lockUrges, onCheckedChange = { lockUrges = it })
+                        Text("Lock Urge Surfing Recovery", style = MaterialTheme.typography.bodySmall, color = style.text)
+                        CairnSwitch(checked = lockUrges, onCheckedChange = { lockUrges = it }, contentDescriptionLabel = "Lock Urge Surfing Recovery")
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Lock Weekly/Monthly Reviews", style = MaterialTheme.typography.bodySmall)
-                        Switch(checked = lockReviews, onCheckedChange = { lockReviews = it })
+                        Text("Lock Weekly/Monthly Reviews", style = MaterialTheme.typography.bodySmall, color = style.text)
+                        CairnSwitch(checked = lockReviews, onCheckedChange = { lockReviews = it }, contentDescriptionLabel = "Lock Weekly/Monthly Reviews")
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text("Unlock with Biometrics (Fingerprint / Face)", style = MaterialTheme.typography.bodySmall)
+                            Text("Unlock with Biometrics (Fingerprint / Face)", style = MaterialTheme.typography.bodySmall, color = style.text)
                             if (!biometricHardwareAvailable) {
                                 Text(
                                     "Set up fingerprint or face unlock in phone settings to enable biometrics.",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = style.text2
                                 )
                             }
                         }
-                        Switch(
-                            checked = biometricEnabled && biometricHardwareAvailable,
-                            enabled = biometricHardwareAvailable,
-                            onCheckedChange = { biometricEnabled = it }
-                        )
+                        if (biometricHardwareAvailable) {
+                            CairnSwitch(
+                                checked = biometricEnabled,
+                                onCheckedChange = { biometricEnabled = it },
+                                contentDescriptionLabel = "Unlock with Biometrics"
+                            )
+                        } else {
+                            Text("Unavailable", style = MaterialTheme.typography.labelSmall, color = style.text3)
+                        }
                     }
-                    Button(
+                    CairnPrimaryButton(
                         onClick = {
                             viewModel.savePinConfiguration(
                                 rawPin = newPin,
@@ -577,7 +644,7 @@ fun SettingsScreen(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(CairnIcons.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(if (newPin.length == 4) "Save 4-Digit PIN Lock" else "Disable PIN Lock")
                     }
@@ -587,25 +654,47 @@ fun SettingsScreen(
             "rewards" -> item {
                 SanctuarySectionCard(title = "CARROT COIN REWARD SHOP") {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Balance: ${appState.coins} 🪙", fontWeight = FontWeight.Bold)
-                        Text("Rest Shields: ${appState.restDayTokens} 🛡️", fontWeight = FontWeight.Bold)
+                        Text(
+                            "Balance: ${appState.coins} 🪙",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontFamily = CairnMonoFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        Text(
+                            "Rest Shields: ${appState.restDayTokens} 🛡️",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontFamily = CairnMonoFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.emberText
+                        )
                     }
-                    Button(onClick = { viewModel.buyRestDayShield(15) }, modifier = Modifier.fillMaxWidth()) {
+                    CairnPrimaryButton(onClick = { viewModel.buyRestDayShield(15) }, modifier = Modifier.fillMaxWidth()) {
                         Text("Buy Rest-Day Shield Token (15 🪙)")
                     }
                     appState.rewardShop.forEach { rw ->
-                        Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                        CairnSunkenBox {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("${rw.icon} ${rw.title}", fontWeight = FontWeight.Bold)
-                                    Text("Redeemed ${rw.redeemedCount ?: 0} times", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        "${rw.icon} ${rw.title}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.text
+                                    )
+                                    Text(
+                                        "Redeemed ${rw.redeemedCount ?: 0} times",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontFamily = CairnMonoFamily,
+                                        color = style.text2
+                                    )
                                 }
-                                OutlinedButton(onClick = { viewModel.redeemReward(rw.id) }) {
-                                    Text("${rw.cost} 🪙")
+                                CairnSecondaryButton(onClick = { viewModel.redeemReward(rw.id) }) {
+                                    Text("${rw.cost} 🪙", fontFamily = CairnMonoFamily)
                                 }
                             }
                         }
@@ -617,19 +706,19 @@ fun SettingsScreen(
                 item {
                     SanctuarySectionCard(title = "PORTABLE JSON BACKUP & RESTORE (v20–v24)") {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            Button(
+                            CairnPrimaryButton(
                                 onClick = { exportJsonLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.json") },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(CairnIcons.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Export JSON")
                             }
-                            OutlinedButton(
+                            CairnSecondaryButton(
                                 onClick = { importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(CairnIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Import JSON")
                             }
@@ -637,19 +726,17 @@ fun SettingsScreen(
 
                         if (preview != null) {
                             val p = preview!!
-                            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                                Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    if (!p.valid) {
-                                        Text("Invalid backup: ${p.error}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                                    } else {
-                                        Text("Verified: ${p.sourceFormat}", fontWeight = FontWeight.Bold)
-                                        p.inventoryDiff.forEach { d ->
-                                            Text("${d.label}: ${d.current} -> ${d.incoming}", style = MaterialTheme.typography.labelSmall)
-                                        }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Button(onClick = { viewModel.commitPendingImport() }, modifier = Modifier.weight(1f)) { Text("Restore All") }
-                                            OutlinedButton(onClick = { viewModel.dismissPendingImport() }, modifier = Modifier.weight(1f)) { Text("Cancel") }
-                                        }
+                            CairnSunkenBox(borderColor = if (p.valid) style.lineStrong else style.danger) {
+                                if (!p.valid) {
+                                    Text("Invalid backup: ${p.error}", color = style.danger, style = MaterialTheme.typography.bodySmall)
+                                } else {
+                                    Text("Verified: ${p.sourceFormat}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = style.text)
+                                    p.inventoryDiff.forEach { d ->
+                                        Text("${d.label}: ${d.current} -> ${d.incoming}", style = MaterialTheme.typography.labelSmall, fontFamily = CairnMonoFamily, color = style.text2)
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        CairnPrimaryButton(onClick = { viewModel.commitPendingImport() }, modifier = Modifier.weight(1f)) { Text("Restore All") }
+                                        CairnSecondaryButton(onClick = { viewModel.dismissPendingImport() }, modifier = Modifier.weight(1f)) { Text("Cancel") }
                                     }
                                 }
                             }
@@ -662,7 +749,7 @@ fun SettingsScreen(
                         Text(
                             "Recommended: compresses & encrypts your full backup into a single authenticated .scb archive (PBKDF2 600,000 rounds + AES-GCM-256) and saves a pre-import restore point before overwriting.",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = style.text2
                         )
                         OutlinedTextField(
                             value = encPassphrase,
@@ -674,14 +761,14 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            Button(
+                            CairnPrimaryButton(
                                 onClick = {
                                     exportEncryptedArchiveLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.scb")
                                 },
                                 enabled = encPassphrase.length >= 6,
                                 modifier = Modifier.weight(1f)
                             ) { Text("Export .scb") }
-                            OutlinedButton(
+                            CairnSecondaryButton(
                                 onClick = {
                                     importEncryptedArchiveLauncher.launch(arrayOf("application/octet-stream", "*/*"))
                                 },
@@ -695,36 +782,47 @@ fun SettingsScreen(
                                 .atZone(java.time.ZoneId.systemDefault())
                                 .toLocalTime()
                                 .let { "%02d:%02d".format(it.hour, it.minute) }
-                            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                                Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(
-                                        "Pre-import restore snapshot saved ($rpText)",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    OutlinedButton(
-                                        onClick = { viewModel.restoreLastPreImportSnapshot() },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) { Text("⏪ Restore Pre-Import Snapshot") }
-                                }
+                            CairnSunkenBox {
+                                Text(
+                                    "Pre-import restore snapshot saved ($rpText)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = CairnMonoFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text
+                                )
+                                CairnSecondaryButton(
+                                    onClick = { viewModel.restoreLastPreImportSnapshot() },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Restore Pre-Import Snapshot") }
                             }
                         }
 
-                        HorizontalDivider()
-                        Button(
+                        HorizontalDivider(color = style.line)
+                        CairnPrimaryButton(
                             onClick = { viewModel.generateEncryptedSyncToken(encPassphrase) },
                             enabled = encPassphrase.length >= 4,
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Generate Encrypted Sync Token") }
 
                         if (syncToken.isNotBlank()) {
-                            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                                Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(syncToken.take(64) + "...", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-                                    IconButton(onClick = {
-                                        clipboard.setText(AnnotatedString(syncToken))
-                                        viewModel.showToast("Encrypted token copied")
-                                    }) { Icon(Icons.Default.ContentCopy, contentDescription = "Copy Token") }
+                            CairnSunkenBox {
+                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        syncToken.take(64) + "...",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontFamily = CairnMonoFamily,
+                                        color = style.text2,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = {
+                                            clipboard.setText(AnnotatedString(syncToken))
+                                            viewModel.showToast("Encrypted token copied")
+                                        },
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
+                                        Icon(CairnIcons.Copy, contentDescription = "Copy Token", tint = style.text, modifier = Modifier.size(18.dp))
+                                    }
                                 }
                             }
                         }
@@ -735,7 +833,7 @@ fun SettingsScreen(
                             label = { Text("Paste Encrypted Sync Token to Restore") },
                             modifier = Modifier.fillMaxWidth()
                         )
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = { viewModel.restoreFromEncryptedSyncToken(pasteToken, encPassphrase) },
                             enabled = pasteToken.isNotBlank() && encPassphrase.isNotBlank(),
                             modifier = Modifier.fillMaxWidth()
@@ -745,17 +843,18 @@ fun SettingsScreen(
 
                 item {
                     SanctuarySectionCard(title = "DATA HYGIENE & FACTORY RESET") {
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = { viewModel.clearDemoAndPlaceholders() },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.Default.CleaningServices, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(CairnIcons.Sparkles, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Clear Placeholder / Sample Items")
                         }
-                        Button(
+                        CairnPrimaryButton(
                             onClick = { showFactoryResetConfirm = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                            containerColor = style.danger,
+                            contentColor = style.onPrimary,
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Factory Reset App State") }
                     }
@@ -800,100 +899,116 @@ fun SettingsScreen(
                                 Text(
                                     text = BuildConfig.APP_DISPLAY_NAME,
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text
                                 )
                                 Text(
                                     text = "Small stones, steady days.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = style.text2
                                 )
                                 Text(
                                     text = "Build Type: ${BuildConfig.BUILD_TYPE_LABEL}",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = style.emberText
                                 )
                             }
                         }
                         Text(
                             text = "Version: v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE})",
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = CairnMonoFamily,
+                            color = style.text
                         )
                         Text(
                             text = "Package ID: ${BuildConfig.APPLICATION_ID}",
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = CairnMonoFamily,
+                            color = style.text2
                         )
                         Text(
                             text = "Build Time (UTC): ${BuildConfig.BUILD_TIME_UTC}",
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = CairnMonoFamily,
+                            color = style.text2
                         )
                         Text(
                             text = "Source Hash: ${BuildConfig.SOURCE_HASH}",
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = CairnMonoFamily,
+                            color = style.text2
                         )
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                        ) {
+                        CairnSunkenBox {
                             Text(
                                 text = buildInfoLine,
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.fillMaxWidth().padding(10.dp)
+                                fontFamily = CairnMonoFamily,
+                                fontWeight = FontWeight.Medium,
+                                color = style.text
                             )
                         }
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = {
                                 clipboard.setText(AnnotatedString(buildInfoLine))
                                 viewModel.showToast("Build identity line copied")
                             },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(CairnIcons.Copy, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Copy Build Info Line")
                         }
-                        Button(
+                        CairnPrimaryButton(
                             onClick = { subTab = "selftest" },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Open Device self-test & checklist")
                         }
-                        HorizontalDivider()
+                        HorizontalDivider(color = style.line)
                         Text(
                             text = "Privacy & Architecture: 100% offline-first native Kotlin + Jetpack Compose app. Zero WebView, zero web asset bundle, zero network trackers or ads.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = style.text2
                         )
                         Text(
                             text = "Android Install & Play Protect Note: Verified direct APK builds are signed cleanly without Play Store tracking. Android may show a standard one-time Play Protect prompt when sideloading; verify the SHA-256 fingerprint against the Build Info Line above.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = style.text2
                         )
                         var showOssDialog by remember { mutableStateOf(false) }
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = { showOssDialog = true },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Open-Source Licenses & Attribution")
                         }
                         if (showOssDialog) {
                             Dialog(onDismissRequest = { showOssDialog = false }) {
                                 Surface(
-                                    shape = RoundedCornerShape(24.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                    shape = RoundedCornerShape(style.cardCorner),
+                                    color = style.surfaceRaised,
+                                    border = BorderStroke(1.dp, style.lineStrong),
+                                    tonalElevation = 0.dp
                                 ) {
                                     Column(
-                                        modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .imePadding()
+                                            .padding(18.dp)
+                                            .verticalScroll(rememberScrollState()),
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Text("Open-Source Licenses & Notices", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            "Open-Source Licenses & Notices",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = style.text
+                                        )
                                         Text(
                                             "Cairn uses open-source libraries under Apache License 2.0:",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = style.text2
                                         )
                                         listOf(
                                             "• Kotlin Standard Library & Kotlinx Serialization (Apache-2.0)",
@@ -901,11 +1016,11 @@ fun SettingsScreen(
                                             "• AndroidX Room, DataStore, WorkManager, Biometric & SplashScreen (Apache-2.0)",
                                             "• AOSP DeskClock alarm reliability reference patterns (Apache-2.0; full attribution in THIRD_PARTY_NOTICES.md)"
                                         ).forEach { line ->
-                                            Text(line, style = MaterialTheme.typography.bodySmall)
+                                            Text(line, style = MaterialTheme.typography.bodySmall, color = style.text)
                                         }
-                                        Button(
+                                        CairnPrimaryButton(
                                             onClick = { showOssDialog = false },
-                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                            modifier = Modifier.fillMaxWidth()
                                         ) { Text("Close") }
                                     }
                                 }
@@ -939,10 +1054,31 @@ fun SettingsScreen(
         }
         Dialog(onDismissRequest = { if (!verifyingPin) showFactoryResetConfirm = false }) {
             ScreenSecurityEffect(secure = true)
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-                Column(modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Confirm Factory Reset", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
-                    Text("Type RESET below to wipe all local data back to the v24 starter state.", style = MaterialTheme.typography.bodySmall)
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surfaceRaised,
+                border = BorderStroke(1.dp, style.danger.copy(alpha = 0.6f)),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .imePadding()
+                        .padding(18.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Confirm Factory Reset",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.danger
+                    )
+                    Text(
+                        "Type RESET below to wipe all local data back to the v24 starter state.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
                     OutlinedTextField(value = resetText, onValueChange = { resetText = it }, label = { Text("Type RESET") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (needsPin) {
                         OutlinedTextField(
@@ -965,8 +1101,12 @@ fun SettingsScreen(
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { showFactoryResetConfirm = false }, enabled = !verifyingPin, modifier = Modifier.weight(1f)) { Text("Cancel") }
-                        Button(
+                        CairnSecondaryButton(
+                            onClick = { showFactoryResetConfirm = false },
+                            enabled = !verifyingPin,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Cancel") }
+                        CairnPrimaryButton(
                             onClick = {
                                 if (resetText.trim() != "RESET") {
                                     viewModel.showToast("Type RESET to confirm")
@@ -987,7 +1127,8 @@ fun SettingsScreen(
                                 }
                             },
                             enabled = (!needsPin || remainingCooldownSec <= 0) && !verifyingPin,
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                            containerColor = style.danger,
+                            contentColor = style.onPrimary,
                             modifier = Modifier.weight(1f)
                         ) { Text(if (verifyingPin) "Checking..." else "Reset") }
                     }
